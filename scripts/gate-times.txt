@@ -749,3 +749,4 @@ gi.feedback_closed_box.fixed 2.84  solo 2026-11-29 at 443b6eb2e, BY HAND from sp
 gi.feedback_facing_pair.fixed 9.31  solo 2026-11-29 at 443b6eb2e, BY HAND from spec.sh reprice's solo run (spec-logs/reprice-2026-11-29T160433+0100): RED AS BUILT - the model's amount, GATHER-TRUTH-1 stage 0's acceptance (reprice refuses a red's price)
 engine.cache_refused_device 0.74  solo 2026-11-29 at 99ca94773 (spec.sh reprice, run 20261129T184455-99ca94773-p1111862)
 lab.building_rows 0.00  solo 2026-11-29 at 5e443931f (spec.sh reprice, run 20261129T194337-5e443931f-p1778960)
+shadercache.replay_use 4.11  solo 2026-11-29 at 5624238f4 (spec.sh reprice, run 20261129T200215-5624238f4-p1944007)

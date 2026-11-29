@@ -268,7 +268,8 @@ jah_builds(jahlab ROWS shadercache.merge_refusals)
 # the laws): four jahengine boots - a Pbs floor and the voxel GI drawn, the same cache replayed with no frame, the same idle
 # boot on an empty cache (what the view alone uses), the draw again - read engine.shaderCacheStats().microcodeUsedThisRun:
 # the idle boot uses exactly what the empty-cache boot does, the second draw exactly what the first did.
-jah_gpu_row(shadercache.replay_use CLASS engine FRAMES 16
+jah_gpu_row(shadercache.replay_use CLASS engine FRAMES 18   # 2 x 8 drawn + each idle boot's 1 (its replay resolved)
+         COLD "the cache is the subject - four boots on caches of its own, the first on an empty one compiles every program"
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/replay_use.py" $<TARGET_FILE:jahengine>
                  "${CMAKE_CURRENT_SOURCE_DIR}/script_replay_use_draw.js"
                  "${CMAKE_CURRENT_SOURCE_DIR}/script_replay_use_idle.js"
