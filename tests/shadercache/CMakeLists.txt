@@ -290,18 +290,39 @@ jah_gpu_row(shadercache.compressed CLASS engine FRAMES 24   # 3 boots x 8 drawn
 set_tests_properties(shadercache.compressed PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_builds(jahengine ROWS shadercache.compressed)
 # shadercache.corrupt_layer (SHADER-SYSTEM-1 7.10's red once) — A LAYER WHOSE COUNTS DISAGREE WITH ITS BYTES IS REFUSED,
-# NEVER A HANG OR A CRASH (corrupt_layer.py says the laws): five jahengine boots, each bounded - cold on an empty cache
-# of the row's own, then on a copy of it with ONE valid stored layer whose content lies (the microcode count raised, the
-# microcode truncated mid-entry, an Hlms recipe count raised: refused, the generation cold; the compute record count
-# raised: dropped alone), each save whole again.
-jah_gpu_row(shadercache.corrupt_layer CLASS engine FRAMES 40   # 5 boots x 8 drawn
-         COLD "the cache is the subject - five boots on a cache of its own, the first on an empty one compiles every program"
-         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/corrupt_layer.py" $<TARGET_FILE:jahengine>
-                 "${CMAKE_CURRENT_SOURCE_DIR}/script_compressed.js"
-                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_read.py" "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py"
+# NEVER A HANG OR A CRASH (corrupt_layer.py says the laws): jahengine boots, each bounded, SPLIT BY PROOF into one chain
+# on one cache's bytes (an engine row's class budget is 10 s): .cold (the setup) boots cold on an empty cache of its own
+# and keeps it; .count (the microcode count raised, the microcode truncated mid-entry, an Hlms recipe count raised, the
+# compute record count raised), .enum (an Hlms vertex element type no enumerator names) and .ceiling (a frame declaring
+# 2^62 raw bytes) each boot on copies of it with ONE valid stored layer whose content lies - refused, the generation
+# cold, each save whole again; .clean (the cleanup, no boot) removes the kept cache.
+foreach(_part IN ITEMS cold count enum ceiling)
+    if(_part STREQUAL "count")
+        set(_frames 32)   # 4 boots x 8 drawn
+    else()
+        set(_frames 8)    # 1 boot x 8 drawn
+    endif()
+    jah_gpu_row(shadercache.corrupt_layer.${_part} CLASS engine FRAMES ${_frames}
+             COLD "the cache is the subject - boots on caches of the chain's own, the first on an empty one compiles every program"
+             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/corrupt_layer.py" ${_part} $<TARGET_FILE:jahengine>
+                     "${CMAKE_CURRENT_SOURCE_DIR}/script_compressed.js"
+                     "${CMAKE_SOURCE_DIR}/tests/support/shadercache_read.py" "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py"
+             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(shadercache.corrupt_layer.${_part} PROPERTIES TIMEOUT 60 LABELS "shadercache")
+    jah_builds(jahengine ROWS shadercache.corrupt_layer.${_part})
+    if(_part STREQUAL "cold")
+        set_tests_properties(shadercache.corrupt_layer.cold PROPERTIES FIXTURES_SETUP shadercacheCorruptLayer)
+    else()
+        set_tests_properties(shadercache.corrupt_layer.${_part} PROPERTIES FIXTURES_REQUIRED shadercacheCorruptLayer)
+    endif()
+endforeach()
+add_test(NAME shadercache.corrupt_layer.clean
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/corrupt_layer.py" clean
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(shadercache.corrupt_layer PROPERTIES TIMEOUT 60 LABELS "shadercache")
-jah_builds(jahengine ROWS shadercache.corrupt_layer)
+set_tests_properties(shadercache.corrupt_layer.clean PROPERTIES TIMEOUT 60 LABELS "shadercache"
+                     FIXTURES_CLEANUP shadercacheCorruptLayer)
+jah_no_display(shadercache.corrupt_layer.clean)
+jah_builds(none ROWS shadercache.corrupt_layer.clean)
 # shadercache.seed_boot.twin + shadercache.seed_boot — THE ACCEPTANCE at the app (test_shader_seed_boot.cpp's header): a
 # virgin data root and HOME on THE ONE WARM DRIVER CACHE the warm-up prepares (the lock's; never a cold one inside the cap:
 # the lead's ruling P4), the shader cache cold (the twin, whose saved cache make-seed.sh turns into the seed) and seeded
