@@ -6,8 +6,9 @@
 // reflect with albedo rho = 0.5 at roughness 1 under a uniform sky of radiance S (setAmbientSh's constant band - what
 // an escaping cone sees; no lamp): a wall voxel's surface radiance is
 //     L = E + a' ( (1 - e) L + e S )
-// (a' the surface's re-emission of what it gathers - rho x DA_hemi(1) = 0.351 for the diffuse lobe - and e the share of
-// the voxel's gather - its sides' TLAS rays - that ESCAPES the sealed room), so  L = ( E + a' e S ) / ( 1 - a' (1 - e) ).
+// (a' the surface's WHOLE lobe's re-emission of what it gathers - Form B's rho (1 - Es-bar) + Es-bar = 0.5095 at rho 0.5,
+// roughness 1: tests/support/ggx_albedo.h's CoupledLobe - and e the share of the voxel's gather - its sides' TLAS rays -
+// that ESCAPES the sealed room), so  L = ( E + a' e S ) / ( 1 - a' (1 - e) ).
 // THREE ARMS a tier, each a fresh room run to the feedback's rest:
 //   MAIN (E 1, S 0) - the series' limit E / (1 - a'(1 - e));
 //   THE SKY-LEAK ARM (E 0, S 1) - the escape share it MEASURES: L_sky = a' e S / (1 - a'(1 - e)), so
@@ -24,8 +25,8 @@
 //       door is seen to run (every brick of cascade 0 a frame, no outer cascade forced);
 //   (2) THE SERIES' LIMIT WITH NO ESCAPE (PHOTON-7 10-3 R12: physics, not a picked 3 % around a measured e): a sealed
 //       room escapes nothing, so the reference is E / (1 - a'), a' the material's WHOLE lobe by direct integration (the
-//       diffuse hemispherical albedo x rho + the dielectric's 4 % specular layer, F0 A-bar + B-bar - the store re-emits
-//       both) - the Jacobi within ONE STORE STEP of it (2^(floor(log2 L) - 10)), the feedback within that and its stop
+//       coupled diffuse's rho (1 - Es-bar) + the dielectric's 4 % specular layer, Es-bar = F0 A-bar + B-bar - the store
+//       re-emits both) - the Jacobi within ONE STORE STEP of it (2^(floor(log2 L) - 10)), the feedback within that and its stop
 //       law's code. The voxels are read on their ROOM-FACING side (the preflight's W3: a two-sided voxel's light is its
 //       two sides' mean, which averaged the void-lit outer face in - the old "escape": now c0 e = 0.000 exactly).
 //       DECLARED RED (OPEN_REDS, plan 1.6): on the gather the Jacobi reads -0.363 % of the limit at High and Epic, 5.92 q
@@ -98,6 +99,7 @@
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/ggx_albedo.h"
 #include "../support/lawline.h"
 
 #include <algorithm>
@@ -124,7 +126,10 @@ const float kE = 1.0f;       // the walls' emission (radiance), the main and the
 const float kRho = 0.5f;     // their albedo
 const float kHalfX = 4.0f, kHalfZ = 4.0f, kHeight = 4.0f, kThick = 0.3f;
 
-const double kADiffuse = kRho * enginetest::disneyDiffuseAlbedoHemi(1.0);   // a' = rho x DA_hemi(1), the lobe's integral
+// a' = THE WHOLE LOBE's re-emission of a uniform field (Form B, the coupled diffuse: tests/support/ggx_albedo.h derives
+// it): rho (1 - Es-bar) + Es-bar - the diffuse share and the dielectric's specular layer, which the store re-emits both
+const ggxalbedo::CoupledLobe kLobe = ggxalbedo::coupledLobe(1.0);
+const double kA = kLobe.whole(kRho);
 const int kCarryFadeFrames = 120;   // (7): a sustained change, the injected bricks carried in their frames
 // (5): every inner-wall voxel under a step of the store a frame (printed) - the FEWEST FRAMES THE LAW NEEDS, plus a tenth: the
 // lamp's 400 -> 200 moves the voxels inside its range by 0.9954 of their end state at most (99.54 codes, measured on the
@@ -294,8 +299,8 @@ int main(int argc, char **argv)
         a = Arm();
     };
     // e FROM THE SKY-LEAK ARM: L_sky = a' e S / (1 - a'(1 - e))  =>  e = L_sky (1 - a') / (a' (S - L_sky)).
-    const auto escapeOf = [](double lSky, double S) { return lSky * (1.0 - kADiffuse) / (kADiffuse * (S - lSky)); };
-    const double sStar = kE / (1.0 - kADiffuse);
+    const auto escapeOf = [](double lSky, double S) { return lSky * (1.0 - kA) / (kA * (S - lSky)); };
+    const double sStar = kE / (1.0 - kA);
     // ONE TIER A ROW (gi.bounce_series.<tier>: a fixture's 10 s budget, source.row_budget), named by the argument;
     // none = every tier. AND AT HIGH AND EPIC ONE PART A ROW (the second argument; PHOTON-7 stage 7: past the 10 s budget
     // whole): `series` - the sky-leak, main and operator arms and the resume arm, laws (1)-(4); `fade` - the main room to
@@ -333,7 +338,7 @@ int main(int argc, char **argv)
         }
         CHECK(sky.restFrames >= 0, "the sky-leak arm comes to rest");
         std::printf("   the sky-leak arm (E 0, S 1) at rest in %d frames: the ESCAPE e per cascade (a' %.4f):", sky.restFrames,
-                    kADiffuse);
+                    kA);
         size_t inner = 0, lit = 0;
         double peak01 = 0.0;   // (8): the brightest inner-wall voxel of cascades 0 and 1
         for (size_t c = 0; c < sky.cascades.size(); ++c) {
@@ -875,7 +880,7 @@ int main(int argc, char **argv)
         }
         if (doSeries) {
         const double ec = esc[0];
-        const double limit = kE / (1.0 - kADiffuse * (1.0 - ec));
+        const double limit = kE / (1.0 - kA * (1.0 - ec));
         double worst = 0.0;
         size_t over = 0;
         for (size_t i = 0; i < fb.voxels; ++i) {
@@ -902,16 +907,13 @@ int main(int argc, char **argv)
         // truncation (a'^64 L, nothing) - never a picked 3 % around a measured escape. The feedback adds its stop law's
         // own bound, (1)'s one code.
         // a' IS THE MATERIAL's WHOLE LOBE, by direct integration (the store re-emits both, the bounce's own rule): the
-        // diffuse hemispherical albedo x rho, plus the dielectric's 4 % specular layer, F0 A-bar + B-bar (kS 1). The
-        // diffuse-only a' (the fit's 0.3509) left the specular share out - the 2.7 % the store read "above" it.
-        double sA = 0.0, sB = 0.0;
-        enginetest::ggxSpecularAlbedoHemi(1.0, sA, sB);
-        const double aTrue = kRho * enginetest::disneyDiffuseAlbedoHemi(1.0) + 0.04 * sA + sB;
+        // coupled diffuse's rho (1 - Es-bar), plus the dielectric's 4 % specular layer, Es-bar = F0 A-bar + B-bar (kS 1).
+        const double aTrue = kA;
         const double limit0 = kE / (1.0 - aTrue);
         const double q0 = std::ldexp(1.0, int(std::floor(std::log2(limit0))) - 10);
         std::printf("   THE e = 0 LIMIT E / (1 - a'), a' %.5f (diffuse %.5f + specular %.5f, by integration) = %.5f (q %.6f): the "
                     "Jacobi-64 %+.6f (%+.3f %%), the feedback %+.6f, the operator's arm %.5f; the store's own a' %.5f\n", aTrue,
-                    kRho * enginetest::disneyDiffuseAlbedoHemi(1.0), 0.04 * sA + sB, limit0, q0, j64.mean - limit0,
+                    kRho * kLobe.albedoHemi(), kLobe.esBar(), limit0, q0, j64.mean - limit0,
                     100.0 * (j64.mean / limit0 - 1.0), fb.mean - limit0, lOp, j64.mean > 0.0 ? 1.0 - kE / j64.mean : -1.0);
         law("jacobi_vs_limit", std::fabs(j64.mean - limit0) / q0, "q", "<=", 1.0);
         law("feedback_vs_limit", std::fabs(fb.mean - limit0) / q0, "q", "<=", 1.0 + 0.01 * limit0 / q0);

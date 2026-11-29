@@ -7,12 +7,13 @@
 // the mirror the matte walls would lose the room the mirror shows them; if the mirror's card re-emitted its reflection
 // alike in every direction the energy would land where the mirror does not send it.
 // THE REFERENCE, by a SEEDED PATH TRACE of the same box in this test (no sphere assumption - the lead's E / (1 - rho-bar)
-// is the integrating sphere's form, exact only for equal reflectances: in a cube with one f = 0.95 mirror and a = 0.5 the
-// matte walls hold 2.178 E, not 2.353 E), with the walls' BRDF as the engine holds them:
-//   * a MATTE wall STORES E + a' G, G the cosine-weighted mean incoming radiance and a' = rho DA_hemi(1) + 0.04 A-bar(1) +
-//     B-bar(1) - the material's whole lobe by direct integration, card_closed_form's a' (the dielectric's 4 % specular
-//     share included) - and SENDS a ray arriving at cos mu E + ( rho DA( mu, 1 ) + 0.04 A-bar + B-bar ) G: the readers'
-//     view restore (jahHitBounceToward, jah_card_view.glsl), the diffuse lobe at its directional albedo;
+// is the integrating sphere's form, exact only for equal reflectances: in a cube with one f = 0.95 mirror the matte walls
+// do not hold E / (1 - a') - the reference prints both), with the walls' BRDF as the engine holds them:
+//   * a MATTE wall STORES E + a' G, G the cosine-weighted mean incoming radiance and a' = rho ( 1 - Es-bar ) + Es-bar,
+//     Es-bar = 0.04 A-bar(1) + B-bar(1) - the material's whole lobe (Form B's coupled diffuse and the dielectric's 4 %
+//     specular share) by direct integration, card_closed_form's a' (tests/support/ggx_albedo.h's CoupledLobe) - and SENDS
+//     a ray arriving at cos mu E + ( rho ( 1 - Es( mu ) ) + Es-bar ) G: the readers' view restore (jahHitBounceToward,
+//     jah_card_view.glsl), the coupled diffuse at its directional albedo;
 //   * the MIRROR sends E (its emission, Lambertian) plus R( mu ) times the radiance along its mirror direction,
 //     R( mu ) = F0 A( mu, 0 ) + B( mu, 0 ) - BRDF_Default's split DFG at the near-delta lobe by direct integration
 //     (enginetesthelpers.h ggxSpecularAlbedo, the alpha floor 1e-3), a function of the angle, never F0 alone.
@@ -37,6 +38,7 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/ggx_albedo.h"
 
 #include <algorithm>
 #include <chrono>
@@ -86,8 +88,8 @@ struct Rng {
 };
 struct Ref {
     double aP;                 // the matte walls' a' (the hemispherical mean: what a texel / a voxel STORES)
-    double rhoDA[257];         // ...toward a viewer at cos mu: rho DA( mu, 1 ) (the diffuse lobe's directional albedo, the
-    double specBar = 0.0;      //    engine's view restore) + the specular share's integral 0.04 A-bar + B-bar
+    double rhoDA[257];         // ...toward a viewer at cos mu: rho ( 1 - Es( mu ) ) (the coupled diffuse's directional
+    double specBar = 0.0;      //    albedo, the engine's view restore) + the specular share's integral Es-bar
     double toward(double mu) const
     {
         const double x = std::min(1.0, std::max(0.0, mu)) * 256.0;
@@ -236,12 +238,11 @@ int main(int, char **)
 {
     // ---- THE REFERENCE --------------------------------------------------------------------------------------------
     const auto t0 = std::chrono::steady_clock::now();
-    double A = 0.0, B = 0.0;
-    enginetest::ggxSpecularAlbedoHemi(1.0, A, B);
+    const ggxalbedo::CoupledLobe lobe = ggxalbedo::coupledLobe(1.0);
     Ref ref;
-    ref.aP = double(kRho) * enginetest::disneyDiffuseAlbedoHemi(1.0) + 0.04 * A + B;
-    ref.specBar = 0.04 * A + B;
-    for (int i = 0; i <= 256; ++i) ref.rhoDA[i] = double(kRho) * enginetest::disneyDiffuseAlbedo(double(i) / 256.0, 1.0);
+    ref.aP = lobe.whole(double(kRho));
+    ref.specBar = lobe.esBar();
+    for (int i = 0; i <= 256; ++i) ref.rhoDA[i] = double(kRho) * lobe.albedo(double(i) / 256.0);
     ref.R.resize(256);
     double Rmean = 0.0;
     for (size_t i = 0; i < ref.R.size(); ++i) {

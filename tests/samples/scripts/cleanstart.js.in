@@ -852,9 +852,9 @@ var FIDELITY = {
         // real "bright and neutral" assertion while no longer being tuned to a
         // GI-off world.
         // RE-BASELINED AGAIN (PHOTON-ENV-1): the teapot's sky and bounce reach
-        // it through the environment lobe, which carries the diffuse energy
-        // factor the sun's lobe always had (1/1.51 at matte roughness —
-        // MEASURE-1a decision b). Measured (107,108,96) = 103.7 mean. THE BAR IS
+        // it through the environment lobe, the same lobe as the sun's (the
+        // coupled diffuse since MATERIAL-ENERGY-1). Measured (107,108,96) =
+        // 103.7 mean on the old lobe. THE BAR IS
         // THE MEASUREMENT LESS 20 %: this sample is not open-to-open
         // pixel-deterministic (Epic GI + autoRefresh; DOCS/traps/ENGINE.md), and
         // a fifth is the swing its probes have been seen to take, while an

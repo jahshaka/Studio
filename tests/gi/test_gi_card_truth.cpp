@@ -10,10 +10,11 @@
 // facing the wall, shaded from the lamp by a matte black blocker (0.24 m square at x = 2.0-2.1); the sky black. The
 // wall's hemisphere sees the void, the blocker's dark side and the patch (its feedback onto the wall 0.004 % of the
 // wall's radiance: under the store's quantum), so the wall's radiance is the lamp's direct alone, in closed form:
-//     L(P -> V) = I mu atten(d) [ rho Dd(L, V) + F0 A(mu) + w B(mu) ]
-// - HlmsPbs's BRDF_Default diffuse lobe toward V (Disney at N.L, N.V, V.H, its energy factor) and, for a GATHER ray,
-// the specular lobe's integral (the lead's ruling: jah_rq_hit_direct.glsl's JAH_HIT_LOBE_INTEGRAL), A and B integrated
-// here from the GGX lobe (enginetesthelpers.h), never read from the engine's tables. The ray tier at High.
+//     L(P -> V) = I mu atten(d) [ rho g(N.L, N.V) + F0 A(mu) + w B(mu) ]
+// - HlmsPbs's BRDF_Default diffuse lobe toward V (Form B, the coupled diffuse: g = (1 - Es(N.L)) (1 - Es(N.V)) /
+// (1 - Es-bar), Es = F0 A + w B) and, for a GATHER ray, the specular lobe's integral (the lead's ruling:
+// jah_rq_hit_direct.glsl's JAH_HIT_LOBE_INTEGRAL), A and B integrated here from the GGX lobe (tests/support/ggx_albedo.h's
+// CoupledLobe), never read from the engine's tables. The ray tier at High.
 // THE BAR IS THE STORE'S QUANTUM q (the lead's ruling, R12): one half-float step at the reference R,
 // 2^(floor(log2 R) - 10) - every store and readback here is RGBA16F.
 // THE LAWS:
@@ -53,6 +54,7 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/ggx_albedo.h"
 #include "../support/lightfalloff.h"
 #include "../support/lawline.h"
 
@@ -85,13 +87,6 @@ void norm3(double a[3])
     for (int i = 0; i < 3; ++i) a[i] /= l;
 }
 
-/// HlmsPbs's diffuse lobe (JahBrdf_piece_all.any's jahDisneyDiffuse), restated
-double disney(double NdotL, double NdotV, double VdotH, double r)
-{
-    const double ef = 1.0 + (1.0 / 1.51 - 1.0) * r, fd90 = 0.5 * r + 2.0 * VdotH * VdotH * r;
-    return (1.0 + (fd90 - 1.0) * std::pow(1.0 - NdotL, 5.0)) * (1.0 + (fd90 - 1.0) * std::pow(1.0 - NdotV, 5.0)) * ef;
-}
-
 /// THE WALL'S EXACT RADIANCE from P (on its +x face) toward the unit V, as a gather ray takes it
 double wallRadiance(const double P[3], const double V[3])
 {
@@ -100,21 +95,13 @@ double wallRadiance(const double P[3], const double V[3])
     norm3(L);
     const double mu = std::max(0.0, L[0]);
     if (!(mu > 0.0) || !(V[0] > 0.0)) return 0.0;
-    double H[3] = { L[0] + V[0], L[1] + V[1], L[2] + V[2] };
-    norm3(H);
     const double E = kI * mu * lightFalloff(d, kRange, kSrc);
-    // the lobe's A and B at r = 1, integrated once over 2048 cosines (linear between: the table's error ~1e-8)
-    static std::vector<double> tabA, tabB;
-    if (tabA.empty()) {
-        tabA.resize(2049);
-        tabB.resize(2049);
-        for (int k = 0; k <= 2048; ++k) enginetest::ggxSpecularAlbedo(double(k) / 2048.0, 1.0, tabA[k], tabB[k], 96);
-    }
-    const double x = mu * 2048.0;
-    const int k = std::min(2047, int(x));
-    const double f = x - double(k);
-    const double A = tabA[k] + (tabA[k + 1] - tabA[k]) * f, B = tabB[k] + (tabB[k + 1] - tabB[k]) * f;
-    return E * (kAlb * disney(mu, V[0], std::max(0.0, dot3(V, H)), 1.0) + gF0 * A + gW * B);
+    // the lobe's A and B at r = 1, integrated once at 257 cosines (linear between), the wall's stored lobe as read back
+    static ggxalbedo::CoupledLobe lobe = ggxalbedo::coupledLobe(1.0, gF0, gW, 257);
+    lobe.f0kS = gF0;
+    lobe.kS = gW;
+    const ggxalbedo::AB ab = lobe.at(mu);
+    return E * (kAlb * lobe.g(mu, V[0]) + gF0 * ab.A + gW * ab.B);
 }
 
 /// a ray against an axis-aligned box: its entry distance, or -1

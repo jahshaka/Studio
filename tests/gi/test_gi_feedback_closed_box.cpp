@@ -8,21 +8,21 @@
 // room) whose inner walls EMIT a uniform radiance E = 0.1 and reflect with albedo rho = 0.9 at roughness 1 (a dielectric,
 // F0 0.04), no sky. THE CLOSED FORM (checked by hand): a wall's surface radiance is its emission plus its re-emission of
 // what it gathers, L = E + a' <L_in> - <L_in> the cosine-weighted mean radiance its hemisphere sees, a' the material's WHOLE
-// lobe integral: the diffuse hemispherical albedo rho x DA_hemi(1) plus the 4 % specular layer's F0 A-bar + B-bar
-// (enginetest::disneyDiffuseAlbedoHemi / ggxSpecularAlbedoHemi, by direct integration; gi.bounce_series (2)'s a'). In a
+// lobe integral: Form B's coupled diffuse rho ( 1 - Es-bar ) plus the 4 % specular layer's Es-bar = F0 A-bar + B-bar
+// (tests/support/ggx_albedo.h's CoupledLobe, by direct integration, which derives it; gi.bounce_series (2)'s a'). In a
 // SEALED room of one E and one a' the uniform L* = E / (1 - a') satisfies it EXACTLY at every point (every direction of
 // every hemisphere ends on a wall at L*, so <L_in> = L*), and it is the UNIQUE fixed point (a' < 1: a contraction).
-// a' = 0.9 x 0.70542 + 0.01901 = 0.65390, L* = 0.1 / 0.34610 = 0.28893.
+// a' = 0.9 x 0.98099 + 0.01901 = 0.90190, L* = 0.1 / 0.09810 = 1.01938.
 // THE PAIR (parts pair.up / pair.down, gi.feedback_facing_pair.*): TWO CONCENTRIC SPHERES - the inner (radius 1 m, its faces outward)
-// emitting E1 = 0.1 with albedo 0.9 (a1 = 0.65390), the outer (radius 3 m, its faces inward) not emitting, albedo 0.98
-// (a2 = 0.98 x 0.70542 + 0.01901 = 0.71032), nothing else. THE CLOSED FORM (checked by hand): by symmetry each sphere's
+// emitting E1 = 0.1 with albedo 0.9 (a1 = 0.90190), the outer (radius 3 m, its faces inward) not emitting, albedo 0.98
+// (a2 = 0.98 x 0.98099 + 0.01901 = 0.98038), nothing else. THE CLOSED FORM (checked by hand): by symmetry each sphere's
 // radiance is uniform; the inner sphere's hemisphere sees only the outer (F12 = 1), the outer's sees the inner over the
 // share F21 = (r1 / r2)^2 = 1/9 of its cosine-weighted hemisphere (the inner sphere's projected solid angle from any point of
 // the outer, over pi: exactly the area ratio for concentric spheres) and itself over the rest, so
 //   L1 = E1 + a1 L2,   L2 = a2 ( F21 L1 + (1 - F21) L2 )
-//   =>  L2 = a2 F21 E1 / ( 1 - a2 (1 - F21) - a1 a2 F21 ) = 0.024898,  L1 = E1 + a1 L2 = 0.116281.
+//   =>  L2 = a2 F21 E1 / ( 1 - a2 (1 - F21) - a1 a2 F21 ) = 0.359441,  L1 = E1 + a1 L2 = 0.424180.
 // The pair's Jacobi matrix [[0, a1], [a2 F21, a2 (1 - F21)]] has eigenvalues (a2 (1 - F21) +- sqrt( (a2 (1 - F21))^2 +
-// 4 a1 a2 F21 )) / 2 = +0.705, -0.073: a sign-flipping mode (-s) - the two-surface exchange the iteration must not orbit in.
+// 4 a1 a2 F21 )) / 2 = +0.973, -0.101: a sign-flipping mode (-s) - the two-surface exchange the iteration must not orbit in.
 // THE PARTS: box.up / box.down (the closed form and the emission stepped up; the down row steps it up to its rest and
 // back), pair.up / pair.down (the same, the spheres), scroll (gi.scroll_slab
 // G's ingredients: a two-cascade 64-cell chain at High - 5 m / 20 m - the roof open to a sun of 5 and a sky of 0.05, an
@@ -42,18 +42,17 @@
 //        but WITH the write hold: "feedback = Jacobi" means the feedback equals the HELD Jacobi) - the Jacobi against the
 //        closed form is what the gather reads off it, the feedback against the Jacobi is where the iteration stops.
 //        DECLARED RED to GATHER-TRUTH-1 (the lead, 2026-11-02): at 2E box -1.492 % (the Jacobi -1.428 %, worst 6.21 codes),
-//        pair inner +0.747 %, outer +8.451 % (worst 9.35) on this lane's tip (at E photon-7: -18.68 / +0.49 / +6.59 %); the
-//        closed form above is LAMBERTIAN while HlmsPbs's diffuse is
-//        Disney and the hit read sends the bounce by DA(N.V) / DA_hemi - the expectation to be re-derived from the lobe
-//        reference (GATHER-TRUTH-1 S0). Never loosened here.
+//        pair inner +0.747 %, outer +8.451 % (worst 9.35) on this lane's tip (at E photon-7: -18.68 / +0.49 / +6.59 %) -
+//        measured on the old Disney lobe; the closed form above is Form B's whole lobe since MATERIAL-ENERGY-1 stage 5
+//        (the stores and the hit read couple it since its stage 4), re-measured at that feature's end. Never loosened here.
 //   (ii') MONOTONE TO THE NEW FIXED POINT (box, pair, lamp; up and down), per voxel: after a step UP of the sources the old
 //        fixed point is a SUB-solution, x_old = A x_old + b_old <= A x_old + b_new, and for a positive A every update in
 //        ANY order - Jacobi, Gauss-Seidel, the feedback's asynchronous slices - keeps x non-decreasing and <= x* (by
 //        induction): no voxel moves down and none passes its new fixed point (the value it rests at). A step DOWN mirrors
 //        it (the old fixed point a SUPER-solution). The one allowance is THE WRITE HOLD: a half's write is skipped within
 //        max( 1, 0.5 / (1 - r) ) store steps of what it stores (capped at 0.8 of a code), r <= the scene's largest lobe
-//        a', so the store follows its iterate only to within hold = max( 1, 0.5 / (1 - a') ) steps - 1.445 at the box's
-//        a' 0.654 (derived at monotoneLaw). A scheduler's pause cannot break it; an orbit, an overshoot or a read of a
+//        a', so the store follows its iterate only to within hold = max( 1, 0.5 / (1 - a') ) steps - 5.097 at the box's
+//        a' 0.902 (derived at monotoneLaw). A scheduler's pause cannot break it; an orbit, an overshoot or a read of a
 //        stale or mixed state can. The box's and the pair's steps are MATERIAL SWAPS (setNodeMaterial: the emission doubled, then halved
 //        back) - DECLARED RED to MATERIAL-SWAP-1 (its acceptance, this tip at the derived hold: box up 1,281 against the
 //        step / 15,651 past, box down 125 / 0, pair up 1,472 / 6,914; photon-7's own and worse there at one step's
@@ -82,6 +81,7 @@
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/ggx_albedo.h"
 #include "../support/lawline.h"
 
 #include <algorithm>
@@ -116,9 +116,8 @@ double storeStep(double L)
 }
 double lobe(double rho)
 {
-    double sA = 0.0, sB = 0.0;
-    enginetest::ggxSpecularAlbedoHemi(1.0, sA, sB);
-    return rho * enginetest::disneyDiffuseAlbedoHemi(1.0) + 0.04 * sA + sB;
+    static const ggxalbedo::CoupledLobe l = ggxalbedo::coupledLobe(1.0);
+    return l.whole(rho);
 }
 MaterialId material(Scene *s, float rho, float emission)
 {
@@ -368,8 +367,7 @@ int main(int argc, char **argv)
             s->setAmbient(Colour(0.05f, 0.05f, 0.05f), Colour(0.05f, 0.05f, 0.05f));
         }
         std::printf("   the box: a' %.5f (diffuse %.5f + specular %.5f, by integration); L* = E / (1 - a') = %.6f\n", a1,
-                    kRho * enginetest::disneyDiffuseAlbedoHemi(1.0), a1 - kRho * enginetest::disneyDiffuseAlbedoHemi(1.0),
-                    target[0]);
+                    a1 - lobe(0.0), lobe(0.0), target[0]);
         enginetest::testCameraLookAt(view, Vec3(0.0f, 2.0f, 0.0f), Vec3(0.0f, 2.0f, -3.0f));
     }
     GiParams gi;
@@ -454,7 +452,8 @@ int main(int argc, char **argv)
     // at most the operator's bound, the scene's largest lobe a' (the brick's prior and every measured ratio are under it).
     // So the store follows its iterate only to within that hold: a held half released by a later write meets it from up to
     // a hold away, and a resting half sits up to a hold off its fixed point - the law allows hold = max( 1, 0.5 / (1 - a') )
-    // steps (the code cap only lowers it): 1.445 at a' 0.654 (the box, the lamp rooms), 1.726 at the pair's outer 0.710.
+    // steps (the code cap only lowers it): 5.097 at a' 0.902 (the box, the lamp rooms), 25.48 at the pair's outer 0.980,
+    // 1.019 at photon-room's shell (`geom`, rho 0.5: 0.510).
     const double aMax = spheres ? std::max(a1, a2) : (has("geom") ? lobe(0.5) : a1);
     const double hold = std::max(1.0, 0.5 / (1.0 - aMax));
     const auto monotoneLaw = [&](const char *what, int dir, bool picture) {

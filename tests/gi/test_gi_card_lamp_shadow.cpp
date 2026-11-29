@@ -10,7 +10,7 @@
 //   (1) BOTH SHADOWS ARE ON THE CARD, AGAINST THE ANALYTIC UMBRA (R12; it was "under a quarter of the lit points'"):
 //       each point's DIRECT half (the radiance less its indirect and flat halves) - (a) at every umbra point 0 within
 //       the stores' steps (q of the RGBA16F radiance plus the RGBA16F halves' half steps since REDS-1; measured: the worst 0.95 of
-//       it), (b) at the lit points the lamp's closed form at the texel's own point, I mu atten(d) rho Dd(L, N), their
+//       it), (b) at the lit points the lamp's closed form at the texel's own point, I mu atten(d) rho (1 - Es(mu)), their
 //       mean within q (measured -0.04 %, 0.59 q);
 //   (2) THE SHADOW AND THE BOUNCE FOLLOW THE MOVED MOVER: the mover stepped 1.0 m along +z inside the lamp's range (its
 //       LampShadow region stales the direct of the cards in the lamp's sphere; a mover IS GI geometry (stage 8A - the old
@@ -65,6 +65,7 @@
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/ggx_albedo.h"
 
 #include <algorithm>
 #include <cmath>
@@ -233,22 +234,21 @@ int main(int argc, char **argv)
         size_t ok0 = 0;
         read(r0, ok0);
         // (1) THE ANALYTIC UMBRA: each point's DIRECT half (the radiance less its indirect and flat halves) - in the
-        // umbra exactly 0, lit the lamp's closed form at the texel's own point, I mu atten(d) rho Dd(L, N) (the card
-        // holds the direct at V = N; the falloff the Karis window with the 0.1 m source clamp)
+        // umbra exactly 0, lit the lamp's closed form at the texel's own point, I mu atten(d) rho (1 - Es(mu)) - Form B's
+        // light factor: the card holds the direct at the MEAN VIEW, where the view factor (1 - Es(N.V)) / (1 - Es-bar)
+        // averages 1 (jah_card_view.glsl); Es the default dielectric's at roughness 0.9 by direct integration
+        // (tests/support/ggx_albedo.h); the falloff the Karis window with the 0.1 m source clamp)
         const auto qOf = [](double R) { return R > 0.0 ? std::ldexp(1.0, int(std::floor(std::log2(R))) - 10) : 0.0; };
         // the half step of the Indirect and Flat layers - RGBA16F rounded to nearest since REDS-1 (they were R11G11B10F,
         // a 6-bit mantissa): half a step of the half float's 10-bit mantissa
         const auto halfLayer = [](double v) {
             return v > 0.0 ? std::ldexp(1.0, int(std::floor(std::log2(v))) - 11) : 0.0;
         };
+        const ggxalbedo::CoupledLobe lobe = ggxalbedo::coupledLobe(0.9);
         const auto lampDirect = [&](const float P[3]) {
             const double lx = lampPos.x - P[0], ly = lampPos.y - P[1], lz = lampPos.z - P[2];
             const double d = std::sqrt(lx * lx + ly * ly + lz * lz), mu = std::max(0.0, ly / d);
-            double H[3] = { lx / d, ly / d + 1.0, lz / d };
-            const double hl = std::sqrt(H[0] * H[0] + H[1] * H[1] + H[2] * H[2]);
-            const double NoH = hl > 0.0 ? H[1] / hl : 0.0, r = 0.9;
-            const double ef = 1.0 + (1.0 / 1.51 - 1.0) * r, fd90 = 0.5 * r + 2.0 * NoH * NoH * r;
-            const double dd = (1.0 + (fd90 - 1.0) * std::pow(1.0 - mu, 5.0)) * ef;   // viewScatter 1 at V = N
+            const double dd = 1.0 - lobe.es(mu);
             const double x = d / 6.0, w = std::min(1.0, std::max(0.0, 1.0 - x * x * x * x));
             return 30.0 * mu * (w * w) / std::max(d * d, 0.01) * 0.6 * dd;
         };

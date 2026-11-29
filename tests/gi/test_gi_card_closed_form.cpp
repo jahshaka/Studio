@@ -5,8 +5,9 @@
 // ray tier at High, the cards on, one still view inside the room. A card texel holds E + a' G (the relight: its Flat layer
 // the emission and the specular lobe's share, its Indirect the diffuse's - JahCardLight_cs.glsl), G its gather of the
 // room. A sealed room escapes nothing, so on the INNER faces the series' limit is
-//     L = E / ( 1 - a' ),   a' = rho DA_hemi(1) + F0 A-bar(1) + B-bar(1)
-// (the material's whole lobe by direct integration, enginetesthelpers.h - never read from the engine's tables), and
+//     L = E / ( 1 - a' ),   a' = rho ( 1 - Es-bar(1) ) + Es-bar(1),   Es-bar = F0 A-bar + B-bar
+// (the material's whole lobe - Form B's coupled diffuse and the specular layer - by direct integration,
+// tests/support/ggx_albedo.h's CoupledLobe, which derives it - never read from the engine's tables), and
 // on the OUTER faces, which see the black void alone, L = E exactly.
 // THE BAR IS THE STORE'S QUANTUM q (the lead's ruling, R12): one half-float step at the reference.
 // THE LAWS, at the cards' rest:
@@ -30,6 +31,7 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/ggx_albedo.h"
 
 #include <algorithm>
 #include <cmath>
@@ -78,12 +80,11 @@ int main(int, char **)
     int frames = 1;
     const auto run = [&](int n) { enginetest::frames(e, n); frames += n; };
     // THE LIMIT, by direct integration
-    double A = 0.0, B = 0.0;
-    enginetest::ggxSpecularAlbedoHemi(1.0, A, B);
-    const double aTrue = double(kRho) * enginetest::disneyDiffuseAlbedoHemi(1.0) + 0.04 * A + B;
+    const ggxalbedo::CoupledLobe lobe = ggxalbedo::coupledLobe(1.0);
+    const double aTrue = lobe.whole(double(kRho));
     const double limit = double(kE) / (1.0 - aTrue);
-    std::printf("   a' = rho DA_hemi(1) + 0.04 A-bar + B-bar = %.5f; the inner faces' limit E / (1 - a') = %.5f\n", aTrue,
-                limit);
+    std::printf("   a' = rho (1 - Es-bar) + Es-bar = %.5f (Es-bar %.5f, the diffuse share's quadrature %.5f); the inner faces' "
+                "limit E / (1 - a') = %.5f\n", aTrue, lobe.esBar(), lobe.albedoHemi(), limit);
     bool inner = true, outer = true;
     for (const int rays : { 16, 128 }) {
         e->setArm("gi.truthRays", rays == 16 ? 0.0 : double(rays));

@@ -164,4 +164,80 @@ inline AB directional(double v, double r, double tol, double &err)
     return { e.A / kPi, e.B / kPi };
 }
 
+/// FORM B, THE COUPLED DIFFUSE LOBE, INTEGRATED HERE (MATERIAL-ENERGY-1 stage 5): HlmsPbs's BRDF_Default diffuse since the
+/// fork's stage 3b (JahBrdf's jahCoupledDiffuse; the owner's ruling, ledger 4453) restated from its LAW - never the
+/// shader's text, never the engine's table. The suites' closed forms (enginetesthelpers.h's rows, tests/gi) and the lab's
+/// card verbs (src/lab/labsession.cpp) read it. Per channel, relative to a Lambertian kD = rho / pi,
+///     g( mu_l, mu_v ) = ( 1 - Es( mu_l ) ) ( 1 - Es( mu_v ) ) / ( 1 - Es-bar ),
+///     Es( mu ) = F0kS A( mu ) + kS B( mu ),   Es-bar = 2 int_0^1 Es( mu ) mu dmu,
+/// A and B this instrument's directional() at `nodes` cosines k / ( nodes - 1 ), linear between them; F0kS = F0 x kS and
+/// kS the specular texel as the stores encode it (the default dielectric: 0.04 and 1).
+/// THE CLOSED FORMS, derived: g is constant in the azimuth, so the directional albedo toward mu_v is
+///     a( mu_v ) = ( 1 / pi ) int g mu_l dw_l = ( 1 - Es( mu_v ) ) [ 2 int ( 1 - Es ) mu dmu ] / ( 1 - Es-bar ) = 1 - Es( mu_v )
+/// (2 int mu dmu = 1), and over a uniform incoming field (the bounce's re-emission) a-bar = 2 int a mu dmu = 1 - Es-bar.
+/// So a surface of albedo rho re-emits of a uniform field its WHOLE lobe
+///     a' = rho ( 1 - Es-bar ) + Es-bar
+/// - the diffuse share and the specular layer's own Es-bar beside it (every old a' = rho DA_hemi + F0 A-bar + B-bar).
+/// The integrals below are TAKEN, not assumed: 2-point Gauss-Legendre in each cell between nodes, where ( 1 - Es ) mu is
+/// quadratic and a( mu ) mu too - so each is exact for the interpolant and the derivation above is what they return.
+struct CoupledLobe {
+    double f0kS = 0.04, kS = 1.0;
+    std::vector<AB> ab;   ///< A, B at the nodes
+    AB bar;               ///< A-bar, B-bar: 2 int A mu dmu and 2 int B mu dmu, taken at the nodes (moment below)
+    AB at(double mu) const
+    {
+        const double x = std::min(1.0, std::max(0.0, mu)) * double(ab.size() - 1);
+        const size_t k = std::min(ab.size() - 2, size_t(x));
+        const double t = x - double(k);
+        return { ab[k].A + (ab[k + 1].A - ab[k].A) * t, ab[k].B + (ab[k + 1].B - ab[k].B) * t };
+    }
+    double es(double mu) const
+    {
+        const AB x = at(mu);
+        return f0kS * x.A + kS * x.B;
+    }
+    /// 2 int_0^1 f( mu ) mu dmu over the nodes' cells
+    template <class F>
+    double moment(const F &f) const
+    {
+        const double h = 1.0 / double(ab.size() - 1), d = 0.5 * h / std::sqrt(3.0);
+        double s = 0.0;
+        for (size_t k = 0; k + 1 < ab.size(); ++k) {
+            const double c = h * (double(k) + 0.5);
+            s += f(c - d) * (c - d) + f(c + d) * (c + d);
+        }
+        return s * h;   // 2 x ( h / 2 ) x the two nodes
+    }
+    /// Es-bar = 2 int Es mu dmu = F0kS A-bar + kS B-bar (the texel's f0kS and kS as they stand: a caller may set them
+    /// after the nodes)
+    double esBar() const { return f0kS * bar.A + kS * bar.B; }
+    double g(double muL, double muV) const { return (1.0 - es(muL)) * (1.0 - es(muV)) / (1.0 - esBar()); }
+    /// a( mu_v ), the light's hemisphere integrated
+    double albedo(double muV) const
+    {
+        return moment([&](double mu) { return 1.0 - es(mu); }) * (1.0 - es(muV)) / (1.0 - esBar());
+    }
+    /// a-bar, the view's hemisphere integrated over a( mu_v )
+    double albedoHemi() const
+    {
+        const double light = moment([&](double mu) { return 1.0 - es(mu); });
+        return moment([&](double mu) { return light * (1.0 - es(mu)) / (1.0 - esBar()); });
+    }
+    /// a' = rho a-bar + Es-bar: the whole lobe's re-emission of a uniform field
+    double whole(double rho) const { return rho * albedoHemi() + esBar(); }
+};
+inline CoupledLobe coupledLobe(double r, double f0kS = 0.04, double kS = 1.0, int nodes = 65, double tol = 1e-9)
+{
+    CoupledLobe l;
+    l.f0kS = f0kS;
+    l.kS = kS;
+    l.ab.resize(size_t(std::max(2, nodes)));
+    for (size_t k = 0; k < l.ab.size(); ++k) {
+        double e = 0.0;
+        l.ab[k] = directional(double(k) / double(l.ab.size() - 1), r, tol, e);
+    }
+    l.bar = { l.moment([&](double mu) { return l.at(mu).A; }), l.moment([&](double mu) { return l.at(mu).B; }) };
+    return l;
+}
+
 }   // namespace ggxalbedo
