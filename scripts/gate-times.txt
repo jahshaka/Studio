@@ -707,3 +707,4 @@ db.layer_guard 0.05  solo 2026-11-29 at f32ef10d1 (spec.sh reprice, run 20261129
 source.db_error_looks 0.25  solo 2026-11-29 at f32ef10d1 (spec.sh reprice, run 20261129T010715-f32ef10d1-p346493)
 source.sqlite_one_door 0.36  solo 2026-11-23 at 216507f6b (spec.sh reprice, run 20261123T235825-216507f6b-p1151957)
 document.standalone 0.01  solo 2026-11-29 at f32ef10d1 (spec.sh reprice, run 20261129T010707-f32ef10d1-p329888)
+tooling.warm_cold_share 2.93  solo 2026-11-29 at 94973aabd (spec.sh reprice, run 20261129T022914-94973aabd-p1818954)
