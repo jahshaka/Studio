@@ -29,10 +29,11 @@ jah_gpu_row(lab.monitor CLASS engine FRAMES 127
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(lab.monitor PROPERTIES TIMEOUT 60 LABELS "lab")
 
-# lab.card_set_binds (PHOTON-7 stage 10-3, F3 and its fit) - THE REST SET IS THE POSE's AT ONE FRUSTUM, BY TWO PATHS, WHERE
-# THE ATLAS BINDS: atom-street at 1920 x 1080 (its demand fills the 256 pages), at rest at the street's pose, then a far
-# pose and back; the set back at the pose is the first rest's (card_set_binds.sh). 1200 frames.
-jah_gpu_row(lab.card_set_binds CLASS engine FRAMES 1200
+# lab.card_set_binds (PHOTON-7 stage 10-3, F3 and its fit; HISTORY-1 stage 3) - THE REST SET IS THE POSE's AT ONE FRUSTUM,
+# BY THREE PATHS, WHERE THE ATLAS BINDS: atom-street at 1920 x 1080 (its demand fills the 256 pages), at rest at the
+# street's pose, then a far pose and back, then the far pose a frame longer and back (the other read-back phase); the set
+# back at the pose is the first rest's both times (card_set_binds.sh). 2001 frames.
+jah_gpu_row(lab.card_set_binds CLASS engine FRAMES 2001
     COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/card_set_binds.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/card_set_binds
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(lab.card_set_binds PROPERTIES TIMEOUT 60 LABELS "lab")
