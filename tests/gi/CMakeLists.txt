@@ -42,13 +42,67 @@ set_tests_properties(photon.tiers PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscr
 set_tests_properties(photon.tiers PROPERTIES JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(photon.tiers)
 
-# THE CASCADE SUITE UNDER ASan (PHOTON_SPEC G1, round-2 F1). The per-cascade
-# dirty path replaces a live cascade's VOXELISER under a kept VctLighting, and
-# every failure path around that swap is a candidate use-after-free: the lighting
-# holds the voxeliser by raw pointer and `fillConstBufferData` walks it on every
-# pass. Case 13 forces a throw on the far side of the swap on purpose; a build
-# that deletes the replacement there reads freed memory on the next frame, and
-# THIS is the binary that says so.
+# THE CASCADE SUITE, PLAIN AND UNDER ASan (ROUTE-ROWS-1 stage 3; TEST-STREAMLINE-1's ruling of 2026-11-03: gi.cascades' laws
+# ran ONLY as the gi.cascades_asan.* rows - URGENT #59 - and none was in FAST). ONE SOURCE, TWO BINARIES: test_gi_cascades
+# (JahshakaEngine) runs the six parts as gi.cascades.<part>, every pass's guards; test_gi_cascades_asan (JahshakaEngineAsan)
+# runs the same six as gi.cascades.<part>_asan, their `long` twins (source.testing_rules R17: one source, one argv, one
+# environment but the sanitizer's options, one frame count): FAST drops them, a feature end reaching them and LONG run them.
+# WHY A SANITIZER TWIN (PHOTON_SPEC G1, round-2 F1): the per-cascade dirty path replaces a live cascade's VOXELISER under a
+# kept VctLighting, and every failure path around that swap is a candidate use-after-free: the lighting holds the voxeliser
+# by raw pointer and `fillConstBufferData` walks it on every pass. Case 13 forces a throw on the far side of the swap on
+# purpose; a build that deletes the replacement there reads freed memory on the next frame, and the _asan binary says so.
+# SIX ROWS, ONE PROOF EACH (HARNESS-2, 2026-10-29; split by proof, the test_engine_asan.partN precedent). The one row
+# gi.cascades_asan (deleted) ran all 23 sub-cases in one process: 50.68 s, over the 45-s quiet law. Every case keeps its frames
+# and its bars; a part stages the state an earlier case used to leave (test_gi_cascades.cpp's header). Every part runs on the
+# rays (the gather: the minimum GPU traces) and declares its route on its chain's first frame.
+# FRAMES: the part's own count (it prints "frames rendered"). Each row is the END-TO-END PROOF of one law of the chain:
+#   .schedule  THE CAMERA'S SCHEDULE: an open builds once where the camera is, rest costs nothing, a sway inside the band costs
+#              nothing, a scroll pays at most one cascade a frame, a teleport is N counted rebuilds and never black, the near
+#              field holds over a walk, every centre sits on its quantum's lattice.
+#   .faults    A FAILED REBUILD CHANGES NOTHING BUT THE CLOCK (cases 11, 13): the use-after-free class the twin exists for -
+#              the failure paths around a cascade's voxeliser.
+#   .edits     AN EDIT RE-VOXELISES EXACTLY THE CASCADES THAT HOLD IT, never the whole chain - a boxed edit as REGION
+#              rebuilds in every cascade its box reaches, in the frame (A1), one with no box one cascade a frame (case 7's
+#              edits, 14's budget, 15/15b's merged dirty boxes and their light resting at a fresh build's).
+#   .ambient   THE CHAIN CARRIES THE AMBIENT AS ONE CASCADE DOES, diffuse and open-space specular, each within a code (4, 7).
+#   .mover     A DECLARED MOVER IS LIT AT THE POSE IT IS IN, on the gather, at three poses of cascade 0: at rest a fresh
+#              build's within a code, and the motion's residue within the history's lag of the rest (case 12's derivation).
+#   .still     A STILL TURNED BY SCRIPT: at rest a fresh build's within a code (the mirror's move quantum printed).
+# (every row NAMED, never a loop variable: the selector resolves a set_tests_properties by the rows it names, and an
+# unresolved name falls back to the whole directory)
+add_executable(test_gi_cascades test_gi_cascades.cpp)
+set_target_properties(test_gi_cascades PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
+    INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_gi_cascades PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_gi_cascades PRIVATE JahshakaEngine)
+add_dependencies(test_gi_cascades JahshakaEngineMedia)
+jah_gpu_row(gi.cascades.schedule CLASS engine COMMAND test_gi_cascades schedule
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_gpu_row(gi.cascades.faults CLASS engine COMMAND test_gi_cascades faults
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_gpu_row(gi.cascades.edits CLASS engine COMMAND test_gi_cascades edits
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_gpu_row(gi.cascades.ambient CLASS engine COMMAND test_gi_cascades ambient
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_gpu_row(gi.cascades.mover CLASS engine COMMAND test_gi_cascades mover
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_gpu_row(gi.cascades.still CLASS engine COMMAND test_gi_cascades still
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+# (TIMEOUT 60, the law's cap; each part priced from its own solo run in gate-times.txt)
+set_tests_properties(gi.cascades.schedule gi.cascades.faults gi.cascades.edits gi.cascades.ambient gi.cascades.mover
+                     gi.cascades.still PROPERTIES TIMEOUT 60 LABELS "engine" RESOURCE_LOCK gi_chain COST ${JAH_COST_GI_CHAIN})
+set_tests_properties(gi.cascades.schedule PROPERTIES JAHSHAKA_TEST_FRAMES 1077)
+set_tests_properties(gi.cascades.faults PROPERTIES JAHSHAKA_TEST_FRAMES 90)
+set_tests_properties(gi.cascades.edits PROPERTIES JAHSHAKA_TEST_FRAMES 613)
+set_tests_properties(gi.cascades.ambient PROPERTIES JAHSHAKA_TEST_FRAMES 178)
+set_tests_properties(gi.cascades.mover PROPERTIES JAHSHAKA_TEST_FRAMES 601)
+set_tests_properties(gi.cascades.still PROPERTIES JAHSHAKA_TEST_FRAMES 243)
 if(JAHSHAKA_ASAN AND TARGET JahshakaEngineAsan)
     add_executable(test_gi_cascades_asan test_gi_cascades.cpp)
     set_target_properties(test_gi_cascades_asan PROPERTIES
@@ -65,54 +119,30 @@ if(JAHSHAKA_ASAN AND TARGET JahshakaEngineAsan)
     add_dependencies(test_gi_cascades_asan JahshakaEngineMedia)
     target_compile_options(test_gi_cascades_asan PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_gi_cascades_asan PRIVATE -fsanitize=address)
-    # SIX ROWS, ONE PROOF EACH (HARNESS-2, 2026-10-29; split by proof, the test_engine_asan.partN precedent; out of the ship
-    # set since draft B, TEST-STREAMLINE-1 4a: the sanitizers' ship rows are test_engine_asan's two halves). The one row gi.cascades_asan (deleted) ran all 23
-    # sub-cases in one process: 50.68 s, over the 45-s quiet law, and timed out at 60 s on two trees under load. Every case
-    # keeps its frames and its bars; a part stages the state an earlier case used to leave (test_gi_cascades.cpp's header).
-    # FRAMES: the part's own count (it prints "frames rendered"). Each row is the END-TO-END PROOF of one law of the chain:
-    #   .schedule      THE CAMERA'S SCHEDULE: an open builds once where the camera is, rest costs nothing, a sway inside the
-    #                  band costs nothing, a scroll pays at most one cascade a frame, a teleport is N counted rebuilds and
-    #                  never black, the near field holds over a walk, every centre sits on its quantum's lattice.
-    #   .faults        A FAILED REBUILD CHANGES NOTHING BUT THE CLOCK (cases 11, 13): the use-after-free class this binary
-    #                  exists for - the failure paths around a cascade's voxeliser.
-    #   .edits         AN EDIT RE-VOXELISES EXACTLY THE CASCADES THAT HOLD IT, never the whole chain - a boxed edit as
-    #                  REGION rebuilds in every cascade its box reaches, in the frame (A1), one with no box one cascade a
-    #                  frame (case 7's edits, 14's budget, 15/15b's merged dirty boxes and their light resting at a fresh build's).
-    #   .ambient       THE CHAIN CARRIES THE AMBIENT AS ONE CASCADE DOES, diffuse and open-space specular, each within a code (4, 7).
-    #   .mover         A2's LAW: a declared mover is lit at the pose it is in - motion against rest within 16 codes, no
-    #                  pixel off by 10, the rest a fresh build's within a code - at three poses of cascade 0, the rays off.
-    #   .mover_routes  AT REST A FRESH BUILD'S on the two other routes: the rays ON (the view GATHERS since ROUTE-ROWS-1
-    #                  stage 0; it took the screen integrate before - NONDET-1's reproduction is that route's, pinned at
-    #                  nondet-1-repro-base; its motion residue printed, PHOTON-7's leftover) and a STILL
-    #                  turned by script (the mirror's move quantum printed).
-    # (every row NAMED, never a loop variable: the selector resolves a set_tests_properties by the rows it names, and an
-    # unresolved name falls back to the whole directory - 94 gi rows for a one-row edit)
-    jah_gpu_row(gi.cascades_asan.schedule CLASS engine COMMAND test_gi_cascades_asan schedule
+    jah_gpu_row(gi.cascades.schedule_asan CLASS engine COMMAND test_gi_cascades_asan schedule
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    jah_gpu_row(gi.cascades_asan.faults CLASS engine COMMAND test_gi_cascades_asan faults
+    jah_gpu_row(gi.cascades.faults_asan CLASS engine COMMAND test_gi_cascades_asan faults
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    jah_gpu_row(gi.cascades_asan.edits CLASS engine COMMAND test_gi_cascades_asan edits
+    jah_gpu_row(gi.cascades.edits_asan CLASS engine COMMAND test_gi_cascades_asan edits
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    jah_gpu_row(gi.cascades_asan.ambient CLASS engine COMMAND test_gi_cascades_asan ambient
+    jah_gpu_row(gi.cascades.ambient_asan CLASS engine COMMAND test_gi_cascades_asan ambient
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    jah_gpu_row(gi.cascades_asan.mover CLASS engine COMMAND test_gi_cascades_asan mover
+    jah_gpu_row(gi.cascades.mover_asan CLASS engine COMMAND test_gi_cascades_asan mover
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    jah_gpu_row(gi.cascades_asan.mover_routes CLASS engine COMMAND test_gi_cascades_asan mover_routes
+    jah_gpu_row(gi.cascades.still_asan CLASS engine COMMAND test_gi_cascades_asan still
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    # LeakSanitizer off for the same reason test_engine_asan turns it off (the
-    # only leaks are inside libdbus via the Vulkan loader's device-select layer);
-    # use-after-free detection is the point and stays on.
-    # (TIMEOUT 60, the law's cap: every test under a minute; each part priced from its own solo run in gate-times.txt)
-    set_tests_properties(gi.cascades_asan.schedule gi.cascades_asan.faults gi.cascades_asan.edits gi.cascades_asan.ambient
-                         gi.cascades_asan.mover gi.cascades_asan.mover_routes PROPERTIES TIMEOUT 60 LABELS "engine"
+    # LeakSanitizer off for the same reason test_engine_asan turns it off (the only leaks are inside libdbus via the Vulkan
+    # loader's device-select layer); use-after-free detection is the point and stays on.
+    set_tests_properties(gi.cascades.schedule_asan gi.cascades.faults_asan gi.cascades.edits_asan gi.cascades.ambient_asan
+                         gi.cascades.mover_asan gi.cascades.still_asan PROPERTIES TIMEOUT 60 LABELS "engine;long"
         RESOURCE_LOCK gi_chain COST ${JAH_COST_GI_CHAIN}
         ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}")
-    set_tests_properties(gi.cascades_asan.schedule PROPERTIES JAHSHAKA_TEST_FRAMES 1075)
-    set_tests_properties(gi.cascades_asan.faults PROPERTIES JAHSHAKA_TEST_FRAMES 90)
-    set_tests_properties(gi.cascades_asan.edits PROPERTIES JAHSHAKA_TEST_FRAMES 594)
-    set_tests_properties(gi.cascades_asan.ambient PROPERTIES JAHSHAKA_TEST_FRAMES 178)
-    set_tests_properties(gi.cascades_asan.mover PROPERTIES JAHSHAKA_TEST_FRAMES 1106)
-    set_tests_properties(gi.cascades_asan.mover_routes PROPERTIES JAHSHAKA_TEST_FRAMES 738)
+    set_tests_properties(gi.cascades.schedule_asan PROPERTIES JAHSHAKA_TEST_FRAMES 1077)
+    set_tests_properties(gi.cascades.faults_asan PROPERTIES JAHSHAKA_TEST_FRAMES 90)
+    set_tests_properties(gi.cascades.edits_asan PROPERTIES JAHSHAKA_TEST_FRAMES 613)
+    set_tests_properties(gi.cascades.ambient_asan PROPERTIES JAHSHAKA_TEST_FRAMES 178)
+    set_tests_properties(gi.cascades.mover_asan PROPERTIES JAHSHAKA_TEST_FRAMES 601)
+    set_tests_properties(gi.cascades.still_asan PROPERTIES JAHSHAKA_TEST_FRAMES 243)
 endif()
 
 # THE SANITISED TWIN, WITH THE RAYS ON (PHOTON_SPEC §7 R1). The tier is the
@@ -840,7 +870,7 @@ target_compile_definitions(test_gi_opaque_bindings PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_opaque_bindings PRIVATE JahshakaEngine)
 add_dependencies(test_gi_opaque_bindings JahshakaEngineMedia)
-jah_gpu_row(gi.opaque_bindings CLASS engine FRAMES 745 COMMAND test_gi_opaque_bindings
+jah_gpu_row(gi.opaque_bindings CLASS engine FRAMES 249 COMMAND test_gi_opaque_bindings
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.opaque_bindings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 

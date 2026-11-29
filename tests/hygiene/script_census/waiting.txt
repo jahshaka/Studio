@@ -21,7 +21,6 @@ Scene::requestGiVoxelDigests a test-only GI reader: TESTS-AS-SCRIPTS-1
 Scene::refreshGlobalIllumination waiting: TESTS-AS-SCRIPTS-1
 Scene::setGiTuning waiting: TESTS-AS-SCRIPTS-1
 Engine::setShadowMapBudget waiting: TESTS-AS-SCRIPTS-1
-View::setOffscreenContract waiting: TESTS-AS-SCRIPTS-1
 View::readReflectionHdr waiting: TESTS-AS-SCRIPTS-1
 Engine::processShaderCompileErrors waiting: TESTS-AS-SCRIPTS-1
 # + the six a public fixture calls with no command (measured by the tail at the stacked tip: 101 public fixture sources, not

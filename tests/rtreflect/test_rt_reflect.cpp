@@ -32,8 +32,9 @@
 //   5. THE ROUGHNESS GATE. Above `PostFxDesc::reflectionRoughnessCutoff` — the World
 //      panel's "Roughness Cutoff" row, and since lane SSR-3 the one number the
 //      screen-space march gates on too — the probe's own
-//      photograph is the better answer and no ray is spent: a wall at roughness
-//      0.8 reads the same with rays on as with them off.
+//      photograph is the better answer and no ray answers: a wall at roughness
+//      0.8 reads the same with the reflection's trace on as with no trace, each
+//      at the gather's hold (the mirror the control: there the trace shows).
 //   6. THE TIER RULE. With the view's SSR row OFF there is no trace at all,
 //      whatever the machine can do — the trace rides the SSR chain's prepass.
 #include "jahshaka/engine/Engine.h"
@@ -331,9 +332,8 @@ int main(int argc, char **argv)
     // (D4-PHOTON-TIERS): the subject is the rays against one voxel volume.
     gi.cascadeCount = 1;
     gi.cascadeSet[0] = GiParams::GiCascadeDesc{ 14.0f, 128, 0.0f };
-    // (No gather pin since PHOTON-7 7-5 - the gather has no row. Since ROUTE-ROWS-1 stage 0 this suite's Live view
-    // GATHERS with the rays on and takes the screen integrate with them off: the rays-on / rays-off A/Bs switch the
-    // diffuse producer AS WELL AS the reflection - law 5's own mechanism, a finding homed at 1.2 stage 3.)
+    // (No gather pin since PHOTON-7 7-5 - the gather has no row. This suite's Live view GATHERS: every view of a ray
+    // scene does, ROUTE-ROWS-1 stage 0.)
     CHECK(s->setGlobalIllumination(gi), "the voxel arm builds over the whole fixture");
 
     // The camera stands BETWEEN the cube and the wall and looks at the wall.
@@ -347,7 +347,7 @@ int main(int argc, char **argv)
     fx.ssr = 2;                   // Epic: full-resolution rays
     view->setPostFx(fx);
     // THE ROUTE (PHOTON-7-9A, URGENT #177): declared with the chain the arms measure, asserted on the first frame after
-    // it (the control above has no post chain); the rays-off A/Bs below switch the reflection on the same view later.
+    // it (the control above has no post chain); law 5's A/B switches the trace on the same view later.
     enginetest::declareRoutes(view, s, enginetest::Routes().gather().reflection().store(), "gi.rt_reflect's view");
 
     // ---- 1 + 2: the two arms ------------------------------------------------
@@ -454,26 +454,68 @@ int main(int argc, char **argv)
     }
 
     // ---- 5: the roughness gate ----------------------------------------------
+    // LAW 5, RE-DERIVED ON THE GATHER (ROUTE-ROWS-1 stage 3; it read the rays on against the rays off, which since the view
+    // gathers switched the DIFFUSE producer as well as the reflection, and read 0 against 0). Above the cutoff by more
+    // than its feather (PostFxDesc::reflectionRoughnessCutoff 0.4, kRayReflectFeather 0.1) the ray's confidence is ZERO:
+    // the lobe is the gather's rough specular alone, so the picture with the reflection's trace ON (ssr 2) is the picture
+    // with NO trace (ssr 0: law 6's tier rule). Each arm is read at the gather's HOLD (GiGather.h: one N-sample rest mean
+    // of the same scene and camera, held) and rounded once into the 8-bit readback, so the two agree within ONE code with
+    // no pixel off by 10 (the settled noise across a restart, measured: the trace-on arm twice, max 1 code, 0 px).
+    // THE CONTROL that reads above zero: the same A/B on the MIRROR (roughness 0, where the trace answers) - the
+    // instrument sees the trace there (measured 107 codes, 8,128 px >= 10). THE SETTLE's BOUND: 240 frames an arm
+    // (measured 22-39; the hold counts only after a frame that did not hold: the published hold is the retired frames',
+    // a few frames late).
     {
+        const auto heldArm = [&](int ssr, const char *what, Image &out) {
+            PostFxDesc f = fx;
+            f.ssr = ssr;
+            view->setPostFx(f);
+            int held = -1;
+            bool unheld = false;
+            for (int k = 1; k <= 240; ++k) {
+                render(e, 1);
+                const bool h = s->published().gi.gather.held;
+                if (unheld && h) { held = k; break; }
+                unheld = unheld || !h;
+            }
+            const bool read = view->readPixels(out);
+            std::printf("    %-40s held after %d frames (bound 240), red excess %.4f\n", what, held,
+                        read ? redExcess(out) : 0.0f);
+            return read && held > 0;
+        };
+        const auto codesApart = [](const Image &a, const Image &b, int &worst, unsigned &over10) {
+            worst = 0;
+            over10 = 0;
+            for (unsigned y = 0; y < a.height && y < b.height; ++y)
+                for (unsigned x = 0; x < a.width && x < b.width; ++x) {
+                    const Colour &p = a.at(x, y), &q = b.at(x, y);
+                    const int d = int(std::max(std::max(std::fabs(p.r - q.r), std::fabs(p.g - q.g)),
+                                               std::fabs(p.b - q.b)) * 255.0f + 0.5f);
+                    worst = std::max(worst, d);
+                    if (d >= 10) ++over10;
+                }
+        };
+        // (each arm starts at its own ssr switch - a chain change, which restarts the gather - so no arm reads a hold
+        // taken before the material write)
         PbrParams rough = wallParams;
-        rough.roughness = 0.8f;              // far above the cutoff's 0.4 default
+        rough.roughness = 0.8f;
         CHECK(s->setPbrMaterial(wallMat, rough), "the wall accepts roughness 0.8");
-        const float redRough = measure(e, view, "wall at roughness 0.8", 20);
-        // LAW 5 IS VACUOUS ON THE GATHER SINCE ROUTE-ROWS-1 STAGE 0 (a finding, OPEN_REDS, homed at 1.2 stage 3): its
-        // red excess came from the no-ray screen integrate's cone, which reached the emissive cube behind the camera;
-        // the view now gathers (rays on) while rays off it integrates - two producers - and both arms read 0 (measured:
-        // rays on 0.0000, rays off 0.0000), so the assert below proves nothing. Stage 3 re-derives it: the gather with
-        // the reflection's trace on against off, on a lit lobe. The assert is kept as written until then.
-        e->setRayTracing(false);
-        const float redRoughNoRays = measure(e, view, "wall at roughness 0.8, rays off", 24);
-        e->setRayTracing(true);
-        render(e, 24);
-        CHECK_MSG(std::fabs(redRough - redRoughNoRays) < 0.005f,
-                  "law 5: VACUOUS on the gather since ROUTE-ROWS-1 stage 0 - both arms read 0; re-derived at stage 3: "
-                  "OPEN_REDS (rays on %.4f, rays off %.4f)",
-                  redRough, redRoughNoRays);
+        Image roughOn, roughOff, mirrorOff, mirrorOn;
+        const bool b = heldArm(0, "wall at roughness 0.8, no trace", roughOff);
+        const bool a = heldArm(2, "wall at roughness 0.8, the trace on", roughOn);
         CHECK(s->setPbrMaterial(wallMat, wallParams), "the wall goes back to a mirror");
-        render(e, 8);
+        const bool c = heldArm(0, "the mirror, no trace (the control)", mirrorOff);
+        const bool d = heldArm(2, "the mirror, the trace on (the control)", mirrorOn);
+        int roughMax = 0, mirrorMax = 0;
+        unsigned roughOver = 0, mirrorOver = 0;
+        codesApart(roughOn, roughOff, roughMax, roughOver);
+        codesApart(mirrorOn, mirrorOff, mirrorMax, mirrorOver);
+        CHECK(a && b && c && d, "law 5's four arms each settle to the gather's hold within the bound");
+        CHECK_MSG(mirrorMax > 1, "law 5's control: on the mirror the trace changes the picture (max %d/255, %u px >= 10)",
+                  mirrorMax, mirrorOver);
+        CHECK_MSG(roughMax <= 1 && roughOver == 0,
+                  "law 5: ABOVE THE CUTOFF NO RAY ANSWERS - the roughness-0.8 wall with the trace on is the picture with "
+                  "no trace (max %d/255, %u px >= 10; bar 1, 0)", roughMax, roughOver);
     }
 
     // (6b, SCREEN FIRST - "where the march answers a pixel outright the ray tier must leave it alone" - is DELETED with

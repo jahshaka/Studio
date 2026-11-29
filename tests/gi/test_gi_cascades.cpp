@@ -33,14 +33,14 @@
 //   6. THE GUARD DOES NOT FIRE ON AN ORDINARY SCROLL. The counter would be
 //      worthless if walking tripped it.
 //
-// Its own binary like every GI suite.
-// ITS VIEW IS A LIVE OFFSCREEN VIEW: since ROUTE-ROWS-1 stage 0 its chain GATHERS where the rays are on (the engine
-// boots them on: every part but `mover`'s rays-off runs) and takes the no-ray route's screen integrate (7-6) where they
-// are off - the route is the scene's, never the view's kind (detail::chainGiRoutes). This suite measures the voxel
-// chain, the field, the cones and the probes beneath it; its parts declare their routes at 1.2 stage 3.
+// Its own binary like every GI suite, built twice from this one source: test_gi_cascades (the rows gi.cascades.<part>) and
+// test_gi_cascades_asan (their `long` sanitizer twins gi.cascades.<part>_asan).
+// ITS VIEW IS A LIVE OFFSCREEN VIEW ON THE RAYS: its chain GATHERS (every view of a ray scene does: detail::chainGiRoutes;
+// the minimum GPU traces). This suite measures the voxel chain, the field, the cones and the probes beneath it; every part
+// declares its route - the gather, the store, GI paused (cascadeGi()'s budget 0) - on its chain's first frame (declareChain).
 //
 // SIX ROWS, ONE PROOF EACH (HARNESS-2, 2026-10-29: the one row was priced 50.68 s, over the 45-s quiet law, and timed out at
-// 60 s twice under load). `test_gi_cascades_asan <part>` runs ONE part in its own process - every case keeps its frames and
+// 60 s twice under load). `test_gi_cascades <part>` runs ONE part in its own process - every case keeps its frames and
 // its bars, and a part that needed the state an earlier case left STAGES it (named where it is staged):
 //   schedule      cases 0, 1, 2, 2b, 3, 5, 6, 8, 9, 10, 16a-16d - THE CAMERA'S SCHEDULE: where the chain stands and what a
 //                 camera move costs (the open, the table, rest, the sway band, the scroll, the teleport, empty space, the
@@ -54,11 +54,10 @@
 //                 box one cascade a frame; the instance budget bounds what a rebuild voxelises; the dirty boxes merge by margin, and
 //                 the merged rebuilds' light rests at a fresh build's within two codes (case 15, the solver's bound).
 //   ambient       cases 4, 7 (specular) - THE CHAIN CARRIES THE AMBIENT AS ONE CASCADE DOES, diffuse and specular.
-//   mover         case 12, the three poses with the rays off - A2's LAW: a declared mover is lit at the pose it is in
-//                 (motion against rest), and at rest the picture is a fresh build's.
-//   mover_routes  case 12, the corner with the rays ON and a STILL turned by script - at rest each is a fresh build's
-//                 (asserted); the rays-on residue (the gather's since ROUTE-ROWS-1 stage 0; the screen integrate's before) and
-//                 the still's move quantum are printed.
+//   mover         case 12, the three poses - A DECLARED MOVER IS LIT AT THE POSE IT IS IN: at rest the picture is a fresh
+//                 build's, and the motion's residue is within the gather's history lag of the rest (the derivation there).
+//   still         case 12, the corner with a STILL turned by script - at rest a fresh build's (asserted); the mirror's move
+//                 quantum printed.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiParams.h"
 #include "jahshaka/engine/GiStatus.h"
@@ -151,10 +150,9 @@ int main(int argc, char **argv)
     // one process would stage it twice.
     const std::string part = argc == 2 ? argv[1] : "";
     const bool doSchedule = part == "schedule", doFaults = part == "faults", doEdits = part == "edits",
-               doAmbient = part == "ambient", doMover = part == "mover", doMoverRoutes = part == "mover_routes";
-    if (!(doSchedule || doFaults || doEdits || doAmbient || doMover || doMoverRoutes)) {
-        std::printf("FAIL: usage: test_gi_cascades_asan schedule|faults|edits|ambient|mover|mover_routes (got '%s')\n",
-                    part.c_str());
+               doAmbient = part == "ambient", doMover = part == "mover", doStill = part == "still";
+    if (!(doSchedule || doFaults || doEdits || doAmbient || doMover || doStill)) {
+        std::printf("FAIL: usage: test_gi_cascades schedule|faults|edits|ambient|mover|still (got '%s')\n", part.c_str());
         return 2;
     }
     std::printf("== part: %s ==\n", part.c_str());
@@ -177,6 +175,15 @@ int main(int argc, char **argv)
     enginetest::setNodePosition(scene, wall, Vec3(0.0f, 3.0f, -6.0f));
     enginetest::setNodeScale(scene, wall, Vec3(12.0f, 6.0f, 0.2f));
     GiStatus st;   // (the cases' running read of the chain)
+    // THE ROUTE (URGENT #146; source.testing_rules R16): the view gathers (the rays on), the scene's store is the chain, GI
+    // paused (cascadeGi()'s budget 0) - declared ONCE, right after a part first puts its chain up, so the declaration is
+    // asserted on the chain's first frame (a later arm that raises the budget, the field's, is that arm's own subject).
+    bool declared = false;
+    const auto declareChain = [&](const char *what) {
+        if (declared) return;
+        declared = true;
+        enginetest::declareRoutes(view, scene, enginetest::Routes().gather().store().paused(), what);
+    };
 
     // ---- A PART'S PRECONDITIONS, STAGED (HARNESS-2: each was the state an earlier case happened to leave) ----
     // THE CHAIN PARKED AT THE SUITE'S HOME POSE: up at (0, 2, 6), nothing pending and nothing scrolling - the precondition
@@ -190,6 +197,7 @@ int main(int argc, char **argv)
     const auto parkAtHome = [&](const char *why) {
         view->setCamera(enginetest::testCameraDescLookAt(Vec3(0.0f, 2.0f, 6.0f), Vec3(0.0f, 1.0f, 0.0f)));
         CHECK(scene->setGlobalIllumination(cascadeGi()), why);
+        declareChain("the parked chain's view");
         render(e, 8);
         int parked = 8;
         for (; parked < 240 && chainOwes(); ++parked) render(e, 1);
@@ -258,6 +266,7 @@ int main(int argc, char **argv)
         render(e, 1);
         const GiStatus waiting = scene->published().gi;
         view->setEnabled(true);
+        declareChain("the opened chain's view");
         CHECK(waiting.cascadesAwaitingCamera && waiting.cascades.empty(),
               "...and reports that it is WAITING FOR A CAMERA, not that it built nothing");
         CHECK(waiting.rebuilds == rebuildsBefore,
@@ -476,6 +485,7 @@ int main(int argc, char **argv)
         one.cascadeSet[0] = GiParams::GiCascadeDesc{ 5.0f, 128, 0.0f };
 
         const float ambientOff = measureArm(off, "GI off");
+        declareChain("the ambient's view");   // (the sweep's first arm is the chain's first frame)
         // HOW THE LOSS SCALES WITH THE CHAIN LENGTH — the diagnostic that says
         // whether it is the chain's composite (per-hop) or the cascades
         // themselves (per-cascade placement). A FINDING (ROUTE-ROWS-1, homed at
@@ -1319,7 +1329,7 @@ int main(int argc, char **argv)
     }
     }   // (edits: case 7 (edits))
 
-    if (doMover || doMoverRoutes) {   // (mover / mover_routes: case 12)
+    if (doMover || doStill) {   // (mover / still: case 12)
     stageEditedScene();
     // =====================================================================
     // CASE 12 — A STILL OBJECT THAT IS MOVING IS LIT AT THE POSE IT IS IN
@@ -1353,21 +1363,29 @@ int main(int argc, char **argv)
     // walk and marked once when it has stopped (walkItems' giMove: 1 code, 0 px).
     // THREE POSES of cascade 0's box against the turner: a CORNER (two of its faces cut the turner's footprint), ONE
     // face, NO face - the precondition is checked, so a placement change that moves a pose fails loudly here.
-    // THE MOTION LAW (motion against rest within 16 codes, none off by 10), PHOTON-7 stage 8A's A2 - A MOVER's regions in
-    // step: the turner a DECLARED MOVER (its slot listed every frame it moves), judged with the RAYS OFF - the voxel truth,
-    // the store's bounce against the rest's. Measured 2 / 2 / 2 codes, 0 px (irisgl 0d6fae97 on). Two causes made it red: the cascades' order (stage 10:
-    // cascade 0's reserved slot rebuilt the turner, the one-writer rule held 1..3) - gone with A1's region rebuild in every
-    // cascade every frame it moves (measured: +29 region rebuilds a cascade over the 60 frames, every second frame: the
-    // walk's move quantum for a STILL) yet still 224 / 145 / 137 codes; and THE BOUNCE'S CONVERGENCE - a re-voxelised
-    // region's bounce restarted from its direct term and the feedback converged it a pass a frame (the error fell to 0
-    // over 8-32 frames after the motion stopped). A2: the region's bricks take k passes IN THE FRAME they are rebuilt (k
-    // from the region's largest albedo: PhotonComponent::regionBounce). The RAYS-ON numbers are PRINTED with the frames
-    // the picture takes to reach the bar and a code after the motion. WHICH ROUTE THEY MEASURE (PHOTON-7's leftover, 8B's
-    // B5, 2026-10-29 §3574): until ROUTE-ROWS-1 stage 0 this Live offscreen view never gathered, so the rays-on residue
-    // of record is the NON-GATHERING ROUTE's - the screen integrate's: 56/255, 500 px >= 10 on the base f9544f67f (the
-    // bar at 31 frames, a code at 37); 81/255, 341 px on 8B's tip (27 / 33). Since stage 0 the rays-on run GATHERS (every
-    // view of a ray scene does), so the residue printed now is the gather's. Its row (row mover_routes) asserts only the
-    // rest law; it is NONDET-1's reproducer (its integrate-route record: the ref nondet-1-repro-base).
+    // A MOVER's REGIONS IN STEP (PHOTON-7 stage 8A's A2): the turner a DECLARED MOVER (its slot listed every frame it
+    // moves), its region rebuilt in every cascade every frame it moves, and the region's bricks take k passes IN THE FRAME
+    // they are rebuilt (k from the region's largest albedo: PhotonComponent::regionBounce) - the over-the-motion rebuilds
+    // and passes are printed.
+    // ON THE GATHER (ROUTE-ROWS-1 stage 3; the minimum GPU traces, so the rays-off runs are DELETED, not ported): A2's
+    // MOTION BAR - motion against rest within 16 codes, no pixel off by 10 - judged the STORE's own picture, the cones'
+    // with the rays off. The gather's picture is not that picture: it is the history's EMA of the probes' 1-spp estimate
+    // (h = 10 frames, GiGather.h:141-144) until the scene rests, then ONE N-sample rest mean (N = 16), held
+    // (GiGather.h:108-124). Measured after the motion at the three poses (ROUTE-ROWS-1 stage 3, Studio m1a): the residue
+    // against the rest is NOT a decaying lag - it reads 19 codes on the first still frame, peaks at 110 / 34 / 41 codes 9-23
+    // frames after the stop (the unsettled estimate while the scene's last inputs land: the history restarts 36-46 frames
+    // after the stop), and is 0 from the frame the gather holds (56 / 66 / 62 frames after the stop). So the picture
+    // carries no bar for the motion that a closed form fixes; the motion's residue is PRINTED (49 / 67 / 59 codes at the
+    // motion's last frame), and the row's law is the REST:
+    //   (1) THE SETTLE IS BOUNDED: after the motion the gather HOLDS within kHoldBound frames (the 120 frames the rest was
+    //       always read at; measured 56-66), and the fresh build holds within the same bound;
+    //   (2) THE HOLD IS THE REST: one frame on, the held picture is the same picture (the settled noise: measured 0 codes,
+    //       0 px - the rest mean is a function of the scene and the camera, never of the frames waited);
+    //   (3) AT REST THE OBJECT IS LIT AT THE POSE IT IS IN: the rest equals the fresh build at that pose within a code -
+    //       two N-sample rest means of the same scene and camera, each rounded once into the 8-bit readback (measured 1
+    //       code, 0 px >= 10, at the three poses and the still).
+    // The control that reads above zero: the motion's last frame against the rest (49-67 codes) - the instrument sees a
+    // picture that is not the rest.
     std::printf("\n== case 12: a moving still object is lit at its own pose ==\n");
     {
         struct Pose { const char *name; Vec3 cam; int faces; };
@@ -1385,30 +1403,33 @@ int main(int argc, char **argv)
                     if (d >= 10) ++over10;
                 }
         };
+        // THE SETTLE's BOUND (law (1)): the frames rendered until the gather reports every cell held, -1 past the bound. A
+        // hold counts only after a frame that did not hold (the published hold is the retired frames', a few frames late: a
+        // fresh build two frames after the last rest would read that rest's hold otherwise).
+        const int kHoldBound = 120;
+        const auto settleToHold = [&]() {
+            bool unheld = false;
+            for (int f = 1; f <= kHoldBound; ++f) {
+                render(e, 1);
+                const bool h = scene->published().gi.gather.held;
+                if (unheld && h) return f;
+                unheld = unheld || !h;
+            }
+            return -1;
+        };
         // The turner's footprint over the whole motion: a 2 m cube about the vertical, half-diagonal sqrt 2.
         const float reach = 1.41422f;
-        // THE RUNS: the MOVER turning at the three poses with the rays off (A2's law, asserted); the corner with the rays on
-        // (printed: the gather's residue since ROUTE-ROWS-1 stage 0, the frames to the bar and to a code); the corner with a STILL turned by script
-        // (printed: the document-to-engine mirror's move quantum - the walk marks a 1-degree-a-frame turn every second
-        // frame, so the store holds the still up to a quantum behind: an editor-side agreement, not the renderer's law).
-        struct Run { const Pose *pose; int raysOn; bool still; };
-        const Run runs[5] = { { &poses[0], 0, false }, { &poses[1], 0, false }, { &poses[2], 0, false },
-                              { &poses[0], 1, false }, { &poses[0], 0, true } };
-        int raysWere = -1;
-        for (int ri = 0; ri < 5; ++ri) {
-        // (the part: `mover` the three poses with the rays off - A2's law; `mover_routes` the rays-on corner and the still)
-        if (ri < 3 ? !doMover : !doMoverRoutes) continue;
+        // THE RUNS: `mover` the MOVER turning at the three poses; `still` the corner with a STILL turned by script
+        // (printed besides: the document-to-engine mirror's move quantum - the walk marks a 1-degree-a-frame turn every
+        // second frame, so the store holds the still up to a quantum behind: an editor-side agreement, not the
+        // renderer's law). Every run's rest is asserted.
+        struct Run { const Pose *pose; bool still; };
+        const Run runs[4] = { { &poses[0], false }, { &poses[1], false }, { &poses[2], false }, { &poses[0], true } };
+        for (int ri = 0; ri < 4; ++ri) {
+        if (ri < 3 ? !doMover : !doStill) continue;
         const Run &run = runs[ri];
         const Pose &pose = *run.pose;
-        const int raysOn = run.raysOn;
-        if (raysOn != raysWere) {
-            e->setRayTracing(raysOn != 0);
-            render(e, 2);
-            raysWere = raysOn;
-        }
-        std::printf("   -- %s, the rays %s --\n", run.still ? "a STILL turned by script (printed: the move quantum)"
-                                                          : "a MOVER turning",
-                    raysOn ? "ON (printed: the gather's residue)" : "OFF (A2's law)");
+        std::printf("   -- %s --\n", run.still ? "a STILL turned by script (printed: the move quantum)" : "a MOVER turning");
         {
             view->setCamera(enginetest::testCameraDescLookAt(pose.cam, Vec3(0.0f, 1.0f, 0.0f)));
             const NodeId turner = enginetest::addTestCube(scene, Colour(0.85f, 0.85f, 0.85f), 0.0f, 0.5f);
@@ -1416,7 +1437,10 @@ int main(int argc, char **argv)
             enginetest::setNodePosition(scene, turner, Vec3(0.0f, 1.0f, 0.0f));
             enginetest::setNodeScale(scene, turner, Vec3(2.0f, 2.0f, 2.0f));
             CHECK(scene->setGlobalIllumination(cascadeGi()), "the chain is up for the motion");
-            render(e, 60);
+            declareChain("the turner's view");
+            // the chain up and its queue empty before the motion (parkAtHome's bound: 240 frames only a stuck queue reaches)
+            render(e, 8);
+            for (int up = 8; up < 240 && chainOwes(); ++up) render(e, 1);
             int faces = 0;
             {
                 const GiStatus g = scene->published().gi;
@@ -1434,21 +1458,40 @@ int main(int argc, char **argv)
                 }
             }
             CHECK(faces == pose.faces, "the pose is the one named (cascade 0's faces across the turner)");
-            // 60 frames of rotation, one degree a frame - a scripted mover (no host gesture: an edit every frame).
+            // THE TURN, past the 45 degrees where a yaw's world box is flat (the oracle's false green above stopped at 35):
+            // a STILL one degree a frame for 60 frames (the walk's move quantum is the still's subject); the MOVER two
+            // degrees a frame for 30 - its region is rebuilt every frame it moves whatever the step, so the fewest frames
+            // that pass 45 degrees are its law's (the row's price: source.row_budget's 10 s).
+            const int turnFrames = run.still ? 60 : 30;
+            const float turnStep = run.still ? 1.0f : 2.0f;
             const auto yaw = [&](float deg) {
                 const float r = deg * 3.14159265358979323846f / 180.0f * 0.5f;
                 const Quat q{ 0.0f, std::sin(r), 0.0f, std::cos(r) };
                 scene->setNodeTransform(turner, Vec3(0.0f, 1.0f, 0.0f), q, Vec3(2.0f, 2.0f, 2.0f));
             };
             const GiStatus g0 = scene->published().gi;
-            // (the region's own bounce PRICED at the turner: its monitor rows over the motion, the first pose with the rays
-            // off - each rebuild's k passes' GPU ms)
-            const bool price = !raysOn && !run.still && &pose == &poses[0];
+            // (the region's own bounce PRICED at the turner: its monitor rows over the motion, the first pose - each
+            // rebuild's k passes' GPU ms)
+            const bool price = !run.still && &pose == &poses[0];
             if (price) e->setFrameMonitor(MonitorLevel::Review);
-            for (int f = 0; f < 60; ++f) { yaw(float(f)); render(e, 1); }
+            for (int f = 0; f < turnFrames; ++f) { yaw(turnStep * float(f)); render(e, 1); }
             Image motion; CHECK(view->readPixels(motion), "the last motion frame reads back");
+            {
+                // (printed: each cascade's rebuilds over the motion - whole, and by region (stage 8A))
+                const GiStatus g1 = scene->published().gi;
+                std::printf("   [%s] over the %d motion frames:", pose.name, turnFrames);
+                for (size_t k = 0; k < g1.cascades.size() && k < g0.cascades.size(); ++k)
+                    std::printf("  c%zu rebuilds +%llu (region +%llu, its own bounce passes to convergence +%llu, the last frame's %u)", k,
+                                g1.cascades[k].rebuilds - g0.cascades[k].rebuilds,
+                                g1.cascades[k].regionRebuilds - g0.cascades[k].regionRebuilds,
+                                g1.cascades[k].regionBouncePasses - g0.cascades[k].regionBouncePasses,
+                                g1.cascades[k].regionBounceLast);
+                std::printf("\n");
+            }
+            int heldAfter = 0;
             if (price) {
-                render(e, 6);   // (the GPU samples land a few frames late; the rest frame below is the same pose)
+                render(e, 6);   // (the GPU samples land a few frames late; the settle below counts them)
+                heldAfter = 6;
                 e->setFrameMonitor(MonitorLevel::Off);
                 std::vector<MonitorRecord> records;
                 while (e->popMonitorRecords(records) > 0) {}
@@ -1463,77 +1506,51 @@ int main(int argc, char **argv)
                             passes[k] += double(w.units);
                             ++count[k];
                         }
-                std::printf("   [%s] THE REGION'S OWN BOUNCE PRICED at the turner (rays off):", pose.name);
+                std::printf("   [%s] THE REGION'S OWN BOUNCE PRICED at the turner:", pose.name);
                 for (int k = 0; k < 4; ++k)
                     std::printf("  c%d %u rebuilds, %.1f passes, %.3f ms each", k, count[k], count[k] ? passes[k] / count[k] : 0.0,
                                 count[k] ? ms[k] / count[k] : 0.0);
                 std::printf("\n");
             }
-            // (the rays on: the frames after the motion, to find when the picture reaches the bar and a code)
-            std::vector<Image> after;
-            if (raysOn)
-                for (int q = 0; q < 64; ++q) { render(e, 1); Image im; view->readPixels(im); after.push_back(im); }
-            {
-                // (printed: each cascade's rebuilds over the motion - whole, and by region (stage 8A))
-                const GiStatus g1 = scene->published().gi;
-                std::printf("   [%s] over the 60 motion frames:", pose.name);
-                for (size_t k = 0; k < g1.cascades.size() && k < g0.cascades.size(); ++k)
-                    std::printf("  c%zu rebuilds +%llu (region +%llu, its own bounce passes to convergence +%llu, the last frame's %u)", k,
-                                g1.cascades[k].rebuilds - g0.cascades[k].rebuilds,
-                                g1.cascades[k].regionRebuilds - g0.cascades[k].regionRebuilds,
-                                g1.cascades[k].regionBouncePasses - g0.cascades[k].regionBouncePasses,
-                                g1.cascades[k].regionBounceLast);
-                std::printf("\n");
-            }
-            // ...the SAME POSE at rest, after everything has caught up...
-            render(e, raysOn ? 56 : 120);
+            // ...the SAME POSE at rest: settled to the gather's hold (law (1)), and one frame on (law (2))...
+            const int held = settleToHold();
+            if (held > 0) heldAfter += held;
             Image rest; CHECK(view->readPixels(rest), "the rest frame reads back");
-            // ...and THE ORACLE: the chain built fresh at that pose.
+            render(e, 1);
+            Image restOn; CHECK(view->readPixels(restOn), "the held frame one frame on reads back");
+            // ...and THE ORACLE: the chain built fresh at that pose, settled to its own hold.
             GiParams off; off.mode = GiMode::Off;
             CHECK(scene->setGlobalIllumination(off), "the chain comes down for the fresh build");
             render(e, 2);
             CHECK(scene->setGlobalIllumination(cascadeGi()), "...and is built fresh at the final pose");
-            render(e, 120);
+            const int freshHeld = settleToHold();
             Image truth; CHECK(view->readPixels(truth), "the fresh build reads back");
-            int restMax = 0, motionMax = 0, motionTruthMax = 0;
-            unsigned restOver = 0, motionOver = 0, motionTruthOver = 0;
+            int restMax = 0, motionMax = 0, noiseMax = 0;
+            unsigned restOver = 0, motionOver = 0, noiseOver = 0;
             diffOf(rest, truth, restMax, restOver);
             diffOf(motion, rest, motionMax, motionOver);
-            diffOf(motion, truth, motionTruthMax, motionTruthOver);
-            std::printf("   [%s] rest vs the fresh build: max %d/255, %u px >= 10; motion vs rest: max %d/255, %u px >= 10; "
-                        "motion vs the fresh build: max %d/255, %u px >= 10 (of %u; the monolithic arm measured 152 and "
-                        "86,653 at 960x540)\n", pose.name, restMax, restOver, motionMax, motionOver, motionTruthMax,
-                        motionTruthOver, kSize * kSize);
+            diffOf(restOn, rest, noiseMax, noiseOver);
+            std::printf("   [%s] the gather held %d frames after the motion, the fresh build %d after its build (bound %d); "
+                        "the held frame one frame on: max %d/255, %u px >= 10; rest vs the fresh build: max %d/255, %u px >= "
+                        "10 (of %u); the motion's last frame vs rest (printed): max %d/255, %u px >= 10 (the monolithic arm "
+                        "measured 152 and 86,653 at 960x540)\n", pose.name, held > 0 ? heldAfter : -1, freshHeld, kHoldBound,
+                        noiseMax, noiseOver, restMax, restOver, kSize * kSize, motionMax, motionOver);
+            CHECK(held > 0 && freshHeld > 0, "(1) the settle is bounded: the gather holds after the motion and after a fresh "
+                                             "build, each within its bound");
+            CHECK(noiseMax == 0, "(2) the hold is the rest: one frame on, the held picture is the same picture");
+            CHECK(motionMax > 1, "(the control) the motion's last frame is a picture the instrument tells from the rest");
             CHECK(restMax <= 1 && restOver == 0,
-                  "AT REST THE OBJECT IS LIT AT THE POSE IT IS IN: the picture equals a fresh build there (within a code)");
-            if (run.still) {
+                  "(3) AT REST THE OBJECT IS LIT AT THE POSE IT IS IN: the picture equals a fresh build there (within a code)");
+            if (run.still)
                 std::printf("   [%s] A STILL (printed): motion vs rest %d/255, %u px >= 10 - the move quantum's lag\n", pose.name,
                             motionMax, motionOver);
-            } else if (!raysOn) {
-                // A2's (the head of the case): the store's bounce in the frame of its geometry
-                CHECK(motionMax <= 16, "the moving object is lit at the pose it is IN, not the one it left (rays off)");
-                CHECK(motionOver == 0, "...with not one pixel off by 10 (rays off)");
-            } else {
-                int toBar = -1, toCode = -1;
-                for (size_t q = 0; q < after.size(); ++q) {
-                    int w = 0; unsigned o = 0;
-                    diffOf(after[q], rest, w, o);
-                    if (toBar < 0 && w <= 16 && o == 0u) toBar = int(q) + 1;
-                    if (toCode < 0 && w <= 1) toCode = int(q) + 1;
-                }
-                std::printf("   [%s] RAYS ON (the gather since ROUTE-ROWS-1 stage 0, printed): motion vs rest %d/255, %u px >= 10; the bar reached %d frames "
-                            "after the motion, a code %d frames after (-1: not within %zu)\n", pose.name, motionMax,
-                            motionOver, toBar, toCode, after.size());
-            }
             CHECK(scene->setGlobalIllumination(off), "the motion's chain comes down");
             render(e, 2);
             scene->removeNode(turner);
         }
         }
-        e->setRayTracing(true);
-        render(e, 2);
     }
-    }   // (mover / mover_routes: case 12)
+    }   // (mover / still: case 12)
 
     if (doFaults) {   // (faults: case 13)
     // STAGED: case 13 ran after case 12 - the chain down, in case 7's scene.

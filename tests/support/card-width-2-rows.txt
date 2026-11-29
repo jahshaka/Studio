@@ -31,7 +31,7 @@ gi.card_law
 gi.card_oracle
 gi.card_sun_lift
 gi.card_truth
-gi.cascades_asan.ambient
+gi.cascades.ambient_asan
 gi.changed_regions
 gi.directional_seam
 gi.feedback_closed_box.lamp.down
