@@ -741,3 +741,4 @@ project.open_dialog 8.88  solo 2026-11-29 at d5a52189a (spec.sh reprice, run 202
 ui.build_toast 9.32  solo 2026-11-29 at 03f6c6a37 (spec.sh reprice, run 20261129T145717-03f6c6a37-p1734732)
 ui.build_toast.fresh_home 0.48  solo 2026-11-29 at e375b83e9 (spec.sh reprice, run 20261129T145843-e375b83e9-p1828128)
 vr.open_cover 44.01  solo 2026-11-29 at cc92e61b9 (spec.sh reprice, run 20261129T161022-cc92e61b9-p3373127)
+vr.open_cover.fresh_home 0.49  solo 2026-11-29 at 65b57c2cb (spec.sh reprice, run 20261129T161230-65b57c2cb-p3459050)
