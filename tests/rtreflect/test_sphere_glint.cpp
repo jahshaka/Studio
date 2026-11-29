@@ -1,6 +1,6 @@
 // rtreflect.sphere_glint — A LAMP HAS A SIZE (PHOTON-7 stage 11, the lead's ruling: the sphere-light glint, the pixel and
-// the ray hits through ONE JahBrdf function, jahSphereLightSpecDir - Karis 2013's representative point and the lobe
-// widened by the sphere's angular size, renormalised).
+// the ray hits through ONE function, JahSpecularAlbedo's jahSphereLightWiden - the lobe widened by the sphere's angular
+// size, scaled per channel to the point's reflected flux).
 //
 // THE FIXTURE: a polished metal floor (perceptual roughness 0.05) under ONE point lamp at (0, 2, -2), no GI, no
 // reflection pass, no sky in the floor: the floor's picture is the pixel's direct specular alone - the lamp's glint. The
@@ -12,8 +12,10 @@
 //       0.0025 is a few pixels whatever R is: the RED BEFORE); ACROSS the plane it is printed (the disc maps into
 //       half-vector space as an ellipse, s / 2 along and s / ( 2 L.H ) across, and the isotropic lobe takes the along axis:
 //       narrower across by L.H - the shape residue);
-//   (d) its ENERGY over the window is the point's within 5 % (the window cuts the widened lobe's tail; the exact law, 1 %
-//       against the exact sphere, is rtreflect.sphere_glint_energy's);
+//   (d) its image-space ENERGY over the window is the point's within 5 %: the glint keeps the point's reflected FLUX
+//       (rtreflect.sphere_glint_energy's law), which here puts its image-space energy 1.7 % above the point's (the view's
+//       cosine over the widened lobe, R / d 0.03, cos 0.6, alpha 0.0025: derived on the CPU), and the window cuts the
+//       lobe's last %;
 //   (b) IT SCALES WITH THE LAMP: R 0.1 against R 0.05, 1.5 - 2.5 x;
 //   (c) THE NEGATIVE CONTROL: a lamp of R 0.001 m (a point) is under half R 0.05's;
 //   and printed: each glint's energy (the summed radiance over its 4 x window).
@@ -155,7 +157,7 @@ int main()
                 "half-vector space as an ellipse, s / 2 along and s / ( 2 L.H ) across, and the isotropic widened lobe takes the "
                 "along axis - narrower across by L.H, 0.6 here)\n", g.acrossRad, g.acrossRad / want);
     CHECK_MSG(std::fabs(g.energy / p.energy - 1.0) <= 0.05, "(d) THE ENERGY IS THE POINT'S: R 0.1 / R 0.001 = %.3f within 5 %% "
-              "(the window holds the widened lobe's tail but its last %%: the exact figure is rtreflect.sphere_glint_energy's)",
+              "(the flux is the point's: +1.7 %% in the image at this size, the window cutting the lobe's last %%)",
               p.energy > 0.0 ? g.energy / p.energy : 0.0);
     const float ratio = h.radiusRad > 0.0f ? g.radiusRad / h.radiusRad : 0.0f;
     CHECK_MSG(ratio >= 1.5f && ratio <= 2.5f, "(b) IT SCALES WITH THE LAMP: R 0.1 / R 0.05 = %.2f (1.5 - 2.5)", ratio);

@@ -108,14 +108,19 @@ jah_gpu_row(rtreflect.sphere_glint CLASS engine COMMAND test_sphere_glint
 set_tests_properties(rtreflect.sphere_glint PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      TIMEOUT 60 LABELS "engine")
 set_tests_properties(rtreflect.sphere_glint PROPERTIES JAHSHAKA_TEST_FRAMES 37)
-# rtreflect.sphere_glint_energy (CPU) — A SPHERE LIGHT'S GLINT CARRIES THE POINT'S ENERGY: the fork's JahBrdf read (its k
-# and its table of mu T), its jahSphereLightWiden mirrored, the widened glint's energy integrated over view directions
-# against the exact sphere (4,096 cone directions) - within 1 % at cos 0.6 / 0.9, R/d 0.01 / 0.04 / 0.1, roughness 0.05
-# and 0.2; Karis's representative point (the form built first) out of 1 % at cos 0.6 (the negative control).
+# rtreflect.sphere_glint_energy (CPU; MATERIAL-ENERGY-1 stage 3c) — A SPHERE LIGHT'S GLINT REFLECTS THE SPHERE'S FLUX: the
+# fork's shipped jahSphereLightWiden (JahSpecularAlbedo, compiled with JahBrdf as C++: tests/support/glsl_as_cpp.*) on the
+# shipped table, against the converged instrument (tests/support/ggx_albedo.h): the lamp's furnace within the table's
+# derived read error, the exact sphere within 1 % of E; the image-space normaliser out of it (the negative control).
+include(${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake)
 add_executable(test_sphere_glint_energy test_sphere_glint_energy.cpp)
-set_target_properties(test_sphere_glint_energy PROPERTIES CXX_STANDARD 17 RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-target_compile_definitions(test_sphere_glint_energy PRIVATE
-    JAH_FORK_HLMS_PBS_ANY="${CMAKE_SOURCE_DIR}/irisgl/thirdparty/ogre-next/Samples/Media/Hlms/Pbs/Any")
+set_target_properties(test_sphere_glint_energy PROPERTIES CXX_STANDARD 17 RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_sphere_glint_energy PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+jah_glsl_as_cpp(test_sphere_glint_energy OUT jah_lobe_pieces.h
+    PIECES "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahBrdf_piece_all.any"
+           "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahSpecularAlbedo_piece_all.any"
+    OUT_PARAMS 5 ARRAYS 0)
 add_test(NAME rtreflect.sphere_glint_energy COMMAND test_sphere_glint_energy WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(rtreflect.sphere_glint_energy PROPERTIES LABELS "engine" TIMEOUT 60)
 jah_no_display(rtreflect.sphere_glint_energy)

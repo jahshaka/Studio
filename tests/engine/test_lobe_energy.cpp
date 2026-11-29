@@ -53,15 +53,14 @@
 // PRINTED, NOT GATED (the lead's rulings 3 and 4): an area light's coupling at its centre direction against the exact
 // ( 1 - Es )-weighted rectangle, and at the form-factor vector's direction (ruling 3 reversed by its own 1 % trigger: P8 (a)
 // takes the form-factor vector, -43 % -> -3.2 % for a horizon-clipped wide light; -6.2 % stays at grazing, r 0); the
-// coupling's roughness - jahLobePerceptualRoughness against the material's (specular AA) and against a sphere light's
-// widened alpha.
+// coupling's roughness - jahLobePerceptualRoughness against the material's (specular AA). A sphere light's furnace is
+// rtreflect.sphere_glint_energy's law.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <vector>
 
 #include "lobe_energy.h"
-#include "enginetesthelpers.h"
 #include "ggx_albedo.h"
 
 using namespace lobeenergy;
@@ -387,26 +386,6 @@ int main()
         std::printf("-- RULING 4 (printed): specular AA - a coupling at the material's roughness instead of "
                     "jahLobePerceptualRoughness (the lobe's: 0.1 -> 0.3, 0.25 -> 0.5, 0.5 -> 0.7) misses the furnace by up to "
                     "%.3f %%\n", 100.0 * aa);
-        std::printf("   a sphere light (the shipped jahSphereLightWiden; its widened, renormalised lobe's reflected energy by the "
-                    "reference) against a coupling at jahLobePerceptualRoughness | at its widened alpha, worst over F0 0.04 / 1, "
-                    "r 0.05 / 0.2 / 0.5, mu 0.3 / 0.6 / 1:\n");
-        for (double size : { 0.01, 0.1, 0.3 }) {
-            double atLobe = 0.0, atWide = 0.0;
-            for (const Channel &c : { plaster, Channel{ 1.0, 1.0, 1.0 } })
-                for (double r : { 0.05, 0.2, 0.5 })
-                    for (double mu : { 0.3, 0.6, 1.0 }) {
-                        const float alpha = std::max(float(r * r), 0.001f);
-                        float wide = alpha;
-                        const double norm = jahglsl::jahSphereLightWiden(alpha, float(size), 1.0f, float(mu), wide);
-                        double A, B;
-                        enginetest::ggxSpecularAlbedo(mu, std::sqrt(double(wide)), A, B, 128);
-                        const double eSphere = norm * c.kS * (c.F0 * A + B);
-                        const double eL = eSphere - es(c, mu, r), eW = eSphere - es(c, mu, std::sqrt(double(wide)));
-                        if (std::fabs(eL) > std::fabs(atLobe)) atLobe = eL;
-                        if (std::fabs(eW) > std::fabs(atWide)) atWide = eW;
-                    }
-            std::printf("   R/d %.2f: %+8.3f %% | %+8.3f %%\n", size, 100.0 * atLobe, 100.0 * atWide);
-        }
     }
 
     std::printf("%s\n", gFail ? "engine.lobe_energy: FAILED" : "engine.lobe_energy: PASSED");

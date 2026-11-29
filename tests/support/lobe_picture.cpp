@@ -12,11 +12,11 @@
 //     term, BRDF_Default's diffuse (the coupled lobe, Form B) plus the shipped specular (jahSpecularLobe).
 //   3 a SIDE LIGHT 60 degrees from the camera, the same material: the grazing side.
 //   4 a METAL (F0 0.9 / 0.6 / 0.3, metalness 1) in the white sky: no diffuse - the control.
-//   5 (ALSO FOUND, not this fix - the lead's ruling P8 (c)) a silver metal under a LARGE NEAR LAMP (a sphere light, R / d
-//     0.3): today's glint (the shipped jahSphereLightWiden: the lobe widened and renormalised at the lamp's centre) beside
+//   5 a silver metal under a LARGE NEAR LAMP (a sphere light, R / d 0.3; the lead's ruling P8 (c)): the shipped glint
+//     (jahSphereLightWiden: the lobe widened at the lamp's centre, its reflected flux the point's per channel) beside
 //     the TRUE highlight - the shipped POINT lobe (jahSpecularLobe at the material's alpha) integrated over the lamp's solid
 //     angle per pixel, by MIS (the balance heuristic) of the cone's and the lobe's own samples, both estimating the same
-//     integral. Form B does not touch it; stage 3c fixes it.
+//     integral. The two carry one flux (rtreflect.sphere_glint_energy's law); the shapes differ (a GGX blob, a disc).
 // THE DISPLAY: as the app's viewport shows it - thumbgrade::codeRGB (tests/support/thumbnailgrade.h) at the document's
 // default 0 stops: the tonemapper's fixed exposure iris::lens::exposureMultiplier( exposureStopsToChain( 0 ) ), the film
 // curve's one C++ transcription iris::lens::filmRGB, the sRGB encode. Under each tile, its numbers in LINEAR light.
@@ -73,15 +73,16 @@ const double kLampS = std::asin(kLampSize);
 const double kLampRadiance = 2.0;
 const double kLampIrradiance = kPi * kLampRadiance * kLampSize * kLampSize;   // a uniform sphere facing the point
 
-// TODAY's sphere light: the shipped widening at the lamp's centre, BRDF_Sphere's specular (the point lobe at the widened
-// alpha, times the normalisation), lit by the lamp's irradiance at its centre's cosine
-double bigLampToday(const Channel &c, V3 N, V3 V, double r)
+// THE SHIPPED sphere light: the widening at the lamp's centre, BRDF_Sphere's specular (the point lobe at the widened
+// alpha, times the channel's normalisation), lit by the lamp's irradiance at its centre's cosine
+double bigLampShipped(const Channel &c, V3 N, V3 V, double r)
 {
     const double mu = dot(N, kLampDir);
     if (!(mu > 0.0)) return 0.0;
     float wide = 0.0f;
     const float alpha = std::max(float(r * r), 0.001f);
-    const double nrm = jahglsl::jahSphereLightWiden(alpha, float(kLampSize), 1.0f, float(mu), wide);
+    const double nrm =
+        jahglsl::jahSphereLightWiden(alpha, float(kLampSize), 1.0f, float(mu), jahglsl::vec3(float(c.F0)), 1.0f, wide).x;
     return kLampIrradiance * mu * nrm * specular(c, N, kLampDir, V, std::sqrt(double(wide)));
 }
 // THE TRUE highlight: L = L_e int_cone f_s( alpha; L, V ) N.L dw, MIS of the cone (uniform in solid angle) and the lobe
@@ -155,7 +156,7 @@ Rgb shade(Scene scene, bool truth, double r, double x, double y, bool &inside)
         if (skyRow) {
             v = kSky * (c.rhoD * formBAlbedo(c, nv, r) + es(c, nv, r));
         } else if (scene == Scene::BigLamp) {
-            v = truth ? bigLampTrue(c, N, V, r) : bigLampToday(c, N, V, r);
+            v = truth ? bigLampTrue(c, N, V, r) : bigLampShipped(c, N, V, r);
         } else {
             const double ang = scene == Scene::Headlamp ? 0.0 : 60.0 * kPi / 180.0;
             const V3 L = { std::sin(ang), 0.0, std::cos(ang) };
@@ -223,8 +224,8 @@ int main(int argc, char **argv)
         { Scene::Headlamp, "Light from the camera", "light grey ball, the lamp behind the viewer", "", "shipped" },
         { Scene::Side, "Light from the side", "the lamp 60 degrees to the right", "", "shipped" },
         { Scene::Metal, "Metal in the white room", "the control: no diffuse", "", "shipped" },
-        { Scene::BigLamp, "Also found (not this fix): silver ball, big lamp close by", "today's shine beside the true one",
-          "today", "true" },
+        { Scene::BigLamp, "Silver ball, big lamp close by", "the shipped shine beside the true one",
+          "shipped", "true" },
     };
     const int labelW = 260, colW = 2 * kTile + 8 + 28, top = 92, rowH = kTile + 74, margin = 16;
     const int W = labelW + 5 * colW + margin, H = top + 5 * rowH + 44;

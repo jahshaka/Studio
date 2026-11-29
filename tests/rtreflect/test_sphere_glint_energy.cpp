@@ -1,23 +1,36 @@
-// rtreflect.sphere_glint_energy — A SPHERE LIGHT'S GLINT CARRIES THE POINT'S ENERGY (PHOTON-7 stage 11, the lead's ruling:
-// a lamp's size widens its glint's distribution, never its energy). CPU: the fork's JahBrdf_piece_all.any is READ (its
-// k and its table of mu T, the shipped bytes) and its jahSphereLightWiden mirrored here line for line; the energy is
-// then INTEGRATED, independently of the table:
-//   the image-space energy of a glint = the integral over view directions V of the lobe D Vis (GGX, the height-correlated
-//   Smith visibility - jahSpecularLobe's, F = 1) times the light's cosine mu: per unit irradiance;
-//   the point light's at alpha; the widened lobe's at alpha' times the shipped normalisation; and THE REFERENCE, the exact
-//   sphere - a cone of uniform radiance carrying the point's flux, 4,096 stratified directions over its solid angle.
-// THE LAW: the widened lobe's energy equals the exact sphere's within 1 % at cos 0.6 and 0.9, for R / d = 0.01, 0.04 and
-// 0.1, at perceptual roughness 0.05 (the polished metal of rtreflect.sphere_glint) and 0.2.
-// THE NEGATIVE CONTROL (the red before): Karis's representative point with ( alpha / alpha' )^2, alpha' = alpha + R / 2d
-// - the form built first - is OUT of 1 % at cos 0.6 (its mirror plateau carries an extra 1 / cos V).
+// rtreflect.sphere_glint_energy — A SPHERE LIGHT'S GLINT REFLECTS THE SPHERE'S FLUX (PHOTON-7 stage 11; the law re-derived
+// by MATERIAL-ENERGY-1 stage 3c, the lead's P8 (c): a lamp's size widens its glint's distribution, never what it reflects).
+// CPU: the fork's SHIPPED jahSphereLightWiden (JahSpecularAlbedo_piece_all.any, compiled as C++ with JahBrdf through
+// tests/support/glsl_as_cpp.h, on irisgl's shipped table: tests/support/lobe_energy.h) against integrals taken
+// independently of the table by the converged instrument (tests/support/ggx_albedo.h).
+//
+// THE DERIVATION. A uniform sphere of radiance L_e and angular radius s, its centre at cosine mu and wholly above the
+// horizon, gives the irradiance E = pi L_e sin^2 s mu (the point's at its centre). What the surface reflects of it over
+// every view, per unit area (Fubini; f is reciprocal), is
+//     Phi_exact = int_cone L_e cos th Es( cos th, alpha ) dw,    Es( v, alpha ) = int_V f_s( L, V ) cos V dw_V = F0 A + w B
+// (A, B: the lobe's directional albedo split by Schlick's Fc; w the Fresnel's F90, 1 in the pixel). The pixel draws the
+// lobe at the widened alpha' toward the centre, times norm, so it reflects
+//     Phi_shipped = E norm Es( mu, alpha' ),   and norm = Es( mu, alpha ) / Es( mu, alpha' ) makes it E Es( mu, alpha ):
+// the point's flux, which the coupled diffuse's 1 - Es( mu ) at the same centre completes to E on a white lobe.
+// THE LAWS, per channel, on F0 0.04 (a dielectric) and 1 (a metal), w 1, roughness 0.05 / 0.2, cos 0.6 / 0.9 / 1,
+// R / d 0.01 / 0.04 / 0.1 / 0.3:
+//   (1) THE LAMP's FURNACE: | Phi_shipped / E - Es( mu, alpha ) | <= ( F0 kErrA + w kErrB ) ( 1 + norm ) - the table's
+//       derived read error (irisgl PhotonSpecularAlbedo.h, per band of v) on norm's numerator and denominator;
+//   (2) THE SPHERE: | Phi_shipped - Phi_exact | / E <= 1 % (the furnace's unit: of what the lamp delivers). Phi_exact -
+//       E Es( mu ) is second order in s (Es's curvature over the cone): on this grid at most 0.1 % of E but on a smooth
+//       dielectric at R / d 0.3, where it is 0.8 % of E at cos 0.6 - there the residual is PRINTED, not gated: the same
+//       term as an area light's coupling at one direction (engine.lobe_energy's ruling 3), its true fix the coupling over
+//       the light's solid angle (a later item). With (1)'s 0.52 % read bound at v >= 0.2 the bar holds a margin.
+// THE NEGATIVE CONTROL (it must read above zero): the IMAGE-SPACE normaliser T( alpha ) / T( alpha' ), T = int_V D Vis dw
+// with no view cosine, misses (2) by more than 1 % on the metal at roughness 0.05 (it keeps the glint's energy in the
+// image, not its flux: -29 % at R / d 0.3).
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <cstdio>
-#include <fstream>
-#include <sstream>
-#include <string>
 #include <vector>
+
+#include "lobe_energy.h"
+#include "ggx_albedo.h"
 
 static int failures = 0;
 #define CHECK_MSG(cond, ...)                                                    \
@@ -28,33 +41,24 @@ static int failures = 0;
         if (!(cond)) ++failures;                                                 \
     } while (0)
 
-struct V3 { double x, y, z; };
-static V3 add(V3 a, V3 b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-static V3 mul(V3 a, double s) { return { a.x * s, a.y * s, a.z * s }; }
-static double dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-static V3 norm(V3 a) { const double l = std::sqrt(dot(a, a)); return mul(a, 1.0 / l); }
-static V3 cross(V3 a, V3 b) { return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
-static const double kPi = 3.14159265358979323846;
+namespace {
+constexpr double kPi = 3.14159265358979323846;
+constexpr double kTol = 1e-7;   // the instrument's tolerance: 1e-4 of the laws' scale
 
-// jahSpecularLobe's D Vis (F = 1), N = +z
-static double lobe(V3 L, V3 V, double a)
+// the instrument's A and B at cosine v, the lobe of GGX alpha a (its r = sqrt( a ): the instrument squares it)
+ggxalbedo::AB lobeAB(double v, double a)
 {
-    const double NdL = L.z, NdV = V.z;
-    if (!(NdL > 0.0) || !(NdV > 0.0)) return 0.0;
-    const V3 H = norm(add(L, V));
-    const double a2 = a * a;
-    const double NxH2 = H.x * H.x + H.y * H.y;
-    const double f = a2 + NxH2 * (1.0 - a2);
-    const double D = a2 / (kPi * f * f);
-    const double lv = NdL * std::sqrt((-NdV * a2 + NdV) * NdV + a2);
-    const double ll = NdV * std::sqrt((-NdL * a2 + NdL) * NdL + a2);
-    return D * 0.5 / (lv + ll + 1e-30);
+    double err = 0.0;
+    return ggxalbedo::directional(v, std::sqrt(a), kTol, err);
 }
-// THE INTEGRAL OVER V of D Vis for a light at L (cos mu), by the GGX's own CDF in the half vector (D (N.H) dw_H = du dphi
-// / 2pi; V = reflect, dw_V = 4 (L.H) dw_H): a quadrature finer than, and independent of, the table's.
-static double T(double a, double mu, int nu = 1200, int nphi = 256)
+// the table's band of v (PhotonSpecularAlbedo.h's kErrA / kErrB rows)
+int band(double v) { return v < 1.0 / 31.0 ? 0 : (v < 0.2 ? 1 : 2); }
+
+// THE CONTROL's T: the integral over V of D Vis (F = 1) for a light at cosine mu, NO view cosine - by the GGX's own CDF
+// in the half vector (D (N.H) dw_H = du dphi / 2 pi; V = reflect, dw_V = 4 (L.H) dw_H)
+double imageEnergy(double a, double mu, int nu = 1200, int nphi = 256)
 {
-    const V3 L{ std::sqrt(std::max(0.0, 1.0 - mu * mu)), 0.0, mu };
+    const double lx = std::sqrt(std::max(0.0, 1.0 - mu * mu)), lz = mu;
     const double a2 = a * a;
     double sum = 0.0;
     for (int i = 0; i < nu; ++i) {
@@ -63,131 +67,97 @@ static double T(double a, double mu, int nu = 1200, int nphi = 256)
         const double ct = 1.0 / std::sqrt(1.0 + t2), st = std::sqrt(std::max(0.0, 1.0 - ct * ct));
         for (int j = 0; j < nphi; ++j) {
             const double ph = (j + 0.5) / nphi * 2.0 * kPi;
-            const V3 H{ st * std::cos(ph), st * std::sin(ph), ct };
-            const double LdH = dot(L, H);
+            const double hx = st * std::cos(ph), hz = ct;
+            const double LdH = lx * hx + lz * hz;
             if (!(LdH > 0.0)) continue;
-            const V3 V = add(mul(H, 2.0 * LdH), mul(L, -1.0));
-            if (!(V.z > 0.0)) continue;
-            const double NdV = V.z, NdL = mu;
-            const double lv = NdL * std::sqrt((-NdV * a2 + NdV) * NdV + a2);
-            const double ll = NdV * std::sqrt((-NdL * a2 + NdL) * NdL + a2);
+            const double NdV = 2.0 * LdH * hz - lz;
+            if (!(NdV > 0.0)) continue;
+            const double lv = mu * std::sqrt((-NdV * a2 + NdV) * NdV + a2);
+            const double ll = NdV * std::sqrt((-mu * a2 + mu) * mu + a2);
             sum += 0.5 / (lv + ll + 1e-30) * 4.0 * LdH / ct;
         }
     }
     return sum / (double(nu) * nphi);
 }
-
-// ---- the shipped function, read from the fork's media ----
-static double gK = 0.0;
-static std::vector<double> gTab;
-static bool readShipped(const std::string &path)
-{
-    std::ifstream f(path);
-    if (!f) return false;
-    std::stringstream ss;
-    ss << f.rdbuf();
-    const std::string s = ss.str();
-    const size_t k = s.find("kJahSphereLobeK = ");
-    if (k == std::string::npos) return false;
-    gK = std::atof(s.c_str() + k + 18);
-    const size_t t = s.find("kJahLobeMuT[1024] = float[1024](");
-    if (t == std::string::npos) return false;
-    size_t p = s.find('(', t + 20) + 1;
-    const size_t e = s.find(");", p);
-    std::string body = s.substr(p, e - p);
-    std::stringstream bs(body);
-    std::string tok;
-    while (std::getline(bs, tok, ',')) gTab.push_back(std::atof(tok.c_str()));
-    return gTab.size() == 1024u && gK > 0.0;
-}
-static double lobeMuT(double alpha, double mu)
-{
-    const double q0 = 0.0316227766, p0 = 0.2236067977;
-    const double fq = std::min(std::max((std::sqrt(std::max(alpha, 0.001)) - q0) / (1.0 - q0), 0.0), 1.0) * 31.0;
-    const double fm = std::min(std::max((std::sqrt(std::min(std::max(mu, 0.05), 1.0)) - p0) / (1.0 - p0), 0.0), 1.0) * 31.0;
-    const int i = std::min(int(fq), 30), j = std::min(int(fm), 30);
-    const double a = fq - i, b = fm - j;
-    const double t0 = gTab[i * 32 + j] * (1 - b) + gTab[i * 32 + j + 1] * b;
-    const double t1 = gTab[(i + 1) * 32 + j] * (1 - b) + gTab[(i + 1) * 32 + j + 1] * b;
-    return t0 * (1 - a) + t1 * a;
-}
-static double widen(double alpha, double s, double mu, double &aW)   // s = the sphere's angular radius
-{
-    const double a = std::max(alpha, 0.001);
-    const double ks = gK * s;
-    aW = std::min(std::sqrt(a * a + ks * ks), 1.0);
-    return lobeMuT(a, mu) / std::max(lobeMuT(aW, mu), 1e-6);
-}
+}   // namespace
 
 int main()
 {
-    const std::string path = JAH_FORK_HLMS_PBS_ANY "/JahBrdf_piece_all.any";
-    if (!readShipped(path)) { std::printf("FAIL: the fork's JahBrdf (k and the table) unreadable: %s\n", path.c_str()); return 1; }
-    std::printf("-- the shipped k %.3f and its 32 x 32 table of mu T (read from %s)\n", gK, path.c_str());
-    const double rs[2] = { 0.05, 0.2 }, mus[2] = { 0.6, 0.9 }, ss[3] = { 0.01, 0.04, 0.1 };
-    double worstK = 0.0;
+    const double rs[2] = { 0.05, 0.2 }, mus[3] = { 0.6, 0.9, 1.0 }, sizes[4] = { 0.01, 0.04, 0.1, 0.3 };
+    const double f0s[2] = { 0.04, 1.0 }, w = 1.0;
+    double worstFurnace = 0.0, worstSphere = 0.0, worstResidual = 0.0, worstImage = 0.0;
     for (double r : rs)
         for (double mu : mus) {
             const double a = std::max(r * r, 0.001);
-            // T over cos for the sphere's directions (a fine 1-D table, by the independent quadrature)
-            const int nT = 200;
-            std::vector<double> tT(nT + 1);
-            for (int i = 0; i <= nT; ++i) tT[i] = T(a, std::max(1e-3, double(i) / nT), 400, 96);
-            auto Tc = [&](double c) {
-                const double f = std::min(std::max(c, 0.0), 1.0) * nT;
-                const int i = std::min(int(f), nT - 1);
-                return tT[i] * (1 - (f - i)) + tT[i + 1] * (f - i);
+            const ggxalbedo::AB point = lobeAB(mu, a);
+            // A and B over the widest cone's cosines (R / d 0.3), 129 nodes, read linearly: the cone's integrand
+            const double thc = std::acos(mu), sMax = std::asin(sizes[3]);
+            const double cLo = std::cos(std::min(thc + sMax, 0.5 * kPi)), cHi = std::cos(std::max(thc - sMax, 0.0));
+            const int nc = 129;
+            std::vector<ggxalbedo::AB> tab(nc);
+            for (int i = 0; i < nc; ++i) tab[i] = lobeAB(cLo + (cHi - cLo) * i / (nc - 1), a);
+            auto at = [&](double c) {
+                const double f = std::min(std::max((c - cLo) / (cHi - cLo), 0.0), 1.0) * (nc - 1);
+                const int i = std::min(int(f), nc - 2);
+                const double t = f - i;
+                return ggxalbedo::AB{ tab[i].A + (tab[i + 1].A - tab[i].A) * t, tab[i].B + (tab[i + 1].B - tab[i].B) * t };
             };
-            const double Ep = mu * T(a, mu);
-            for (double s : ss) {
-                // THE EXACT SPHERE: 4,096 stratified directions in the cone of half-angle s around the light's centre
-                const V3 C{ std::sqrt(1.0 - mu * mu), 0.0, mu };
-                const V3 tc = norm(cross(V3{ 0, 1, 0 }, C)), bc = cross(C, tc);
+            for (double size : sizes) {
+                const double s = std::asin(size);
+                // THE EXACT SPHERE: 64 x 64 directions stratified in solid angle over the cone around the centre
+                const double sc = std::sqrt(1.0 - mu * mu);
                 const int m = 64;
-                double acc = 0.0;
+                double cosSum = 0.0, aSum = 0.0, bSum = 0.0;
                 for (int i = 0; i < m; ++i)
                     for (int j = 0; j < m; ++j) {
                         const double ct = 1.0 - (i + 0.5) / m * (1.0 - std::cos(s)), st = std::sqrt(1.0 - ct * ct);
                         const double ph = (j + 0.5) / m * 2.0 * kPi;
-                        const V3 w = add(add(mul(tc, std::cos(ph) * st), mul(bc, std::sin(ph) * st)), mul(C, ct));
-                        if (w.z > 0.0) acc += Tc(w.z) * w.z;
+                        // the cone's frame: C = ( sc, 0, mu ), t = y x C = ( mu, 0, -sc ), b = C x t = ( 0, 1, 0 )
+                        const double wz = mu * ct - sc * st * std::cos(ph);
+                        if (!(wz > 0.0)) continue;
+                        const ggxalbedo::AB e = at(wz);
+                        cosSum += wz;
+                        aSum += wz * e.A;
+                        bSum += wz * e.B;
                     }
-                const double omega = 2.0 * kPi * (1.0 - std::cos(s));
-                const double Es = acc / (m * m) * omega / (kPi * std::sin(s) * std::sin(s));
-                double aW;
-                const double nrm = widen(a, s, mu, aW);
-                const double Ew = mu * T(aW, mu) * nrm;
-                // KARIS (the control): its energy integrated over V directly (the representative point per V)
-                double Ek = 0.0;
-                {
-                    const double aK = std::min(a + std::sin(s) / 2.0, 1.0), nK = (a / aK) * (a / aK);
-                    const V3 Rm{ -std::sqrt(1.0 - mu * mu), 0.0, mu };
-                    const V3 t = norm(cross(V3{ 0, 1, 0 }, Rm)), b = cross(Rm, t);
-                    const double W = 6.0 * s + 40.0 * a + 0.02;
-                    const int n = 500;
-                    const double du = 2.0 * W / n;
-                    for (int i = 0; i < n; ++i)
-                        for (int j = 0; j < n; ++j) {
-                            const double U = -W + (i + 0.5) * du, Vv = -W + (j + 0.5) * du;
-                            const double rho = std::sqrt(U * U + Vv * Vv);
-                            const V3 V = norm(add(mul(Rm, std::cos(rho)),
-                                                  mul(add(mul(t, U), mul(b, Vv)), rho > 1e-12 ? std::sin(rho) / rho : 1.0)));
-                            const V3 R = add(mul(V3{ 0, 0, 1 }, 2.0 * V.z), mul(V, -1.0));
-                            const V3 ctr = add(mul(R, dot(C, R)), mul(C, -1.0));
-                            const double cl = std::sqrt(dot(ctr, ctr));
-                            const V3 L = norm(add(C, mul(ctr, std::min(std::max(std::sin(s) / std::max(cl, 1e-20), 0.0), 1.0))));
-                            Ek += lobe(L, V, a) * nK * mu * (rho > 1e-12 ? std::sin(rho) / rho : 1.0) * du * du;
-                        }
+                for (double f0 : f0s) {
+                    float wide = 0.0f;
+                    const double norm = jahglsl::jahSphereLightWiden(float(a), float(size), 1.0f, float(mu),
+                                                                     jahglsl::vec3(float(f0)), float(w), wide).x;
+                    const ggxalbedo::AB lw = lobeAB(mu, double(wide));
+                    const double esPoint = f0 * point.A + w * point.B, esWide = f0 * lw.A + w * lw.B;
+                    const double shipped = norm * esWide;
+                    const double exact = (f0 * aSum + w * bSum) / cosSum;
+                    const int b = band(mu);
+                    const double bar = (f0 * Ogre::PhotonSpecularAlbedo::kErrA[b] + w * Ogre::PhotonSpecularAlbedo::kErrB[b]) *
+                                       (1.0 + norm);
+                    worstFurnace = std::max(worstFurnace, std::fabs(shipped - esPoint) / bar);
+                    CHECK_MSG(std::fabs(shipped - esPoint) <= bar, "(1) THE LAMP's FURNACE: F0 %.2f r %.2f cos %.1f R/d %.2f - "
+                              "the glint reflects %.5f of E, the point %.5f (bar %.5f)", f0, r, mu, size, shipped, esPoint, bar);
+                    const double dev = std::fabs(shipped - exact);
+                    if (f0 == 1.0 || size <= 0.1) {
+                        worstSphere = std::max(worstSphere, dev);
+                        CHECK_MSG(dev <= 0.01, "(2) THE SPHERE: F0 %.2f r %.2f cos %.1f R/d %.2f - the glint %.5f of E, the exact "
+                                  "sphere %.5f (%+.3f %% of E)", f0, r, mu, size, shipped, exact, 100.0 * (shipped - exact));
+                    } else {
+                        worstResidual = std::max(worstResidual, dev);
+                        std::printf("   the stated residual: F0 %.2f r %.2f cos %.1f R/d %.2f - the glint %.5f of E, the exact "
+                                    "sphere %.5f (%+.3f %% of E: the centre's cosine for the disc's)\n", f0, r, mu, size,
+                                    shipped, exact, 100.0 * (shipped - exact));
+                    }
+                    if (f0 == 1.0 && r == rs[0] && size == sizes[3]) {
+                        const double image = esWide * imageEnergy(a, mu) / imageEnergy(double(wide), mu);
+                        worstImage = std::max(worstImage, std::fabs(image - exact));
+                        std::printf("   the control: F0 1 r %.2f cos %.1f R/d %.2f - the image-space normaliser reflects %.5f of E "
+                                    "(%+.2f %% of E)\n", r, mu, size, image, 100.0 * (image - exact));
+                    }
                 }
-                std::printf("-- r %.2f cos %.1f R/d %.2f: point %.4f, EXACT SPHERE %.4f, widened %.4f (%+.2f %%), Karis %.4f "
-                            "(%+.1f %%)\n", r, mu, s, Ep, Es, Ew, 100.0 * (Ew / Es - 1.0), Ek, 100.0 * (Ek / Es - 1.0));
-                CHECK_MSG(std::fabs(Ew / Es - 1.0) <= 0.01, "THE LAW: r %.2f cos %.1f R/d %.2f - the widened glint's energy "
-                          "the exact sphere's within 1 %% (%+.2f %%)", r, mu, s, 100.0 * (Ew / Es - 1.0));
-                if (mu < 0.7) worstK = std::max(worstK, std::fabs(Ek / Es - 1.0));
             }
         }
-    CHECK_MSG(worstK > 0.01, "THE NEGATIVE CONTROL: Karis's representative point is out of 1 %% at cos 0.6 (worst %.1f %%)",
-              100.0 * worstK);
-    std::printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "PASSED", failures, failures == 1 ? "" : "s");
+    std::printf("-- worst: (1) %.3f of its bar, (2) %.3f %% of E (bar 1 %%), the stated residual %.3f %% of E\n", worstFurnace,
+                100.0 * worstSphere, 100.0 * worstResidual);
+    CHECK_MSG(worstImage > 0.01, "THE NEGATIVE CONTROL: the image-space normaliser misses (2) by more than 1 %% of E (worst "
+              "%.2f %%)", 100.0 * worstImage);
+    std::printf("%s\n", failures ? "rtreflect.sphere_glint_energy: FAILED" : "rtreflect.sphere_glint_energy: PASSED");
     return failures ? 1 : 0;
 }
