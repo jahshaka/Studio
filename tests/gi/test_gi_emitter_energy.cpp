@@ -12,10 +12,10 @@
 //       (2^-10 of E) and the merge's (2^-18);
 //   (2) THE BOUNCE FOLLOWS E: the inner-wall voxels' mean radiance over E is the same in both arms within two
 //       half-float steps (the series' limit E / (1 - a'(1 - e)) is linear in E; with (1) holding E in the store, the
-//       room's operator is the same at 100 and 1000). DECLARED RED on the gather (OPEN_REDS, plan 1.6 GATHER-TRUTH-1):
-//       L / E 1.585687 at E 100 and 1.380000 at E 1000 - every TLAS hit's radiance is held at kMaxRadiance (1024) before
-//       the sides' mean (jah_rq_hit_radiance.glsl jahHitStoreRead, jah_rq_hit.glsl's voxel read), so the E 1000 walls'
-//       bounce reads a' x 1024.
+//       room's operator is the same at 100 and 1000; the sealed room's closed form E / (1 - a'), a' 0.5095: 2.0387 E).
+//       The hit read's path to the store is bounded by the half store's own 65504 (kMaxStoreRadiance, jah_rq_finite.glsl;
+//       GATHER-TRUTH-1 stage 2), never by the reflection's firefly ceiling 1024: RED with the hit's sum held at 1024
+//       (jah_rq_hit_radiance.glsl jahHitStoreRead) - E 1000 read L / E 1.521 = 1 + a' x 1024 / 1000 (2026-11-30).
 // RED before the fix: both arms stored 16 (L / E 0.2531 and 0.0253). A fixture (the engine alone, one small offscreen
 // view; 10 s budget, so two arms). Counted in frames.
 #include "jahshaka/engine/Engine.h"
