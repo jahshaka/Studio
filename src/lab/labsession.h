@@ -47,6 +47,9 @@ struct Options
     QString js;                ///< --js: an engine script loaded and run once after the first frame
     QString jsDir;             ///< --js-dir: the scripts folder Load walks when no script is loaded
     QString dataRoot;
+    /// --shader-cache-from: a shader cache directory (the box's root entry: `warm-app-cache.sh --where engine`) copied
+    /// into the data root's own cache when that holds nothing yet; never written
+    QString shaderCacheFrom;
     QString binDir;            ///< the binary's directory (media, app/content)
     bool headless = false;     ///< an OFFSCREEN Vulkan view, no window (never EngineConfig::headless; DISPLAY still needed)
     bool readStdin = true;
@@ -174,6 +177,9 @@ private:
     /// --headless and --no-idle-frames stay lockstep and synchronous
     bool mAsync = false;
     unsigned long long mRaysLanded = 0;   ///< the ray builds landed as the last frame closed (each arrival printed)
+    /// (lab 0.5) the newest batch of each shader set - Materials, Lighting, Ray tracing - DONE as the last frame closed:
+    /// a batch's end saves the shader cache
+    bool mBatchDone[3] = { false, false, false };
     std::chrono::steady_clock::time_point mStart;
 
     // THE SCRIPT (LAB-SCRIPTS-1): the loaded file, the LAST run's host (kept until the next run, `js clear` or the end,

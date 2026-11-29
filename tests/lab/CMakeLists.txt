@@ -277,5 +277,16 @@ jah_gpu_row(lab.cold_first_frame CLASS engine FRAMES 121
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(lab.cold_first_frame PROPERTIES TIMEOUT 60 LABELS "lab")
 
+# lab.warm_second_boot (SHADER-SYSTEM-1 lab 0.5) — THE LAB READS THE BOX's CACHE: two headless boots of photon-glass at
+# Epic, each in a new data root; A (the control, no cache handed over) compiles and finds no pipeline blob; B, handed A's
+# cache by --shader-cache-from, copies it in and compiles 0 shaders, its pipeline blob accepted with every layer loaded,
+# A's directory unwritten (warm_second_boot.sh says the laws).
+jah_gpu_row(lab.warm_second_boot CLASS engine FRAMES 42
+    COLD "the cache is the subject: two boots on new data roots, the second seeded from the first's own cache"
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/warm_second_boot.sh $<TARGET_FILE:jahlab>
+            ${CMAKE_CURRENT_BINARY_DIR}/work/warm_second_boot
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(lab.warm_second_boot PROPERTIES TIMEOUT 60 LABELS "lab")
+
 # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binary on its command line (jah_builds, tests/CMakeLists.txt): nothing.
 jah_builds(none ROWS lab.envs_build)

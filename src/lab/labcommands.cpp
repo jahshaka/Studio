@@ -351,6 +351,8 @@ std::string helpText()
          "--js <file.js>\n\n"
          "flags:\n"
          "  --data-root <dir>   bakes, shots, .jlab saves and the shader cache (default ~/.local/share/jahlab)\n"
+         "  --shader-cache-from <dir>   a shader cache (the box's: `scripts/warm-app-cache.sh --where engine`) copied into\n"
+         "                      the data root's cache when that holds nothing yet; <dir> is never written\n"
          "  --headless          render OFFSCREEN (a Vulkan offscreen view, no window; Ogre-Next's Vulkan still opens an X\n"
          "                      connection at boot, so DISPLAY must name a server — the rig's Xvfb)\n"
          "  --script <file>     run the file's command lines after the load (then stdin, unless --no-stdin)\n"

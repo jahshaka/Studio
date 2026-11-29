@@ -190,6 +190,33 @@ bool Session::boot(std::string &error)
     } else {
         cfg.shaderCacheDir = QDir(mOpt.dataRoot).filePath(QStringLiteral("shadercache")).toStdString();
     }
+    // THE BOX's CACHE, READ (SHADER-SYSTEM-1 lab 0.5; WARM-SHARE-1's root): --shader-cache-from hands the root's entry
+    // (its caller's `warm-app-cache.sh --where engine`: the identity, the GPU and the display state are the formula's), and
+    // a cache directory that holds nothing yet starts as a COPY of it - never a merge (mergeShaderCache refuses a target
+    // with no manifest) and never a write of the root: the lab's saves go to its own directory. The engine's load judges
+    // what was copied, layer by layer (a layer at another key is dropped, never read). A row's cache dir WINS.
+    if (!mOpt.shaderCacheFrom.isEmpty()) {
+        const QDir own(QString::fromStdString(cfg.shaderCacheDir));
+        const QFileInfoList from = QDir(mOpt.shaderCacheFrom).entryInfoList(QDir::Files);
+        if (std::getenv("JAHSHAKA_SHADER_CACHE_DIR"))
+            std::printf("LAB SHADER CACHE not seeded: JAHSHAKA_SHADER_CACHE_DIR names the cache\n");
+        else if (own.exists() && !own.isEmpty())
+            std::printf("LAB SHADER CACHE not seeded: %s holds its own\n", qPrintable(own.path()));
+        else if (from.isEmpty())
+            std::printf("LAB SHADER CACHE not seeded: %s holds no cache (the box's cache is cold here)\n",
+                        qPrintable(mOpt.shaderCacheFrom));
+        else {
+            QDir().mkpath(own.path());
+            unsigned copied = 0;
+            for (const QFileInfo &f : from) copied += QFile::copy(f.filePath(), own.filePath(f.fileName())) ? 1u : 0u;
+            if (copied != unsigned(from.size())) {
+                error = "--shader-cache-from: " + std::to_string(copied) + " of " + std::to_string(from.size()) +
+                        " files of " + mOpt.shaderCacheFrom.toStdString() + " copied into " + own.path().toStdString();
+                return false;
+            }
+            std::printf("LAB SHADER CACHE seeded from %s: %u files\n", qPrintable(mOpt.shaderCacheFrom), copied);
+        }
+    }
     // THE ENGINE ON THIS THREAD, NO HOST RECORDS (jahengine's shape, LAB-SCRIPTS-1 ruling 1): the EngineConfig defaults -
     // every call applies where it is made, every frame is drawn inside renderOneFrame on this thread. The script host
     // runs its commands inline on the calling thread and asks the engine whether a node, mesh or material exists
@@ -537,6 +564,18 @@ void Session::frame()
                         sh.rayBuildsJoinedWaiting);
             std::fflush(stdout);
         }
+        // THE CACHE AT EACH BATCH's END (lab 0.5): a shader set's newest batch DONE (its intake closed, nothing of it
+        // left: Shaders.h's rule) saves - the copy chunked over the frames, the file on the engine's writer, off the
+        // frame; the exit's save is the engine's own (its destruction saves whole)
+        bool ended = false;
+        for (size_t k = 0; k < 3; ++k) {
+            const AsyncShaderStats::BuildSet::Batch &b = sh.sets[k].batches[0];
+            const bool done = b.total > 0 && !b.intakeOpen && b.landed >= b.total && b.inFlight == 0;
+            ended = ended || (done && !mBatchDone[k]);
+            mBatchDone[k] = done;
+        }
+        if (ended && mEngine->saveShaderCache())
+            std::printf("LAB SHADER CACHE saved at frame %llu (a batch ended)\n", mFrames);
     }
     if (mRoutesPending) judgeDeclaredRoutes();
     if (mFrames % (kStatsWindowFrames / 2) == 0) mEngine->publishRenderStats(kStatsWindowFrames);
