@@ -266,5 +266,16 @@ jah_gpu_row(lab.commit_reach CLASS engine FRAMES 180
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(lab.commit_reach PROPERTIES TIMEOUT 60 LABELS "lab")
 
+# lab.cold_first_frame (SHADER-SYSTEM-1 lab 0.3) — THE WATCHED WINDOW IS LIVE AT ONCE: a windowed jahlab drawing idle frames
+# on a cold app cache is asynchronous, its ray pipelines started at boot; with every ray build held 60 frames
+# (rays.buildHold) the window has presented >= 30 frames when the first one lands, and no frame joined one
+# (cold_first_frame.sh says the laws and the control).
+jah_gpu_row(lab.cold_first_frame CLASS engine FRAMES 121
+    COLD "its subject is a windowed boot on a cold app cache: the lab's own, in a new data root"
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/cold_first_frame.sh $<TARGET_FILE:jahlab>
+            ${CMAKE_CURRENT_BINARY_DIR}/work/cold_first_frame
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(lab.cold_first_frame PROPERTIES TIMEOUT 60 LABELS "lab")
+
 # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binary on its command line (jah_builds, tests/CMakeLists.txt): nothing.
 jah_builds(none ROWS lab.envs_build)

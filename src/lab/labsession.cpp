@@ -235,6 +235,16 @@ bool Session::boot(std::string &error)
     mScene = mEngine->createScene("jahlab", 0);
     if (!mScene) { error = "scene: " + mEngine->lastError(); return false; }
     mView->setScene(mScene);
+    // THE WINDOW LIVE AT ONCE (SHADER-SYSTEM-1 lab 0.3; LAB-2's ruling 11): a window that draws idle frames - a --script
+    // or --js in it included (a script that needs a finished picture calls engine.shaders.wait) - compiles in the
+    // background and starts every ray pipeline now, so no frame of it waits on a compile or a ray build (a cold start
+    // was 148 s of black window). --headless and --no-idle-frames stay lockstep and synchronous: every row's frames.
+    mAsync = !mOpt.headless && mOpt.idleFrames;
+    if (mAsync) {
+        mView->setAsyncShaders(true);
+        mEngine->prepareRayPipelines();
+        std::printf("LAB ASYNCHRONOUS: the window compiles in the background, its ray pipelines started at boot\n");
+    }
     mDoc = iris::Scene::create();
     mMirror.reset(new SceneMirror(mScene));
     mMirror->setSource(mDoc);
@@ -505,8 +515,29 @@ void Session::frame()
         }
         mMirror->sync(SceneMirror::FrameViews{ { fv } });
     }
+    // THE WATCHED WINDOW's PACE (lab 0.3): Streaming while the GI owes first-time work or a set's batch takes requests,
+    // given back after the frame (the pace is in force until set again: source.gate_pace law (1) names this file)
+    bool stream = false;
+    if (mAsync) {
+        const PublishedEngineFrame &pub = mEngine->published();
+        stream = pub.paceOwesWork;
+        for (const AsyncShaderStats::BuildSet &s : pub.shaders.sets) stream = stream || s.batches[0].intakeOpen;
+    }
+    if (stream) mEngine->setFramePace(FramePace::Streaming);
     mEngine->renderOneFrame();
+    if (stream) mEngine->setFramePace(FramePace::Complete);
     ++mFrames;
+    if (mAsync) {
+        // EACH RAY BUILD's ARRIVAL (lab 0.3): the frame it landed at, beside the frames the window presented before it
+        const AsyncShaderStats &sh = mEngine->published().shaders;
+        if (sh.rayBuildsLanded != mRaysLanded) {
+            mRaysLanded = sh.rayBuildsLanded;
+            std::printf("LAB RAYS landed %llu of %llu at frame %llu (presented %llu, joined waiting %llu)\n", mRaysLanded,
+                        mRaysLanded + sh.rayBuildsInFlight, mFrames, mView->published().presented,
+                        sh.rayBuildsJoinedWaiting);
+            std::fflush(stdout);
+        }
+    }
     if (mRoutesPending) judgeDeclaredRoutes();
     if (mFrames % (kStatsWindowFrames / 2) == 0) mEngine->publishRenderStats(kStatsWindowFrames);
     if (mOverlay && mFrames % kOverlayEveryFrames == 0) pushOverlay();

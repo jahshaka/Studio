@@ -169,6 +169,11 @@ private:
     std::string mStdinBuf;
     bool mStdinOpen = true;
     bool mWaitingSaid = false;
+    /// THE WATCHED WINDOW (SHADER-SYSTEM-1 lab 0.3, LAB-2's ruling 11): a window that draws idle frames compiles in the
+    /// background, its ray pipelines started at boot and its frames paced Streaming while work is owed (frame());
+    /// --headless and --no-idle-frames stay lockstep and synchronous
+    bool mAsync = false;
+    unsigned long long mRaysLanded = 0;   ///< the ray builds landed as the last frame closed (each arrival printed)
     std::chrono::steady_clock::time_point mStart;
 
     // THE SCRIPT (LAB-SCRIPTS-1): the loaded file, the LAST run's host (kept until the next run, `js clear` or the end,

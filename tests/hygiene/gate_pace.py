@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-# source.gate_pace (COLD-BOOT-1 stage 4) - THE STREAMING PACE IS THE GATE's AND THE VIEWPORT's, NOWHERE ELSE.
+# source.gate_pace (COLD-BOOT-1 stage 4) - THE STREAMING PACE IS THE GATE's, THE VIEWPORT's AND THE LAB WINDOW's, NOWHERE ELSE.
 #
 # WHY: a frame on the Complete pace owes the whole picture - every consumer joins what it needs, so no view a user sees
 # shows a frame with a permutation missing (the reveal law). The startup gate's frames are shown to nobody but the splash,
 # so the gate renders on the Streaming pace (src/app/shaderbuildgate.cpp, gateFrame: a compile lands frames later, the gate
 # waits for it on the published state); the editor's viewport sets its own pace (src/viewport/enginesceneviewport.cpp,
-# the streaming of a world it is showing). Any other setter would let some view draw frames with work put off.
+# the streaming of a world it is showing); jahlab's watched window paces its own frames the same way (src/lab/labsession.cpp,
+# frame: Streaming while work is owed, Complete given back after each frame - SHADER-SYSTEM-1 lab 0.3). Any other setter
+# would let some view draw frames with work put off.
 #
 # ...AND THE GATE GIVES BACK WHAT IT SET (the leak of stage 4's gate): the pace is IN FORCE UNTIL SET AGAIN (Engine::
 # setFramePace; the engine never lowers it), so a gate that set Streaming and left it made every later frame of the
@@ -13,7 +15,7 @@
 # instead of whole); and its kept warm view stayed asynchronous.
 #
 # THE LAW, over src/ with comments stripped:
-#   (1) `FramePace::Streaming` and `setFramePace(` appear only in those two files;
+#   (1) `FramePace::Streaming` and `setFramePace(` appear only in those three files;
 #   (2) in the gate's file, renderOneFrame( exactly once (gateFrame's body, which sets the pace it is given): every frame
 #       of the gate is a gateFrame;
 #   (3) in the gate's file, a DESTRUCTOR's body (the gate's scope guard: every way out) sets the pace back -
@@ -31,7 +33,8 @@ import os, re, sys, tempfile
 
 GATE = os.path.join('src', 'app', 'shaderbuildgate.cpp')
 VIEWPORT = os.path.join('src', 'viewport', 'enginesceneviewport.cpp')
-ALLOWED = {GATE, VIEWPORT}
+LAB = os.path.join('src', 'lab', 'labsession.cpp')
+ALLOWED = {GATE, VIEWPORT, LAB}
 
 
 def strip_comments(text):
@@ -109,7 +112,8 @@ def control():
          {GATE: frame + tail + 'void end(E &e, V *v) { e.setFramePace(FramePace::Complete); v->setAsyncShaders(false); }'}, True),
         ('the warm view left asynchronous',
          {GATE: frame + tail + 'struct S { E &e; ~S() { e.setFramePace(FramePace::Complete); } };'}, True),
-        ('the lawful shape', {GATE: gate_ok, VIEWPORT: 'P p() { return FramePace::Streaming; } void s(E *e) { e->setFramePace(p()); }'}, False),
+        ('the lawful shape', {GATE: gate_ok, VIEWPORT: 'P p() { return FramePace::Streaming; } void s(E *e) { e->setFramePace(p()); }',
+                              LAB: 'void f(E *e) { e->setFramePace(FramePace::Streaming); e->setFramePace(FramePace::Complete); }'}, False),
     ]
     ok = True
     for name, files, red in cases:
