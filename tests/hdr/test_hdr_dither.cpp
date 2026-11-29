@@ -220,7 +220,11 @@ int main()
         // (196..212) - bands 38 px wide, too steep to band. Three times the light puts the
         // plane where the curve is as shallow as the fixture was built for: 6 codes
         // (235..241), the span 4096 gave under the old toe (192..198), runs of 138 px.
-        l.intensity = 12288.0f;
+        // 8192 since MATERIAL-ENERGY-1: the coupled diffuse lobe returns the plane ~1.5x the light the old one did (its
+        // 1 / 1.51 energy factor gone), and at 12288 the plane sat on the shoulder at 242..247 - the centre's plateau on
+        // a code's middle (247.0x), where a +-0.498 dither cannot move it (H's identity): a 33-px run. Two thirds of the
+        // light puts the plane back where the fixture was built for: measured 235..241, the plateau's run 126, dithered 19.
+        l.intensity = 8192.0f;
         l.range = 2000.0f;         // no range cut-off inside the fixture
         l.castShadows = false;
         if (!s->setLight(n, l)) { std::printf("FAIL: fixture light\n"); return 1; }
