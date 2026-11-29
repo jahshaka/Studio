@@ -58,7 +58,7 @@ CLASSES = [
      'WebGPU program (storage buffers)'),
     ('early fragment tests', r'\bearly_fragment_tests\b', 'shaders', 2,
      'WebGPU program (Atom PS, JahFog)'),
-    ('binding arrays', r'\b[iu]?(sampler|texture|image)\w*\s+\w+\s*\[', 'shaders', 107,
+    ('binding arrays', r'\b[iu]?(sampler|texture|image)\w*\s+\w+\s*\[', 'shaders', 99,
      'WebGPU program (texture arrays / atlases)'),
     ('subgroups', r'GL_KHR_shader_subgroup\w*|\bsubgroup\w+\s*\(|\bgl_(Num)?Subgroup\w*', 'shaders', 77,
      'WebGPU program (a subgroup use states its result is independent of the size)'),
