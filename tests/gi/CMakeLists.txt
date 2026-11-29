@@ -723,8 +723,8 @@ set_tests_properties(gi.share_law PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscr
 #         0.5 / (1 - rho) steps of its reference cell (tests/gi/reference/box_feedback.ref, pair_feedback.ref).
 #   (ii') MONOTONE TO THE NEW FIXED POINT, per voxel - after a step up the old fixed point is a sub-solution of a positive
 #         operator, so every update in any order keeps each voxel non-decreasing and at most its new fixed point (a step
-#         down the mirror), within one store step. The box's and the pair's steps are material swaps (setNodeMaterial):
-#         DECLARED RED to MATERIAL-SWAP-1 (photon-7's own, worse there). The lamp's are relights: green (a guard).
+#         down the mirror), within one store step. The box's and the pair's steps are material swaps (setNodeMaterial),
+#         the lamp's relights. The pair's down part at an outer albedo 0.7 (its frames' derivation in the fixture).
 #   (iii) A REST IS A REST - for 2 x lightWorkFrames + 2 frames nothing owed, no brick resumed or passed, the half store the
 #         same word for word (Scene::giHalfStoreWords). Every row; green everywhere.
 #   THE PICTURE after the lamp's step up, judged by tests/support/rise_law.py (gi.hold_after_stop (f)'s law) in the wrapper
@@ -782,7 +782,7 @@ jah_gpu_row(gi.feedback_closed_box.same CLASS engine FRAMES 238 COMMAND test_gi_
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_facing_pair.up CLASS engine FRAMES 247 COMMAND test_gi_feedback_closed_box pair.up
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-jah_gpu_row(gi.feedback_facing_pair.down CLASS engine FRAMES 388 COMMAND test_gi_feedback_closed_box pair.down
+jah_gpu_row(gi.feedback_facing_pair.down CLASS engine FRAMES 371 COMMAND test_gi_feedback_closed_box pair.down
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.lamp.down CLASS engine FRAMES 313 COMMAND test_gi_feedback_closed_box lamp.down
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
