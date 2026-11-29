@@ -51,7 +51,8 @@
 //       crossing a box face, and L1 is the picture's law: (6) and (6c) hold what reaches a reader.)
 //   (7) THE STORE IS A WORLD FUNCTION FOR EVERY VALUE A READER READS (PHOTON-7 stage 7: the store holds the two SIDES,
 //       the total their mean): after (1)'s step, each cascade's FRONT, BACK and TOTAL, voxel by voxel and channel by
-//       channel, within ONE CODE of the oracle's at its own value (1 % over the store's floor, kGiBrickFloor) - two paths
+//       channel, within ONE CODE of the oracle's at its own value (1 % over the store's floor, kGiBrickFloor) once the
+//       two RGBA16F stores' rounding is removed (one halfStep a half; the cell's carried from its six) - two paths
 //       to one world. RED while a side was derived as twice a stored mean minus the back (a dim side cancelled: 9 codes
 //       in cascade 0, 50 in cascade 1).
 //   (6c) THE PICTURE IS A WORLD FUNCTION AT THE PLACEMENTS THE ENGINE CAN REACH (PHOTON-7 stage 10-3, the lead's ruling;
@@ -151,6 +152,19 @@ double probeCodes(const Probes &a, const Probes &b, unsigned p) {
             worst = std::max(worst, std::max(0.0, std::fabs(double(a.rgb[i]) - double(b.rgb[i])) - step) / (0.01 * o));
         }
     return worst;
+}
+/// THE HALF STORE's STEP at v: the spacing of RGBA16F values there - 2^-24 below the smallest normal 2^-14 (the subnormal
+/// quantum), 2^(e - 11) in the binade [2^(e-1), 2^e). Two paths' stores of one world value differ by their values'
+/// difference plus under ONE step: a store rounds to nearest (an error within half a step) or toward zero (within one step,
+/// one sign) - Vulkan leaves the 16-bit conversion's mode to the implementation - and either way two errors differ by
+/// under the step.
+double halfStep(double v)
+{
+    const double a = std::fabs(v);
+    if (a < 0x1p-14) return 0x1p-24;
+    int e = 0;
+    std::frexp(a, &e);
+    return std::ldexp(1.0, e - 11);
 }
 }   // namespace
 
@@ -275,22 +289,55 @@ int main(int argc, char **argv)
                 }
                 const std::vector<float> *pairs[2][2] = { { &vs.halfLight, &vo.halfLight }, { &vs.light, &vo.light } };
                 const char *names[2] = { "halves", "cell" };
+                const size_t W = size_t(vo.width), H = size_t(vo.height);
                 for (int k = 0; k < 2; ++k) {
                     double worst = 0.0, at[2] = { 0.0, 0.0 };
                     size_t over = 0, worstI = 0;
                     const std::vector<float> &a = *pairs[k][0], &b = *pairs[k][1];
-                    for (size_t i = 0; i + 3 < b.size(); i += 4)
+                    for (size_t i = 0; i + 3 < b.size(); i += 4) {
+                        // THE STORES' ROUNDING, removed before the code is counted (the law is on the world value): a
+                        // half, one halfStep of the two paths' values; the cell (PhotonGi.cpp cellOfHalves: rgb = the
+                        // halves' sum / their k's sum x the largest k), each of its six halves' steps carried to first
+                        // order, d cell = (kMax / kSum) d rgb_h - cell (d kSum / kSum - d kMax / kMax), its float
+                        // arithmetic (8 roundings of 2^-24). RED without it: two subnormal quanta 2^-24 just over the
+                        // store's floor read 1.504 codes (cascade 2, 8.05e-6 against 7.93e-6; MATERIAL-ENERGY-1's light)
+                        double r[3] = { 0.0, 0.0, 0.0 };
+                        if (k == 0) {
+                            for (int ch = 0; ch < 3; ++ch)
+                                r[ch] = std::max(halfStep(a[i + ch]), halfStep(b[i + ch]));
+                        } else {
+                            const size_t cell = i / 4u, row = cell / W, x = cell % W;
+                            // (a k is the cell's coverage, geometry voxelized alike in both paths: its step is carried
+                            // only where the two stores disagree on it)
+                            double kSum = 0.0, kMax = 0.0, kMaxS = 0.0, sK = 0.0, sRgb[3] = { 0.0, 0.0, 0.0 };
+                            for (size_t hb = 0; hb < 6u; ++hb) {
+                                const size_t j = ((row * 6u + hb) * W + x) * 4u;
+                                const float *ts = &vs.halfLight[j], *to = &vo.halfLight[j];
+                                for (int ch = 0; ch < 3; ++ch) sRgb[ch] += std::max(halfStep(ts[ch]), halfStep(to[ch]));
+                                kSum += double(to[3]);
+                                if (ts[3] != to[3]) sK += std::max(halfStep(ts[3]), halfStep(to[3]));
+                                kMax = std::max(kMax, double(to[3]));
+                                kMaxS = std::max(kMaxS, double(ts[3]));
+                            }
+                            const double sKMax = kMaxS != kMax ? std::max(halfStep(kMaxS), halfStep(kMax)) : 0.0;
+                            for (int ch = 0; ch < 3; ++ch)
+                                r[ch] = kSum > 0.0 ? (kMax / kSum) * sRgb[ch] +
+                                                         std::fabs(double(b[i + ch])) *
+                                                             (sK / kSum + sKMax / kMax + 8.0 * 0x1p-24)
+                                                   : 0.0;
+                        }
                         for (int ch = 0; ch < 3; ++ch) {
                             const double code = 0.01 * std::max(std::fabs(double(b[i + ch])), double(kGiBrickFloor));
-                            const double d = std::fabs(double(a[i + ch]) - double(b[i + ch])) / code;
+                            const double d =
+                                std::max(0.0, std::fabs(double(a[i + ch]) - double(b[i + ch])) - r[ch]) / code;
                             if (d > worst) { worst = d; worstI = i / 4; at[0] = a[i + ch]; at[1] = b[i + ch]; }
                             over += d > 1.0 ? 1u : 0u;
                         }
+                    }
                     overAll += over;
                     // (where: a half texel's cell and half - the six halves side by side along x, W texels each)
-                    const size_t W = size_t(vo.width), H = size_t(vo.height);
                     const size_t rowW = k == 0 ? 6u * W : W, xi = worstI % rowW, yi = (worstI / rowW) % H, zi = worstI / (rowW * H);
-                    std::printf("   (7) cascade %d (%dx%dx%d) %-6s: the step against the oracle worst %.3f codes (cell %zu %zu %zu%s%zu, "
+                    std::printf("   (7) cascade %d (%dx%dx%d) %-6s: the step against the oracle, the stores' rounding removed, worst %.3f codes (cell %zu %zu %zu%s%zu, "
                                 "%.6g against %.6g), %zu channels over a code\n", c, vo.width, vo.height, vo.depth, names[k],
                                 worst, k == 0 ? xi % W : xi, yi, zi, k == 0 ? " block " : " ", k == 0 ? xi / W : 0u, at[0],
                                 at[1], over);
