@@ -352,7 +352,7 @@ QVector<VerbInfo> AppApi::verbs() const
           "to stream in (a synchronous frame's; running totals). A picture capture of such a view (a tile, a screenshot) "
           "is taken from the first frame that drew no placeholder, skipped no draw and had every texture, "
           "re-armed up to 120 frames; capturesTakenIncomplete counts those taken at that bound (0 when every "
-          "capture landed whole). pending is the editor's 'Compiling shaders (N)': submitted "
+          "capture landed whole). pending: submitted "
           "and not landed yet. placeholderDraws / pendingSkips are running totals of draws made with "
           "the placeholder / skipped because not even the placeholder was built, in the VIEWS (the "
           "editor's view, its mirrors and inset); captureDeferredDraws counts the draws of surface-cache "
@@ -404,12 +404,14 @@ QVector<VerbInfo> AppApi::verbs() const
           "absent - judged against prev, the caller's previous answer handed back (none: a done set is absent). "
           "Stateless: each caller keeps its own history.",
           Needs::Engine },
-        { "buildToast", "app.buildToast() -> {visible, held, x, y, width, height, rows[{name, batch, landed, total, "
+        { "buildToast", "app.buildToast() -> {visible, held, x, y, width, height, bandsBottom, coversBand, rows[{name, batch, landed, total, "
                         "remaining, intakeOpen}], bars[{name, text, value, maximum}], focusInToast, activeIsToast, "
                         "declaresNoFocus, showsWithoutActivating, modal}",
           "THE TOP-LEFT TOAST of what builds in the background (SHADER-SYSTEM-1 7.4b-2), as it is right now: whether it "
           "is on screen, whether the open's dialog holds it (held: the dialog shows the open's progress; the toast takes "
-          "over the turn the dialog closes), its rectangle in the main window's pixels, the rows of its last 4-Hz tick "
+          "over the turn the dialog closes), its rectangle in the main window's pixels, bandsBottom the lowest bottom of "
+          "the window's visible top bands it sits just below (the header with the logo, the toolbar) and coversBand "
+          "whether its rectangle meets one of them, the rows of its last 4-Hz tick "
           "(app.buildProgress's, handed the toast's own previous answer) and its bars as their widgets show them, one a "
           "set: value its batches' landed, maximum their total, text the set's remaining or 'done'. It shows while a row "
           "remains and hides at zero work. focusInToast / activeIsToast say whether the application's focus widget is "
@@ -1327,6 +1329,18 @@ QVariantMap AppApi::buildToast()
         bars.append(QVariantMap{ { QStringLiteral("name"), b.name }, { QStringLiteral("text"), b.text },
                                  { QStringLiteral("value"), b.value }, { QStringLiteral("maximum"), b.maximum } });
     const QRect g = toast->geometryInWindow();
+    // ITS PLACE AGAINST THE WINDOW's TOP BANDS (the header with the logo, the toolbar), read from the bands' own
+    // geometry: the lowest visible band's bottom, and whether the toast's rectangle meets any visible band
+    int bandsBottom = 0;
+    bool coversBand = false;
+    if (QWidget *window = toast->parentWidget() ? toast->parentWidget()->window() : nullptr) {
+        for (const QPointer<QWidget> &band : toast->bands()) {
+            if (!band || !band->isVisible()) continue;
+            const QRect r(band->mapTo(window, QPoint(0, 0)), band->size());
+            bandsBottom = qMax(bandsBottom, r.y() + r.height());
+            coversBand = coversBand || r.intersects(g);
+        }
+    }
     QWidget *focus = QApplication::focusWidget();
     // WHAT ITS NATIVE WINDOW TELLS A WINDOW MANAGER (the platform window's own flag and show property: xcb writes them as
     // WM_HINTS input = False and _NET_WM_USER_TIME 0) - the guards a rig with no window manager cannot exercise
@@ -1335,6 +1349,7 @@ QVariantMap AppApi::buildToast()
                         { QStringLiteral("held"), toast->held() },
                         { QStringLiteral("x"), g.x() }, { QStringLiteral("y"), g.y() },
                         { QStringLiteral("width"), g.width() }, { QStringLiteral("height"), g.height() },
+                        { QStringLiteral("bandsBottom"), bandsBottom }, { QStringLiteral("coversBand"), coversBand },
                         { QStringLiteral("rows"), rows }, { QStringLiteral("bars"), bars },
                         { QStringLiteral("focusInToast"), focus && (focus == toast || toast->isAncestorOf(focus)) },
                         { QStringLiteral("activeIsToast"), QApplication::activeWindow() == toast },

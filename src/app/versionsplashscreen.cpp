@@ -67,11 +67,11 @@ void VersionSplashScreen::placeStepLine()
     shader_bar_->setGeometry(kColumnX, kBarY, width() - kRightMargin - kColumnX, kBarH);
 }
 
-void VersionSplashScreen::showGateStep(int step, int steps, unsigned landed, unsigned requested, int bar)
+void VersionSplashScreen::showGateProgress(unsigned landed, unsigned requested, int bar)
 {
     placeStepLine();
-    const QString line = tr("Compiling shaders \u2014 step %1 of %2").arg(step).arg(steps);
-    shader_label_->setText(requested > 0 ? line + tr(" \u2014 %1 of %2").arg(landed).arg(requested) : line);
+    shader_label_->setText(requested > 0 ? tr("Preparing shaders \u2014 %1 of %2").arg(landed).arg(requested)
+                                         : tr("Preparing shaders\u2026"));
     shader_label_->show();
     shader_label_->raise();
     shader_bar_->setRange(0, gateprogress::kScale);
@@ -83,7 +83,7 @@ void VersionSplashScreen::showGateStep(int step, int steps, unsigned landed, uns
 void VersionSplashScreen::showBusy(const QString &line)
 {
     if (line.isEmpty()) { shader_label_->hide(); shader_bar_->hide(); return; }
-    placeStepLine();   // where showGateStep says its step
+    placeStepLine();   // where showGateProgress says the gate's progress
     shader_label_->setText(line);
     shader_label_->show();
     shader_label_->raise();

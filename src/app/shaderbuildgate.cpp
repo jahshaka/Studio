@@ -149,6 +149,9 @@ struct CoreSteps {
     QElapsedTimer wall;
     gateprogress::Work work;
     gateprogress::Bar bar;
+    /// THE WHOLE GATE's counts the splash says (the owner, 2026-11-29: "Preparing shaders — N of M"): the steps
+    /// before this one's landed and totals, summed at each begin()
+    unsigned gateLanded = 0, gateTotal = 0;
 
     static void readSets(const AsyncShaderStats &as, gateprogress::Set (&out)[gateprogress::kSets])
     {
@@ -176,6 +179,8 @@ struct CoreSteps {
         compiledAt = c;
         gateprogress::Set sets[gateprogress::kSets];
         readSets(engine.published().shaders, sets);
+        gateLanded += work.landed();
+        gateTotal += work.total();
         work.begin(sets);
     }
     /// `oneFrame` (one gate frame, then the poll) until the open's predicate over `scene` and its `mirror` (null: the
@@ -463,7 +468,7 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
     // the window answers throughout (COLD-BOOT-1 stage 4). User input stays out: a click on a QSplashScreen hides it.
     gatesettle::Settle settle;
     CoreSteps steps{ *engine, record, settle };
-    int shownStep = -1, shownBar = -1;
+    int shownBar = -1;
     unsigned shownLanded = 0, shownRequested = 0;
     auto poll = [&]() {
         const AsyncShaderStats as = engine->published().shaders;
@@ -490,12 +495,12 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
             if (record.progress.empty() || record.progress.back().value != bar ||
                 (record.progress.back().remaining > 0) != (remaining > 0))
                 record.progress.push_back({ bar, remaining });
-            if (steps.current != shownStep || bar != shownBar || landed != shownLanded || requested != shownRequested) {
-                shownStep = steps.current;
+            const unsigned gateLanded = steps.gateLanded + landed, gateRequested = steps.gateTotal + requested;
+            if (!shown || bar != shownBar || gateLanded != shownLanded || gateRequested != shownRequested) {
                 shownBar = bar;
-                shownLanded = landed;
-                shownRequested = requested;
-                splash.showGateStep(steps.current + 1, kCoreSteps, landed, requested, bar);
+                shownLanded = gateLanded;
+                shownRequested = gateRequested;
+                splash.showGateProgress(gateLanded, gateRequested, bar);
                 shown = true;
                 splash.repaint();
             }

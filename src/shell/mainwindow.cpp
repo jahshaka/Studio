@@ -299,6 +299,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     });
     toolbar->build(toolbarDeps);
     toolBar = toolbar->bar();
+    buildToast->setBands({ ui->header, toolBar });   // just below the logo's band and the toolbar (the owner, 2026-11-29)
     actionSaveScene = toolbar->saveAction();
     // THE EDITOR'S PANELS (shell/editordocks.h): the six docks, the default
     // layout and the user's restored one.

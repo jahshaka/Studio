@@ -21,8 +21,9 @@
 //   first-ever launch : the five steps, behind the splash.
 //   warm launch       : the warm-pass record holds, so the steps of the global pass (3-5) are skipped.
 //
-// The splash says "Compiling shaders — step i of n", then "— landed of requested" inside the step, its bar
-// (step index + landed / total) / n, never back and never 0 while work remains (app/gateprogress.h). The record -
+// The splash says "Preparing shaders — N of M", the whole gate's landed of requested (the owner's wording,
+// 2026-11-29), its bar the whole gate's progress, (step index + landed / total) / n, never back and never 0 while work
+// remains (app/gateprogress.h). The record -
 // the steps, how each ended, the bar's values - is app.asyncShaders().atGate (services/livecompiles.h, GateEnd).
 
 #include "services/livecompiles.h"   // GateEnd: the core set's record

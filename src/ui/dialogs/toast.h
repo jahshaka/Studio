@@ -27,7 +27,10 @@ For more information see the LICENSE file
 //                          readout: snap size, fly speed)
 //   Anchor::WindowCentre   the middle of the owner window (the blocking
 //                          "the 3D view is unavailable" message)
-//   Anchor::WindowTopLeft  the top-left corner of the owner window, inset (the
+//   Anchor::WindowTopLeft  the top-left corner of the owner window, inset, JUST
+//                          BELOW its visible top bands (setBands: the header
+//                          with the logo, the toolbar - the owner, 2026-11-29: it
+//                          never covers the logo or a toolbar button; the
 //                          background builds' BuildToast, ui/dialogs/buildtoast.h)
 //
 // A Toast is a FRAMELESS TOP-LEVEL (Qt::Window) parented to a widget for
@@ -56,6 +59,10 @@ public:
     /// Where this toast sits. `widget` is required for WidgetTop and ignored
     /// otherwise; the anchor is remembered, so a window resize re-places it.
     void setAnchor(Anchor anchor, QWidget *widget = nullptr);
+    /// The window's top bands a WindowTopLeft toast sits just below: the lowest
+    /// bottom of the VISIBLE ones (a band shown, hidden or resized re-places it).
+    void setBands(const QList<QWidget *> &bands);
+    const QList<QPointer<QWidget>> &bands() const { return mBands; }
 
     /// The rectangle the toast occupies, in the OWNER WINDOW's coordinates —
     /// what a test asserts about ("inside the window, centred").
@@ -81,6 +88,7 @@ private:
     QTimer mHold;
     Anchor mAnchor = Anchor::WindowBottom;
     QPointer<QWidget> mAnchorWidget;
+    QList<QPointer<QWidget>> mBands;
     /// Distance from the anchored edge, in pixels.
     int mMargin = 24;
 };

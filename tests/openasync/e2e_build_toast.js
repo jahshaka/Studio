@@ -16,7 +16,10 @@
 //   (5) ITS BARS FALL TO DONE AND IT HIDES: a poll saw every bar done, and the toast hidden after it, within kFrames;
 //   (6) IT NEVER TAKES FOCUS: at every poll it is up, the focus widget is not in it, it is not the active window, AND
 //       its native window tells a window manager so (the platform window's WindowDoesNotAcceptFocus flag and its
-//       show-without-activating property: X11's WM_HINTS input False and a zero user time).
+//       show-without-activating property: X11's WM_HINTS input False and a zero user time);
+//   (7) IT SITS JUST BELOW THE TOOLBAR (the owner, 2026-11-29): at every poll it is up, its rectangle meets no visible top
+//       band (the header with the logo, the toolbar: read from the bands' own geometry) and its top is within kJustBelow
+//       pixels of the lowest band's bottom; NOT VACUOUS: a band was visible (bandsBottom > 0).
 // RED with the toast's focus guards removed (WA_ShowWithoutActivating and WindowDoesNotAcceptFocus, a scratch arm): (6),
 // by its declarations - the rig's Xvfb has NO window manager, so a shown window is never activated there and the
 // behaviour alone stayed green with both guards removed (spikes/shader-system-1/w2/toast/arm-...-stayed-green.txt).
@@ -27,6 +30,7 @@ function ok(cond, msg) {
 }
 var J = JSON.stringify;
 var kFrames = 600;   // the bound on the toast's life after the reveal: K jobs on the service land in a few dozen frames
+var kJustBelow = 24;  // "just below": the toast's top no further under the lowest band than the toast's own window margin
 
 ok(app.openBound() === 5000, "(0) THE DEFAULT: an untuned open's bound reads 5000 ms (" + app.openBound() + ")");
 var imported = project.importArchive("open_dialog.zip");
@@ -75,7 +79,7 @@ function allDone(t) {
 }
 
 var polls = 0, gaps = 0, bothUp = 0, toastPolls = 0, notFollowed = 0, focusTaken = 0, firstAfter = null;
-var sawAllDone = false, hiddenAfterDone = false, firstShown = null, firstGap = null;
+var sawAllDone = false, hiddenAfterDone = false, firstShown = null, firstGap = null, misplaced = 0, bandSeen = false;
 function watch(p, s, t) {
     ++polls;
     var remains = workRemains(p);
@@ -88,6 +92,10 @@ function watch(p, s, t) {
         if (!barsFollow(t)) { if (++notFollowed === 1) console.log("info: the first unfollowed toast " + J(t)); }
         if (t.focusInToast || t.activeIsToast || !t.declaresNoFocus || !t.showsWithoutActivating) {
             if (++focusTaken === 1) console.log("info: focus taken or not declared away " + J(t));
+        }
+        if (t.bandsBottom > 0) bandSeen = true;
+        if (t.coversBand || t.y < t.bandsBottom || t.y - t.bandsBottom > kJustBelow) {
+            if (++misplaced === 1) console.log("info: the first misplaced toast " + J(t));
         }
         if (allDone(t)) sawAllDone = true;
     } else if (sawAllDone) hiddenAfterDone = true;
@@ -121,6 +129,8 @@ ok(sawAllDone && hiddenAfterDone, "(5) its bars fell to done and it hid, " + fra
    + kFrames + ")");
 ok(focusTaken === 0, "(6) it never took focus and its window declared it takes none (" + focusTaken + " of "
    + toastPolls + " polls in it, active, or not declaring WindowDoesNotAcceptFocus and show-without-activating)");
+ok(misplaced === 0 && bandSeen, "(7) it sat just below the toolbar: " + misplaced + " of " + toastPolls + " polls "
+   + "covering a top band or more than " + kJustBelow + " px under the lowest (a band seen: " + bandSeen + ")");
 app.openBound(5000);
 
 if (failures) throw new Error("ui.build_toast: FAILED (" + failures + ")");

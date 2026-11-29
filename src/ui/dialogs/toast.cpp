@@ -69,6 +69,17 @@ void Toast::setAnchor(Anchor anchor, QWidget *widget)
 	if (isVisible()) reposition();
 }
 
+void Toast::setBands(const QList<QWidget *> &bands)
+{
+	mBands.clear();
+	for (QWidget *band : bands) {
+		if (!band) continue;
+		mBands.append(band);
+		band->installEventFilter(this);
+	}
+	if (isVisible()) reposition();
+}
+
 void Toast::showToast(const QString &title, const QString &text, int holdMs)
 {
 	caption->setText(title);
@@ -97,8 +108,12 @@ void Toast::showEvent(QShowEvent *event)
 
 bool Toast::eventFilter(QObject *watched, QEvent *event)
 {
-	if (isVisible() && watched == ownerWindow()
-	    && (event->type() == QEvent::Resize || event->type() == QEvent::Move))
+	const QEvent::Type type = event->type();
+	if (isVisible() && watched == ownerWindow() && (type == QEvent::Resize || type == QEvent::Move))
+		reposition();
+	// a band shown, hidden or resized moves the line a WindowTopLeft toast sits below
+	else if (isVisible() && watched != ownerWindow() && mBands.contains(qobject_cast<QWidget *>(watched))
+	         && (type == QEvent::Resize || type == QEvent::Move || type == QEvent::Show || type == QEvent::Hide))
 		reposition();
 	return QFrame::eventFilter(watched, event);
 }
@@ -131,9 +146,16 @@ void Toast::reposition()
 	case Anchor::WindowCentre:
 		topLeft = QPoint(area.center().x() - mine.width() / 2, area.center().y() - mine.height() / 2);
 		break;
-	case Anchor::WindowTopLeft:
-		topLeft = area.topLeft() + QPoint(mMargin, mMargin);
+	case Anchor::WindowTopLeft: {
+		// just below the lowest VISIBLE band (the header with the logo, the toolbar): it never covers them
+		constexpr int kBandGap = 8;   // "just below" (the margin stays the window corner's)
+		int below = area.top() + mMargin;
+		for (const QPointer<QWidget> &band : mBands)
+			if (band && band->isVisible())
+				below = qMax(below, band->mapToGlobal(QPoint(0, band->height())).y() + kBandGap);
+		topLeft = QPoint(area.left() + mMargin, below);
 		break;
+	}
 	case Anchor::WindowBottom:
 	default:
 		// BOTTOM-CENTRE OF THE APP WINDOW — the owner's rule for every message

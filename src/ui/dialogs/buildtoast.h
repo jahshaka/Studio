@@ -16,7 +16,8 @@ For more information see the LICENSE file
 // owner's design, 2026-11-23: background builds show a top-left toast with a progress bar per shader set, Unreal's
 // manner - the one exception to "toasts are fixable scene errors only").
 //
-// A Toast (the same frameless top-level, the same one placement function: Anchor::WindowTopLeft) that never takes
+// A Toast (the same frameless top-level, the same one placement function: Anchor::WindowTopLeft, just below the
+// window's header and toolbar: the owner, 2026-11-29, it never covers the logo or a toolbar button) that never takes
 // focus and never hides on a timer: it shows while app.buildProgress() has a row and hides at zero work. Its rows are
 // the engine's one rule (jahshaka/engine/Shaders.h buildProgressRows, the verb's own) handed this toast's previous
 // answer, read on the 4-Hz tick that was the toolbar indicator's (moved here, not added). A set's batches are ONE

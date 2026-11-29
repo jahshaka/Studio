@@ -1,5 +1,6 @@
 #pragma once
-// THE STARTUP GATE's BAR (SHADER-SYSTEM-1 stage 7.2): "step i of n", then "landed of requested" inside the step. A pure
+// THE STARTUP GATE's BAR (SHADER-SYSTEM-1 stage 7.2): the whole gate's progress over its n steps, each step's share filled
+// by its landed of requested (the splash's line: "Preparing shaders — N of M", the gate's sums). A pure
 // function of what the engine publishes each frame (AsyncShaderStats::sets, 7.4a), so its law is a CPU row
 // (app.gate_progress, tests/app/test_gate_progress.cpp): no Qt, no engine.
 //

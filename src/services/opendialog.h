@@ -12,7 +12,7 @@
 //
 // THE BAR: the open's slices fill 0 -> kSlicesTop; the step fills kSlicesTop -> 100 by the Materials set's newest
 // batch as app.buildProgress() shows it (jahshaka::engine::buildProgressRows: its remaining never reads 0 while the
-// set's work is in flight). While that batch's intake is open the bar is HELD ("Preparing shaders - N requested");
+// set's work is in flight), its line "Preparing shaders - n of m" (the splash's). While that batch's intake is open the bar is HELD;
 // it never goes back (a later batch, a slice's lower start) and never reads 100 while work remains.
 //
 // Header-only and pure: no Qt, no engine - the CPU rows (project.reveal_rule, project.open_bar_rule) feed it an
@@ -61,7 +61,7 @@ struct Materials {
     bool intakeOpen = false;
 };
 
-/// The batch is still taking requests, or there is none yet: the bar holds and the line says what was requested.
+/// The batch is still taking requests, or there is none yet: the bar holds.
 inline bool preparing(const Materials &m) { return !m.shown || m.intakeOpen || m.total == 0; }
 
 /// A slice's percent: never back, never past kSlicesTop.

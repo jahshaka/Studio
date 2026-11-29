@@ -534,10 +534,11 @@ void ProjectRunner::showStepProgress()
 	}
 	mDialog.percent = opendialog::stepPercent(mDialog.percent, m);
 	mDialog.remaining = m.remaining;
+	// ONE LINE, the splash's (the owner, 2026-11-29): "Preparing shaders — n of m", n the batch's done, m its total
+	// (it grows while the intake is open; the bar holds then); before the batch has a total, the slice's own line
 	mHost->showOpenProgress(mDialog.percent,
-	                        opendialog::preparing(m)
-	                            ? tr("Preparing shaders — %1 requested").arg(m.total)
-	                            : tr("Compiling shaders — %1 of %2").arg(m.total - qMin(m.remaining, m.total)).arg(m.total));
+	                        m.total == 0 ? tr("Preparing shaders…")
+	                                     : tr("Preparing shaders — %1 of %2").arg(m.total - qMin(m.remaining, m.total)).arg(m.total));
 }
 
 /// THE ONE OPEN (OPEN-ASSIMP-1). Plans the model parses, starts the worker and
@@ -596,9 +597,10 @@ void ProjectRunner::startOpenRun(bool playMode)
 	} });
 	slices.append({ QStringLiteral("Preparing assets…"), 50, {},
 	                [this]() { return stageRegistrationsStep(kRegistrationTurnMs); } });
-	slices.append({ QStringLiteral("Reading the scene…"), 60,
+	// the read and the bind say ONE line (the owner, 2026-11-29)
+	slices.append({ QStringLiteral("Setting up the scene…"), 60,
 	                [this, reads]() { stageRead(mRunner->prewarm(), *reads); } });
-	slices.append({ QStringLiteral("Binding the scene…"), 65,
+	slices.append({ QStringLiteral("Setting up the scene…"), 65,
 	                [this, playMode]() { stageBind(playMode); } });
 	slices.append({ QStringLiteral("Building the asset panel…"), 70, [this]() {
 		LoadTimeline::mark(QStringLiteral("assetWidget.trigger"));
@@ -717,7 +719,7 @@ void ProjectRunner::startCreateRun(const QString &guid, const QString &filename,
         LoadTimeline::mark(QStringLiteral("createDefaultScene"));
         mPendingScene = mHost->createWorld(kind);
     } });
-    slices.append({ QStringLiteral("Binding the scene…"), 60, [this]() {
+    slices.append({ QStringLiteral("Setting up the scene…"), 60, [this]() {
         LoadTimeline::mark(QStringLiteral("setScene"));
         auto created = mPendingScene;
         mPendingScene.reset();
