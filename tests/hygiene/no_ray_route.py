@@ -23,6 +23,18 @@ fork's `msRayQueryAllowed`, and none carries the compile-out (a preprocessor lin
 configure refuses a build without the tier); the fork's Vulkan render system (irisgl/thirdparty/ogre-next/
 RenderSystems/Vulkan) names no `msRayQueryAllowed` (ruling d: deleted, no always-true flag left behind).
 
+v3, the producers (NO-RAY-CUT-1 stage 3): no file under irisgl/engine, irisgl/mirror or tests/ names a no-ray
+producer, its route word or its fallback - the screen integrate (`screenIntegrate`, `ScreenIntegrate`,
+`routeIntegrate`), the no-ray area visibility (`ScreenAreaVis`), the screen cone (`ScreenCone`,
+`jah_screen_cone`, `jah_cone_hit`), the lamp march (`jah_lamp_voxels`, `jah_lamp_chain`, `lampVoxelsOf`,
+`lampChainOf`), the raster march (`rasterMarch`, `SsrRayMarch`, `JahSsrResolve`, `JahSsrHistory_ps`), the sides'
+voxel-ray fallback and its counters (`jah_vct_tlas`, `jahBounceRays`, `gJahRayHiddenTest`, `mSideRoute`,
+`takeSideRouteChange`, `routeChanges`, `sideFallbacks`, `voxelSideFallbacks`), the cards' (`CardGatherResult::NoRays`,
+`gatherByRays`), the environment's cone harness (`environmentCones`, `EnvironmentCone`) and the four arms
+(`GiScreen`). The fork's Pbs media (irisgl/thirdparty/ogre-next/Samples/Media/Hlms/Pbs) names no
+`jah_screen_cone`. Quiet on what stays: `ssrMarchPhase`, `SsrHistoryDepth`, `jah_ssr_march`, the gather's own
+integrate (`rq_probe_integrate`, `integrateMs`).
+
 A guard of a deletion: red on the stage's base, where every token had its readers. The control: the lint is fed
 one hit of each token first and must red on each (a lint that matches nothing passes everything), and must not red on
 a skip that reads no ray answer, nor on the predicate that stays (`rayTracingResolved()`, `rayQueryAvailable()`) or a
@@ -49,6 +61,16 @@ ENGINE_PATTERN = re.compile(r"\bsetRayTracing\b|\bRayTracingMode\b|\brayTracingR
                             r"|JAHSHAKA_NO_RAY_QUERY|\bmsRayQueryAllowed\b|^\s*#\s*(?:if|ifdef|ifndef|elif|else|endif)\b.*"
                             r"\bJAH_RAY_QUERY\b(?!_)")
 FORK_PATTERN = re.compile(r"\bmsRayQueryAllowed\b")
+# v3 (irisgl/engine, irisgl/mirror, tests/): the producers, their route words, the fallback and its counters
+V3_TOKENS = ["screenIntegrate", "ScreenIntegrate", "routeIntegrate", "ScreenAreaVis", "ScreenCone",
+             "jah_screen_cone", "jah_cone_hit", "jah_lamp_voxels", "jah_lamp_chain", "lampVoxelsOf", "lampChainOf",
+             "rasterMarch", "SsrRayMarch", "JahSsrResolve", "JahSsrHistory_ps", "jah_vct_tlas", "jahBounceRays",
+             "gJahRayHiddenTest", "mSideRoute", "takeSideRouteChange", "routeChanges", "sideFallbacks",
+             "voxelSideFallbacks", "CardGatherResult::NoRays", "gatherByRays", "environmentCones",
+             "EnvironmentCone", "GiScreen"]
+V3_PATTERN = re.compile("|".join(re.escape(t) for t in V3_TOKENS))
+V3_EXEMPT = TEST_EXEMPT
+FORK_MEDIA_PATTERN = re.compile(r"\bjah_screen_cone\b")
 FAIL = []
 
 
@@ -161,6 +183,28 @@ def main(root):
     for path, n, t in found[:20]:
         print("    %s:%d: %s" % (path, n, t), flush=True)
     check(not found, "the fork's Vulkan render system names no msRayQueryAllowed (%d hits)" % len(found))
+
+    for t in V3_TOKENS:
+        fed = pattern_hits({"irisgl/engine/src/fed.cpp": "int a;\n// %s\n" % t}, V3_PATTERN)
+        check(len(fed) == 1 and fed[0][2] == t, "the v3 lint is fed one '%s' and reds on it (%s)" % (t, fed))
+    quiet = pattern_hits({"irisgl/engine/src/fed.cpp": "pp.screen[3] = chainD.ssrMarchPhase;\n"
+                                                       "materialPass(\"Jahshaka/SsrHistoryDepth\");\n"
+                                                       "#include \"jah_ssr_march.glsl\"\n"
+                                                       "rq_probe_integrate.comp; st.integrateMs\n"}, V3_PATTERN)
+    check(not quiet, "the v3 lint is quiet on what stays (%s)" % quiet)
+    v3 = dict(engine)
+    v3.update({p: t for p, t in tests.items() if p not in V3_EXEMPT})
+    found = pattern_hits(v3, V3_PATTERN)
+    for path, n, t in found[:60]:
+        print("    %s:%d: %s" % (path, n, t), flush=True)
+    check(not found, "no irisgl/engine, irisgl/mirror or tests/ file names a no-ray producer, its route word or its "
+          "fallback (%d hits)" % len(found))
+    pbs = sources(root, "irisgl/thirdparty/ogre-next/Samples/Media/Hlms/Pbs", (".any", ".glsl"))
+    check(len(pbs) > 20, "premise: the fork's Pbs media is read (%d files)" % len(pbs))
+    found = pattern_hits(pbs, FORK_MEDIA_PATTERN)
+    for path, n, t in found[:20]:
+        print("    %s:%d: %s" % (path, n, t), flush=True)
+    check(not found, "the fork's Pbs media names no jah_screen_cone (%d hits)" % len(found))
     print("source.no_ray_route: %s" % ("FAILED (%d)" % len(FAIL) if FAIL else "PASSED"), flush=True)
     return 1 if FAIL else 0
 

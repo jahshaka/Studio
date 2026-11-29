@@ -105,7 +105,7 @@ tree and the build's registration, each with its name in the failure line:
      its $'...', e806ae21a on photon-7-9a), and 47 rows ran a bash script under dash, each one bash-only line from a red.
   R20 A TEST SETS THE STREAMING PACE ONLY THROUGH enginetest::StreamingPace (SHADER-SYSTEM-1 7.0's final read, reader 25,
      2026-11-23). Engine::setFramePace holds a pace until it is set again and enginetest::frames never touches it; four rows
-     set Streaming with "the engine resets it" and every later law of theirs ran Streaming unasked (gi.screen_bind's (4) and
+     set Streaming with "the engine resets it" and every later law of theirs ran Streaming unasked (a screen-bind row's (4) and
      (6), gi.async_arm_cold's Complete-frame control). A test source (tests/**, its comments and strings blanked) that calls
      setFramePace(FramePace::Streaming) is RED; the guard (tests/support/enginetesthelpers.h) sets it and gives Complete back.
 And tests/support/fresh_home.sh behaves (a green run wipes, a red run keeps its evidence, concurrent warm runs).

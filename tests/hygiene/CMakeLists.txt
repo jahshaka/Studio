@@ -699,7 +699,9 @@ jah_no_display(source.selftest_shapes)
 
 # source.no_ray_route — NO RAYS-OFF ROUTE IS REACHABLE FROM THE STUDIO OR ITS TESTS (NO-RAY-CUT-1 stage 1, v1: src/; stage 0,
 # v0: tests/): no src/ file names the project's ray row, its verb, the --no-ray-query latch, the viewport's rays predicate
-# or the unlit backdrop; no tests/ file turns the rays off or skips for want of rays. Its control feeds each token first.
+# or the unlit backdrop; no tests/ file turns the rays off or skips for want of rays; v3 (NO-RAY-CUT-1 stage 3): no engine,
+# mirror or tests/ file names a deleted no-ray producer, its route word or the sides' and cards' fallback, and the
+# fork's Pbs media no screen-cone term. Its control feeds each token first.
 # See the script.
 add_test(NAME source.no_ray_route
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/no_ray_route.py" "${CMAKE_SOURCE_DIR}")

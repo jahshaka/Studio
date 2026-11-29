@@ -944,7 +944,7 @@ int main()
     // HlmsPbs `viewDir = normalize(-inPs.pos)` that is perspective-only in this
     // pin and is a separate, owner-facing decision - is bit-identical between
     // the two and cancels. What is left is the SSR term and nothing else, which
-    // is exactly the thing the ortho branch in JahSsrRayMarch_ps.glsl fixes.
+    // is exactly the thing the ortho branch in rq_reflect.comp's viewDistance fixes.
     //
     // THE PAN IS AN EXACT PIXEL SHIFT, by construction: a 256x256 view with
     // orthoSize 4 shows 8 world units across, i.e. 32 px per unit, so moving
@@ -1089,7 +1089,7 @@ int main()
         // fades a hit out over `smoothstep( 0.0, 0.12, ... )` of the frame —
         // 30.7 px at this width — because the information genuinely stops at
         // the border, and that ramp is anchored to the SCREEN rather than to
-        // the scene (JahSsrRayMarch_ps.glsl says so where it is written).
+        // the scene (the screen trace's own note says so).
         // Measured, on this fixture: inside a 16 px margin the comparison reads
         // 6.70 px of an 8 px pan and a 0.019 mismatch; outside the ramp, at 40,
         // it reads 8.00 and 0.0004 with the mass identical to the last digit.
@@ -1609,7 +1609,7 @@ int main()
     // MEASURED ON THE BASE MEDIA (irisgl c4f7af5, the SSR-1 lane's base), this
     // section is RED: **37.996 %** of the sphere overruled. With the lane's
     // confidence terms (arrival angle, thickness margin, ray coherence, the
-    // borrow quorum — JahSsrRayMarch_ps.glsl and JahSsrResolve_ps.glsl) it is
+    // borrow quorum — the screen trace, rq_reflect.comp) it is
     // green at 0.000 %. The live proof at editor resolution is in
     // spikes/ssr-1/FINDINGS.md: on the Mirror Room's sphere, 5.70 % of the
     // region differed from the SSR-off picture by more than 32/255 before and
@@ -1882,7 +1882,7 @@ int main()
     // to pixel — which is what a per-ray confidence does — shows the screen's
     // copy as a dither. Below a roughness threshold the confidence therefore
     // decides VALID vs NONE and stops scaling the blend
-    // (JahSsrResolve_ps.glsl, "THE RULE ON A MIRROR"); above it the lerp stays,
+    // (the screen trace's "THE RULE ON A MIRROR"); above it the lerp stays,
     // because a wide enough lobe blurs the two sources into one answer.
     //
     // THE FIXTURE MAKES THE WEIGHT ITSELF READABLE, which takes three
