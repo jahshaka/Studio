@@ -1,12 +1,13 @@
 // gi.bounce_series (PHOTON-7 stage 4; SPECS/PHOTON_7_SPEC.md stage 4) — THE BOUNCES CONVERGE BY FEEDBACK TO THE SERIES'
-// LIMIT, read in the voxel STORE (Scene::giVoxelLight, the total alone - no gather, no field, no picture).
+// LIMIT, read in the voxel STORE (Scene::giVoxelLight, the total alone - the view's gather, the field and the picture
+// are not read).
 //
 // A SEALED 8 x 4 x 8 m room (0.3 m slabs, every seam overlapped) whose inner walls EMIT a uniform radiance E and
 // reflect with albedo rho = 0.5 at roughness 1 under a uniform sky of radiance S (setAmbientSh's constant band - what
 // an escaping cone sees; no lamp): a wall voxel's surface radiance is
 //     L = E + a' ( (1 - e) L + e S )
 // (a' the surface's re-emission of what it gathers - rho x DA_hemi(1) = 0.351 for the diffuse lobe - and e the share of
-// the gather's cones that ESCAPE the sealed room: the cones' own leak), so  L = ( E + a' e S ) / ( 1 - a' (1 - e) ).
+// the voxel's gather - its sides' TLAS rays - that ESCAPES the sealed room), so  L = ( E + a' e S ) / ( 1 - a' (1 - e) ).
 // THREE ARMS a tier, each a fresh room run to the feedback's rest:
 //   MAIN (E 1, S 0) - the series' limit E / (1 - a'(1 - e));
 //   THE SKY-LEAK ARM (E 0, S 1) - the escape share it MEASURES: L_sky = a' e S / (1 - a'(1 - e)), so
@@ -17,17 +18,18 @@
 // room's faces, a metre from its edges), surface radiance = the store's total over its coverage:
 //   (1) FEEDBACK = A 64-PASS JACOBI WITHIN ONE CODE (main arm): the feedback run to its rest (no brick active) against 64
 //       Jacobi passes of cascade 0 from its direct term (the measuring door gi.bounceJacobi set to 1, 64 frames: the outer
-//       cascades hold their rest, so both answers are fixed points of one operator), every voxel within 1 % of the
+//       cascades are not forced - they resume only where cascade 0, read by their short rays, moves, and are back at
+//       their rest with it - so both answers are fixed points of one operator), every voxel within 1 % of the
 //       Jacobi's radiance - the stop law's own bound (a brick stops once the tail of its series is under a code); the
-//       door is seen to run (every brick of cascade 0 a frame, the outer cascades held);
+//       door is seen to run (every brick of cascade 0 a frame, no outer cascade forced);
 //   (2) THE SERIES' LIMIT WITH NO ESCAPE (PHOTON-7 10-3 R12: physics, not a picked 3 % around a measured e): a sealed
 //       room escapes nothing, so the reference is E / (1 - a'), a' the material's WHOLE lobe by direct integration (the
 //       diffuse hemispherical albedo x rho + the dielectric's 4 % specular layer, F0 A-bar + B-bar - the store re-emits
 //       both) - the Jacobi within ONE STORE STEP of it (2^(floor(log2 L) - 10)), the feedback within that and its stop
 //       law's code. The voxels are read on their ROOM-FACING side (the preflight's W3: a two-sided voxel's light is its
 //       two sides' mean, which averaged the void-lit outer face in - the old "escape": now c0 e = 0.000 exactly).
-//       DECLARED RED at 1.4-2.3 q (REDS-1, the lead's ruling): the Jacobi -0.139 % (low), -0.053 % (medium, green),
-//       -0.086 % (high, epic); it was -0.60 % at High. REDS-1 fixed three causes: the diffuse lobe's fit to Ogre's DFG
+//       DECLARED RED (OPEN_REDS, plan 1.6): on the gather the Jacobi reads -0.363 % of the limit at High and Epic, 5.92 q
+//       (ROUTE-ROWS-1 stage 2, 2026-11-29). REDS-1 fixed three causes: the diffuse lobe's fit to Ogre's DFG
 //       table (closed form now), the RGBA8 albedo volume (0.5 stored 0.498039; RGBA16_UNORM now) and the truncating
 //       half-float store (rounded now). Two remain, measured: HIDDEN FACES at the overlapped seams (buried pieces at L
 //       = E in the walls' edge strips, 2 % dark; a butted room is worse, its contact faces) and the voxel route's
@@ -78,18 +80,17 @@
 //       gi.foreignDetect. RED on the injection's dynamically indexed local arrays on NVIDIA (12 of 14 first fades of a
 //       process; the fault is a process's FIRST fade only - a second fresh chain in the same process never showed it, so a
 //       run proves one first fade: the miss rate on a broken build is 2 in 14 a row, ~2 % for the two rows together).
-//   (8) AT THE RAY TIER (PHOTON-7 stage 10, 10-2b; the part `rays`, High and Epic): the voxel sides are gathered by TLAS
-//       rays (rq_voxel_sides.comp) - the sky-leak arm with the rays on: the sides' gather ran (its dispatches and sides
-//       read back, GiStatus::voxelSides), and the inner-wall voxels of cascades 0 and 1 read under 1 % of the sky (L9's
-//       bar; e printed per cascade - no TLAS ray inside the watertight room escapes, and the residue is the hit read's
+//   (8) THE VOXEL SIDES BY TLAS RAYS (PHOTON-7 stage 10, 10-2b; the part `series`, on its sky-leak arm): the voxel sides
+//       are gathered by TLAS rays (rq_voxel_sides.comp): the sides' gather ran (its dispatches and sides read back,
+//       GiStatus::voxelSides), and the inner-wall voxels of cascades 0 and 1 read under 1 % of the sky (L9's bar; e
+//       printed per cascade - no TLAS ray inside the watertight room escapes, and the residue is the hit read's
 //       FOOTPRINT: a long ray reads a coarse level, whose texel holds a wall's two sides as one; the coarser cascades'
-//       inner-wall cells hold both faces of the 0.3 m walls themselves and are printed only); and the main arm's
-//       feedback against its 64-pass Jacobi within a code (law (1) at the ray tier: the TLAS gather converges).
-// (THE LEAK ITSELF is printed, not barred: the cones at coarse levels read a texel the wall only partly covers - a
-// march finding, VOXEL-LEAK-1. A pass-1 reading is never the operator: the outer cascades run first in a frame, so an
-// inner cascade's first pass already reads an outer one's bounce.)
+//       inner-wall cells hold both faces of the 0.3 m walls themselves and are printed only). The TLAS gather's
+//       convergence is law (1).
+// (A pass-1 reading is never the operator: the outer cascades run first in a frame, so an inner cascade's first pass
+// already reads an outer one's bounce.)
 // ONE TIER A ROW (gi.bounce_series.<tier>, the argument; none = every tier). A fixture (the engine alone, one small
-// offscreen view; rays, the gather, the field and the cards off). Counted in frames.
+// offscreen view on the gather; the field and the cards off). Counted in frames.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiParams.h"
 #include "jahshaka/engine/GiStatus.h"
@@ -125,7 +126,11 @@ const float kHalfX = 4.0f, kHalfZ = 4.0f, kHeight = 4.0f, kThick = 0.3f;
 
 const double kADiffuse = kRho * enginetest::disneyDiffuseAlbedoHemi(1.0);   // a' = rho x DA_hemi(1), the lobe's integral
 const int kCarryFadeFrames = 120;   // (7): a sustained change, the injected bricks carried in their frames
-const int kFadeFrames = 1200;   // (5): every inner-wall voxel under a step of the store a frame (printed)
+// (5): every inner-wall voxel under a step of the store a frame (printed) - the FEWEST FRAMES THE LAW NEEDS, plus a tenth: the
+// lamp's 400 -> 200 moves the voxels inside its range by 0.9954 of their end state at most (99.54 codes, measured on the
+// gather at High and Epic, 2026-11-29), so a step (2^-10) a frame needs 0.9954 x 1024 = 1019.3 frames; 1120 holds it at
+// 0.91 of a step (the fixture's 10 s class: the 1200 of the rays-off era read 9.5-10.4 s on the gather)
+const int kFadeFrames = 1120;
 
 NodeId slab(Scene *s, const Vec3 &centre, const Vec3 &size, float emission)
 {
@@ -207,7 +212,6 @@ int main(int argc, char **argv)
     auto engine = Engine::create(cfg, err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(false);
     // NONDET-1's INSTRUMENT: JAH_TEST_ARMS="name=value,name=value" sets measuring arms for the whole process (a measuring
     // run's command line - one binary carries every arm of a side branch). Unset in every gate run.
     if (const char *arms = std::getenv("JAH_TEST_ARMS")) {
@@ -243,6 +247,9 @@ int main(int argc, char **argv)
         if (!a.view || !a.scene) return a;
         Scene *s = a.scene;
         a.view->setScene(s);
+        // THE ROUTE EVERY ARM MEASURES (CODING_RULES section 6, source.testing_rules R16): the gather (every view of a ray
+        // scene gathers) over the store, GI paused (updateBudget 0); asserted on the arm's first frame
+        enginetest::declareRoutes(a.view, s, enginetest::Routes().gather().store().paused(), "the room");
         float sh[27] = {};
         sh[0] = sh[1] = sh[2] = S;   // a uniform environment of radiance S (Engine.h, setAmbientSh)
         s->setAmbientSh(sh);
@@ -306,7 +313,6 @@ int main(int argc, char **argv)
     const bool doFade = (part.empty() || part == "fade") && !doTrials;
     const bool doStep = part.empty() || part == "lamp";
     const bool doLamp = doFade || doStep || doTrials;
-    const bool doRays = part == "rays";
     for (int t = 0; t < 4; ++t) {
         if (argc > 1 && std::string(argv[1]) != names[t]) continue;
         // THE LAW LINES (HARNESS-3 (b); tests/support/lawline.h): <tier>.<law>, the numbers each law below judges
@@ -316,74 +322,7 @@ int main(int argc, char **argv)
         std::printf("\n== %s ==\n", names[t]);
         const auto tierT0 = std::chrono::steady_clock::now();
         const int tierF0 = frames;
-        // (8) THE RAY TIER (the part `rays`): the sky-leak arm and the main arm's Jacobi with the rays on
-        if (doRays) {
-            e->setRayTracing(true);
-            Arm sky = arm(tiers[t], 0.0f, 1.0f, true);
-            const GiStatus::VoxelSideCounts vs = sky.status.voxelSides;
-            size_t inner = 0, lit = 0;
-            double peak = 0.0, peak01 = 0.0;
-            std::printf("   (8) the ray tier's sky-leak arm (E 0, S 1) at rest in %d frames:", sky.restFrames);
-            for (size_t c = 0; c < sky.cascades.size(); ++c) {
-                const Reading &r = sky.cascades[c];
-                double cp = 0.0;
-                for (float L : r.L) cp = std::max(cp, double(L));
-                if (c < 2u) {
-                    inner += r.voxels;
-                    for (float L : r.L) lit += L != 0.0f ? 1u : 0u;
-                    peak01 = std::max(peak01, cp);
-                }
-                peak = std::max(peak, cp);
-                std::printf("  c%zu %zu voxels, e %.5f, the brightest %.6g", c, r.voxels, r.ok ? escapeOf(r.mean, 1.0) : -1.0,
-                            cp);
-            }
-            std::printf("\n   (8) the sides' TLAS gather: %llu dispatches, %llu rays - %llu cards, %llu cascades, %llu back "
-                        "faces, %llu no sample, %llu sky; %llu sides (%llu with no sample), %llu waits\n",
-                        vs.dispatches, vs.rays, vs.card, vs.voxel, vs.backFaces, vs.noSample, vs.sky, vs.sides,
-                        vs.emptySides, vs.waits);
-            CHECK(sky.restFrames >= 0 && vs.dispatches > 0ull && vs.sides > 0ull && vs.waits == 0ull,
-                  "(8) the sides' TLAS gather ran at the ray tier (its counts read back, no pass waited)");
-            std::printf("   (8) cascades 0 and 1: %zu inner-wall voxels, %zu lit at all, the brightest %.6g (%.4f %% of the sky)\n",
-                        inner, lit, peak01, 100.0 * peak01);
-            law("ray_inner_peak", 100.0 * peak01, "%sky", "<", 1.0);
-            CHECK(inner > 0u && peak01 < 0.01,
-                  "(8) AT THE RAY TIER no inner-wall voxel of cascades 0 and 1 reads 1 % of the sky (the voxel rays' e: "
-                  "0.205 at High)");
-            drop(sky);
-            Arm m = arm(tiers[t], kE, 0.0f, false);
-            if (!m.scene || m.cascades.empty() || !m.cascades[0].ok) {
-                CHECK(false, "(8) the ray tier's main arm's room and store");
-                drop(m);
-                e->setRayTracing(false);
-                continue;
-            }
-            const Reading fb = m.cascades[0];
-            e->setArm("gi.bounceJacobi", 1.0);
-            run(64);
-            const Reading j64 = read(m.scene);
-            e->setArm("gi.bounceJacobi", 0.0);
-            run(2);
-            double worst = 0.0;
-            size_t over = 0;
-            const bool same = fb.ok && j64.ok && fb.voxels == j64.voxels;
-            for (size_t i = 0; same && i < fb.L.size(); ++i) {
-                const double rel = std::fabs(double(fb.L[i]) - double(j64.L[i])) / std::max(double(j64.L[i]), 1e-6);
-                worst = std::max(worst, rel);
-                over += rel > 0.01 ? 1u : 0u;
-            }
-            const double limit = kE / (1.0 - kADiffuse);
-            std::printf("   (8) the ray tier's main arm at rest in %d frames: feedback %.5f, Jacobi-64 %.5f (the limit "
-                        "E / (1 - a') %.5f: %+.2f %%); feedback vs Jacobi-64 worst %.3f codes, %zu over one\n",
-                        m.restFrames, fb.mean, j64.mean, limit, 100.0 * (j64.mean / limit - 1.0), 100.0 * worst, over);
-            law("ray_feedback_vs_jacobi_worst", 100.0 * worst, "codes");
-            law("ray_feedback_vs_jacobi_over", double(over), "voxels", "==", 0.0);
-            CHECK(m.restFrames >= 0 && same && over == 0u,
-                  "(8) THE TLAS GATHER CONVERGES: the ray tier's feedback within a code of its 64-pass Jacobi");
-            drop(m);
-            e->setRayTracing(false);
-            continue;
-        }
-        // THE SKY-LEAK ARM: the escape share, per cascade (the series half)
+        // THE SKY-LEAK ARM: the escape share, per cascade (the series half) - and (8), the voxel sides' TLAS gather on it
         std::vector<double> esc, skyL;
         if (doSeries) {
         Arm sky = arm(tiers[t], 0.0f, 1.0f, true);
@@ -395,13 +334,36 @@ int main(int argc, char **argv)
         CHECK(sky.restFrames >= 0, "the sky-leak arm comes to rest");
         std::printf("   the sky-leak arm (E 0, S 1) at rest in %d frames: the ESCAPE e per cascade (a' %.4f):", sky.restFrames,
                     kADiffuse);
+        size_t inner = 0, lit = 0;
+        double peak01 = 0.0;   // (8): the brightest inner-wall voxel of cascades 0 and 1
         for (size_t c = 0; c < sky.cascades.size(); ++c) {
-            esc.push_back(sky.cascades[c].ok ? escapeOf(sky.cascades[c].mean, 1.0) : -1.0);
-            skyL.push_back(sky.cascades[c].ok ? sky.cascades[c].mean : -1.0);
-            std::printf("  c%zu %.3f (L %.4f, cell %.3f m)", c, esc.back(), sky.cascades[c].mean,
+            const Reading &r = sky.cascades[c];
+            esc.push_back(r.ok ? escapeOf(r.mean, 1.0) : -1.0);
+            skyL.push_back(r.ok ? r.mean : -1.0);
+            double cp = 0.0;
+            for (float L : r.L) cp = std::max(cp, double(L));
+            if (c < 2u) {
+                inner += r.voxels;
+                for (float L : r.L) lit += L != 0.0f ? 1u : 0u;
+                peak01 = std::max(peak01, cp);
+            }
+            std::printf("  c%zu %.3f (L %.4f, the brightest %.6g, cell %.3f m)", c, esc.back(), r.mean, cp,
                         double(sky.status.cascades[c].cell));
         }
         std::printf("\n");
+        const GiStatus::VoxelSideCounts vs = sky.status.voxelSides;
+        std::printf("   (8) the sides' TLAS gather: %llu dispatches, %llu rays - %llu cards, %llu cascades, %llu back "
+                    "faces, %llu no sample, %llu sky; %llu sides (%llu with no sample), %llu waits\n",
+                    vs.dispatches, vs.rays, vs.card, vs.voxel, vs.backFaces, vs.noSample, vs.sky, vs.sides,
+                    vs.emptySides, vs.waits);
+        CHECK(vs.dispatches > 0ull && vs.sides > 0ull && vs.waits == 0ull,
+              "(8) the voxel sides' TLAS gather ran (its counts read back, no pass waited)");
+        std::printf("   (8) cascades 0 and 1: %zu inner-wall voxels, %zu lit at all, the brightest %.6g (%.4f %% of the sky)\n",
+                    inner, lit, peak01, 100.0 * peak01);
+        law("ray_inner_peak", 100.0 * peak01, "%sky", "<", 1.0);
+        CHECK(inner > 0u && peak01 < 0.01,
+              "(8) no inner-wall voxel of cascades 0 and 1 reads 1 % of the sky (no TLAS ray inside the watertight room "
+              "escapes)");
         drop(sky);
         }
 
@@ -441,16 +403,22 @@ int main(int argc, char **argv)
         e->setArm("gi.bounceJacobi", 0.0);
         run(2);
         // THE DOOR RAN (the arm can fail): cascade 0 ran EVERY brick a frame through the window (its books land a few
-        // frames late: 56 of the 64 at least), the cascades outside it held.
+        // frames late: 56 of the 64 at least), and the cascades outside it were NOT FORCED - the door forces the innermost
+        // N alone (PhotonGi.cpp runFeedback: act.all = forceAll && i < forceInner). An outer cascade still RESUMES by its own
+        // rule when what its gather sees moves: its voxel sides' TLAS rays read the store by their footprint (the mip whose
+        // texel is that wide: jah_rq_hit_radiance.glsl, THE CURRENCY IS THE FOOTPRINT), so a short ray of cascade 1 reads
+        // cascade 0, which the door restarted. The bar is the forced pass's own floor: an outer cascade forced would run
+        // 56 brick-passes a brick at least, a resume-only one far fewer (High, measured: 2,231 over cascade 1's 4,096 bricks).
         const GiStatus afterJ = m.scene->published().gi;
         const unsigned long long jRan = afterJ.cascades[0].feedbackBricksRan - bricksRan;
         const unsigned long long outerRan =
             afterJ.cascades.size() > 1 ? afterJ.cascades[1].feedbackBricksRan - atRest.cascades[1].feedbackBricksRan : 0ull;
-        std::printf("   the Jacobi's window: cascade 0 ran %llu brick-passes (%.1f a brick), cascade 1 %llu\n", jRan,
-                    bricks0 ? double(jRan) / bricks0 : 0.0, outerRan);
+        const unsigned bricks1 = atRest.cascades.size() > 1 ? atRest.cascades[1].bricks : 0u;
+        std::printf("   the Jacobi's window: cascade 0 ran %llu brick-passes (%.1f a brick), cascade 1 %llu (%.2f a brick)\n",
+                    jRan, bricks0 ? double(jRan) / bricks0 : 0.0, outerRan, bricks1 ? double(outerRan) / bricks1 : 0.0);
         if (doSeries)
-            CHECK(jRan >= 56ull * bricks0 && outerRan == 0ull,
-                  "the Jacobi door ran every brick of cascade 0 a frame, the outer cascades held");
+            CHECK(jRan >= 56ull * bricks0 && outerRan < 56ull * bricks1,
+                  "the Jacobi door ran every brick of cascade 0 a frame and forced no outer cascade");
         }
         // (4) THE RESUME ARM: a lamp over the floor's centre, the room at its rest (the Jacobi's tail stopped first, so
         // every brick the lamp's sphere does not activate is STOPPED) - at the ray tiers' chain only (High, Epic: 128^3, a

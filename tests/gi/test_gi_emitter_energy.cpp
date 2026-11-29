@@ -4,14 +4,18 @@
 // store re-emits and the bounce multiplies was cut (a material of 20 stored 16.0000 at c0 and c1, measured). The
 // emissive sum now takes a PER-VOXEL SHARED EXPONENT: a pre-pass writes each voxel's brightest contribution, and the
 // sum is taken relative to it (2^-18 of it) - exact, order-free, coupled to nothing outside the voxel.
-// THE FIXTURE: bounce_series' sealed room (8 x 4 x 8 m, 0.3 m slabs, albedo 0.5), every slab emitting E, High, rays,
-// the field and the cards off, the chain run to its feedback's rest; two arms, E = 100 and 1000 (both over the old cap).
+// THE FIXTURE: bounce_series' sealed room (8 x 4 x 8 m, 0.3 m slabs, albedo 0.5), every slab emitting E, High, the rays
+// on (the view gathers; the voxel sides are gathered by TLAS rays), the field and the cards off, the chain run to its
+// feedback's rest; two arms, E = 100 and 1000 (both over the old cap).
 // THE LAWS:
 //   (1) THE STORE HOLDS THE MATERIAL: cascades 0 and 1's emissive volumes peak at E within the half-float store's step
 //       (2^-10 of E) and the merge's (2^-18);
 //   (2) THE BOUNCE FOLLOWS E: the inner-wall voxels' mean radiance over E is the same in both arms within two
 //       half-float steps (the series' limit E / (1 - a'(1 - e)) is linear in E; with (1) holding E in the store, the
-//       room's operator is the same at 100 and 1000). Measured: L / E 1.5814 and 1.5818, and 1.5818 at E = 1.
+//       room's operator is the same at 100 and 1000). DECLARED RED on the gather (OPEN_REDS, plan 1.6 GATHER-TRUTH-1):
+//       L / E 1.585687 at E 100 and 1.380000 at E 1000 - every TLAS hit's radiance is held at kMaxRadiance (1024) before
+//       the sides' mean (jah_rq_hit_radiance.glsl jahHitStoreRead, jah_rq_hit.glsl's voxel read), so the E 1000 walls'
+//       bounce reads a' x 1024.
 // RED before the fix: both arms stored 16 (L / E 0.2531 and 0.0253). A fixture (the engine alone, one small offscreen
 // view; 10 s budget, so two arms). Counted in frames.
 #include "jahshaka/engine/Engine.h"
@@ -94,7 +98,6 @@ int main(int, char **)
     auto engine = Engine::create(cfg, err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(false);
     int frames = 1;
     const auto run = [&](int n) { enginetest::frames(e, n); frames += n; };
     const float arms[2] = { 100.0f, 1000.0f };
@@ -105,6 +108,8 @@ int main(int, char **)
         Scene *s = e->createScene("emitter_energy");
         if (!view || !s) { std::printf("FAIL: view/scene\n"); return 1; }
         view->setScene(s);
+        // THE ROUTE (CODING_RULES section 6, source.testing_rules R16): the gather over the store, GI paused (updateBudget 0)
+        enginetest::declareRoutes(view, s, enginetest::Routes().gather().store().paused(), k ? "E 1000" : "E 100");
         float sh[27] = {};
         s->setAmbientSh(sh);
         const float w = 2.0f * kHalfX + 2.0f * kThick, d = 2.0f * kHalfZ + 2.0f * kThick;

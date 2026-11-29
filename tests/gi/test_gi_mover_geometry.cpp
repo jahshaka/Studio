@@ -2,8 +2,8 @@
 //
 // The renderer follows the ray through geometry: a thing that moves occludes and bounces like any other, so the voxel
 // store holds it at its live pose - by REGION (PhotonComponent::serviceRegions: each frame it moves, its swept box is
-// re-voxelised in every cascade it meets). Two fixtures (the engine alone, one offscreen view, the rays off: the store's
-// own rays carry the bounce, so what is read is the store). Each law is a closed comparison against THE ORACLE - the
+// re-voxelised in every cascade it meets). Two fixtures (the engine alone, one offscreen view on the gather; what is
+// read is the store). Each law is a closed comparison against THE ORACLE - the
 // chain torn down and built fresh at the final scene (GI off, then on) - read from the store itself
 // (Scene::giVoxelVolume, level 0 of every cascade):
 //   `ghost` (gi.soft_mover_ghost): A DOOR OPENED IN PLAY LEAVES NO CLOSED-DOOR BOUNCE. A still door (1 x 2 x 0.1 m) in a
@@ -109,7 +109,6 @@ int main(int argc, char **argv)
     auto engine = Engine::create(cfg, err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(false);   // the store's own rays carry the bounce: the store is what is read
     int frames = 1;
     const auto run = [&](int n) { enginetest::frames(e, n); frames += n; };
     View *view = e->createOffscreenView("movers", 64, 64, Colour(0, 0, 0), OffscreenContract::Live);
@@ -133,10 +132,11 @@ int main(int argc, char **argv)
         }
         return quiet >= 8 ? n : -1;
     };
-    // THE ROUTE EVERY ARM MEASURES (CODING_RULES section 6, source.testing_rules R16): the screen integrate (the rays
-    // are off: e->setRayTracing(false) above) over the voxel store, GI paused (updateBudget 0); asserted on the first frame an arm renders after its GI comes on
+    // THE ROUTE EVERY ARM MEASURES (CODING_RULES section 6, source.testing_rules R16): the gather (every view of a ray
+    // scene gathers) over the cards (chainGi keeps GiParams' cards on) and the voxel store, GI paused (updateBudget 0);
+    // asserted on the first frame an arm renders after its GI comes on
     const auto declareCourt = [&](const char *arm) {
-        enginetest::declareRoutes(view, scene, enginetest::Routes().integrate().store().paused(), arm);
+        enginetest::declareRoutes(view, scene, enginetest::Routes().gather().cards().store().paused(), arm);
     };
     // THE LIGHT OF ONE CASCADE ALONE (Scene::giVoxelLight: a row that judges one cascade's light reads no more)
     const auto readLight = [&](size_t cascades, size_t k, Store &out) {

@@ -657,11 +657,11 @@ jah_gpu_row(gi.mover_gi_off_removal CLASS engine COMMAND test_gi_mover_geometry 
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.soft_mover_ghost gi.mover_bus_geometry gi.mover_bus_sky gi.mover_lamp_step gi.mover_gi_off_removal PROPERTIES
                      ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
-set_tests_properties(gi.soft_mover_ghost PROPERTIES JAHSHAKA_TEST_FRAMES 148)
-set_tests_properties(gi.mover_bus_geometry PROPERTIES JAHSHAKA_TEST_FRAMES 138)
-set_tests_properties(gi.mover_bus_sky PROPERTIES JAHSHAKA_TEST_FRAMES 138)
-set_tests_properties(gi.mover_lamp_step PROPERTIES JAHSHAKA_TEST_FRAMES 101)
-set_tests_properties(gi.mover_gi_off_removal PROPERTIES JAHSHAKA_TEST_FRAMES 81)   # (the fixture's own count, its green run)
+set_tests_properties(gi.soft_mover_ghost PROPERTIES JAHSHAKA_TEST_FRAMES 249)
+set_tests_properties(gi.mover_bus_geometry PROPERTIES JAHSHAKA_TEST_FRAMES 234)
+set_tests_properties(gi.mover_bus_sky PROPERTIES JAHSHAKA_TEST_FRAMES 234)
+set_tests_properties(gi.mover_lamp_step PROPERTIES JAHSHAKA_TEST_FRAMES 129)
+set_tests_properties(gi.mover_gi_off_removal PROPERTIES JAHSHAKA_TEST_FRAMES 143)   # (the fixture's own count, its green run)
 
 # gi.share_law (BISTRO-REST-1) - THE HIT READ's BOUNCE SHARE IS LINEAR IN THE STORE IT READS: the shipped share
 # (jah_rq_hit.glsl, through Engine::giShareLaw's test-only job) continuous and monotone across the dim range, the read's
@@ -880,13 +880,13 @@ target_compile_definitions(test_gi_emitter_energy PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_emitter_energy PRIVATE JahshakaEngine)
 add_dependencies(test_gi_emitter_energy JahshakaEngineMedia)
-jah_gpu_row(gi.emitter_energy CLASS engine FRAMES 110 COMMAND test_gi_emitter_energy
+jah_gpu_row(gi.emitter_energy CLASS engine FRAMES 102 COMMAND test_gi_emitter_energy
             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.emitter_energy PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 
 # gi.small_emitter (PHOTON-7 stage 10-3; L9 is physics) - A SMALL OBJECT IS GEOMETRY AT EVERY CASCADE: a 0.20 m emitter
-# 3 m from a mirror is in cascades 2 and 3 (their stores hold it by its coverage; the mirror's law, read through the
-# no-ray route, archived by NO-RAY-CUT-1, 2026-10-30) (test_gi_small_emitter.cpp says the law). RED before: the sub-voxel
+# 3 m from a mirror is in cascades 2 and 3 (their stores hold it by its coverage; the view gathers)
+# (test_gi_small_emitter.cpp says the law). RED before: the sub-voxel
 # cull (rule 2) left it out of c2 and c3. A fixture.
 add_executable(test_gi_small_emitter test_gi_small_emitter.cpp)
 set_target_properties(test_gi_small_emitter PROPERTIES
@@ -900,7 +900,7 @@ target_compile_definitions(test_gi_small_emitter PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_small_emitter PRIVATE JahshakaEngine)
 add_dependencies(test_gi_small_emitter JahshakaEngineMedia)
-jah_gpu_row(gi.small_emitter CLASS engine FRAMES 400 COMMAND test_gi_small_emitter
+jah_gpu_row(gi.small_emitter CLASS engine FRAMES 116 COMMAND test_gi_small_emitter
             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.small_emitter PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 
@@ -923,12 +923,10 @@ target_compile_definitions(test_gi_bounce_series PRIVATE
 target_link_libraries(test_gi_bounce_series PRIVATE JahshakaEngine)
 add_dependencies(test_gi_bounce_series JahshakaEngineMedia)
 # (High and Epic in THREE ROWS each, PHOTON-7 stage 7: whole they passed the fixture's 10 s budget - the series part
-# (the sky-leak, main and operator arms and the resume arm: laws (1)-(4)); `_fade` (the main room and the resume arm's
-# state rebuilt, then (5)'s FADE arm and (6), which rides on the fade); `_lamp` (the same state, then (5)'s STEP arm and
-# (7), the carried route from the step's end); every bar unchanged.)
-# (gi.bounce_series.low / .medium - the Low and Medium tiers' series with the rays OFF, the cone side-gather - archived by
-# NO-RAY-CUT-1, 2026-10-30: the minimum GPU traces. High and Epic's series, _fade and _lamp parts also run the rays off
-# (test_gi_bounce_series.cpp's engine switch) and close with the cleanup spec; their _rays parts are the TLAS route.)
+# (the sky-leak, main and operator arms and the resume arm: laws (1)-(4), and (8) the voxel sides' TLAS gather on the
+# sky-leak arm); `_fade` (the main room and the resume arm's state rebuilt, then (5)'s FADE arm and (6), which rides on
+# the fade); `_lamp` (the same state, then (5)'s STEP arm and (7), the carried route from the step's end). The rays on:
+# the view gathers (ROUTE-ROWS-1 stage 2: the old rays-off runs and their `_rays` parts are one series now).)
 foreach(_tier high epic)
     jah_gpu_row(gi.bounce_series.${_tier} CLASS engine COMMAND test_gi_bounce_series ${_tier} series
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
@@ -936,18 +934,13 @@ foreach(_tier high epic)
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
     jah_gpu_row(gi.bounce_series.${_tier}_lamp CLASS engine COMMAND test_gi_bounce_series ${_tier} lamp
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    # (8) THE RAY TIER (PHOTON-7 stage 10, 10-2b): the voxel sides by TLAS rays - e = 0, and the Jacobi at the ray tier
-    jah_gpu_row(gi.bounce_series.${_tier}_rays CLASS engine COMMAND test_gi_bounce_series ${_tier} rays
-             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    set_tests_properties(gi.bounce_series.${_tier} gi.bounce_series.${_tier}_fade gi.bounce_series.${_tier}_lamp
-                         gi.bounce_series.${_tier}_rays PROPERTIES
+    set_tests_properties(gi.bounce_series.${_tier} gi.bounce_series.${_tier}_fade gi.bounce_series.${_tier}_lamp PROPERTIES
                          ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 endforeach()
 foreach(_tier high epic)
-    set_tests_properties(gi.bounce_series.${_tier} PROPERTIES JAHSHAKA_TEST_FRAMES 302)
-    set_tests_properties(gi.bounce_series.${_tier}_fade PROPERTIES JAHSHAKA_TEST_FRAMES 1530)
-    set_tests_properties(gi.bounce_series.${_tier}_lamp PROPERTIES JAHSHAKA_TEST_FRAMES 412)   # (the lamp part from the feedback's rest: 412 measured at High and Epic, 2026-11-21; was 459)
-    set_tests_properties(gi.bounce_series.${_tier}_rays PROPERTIES JAHSHAKA_TEST_FRAMES 203)
+    set_tests_properties(gi.bounce_series.${_tier} PROPERTIES JAHSHAKA_TEST_FRAMES 346)
+    set_tests_properties(gi.bounce_series.${_tier}_fade PROPERTIES JAHSHAKA_TEST_FRAMES 1507)
+    set_tests_properties(gi.bounce_series.${_tier}_lamp PROPERTIES JAHSHAKA_TEST_FRAMES 454)   # (the lamp part from the feedback's rest, on the gather: 454 at High and Epic, 2026-11-29)
 endforeach()
 
 # gi.scroll_slab (ENGINE-UPGRADE-U5 stage 1; RESTORED AND RE-POINTED by PHOTON-7 stage 2) — A SCROLLED CASCADE IS THE

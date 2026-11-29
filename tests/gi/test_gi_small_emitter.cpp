@@ -8,16 +8,14 @@
 // (roughness 0.05: the K = 1 mirror ray) facing +z, the camera 0.6 m in front of it looking straight in, and a 0.20 m
 // cube emitting E = 20 behind the camera on the mirror's axis - two arms: NEAR, 1.2 m from the mirror (the mirror ray
 // reads it in c1, whose 0.156 m cells are finer than the cube), and FAR, 3.0 m from it (read in c2, 0.469 m cells).
-// High, the field on, the RAYS OFF (law (1) reads the store, which the rays do not write; the fixture's rays-off is
-// the cleanup spec's to turn on). Rest is counted in frames.
+// High, the field on, the rays on: the view GATHERS (every view of a ray scene does: detail::chainGiRoutes), ssr 0 (no
+// ray reflection); law (1) reads the store, which the voxeliser writes on every route. Rest is counted in frames.
 // THE LAWS (the far arm):
 //   (1) THE STORE HOLDS THE EMITTER AT EVERY CASCADE, BY ITS COVERAGE: cascades 0-2's emissive volumes peak at E within
 //       the half-float store's step (2^-10 of E) and the merge's (2^-18) - no other face shares the cube's cells there -
 //       and cascade 3's holds it (its 1.875 m cell shares the ground's faces: the coverage-weighted mean, in (0, E]);
-//   (THE MIRROR'S LAW (2) - the far picture's peak against the near arm's within one code, read through the no-ray route's
-//   cone reflection, the fixture's rays off - and its declared red, 0.87 % (REDS-1: the near arm's mixed-normal cells
-//   lighting the cube itself at coarse cells), ARCHIVED by NO-RAY-CUT-1, 2026-10-30: the minimum GPU traces; its law at the
-//   ray tier is the traced reflection's. The two arms' pictures stay printed.)
+//   (the mirror's picture is no law here: a mirror's image of an emitter is the traced reflection's law, the rtreflect
+//   rows'. The two arms' pictures stay printed.)
 // RED before the deletion: the far arm's c2 and c3 stores 0.
 // NOT LAWS HERE, printed (the coarse cell's two findings, measured on this fixture: PHOTON-7 10-3 F2): the image's
 // CENTRE in the far arm reads 0 - the cube's +z and -z faces share one c2 cell, whose mixed plane is no front to the
@@ -70,7 +68,6 @@ int main(int, char **)
     auto engine = Engine::create(enginetest::testEngineConfig("test-gi-small-emitter-ogre.log"), err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(false);
     int frames = 1;
     const auto run = [&](int n) { enginetest::frames(e, n); frames += n; };
     const float kMirrorZ = 0.0f, kCamZ = 0.6f, kY = 1.0f;
@@ -88,7 +85,10 @@ int main(int, char **)
             fx.hdrReadback = true;
             view->setPostFx(fx);
         }
-        s->setRayTracing(RayTracingMode::Off);
+        // THE ROUTE (CODING_RULES section 6, source.testing_rules R16): the gather (ssr 0: no ray reflection), the field
+        // (ddgi on), the cards and the store, GI paused (updateBudget 0); asserted on the arm's first frame
+        enginetest::declareRoutes(view, s, enginetest::Routes().gather().field().cards().store().paused(),
+                                  k ? "far" : "near");
         float sh[27] = {};
         s->setAmbientSh(sh);   // a black sky: the emitter is the only light
         PbrParams ground;

@@ -25,8 +25,6 @@ frame.drag_latency
 frame.interpolation
 frame.record_determinism
 gi.area_follow
-gi.bounce_series.epic_rays
-gi.bounce_series.high_rays
 gi.card_contact_lift
 gi.card_lamp_shadow_area
 gi.card_law
@@ -56,8 +54,6 @@ gi.lamps_outside
 gi.lamps_outside_cards
 gi.light_order
 gi.long_hall
-gi.mover_bus_sky
-gi.mover_lamp_step
 gi.pane_stack
 gi.pane_stack_cards
 gi.probe_court
@@ -72,7 +68,6 @@ gi.sealed_sky_epic
 gi.sealed_sky_shift
 gi.share_law
 gi.shell_ends
-gi.small_emitter
 gi.sun_contact_acne
 gi.voxel_ray_wall
 gizmo.overlay
