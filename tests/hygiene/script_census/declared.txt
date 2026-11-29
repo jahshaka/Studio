@@ -35,3 +35,4 @@ View::pushedPostFx the lab's (stage 3, the lab batch): wrapped or declared there
 View::setBackground the lab's (stage 3, the lab batch): wrapped or declared there
 View::setHelpersVisible the lab's (stage 3, the lab batch): wrapped or declared there
 View::setOverlay the lab's (stage 3, the lab batch): wrapped or declared there
+Engine::setVrLoadCover the host's open owns it (SHADER-SYSTEM-1 7.6: on at the open's step start, off at the reveal); a script has no open

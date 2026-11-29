@@ -309,6 +309,8 @@ public:
     bool vrPreview() const override { return bool(mVrPreviewStep); }
     void setVrPreviewEnds(std::function<void()> ends) override
     { mVrPreviewEnds = std::move(ends); }
+    void setVrPreviewResume(std::function<bool()> resume) override { mVrPreviewResume = std::move(resume); }
+    void setVrPreviewKeptForOpen(bool kept) override { mVrKeptForOpen = kept; }
     /// The video recorder's view (VIDEO-REC-1) — see IEditorViewport.
     jahshaka::engine::View *beginRecordingView(unsigned width, unsigned height, bool helpers,
                                                RecordingHooks hooks, QString *why) override;
@@ -815,6 +817,13 @@ private:
     /// called from clearScene() while the engine scene is still alive, and from
     /// end() when the page it is hosted on is left.
     std::function<void()> mVrPreviewEnds;
+    /// ...and its way back after an open in place (SHADER-SYSTEM-1 7.6): the preview's, and the one an open's
+    /// teardown kept for its step start (clearScene -> stepOpen); `mVrCovered` = the headset's cover is this open's,
+    /// dropped at THE REVEAL (endSceneLoad).
+    std::function<bool()> mVrPreviewResume;
+    std::function<bool()> mVrResumeAtStep;
+    bool mVrKeptForOpen = false;   ///< the close running is an open's first half (setVrPreviewKeptForOpen)
+    bool mVrCovered = false;
     /// THE RECORDING VIEW (VIDEO-REC-1): the recorder's own 1080p offscreen
     /// view of this scene, a part of every synced frame's input beside the
     /// viewport's (syncFrame's FrameViews), and the recorder's hooks for its life.

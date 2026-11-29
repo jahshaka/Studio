@@ -127,7 +127,6 @@ const char *causeName(FrameCause c)
     case FrameCause::Driver:    return "driver";
     case FrameCause::Scripted:  return "scripted";
     case FrameCause::Offscreen: return "offscreen";
-    case FrameCause::WarmUp:    return "warmup";
     case FrameCause::Player:    return "player";
     case FrameCause::Unknown:   break;
     }

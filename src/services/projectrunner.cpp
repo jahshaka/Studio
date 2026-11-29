@@ -797,7 +797,12 @@ bool ProjectRunner::close(bool reopenInPlace, CloseUnsaved unsaved, QString *why
         }
         sDrainingOpen = false;
     }
-    return mHost->closeWorld(reopenInPlace, unsaved, whyOut);
+    // THE FIRST HALF OF AN OPEN IN PLACE (SHADER-SYSTEM-1 7.6): the wearer stays in the headset - the viewport keeps a
+    // live preview's way back for the open's step start (IEditorViewport::setVrPreviewKeptForOpen).
+    if (mViewport) mViewport->setVrPreviewKeptForOpen(reopenInPlace);
+    const bool closed = mHost->closeWorld(reopenInPlace, unsaved, whyOut);
+    if (mViewport) mViewport->setVrPreviewKeptForOpen(false);
+    return closed;
 }
 
 // ---- the export --------------------------------------------------------------

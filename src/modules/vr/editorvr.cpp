@@ -71,7 +71,7 @@ bool EditorVrPreview::isActive() const
 }
 
 bool EditorVrPreview::begin(const std::shared_ptr<Engine> &engine, IEditorViewport *viewport,
-                            EngineRenderDriver *driver, const QVariantMap &options, QString *error)
+                            EngineRenderDriver *driver, const QVariantMap &options, QString *error, bool covered)
 {
     const auto fail = [error](const QString &why) {
         if (error) *error = why;
@@ -118,13 +118,6 @@ bool EditorVrPreview::begin(const std::shared_ptr<Engine> &engine, IEditorViewpo
     cfg.overrideEyeHeight = options.value(QStringLiteral("eyeHeight"), 0).toUInt();
     if (!cfg.overrideEyeWidth != !cfg.overrideEyeHeight)
         return fail(QStringLiteral("eyeWidth and eyeHeight are set together or not at all"));
-    // THE STEREO WARM-UP, OVERRIDABLE FOR A MEASUREMENT (lane VR-WARMUP-1).
-    // VrConfig's default (2 frames) is the product answer and no UI selects it;
-    // `vr.begin({warmUp:0})` is the A/B arm that shows what it buys, and the
-    // suite's own arm that proves the eye frames compile nothing only because
-    // of it.
-    if (options.contains(QStringLiteral("warmUp")))
-        cfg.warmUpFrames = qMin(options.value(QStringLiteral("warmUp")).toUInt(), 8u);
     // THE WEARER SEES THE EDITOR WORKING (owner, 2026-09-17). This is the one
     // caller that asks for the editor's furniture in the headset — the grid,
     // the light and camera icons, the selection outline, the gizmo — because
@@ -202,6 +195,9 @@ bool EditorVrPreview::begin(const std::shared_ptr<Engine> &engine, IEditorViewpo
     engine->request([&](jahshaka::engine::Engine &e) {   // a REQUEST (U3 stage 4a): the answer and its reason, read on the engine's side
         begun = e.beginVrSession(scene, cfg);
         if (!begun) beginWhy = e.lastError();
+        // AN OPEN's SESSION IS COVERED FROM ITS FIRST FRAME (SHADER-SYSTEM-1 7.6): set in the same request, so no
+        // frame of the engine's can fall between the begin and the cover.
+        else if (covered) e.setVrLoadCover(true);
     });
     if (!begun) {
         engine->setVrMirrorView(nullptr);
@@ -256,6 +252,23 @@ bool EditorVrPreview::begin(const std::shared_ptr<Engine> &engine, IEditorViewpo
     // both end the session by this object's own `end()` — the same path
     // `vr.end()` takes.
     mViewport->setVrPreviewEnds([this] { end(); });
+    // ...AND IT COMES BACK WITH THE NEXT WORLD (SHADER-SYSTEM-1 7.6; the lead's ruling 2026-11-29): an open in place
+    // ends this session at its teardown, and the viewport runs this at the open's step start - the same host, the
+    // same options, the opened world, covered until the reveal. Weak on every side: the closure outlives this
+    // session by one open's teardown.
+    {
+        const QPointer<EditorVrPreview> self(this);
+        const std::weak_ptr<Engine> weakEngine = engine;
+        const QPointer<EngineRenderDriver> weakDriver(driver);
+        mViewport->setVrPreviewResume([self, weakEngine, viewport, weakDriver, options]() {
+            const std::shared_ptr<Engine> e = weakEngine.lock();
+            QString why;
+            if (!self || !e) return false;
+            if (self->begin(e, viewport, weakDriver.data(), options, &why, true)) return true;
+            qWarning("Jahshaka VR: the preview did not come back with the opened world: %s", qUtf8Printable(why));
+            return false;
+        });
+    }
     // THE SESSION ADOPTS THE PROJECT'S VR SETTINGS (lane VR-WORLD-1): the fly
     // speed, the fly direction, the turn and the dominant hand are document
     // fields (`world.vr`), latched here so nothing moves under the wearer
@@ -303,6 +316,7 @@ void EditorVrPreview::release()
     if (mViewport && (!mViewportIsWidget || mViewportAlive)) {
         mViewport->setVrPreviewStep(nullptr);
         mViewport->setVrPreviewEnds(nullptr);
+        mViewport->setVrPreviewResume(nullptr);
     }
     mDriver = nullptr;
     mViewport = nullptr;

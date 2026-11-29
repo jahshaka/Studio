@@ -339,7 +339,7 @@ QVector<VerbInfo> VrApi::verbs() const
           Needs::Engine },
         { "begin",
           "vr.begin({mirror?, worldScale?, eyeWidth?, eyeHeight?, reflections?, "
-          "hiddenAreaMask?, warmUp?, hands?}) -> bool",
+          "hiddenAreaMask?, hands?}) -> bool",
           "THE EDITOR'S VR PREVIEW (SPECS/VR_SPEC.md §5 phase 4): starts the VR session on the "
           "editor's scene and returns true once it exists. From the next frame the render loop is "
           "PACED BY THE RUNTIME (xrWaitFrame), both eyes are drawn in one pass into a target two "
@@ -365,15 +365,6 @@ QVector<VerbInfo> VrApi::verbs() const
           "metre of room (1 = life size). `eyeWidth`/`eyeHeight` override the size each eye is "
           "RENDERED at, for measurement only; the runtime's swapchains keep the runtime's size, "
           "so the copy scales.\n\n"
-          "`warmUp` is HOW MANY STEREO WARM-UP FRAMES the session renders before its first "
-          "committed one (default 2, one forward and one back; 0 disables it). They are "
-          "rendered from the rig's origin through a wide frustum, with nothing submitted to "
-          "the runtime and nothing mirrored, and they exist because the first frame the runtime "
-          "asks a picture of used to build every shader and pipeline the two eyes need ON THE "
-          "FRAME THREAD: 1,179 ms cold and 89 ms warm on the Grand Showroom, which at 62.5 Hz "
-          "is 73 repeated headset frames. The desktop's own warm-up cannot pay it (instanced "
-          "stereo is a different shader for the same object) and neither can a warm cache at a "
-          "new eye size. `vr.state().warmUp` reports what it cost.\n\n"
           "REFLECTIONS IN THE HEADSET follow the PROJECT by default — the World panel's SSR "
           "row, the same row the desktop viewport renders with — and `reflections` (0 off, 1 "
           "half-resolution, 2 full) overrides it for a measurement. In a headset the row buys "
@@ -527,7 +518,7 @@ QVector<VerbInfo> VrApi::verbs() const
           Needs::Engine },
         { "state",
           "vr.state() -> {active, state, runtime, version, space, eyeSize:[w,h], refreshHz, "
-          "frames, rendered, missedDisplayPeriods, framesOffRenderThread, warmUp:{frames,ms}, ipd, mirror:{mode,showing}, worldScale, "
+          "frames, rendered, missedDisplayPeriods, framesOffRenderThread, framesCovered, ipd, mirror:{mode,showing}, worldScale, "
           "asymmetricFov, "
           "spaceChanges, head, "
           "hands:{left,right}, input:{left,right}, inputFocused, profile, "
@@ -1029,7 +1020,6 @@ bool VrApi::begin(const QVariantMap &options)
                                        QStringLiteral("eyeHeight"),
                                        QStringLiteral("reflections"),
                                        QStringLiteral("hiddenAreaMask"),
-                                       QStringLiteral("warmUp"),
                                        QStringLiteral("hands") };
     for (auto it = options.constBegin(); it != options.constEnd(); ++it)
         if (!known.contains(it.key()))
@@ -1549,12 +1539,9 @@ QVariantMap VrApi::state()
     out[QStringLiteral("missedDisplayPeriods")] = QVariant::fromValue(qulonglong(s.missedDisplayPeriods));
     // THE XR-THREAD LAW (ENGINE-UPGRADE-U3 stage 6): VR frames begun off the engine's render thread — 0 always.
     out[QStringLiteral("framesOffRenderThread")] = QVariant::fromValue(qulonglong(s.framesOffRenderThread));
-    // THE STEREO WARM-UP (lane VR-WARMUP-1): how many warm-up frames this
-    // session has rendered before its first committed one, and what they cost.
-    // A count and a measured value, like everything else here.
-    out[QStringLiteral("warmUp")] =
-        QVariantMap{ { QStringLiteral("frames"), s.warmUpFrames },
-                     { QStringLiteral("ms"), s.warmUpMs } };
+    // THE OPEN's COVER (SHADER-SYSTEM-1 7.6): the frames the runtime asked a picture of that ended with no layer
+    // because an open had not revealed its world (Engine::setVrLoadCover).
+    out[QStringLiteral("framesCovered")] = QVariant::fromValue(qulonglong(s.framesCovered));
     out[QStringLiteral("ipd")] = s.ipd;
     // THE COLOUR CONTRACT (lane EYE-GRADE-1): which swapchain format the
     // runtime gave this session, and whether the picture reaching the wearer is

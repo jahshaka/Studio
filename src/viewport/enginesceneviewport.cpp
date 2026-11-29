@@ -3981,6 +3981,7 @@ void EngineSceneViewport::begin()
 void EngineSceneViewport::end()
 {
     mActive = false;
+    mVrResumeAtStep = {};   // a page left never brings the headset back (SHADER-SYSTEM-1 7.6)
     // THE HEADSET COMES OFF WITH THE PAGE (the owner, 2026-09-18, joint; lane
     // MIRROR-LIVE-1). A VR preview is hosted BY this page: its mirror paints
     // this view, its fly keys are this viewport's, and the wearer is standing
@@ -4518,6 +4519,11 @@ void EngineSceneViewport::endSceneLoad()
     mArmHeld = false;
     if (mEngineScene) mEngineScene->setLoading(false);
     refreshOverlay();
+    // ...AND IN THE HEADSET (SHADER-SYSTEM-1 7.6): the cover the step start put up drops with this one - the next
+    // frame the runtime asks a picture of is the world's. A way back no step spent goes with the load.
+    mVrResumeAtStep = {};
+    if (mVrCovered && mEngine) mEngine->setVrLoadCover(false);
+    mVrCovered = false;
 }
 
 // THE WORLD IS INSTALLED: ITS FIRST LIGHTING ARM BUILDS BEHIND THE OPEN (BUGS-6 stage 1).
@@ -4624,6 +4630,11 @@ bool EngineSceneViewport::stepOpen(unsigned &requested)
         mOpenStepRequestsAt = frameRequests;
         mOpenStepWasEnabled = view()->pushedEnabled();
         view()->setEnabled(true);
+        // THE SESSION BEGINS AT THE STEP START (SHADER-SYSTEM-1 7.6): the preview this open's teardown ended, on the
+        // opened world, covered from its first frame (EditorVrPreview::begin sets the cover inside its own begin)
+        // until THE REVEAL - and only on the page that hosts it (mActive: a page left ended it for good).
+        if (const std::function<bool()> resume = std::exchange(mVrResumeAtStep, {}); resume && mActive)
+            mVrCovered = resume();
         return false;   // no frame of the step has drawn yet
     }
     ++mOpenStep.turns;
@@ -4700,6 +4711,10 @@ void EngineSceneViewport::clearScene()
     // this viewport, which is why the call is here and not in the engine
     // alone). COPIED BEFORE IT IS CALLED: ending the session clears this very
     // std::function, and a closure must not be destroyed while it runs.
+    // ...AND AN OPEN's TEARDOWN - or the close that is an open in place's first half - KEEPS ITS WAY BACK
+    // (SHADER-SYSTEM-1 7.6): the wearer stays in the headset; the
+    // preview begins again on the opened world at the step start (stepOpen), covered until THE REVEAL.
+    if ((mWorldArriving || mVrKeptForOpen) && mVrPreviewEnds) mVrResumeAtStep = mVrPreviewResume;
     if (const std::function<void()> ends = mVrPreviewEnds) ends();
     // A RECORDING ENDS WITH ITS WORLD (VIDEO-REC-1), while the scene its view
     // draws is still whole: the recorder drains its readback and finishes the

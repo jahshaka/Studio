@@ -15,7 +15,7 @@ lines Config.h 193
 fanout Config.h 6
 lines Culling.h 167
 fanout Culling.h 0
-lines Engine.h 3231
+lines Engine.h 3226
 fanout Engine.h 1
 lines EngineInspect.h 245
 fanout EngineInspect.h 0
@@ -89,7 +89,7 @@ lines Stillness.h 403
 fanout Stillness.h 0
 lines VoxelReader.h 68
 fanout VoxelReader.h 0
-lines Vr.h 777
+lines Vr.h 740
 fanout Vr.h 1
 reach Fog.h 265
 reach FrameInput.h 263

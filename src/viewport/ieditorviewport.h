@@ -1475,6 +1475,16 @@ public:
     /// is destroying), so a host that never calls this cannot crash — it just
     /// ends the session less politely.
     virtual void setVrPreviewEnds(std::function<void()> ends) { Q_UNUSED(ends); }
+    /// THE PREVIEW COMES BACK WITH THE OPENED WORLD (SHADER-SYSTEM-1 7.6; the lead's ruling 2026-11-29): no session
+    /// outlives its scene, so an open IN PLACE ends the preview at its teardown (above) - and `resume` begins it again,
+    /// the same host with the same options, on the opened world at THE OPEN's STEP START, under the headset's cover
+    /// (Engine::setVrLoadCover) until THE REVEAL (endSceneLoad). True when the session began. Kept across the teardown
+    /// only by an open's teardown (its cover up) or by the close that is an open's first half (below); dropped at
+    /// THE REVEAL and when the page is left (the page rule). Installed and cleared with the step above.
+    virtual void setVrPreviewResume(std::function<bool()> resume) { Q_UNUSED(resume); }
+    /// THE CLOSE ABOUT TO RUN IS THE FIRST HALF OF AN OPEN IN PLACE (ProjectRunner::close(reopenInPlace), the verbs'
+    /// closeProject(true)): its clearScene keeps the preview's way back. Set around that one close only.
+    virtual void setVrPreviewKeptForOpen(bool kept) { Q_UNUSED(kept); }
 
     // ---- THE RECORDING VIEW (VIDEO-REC-1; SPECS/VIDEO_CAPTURE_SPEC.md §10) ----
     /// What the video recorder hands the editor for the life of one recording.

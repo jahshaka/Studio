@@ -132,6 +132,31 @@ set_tests_properties(vr.photon_term_stereo PROPERTIES
 # pumps for 30 eye frames = 47 (its run of 2026-11-21 with law (4); the first run's 33 pumps for 30 frames: 50 at most)
 set_tests_properties(vr.photon_term_stereo PROPERTIES JAHSHAKA_TEST_FRAMES 50)
 
+# vr.open_cover (SHADER-SYSTEM-1 7.6) — THE HEADSET: LOAD, THEN SWAP: an open in place with the wearer in the headset
+# ends the session with the old world and begins it again at the open's step start, under the cover (no eye, no
+# layer: the runtime's black at its own rate) until THE REVEAL; then the eyes are the world's, every frame; no frame
+# compiles a shader. The laws, the control and H3's printed numbers are e2e_vr_open_cover.js's head.
+# TWO LAUNCHES (open_cover.sh, as project.open_dialog's): project.open_dialog's fixture world (K = 8 permutations),
+# opened in a home whose cache never built them, so the open's step outlasts the session's start. NEVER PROMOTED.
+set(_vr_cover_home "${CMAKE_CURRENT_BINARY_DIR}/vr-open-cover-home")
+file(MAKE_DIRECTORY ${_vr_cover_home}/run)
+jah_gpu_row(vr.open_cover WARM_HOME "${_vr_cover_home}" CLASS vr TIER low NEEDS NONE
+         NO_PROMOTE "its subject is an open's compile of 8 permutations no other row draws: a promoted run caches them"
+         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/open_cover.sh"
+                 "$<TARGET_FILE:${CMAKE_PROJECT_NAME}>" "${JAH_MONADO_MANIFEST}"
+                 "${CMAKE_SOURCE_DIR}/tests/openasync/e2e_open_dialog_fixture.js"
+                 "${CMAKE_SOURCE_DIR}/tests/scripting/scripts/e2e_vr_open_cover.js"
+         WORKING_DIRECTORY "${_vr_cover_home}/run")
+set_tests_properties(vr.open_cover PROPERTIES
+    LABELS "scripting"
+    TIMEOUT 60
+    RESOURCE_LOCK monado COST ${JAH_COST_MONADO}
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "${JAH_TEST_DISPLAY_ENV}HOME=${_vr_cover_home};JAHSHAKA_DATA_ROOT=${_vr_cover_home}/.local/share/Jahshaka")
+# THE FRAMES (R7): BOUNDS, the script's own - 10 + the control's wait (200 at most) + 30, the open's boundary frames,
+# 30 after the reveal + the service's drain (600 at most)
+set_tests_properties(vr.open_cover PROPERTIES JAHSHAKA_TEST_FRAMES 900)
+
 # vr.start_broken (archived: archive/tests/vr) (VR-START-1 case d): the active manifest's runtime library cannot be
 # loaded. The runner still owns a private runtime (unused); the manifest is ours.
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/broken-openxr-runtime.json"
@@ -186,6 +211,10 @@ endif()
 if(TEST vr.photon_term_stereo)
     jah_fresh_home_fixture(vr.photon_term_stereo.fresh_home vrPhotonTermFreshHome "${CMAKE_CURRENT_BINARY_DIR}/vr-photon-term-home" WARM LABELS "scripting;vr")
     set_property(TEST vr.photon_term_stereo APPEND PROPERTY FIXTURES_REQUIRED vrPhotonTermFreshHome)
+endif()
+if(TEST vr.open_cover)
+    jah_fresh_home_fixture(vr.open_cover.fresh_home vrOpenCoverFreshHome "${CMAKE_CURRENT_BINARY_DIR}/vr-open-cover-home" WARM LABELS "scripting;vr")
+    set_property(TEST vr.open_cover APPEND PROPERTY FIXTURES_REQUIRED vrOpenCoverFreshHome)
 endif()
 if(TEST vr.mirror_live)
     jah_fresh_home_fixture(vr.mirror_live.fresh_home vrMirrorLiveFreshHome "${CMAKE_CURRENT_BINARY_DIR}/vr-mirror-live-home" WARM LABELS "scripting;vr")

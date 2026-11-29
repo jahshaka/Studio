@@ -80,10 +80,11 @@ public:
 
     /// Starts a session on the editor's scene and takes the viewport's fly
     /// keys. False with `error` set; never throws. The options are vr.begin's
-    /// (`mirror`, `worldScale`, `eyeWidth`/`eyeHeight`).
+    /// (`mirror`, `worldScale`, `eyeWidth`/`eyeHeight`). `covered`: the session an open's step start begins
+    /// (IEditorViewport::setVrPreviewResume), under the headset's cover from its first frame.
     bool begin(const std::shared_ptr<jahshaka::engine::Engine> &engine,
                IEditorViewport *viewport, EngineRenderDriver *driver,
-               const QVariantMap &options, QString *error);
+               const QVariantMap &options, QString *error, bool covered = false);
     /// Ends it and puts the viewport back. False when none was running.
     bool end();
     /// A session started HERE is still running.
