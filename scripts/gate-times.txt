@@ -708,3 +708,5 @@ source.db_error_looks 0.25  solo 2026-11-29 at f32ef10d1 (spec.sh reprice, run 2
 source.sqlite_one_door 0.36  solo 2026-11-23 at 216507f6b (spec.sh reprice, run 20261123T235825-216507f6b-p1151957)
 document.standalone 0.01  solo 2026-11-29 at f32ef10d1 (spec.sh reprice, run 20261129T010707-f32ef10d1-p329888)
 tooling.warm_cold_share 2.93  solo 2026-11-29 at 94973aabd (spec.sh reprice, run 20261129T022914-94973aabd-p1818954)
+engine.compiler_class_counts 0.01  solo 2026-11-29 at 91cd9859c (spec.sh reprice, run 20261129T024956-91cd9859c-p2323003)
+engine.shader_classes 1.80  solo 2026-11-29 at 91cd9859c (spec.sh reprice, run 20261129T024958-91cd9859c-p2323827)
