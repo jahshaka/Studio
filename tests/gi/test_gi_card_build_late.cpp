@@ -116,7 +116,7 @@
 //               sky-visibility stand-in (OgreFog.cpp beginAheadPass; R8, no light) where its absence leaves the fog's sky
 //               share whole. COLD by design (shaderCacheOff: the fixture owns its state). Both ray routes held (the gather
 //               owed: its ahead pass runs every frame) until the service is empty and the HELD picture still (two equal
-//               frames in a row, bounded: kAheadStillCap) - the stillness control is on the HELD state (measured still: 8
+//               frames in a row within kAheadStillAfterQuiet frames of the service's quiet) - the stillness control is on the HELD state (measured still: 8
 //               identical frames, spikes/shader-system/ss7/p3/item3/diag.log), never at rest, where the glossy floor
 //               still moves by 1 code (the finding homed at plan item 1.10, OPEN_REDS) - then frame A with the ahead pass
 //               running, frame B with the measuring arm shaders.aheadPassOff on, frame A' with it off again, ONE process:
@@ -185,14 +185,16 @@ const int kLandingWatch = 30, kLandingBound = 4, kQuietCap = 1500, kRestWatch = 
 /// removed read ON 763 against OFF 505, +258 (about four spreads past it); the greens ON - OFF -95, -14, +38, -50, -72
 /// (spikes/shader-system/ss7/p3/order/ and slot/order-*.log)
 const int kOrderCap = 6000, kOrderTail = 30, kOrderBound = 132;
-/// THE AHEAD PICTURE ROW (COLD): the bound on the frames until the HELD picture is still (the service empty, then two equal
-/// frames in a row) - the slowest of THREE cold runs + twice their spread, the order row's rule: 928, 935, 971 frames
-/// (spikes/shader-system/ss7/p3/item3/cold-*.log; spread 43) -> 971 + 86 = 1057 (when the row was warm, this room's
-/// first boot with none of its permutations saved hit that row's 2100 cap: the cold case this row now is); and the frames
-/// each arm state draws before
-/// its frame is read (the arm acts at the next frame's ahead pass; the read-back is the frame just drawn: 2 leaves one
-/// frame of margin)
-const int kAheadStillCap = 1057, kArmFrames = 2;
+/// THE AHEAD PICTURE ROW (COLD): the cold room's compiles are WALL-CLOCK work, so the hold WAITS on the service's published
+/// quiet (pending == the held ray builds) and only a stuck service reaches kAheadQuietCap (the order row's fixture cap: a
+/// cold room's frames are ~2.4 ms, so 6000 is ~14 s, a quarter of the row's 60-s TIMEOUT). The frames to the still picture
+/// are the compiler's speed, not a law: 808, 817, 824, 1284, over 1057, over 1057 in six warm runs at one shader tree
+/// (spikes/m1c/b3fix/route-cap/, route-1..3/) - the old cap 1057, three runs' slowest + twice their spread, raced it. THE LAW is after the
+/// quiet: nothing lands, so the HELD picture is still (two equal frames in a row) within kAheadStillAfterQuiet frames of it
+/// (the order row's tail, the picture's last change after the last job lands; measured: still at the quiet + 2). And the
+/// frames each arm state draws before its frame is read (the arm acts at the next frame's ahead pass; the read-back is the
+/// frame just drawn: 2 leaves one frame of margin)
+const int kAheadQuietCap = kOrderCap, kAheadStillAfterQuiet = kOrderTail, kArmFrames = 2;
 /// The explicit node ids (both scenes the same: residentHash is over (node id, card index))
 const NodeId kFirstId = 1ull << 40;
 
@@ -602,16 +604,18 @@ int main(int argc, char **argv)
             for (unsigned char c : img.rgba) { h ^= c; h *= 1099511628211ull; }
             return true;
         };
-        // THE HOLD: the service empty, then the picture still (two equal frames in a row), bounded
-        int f = 0, still = 0;
+        // THE HOLD: the service's published quiet (wall-clock work: waited on, never raced by a frame count), then the
+        // picture still (two equal frames in a row) within kAheadStillAfterQuiet frames of it
+        int f = 0, still = 0, quietAt = -1;
         uint64_t last = 0, h = 0;
         unsigned long long aheadAt = 0;
         bool read = true;
-        for (; f < kAheadStillCap && still < 2; ++f) {
+        for (; f < kAheadQuietCap && still < 2 && (quietAt < 0 || f - quietAt <= kAheadStillAfterQuiet); ++f) {
             enginetest::frames(e, 1);
             ++frames;
             const AsyncShaderStats a = e->published().shaders;
             if (f <= kHeldPastBuild || a.pending != a.rayBuildsInFlight) continue;
+            if (quietAt < 0) quietAt = f;
             read = read && shot(h);
             still = h == last ? still + 1 : 0;
             last = h;
@@ -636,11 +640,12 @@ int main(int argc, char **argv)
         read = read && shot(A2);
         const unsigned long long aheadA2 = e->published().shaders.aheadPasses;
         char w[400];
-        std::snprintf(w, sizeof(w), "(0) the controls: the picture still after %d frames (cap %d), read back; the ahead pass "
-                      "ran with the arm off (%llu passes over A's frames, > 0; %llu over A''s, > 0) and not with it on (%llu "
-                      "over %d of B's frames, 0)", f, kAheadStillCap, aheadA - aheadAt, aheadA2 - aheadB1,
+        std::snprintf(w, sizeof(w), "(0) the controls: the service quiet at frame %d (cap %d), then %d equal frames in a row "
+                      "(2 needed) %d frames after it (bound %d), read back; the ahead pass ran with the arm off (%llu passes "
+                      "over A's frames, > 0; %llu over A''s, > 0) and not with it on (%llu over %d of B's frames, 0)", quietAt,
+                      kAheadQuietCap, still, quietAt < 0 ? -1 : f - quietAt, kAheadStillAfterQuiet, aheadA - aheadAt, aheadA2 - aheadB1,
                       aheadB1 - aheadB0, kArmFrames);
-        check(read && still >= 2 && aheadA > aheadAt && aheadA2 > aheadB1 && aheadB1 == aheadB0, w);
+        check(read && quietAt >= 0 && still >= 2 && aheadA > aheadAt && aheadA2 > aheadB1 && aheadB1 == aheadB0, w);
         std::snprintf(w, sizeof(w), "(1) A == B == A' exactly: %016llx / %016llx / %016llx", (unsigned long long)A,
                       (unsigned long long)B, (unsigned long long)A2);
         check(A == B && B == A2, w);
