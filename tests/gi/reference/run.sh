@@ -1,0 +1,61 @@
+#!/bin/bash
+# GATHER-TRUTH-1 stage 0: build the lobe-true reference generator and write the scenes' data files (run by hand, never a
+# row; the lobe Form B: lobe.h on src/lab/ggx_albedo.h; the dense solves linalg.h, no third-party).
+#   run.sh [outdir]          the data files (CPUs 10-19): pair_feedback.ref, box_feedback.ref, room_bounce_series.ref
+#   run.sh check [outdir]    + the convergence's check level, the angular check, the unfolded solve, the separable
+#                            lobe and the Monte Carlo cross-checks (~20 min on the old lobe). NOT RUN on Form B yet: the
+#                            Monte Carlo paths draw fresh cosines, and lobe.h memoises Es per cosine (directional() each):
+#                            a cosine table with its stated error is the check mode's own step (a named limit)
+# CPU only, CPUs 10-19 at nice 19 (the card is never touched). Every CHECK line is printed to <outdir>/run.log.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+check=0
+if [ "${1:-}" = "check" ]; then check=1; shift; fi
+out=${1:-$here}
+src=$(cd "$here/../../../src" && pwd)
+mkdir -p "$out"
+work=$(mktemp -d)
+log=$out/run.log
+: > "$log"
+cpu="taskset -c 10-19 nice -n 19"
+export OMP_NUM_THREADS=10
+sha=$(cat "$here"/lobe.h "$here"/quad.h "$here"/expand.h "$here"/pair.h "$here"/box.h "$here"/linalg.h "$here"/lobe_reference.cpp "$src"/lab/ggx_albedo.h | sha256sum | cut -c1-16)
+echo "sources sha256 $sha" | tee -a "$log"
+$cpu g++ -O3 -march=native -fopenmp -std=c++20 -I"$src" "$here"/lobe_reference.cpp -o "$work"/lobe_reference
+status=$?
+if [ $status -ne 0 ]; then echo "BUILD FAILED"; exit 1; fi
+bin=$work/lobe_reference
+L0="--p 5 --grade 3 --ng 6 --mmax 4 --tol 1e-3"
+L1="--p 6 --grade 5 --ng 10 --first 0.5 --mmax 8 --tol 1e-4"
+L2="--p 8 --grade 6 --ng 14 --first 0.25 --mmax 8 --tol 1e-4"
+LA="--p 6 --grade 5 --ng 10 --first 0.5 --mmax 12 --tol 1e-5"
+
+# THE PAIR
+$cpu "$bin" pair --out "$out"/pair_feedback.ref --sha "$sha" $([ $check = 1 ] && echo mc 200000000) >> "$log" 2>&1
+# THE BOXES: the closed box (E 0.1, rho 0.9; Epic's cell) and bounce_series' room (E 1, rho 0.5; High/Epic's and Low/Medium's)
+box() {
+    local name=$1 scene=$2; shift 2
+    $cpu "$bin" box --quiet --lambert "$@" >> "$log" 2>&1
+    $cpu "$bin" box --quiet $L0 "$@" --out "$work/$name.L0" >> "$log" 2>&1
+    $cpu "$bin" box --quiet $L1 "$@" --out "$work/$name.L1" >> "$log" 2>&1
+    local extra=""
+    if [ $check = 1 ]; then
+        $cpu "$bin" box --quiet $L2 "$@" --out "$work/$name.L2" >> "$log" 2>&1
+        $cpu "$bin" box --quiet $LA "$@" --out "$work/$name.LA" >> "$log" 2>&1
+        $cpu "$bin" box --quiet $L0 "$@" --nofold --out "$work/$name.NF" >> "$log" 2>&1
+        $cpu "$bin" box --quiet --separable $L1 "$@" >> "$log" 2>&1
+        python3 "$here"/compare.py "$work/$name.L0" "$work/$name.L1" "$name L0 -> L1 (the bound)" >> "$log"
+        python3 "$here"/compare.py "$work/$name.L1" "$work/$name.L2" "$name L1 -> L2 (the check level)" >> "$log"
+        python3 "$here"/compare.py "$work/$name.L1" "$work/$name.LA" "$name L1 -> the lobe's terms mMax 12, tol 1e-5" >> "$log"
+        python3 "$here"/compare.py "$work/$name.L0" "$work/$name.NF" "$name the fold -> the six walls unfolded (L0)" >> "$log"
+        extra="$work/$name.L2"
+    fi
+    python3 "$here"/make_ref.py "$work/$name.L0" "$work/$name.L1" "$out/$name.ref" "$sha" "$scene" $extra >> "$log"
+}
+box box_feedback "gi.feedback_closed_box part box: the sealed 8 x 4 x 8 m box, every inner face E 0.1, albedo 0.9, roughness 1, no sky" \
+    --E 0.1 --rho 0.9 --cells 0.078125
+box room_bounce_series "gi.bounce_series' room: the sealed 8 x 4 x 8 m box, every inner face E 1, albedo 0.5, roughness 1, no sky (the main and the operator's arms)" \
+    --E 1 --rho 0.5 --cells 0.078125,0.15625
+if [ $check = 1 ]; then $cpu "$bin" boxmc 100000000 >> "$log" 2>&1; fi
+grep -E "CHECK|CELLS|wrote|cells:|lobe n  96 nphi 512|SEPARABLE|L\* =" "$log"
+rm -rf "$work"
