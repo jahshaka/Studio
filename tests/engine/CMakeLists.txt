@@ -329,6 +329,24 @@ jah_gpu_row(engine.compute_key_live CLASS engine FRAMES 2
          COMMAND test_engine_compute_key_live
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.compute_key_live PROPERTIES TIMEOUT 60 LABELS "engine")
+# engine.compute_share_throw (SHADER-SYSTEM-1, batch 2's final read R3) - A COMPUTE CREATE THAT THROWS GIVES ITS SHARE
+# CLAIM BACK: a compute program whose root layout needs 129 texture slots (the table holds 128) - createVulkanHandles
+# refuses it inside the share's claim; the same create again, on a worker, returns (by the same refusal) within the main
+# thread's frame bound instead of waiting on a build nobody runs (test_engine_compute_share_throw.cpp).
+add_executable(test_engine_compute_share_throw test_engine_compute_share_throw.cpp)
+set_target_properties(test_engine_compute_share_throw PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_compute_share_throw PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_engine_compute_share_throw PRIVATE JahshakaEngine OgreNext)
+add_dependencies(test_engine_compute_share_throw JahshakaEngineMedia)
+jah_gpu_row(engine.compute_share_throw CLASS engine FRAMES 2
+         COMMAND test_engine_compute_share_throw
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.compute_share_throw PROPERTIES TIMEOUT 60 LABELS "engine")
 # engine.build_sets_live (SHADER-SYSTEM-1 7.4a) - THE SETS' COUNTS AS PUBLISHED, LIVE: an asynchronous scene's three new
 # materials, then every ray build launched and held a few frames: nothing falls, the Materials total fixed at its close,
 # the remaining never 0 while work is in flight (the case met: the control), the Ray tracing batch joined at the
