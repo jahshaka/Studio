@@ -95,7 +95,7 @@ RAW_VK = r'\bvk[A-Z]\w*\('
 RAW_VK_EXEMPT = ('src/OgreRayQuery.cpp', 'src/OgreScreenProbeGather.cpp', 'src/OgreVrSession.cpp')
 RAW_VK_CEILINGS = {
     'src/OgreAtomCasterPass.cpp': 63,    # Atom's caster pass: an Ogre compute job (D7)
-    'src/OgreAtomIdPass.cpp': 38,        # Atom's id pass: an Ogre compute job (D7)
+    'src/OgreAtomIdPass.cpp': 35,        # Atom's id pass: an Ogre compute job (D7)
     'src/VkDescriptorPools.h': 5,
     'src/OgreGpuCheckpoints.cpp': 3,
     'src/OgreEngine.cpp': 1,

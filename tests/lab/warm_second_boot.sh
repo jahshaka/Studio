@@ -8,8 +8,8 @@
 #     built cold; its exit saves its cache into its own data root;
 #   B (handed A's cache, the "root"): `LAB SHADER CACHE seeded from <A's cache>`, then THE LAWS:
 #     (1) compiledThisRun 0 - no shader compiled cold;
-#     (2) the pipeline blob `accepted` and no layer left unloaded - every ray pipeline it built (enginePipelinesThisRun
-#         > 0) was created through the blob A's run filled, none cold;
+#     (2) the pipeline blob `accepted` and no layer left unloaded - every ray pipeline it built (the compile report's
+#         ray entries > 0) was created through the blob A's run filled, none cold;
 #     (3) A's cache directory unchanged by B (every file's size and mtime): the root is never written.
 # The display state is one (both boots on the rig's DISPLAY: the lab's Vulkan always connects to one), so the blob's
 # pipelineCacheUUID is one (DOCS/traps/engine/vulkan-and-gpu-resources.md).
@@ -22,8 +22,9 @@ rm -rf "$WD"; mkdir -p "$WD"
 cat > "$WD/stats.js" <<'JS'
 // the cache's figures after the boot's frames (warm_second_boot.sh reads the line); one check: the cache is on
 const s = engine.shaderCacheStats();
+const rays = engine.shaders.compileReport().entries.filter(e => e.kind === "ray").length;
 console.log("CACHE compiled " + s.compiledThisRun + " pipeline " + s.pipelineCacheReason + " notLoaded [" +
-            s.layersNotLoaded.join(",") + "] enginePipelines " + s.enginePipelinesThisRun);
+            s.layersNotLoaded.join(",") + "] rayPipelines " + rays);
 host.check({ok: s.enabled === true, what: "the shader cache is on"});
 JS
 printf '%s\n' 'frames 20' "js load $WD/stats.js" 'js run' 'quit' > "$WD/s.lab"
@@ -44,7 +45,7 @@ wd = sys.argv[1]
 fails = []
 def read(name):
     log = open(os.path.join(wd, name + ".log")).read()
-    m = re.search(r"^LAB JS LOG: CACHE compiled (\d+) pipeline (\w+) notLoaded \[([^\]]*)\] enginePipelines (\d+)$", log, re.M)
+    m = re.search(r"^LAB JS LOG: CACHE compiled (\d+) pipeline (\w+) notLoaded \[([^\]]*)\] rayPipelines (\d+)$", log, re.M)
     if not m:
         fails.append("boot %s: no `CACHE` line (did its run reach the script?)" % name)
         return log, None

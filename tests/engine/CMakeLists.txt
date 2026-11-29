@@ -957,6 +957,26 @@ target_include_directories(test_build_progress_rule PRIVATE ${CMAKE_SOURCE_DIR}/
 add_test(NAME engine.build_progress_rule COMMAND test_build_progress_rule)
 set_tests_properties(engine.build_progress_rule PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.build_progress_rule)
+# engine.compile_reasons — THE COMPILE REPORT's CLASSIFIERS (SHADER-SYSTEM-1 stage 8): the fork's raw facts of a compile to
+# its outcome (shared, deferred, failed, miss, hit, unknown: a pipeline without the driver's account is never a miss),
+# a miss's reason (new, cold, dropped) and its layer. CPU code row.
+add_executable(test_compile_reasons test_compile_reasons.cpp ${CMAKE_SOURCE_DIR}/irisgl/engine/src/CompileReasons.cpp)
+set_target_properties(test_compile_reasons PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_compile_reasons PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/include)
+add_test(NAME engine.compile_reasons COMMAND test_compile_reasons)
+set_tests_properties(engine.compile_reasons PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.compile_reasons)
+# engine.creation_feedback — THE COMPILE REPORT TAKES A PIPELINE's MS FROM THE DRIVER (SHADER-SYSTEM-1 stage 8;
+# creation_feedback.py says the laws): two jahengine boots (a Pbs floor and the voxel GI, no ray tier) on a shader cache
+# and a driver cache of the row's own, made empty: boot 1's misses' driver ms equal the fork's own bracket within 5 %, its
+# layer entries 0 bytes; boot 2's pipelines hits, every layer read with bytes and ms.
+jah_gpu_row(engine.creation_feedback CLASS engine FRAMES 16   # 2 boots x 8 drawn
+         COLD "the cache is the subject - two boots on caches of its own, the first on empty ones compiles everything"
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/creation_feedback.py" $<TARGET_FILE:jahengine>
+                 "${CMAKE_CURRENT_SOURCE_DIR}/script_creation_feedback.js"
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.creation_feedback PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_builds(jahengine ROWS engine.creation_feedback)
 # engine.compiler_class_counts — THE COUNTS BY CLASS's MOVE PATHS (SHADER-SYSTEM-1 7.E, 7.5; the fork's HlmsAsyncCompiler): an
 # ahead job promoted and one waited for, a REPLAY job boosted, each re-tagged FRAME and counted; requests - moves = submits,
 # the resolves by class; the take order (the other REPLAY job last) and the replay's budget.

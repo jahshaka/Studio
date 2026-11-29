@@ -4,6 +4,7 @@ engine.shaders.saveCache Engine::saveShaderCache
 engine.shaders.flushCache Engine::flushShaderCache
 engine.shaders.prepareRays Engine::prepareRayPipelines
 engine.shaders.progress Engine::shaderBuildProgress
+engine.shaders.compileReport Engine::compileReport
 engine.display.setPeriod Engine::setDisplayPeriod
 engine.takeLastError Engine::takeLastError
 engine.textureMemory Engine::textureMemory

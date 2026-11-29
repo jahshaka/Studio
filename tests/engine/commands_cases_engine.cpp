@@ -33,6 +33,26 @@ void casesEngine(Fixture &f)
                   trip(TextureMemoryEntry()) && trip(t) && trip(ValidationStatus()) && trip(v),
               "TextureMemoryEntry and ValidationStatus: their tables in declaration order, their defaults and filled values "
               "round-trip" + w1 + w2);
+        // THE COMPILE REPORT's four (SHADER-SYSTEM-1 stage 8)
+        std::string w3, w4, w5, w6;
+        CompileReport rep;
+        rep.feedback = true; rep.cap = 4096; rep.dropped = 7;
+        CompileEntry e;
+        e.name = "100000003PixelShader_ps"; e.kind = "graphics"; e.outcome = "miss"; e.layer = "pipeline"; e.reason = "cold";
+        e.thread = "frameGraphics"; e.inFrame = true; e.ms = 1.5; e.hostMs = 1.75; e.startMs = 250.0; e.aheadId = 3;
+        e.vsKey = "00000000000000ab"; e.psKey = "00000000000000cd";
+        rep.entries = {e, CompileEntry()};
+        CompileTotal tot;
+        tot.kind = "ray"; tot.outcome = "hit"; tot.count = 28; tot.ms = 0.5; tot.hostMs = 0.75;
+        rep.totals = {tot};
+        CompileLayerRead l;
+        l.layer = "microcode"; l.bytes = 1ull << 33; l.readMs = 2.5; l.loadMs = 3.5; l.loaded = true;
+        rep.layers = {l, CompileLayerRead()};
+        check(Record<CompileEntry>::table().inOrder(w3) && Record<CompileTotal>::table().inOrder(w4) &&
+                  Record<CompileLayerRead>::table().inOrder(w5) && Record<CompileReport>::table().inOrder(w6) &&
+                  trip(CompileReport()) && trip(rep) && trip(e) && trip(tot) && trip(l),
+              "CompileReport, CompileEntry, CompileTotal and CompileLayerRead: their tables in declaration order, their "
+              "defaults and filled values round-trip" + w3 + w4 + w5 + w6);
     }
 
     // 2. THE DECLARED DOMAINS (no engine) and THE TEST DOOR shut
@@ -105,6 +125,16 @@ void casesEngine(Fixture &f)
     const Result rq = h.call("engine.rayQuery", {});
     const Result mem = h.call("engine.textureMemory", {});
     const Result val = h.call("engine.validation", {});
+    const Result report = h.call("engine.shaders.compileReport", {});
+    std::printf("Q: engine.shaders.compileReport on the headless engine: %s (cap %lld, %zu entries, %zu layers)\n",
+                report.status == Status::Ok ? "ok" : report.message.c_str(),
+                report.value["cap"].kind() == Kind::Int ? (long long)report.value["cap"].asInt() : -1ll,
+                report.value["entries"].kind() == Kind::Array ? report.value["entries"].asArray().size() : 0,
+                report.value["layers"].kind() == Kind::Array ? report.value["layers"].asArray().size() : 0);
+    check(report.status == Status::Ok && report.value["cap"] == Value(4096) &&
+              report.value["entries"].kind() == Kind::Array && report.value["totals"].kind() == Kind::Array &&
+              report.value["layers"].kind() == Kind::Array,
+          "engine.shaders.compileReport answers the headless engine's report: {cap 4096, entries, totals, layers}");
     std::printf("Q: the headless engine's engine-wide commands: wait %s, progress %s, saveCache %s, flushCache %s, rayQuery %s, "
                 "textureMemory %s (%zu), validation %s\n", wait.status == Status::Ok ? "ok" : wait.message.c_str(),
                 progress.status == Status::Ok ? "ok" : progress.message.c_str(), save.value == Value(true) ? "true" : "false",

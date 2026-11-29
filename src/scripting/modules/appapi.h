@@ -45,6 +45,7 @@ public:
     Q_INVOKABLE QVariant openBound(const QVariant &ms = QVariant());
     Q_INVOKABLE QVariantMap tickStall(int ms, int everyMs = 0);
     Q_INVOKABLE QVariantMap shaderCache();
+    Q_INVOKABLE QVariantMap compileReport();
     Q_INVOKABLE bool clearShaderCache();
     Q_INVOKABLE QVariantMap asyncShaders();
     Q_INVOKABLE QVariantMap buildProgress(const QVariantMap &prev = QVariantMap());

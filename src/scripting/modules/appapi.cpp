@@ -330,6 +330,15 @@ QVector<VerbInfo> AppApi::verbs() const
           "property carrying a unique name (a render target's, a probe's), which is exactly how "
           "the 2026-09-14 editor crash happened while the field was eight bits wide.",
           Needs::Engine },
+        { "compileReport", "app.compileReport() -> {feedback, cap, dropped, entries, totals, layers}",
+          "The engine's compile report (Engine::compileReport, the same call as the engine command "
+          "engine.shaders.compileReport): every compile of this process - a shader, an Hlms parse, a graphics, "
+          "compute, ray or atom pipeline - as {name, kind, outcome, layer, reason, thread, inFrame, ms, hostMs, "
+          "startMs, aheadId, vsKey, psKey}; a pipeline's ms is the DRIVER's (VK_EXT_pipeline_creation_feedback, -1 "
+          "unknown), its outcome hit / miss / shared / deferred / failed / unknown, a miss's reason cold / dropped / "
+          "new; the exact totals {kind, outcome, count, ms, hostMs} past the entries' cap; each cache layer's read at "
+          "boot {layer, bytes, readMs, loadMs, loaded}.",
+          Needs::Engine },
         { "asyncShaders", "app.asyncShaders() -> {policy, active, running, threads, pending, completed, "
                           "failed, placeholderDraws, pendingSkips, captureDeferredDraws, compiledInBackground, "
                           "paramsMisfits, compileErrors, computeParsedInFrame, computePsoInFrame, computeDestroyWaits, "
@@ -1207,6 +1216,37 @@ QVariantMap AppApi::shaderCache()
     m["renderableCacheEntries"]  = s.renderableCacheEntries;
     m["renderableCacheCapacity"] = s.renderableCacheCapacity;
     m["liveCompiles"]            = livecompiles::live();
+    return m;
+}
+
+QVariantMap AppApi::compileReport()
+{
+    QVariantMap m;
+    auto engine = EngineHost::instance().engine();
+    if (!engine) return m;
+    jahshaka::engine::CompileReport r;
+    engine->request([&](jahshaka::engine::Engine &e) { r = e.compileReport(); });
+    const auto str = [](const std::string &s) { return QString::fromStdString(s); };
+    QVariantList entries, totals, layers;
+    for (const jahshaka::engine::CompileEntry &e : r.entries)
+        entries.append(QVariantMap{ { "name", str(e.name) }, { "kind", str(e.kind) }, { "outcome", str(e.outcome) },
+                                    { "layer", str(e.layer) }, { "reason", str(e.reason) }, { "thread", str(e.thread) },
+                                    { "inFrame", e.inFrame }, { "ms", e.ms }, { "hostMs", e.hostMs },
+                                    { "startMs", e.startMs }, { "aheadId", e.aheadId }, { "vsKey", str(e.vsKey) },
+                                    { "psKey", str(e.psKey) } });
+    for (const jahshaka::engine::CompileTotal &t : r.totals)
+        totals.append(QVariantMap{ { "kind", str(t.kind) }, { "outcome", str(t.outcome) },
+                                   { "count", QVariant::fromValue(qulonglong(t.count)) }, { "ms", t.ms },
+                                   { "hostMs", t.hostMs } });
+    for (const jahshaka::engine::CompileLayerRead &l : r.layers)
+        layers.append(QVariantMap{ { "layer", str(l.layer) }, { "bytes", QVariant::fromValue(qulonglong(l.bytes)) },
+                                   { "readMs", l.readMs }, { "loadMs", l.loadMs }, { "loaded", l.loaded } });
+    m["feedback"] = r.feedback;
+    m["cap"] = r.cap;
+    m["dropped"] = QVariant::fromValue(qulonglong(r.dropped));
+    m["entries"] = entries;
+    m["totals"] = totals;
+    m["layers"] = layers;
     return m;
 }
 
