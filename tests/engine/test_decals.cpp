@@ -478,7 +478,11 @@ int main()
         // The emissive map adds green light inside the footprint that the plain
         // red decal did not have.
         CHECK(lit.g > 0.05f, "the emissive map glows inside the decal box");
-        CHECK(sampleAt(view, 2.0f, 2.0f).g < 0.4f, "and only inside it");
+        // OUTSIDE, THE FLOOR STAYS ITS OWN GREY (the pure-green emissive adds G alone, so any of its light out there
+        // splits G from R and B) - the same untouched law as the phase above; it was g < 0.4, a level picked over the
+        // old lobe's floor (0.341), which the coupled lobe's floor (0.506) passes by its own brightness.
+        const Colour beyond = sampleAt(view, 2.0f, 2.0f);
+        CHECK(std::fabs(beyond.g - beyond.r) < 0.02f && std::fabs(beyond.g - beyond.b) < 0.02f, "and only inside it");
 
         // Dropping back to diffuse-only unbinds the extra atlases; the picture
         // must return to exactly what the diffuse-only decal produced.
