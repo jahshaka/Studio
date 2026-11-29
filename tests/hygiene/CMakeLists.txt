@@ -980,6 +980,15 @@ add_test(NAME source.brick_list_bounded
 set_tests_properties(source.brick_list_bounded PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.brick_list_bounded)
 
+# source.feedback_wake_rule (MATERIAL-SWAP-1 stage 1, FEEDBACK-ORDER-1 1a): NEVER WAKE A BRICK THAT CANNOT MOVE - the
+# feedback's PRE starts a brick a region or a whole activation meets only if its last pass found a voxel re-emitting (word 5,
+# read only when bits 9-11 say it is a pass's); a direct change still starts it; the refused wakes are the door args [16],
+# its 17 words the host's kFbArgWords. Its negative control first (the base's PRE refused). See the script.
+add_test(NAME source.feedback_wake_rule
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/feedback_wake_rule.py" "${CMAKE_SOURCE_DIR}")
+set_tests_properties(source.feedback_wake_rule PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.feedback_wake_rule)
+
 # source.scene_time_one_meaning — A SCENE's TIME HAS ONE MEANING AND ONE SOURCE (ONE-FRAME-1 stage 1): no reader of Ogre's
 # process-wide frame clock in our C++ (its one writer OgreEngine.cpp), no media on Ogre's time auto-params (the meter's
 # and the OldMovie look's time are set per view from the view's scene), the meter's time its scene's frame time, no
@@ -1009,7 +1018,7 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.atom_no_registries source.no_fixed_gi_volume source.shell_boundaries source.half_store_rounded
     source.rough_lobe_transport source.gate_pace source.test_arms_unreachable source.webgpu_census source.ray_seam
     source.display_guard_toy source.on_demand_rows source.on_demand_toy source.no_box_paths source.brick_list_bounded
-    source.scene_time_one_meaning source.ray_views_cached source.card_report_layout source.ray_loops_bounded
+    source.feedback_wake_rule source.scene_time_one_meaning source.ray_views_cached source.card_report_layout source.ray_loops_bounded
     source.view_ray_origin source.engine_headers source.script_names source.no_ray_route source.one_lighting_model)
 # the warm-up's key of this build (scripts/warm-app-cache.sh --key: the app's printed shader identity; the cold key: it and the staged media; the toys' header copy: the engine's build id):
 jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS tooling.warm_app_cache tooling.warm_short tooling.warm_cold_rows

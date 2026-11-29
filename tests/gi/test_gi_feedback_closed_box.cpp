@@ -561,7 +561,12 @@ int main(int argc, char **argv)
         if (picture) enginetest::readLinear(view, last);
         unsigned long long restarts0 = s->published().gi.ifdRestarts;
         std::vector<unsigned long long> ran0;   // (per cascade: the feedback's bricks run, cumulative)
-        for (const auto &c : s->published().gi.cascades) ran0.push_back(c.feedbackBricksRan);
+        // (and the wakes refused: the stopped bricks an activation met that cannot move - MATERIAL-SWAP-1 stage 1)
+        std::vector<unsigned long long> ref0;
+        for (const auto &c : s->published().gi.cascades) {
+            ran0.push_back(c.feedbackBricksRan);
+            ref0.push_back(c.feedbackRefused);
+        }
         if (picture)
             for (size_t c = 0; c < s->published().gi.cascades.size(); ++c) {
                 const auto &cs = s->published().gi.cascades[c];
@@ -572,7 +577,7 @@ int main(int argc, char **argv)
         // (MATERIAL-SWAP-1 stage 0 (b): what ran each frame of the step - the voxel sides' waited passes, each cascade's
         // active bricks and the bricks its feedback ran - printed beside that frame's against / past counts below)
         std::vector<std::string> ranLine;
-        std::vector<unsigned long long> ranF = ran0;
+        std::vector<unsigned long long> ranF = ran0, refF = ref0;
         unsigned long long waits0 = s->published().gi.voxelSides.waits;
         int quiet = 0, k = 0;
         bool rested = false;
@@ -592,9 +597,12 @@ int main(int argc, char **argv)
                 waits0 = g.voxelSides.waits;
                 for (size_t c = 0; c < g.cascades.size(); ++c) {
                     const unsigned long long was = c < ranF.size() ? ranF[c] : 0ull;
+                    const unsigned long long refWas = c < refF.size() ? refF[c] : 0ull;
                     l += " c" + std::to_string(c) + " a" + std::to_string(g.cascades[c].feedbackActive) + " ran" +
-                         std::to_string(g.cascades[c].feedbackBricksRan - was);
+                         std::to_string(g.cascades[c].feedbackBricksRan - was) + " refused" +
+                         std::to_string(g.cascades[c].feedbackRefused - refWas);
                     if (c < ranF.size()) ranF[c] = g.cascades[c].feedbackBricksRan;
+                    if (c < refF.size()) refF[c] = g.cascades[c].feedbackRefused;
                 }
                 ranLine.push_back(l);
             }
@@ -616,9 +624,12 @@ int main(int argc, char **argv)
                     std::string perCascade;   // (each cascade's active bricks and the bricks its feedback ran that frame)
                     for (size_t c = 0; c < g.cascades.size(); ++c) {
                         const unsigned long long was = c < ran0.size() ? ran0[c] : 0ull;
+                        const unsigned long long refWas = c < ref0.size() ? ref0[c] : 0ull;
                         perCascade += " c" + std::to_string(c) + " a" + std::to_string(g.cascades[c].feedbackActive) + " ran" +
-                                      std::to_string(g.cascades[c].feedbackBricksRan - was);
+                                      std::to_string(g.cascades[c].feedbackBricksRan - was) + " refused" +
+                                      std::to_string(g.cascades[c].feedbackRefused - refWas);
                         if (c < ran0.size()) ran0[c] = g.cascades[c].feedbackBricksRan;
+                        if (c < ref0.size()) ref0[c] = g.cascades[c].feedbackRefused;
                     }
                     std::printf("   PIC frame %d change %.4f store sum|d| %.6f over %zu voxels; field restarts %llu dispatched %u "
                                 "owed restarts %u working %d; store active bricks %u;%s\n", k + 1, pic.back(), storeDelta,
