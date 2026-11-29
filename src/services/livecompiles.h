@@ -96,16 +96,17 @@ inline void arm(std::function<unsigned()> total)
 }
 inline bool armed() { return state().armed; }
 
-/// THE COMPILE MODE OF THE EDITOR'S VIEW (ASYNC-SHADERS-1). Startup and an open compile
-/// BLOCKING (the splash, the open's dialog: the sanctioned windows); after that a view
-/// compiles in the background and never freezes the window. The viewport applies this to
-/// its view before every frame it draws.
+/// THE COMPILE MODE OF THE EDITOR'S VIEW (ASYNC-SHADERS-1). Startup compiles BLOCKING (the
+/// splash); after it a view compiles in the background and never freezes the window - an
+/// interactive open included (SHADER-SYSTEM-1 7.1: the open's world compiles on the service
+/// while its step draws frames; a compile window only names where a compile is counted). The
+/// viewport applies this to its view before every frame it draws.
 inline void setAsyncPolicy(bool on) { state().asyncPolicy = on; }
 inline bool asyncPolicy() { return state().asyncPolicy; }
 inline bool asyncNow()
 {
     const State &s = state();
-    return s.asyncPolicy && s.armed && s.windows == 0;
+    return s.asyncPolicy && s.armed;
 }
 
 /// A window in which compiling on the UI thread is the contract (a compile dialog is up,

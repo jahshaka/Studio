@@ -826,7 +826,7 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
     // HDR, SSAO, SMAA) and the compositor chain. What it cannot cover on its
     // own is the Hlms permutations — the Hlms generates a shader per RENDERABLE
     // and the permutation set is a property of the CONTENT. Those are compiled
-    // on the open path instead, behind the loading cover (View::warmUpShaders).
+    // by the open's own frames instead, behind the loading cover (the open's step, SHADER-SYSTEM-1 7.1).
     for (int i = 0; i < kWarmUpFrames && warmView; ++i) {
         gateFrame(*engine);
         poll();
@@ -1022,8 +1022,8 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
     // Hlms registration, the low-level material scripts and the compositor
     // chain, compiled in a view shaped like the editor's window (SceneMirror::
     // windowPass + Engine::windowTargetShape, above). The per-world
-    // Hlms permutations are compiled behind the loading cover by the per-scene
-    // precache instead (View::warmUpShaders).
+    // Hlms permutations are compiled behind the loading cover by the open's
+    // step instead (SHADER-SYSTEM-1 7.1).
     // The SCENE goes; the VIEW stays, disabled, for the life of the process.
     //
     // That asymmetry is not tidiness, it is a DEFECT WORKAROUND, narrowed by

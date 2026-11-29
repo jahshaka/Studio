@@ -137,3 +137,39 @@ jah_gpu_row(open.streams_to_the_end CLASS app TIER low NEEDS NONE TEST_WINDOW FR
 set_tests_properties(open.streams_to_the_end PROPERTIES
     ENVIRONMENT "HOME=${_streams_home};JAHSHAKA_DATA_ROOT=${_streams_home}/.local/share/Jahshaka"
     TIMEOUT 60 LABELS "openasync")
+
+# project.open_live — THE OPEN COMPILES ON THE SERVICE, NEVER JOINS, AND NO ASYNCHRONOUS FRAME DRAINS (SHADER-SYSTEM-1
+# 7.1; the laws and the control are the script's head): the basic template's world (a reflector at its ray tier) with a
+# model of 20 meshes wearing 20 materials, each its own 4x4 texture (make_many_meshes.py), opened by the threaded runner
+# with the background compile policy on - its step ends by THE SET HAS LANDED, no frame of it waits for a texture,
+# joins a compute build or waits on a ray build, no capture is taken incomplete; the scripted open of the same world is
+# the control (it drains). FOLDS the signed project.open_never_joins, project.open_set_landed and frame.no_drain_async.
+set(_live_meshes 20)
+set(_live_model ${CMAKE_CURRENT_BINARY_DIR}/open-live/many-meshes-${_live_meshes}x50m${_live_meshes}.obj)
+if(NOT EXISTS ${_live_model})
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/open-live)
+    execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/make_many_meshes.py
+                            ${_live_model} ${_live_meshes} 50 ${_live_meshes}
+                    RESULT_VARIABLE _live_rc)
+    if(NOT _live_rc EQUAL 0)
+        message(FATAL_ERROR "project.open_live: make_many_meshes.py failed (${_live_rc})")
+    endif()
+endif()
+set(OPEN_LIVE_MODEL ${_live_model})
+set(OPEN_LIVE_MESHES ${_live_meshes})
+# THREE LAUNCHES ON ONE HOME (open_live.sh; the script's head says why): the script configured once a phase
+foreach(OPEN_LIVE_PHASE fixture async control)
+    configure_file(e2e_open_live.js.in ${CMAKE_CURRENT_BINARY_DIR}/e2e_open_live_${OPEN_LIVE_PHASE}.js @ONLY)
+endforeach()
+set(_live_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-open-live)
+file(MAKE_DIRECTORY ${_live_home}/run)
+jah_gpu_row(project.open_live CLASS app TIER epic NEEDS photon TEST_WINDOW
+         COMMAND ${JAH_FRESH_HOME} --warm ${_live_home} --
+                 sh ${CMAKE_CURRENT_SOURCE_DIR}/open_live.sh $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
+                 ${CMAKE_CURRENT_BINARY_DIR}/e2e_open_live_fixture.js ${CMAKE_CURRENT_BINARY_DIR}/e2e_open_live_async.js
+                 ${CMAKE_CURRENT_BINARY_DIR}/e2e_open_live_control.js
+         WORKING_DIRECTORY ${_live_home}/run)
+set_tests_properties(project.open_live PROPERTIES
+    ENVIRONMENT "HOME=${_live_home};JAHSHAKA_DATA_ROOT=${_live_home}/.local/share/Jahshaka"
+    TIMEOUT 60 LABELS "openasync")

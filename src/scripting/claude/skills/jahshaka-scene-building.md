@@ -264,5 +264,5 @@ metadata and should always be empty.
   before destructive ones.
 - A long script can be cut short: `run_script` takes `timeoutMs`. It aborts at
   JavaScript statement boundaries only — a run parked inside one native call
-  (`editor.frame`, `graph.bake`, `editor.warmUpShaders`, an import) finishes
+  (`editor.frame`, `graph.bake`, an import) finishes
   that call first.

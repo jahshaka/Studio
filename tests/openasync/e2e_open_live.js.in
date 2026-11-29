@@ -1,0 +1,93 @@
+// project.open_live — THE OPEN COMPILES ON THE SERVICE, NEVER JOINS, AND NO ASYNCHRONOUS FRAME DRAINS (SHADER-SYSTEM-1
+// stage 7.1). THREE LAUNCHES OF THE APP ON ONE HOME (open_live.sh; this file configured once a PHASE): a process keeps
+// the textures and the permutations it once loaded, so an open the same process already drew has nothing left to
+// stream or build - the open under test and its control each run in a process of their own.
+//
+// PHASE fixture: the basic template's world (its ray tier: a metallic reflector in view) with a model of MESHES small
+//   meshes wearing as many materials, each its own TEXTURE beside it (make_many_meshes.py), saved; the app quits.
+// PHASE async, THE OPEN UNDER TEST: the owner's route, project.openAsync, with the background compile policy ON
+//   (app.setAsyncShaders(true)): its step slice draws the world one frame a turn (the runner's boundary frame) until
+//   THE SET HAS LANDED (services/openset.h) or its 600-frame bound. THE LAWS, read as running totals over the open
+//   (each a counter, so every frame of the open is in it):
+//   (1) the step ENDED BY THE RULE (editor.openStep().landed) within K_STEP frames, and no frame of the open waited on
+//       a ray pipeline build (rayBuildsJoinedWaiting unmoved: an asynchronous scene refuses a build in flight at ANY
+//       pace, never joins it - RayAheadDoor.h);
+//   (2) no frame of the open WAITED for a texture (StreamingWork.textureDrains unmoved) and no compute dispatch JOINED
+//       its build in flight (computeJoins unmoved);
+//   (3) the step's last frame drew no placeholder and skipped no draw (landed says so: terms 1|2 clear, openset.h);
+//   (4) no capture of the open's views was TAKEN INCOMPLETE (capturesTakenIncomplete unmoved).
+// PHASE control (the zero-pass rule): the same world, the policy OFF and the SCRIPTED open (project.open, every frame
+//   synchronous): its frames drain the world's textures (textureDrains > 0) - (2) reads a counter that moves on this
+//   input.
+// RED with the frame head's guard removed (every frame synchronous: drained and joined): law (2).
+var PHASE = "@OPEN_LIVE_PHASE@";
+var MODEL = "@OPEN_LIVE_MODEL@";
+var MESHES = @OPEN_LIVE_MESHES@;
+// K: the first green's 2 frames (warm home; 2026-11-29), x2 for the intake's own two-publish close (BuildSets.h)
+var K_STEP = 4;
+var NAME = "Open Live";
+
+var failures = 0;
+function ok(cond, msg) {
+    if (cond) { console.log("ok:   " + msg); }
+    else { console.log("FAIL: " + msg); ++failures; }
+}
+var J = JSON.stringify;
+function counts() {
+    var s = app.asyncShaders();
+    return { drains: s.textureDrains, joins: s.computeJoins, rayWaits: s.rayBuildsJoinedWaiting,
+             capturesIncomplete: s.capturesTakenIncomplete, placeholders: s.placeholderDraws };
+}
+function fixtureGuid() {
+    var hit = project.list().filter(function (p) { return p.name === NAME; });
+    return hit.length === 1 ? hit[0].guid : "";
+}
+
+if (PHASE === "fixture") {
+    var made = project.create(NAME, { template: "basic" });
+    var asset = assets.import(MODEL, { maxCards: 0 });
+    assets.addToProject(asset);
+    var root = assets.addToScene(asset, { position: { x: 0, y: 0.5, z: -2 } });
+    ok(scene.nodes({ subtree: root }).filter(function (n) { return n.type === "mesh"; }).length === MESHES,
+       "the fixture placed " + MESHES + " mesh nodes");
+    var mirror = scene.addPrimitive("Sphere", { position: [0, 1, 0] });
+    material.set(mirror, { baseColor: "#ffffff", metallic: 1.0, roughness: 0.05 });
+    ok(!!made && project.save() === true && project.close() === true, "the fixture saved and closed");
+} else if (PHASE === "async") {
+    var guid = fixtureGuid();
+    ok(guid !== "", "the fixture's project is in the library");
+    app.setAsyncShaders(true);
+    var before = counts();
+    ok(project.openAsync(guid) === true, "project.openAsync started the threaded open");
+    var polls = 0;
+    while (project.openState() === "opening" && ++polls < 200000) editor.viewportState();
+    ok(project.openState() === "idle", "the open ran to the end (" + polls + " polls)");
+    var step = editor.openStep();
+    var after = counts();
+    console.log("info: step " + J(step) + "; counters before " + J(before) + " after " + J(after));
+    ok(step.landed === true && !step.running,
+       "(1)(3) THE STEP ENDED BY THE RULE: the set landed, its last frame drew no placeholder and skipped no draw ("
+       + step.turns + " frames)");
+    ok(step.turns > 0 && step.turns <= K_STEP, "(1) within K = " + K_STEP + " frames (" + step.turns + ")");
+    ok(after.rayWaits === before.rayWaits, "(1) NO FRAME OF THE OPEN WAITED ON A RAY BUILD (" + before.rayWaits
+       + " -> " + after.rayWaits + ")");
+    ok(after.drains === before.drains, "(2) NO FRAME OF THE OPEN WAITED FOR A TEXTURE: textureDrains " + before.drains
+       + " -> " + after.drains + " (terms seen " + step.termsSeen + ", requests " + step.requested + ")");
+    ok(after.joins === before.joins, "(2) NO COMPUTE DISPATCH JOINED ITS BUILD: computeJoins " + before.joins + " -> "
+       + after.joins);
+    ok(after.capturesIncomplete === before.capturesIncomplete,
+       "(4) NO CAPTURE TAKEN INCOMPLETE (" + before.capturesIncomplete + " -> " + after.capturesIncomplete + ")");
+} else {
+    var cguid = fixtureGuid();
+    app.setAsyncShaders(false);
+    var cBefore = counts();
+    ok(cguid !== "" && project.open(cguid) === true, "the scripted open of the same world");
+    editor.frame(30);
+    var cAfter = counts();
+    console.log("info: control before " + J(cBefore) + " after " + J(cAfter));
+    ok(cAfter.drains > cBefore.drains, "CONTROL: a synchronous open's frames drain the world's textures (textureDrains "
+       + cBefore.drains + " -> " + cAfter.drains + ")");
+}
+
+if (failures) throw new Error("project.open_live (" + PHASE + "): FAILED (" + failures + ")");
+console.log("project.open_live (" + PHASE + "): PASSED");

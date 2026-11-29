@@ -260,17 +260,6 @@ set_tests_properties(shadercache.seed_boot PROPERTIES TIMEOUT 60 LABELS "shaderc
 # STAGE-CLOSE (TESTING-SPEED-B3): the soak is the ship's; shader.async_after_open is the merge tier's guard of
 # the background compile.
 
-# THE SAME SUITE, THE OTHER ROUTE (SHADER_CACHE_AUDIT F2). fork 8282f6d70 (was 0016) makes
-# Ogre's CompositorPassWarmUp usable at all — without it the very first
-# View::warmUpShaders() SEGVs in ForwardPlusBase::getGridBuffer, which is the
-# crash this patch exists to remove and which this run is the proof of. The
-# route ships OFF (a second, unfixed upstream read-after-destroy bites on the second
-# world opened in a real editor session — see the comment in OgreChain.cpp), so
-# this twin is what keeps the code honest and measures what it buys: case 6
-# compiles a permutation parked behind the camera here and zero in the default
-# run above. Its own working directory: both runs write an Ogre log.
-file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/warmup_pass")
-
 # FRAMES — THE FRAMES EACH ROW RENDERS (TESTING-SPEED-B3; SPECS/TESTING_SPEED_SPEC.md §2 A8): the test property
 # JAHSHAKA_TEST_FRAMES, measured 2026-10-12 at the lane's tip by spikes/testing-speed-b3/framecount (an LD_PRELOAD meter of
 # Ogre::Root::_fireFrameEnded, summed over the row's processes); 0 = a row that renders nothing. The two async rows

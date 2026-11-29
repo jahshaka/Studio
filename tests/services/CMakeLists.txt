@@ -87,3 +87,11 @@ jah_no_display(services.core)
 # database, no engine, no display.
 find_package(Qt6 REQUIRED COMPONENTS Gui)
 
+
+# project.set_landed_rule (SHADER-SYSTEM-1 7.1) - THE SET HAS LANDED, the pure rule an interactive open's step ends on
+# (services/openset.h) over recorded sequences no live run orders on demand. Header-only: no Qt, no engine, no display.
+add_executable(test_open_set test_open_set.cpp)
+target_include_directories(test_open_set PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME project.set_landed_rule COMMAND test_open_set)
+set_tests_properties(project.set_landed_rule PROPERTIES TIMEOUT 60 LABELS "services")
+jah_no_display(project.set_landed_rule)

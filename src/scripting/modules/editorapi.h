@@ -116,7 +116,7 @@ public:
     /// THE MOUSE ON THE EDITOR VIEWPORT, as delivered (ENGINE-UPGRADE-U3 decision 50): a MouseButtonPress, MouseMove
     /// or MouseButtonRelease at viewport pixel (x, y), sent to the viewport widget — the route a gizmo drag takes.
     Q_INVOKABLE bool pointer(const QString &action, double x, double y, const QVariantMap &options = QVariantMap());
-    Q_INVOKABLE QVariantMap warmUpShaders();
+    Q_INVOKABLE QVariantMap openStep();
     Q_INVOKABLE QVariant dropPointAt(double x, double y);
     Q_INVOKABLE QVariant dropTargetAt(double x, double y);
     Q_INVOKABLE QVariant clickTargetAt(double x, double y);

@@ -107,7 +107,7 @@ QJsonArray McpTools::listTools() const
               "this transport is POST-only and serves one request at a time, so a second "
               "request cannot reach the editor while the first is running. The interrupt "
               "lands at JavaScript statement boundaries ONLY: a run parked inside a native "
-              "verb (editor.frame, graph.bake, editor.warmUpShaders, an import) finishes "
+              "verb (editor.frame, graph.bake, an import) finishes "
               "that call first.\n"
               "engineErrors, when present, lists the RENDERER refusals recorded while this "
               "run was executing — a texture that would not decode, a mesh the backend "

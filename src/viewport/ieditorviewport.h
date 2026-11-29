@@ -1637,18 +1637,22 @@ public:
     /// geometry share and then everything the environment sync finds owed.
     virtual void primeSceneGeometry() {}
     virtual void primeSceneEnvironment() {}
-    /// The third half (SHADER_CACHE_SPEC.md §5): compile the shaders the newly
-    /// bound world needs, while the loading cover is still up. The engine
-    /// generates a shader per renderable on FIRST DRAW, so without this the
-    /// first frames after the cover drops are the ones that stutter. Returns
-    /// the number of shaders built (0 when there was nothing to do, or when
-    /// this viewport has no engine). LENGTHENS a cold open by design.
-    /// `onCompile` (SHADER-WARM-2) is called with the running count after each
-    /// shader the warm-up compiles ON THE UI THREAD (the engine's compile
-    /// observer; the parallel Hlms workers' compiles are counted when the frame
-    /// ends) — the open's dialog repaints its line from it.
-    virtual unsigned warmUpShaders(const std::function<void(unsigned)> &onCompile = {})
-    { (void)onCompile; return 0; }
+    /// THE OPEN's STEP (SHADER-SYSTEM-1 7.1): one turn of an interactive open's step slice, while the loading
+    /// cover is up. The world's shaders compile on the background service while the open draws the world; the
+    /// FRAME of a turn is the runner's boundary frame that follows it (this draws none: one frame a turn). The view
+    /// draws for the step's length. Returns true once THE SET HAS LANDED (services/openset.h, over what the last
+    /// frame published) or at the bound (kOpenStepFrames turns, said with what was still owed); `requested`
+    /// receives the frame requests (graphics + compute) since the step began - the open's dialog line.
+    virtual bool stepOpen(unsigned &requested) { requested = 0; return true; }
+    /// The last (or the running) step, as editor.openStep() reports it.
+    struct OpenStep {
+        bool running = false;
+        bool landed = false;       ///< ended by the rule (false: by the bound, or not ended)
+        unsigned turns = 0;        ///< the step's turns = the frames it read
+        unsigned termsSeen = 0;    ///< Completeness::terms OR-ed over the frames the step read
+        unsigned requested = 0;    ///< frame requests since the step began
+    };
+    virtual OpenStep openStep() const { return OpenStep(); }
 
     // ---- lifecycle ----
     virtual void begin() = 0;

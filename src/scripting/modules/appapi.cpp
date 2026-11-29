@@ -317,15 +317,22 @@ QVector<VerbInfo> AppApi::verbs() const
                           "glslangMs, graphicsPsos, graphicsPsoMs, computePsos, computePsoMs, graphicsBuiltInFrame, "
                           "graphicsCompiledInFrame, lowLevelBuiltInFrame, rayBuildsJoinedWaiting, rayBuildsLanded, "
                           "sets[{name, batches[{landed, total, inFlight, intakeOpen}], building}], rayTableMisfits, "
-                          "atGate}",
+                          "computeJoins, capturesTakenIncomplete, textureDrains, atGate}",
           "THE BACKGROUND SHADER COMPILER (ASYNC-SHADERS-1). After a project is open the editor's "
           "view never waits for a shader: a permutation it has not built yet goes to the engine's "
           "compile service (its own low-priority threads) and the object draws with a neutral grey "
           "placeholder — its own geometry, lit and shadowed like the scene — until the shader "
           "lands. policy says whether this session uses it (on for an interactive session, off for a "
           "scripted run unless the script turned it on); active whether the view compiles in the "
-          "background RIGHT NOW (false during startup and inside an open's or a dialog's compile "
-          "window, which stay blocking). pending is the editor's 'Compiling shaders (N)': submitted "
+          "background RIGHT NOW (false during startup; true through an interactive open, whose world "
+          "compiles on the service while the open steps its frames: SHADER-SYSTEM-1 7.1). A frame that draws "
+          "only views compiling in the background joins no compute build and waits for no texture at any "
+          "pace; computeJoins counts the compute dispatches that JOINED their build in flight (a synchronous "
+          "frame's: a scripted view's, the selftest's) and textureDrains the frames that WAITED for a texture "
+          "to stream in (a synchronous frame's; running totals). A picture capture of such a view (a tile, a screenshot) "
+          "is taken from the first frame that drew no placeholder, skipped no draw and had every texture, "
+          "re-armed up to 120 frames; capturesTakenIncomplete counts those taken at that bound (0 when every "
+          "capture landed whole). pending is the editor's 'Compiling shaders (N)': submitted "
           "and not landed yet. placeholderDraws / pendingSkips are running totals of draws made with "
           "the placeholder / skipped because not even the placeholder was built, in the VIEWS (the "
           "editor's view, its mirrors and inset); captureDeferredDraws counts the draws of surface-cache "
@@ -1173,6 +1180,9 @@ QVariantMap AppApi::asyncShaders()
     }
     m["sets"] = sets;
     m["rayTableMisfits"] = QVariant::fromValue(qulonglong(s.rayTableMisfits));
+    m["computeJoins"] = QVariant::fromValue(qulonglong(s.computeJoins));
+    m["capturesTakenIncomplete"] = QVariant::fromValue(qulonglong(s.capturesTakenIncomplete));
+    m["textureDrains"] = QVariant::fromValue(qulonglong(engine->published().streaming.textureDrains));
     if (const livecompiles::State::GateEnd &g = livecompiles::gateEnd(); g.noted) {
         QVariantMap at;
         at["graphicsBuiltInFrame"]    = QVariant::fromValue(qulonglong(g.graphicsBuiltInFrame));

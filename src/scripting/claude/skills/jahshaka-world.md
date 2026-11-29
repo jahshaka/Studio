@@ -150,6 +150,6 @@ how you tell a post-chain problem from a lighting one.
 
 A row that refuses at the renderer shows up in `engineErrors`, never as a
 script error — the `jahshaka-scene-building` skill's Debugging section has the
-loop. Heavier tiers also cost SHADER COMPILATION on first use:
-`editor.warmUpShaders()` pays it up front instead of on the frames the user
-watches.
+loop. Heavier tiers also cost SHADER COMPILATION on first use: in a scripted
+run every frame waits for it; in the editor it runs in the background
+(`app.asyncShaders()` says what is still building).

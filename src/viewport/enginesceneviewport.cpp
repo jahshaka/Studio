@@ -68,6 +68,7 @@
 #include "services/framemonitor.h"
 #include "services/loadingcover.h"
 #include "services/loadtimeline.h"
+#include "services/openset.h"
 #include "services/services.h"
 #include "services/undoservice.h"
 #include "services/sceneeditservice.h"
@@ -4582,6 +4583,7 @@ void EngineSceneViewport::beginSceneLoad(const QString &title)
     mPresentBaseline = presentedNow();
     mSceneLoadPending = true;
     mLoadingTitle = title;
+    mOpenStep.running = false;   // an abandoned open's step never ended: this open's step starts its own
     // THE COVER IS A PREFERENCE, LATCHED HERE (services/loadingcover.h,
     // OPEN_COVER_SPEC §3; owner's pick: OFF by default, so the world appears at
     // once and streams in behind one indicator line). Read ONCE per load: a
@@ -4801,58 +4803,45 @@ void EngineSceneViewport::primeEnvironment(bool budgeted)
     LoadTimeline::add(QStringLiteral("mirror:owedAfterEnvironment"), 0.0, int(mMirror->attachesOwed()));
 }
 
-unsigned EngineSceneViewport::warmUpShaders(const std::function<void(unsigned)> &onCompile)
+bool EngineSceneViewport::stepOpen(unsigned &requested)
 {
-    // The third prime (SHADER_CACHE_SPEC §5). Runs on the open path, after the
-    // geometry and environment pushes and BEFORE the page is revealed — the
-    // loading cover is up, so the frame the engine renders to build its shaders
-    // is invisible.
-    if (!mEngine || !view() || !mEngineScene) return 0;
-
-    unsigned before = 0, cached = 0, expected = 0;
-    mEngine->shaderBuildProgress(before, cached, expected);
-
-    // THE BUDGET, and it is measured, not guessed (open.responsive, Showroom,
-    // this box):
-    //
-    //   no warm-up          cold open worst UI gap 1691-1789 ms, warm 439-476
-    //   warm-up every open  cold 1723-1761 ms,                    warm 646-717
-    //
-    // The cold open is unchanged — the compiles happened either way, and the
-    // gap there is dominated by other stages. What the second open pays is
-    // ~250 ms for a frame that compiles NOTHING: the Hlms shader cache is
-    // PROCESS-wide, so once this process has built a world's shaders, opening
-    // another world mostly finds them already there. 250 ms of UI block for
-    // nothing is exactly what the 500 ms responsiveness budget exists to catch,
-    // and widening that budget to accommodate a no-op would be the wrong trade.
-    //
-    // So: warm up while it is still paying. If a warm-up compiles nothing, note
-    // the compile count and skip the next one — until something compiles for
-    // any OTHER reason (new content in a later world), which moves the count
-    // and re-arms this. Self-correcting in both directions, and no heuristic
-    // about what a world contains.
-    if (mWarmUpIdleAt == before) return 0;
-
-    {
-        LoadTimeline::Accumulate warm(QStringLiteral("engine:warmUpShaders"));
-        unsigned seen = 0;
-        // Cleared on EVERY way out (an engine exception included): the observer
-        // captures this frame's locals.
-        struct ClearObserver {
-            jahshaka::engine::Engine *engine = nullptr;
-            ~ClearObserver() { if (engine) engine->setCompileObserver({}); }
-        } clear;
-        if (onCompile) {
-            mEngine->setCompileObserver([&]() { onCompile(++seen); });
-            clear.engine = mEngine.get();
-        }
-        if (jahshaka::engine::View *wv = view())
-            mEngine->request([wv](jahshaka::engine::Engine &) { wv->warmUpShaders(); });   // a REQUEST (U3 stage 4a)
+    // THE OPEN's STEP (SHADER-SYSTEM-1 7.1; the interface's note). The frame of each turn is the runner's boundary
+    // frame after it: this reads what the last one published. The view draws for the step (the editor's view is
+    // disabled until its page shows; the loading cover is over it), and it compiles in the background
+    // (livecompiles::asyncNow, applied by syncFrame): nothing joins, nothing waits for a texture.
+    requested = 0;
+    if (!mEngine || !view() || !mEngineScene || !mMirror) return true;
+    const jahshaka::engine::AsyncShaderStats s = mEngine->published().shaders;
+    const unsigned long long frameRequests = s.frameGraphicsRequests + s.frameComputeRequests;
+    if (!mOpenStep.running) {
+        mOpenStep = OpenStep();
+        mOpenStep.running = true;
+        mOpenStepRequestsAt = frameRequests;
+        mOpenStepWasEnabled = view()->pushedEnabled();
+        view()->setEnabled(true);
+        return false;   // no frame of the step has drawn yet
     }
-    unsigned after = 0;
-    mEngine->shaderBuildProgress(after, cached, expected);
-    mWarmUpIdleAt = (after == before) ? before : kWarmUpAlwaysRun;
-    return after - before;
+    ++mOpenStep.turns;
+    requested = unsigned(frameRequests - mOpenStepRequestsAt);
+    mOpenStep.requested = requested;
+    const jahshaka::engine::PublishedFrame sp = mEngineScene->published();
+    openset::Frame f;
+    f.attachesOwed = unsigned(mMirror->attachesOwed());
+    f.materialsIntakeOpen = s.sets[0].batches[0].intakeOpen;
+    f.lightingIntakeOpen = s.sets[1].batches[0].intakeOpen;
+    f.terms = sp.completeness.terms;
+    f.environmentPending = sp.environmentPending;
+    mOpenStep.termsSeen |= f.terms;
+    mOpenStep.landed = openset::landed(f);
+    if (!mOpenStep.landed && mOpenStep.turns < kOpenStepFrames) return false;
+    if (!mOpenStep.landed)
+        qWarning("scene open: the step reached its bound (%u frames) before its set landed - attaches owed %u, "
+                 "materials intake %s, lighting intake %s, terms %u, environment %s; the open goes on",
+                 kOpenStepFrames, f.attachesOwed, f.materialsIntakeOpen ? "open" : "closed",
+                 f.lightingIntakeOpen ? "open" : "closed", f.terms, f.environmentPending ? "pending" : "landed");
+    view()->setEnabled(mOpenStepWasEnabled);
+    mOpenStep.running = false;
+    return true;
 }
 
 void EngineSceneViewport::coverIfNotPresenting()

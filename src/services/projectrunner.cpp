@@ -454,6 +454,20 @@ void ProjectRunner::startRunnerIfNeeded()
 	});
 }
 
+/// THE OPEN's STEP SLICE (SHADER-SYSTEM-1 7.1), the open's and the create's: the world's shaders compile on the
+/// service while the open draws it under the cover, one frame a turn (the boundary frame), until THE SET HAS LANDED
+/// or the step's bound (IEditorViewport::stepOpen). Never a join, never a drained frame. Gated by the Preferences
+/// switch (shader_warmup_on_open) until the owner's word on it.
+std::function<bool()> ProjectRunner::openStepTurn()
+{
+	return [this]() {
+		unsigned requested = 0;
+		const bool landed = mViewport->stepOpen(requested);
+		mHost->showOpenCompileProgress(requested);
+		return landed;
+	};
+}
+
 /// THE ONE OPEN (OPEN-ASSIMP-1). Plans the model parses, starts the worker and
 /// queues the install slices; the caller decides whether to wait.
 void ProjectRunner::startOpenRun(bool playMode)
@@ -529,44 +543,8 @@ void ProjectRunner::startOpenRun(bool playMode)
 		LoadTimeline::Accumulate arm(QStringLiteral("env:releaseLightingArm"));
 		mViewport->releaseLightingArm();
 	} });
-	// SHADER_CACHE_SPEC §5: build the world's shaders while the cover is still
-	// up, so the frames right after the reveal do not hitch through dozens of
-	// compiles. Its own slice and its own event-loop turn, so the window keeps
-	// answering while it runs.
-	//
-	// ON BY DEFAULT (SHADER_CACHE_AUDIT F3), and the default flipped on a
-	// MEASUREMENT, not on an opinion. It used to ship OFF against these
-	// numbers (open.responsive, Showroom, worst UI-thread gap, ms):
-	//
-	//                        cold open        second open
-	//   without this slice   1691 - 1789      439 - 476
-	//   with it              1723 - 1761      646 - 736      <- the objection
-	//
-	// The objection was that the second open pays ~250 ms for a warm-up that
-	// compiles NOTHING, against a 500 ms budget with ~25 ms of headroom.
-	//
-	// RE-MEASURED on this build, same suite, same box: cold 425.7 ms, warm
-	// 381.8 ms — both inside the budget, and the warm one BELOW the
-	// no-warm-up figure above. What changed is not the cost of a warm-up but
-	// where it lands: the self-disarming idle check (enginesceneviewport.cpp,
-	// mWarmUpIdleAt) skips every warm-up after one that compiled nothing, so
-	// the single no-op frame is paid on the COLD open — budgeted at 4000 ms,
-	// and paying those compiles either way — and the warm open pays nothing.
-	//
-	// Note what this route is NOT: Ogre's CompositorPassWarmUp, which renders a
-	// 4x4 target and reaches permutations the camera cannot see. fork 8282f6d70
-	// (was 0016) makes that route run at all, but a second upstream read-after-destroy
-	// kills the app on the second world of a session, so it ships behind
-	// JAHSHAKA_WARMUP_PASS=1 (the crash is documented in OgreChain.cpp).
-	// The switch stays in Preferences -> Cache for anyone who wants it off.
-	if (mSettings->get(settingkeys::shaderWarmupOnOpen)) {
-		slices.append({ QStringLiteral("Compiling shaders…"), 95, [this]() {
-			LoadTimeline::mark(QStringLiteral("warmUpShaders"));
-			const unsigned built = mViewport->warmUpShaders(
-			    [this](unsigned n) { mHost->showOpenCompileProgress(n); });
-			if (built) qInfo("scene open: precompiled %u shader(s) behind the cover", built);
-		} });
-	}
+	if (mSettings->get(settingkeys::shaderWarmupOnOpen))
+		slices.append({ QStringLiteral("Compiling shaders…"), 95, {}, openStepTurn() });
 	// NO MEDIA HERE (SC1-NEWPROJECT-STALL, lead decision 2026-10-10): an open or a
 	// create never touches Qt Multimedia. Its encoder probe (the FFmpeg backend's
 	// hardware-context check, ~0.7 s measured) is the FIRST RECORDING's, made by
@@ -688,15 +666,9 @@ void ProjectRunner::startCreateRun(const QString &guid, const QString &filename,
         // boundary frame, behind the create (BUGS-6 stage 1; the interface's note).
         mViewport->releaseLightingArm();
     } });
-    if (mSettings->get(settingkeys::shaderWarmupOnOpen)) {
-        slices.append({ QStringLiteral("Compiling shaders…"), 95, [this]() {
-            LoadTimeline::mark(QStringLiteral("warmUpShaders"));
-            const unsigned built = mViewport->warmUpShaders(
-                [this](unsigned n) { mHost->showOpenCompileProgress(n); });
-            if (built) qInfo("scene create: precompiled %u shader(s) behind the cover", built);
-        } });
-    }
-    // THE INITIAL SAVE GOES LAST, AFTER THE WARM-UP. It ASKS for the project's
+    if (mSettings->get(settingkeys::shaderWarmupOnOpen))
+        slices.append({ QStringLiteral("Compiling shaders…"), 95, {}, openStepTurn() });
+    // THE INITIAL SAVE GOES LAST, AFTER THE STEP. It ASKS for the project's
     // TILE — the new world's first presented frame (CLOSE-SHOT-2), stored when
     // the reveal below has drawn it; nothing is rendered for it here.
     // Nothing downstream reads the row in between: the reveal below switches

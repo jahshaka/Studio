@@ -337,14 +337,13 @@ public:
     void primeSceneSync() override;
     void primeSceneGeometry() override;
     void primeSceneEnvironment() override;
-    unsigned warmUpShaders(const std::function<void(unsigned)> &onCompile = {}) override;
-    /// Sentinel for mWarmUpIdleAt meaning "always run the warm-up": no real
-    /// compile count can equal it.
-    static constexpr unsigned kWarmUpAlwaysRun = ~0u;
-    /// The engine's total compile count when a warm-up last found nothing to
-    /// do. While the count still reads this, another warm-up would be 250 ms of
-    /// UI block for zero shaders — see warmUpShaders() for the measurements.
-    unsigned mWarmUpIdleAt = kWarmUpAlwaysRun;
+    bool stepOpen(unsigned &requested) override;
+    OpenStep openStep() const override { return mOpenStep; }
+    /// THE STEP's BOUND (SHADER-SYSTEM-1 7.1): turns, i.e. frames; past it the open goes on, said with the reason.
+    static constexpr unsigned kOpenStepFrames = 600u;
+    OpenStep mOpenStep;
+    unsigned long long mOpenStepRequestsAt = 0;   ///< the frame requests when the step began
+    bool mOpenStepWasEnabled = false;             ///< the view's enable when the step began (given back at its end)
     /// Recomputes the engine overlay — cover state AND stats readout — and
     /// pushes it at the View. Called once a frame (before the engine's frame,
     /// so it sees the presents already made) and at every event that can change

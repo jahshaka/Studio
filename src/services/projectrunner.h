@@ -102,10 +102,8 @@ public:
         /// `whyOut` saying why.
         virtual bool closeWorld(bool reopenInPlace, CloseUnsaved unsaved, QString *whyOut) = 0;
         virtual void showOpenProgress(int percent, const QString &text) = 0;
-        /// THE OPEN'S COMPILE LINE (SHADER-WARM-2): "Compiling shaders — n",
-        /// called from INSIDE the warm-up frame after each shader it compiles on
-        /// the UI thread — so it repaints the dialog itself and must not pump
-        /// events (a frame inside a frame).
+        /// THE OPEN'S COMPILE LINE: "Compiling shaders — n", fed at each turn of the
+        /// open's step with the frame requests since the step began (SHADER-SYSTEM-1 7.1).
         virtual void showOpenCompileProgress(unsigned compiled) = 0;
         virtual void hideOpenProgress() = 0;
         /// A REFUSED OPEN (STUDIO-HYGIENE-1): the window lands on the Desktop and
@@ -207,6 +205,8 @@ signals:
 private:
     void startRunnerIfNeeded();
     void startOpenRun(bool playMode);
+    /// The open's and the create's step slice turn (SHADER-SYSTEM-1 7.1; IEditorViewport::stepOpen).
+    std::function<bool()> openStepTurn();
     void startCreateRun(const QString &guid, const QString &filename, const QString &projectPath,
                         SceneTemplate kind);
     void stageBegin();

@@ -173,7 +173,7 @@ OGRE_ENGINE_FUNCTIONS = {
     **{f: ["shadercache", "threading"] for f in (
         "startAsyncShaders", "setAsyncShaderThreads", "setAsyncShaderPlaceholdersOnly", "asyncShaderStats",
         "waitForAsyncShaders", "shaderCacheStats", "saveShaderCache", "flushShaderCache", "clearShaderCache",
-        "setCompileObserver", "shaderBuildProgress")},
+        "shaderBuildProgress")},
     # the statistics the monitor and the perf rows read
     **{f: ["perf", "threading", "engine"] for f in ("renderStats", "textureMemory", "memoryStats", "reclaimMemory",
                                                     "objectCounts", "threading")},
@@ -309,7 +309,7 @@ OGRE_VIEW_FUNCTIONS = {
     **{f: _REFL for f in ("readReflectionHdr",)},
     "updateParticles": ["particles"],
     "updateGi": ["gi"],
-    **{f: ["shadercache", "threading"] for f in ("setAsyncShaders", "asyncShaders", "computeHlms", "warmUpShaders")},
+    **{f: ["shadercache", "threading"] for f in ("setAsyncShaders", "asyncShaders", "computeHlms")},
     **{f: ["capture", "engine"] for f in ("requestFrameCapture", "excludeFromCapture", "capturesWith",
                                           "ensureCaptureWorkspace", "beginFrameCapture", "downloadLayer0", "mapTicket",
                                           "recordFrameCapture", "frameCaptureState", "takeFrameCapture",
