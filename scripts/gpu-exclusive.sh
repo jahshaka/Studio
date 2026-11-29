@@ -116,6 +116,78 @@ export __GL_SHADER_DISK_CACHE_SIZE="${__GL_SHADER_DISK_CACHE_SIZE:-8589934592}"
 _ph=$(getent passwd "$(id -u)" | cut -d: -f6)
 export __GL_SHADER_DISK_CACHE_PATH="${__GL_SHADER_DISK_CACHE_PATH:-${_ph:-$HOME}/.cache/nvidia}"
 here="$(cd "$(dirname "$0")" && pwd)"
+# THE HOLD's OWN XR RUNTIME (URGENT #236, 2026-11-29: a test of ours woke the USER-level Monado - socket-activated by `systemd
+# --user` at $XDG_RUNTIME_DIR/monado_comp_ipc, its compositor on DISPLAY=:0 - which opened a window on the OWNER's display and
+# stayed up after its client left). Monado's client finds its service ONLY at $XDG_RUNTIME_DIR/monado_comp_ipc
+# (libopenxr_monado.so 25.0 reads no other IPC path: XDG_RUNTIME_DIR is the one lever), so every door below runs its command as
+# `gpu-exclusive.sh --xr-private <command...>` (this file again, in its own process: the hold's scope holds it):
+#   - THE COMMAND's XDG_RUNTIME_DIR IS PRIVATE: `mktemp -d /tmp/jahxr.XXXXXX` (0700; short, for the 108-byte sun_path). Nothing
+#     under the card reaches a socket of the user's session there - Monado's, wayland-0, PipeWire's, Pulse's (a row has no audio
+#     device); the session bus is DBUS_SESSION_BUS_ADDRESS's, untouched; the lock itself keeps the real one (systemd-run's bus).
+#   - THE HOLD's RUNTIME listens at <dir>/monado_comp_ipc: `systemd-socket-activate` holds the socket and starts monado-service
+#     only when a client connects (a hold that never asks OpenXR pays one listening socket, never a Vulkan device): the NULL
+#     compositor (no window on any display), the simulated headset, no stdin, a rig DISPLAY or none, no WAYLAND_DISPLAY, HOME the
+#     private dir (never the user's Monado config). Its pid - the activator's, which execs into the service - and start time are
+#     recorded in <dir>/xr.pid and given to the command as JAH_XR_RUNTIME_PID, the dir as JAH_XR_DIR; XR_RUNTIME_JSON, when the
+#     caller set none, names Monado's manifest (JAH_MONADO_MANIFEST, else /usr/share/openxr/1/openxr_monado.json) if it exists.
+#   - At the command's end the runtime is stopped by its RECORDED pid and start time (TERM, KILL after 5 s; never by name) and
+#     the dir removed; the hold's sweep catches whatever a kill of this process left (the activator carries JAH_GPU_HOLD).
+# A command already inside such a runtime (JAH_XR_DIR is XDG_RUNTIME_DIR and alive: a nested hold) runs as is. A box with no
+# monado-service or no systemd-socket-activate: the private dir alone (a client finds no runtime - never the user's). The VR
+# rows' runners (tests/vr/run_vr_app.sh) still start their own private runtime inside this one. (tooling.row_lock_env (5))
+if [ "${1:-}" = --xr-private ]; then
+    shift
+    if [ -n "${JAH_XR_DIR:-}" ] && [ "${XDG_RUNTIME_DIR:-}" = "$JAH_XR_DIR" ] && [ -d "$JAH_XR_DIR" ]; then exec "$@"; fi
+    xd=$(mktemp -d /tmp/jahxr.XXXXXX) || { echo "gpu-lock: no private runtime dir under /tmp" >&2; exit 2; }
+    chmod 700 "$xd"
+    xpid="" xst=""
+    xr_alive() {   # the recorded runtime still runs (its start time; not a zombie of this process's)
+        local s; s=$(sed 's/.*) //' "/proc/$xpid/stat" 2> /dev/null)
+        [ -n "$s" ] && [ "${s%% *}" != Z ] && [ "$(echo "$s" | cut -d' ' -f20)" = "$xst" ]
+    }
+    xr_stop() {
+        local i
+        if [ -n "$xpid" ] && [ -n "$xst" ] && xr_alive; then
+            kill "$xpid" 2> /dev/null
+            for i in $(seq 50); do xr_alive || break; sleep 0.1; done
+            xr_alive && kill -KILL "$xpid" 2> /dev/null
+            wait "$xpid" 2> /dev/null
+        fi
+        rm -rf "${xd:?}"
+    }
+    trap xr_stop EXIT
+    trap 'exit 143' TERM
+    trap 'exit 130' INT
+    mon=$(command -v monado-service) act=$(command -v systemd-socket-activate)
+    xj=()
+    if [ -n "$mon" ] && [ -n "$act" ]; then
+        # (the activator passes its children NO environment but LISTEN_* and its -E list)
+        xe=(-E XDG_RUNTIME_DIR="$xd" -E HOME="$xd" -E XRT_COMPOSITOR_NULL=1 -E SIMULATED_ENABLE=1 -E XRT_NO_STDIN=1 -E PATH)
+        . "$here/display-guard.sh"
+        [ -n "${DISPLAY:-}" ] && jah_rig_display "$DISPLAY" && xe+=(-E DISPLAY)
+        [ -n "${__GL_SHADER_DISK_CACHE_PATH:-}" ] && xe+=(-E __GL_SHADER_DISK_CACHE_PATH)
+        [ -n "${JAH_GPU_HOLD:-}" ] && xe+=(-E JAH_GPU_HOLD)
+        "$act" "${xe[@]}" -l "$xd/monado_comp_ipc" "$mon" < /dev/null > "$xd/monado.log" 2>&1 &
+        xpid=$!
+        xst=$(sed 's/.*) //' "/proc/$xpid/stat" 2> /dev/null | cut -d' ' -f20)
+        for i in $(seq 100); do   # the activator's socket, or its death (<= 10 s)
+            [ -S "$xd/monado_comp_ipc" ] && break
+            xr_alive || break
+            sleep 0.1
+        done
+        if [ ! -S "$xd/monado_comp_ipc" ]; then
+            echo "gpu-lock: the hold's XR runtime opened no socket at $xd/monado_comp_ipc:" >&2
+            tail -5 "$xd/monado.log" >&2
+            exit 2
+        fi
+        echo "$xpid $xst" > "$xd/xr.pid"
+        m=${JAH_MONADO_MANIFEST:-/usr/share/openxr/1/openxr_monado.json}
+        [ -z "${XR_RUNTIME_JSON:-}" ] && [ -r "$m" ] && xj=(XR_RUNTIME_JSON="$m")
+    fi
+    env -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$xd" JAH_XR_DIR="$xd" JAH_XR_RUNTIME_PID="$xpid" "${xj[@]}" "$@"
+    rc=$?
+    exit $rc
+fi
 card_lock=/tmp/jah-gpu.lock
 holds_log() {   # the hold log's path (the header's THE LOG IS ON DISK): only the card's lock writes the card's log
     local h
@@ -234,11 +306,10 @@ if [ -n "${DISPLAY:-}" ] && ! jah_rig_display "$DISPLAY"; then
     unset DISPLAY
 fi
 bound=(); [ -n "$rt" ] && bound=(timeout -k 10 "$rt")
-# NOTHING UNDER THE LOCK REACHES THE USER's XR RUNTIME (URGENT #236, 2026-11-29: a test woke the user-level Monado, whose
-# compositor opened a window on the owner's display): every door runs its command through scripts/xr-private.sh - a private
-# XDG_RUNTIME_DIR and the hold's own Monado, socket-activated there, stopped by its recorded pid (that script's header)
-xrp="$here/xr-private.sh"
-[ "${JAH_GPU_LOCK_HELD:-}" = 1 ] && [ -n "${JAH_GPU_HOLD:-}" ] && exec "$xrp" "${bound[@]}" "$@"   # inside a hold: its sweep is ours
+# NOTHING UNDER THE LOCK REACHES THE USER's XR RUNTIME (URGENT #236): every door runs its command under --xr-private (THE
+# HOLD's OWN XR RUNTIME, above) - a private XDG_RUNTIME_DIR and the hold's own Monado, stopped by its recorded pid
+xrp=(bash "$here/$(basename "$0")" --xr-private)
+[ "${JAH_GPU_LOCK_HELD:-}" = 1 ] && [ -n "${JAH_GPU_HOLD:-}" ] && exec "${xrp[@]}" "${bound[@]}" "$@"   # inside a hold: its sweep is ours
 lock="${JAH_GPU_LOCK:-$card_lock}"
 # THE TREE's CHECK MARK (URGENT #153's mark, TEST-STREAMLINE-1 block D's collision 2026-11-03): a hand `gpu-exclusive.sh ...
 # ctest --test-dir <build>` set none, so a builder found its tree free and relinked bin/Jahshaka 4 min into a 6-min re-price -
@@ -296,10 +367,10 @@ hold_run() {
     if [ -z "${JAH_GPU_NO_SCOPE:-}" ] && command -v systemd-run > /dev/null 2>&1 \
        && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus" ]; then
         hold_how=scope
-        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit systemd-run --user --scope --quiet --collect --expand-environment=no --unit="$unit" -p MemoryMax="${JAH_GPU_MEM_MAX:-16G}" -p MemorySwapMax="${JAH_GPU_SWAP_MAX:-4G}" -- "$xrp" "$@"
+        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit systemd-run --user --scope --quiet --collect --expand-environment=no --unit="$unit" -p MemoryMax="${JAH_GPU_MEM_MAX:-16G}" -p MemorySwapMax="${JAH_GPU_SWAP_MAX:-4G}" -- "${xrp[@]}" "$@"
     else
         hold_how=mark
-        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit "$xrp" "$@"
+        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit "${xrp[@]}" "$@"
     fi
     local rc=$?
     hold_sweep "$unit"

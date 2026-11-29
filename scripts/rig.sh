@@ -17,7 +17,7 @@
 #                            § 7); held past S it is logged an OVERRUN and this caller's later --short holds long. Then `taskset -c <our CPUs> nice -n 10` with
 #                            DISPLAY=:NN, HOME=<data root>/home, JAHSHAKA_VR=0 (VR runs go through tests/vr/run_vr_app.sh),
 #                            JAH_CPUS and JAH_RIG_DATA - and, from the lock, a PRIVATE XDG_RUNTIME_DIR whose Monado is the
-#                            hold's own (scripts/xr-private.sh: never the user's runtime, URGENT #236); a Jahshaka or jahlab binary given no --data-root gets
+#                            hold's own (gpu-exclusive.sh --xr-private: never the user's runtime, URGENT #236); a Jahshaka or jahlab binary given no --data-root gets
 #                            `--data-root <data root>`. Refused (2) with no live rig of the tree - :0 is never used.
 #   rig.sh down              THE STARTER's end: kills EXACTLY the recorded pid, once /proc/<pid>/comm is Xvfb and its start time
 #                            is the recorded one (a reused number or pid is another process: never killed), then removes the pid
