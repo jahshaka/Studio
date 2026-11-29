@@ -747,3 +747,4 @@ gi.reference_separable 0.48  solo 2026-11-29 at 443b6eb2e (spec.sh reprice, run 
 gi.reference_lookup 0.02  solo 2026-11-29 at 443b6eb2e (spec.sh reprice, run 20261129T160509-443b6eb2e-p3151176)
 gi.feedback_closed_box.fixed 2.84  solo 2026-11-29 at 443b6eb2e, BY HAND from spec.sh reprice's solo run (spec-logs/reprice-2026-11-29T160433+0100): RED AS BUILT - the model's amount, GATHER-TRUTH-1 stage 0's acceptance (reprice refuses a red's price)
 gi.feedback_facing_pair.fixed 9.31  solo 2026-11-29 at 443b6eb2e, BY HAND from spec.sh reprice's solo run (spec-logs/reprice-2026-11-29T160433+0100): RED AS BUILT - the model's amount, GATHER-TRUTH-1 stage 0's acceptance (reprice refuses a red's price)
+engine.cache_refused_device 0.71  solo 2026-11-29 at a5d8015c6 (spec.sh reprice, run 20261129T175214-a5d8015c6-p373885)
