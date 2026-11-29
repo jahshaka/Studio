@@ -1,0 +1,4 @@
+# source.shader_local_arrays's ceiling (shader_local_arrays.py says why): the count of THIS build's warm-up modules that index a
+# local array (Function or Private storage) with a non-constant index. It ONLY FALLS: a stage that rewrites a module with
+# constant indices lowers it in the same commit, written by the tool (shader_local_arrays.py <src> <build> --write), never by hand.
+modules 254

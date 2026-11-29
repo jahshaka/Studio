@@ -297,6 +297,16 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(source.shaders_spirv_valid PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling" JAH_BOOTS "app-off;engine-off")
     jah_no_display(source.shaders_spirv_valid)
     jah_no_warm_store(source.shaders_spirv_valid)
+    # source.shader_local_arrays (NONDET-1 stage 4) - THE MODULES THAT INDEX A LOCAL ARRAY BY DATA ONLY FALL: of the set
+    # source.shaders_spirv_valid validates (this build's warm-up's own modules, the ray tier's built-ins), the count whose SPIR-V
+    # indexes a Function/Private array with a non-constant index (by reflection) held to shader_local_arrays_ceiling.txt both
+    # ways; its controls are glslang-compiled shaders of each case (shader_local_arrays.py says why: the driver's miscompile)
+    add_test(NAME source.shader_local_arrays
+             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/shader_local_arrays.py"
+                     "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" "${JAH_GLSLANG_VALIDATOR}")
+    set_tests_properties(source.shader_local_arrays PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling" JAH_BOOTS "app-off;engine-off")
+    jah_no_display(source.shader_local_arrays)
+    jah_no_warm_store(source.shader_local_arrays)
     # gate.serve_red (URGENT #54) — A RED AT THE SAME INPUT IS SERVED-RED, NEVER RE-RUN: ci_gate_check.py serve's
     # decision on synthetic records (a red result at this tree with equal configuration / declaration / data hashes is
     # served-red; an ancestor's red runs; a PASS serves as before; NOTRUN / NOADMIT are not results). No build, no git.
@@ -1004,6 +1014,8 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
 # the warm-up's key of this build (scripts/warm-app-cache.sh --key: the app's printed shader identity; the cold key: it and the staged media; the toys' header copy: the engine's build id):
 jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS tooling.warm_app_cache tooling.warm_short tooling.warm_cold_rows
     tooling.warm_cold_calls tooling.warm_key tooling.warm_cold_share tooling.warm_store source.display_guard)
+# (and the warm-up's key read by a row of its modules, with the ray tier's *_spv.h the build-id header's edge makes first)
+jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS source.shader_local_arrays)
 jah_builds(JahshakaEngineMedia ROWS source.compute_size_keys)                  # <build>/bin/media, the staged media
 jah_builds(JahStartupPassId ROWS source.startup_pass_closure)                  # <build>/startup-pass-files.txt
 jah_builds(JahshakaEngine JahshakaScript Jahshaka IrisGL jahengine ROWS source.script_neutral)   # nm on each
