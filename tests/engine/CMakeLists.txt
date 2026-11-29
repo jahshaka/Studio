@@ -685,6 +685,16 @@ jah_gpu_row(script.reflector_attach_quiet CLASS engine FRAMES 10
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(script.reflector_attach_quiet PROPERTIES TIMEOUT 60 LABELS "engine")
 
+# engine.shader_classes (SHADER-SYSTEM-1 7.E) — THE COUNTS BY CLASS, LIVE: an asynchronous view, two materials and the GI's
+# compute permutations requested on the slow service, drained by engine.shaders.wait - per class resolved == requests at
+# rest (no ahead request, no move), the control frame graphics >= 2 and frame compute >= 1. A script run by jahengine.
+# 4 frames.
+jah_gpu_row(engine.shader_classes CLASS engine FRAMES 4
+         COLD "the subject is the compiler's REQUESTS: a permutation a warm cache holds is never requested (jahengine with no cache dir)"
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_shader_classes.js" --test-doors --name engine.shader_classes
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.shader_classes PROPERTIES TIMEOUT 60 LABELS "engine")
+
 # (script.json - the codec's laws - moved with the codec into the core library: tests/core's core.json, NOQT-CORE-1 stage 3)
 
 # mcp.schema — THE SIGNATURE AS A SCHEMA, ON THE CPU (MCP-ON-HOST-1 stage 1; test_mcp_schema.cpp says the laws): every
@@ -845,6 +855,17 @@ target_include_directories(test_build_burst PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/e
 add_test(NAME engine.build_burst COMMAND test_build_burst)
 set_tests_properties(engine.build_burst PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.build_burst)
+# engine.compiler_class_counts — THE COUNTS BY CLASS's TWO MOVE PATHS (SHADER-SYSTEM-1 7.E; the fork's HlmsAsyncCompiler): an
+# ahead job promoted and one waited for, each re-tagged FRAME and counted; requests - moves = submits, the resolves by class.
+# A bare Root (its log) and the test's own compiler, one service thread held by a blocker. CPU code row.
+add_executable(test_compiler_class_counts test_compiler_class_counts.cpp)
+set_target_properties(test_compiler_class_counts PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_link_libraries(test_compiler_class_counts PRIVATE OgreNext)
+add_test(NAME engine.compiler_class_counts COMMAND test_compiler_class_counts WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.compiler_class_counts PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.compiler_class_counts)
 
 # engine.exit_only_teardown — THE FIXTURES' EXIT (COLD-BOOT-1's added item; spikes/exit-race/VERIFY.md): a fixture that
 # takes the harness's exit-only teardown ends at its engine's death - a handler registered after the boot never runs, and
