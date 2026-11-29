@@ -84,7 +84,7 @@ gi.directional_seam 4.48  solo 2026-11-23 at fd0b552bf (spec.sh reprice, run 202
 gi.feedback_closed_box.down 7.39  solo, the card lock held, :77, warm (BISTRO-REST-1, 2026-11-02: Photon's feedback against closed forms, one step a row; the picture parts on the real gather, GI live)
 gi.feedback_closed_box.lamp.down 5.04  solo 2026-11-23 at fd0b552bf (spec.sh reprice, run 20261123T070225-fd0b552bf-p3262930)
 gi.feedback_closed_box.lamp.up 4.13  solo 2026-11-23 at fd0b552bf (spec.sh reprice, run 20261123T070230-fd0b552bf-p3263319)
-gi.feedback_closed_box.room 4.56  solo 2026-11-23 at fd0b552bf (spec.sh reprice, run 20261123T070235-fd0b552bf-p3263708)
+gi.feedback_closed_box.room 6.86  solo 2026-11-29 at 0cb7ddbde (spec.sh reprice, run 20261129T080123-0cb7ddbde-p4174975)
 gi.feedback_closed_box.room_geom 5.92  solo, the card lock held, :77, warm (BISTRO-REST-1, 2026-11-02: Photon's feedback against closed forms, one step a row; the picture parts on the real gather, GI live)
 gi.feedback_closed_box.scroll 1.55  solo 2026-11-23 at fd0b552bf (spec.sh reprice, run 20261123T070240-fd0b552bf-p3264099)
 gi.feedback_closed_box.up 7.99  solo, the card lock held, :77, warm (BISTRO-REST-1, 2026-11-02: Photon's feedback against closed forms, one step a row; the picture parts on the real gather, GI live)
