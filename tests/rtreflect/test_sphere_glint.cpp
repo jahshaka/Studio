@@ -15,7 +15,7 @@
 //   (d) its image-space ENERGY over the window is the point's within 5 %: the glint keeps the point's reflected FLUX
 //       (rtreflect.sphere_glint_energy's law), which here puts its image-space energy 1.7 % above the point's (the view's
 //       cosine over the widened lobe, R / d 0.03, cos 0.6, alpha 0.0025: derived on the CPU), and the window cuts the
-//       lobe's last %;
+//       widened lobe's tail (the two net 0.980 at 43818c6f9);
 //   (b) IT SCALES WITH THE LAMP: R 0.1 against R 0.05, 1.5 - 2.5 x;
 //   (c) THE NEGATIVE CONTROL: a lamp of R 0.001 m (a point) is under half R 0.05's;
 //   and printed: each glint's energy (the summed radiance over its 4 x window).
@@ -157,7 +157,7 @@ int main()
                 "half-vector space as an ellipse, s / 2 along and s / ( 2 L.H ) across, and the isotropic widened lobe takes the "
                 "along axis - narrower across by L.H, 0.6 here)\n", g.acrossRad, g.acrossRad / want);
     CHECK_MSG(std::fabs(g.energy / p.energy - 1.0) <= 0.05, "(d) THE ENERGY IS THE POINT'S: R 0.1 / R 0.001 = %.3f within 5 %% "
-              "(the flux is the point's: +1.7 %% in the image at this size, the window cutting the lobe's last %%)",
+              "(the flux is the point's: +1.7 %% in the image at this size, the window cutting the widened lobe's tail)",
               p.energy > 0.0 ? g.energy / p.energy : 0.0);
     const float ratio = h.radiusRad > 0.0f ? g.radiusRad / h.radiusRad : 0.0f;
     CHECK_MSG(ratio >= 1.5f && ratio <= 2.5f, "(b) IT SCALES WITH THE LAMP: R 0.1 / R 0.05 = %.2f (1.5 - 2.5)", ratio);
