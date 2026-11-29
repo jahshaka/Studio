@@ -721,3 +721,5 @@ engine.build_sets 0.00  solo 2026-11-29 at 1364a0a37 (spec.sh reprice, run 20261
 engine.build_sets_live 1.77  solo 2026-11-29 at 1364a0a37 (spec.sh reprice, run 20261129T055423-1364a0a37-p1449232)
 shadercache.pipeline_guard 2.51  solo 2026-11-29 at f83006c8b (spec.sh reprice, run 20261129T061604-f83006c8b-p2138295)
 engine.compute_share_throw 0.81  solo 2026-11-29 at 8312f211f (spec.sh reprice, run 20261129T072040-8312f211f-p3543607)
+project.open_live 14.42  by hand (spec.sh reprice, 2026-11-29)
+project.set_landed_rule 0.01  by hand (spec.sh reprice, 2026-11-29)
