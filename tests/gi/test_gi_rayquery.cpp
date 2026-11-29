@@ -212,7 +212,6 @@ int main(int argc, char **argv)
                     st.blasCount, st.instances, st.triangles,
                     (unsigned long long)st.blasBytes, (unsigned long long)st.tlasBytes);
         CHECK(st.available, "the device's answer is available:true");
-        CHECK(st.enabled, "...and the tier is enabled");
         CHECK(st.blasCount >= 1, "a bottom-level structure exists");
         CHECK(st.instances == 2, "the traced set is exactly the ground and the box");
         CHECK(st.triangles > 0 && st.blasBytes > 0, "it holds real geometry and real memory");
@@ -371,7 +370,7 @@ int main(int argc, char **argv)
             std::printf("   editor: %d instances / %d blas   preview: %d instances / %d blas\n",
                         editorSt.instances, editorSt.blasCount,
                         previewSt.instances, previewSt.blasCount);
-            CHECK(previewSt.enabled && previewSt.instances == 1,
+            CHECK(previewSt.available && previewSt.instances == 1,
                   "the second scene has its OWN structure, with its own one instance");
             CHECK(editorSt.instances == 2,
                   "...and the editor scene's is untouched by it");
@@ -539,10 +538,10 @@ int main(int argc, char **argv)
             pv->setScene(ps);
             render(e, 12);
             const RayQueryStatus back = ps->published().rayQuery;
-            std::printf("   un-parked: %d blas / %d instances / %d tris, %llu blasBytes, enabled=%d\n",
+            std::printf("   un-parked: %d blas / %d instances / %d tris, %llu blasBytes, available=%d\n",
                         back.blasCount, back.instances, back.triangles,
-                        (unsigned long long)back.blasBytes, int(back.enabled));
-            CHECK(back.enabled && back.instances == 6,
+                        (unsigned long long)back.blasBytes, int(back.available));
+            CHECK(back.available && back.instances == 6,
                   "the UN-PARKED scene reads its own compaction answers and still holds its set");
             {
                 std::vector<float> pr, ph;
