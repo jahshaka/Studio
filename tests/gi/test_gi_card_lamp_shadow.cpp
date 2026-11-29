@@ -25,7 +25,8 @@
 //       mover changes by more than four codes of it on average when it is hidden - the cache rays see a mover (its
 //       occlusion and its bounce). RED before A4 (1.06 codes: the rays passed through it); 99.0 with it.
 //   (3) AN AREA LIGHT'S FORM FACTOR ON A CARD (a second fixture, below): the card's direct within the stored values'
-//       half steps of D x a numeric form factor x the window at every floor point;
+//       half steps of D x a numeric form factor x the coupled lobe's light factor 1 - Es(muF) at the numeric form-factor
+//       vector's cosine (MATERIAL-ENERGY-1 P8 (a)) x the window at every floor point;
 //   (4) ITS PENUMBRA (the 5-3 fix: an area light's visibility fractional, n x n ratio rays a texel): the same light
 //       half-occluded - every texel against the visible form factor within GiQualityFacts::cardAreaStrata's law, the
 //       band's signed mean under one code; the trace's rays and GPU ms printed;
@@ -520,10 +521,12 @@ int main(int argc, char **argv)
         };
         // THE RECTANGLE (the light shines down its node's -Y: corners at y 1.2, x +-0.5, z +-0.25) and an occluder box's test
         std::vector<Vec3> plate;   // lo, hi when the plate is in
-        const auto formFactor = [&](double px, double pz, bool visibleOnly) {
+        // muF (when asked): the cosine of the FORM-FACTOR VECTOR (1 / pi) x the integral of the direction x cos' / r^2 over
+        // the rectangle (its normal component is F's own integrand) - where the coupled lobe's light factor is read
+        const auto formFactor = [&](double px, double pz, bool visibleOnly, double *muF = nullptr) {
             const int nx = 200, nz = 100;
             const double dA = (aw / nx) * (ah / nz), y = areaAt.y;
-            double sum = 0.0;
+            double sum = 0.0, vx = 0.0, vz = 0.0;
             for (int i = 0; i < nx; ++i)
                 for (int k = 0; k < nz; ++k) {
                     const double qx = -0.5 * aw + (i + 0.5) * aw / nx, qz = -0.5 * ah + (k + 0.5) * ah / nz;
@@ -532,8 +535,23 @@ int main(int argc, char **argv)
                         continue;
                     const double dx = qx - px, dz = qz - pz, r2 = dx * dx + y * y + dz * dz;
                     sum += y * y / (r2 * r2) * dA;   // cos (floor, +y) x cos (light, -y) / r^2
+                    vx += dx * y / (r2 * r2) * dA;
+                    vz += dz * y / (r2 * r2) * dA;
                 }
+            if (muF) *muF = sum / std::max(std::sqrt(sum * sum + vx * vx + vz * vz), 1e-30);
             return sum / 3.14159265358979;
+        };
+        // THE COUPLED LOBE's LIGHT FACTOR for the area light (MATERIAL-ENERGY-1 P8 (a), the pixel's DoAreaLtcLights and
+        // the card's relight alike, JahCardLight_cs.glsl jahCardDiffuse): the card holds the direct at the MEAN VIEW, where
+        // the view factor (1 - Es(N.V)) / (1 - Es-bar) averages 1, and the light's factor 1 - Es(muF) at the form-factor
+        // vector's cosine, ONCE per light (its visibility a fraction of the rectangle's samples, (4)) - so the reference
+        // is D x F x (1 - Es(muF)) x the window, Es the floor's default dielectric at roughness 0.9 by direct integration
+        // (src/lab/ggx_albedo.h). The old lobe's reference D x F x the window was the light factor 1.
+        const ggxalbedo::CoupledLobe floorLobe = ggxalbedo::coupledLobe(0.9);
+        const auto coupledFormFactor = [&](double px, double pz) {
+            double mu = 1.0;
+            const double f = formFactor(px, pz, false, &mu);
+            return f * (1.0 - floorLobe.es(mu));
         };
         const auto windowAt = [&](double px, double pz) {
             const double d = std::sqrt(px * px + double(areaAt.y) * areaAt.y + pz * pz), x = d / kRange, x2 = x * x;
@@ -557,7 +575,7 @@ int main(int argc, char **argv)
                 double fLo = 1e30, fHi = -1e30;
                 for (int u = -1; u <= 1; ++u)   // (the square's corners, edges' middles and centre: F is smooth on it)
                     for (int v = -1; v <= 1; ++v) {
-                        const double f = formFactor(px + kHalfTexel * u, pz + kHalfTexel * v, false);
+                        const double f = coupledFormFactor(px + kHalfTexel * u, pz + kHalfTexel * v);
                         fLo = std::min(fLo, f);
                         fHi = std::max(fHi, f);
                     }
@@ -571,7 +589,7 @@ int main(int argc, char **argv)
                 aOver += past > tol ? 1u : 0u;
             }
         std::printf("   (3) the area light, unoccluded: at rest in %d frames; %zu of 361 floor points read; the card's direct "
-                    "against D x F (numeric) x the window: worst %.3f of the stored values' half steps past the texel's F "
+                    "against D x F (numeric) x (1 - Es(muF)) x the window: worst %.3f of the stored values' half steps past the texel's F "
                     "range, %zu points past, the largest relative difference %.4f\n", restA, aRead, aWorst, aOver, aWorstRel);
         CHECK(restA >= 0 && aRead > 300 && aOver == 0u,
               "(3) THE AREA LIGHT'S FORM FACTOR ON THE CARD: every point within the stores' half steps of the numeric one");
@@ -637,8 +655,11 @@ int main(int argc, char **argv)
             const double kD = cs.albedo[1];
             const double dk = double(cs.radiance[1]) - cs.indirect[1] - cs.flat[1];
             const double scale = kD * kIntensity * 3.14159265358979 * windowAt(px, pz);
-            const double fFull = formFactor(px, pz, false), fVis = formFactor(px, pz, true);
-            const double full = scale * fFull, truth = scale * fVis;
+            // (the light factor at the UNOCCLUDED rectangle's form-factor vector, once per light: the store's model above)
+            double muFull = 1.0;
+            const double fFull = formFactor(px, pz, false, &muFull), fVis = formFactor(px, pz, true);
+            const double light = 1.0 - floorLobe.es(muFull);
+            const double full = scale * fFull * light, truth = scale * fVis * light;
             const double tol = std::ldexp(double(cs.radiance[1]) + cs.indirect[1] + cs.flat[1], -7) + full / 510.0;
             const double err = std::max(0.0, std::fabs(dk - truth) - tol);
             const double bound = lawBound(px, pz);
