@@ -410,6 +410,9 @@ endfunction()
 # no wrapper, no cache, the reason stated where the row is.
 # WARM_HOME <home> — the row is a WARM fixture's consumer (jah_fresh_home_fixture(... <home> WARM)): it runs as
 # `${JAH_WARM_CONSUMER} <home> -- <exe> …`, and its green run promotes what it compiled (HARNESS-1; R14).
+# NO_PROMOTE "<why>" (with WARM_HOME) - the row's SUBJECT is a compile of permutations no other row draws: its fixture
+# still seeds the home warm, but the row runs bare (no --promote) and carries JAHSHAKA_NO_PROMOTE <why>, which R14 reads;
+# a promoted run would put its permutations in the shared cache and the next run would request none (app.build_progress).
 # _jah_cold_row(<row> <exe> <working dir or ""> [args...]) - A COLD ROW's COMMAND, FOR THE WARM-UP (URGENT #119 + #122,
 # HARNESS-4). A row declared COLD makes its own cache, so nothing the warm-up warms reaches it:
 #   - a CLASS engine row boots on no shared engine cache, so every pipeline it creates - the ray tier's included, ~2 min
@@ -493,9 +496,12 @@ function(_jah_on_demand_run _exe _out)
 endfunction()
 
 function(jah_gpu_row _row)
-    cmake_parse_arguments(G "TEST_WINDOW;SHIP" "CLASS;TIER;TOKENS;WORKING_DIRECTORY;NEEDS_WHY;FRAMES;COLD;WARM_HOME" "NEEDS;COMMAND;DATA" ${ARGN})
+    cmake_parse_arguments(G "TEST_WINDOW;SHIP" "CLASS;TIER;TOKENS;WORKING_DIRECTORY;NEEDS_WHY;FRAMES;COLD;WARM_HOME;NO_PROMOTE" "NEEDS;COMMAND;DATA" ${ARGN})
     if(NOT G_CLASS OR NOT G_COMMAND)
         message(FATAL_ERROR "jah_gpu_row(${_row}): CLASS and COMMAND are required")
+    endif()
+    if(("NO_PROMOTE" IN_LIST ARGN AND NOT G_NO_PROMOTE) OR (G_NO_PROMOTE AND NOT G_WARM_HOME))
+        message(FATAL_ERROR "jah_gpu_row(${_row}): NO_PROMOTE \"<why>\" goes with WARM_HOME, its reason stated")
     endif()
     if(G_WARM_HOME AND G_CLASS STREQUAL "engine")
         message(FATAL_ERROR "jah_gpu_row(${_row}): WARM_HOME is a WARM fixture's consumer; an engine row promotes in-row")
@@ -543,6 +549,9 @@ function(jah_gpu_row _row)
         add_test(NAME ${_row} COMMAND sh "${JAH_FRESH_HOME}" --warm --cache engine "${_home}" --
                  env "JAHSHAKA_SHADER_CACHE_DIR=${_home}/.local/share/Jahshaka/shadercache" JAH_TEXTURE_CACHE=0
                  ${_run} ${G_COMMAND} ${_wd})
+    elseif(G_NO_PROMOTE)
+        add_test(NAME ${_row} COMMAND ${_run} ${G_COMMAND} ${_wd})
+        set_property(TEST ${_row} PROPERTY JAHSHAKA_NO_PROMOTE "${G_NO_PROMOTE}")
     elseif(G_WARM_HOME)
         add_test(NAME ${_row} COMMAND ${JAH_WARM_CONSUMER} "${G_WARM_HOME}" -- ${_run} ${G_COMMAND} ${_wd})
     else()

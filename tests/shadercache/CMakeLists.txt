@@ -163,7 +163,12 @@ set_tests_properties(shader.async_after_open PROPERTIES TIMEOUT 60 LABELS "shade
 # after done; CONTROL at rest: no set. The app's own door only (a test arm is never the app's: no slow-service door).
 set(_bp_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-build-progress)
 file(MAKE_DIRECTORY ${_bp_home}/run)
+# NEVER PROMOTED (NO_PROMOTE; the lead's ruling R1, 2026-11-29): its subject is the compile of its K permutations, and a
+# promoted green run put them in the shared app cache - its next run requested none (red at its solo run). The row checks
+# FIRST that none of them was cached (the batch's total of new requests is K) and fails with a named line if one was.
 jah_gpu_row(app.build_progress WARM_HOME "${_bp_home}" CLASS app TIER low NEEDS NONE
+         NO_PROMOTE "its subject is the compile of K permutations no other row draws: a promoted run caches them"
+         FRAMES 661   # its BOUND: 60 to settle + at most kFrames (300) at rest + at most kFrames + 1 for the batch
          COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_build_progress.js
          WORKING_DIRECTORY ${_bp_home}/run)
 set_tests_properties(app.build_progress PROPERTIES

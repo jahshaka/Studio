@@ -73,7 +73,9 @@ tree and the build's registration, each with its name in the failure line:
      as fresh_home.sh --promote of THAT home (and the same --cache key; WARM_HOME on jah_gpu_row /
      jah_gpu_exclusive_test, ${JAH_WARM_CONSUMER} before an add_test command). WHY: a --setup home has no exit to judge,
      so the 33 such rows never promoted and rebuilt their own content on every run (log.engine: 146,859 bytes of
-     pipelines a run); its green run promotes it now, through hard links.
+     pipelines a run); its green run promotes it now, through hard links. THE ONE EXEMPTION: a row whose subject is a
+     compile of permutations no other row draws (app.build_progress) states JAHSHAKA_NO_PROMOTE <why> (jah_gpu_row's
+     NO_PROMOTE): a promoted run would cache them, and its next run would request none.
   R15 THE SHIPPED SEED IS OFF IN THE HARNESS (URGENT #143, 2026-11-02). Every GPU row that boots the app's EngineHost
      (JAH_CLASS app, selftest, vr) carries a JAHSHAKA_SHADER_SEED entry in its ENVIRONMENT or ENVIRONMENT_MODIFICATION -
      `set:none` from the registration (tests/cmake/vram_rows.cmake), or the row's own (a seed row's `unset:`, printed) -
@@ -707,6 +709,8 @@ def r14_bad(tests):
                 warm[f] = _home_and_key(a)
     bad = []
     for t in sorted(tests, key=lambda x: x["name"]):
+        if _props(t).get(NO_PROMOTE):
+            continue
         for f in _list(_props(t).get("FIXTURES_REQUIRED")):
             if f not in warm:
                 continue
@@ -722,6 +726,7 @@ def r14_bad(tests):
     return bad
 
 
+NO_PROMOTE = "JAHSHAKA_NO_PROMOTE"
 LONG = "long"
 SANITIZER_ENV = ("ASAN_OPTIONS=", "LSAN_OPTIONS=", "UBSAN_OPTIONS=", "TSAN_OPTIONS=")
 
@@ -962,10 +967,13 @@ def the_rules_catch():
                    C("wrapped", ["sh", fh, "--promote", "/b/tests/x/w", "--", "bash", "/s/x.sh", app], FIXTURES_REQUIRED=["wfx"]),
                    C("locked", ["/s/scripts/gpu-exclusive.sh", "--label", "l", "sh", fh, "--promote", "/b/tests/x/w/", "--", app],
                      FIXTURES_REQUIRED=["wfx"]),
-                   C("coldfx", [app], FIXTURES_REQUIRED=["cfx"])])
-    check([b.split(" ")[0] for b in r14] == ["bare", "keyed", "other"],
+                   C("coldfx", [app], FIXTURES_REQUIRED=["cfx"]),
+                   C("unpromoted", [app, "--script", "x.js"], FIXTURES_REQUIRED=["wfx"], JAHSHAKA_NO_PROMOTE="its subject"),
+                   C("emptywhy", [app, "--script", "x.js"], FIXTURES_REQUIRED=["wfx"], JAHSHAKA_NO_PROMOTE="")])
+    check([b.split(" ")[0] for b in r14] == ["bare", "emptywhy", "keyed", "other"],
           "R14 flags a WARM fixture's consumer not wrapped in fresh_home.sh --promote, or promoting another home or another "
-          "--cache key; never a wrapped one (behind the lock too) or a consumer of a cold fixture (%s)" % r14)
+          "--cache key; never a wrapped one (behind the lock too), a consumer of a cold fixture or one stating "
+          "JAHSHAKA_NO_PROMOTE <why> - an empty why is flagged (%s)" % r14)
     seed = "JAHSHAKA_SHADER_SEED=set:none"
     r15, own15 = r15_bad([T("bare", JAH_CLASS="app", ENVIRONMENT_MODIFICATION=["JAHSHAKA_TEST_TIER=set:low"]),
                           T("off", JAH_CLASS="app", ENVIRONMENT_MODIFICATION=["JAHSHAKA_TEST_TIER=set:low", seed]),

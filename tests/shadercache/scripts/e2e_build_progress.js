@@ -3,8 +3,19 @@
 // before it. A --script run: no render tick between two verbs (app.scriptPolicy 'off'), so app.asyncShaders() and the
 // verb read ONE published frame between two editor.frame calls. THE LAWS:
 //   (1) CONTROL AT REST: a settled scene's answer holds no set;
-//   (2) K = 12 new material permutations (four toggles: clear coat, anisotropy, emission, the Fresnel colour; every
-//       combination its own permutation) applied before ONE frame open a Materials batch on the background compiler;
+//   (0) THE PRECONDITION, CHECKED FIRST (the lead's ruling R1): none of the K permutations was in the cache this run
+//       booted on. A cached permutation is never requested, so the batch's total of new requests is K exactly when none
+//       was; fewer is a named FAIL ("the row's permutations are already cached: <how many>"), never a pass or a vacuous
+//       red. The row is NEVER PROMOTED (NO_PROMOTE in its registration): a green run's cache stays in its home;
+//   (2) K = 12 new material permutations applied before ONE frame open a Materials batch on the background compiler.
+//       Every permutation is its own PROPERTY SET (the permutation key is properties + pieces, never a per-run value):
+//       the BRDF {Cook-Torrance (Diffuse Fresnel), Blinn-Phong (Diffuse Fresnel)} x receive shadows {on, off} x the
+//       workflow {Metallic, Specular, Specular (Fresnel)} = 12, each a Pbs property (brdf; receive_shadows;
+//       metallic_workflow / fresnel_workflow: fork Components/Hlms/Pbs/src/OgreHlmsPbs.cpp:808-820). THE PROPERTY THAT
+//       MAKES THEM THIS ROW's: the separate-diffuse-Fresnel BRDF family - no other row draws it (a grep of tests/: none),
+//       so no other row's promoted cache holds one. (Not clear coat: a non-Default BRDF carries none,
+//       engine/src/OgreMaterials.cpp:264-266; not the emissive intensity: the emissive colour is black.) Each
+//       material.set is checked: a refused key would merge two permutations;
 //   (3) THE NEVER-ZERO LAW: every answer whose Materials set reads inFlight > 0 shows a Materials row with remaining >= 1;
 //   (4) NOT VACUOUS (CODING_RULES § 6, the lead's ruling): at least one answer read inFlight > 0, inside the BOUND;
 //   (5) the batch's fraction landed / total never falls answer to answer;
@@ -41,9 +52,14 @@ check(p.sets.length === 0, "(1) CONTROL at rest: no set (" + p.sets.length + " r
 
 // (2) K new permutations before one frame
 var spheres = scene.addPrimitive("sphere", { position: [0, 1, 0], count: K });
-for (var k = 1; k <= K; ++k)
-    material.set(spheres[k - 1], { baseColor: "#8090a0", clearCoat: (k & 1) ? 0.6 : 0.0, anisotropy: (k & 2) ? 0.5 : 0.0,
-                                   emissiveIntensity: (k & 4) ? 2.0 : 0.0, useFresnelColor: (k & 8) ? true : false });
+var workflows = ["Metallic", "Specular", "Specular (Fresnel)"], setRefused = [];
+var brdfs = ["Cook-Torrance (Diffuse Fresnel)", "Blinn-Phong (Diffuse Fresnel)"];
+for (var k = 0; k < K; ++k)
+    if (!material.set(spheres[k], { baseColor: "#8090a0", brdf: brdfs[k & 1], receiveShadows: (k & 2) ? false : true,
+                                    workflow: workflows[k >> 2] }))
+        setRefused.push(k + ": " + app.lastError());
+check(setRefused.length === 0, "(2) every permutation's material.set was taken (" + setRefused.join("; ") + ")");
+var batchTotal = 0;
 var seen = false, inFlightAnswers = 0, neverZero = true, fractionHeld = true, lastFraction = -1;
 var doneAt = -1, goneAfterDone = false, frames = 0;
 for (; frames < kFrames; ++frames) {
@@ -57,6 +73,7 @@ for (; frames < kFrames; ++frames) {
         var f = r.total > 0 ? r.landed / r.total : 0;
         if (f < lastFraction) fractionHeld = false;
         lastFraction = f;
+        batchTotal = r.total;
         if (r.remaining === 0 && !r.intakeOpen) doneAt = frames;
     }
     if (inFlight > 0) {
@@ -64,6 +81,13 @@ for (; frames < kFrames; ++frames) {
         if (!r || r.remaining < 1) neverZero = false;
     }
 }
+if (batchTotal < K) {
+    console.log("FAIL: (0) the row's permutations are already cached: " + (K - batchTotal) + " of " + K + " (the batch " +
+                "requested " + batchTotal + ") - the cache this run booted on holds them; nothing else is judged");
+    console.log("app.build_progress: FAILED (" + (failures + 1) + ")");
+    throw new Error("the row's permutations are already cached");
+}
+check(batchTotal === K, "(0) none of the K permutations was cached: the batch requested " + batchTotal + " (K = " + K + ")");
 check(seen, "(2) a Materials batch appeared");
 check(neverZero, "(3) every answer with Materials work in flight showed remaining >= 1");
 check(inFlightAnswers >= 1, "(4) NOT VACUOUS: " + inFlightAnswers + " answer(s) read inFlight > 0 (>= 1)");
