@@ -329,6 +329,26 @@ jah_gpu_row(engine.compute_key_live CLASS engine FRAMES 2
          COMMAND test_engine_compute_key_live
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.compute_key_live PROPERTIES TIMEOUT 60 LABELS "engine")
+# engine.build_sets_live (SHADER-SYSTEM-1 7.4a) - THE SETS' COUNTS AS PUBLISHED, LIVE: an asynchronous scene's three new
+# materials, then every ray build launched and held a few frames: nothing falls, the Materials total fixed at its close,
+# the remaining never 0 while work is in flight (the case met: the control), the Ray tracing batch joined at the
+# kAheadPipelines sum (test_engine_build_sets_live.cpp). COLD: a cache's recipes would serve the materials it counts.
+# 651 frames on a primed driver cache (its prime pays the ray pipelines' cold compiles once).
+add_executable(test_engine_build_sets_live test_engine_build_sets_live.cpp)
+set_target_properties(test_engine_build_sets_live PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_build_sets_live PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_engine_build_sets_live PRIVATE JahshakaEngine OgreNext)
+add_dependencies(test_engine_build_sets_live JahshakaEngineMedia)
+jah_gpu_row(engine.build_sets_live CLASS engine FRAMES 651
+         COLD "the subject is the materials' permutations a cache's recipes would serve"
+         COMMAND test_engine_build_sets_live
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.build_sets_live PROPERTIES TIMEOUT 60 LABELS "engine")
 # engine.placeholders_door (SHADER-SYSTEM-1 7.0, the landing's red gi.card_build_late.pso) - THE PLACEHOLDERS-ONLY TEST DOOR
 # REACHES THE COMPILER FROM ANY CALL ORDER: set before any view, the compiler holds it after a view and a frame; off after
 # the setter(false); the control, set with the view existing (test_engine_placeholders_door.cpp). 4 frames.
@@ -878,14 +898,16 @@ add_test(NAME engine.ray_ahead_door COMMAND test_ray_ahead_door)
 set_tests_properties(engine.ray_ahead_door PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.ray_ahead_door)
 
-# engine.build_burst — THE BUILDS' BURST (SHADER-SYSTEM-1 stage 7; BuildBurst.h): the notice's "n of m" - a burst begins
-# when the pending count rises from 0, counts its own landings from its own base, and reads m of m when it ends. CPU only.
-add_executable(test_build_burst test_build_burst.cpp)
-set_target_properties(test_build_burst PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(test_build_burst PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
-add_test(NAME engine.build_burst COMMAND test_build_burst)
-set_tests_properties(engine.build_burst PROPERTIES TIMEOUT 60 LABELS "engine")
-jah_no_display(engine.build_burst)
+# engine.build_sets — THE SETS' BATCHES (SHADER-SYSTEM-1 stage 7.4a; BuildSets.h): the notice's "n of m" a set - a
+# batch's intake closes after two quiet publishes and fixes its total, a later request opens the next, landings fill the
+# batches oldest first, nothing falls, and the remaining never reads 0 while work is in flight. CPU only.
+add_executable(test_build_sets test_build_sets.cpp)
+set_target_properties(test_build_sets PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_build_sets PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src
+                                                   ${CMAKE_SOURCE_DIR}/irisgl/engine/include)
+add_test(NAME engine.build_sets COMMAND test_build_sets)
+set_tests_properties(engine.build_sets PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.build_sets)
 # engine.compiler_class_counts — THE COUNTS BY CLASS's TWO MOVE PATHS (SHADER-SYSTEM-1 7.E; the fork's HlmsAsyncCompiler): an
 # ahead job promoted and one waited for, each re-tagged FRAME and counted; requests - moves = submits, the resolves by class.
 # A bare Root (its log) and the test's own compiler, one service thread held by a blocker. CPU code row.

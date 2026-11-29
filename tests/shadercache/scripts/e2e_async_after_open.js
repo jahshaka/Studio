@@ -6,6 +6,16 @@
 // OUTDIR is prepended by the driver.
 function st() { return app.asyncShaders(); }
 function live() { return app.shaderCache().liveCompiles; }
+// THE TWO FRAME SETS' NEWEST BATCHES (sets[0] Materials, sets[1] Lighting) summed: a phase's change asks either
+function frameSets(s) {
+    var o = { landed: 0, total: 0, inFlight: 0, intakeOpen: false };
+    for (var i = 0; i < 2; ++i) {
+        var b = s.sets[i].batches[0];
+        o.landed += b.landed; o.total += b.total; o.inFlight += b.inFlight;
+        o.intakeOpen = o.intakeOpen || b.intakeOpen;
+    }
+    return o;
+}
 var r = { phases: [], frames: [] };
 r.startup = app.shaderCache();   // what the startup build compiled (0 when the seed served it: the driver reads it)
 app.setAsyncShaders(true);
@@ -38,8 +48,10 @@ function phase(label, change) {
         var s = st();
         if (ms > p.worstFrameMs) p.worstFrameMs = ms;
         if (s.pending > p.pendingPeak) p.pendingPeak = s.pending;
-        // THE NOTICE's FACT (SHADER-SYSTEM-1 stage 7): the burst's "n of m" as the engine publishes it
-        if (s.pending > 0 && s.shaderBurst.total > p.burstPeakTotal) p.burstPeakTotal = s.shaderBurst.total;
+        // THE NOTICE's FACT (SHADER-SYSTEM-1 stage 7.4a): the Materials and Lighting sets' newest batches as the engine
+        // publishes them
+        var mt = frameSets(s);
+        if (s.pending > 0 && mt.total > p.burstPeakTotal) p.burstPeakTotal = mt.total;
         // The first frame that drew a placeholder is photographed as presented.
         if (!p.pictureDuring && s.placeholderDraws > before.placeholderDraws) {
             p.pictureDuring = OUTDIR + "/" + label + "_during.png";
@@ -51,7 +63,7 @@ function phase(label, change) {
     editor.frame(120);
     var after = st();
     p.pendingEnd = after.pending;
-    p.burstEnd = after.shaderBurst;
+    p.burstEnd = frameSets(after);
     p.placeholderDraws = after.placeholderDraws - before.placeholderDraws;
     p.pendingSkips = after.pendingSkips - before.pendingSkips;
     p.failed = after.failed - before.failed;

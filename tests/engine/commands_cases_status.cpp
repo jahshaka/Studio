@@ -161,7 +161,8 @@ void casesStatus(Fixture &f)
     tableLaws<VrBindingBlock>("VrBindingBlock");
     tableLaws<StreamingWork>("StreamingWork");
     tableLaws<AsyncShaderStats>("AsyncShaderStats");
-    tableLaws<AsyncShaderStats::Burst>("AsyncShaderStats::Burst");
+    tableLaws<AsyncShaderStats::BuildSet>("AsyncShaderStats::BuildSet");
+    tableLaws<AsyncShaderStats::BuildSet::Batch>("AsyncShaderStats::BuildSet::Batch");
     tableLaws<MonitorStatus>("MonitorStatus");
     tableLaws<ShadowStatus>("ShadowStatus");
     tableLaws<ShadowMapInfo>("ShadowMapInfo");
