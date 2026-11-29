@@ -9,7 +9,7 @@
 // F0 0.04), no sky. THE CLOSED FORM (checked by hand): a wall's surface radiance is its emission plus its re-emission of
 // what it gathers, L = E + a' <L_in> - <L_in> the cosine-weighted mean radiance its hemisphere sees, a' the material's WHOLE
 // lobe integral: Form B's coupled diffuse rho ( 1 - Es-bar ) plus the 4 % specular layer's Es-bar = F0 A-bar + B-bar
-// (tests/support/ggx_albedo.h's CoupledLobe, by direct integration, which derives it; gi.bounce_series (2)'s a'). In a
+// (src/lab/ggx_albedo.h's CoupledLobe, by direct integration, which derives it; gi.bounce_series (2)'s a'). In a
 // SEALED room of one E and one a' the uniform L* = E / (1 - a') satisfies it EXACTLY at every point (every direction of
 // every hemisphere ends on a wall at L*, so <L_in> = L*), and it is the UNIQUE fixed point (a' < 1: a contraction).
 // a' = 0.9 x 0.98099 + 0.01901 = 0.90190, L* = 0.1 / 0.09810 = 1.01938.
@@ -81,7 +81,7 @@
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
-#include "../support/ggx_albedo.h"
+#include "../../src/lab/ggx_albedo.h"
 #include "../support/lawline.h"
 
 #include <algorithm>

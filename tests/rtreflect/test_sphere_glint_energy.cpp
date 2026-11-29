@@ -2,7 +2,7 @@
 // by MATERIAL-ENERGY-1 stage 3c, the lead's P8 (c): a lamp's size widens its glint's distribution, never what it reflects).
 // CPU: the fork's SHIPPED jahSphereLightWiden (JahSpecularAlbedo_piece_all.any, compiled as C++ with JahBrdf through
 // tests/support/glsl_as_cpp.h, on irisgl's shipped table: tests/support/lobe_energy.h) against integrals taken
-// independently of the table by the converged instrument (tests/support/ggx_albedo.h).
+// independently of the table by the converged instrument (src/lab/ggx_albedo.h).
 //
 // THE DERIVATION. A uniform sphere of radiance L_e and angular radius s, its centre at cosine mu and wholly above the
 // horizon, gives the irradiance E = pi L_e sin^2 s mu (the point's at its centre). What the surface reflects of it over
@@ -30,7 +30,7 @@
 #include <vector>
 
 #include "lobe_energy.h"
-#include "ggx_albedo.h"
+#include "../../src/lab/ggx_albedo.h"
 
 static int failures = 0;
 #define CHECK_MSG(cond, ...)                                                    \

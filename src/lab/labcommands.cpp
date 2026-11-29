@@ -51,14 +51,14 @@ const std::vector<VerbDoc> &verbs()
         { "hemi", "hemi x,y,z nx,ny,nz N", 3, 3,
           "THE IRRADIANCE AT A CARD TEXEL THREE WAYS at one frame (REDS-1): (a) the card's Gather layer (its TLAS gather's "
           "envColourD), (b) the screen probes' irradiance at the pixel the texel projects to (the HDR pixel over albedo x "
-          "DA(N.V, r): run it in `photon diffuse`), (c) a brute-force hemisphere of N x N stratified cosine rays through the "
+          "(1 - Es(N.V)), the coupled diffuse's directional albedo: run it in `photon diffuse`), (c) a brute-force hemisphere of N x N stratified cosine rays through the "
           "TLAS from the texel, a hit on photon-contact's mirror floor continued once by reflection, a diffuse hit read from "
           "its card (stored radiance, no view restore)" },
         { "cardat", "cardat x,y,z nx,ny,nz", 2, 2,
           "THE CARD AT A WORLD POINT against the drawn pixel (REDS-1): Scene::readCardAt at the point and normal - the "
-          "texel's stored radiance (its direct at V = N, its indirect diffuse half, its flat), its point and roughness - "
-          "the INDIRECT half toward the camera (x DA(N.V, r) / DA_hemi(r), the card read's environment view term, the "
-          "lobe's closed form) and the HDR pixel the texel's point projects to (its own and its 3 x 3 mean; the view's "
+          "texel's stored radiance (its direct and indirect diffuse halves at the mean view, its flat), its point and "
+          "roughness - the INDIRECT half toward the camera (x (1 - Es(N.V)) / (1 - Es-bar), the card read's view term, the "
+          "coupled lobe by the suites' quadrature) and the HDR pixel the texel's point projects to (its own and its 3 x 3 mean; the view's "
           "float readback is turned on and two frames drawn first). Run it in `photon diffuse` to hold the card's "
           "indirect half against the drawn indirect diffuse" },
         { "sideshares", "sideshares file", 1, 1,

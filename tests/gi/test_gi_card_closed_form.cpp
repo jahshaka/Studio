@@ -7,7 +7,7 @@
 // room. A sealed room escapes nothing, so on the INNER faces the series' limit is
 //     L = E / ( 1 - a' ),   a' = rho ( 1 - Es-bar(1) ) + Es-bar(1),   Es-bar = F0 A-bar + B-bar
 // (the material's whole lobe - Form B's coupled diffuse and the specular layer - by direct integration,
-// tests/support/ggx_albedo.h's CoupledLobe, which derives it - never read from the engine's tables), and
+// src/lab/ggx_albedo.h's CoupledLobe, which derives it - never read from the engine's tables), and
 // on the OUTER faces, which see the black void alone, L = E exactly.
 // THE BAR IS THE STORE'S QUANTUM q (the lead's ruling, R12): one half-float step at the reference.
 // THE LAWS, at the cards' rest:
@@ -31,7 +31,7 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
-#include "../support/ggx_albedo.h"
+#include "../../src/lab/ggx_albedo.h"
 
 #include <algorithm>
 #include <cmath>

@@ -11,7 +11,7 @@
 // do not hold E / (1 - a') - the reference prints both), with the walls' BRDF as the engine holds them:
 //   * a MATTE wall STORES E + a' G, G the cosine-weighted mean incoming radiance and a' = rho ( 1 - Es-bar ) + Es-bar,
 //     Es-bar = 0.04 A-bar(1) + B-bar(1) - the material's whole lobe (Form B's coupled diffuse and the dielectric's 4 %
-//     specular share) by direct integration, card_closed_form's a' (tests/support/ggx_albedo.h's CoupledLobe) - and SENDS
+//     specular share) by direct integration, card_closed_form's a' (src/lab/ggx_albedo.h's CoupledLobe) - and SENDS
 //     a ray arriving at cos mu E + ( rho ( 1 - Es( mu ) ) + Es-bar ) G: the readers' view restore (jahHitBounceToward,
 //     jah_card_view.glsl), the coupled diffuse at its directional albedo;
 //   * the MIRROR sends E (its emission, Lambertian) plus R( mu ) times the radiance along its mirror direction,
@@ -38,7 +38,7 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
-#include "../support/ggx_albedo.h"
+#include "../../src/lab/ggx_albedo.h"
 
 #include <algorithm>
 #include <chrono>

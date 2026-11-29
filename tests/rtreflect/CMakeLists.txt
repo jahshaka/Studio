@@ -110,7 +110,7 @@ set_tests_properties(rtreflect.sphere_glint PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 set_tests_properties(rtreflect.sphere_glint PROPERTIES JAHSHAKA_TEST_FRAMES 37)
 # rtreflect.sphere_glint_energy (CPU; MATERIAL-ENERGY-1 stage 3c) — A SPHERE LIGHT'S GLINT REFLECTS THE SPHERE'S FLUX: the
 # fork's shipped jahSphereLightWiden (JahSpecularAlbedo, compiled with JahBrdf as C++: tests/support/glsl_as_cpp.*) on the
-# shipped table, against the converged instrument (tests/support/ggx_albedo.h): the lamp's furnace within the table's
+# shipped table, against the converged instrument (src/lab/ggx_albedo.h): the lamp's furnace within the table's
 # derived read error, the exact sphere within 1 % of E; the image-space normaliser out of it (the negative control).
 include(${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake)
 add_executable(test_sphere_glint_energy test_sphere_glint_energy.cpp)

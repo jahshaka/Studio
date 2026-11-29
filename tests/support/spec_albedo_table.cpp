@@ -4,7 +4,7 @@
 //
 // WHAT IT MAKES TRUE BY CONSTRUCTION (the lead's P1 and P7):
 //  1 THE NODES ARE THE INTEGRAL: entry ( i, j ) = A, B at v = i / 31, r = j / 31 by the converged instrument
-//    (tests/support/ggx_albedo.h) at tolerance kTol; its own error is measured here against kTol / 100 and stated.
+//    (src/lab/ggx_albedo.h) at tolerance kTol; its own error is measured here against kTol / 100 and stated.
 //  2 THE HEMISPHERICAL ROWS ARE THE EXACT MOMENT OF THE BILINEAR DIRECTIONAL TABLE (P1): what the read returns, integrated,
 //    so Form B's furnace holds exactly for every F0 and kS (engine.lobe_energy's L2). The moment of the read along v is
 //    linear in the nodes: on cell i, v = h ( i + t ), A = a_i ( 1 - t ) + a_( i+1 ) t, so
@@ -23,7 +23,7 @@
 #include <cstdio>
 #include <vector>
 
-#include "ggx_albedo.h"
+#include "../../src/lab/ggx_albedo.h"
 
 namespace {
 constexpr int kGrid = 32;
@@ -139,7 +139,7 @@ int main(int argc, char **argv)
         "// and B-bar likewise. The voxel store re-emits the metal's share of the lobe with them, a ray's hit\n"
         "// shades a metal with the directional term, and the pixel's environment term reads it.\n"
         "//\n"
-        "// THE NODES ARE THE INTEGRAL: entry ( i, j ) by a converged quadrature (Studio's tests/support/ggx_albedo.h:\n"
+        "// THE NODES ARE THE INTEGRAL: entry ( i, j ) by a converged quadrature (Studio's src/lab/ggx_albedo.h:\n"
         "// the visibility's edge solved, globally adaptive Gauss-Kronrod) at tolerance %.0e - it moves by %.2g\n"
         "// against %.0e. THE HEMISPHERICAL ROWS ARE THE EXACT MOMENT OF THE BILINEAR DIRECTIONAL TABLE: what\n"
         "// jahSpecularAlbedo returns, integrated (2 h^2 [ a_i ( i / 2 + 1 / 6 ) + a_( i+1 ) ( i / 2 + 1 / 3 ) ] per cell,\n"

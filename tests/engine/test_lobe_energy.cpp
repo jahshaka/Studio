@@ -15,7 +15,7 @@
 //
 // THE LAW IN TWO PARTS (the lead's ruling 2026-11-22):
 // (L1) THE TABLE IS THE LOBE'S INTEGRAL, WITHIN ITS DERIVED BOUND (P7, stage 3a): the shipped read against the CONVERGED
-//      instrument (tests/support/ggx_albedo.h: the visibility's edge solved, adaptive Gauss-Kronrod - the old reference,
+//      instrument (src/lab/ggx_albedo.h: the visibility's edge solved, adaptive Gauss-Kronrod - the old reference,
 //      enginetest::ggxSpecularAlbedo, moved by 1e-3 between n 2048 and 4096 at grazing with F0 1). THE INSTRUMENT FIRST:
 //      its move between tolerance kRowTol and kRowTol / 100 on a sub-grid is measured here and must be <= kRefErr - a
 //      reference error is never read as a table error. THE BAR: | dA | <= kErrA[ band ] + kRefErr, | dB | <= kErrB[ band ]
@@ -61,7 +61,7 @@
 #include <vector>
 
 #include "lobe_energy.h"
-#include "ggx_albedo.h"
+#include "../../src/lab/ggx_albedo.h"
 
 using namespace lobeenergy;
 

@@ -28,6 +28,7 @@
 #include "jahshaka/engine/Stats.h"
 #include "jahshaka/engine/Script.h"
 #include "jahshaka/engine/Stillness.h"
+#include "ggx_albedo.h"
 
 #include <QDir>
 #include <QFile>
@@ -89,21 +90,16 @@ const Colour kViewClear(0, 0, 0);
 
 const char *tierName(int t) { return tierNames()[size_t(std::max(0, std::min(3, t)))].c_str(); }
 
-// THE DIFFUSE LOBE'S DIRECTIONAL AND HEMISPHERICAL ALBEDO, the fork's closed form (JahDiffuseAlbedo_piece_all.any,
-// REDS-1): cardat's and hemi's view term
-double labDiffuseAlbedo(double v, double r)
+// THE DIFFUSE LOBE'S DIRECTIONAL AND HEMISPHERICAL ALBEDO, Form B's (the coupled diffuse, MATERIAL-ENERGY-1): the
+// suites' one helper, src/lab/ggx_albedo.h's CoupledLobe, by its own quadrature - 1 - Es( v ) and 1 - Es-bar at the
+// texel's own specular (`f0kS` = F0 x kS and `kS`, as CardSample holds them; `r` perceptual): cardat's and hemi's view term
+double labDiffuseAlbedo(double v, double r, double f0kS, double kS)
 {
-    v = std::clamp(v, 0.0, 1.0);
-    r = std::clamp(r, 0.0, 1.0);
-    const double t = 1.0 - v, b = t * t * t * t * t, al = 1.5 * r - 1.0, rv = r * v, ef = 1.0 + (1.0 / 1.51 - 1.0) * r;
-    return ef * (1.0 + al / 21.0 + rv / 84.0 +
-                 b * (al + rv * 2.0 / 3.0 + al * al / 21.0 + al * rv / 42.0 + r * r * (11.0 - 9.0 * v * v) / 504.0));
+    return ggxalbedo::coupledLobe(std::clamp(r, 0.0, 1.0), f0kS, kS).albedo(std::clamp(v, 0.0, 1.0));
 }
-double labDiffuseAlbedoHemi(double r)
+double labDiffuseAlbedoHemi(double r, double f0kS, double kS)
 {
-    r = std::clamp(r, 0.0, 1.0);
-    const double al = 1.5 * r - 1.0, ef = 1.0 + (1.0 / 1.51 - 1.0) * r;
-    return ef * (1.0 + al * 2.0 / 21.0 + r / 63.0 + al * al / 441.0 + al * r / 3528.0 + r * r * 123.0 / 127008.0);
+    return ggxalbedo::coupledLobe(std::clamp(r, 0.0, 1.0), f0kS, kS).albedoHemi();
 }
 
 bool parsePose(const std::string &word, iris::Vec3 &eye, iris::Vec3 &target)
@@ -963,8 +959,6 @@ bool Session::exec(const Command &c)
             renderFrames(2);
             ImageF img;
             const bool hdrOk = mView->readPixelsHdr(img);
-            const auto da = labDiffuseAlbedo;
-            const auto daHemi = labDiffuseAlbedoHemi;
             const auto dot = [](const double *u, const double *v) { return u[0] * v[0] + u[1] * v[1] + u[2] * v[2]; };
             const auto unit = [&](double *u) { const double l = std::sqrt(dot(u, u)); if (l > 0.0) for (int k = 0; k < 3; ++k) u[k] /= l; };
             const iris::Vec3 ce = mCamera.position(), ct = mCamera.target();
@@ -975,7 +969,8 @@ bool Session::exec(const Command &c)
             unit(V);
             const double NdotV = std::max(0.0, dot(Nw, V));
             const double r = std::sqrt(std::max(0.0, double(cs.roughness)));
-            const double envFactor = da(NdotV, r) / std::max(daHemi(r), 1e-4);
+            const double envFactor = labDiffuseAlbedo(NdotV, r, cs.specularF0[1], cs.specularWeight) /
+                                     std::max(labDiffuseAlbedoHemi(r, cs.specularF0[1], cs.specularWeight), 1e-4);
             // the texel's point in the picture (the lab's camera: its vertical angle, the view's aspect)
             double f[3] = { G[0] - E[0], G[1] - E[1], G[2] - E[2] };
             unit(f);
@@ -1028,8 +1023,8 @@ bool Session::exec(const Command &c)
             const double alb = double(cs.albedo[1]) * 3.14159265358979;   // kD x pi: the albedo
             // (a) THE CARD'S GATHER LAYER (its last TLAS gather's envColourD) and the check that the indirect half is it
             const double gA = cs.gather[1];
-            const double gCheck = cs.indirect[1] / std::max(1e-12, alb * labDiffuseAlbedoHemi(r));
-            // (b) THE SCREEN PROBES' IRRADIANCE AT THE PIXEL: the diffuse view's pixel over albedo x DA(N.V, r)
+            const double gCheck = cs.indirect[1] / std::max(1e-12, alb * labDiffuseAlbedoHemi(r, cs.specularF0[1], cs.specularWeight));
+            // (b) THE SCREEN PROBES' IRRADIANCE AT THE PIXEL: the diffuse view's pixel over albedo x (1 - Es(N.V))
             ImageF img;
             double gB = -1.0;
             const iris::Vec3 ce = mCamera.position(), ct = mCamera.target();
@@ -1049,7 +1044,7 @@ bool Session::exec(const Command &c)
                 unit(V);
                 if (zc > 0.0 && px >= 0 && py >= 0 && px < int(img.width) && py < int(img.height))
                     gB = double(img.at(unsigned(px), unsigned(py)).g) /
-                         std::max(1e-12, alb * labDiffuseAlbedo(std::max(0.0, dot(Nw, V)), r));
+                         std::max(1e-12, alb * labDiffuseAlbedo(std::max(0.0, dot(Nw, V)), r, cs.specularF0[1], cs.specularWeight));
             }
             // (c) THE BRUTE-FORCE HEMISPHERE AT THE TEXEL: m x m stratified cosine rays through the TLAS; a hit on the
             // mirror floor (photon-contact's: y 0.02, roughness 0, metal 1, F0 0.9) continues once by reflection weighted

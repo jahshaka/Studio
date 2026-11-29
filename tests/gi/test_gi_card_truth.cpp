@@ -13,7 +13,7 @@
 //     L(P -> V) = I mu atten(d) [ rho g(N.L, N.V) + F0 A(mu) + w B(mu) ]
 // - HlmsPbs's BRDF_Default diffuse lobe toward V (Form B, the coupled diffuse: g = (1 - Es(N.L)) (1 - Es(N.V)) /
 // (1 - Es-bar), Es = F0 A + w B) and, for a GATHER ray, the specular lobe's integral (the lead's ruling:
-// jah_rq_hit_direct.glsl's JAH_HIT_LOBE_INTEGRAL), A and B integrated here from the GGX lobe (tests/support/ggx_albedo.h's
+// jah_rq_hit_direct.glsl's JAH_HIT_LOBE_INTEGRAL), A and B integrated here from the GGX lobe (src/lab/ggx_albedo.h's
 // CoupledLobe), never read from the engine's tables. The ray tier at High.
 // THE BAR IS THE STORE'S QUANTUM q (the lead's ruling, R12): one half-float step at the reference R,
 // 2^(floor(log2 R) - 10) - every store and readback here is RGBA16F.
@@ -54,7 +54,7 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
-#include "../support/ggx_albedo.h"
+#include "../../src/lab/ggx_albedo.h"
 #include "../support/lightfalloff.h"
 #include "../support/lawline.h"
 

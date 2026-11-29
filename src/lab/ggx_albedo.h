@@ -1,6 +1,8 @@
 // THE SPECULAR LOBE'S DIRECTIONAL ALBEDO, CONVERGED (MATERIAL-ENERGY-1 stage 3a, the lead's P7): the instrument that
 // GENERATES the shipped table (tests/support/spec_albedo_table.cpp -> irisgl PhotonSpecularAlbedo.h) and that
-// engine.lobe_energy's L1 holds the table's read against. ONE source for both (the lead's call 5).
+// engine.lobe_energy's L1 holds the table's read against. ONE source for both (the lead's call 5). It lives in src/lab
+// (MATERIAL-ENERGY-1 stage 5): jahlab's card verbs read its CoupledLobe too, and no src/ file includes a tests/ path
+// (source.sqlite_one_door law 4); the suites include it from here. Pure arithmetic: no engine, no Qt.
 //
 // THE LOBE: HlmsPbs's BRDF_Default specular (200.BRDFs_piece_ps.any; JahBrdf's jahSpecularLobe states it): GGX D with
 // alpha = max( r^2, 0.001 ) (the pixel's clamp), the height-correlated Smith visibility, Schlick's Fresnel on V.H;
@@ -51,7 +53,7 @@ AB integrate(const F &f, const double *p, int n, double tol, double &err, int ma
                                   0.169004726639267903, 0.190350578064785410, 0.204432940075298892, 0.209482141084727828 };
     static const double wg[4] = { 0.129484966168869693, 0.279705391489276668, 0.381830050505118945, 0.417959183673469388 };
     struct Part {
-        double a, b, A, B, err;
+        double a = 0.0, b = 0.0, A = 0.0, B = 0.0, err = 0.0;
         bool operator<(const Part &o) const { return err < o.err; }
     };
     auto rule = [&](double a, double b) {
