@@ -737,9 +737,19 @@ int main(int argc, char **argv)
         check(heldFrames > 0 && withTerm == heldFrames, w);
         check(inFlight() >= 1u, "the held builds are in flight to the hold's end");
         e->setArm("rays.buildHold", 0.0);   // THE BUILDS LAND
-        const int rest = toRest(e, h.scene, frames);
-        std::printf("   at rest %d frames after the release\n", rest);
-        check(rest >= 0, "(2) released, the room comes to rest");
+        // (2) the compile service's published "nothing pending" FIRST: its compiles are wall-clock work (a cold shared
+        // cache compiled 22+ shaders past the rest's 1500-frame cap: spikes/m1c/repro-gi.card_build_late.silent/), waited
+        // on and capped only by the order row's fixture cap; then the rest's frames, counted from it
+        int quietAt = -1;
+        for (int f = 0; f < kOrderCap && quietAt < 0; ++f) {
+            enginetest::frames(e, 1);
+            ++frames;
+            if (e->published().shaders.pending == 0u) quietAt = f;
+        }
+        const int rest = quietAt >= 0 ? toRest(e, h.scene, frames) : -1;
+        std::printf("   the service quiet %d frames after the release (cap %d), at rest %d frames after it\n", quietAt,
+                    kOrderCap, rest);
+        check(quietAt >= 0 && rest >= 0, "(2) released, the room comes to rest");
         checkComplete("the silent room", h.scene);
         drop(e, h);
         std::printf("\n%s (%d failures, %d frames)\n", g_fail ? "FAIL" : "PASS", g_fail, frames);
