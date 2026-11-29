@@ -921,13 +921,23 @@ jah_no_display(engine.ray_ahead_door)
 # engine.build_sets — THE SETS' BATCHES (SHADER-SYSTEM-1 stage 7.4a; BuildSets.h): the notice's "n of m" a set - a
 # batch's intake closes after two quiet publishes and fixes its total, a later request opens the next, landings fill the
 # batches oldest first, nothing falls, and the remaining never reads 0 while work is in flight. CPU only.
-add_executable(test_build_sets test_build_sets.cpp)
+add_executable(test_build_sets test_build_sets.cpp ${CMAKE_SOURCE_DIR}/irisgl/engine/src/BuildProgress.cpp)
 set_target_properties(test_build_sets PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(test_build_sets PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src
                                                    ${CMAKE_SOURCE_DIR}/irisgl/engine/include)
 add_test(NAME engine.build_sets COMMAND test_build_sets)
 set_tests_properties(engine.build_sets PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.build_sets)
+# engine.build_progress_rule — THE NOTICE's ROWS (SHADER-SYSTEM-1 stage 7.4b-1; Shaders.h buildProgressRows, the one rule
+# app.buildProgress, the dialog, the toast and jahlab call): hidden at zero work, the never-zero law over a batch whose total
+# is 0 while its job is queued, a set with nothing open shown done one more answer then omitted. CPU only (the rule's one
+# source file compiled in: pure, std only).
+add_executable(test_build_progress_rule test_build_progress_rule.cpp ${CMAKE_SOURCE_DIR}/irisgl/engine/src/BuildProgress.cpp)
+set_target_properties(test_build_progress_rule PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_build_progress_rule PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/include)
+add_test(NAME engine.build_progress_rule COMMAND test_build_progress_rule)
+set_tests_properties(engine.build_progress_rule PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.build_progress_rule)
 # engine.compiler_class_counts — THE COUNTS BY CLASS's TWO MOVE PATHS (SHADER-SYSTEM-1 7.E; the fork's HlmsAsyncCompiler): an
 # ahead job promoted and one waited for, each re-tagged FRAME and counted; requests - moves = submits, the resolves by class.
 # A bare Root (its log) and the test's own compiler, one service thread held by a blocker. CPU code row.

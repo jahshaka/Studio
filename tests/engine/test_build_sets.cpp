@@ -26,11 +26,15 @@ using jahshaka::engine::AsyncShaderStats;
 using jahshaka::engine::BuildBatches;
 using Batch = AsyncShaderStats::BuildSet::Batch;
 
-/// The remaining a reader shows (the domain's rule; 7.4b-1 writes the one function the hosts call).
+/// The remaining a reader shows: the one rule the hosts call (Shaders.h buildProgressRows, 7.4b-1), over a set whose
+/// newest batch is `b` (no row: a set with nothing open and no previous answer - remaining 0)
 static unsigned remaining(const Batch &b)
 {
-    const unsigned open = b.total > b.landed ? b.total - b.landed : 0u;
-    return std::max({ open, b.inFlight, b.inFlight > 0u ? 1u : 0u });
+    AsyncShaderStats s;
+    s.sets[0].name = "x";
+    s.sets[0].batches[0] = b;
+    const std::vector<jahshaka::engine::BuildProgressRow> rows = jahshaka::engine::buildProgressRows(s, {});
+    return rows.empty() ? 0u : rows[0].remaining;
 }
 
 int main()

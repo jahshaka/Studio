@@ -374,6 +374,15 @@ QVector<VerbInfo> AppApi::verbs() const
           "closed and that number 0. building names the ray set's longest-running pipeline create. rayTableMisfits "
           "counts ray builds whose pipelines differed from the engine's table (0 on a sound build).",
           Needs::Engine },
+        { "buildProgress", "app.buildProgress(prev?) -> {sets[{name, batch, landed, total, remaining, intakeOpen, building}]}",
+          "WHAT IS STILL BUILDING, as every notice shows it (SHADER-SYSTEM-1 7.4b-1): the engine's one rule over the "
+          "sets of app.asyncShaders (the open's dialog, the toast and jahlab call the same). One row a batch: batch 0 "
+          "the set's newest, 1 the one before (shown only while not done); remaining = max(total - landed, inFlight), "
+          "so it never reads 0 while the set's work is queued or running; a row is done with its intake closed and "
+          "remaining 0. A set with no work is absent; a set with nothing open is shown done ONE more answer, then "
+          "absent - judged against prev, the caller's previous answer handed back (none: a done set is absent). "
+          "Stateless: each caller keeps its own history.",
+          Needs::Engine },
         { "setAsyncShaders", "app.setAsyncShaders(on) -> app.asyncShaders()",
           "Turns the background compile policy on or off for this session (see app.asyncShaders). A "
           "scripted run starts with it off so every frame it draws is a complete picture; a test of "
@@ -1210,6 +1219,31 @@ QVariantMap AppApi::asyncShaders()
         m["atGate"] = at;
     }
     return m;
+}
+
+QVariantMap AppApi::buildProgress(const QVariantMap &prev)
+{
+    std::vector<jahshaka::engine::BuildProgressRow> before;
+    for (const QVariant &v : prev.value(QStringLiteral("sets")).toList()) {
+        const QVariantMap r = v.toMap();
+        jahshaka::engine::BuildProgressRow row;
+        row.name = r.value(QStringLiteral("name")).toString().toStdString();
+        row.batch = r.value(QStringLiteral("batch")).toUInt();
+        row.remaining = r.value(QStringLiteral("remaining")).toUInt();
+        row.intakeOpen = r.value(QStringLiteral("intakeOpen")).toBool();
+        before.push_back(row);
+    }
+    QVariantList sets;
+    if (auto engine = EngineHost::instance().engine())
+        for (const jahshaka::engine::BuildProgressRow &r : jahshaka::engine::buildProgressRows(engine->published().shaders, before))
+            sets.append(QVariantMap{ { QStringLiteral("name"), QString::fromStdString(r.name) },
+                                     { QStringLiteral("batch"), r.batch },
+                                     { QStringLiteral("landed"), r.landed },
+                                     { QStringLiteral("total"), r.total },
+                                     { QStringLiteral("remaining"), r.remaining },
+                                     { QStringLiteral("intakeOpen"), r.intakeOpen },
+                                     { QStringLiteral("building"), QString::fromStdString(r.building) } });
+    return QVariantMap{ { QStringLiteral("sets"), sets } };
 }
 
 QVariantMap AppApi::setAsyncShaders(bool on)

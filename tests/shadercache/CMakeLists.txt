@@ -157,6 +157,24 @@ jah_gpu_row(shader.async_after_open CLASS app TIER epic NEEDS photon bloom ssao 
 set_tests_properties(shader.async_after_open PROPERTIES TIMEOUT 60 LABELS "shadercache"
     FIXTURES_REQUIRED asyncAfterOpenSeed DEPENDS shader.async_after_open.seed)
 
+# app.build_progress (SHADER-SYSTEM-1 stage 7.4b-1) - THE VERB app.buildProgress(prev), LIVE (scripts/e2e_build_progress.js
+# says the laws): K = 12 new permutations in one frame on the background compiler open a Materials batch; every answer with
+# its work in flight reads remaining >= 1 (and at least one does: not vacuous); its fraction never falls; gone one answer
+# after done; CONTROL at rest: no set. The app's own door only (a test arm is never the app's: no slow-service door).
+set(_bp_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-build-progress)
+file(MAKE_DIRECTORY ${_bp_home}/run)
+jah_gpu_row(app.build_progress WARM_HOME "${_bp_home}" CLASS app TIER low NEEDS NONE
+         COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_build_progress.js
+         WORKING_DIRECTORY ${_bp_home}/run)
+set_tests_properties(app.build_progress PROPERTIES
+    ENVIRONMENT "HOME=${_bp_home};JAHSHAKA_DATA_ROOT=${_bp_home}/.local/share/Jahshaka"
+    TIMEOUT 60 LABELS "shadercache")
+jah_tsan_blocked(app.build_progress)   # spawns the app: see jah_tsan_blocked
+if(TEST app.build_progress)
+    jah_fresh_home_fixture(app.build_progress.fresh_home buildProgressFreshHome "${_bp_home}" WARM LABELS "shadercache")
+    set_property(TEST app.build_progress APPEND PROPERTY FIXTURES_REQUIRED buildProgressFreshHome)
+endif()
+
 # shadercache.startup_pass_key (TEST-STREAMLINE-1 point 3, CPU: no card, no app) - the startup pass's key and the seeds'
 # tree key are WHAT DECIDES THE PASS's BYTES, never the Studio commit: the media digest by content (no path, no time), the
 # key's three terms and nothing else, the code id's generator (a listed source and the engine's full id move it, an

@@ -46,6 +46,7 @@ public:
     Q_INVOKABLE QVariantMap shaderCache();
     Q_INVOKABLE bool clearShaderCache();
     Q_INVOKABLE QVariantMap asyncShaders();
+    Q_INVOKABLE QVariantMap buildProgress(const QVariantMap &prev = QVariantMap());
     Q_INVOKABLE QVariantMap setAsyncShaders(bool on);
     Q_INVOKABLE QVariantMap waitForAsyncShaders();
     Q_INVOKABLE bool saveShaderCache();
