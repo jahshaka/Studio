@@ -206,6 +206,24 @@ jah_gpu_row(shadercache.merge CLASS engine FRAMES 15
          COLD "the caches are the subject - two warm disjoint sets, the merge, a third boot and its control on their own"
          COMMAND test_shader_cache_merge $<TARGET_FILE:jahlab> WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.merge PROPERTIES TIMEOUT 60 LABELS "shadercache")
+# shadercache.pipeline_guard (SHADER-SYSTEM-1 7.9) - THE PIPELINE CACHE's CRASH GUARD, live (test_pipeline_guard.cpp says
+# the law): four boots on one cache directory, each its own process - prime, the control (nothing planted: accepted), a
+# planted empty marker (guard, the microcode stood, the marker gone), the next boot (accepted). Its display is the one that
+# wrote its blob (the driver's pipelineCacheUUID differs without one): never jah_no_display. COLD: the cache is the subject.
+add_executable(test_pipeline_guard test_pipeline_guard.cpp)
+set_target_properties(test_pipeline_guard PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_pipeline_guard PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_pipeline_guard PRIVATE JahshakaEngine)
+add_dependencies(test_pipeline_guard JahshakaEngineMedia)
+jah_gpu_row(shadercache.pipeline_guard CLASS engine FRAMES 12
+         COLD "the cache is the subject - a marker planted beside its blob, four boots on its own directory"
+         COMMAND test_pipeline_guard WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(shadercache.pipeline_guard PROPERTIES TIMEOUT 60 LABELS "shadercache")
 # shadercache.merge_refusals (CPU: no card, no display) - the merge's union at the CLI and its REFUSALS: a corrupt input, a
 # foreign identity, no cache, a layer that does not parse whole, the target's writer lock held - each leaving the target
 # byte-identical (merge_refusals.py says the laws).
