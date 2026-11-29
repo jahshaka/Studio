@@ -48,6 +48,8 @@ fake_print() {   # <toy build>
     chmod +x "$1/bin/Jahshaka"
 }
 fail=0
+# an -off stamp written by hand carries its boot's list as the warm-up writes it (<stamp>.used: the boot's own microcode keys)
+used_by_hand() { printf '%s\n' 01000000000000000200000000000000 > "$1.used"; }
 ok() { echo "  ok: $1"; }
 no() { echo "  FAIL: $1"; fail=$((fail + 1)); }
 # the exes the -on stamps name (the driver's per-exe key is the exe's name): two fakes, the same in every call below
@@ -86,6 +88,13 @@ fi
 # THE PROCESS's COMPILE REPORT on its stdout (SHADER-SYSTEM-1 stage 8), the lab's through its console's prefix
 case " $* " in *" --headless "*) p="LAB JS LOG: " ;; *) p="" ;; esac
 echo "${p}compile-report: fake $*"
+# THE LAUNCH's OWN STAMPS (the engine's entry-uses.bin, EntryUses.h; by rename, as the engine writes - the seeded file is a link of
+# the shared one): launch 7 used the microcode entries (1,2) and (3,4); (5,6) was last used at launch 3; (7,8) is a compute
+# record. FAKE_NO_USES: this launch writes none (the home keeps the seeded link)
+[ -n "${FAKE_NO_USES:-}" ] || python3 -I -c 'import os, struct, sys
+e = [(1, 1, 2, 7), (1, 3, 4, 7), (1, 5, 6, 3), (2, 7, 8, 7)]
+b = b"JAHUSES2" + struct.pack("<IQ", 7, len(e)) + b"".join(struct.pack("<BQQI", *x) for x in e) + bytes(16)
+open(sys.argv[1] + ".t", "wb").write(b); os.replace(sys.argv[1] + ".t", sys.argv[1])' "$c/entry-uses.bin"
 exit 0
 APP
 chmod +x "$T/fake-app"
@@ -106,10 +115,11 @@ b4_toy() {
     cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$B4/engine/generated/"; cp -r "$BUILD/bin/media/Hlms" "$BUILD/bin/media/Photon" "$B4/bin/media/" 2>/dev/null
     printf '#define JAH_STARTUP_PASS_CODE_ID "%s"\n' bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb > "$B4/generated/jah_startup_pass_id.h"
     printf 'pass=%s|media=m|cache=c\n' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > "$B4/tests/.shadercache/warm-pass.key"
-    k4=$("$W" "$B4" --key); printf '%s\n%s\n%s\n' "$k4" "k1 k2 " "sets none" > "$B4/tests/.shadercache.warm-key"
+    k4=$("$W" "$B4" --key); printf '%s\n%s\n%s\n' "$k4" "k1 k2 " "sets none" > "$B4/tests/.shadercache.warm-key"; used_by_hand "$B4/tests/.shadercache.warm-key"
     i4=$(stat -c %i "$B4/tests/.shadercache/hlms.1.bin"); : > "$T/b4.pass"
 }
 if want boots; then
+used_by_hand "$T/.shadercache.warm-key"; used_by_hand "$T/.shadercache-engine.warm-key"
 out=$("$W" "$BUILD" --check --tests-dir "$T" "${X[@]}"); rc=$?
 key=$(echo "$out" | sed -n 's/^cold at \([0-9a-f]*\): .*/\1/p')
 [ $rc = 3 ] && [ -n "$key" ] && echo "$out" | grep -q "the app rows' cache (app-off): no warm-up recorded" &&
@@ -138,6 +148,13 @@ printf '%s\n%s\n' "$key" "k1 k2 " > "$T/.shadercache-engine.warm-key"
 printf '%s\n%s\n' "$key" "$(eid "$T/lab")" > "$T/.shadercache-engine.driver-key"
 out=$("$W" "$BUILD" --check --tests-dir "$T" "${X[@]}"); rc=$?
 [ $rc = 0 ] && [ "$out" = "warm at $key" ] && ok "all four stamps at the key: warm, exit 0" || no "warm stamps: '$out' rc $rc"
+# THE BOOT's OWN LIST (NONDET-1 stage 4): the shared cache is a union of every tree's forms, so an -off stamp without the list of
+# the modules its boot used is cold - a row of the SPIR-V reads only that list (red before: warm without it)
+mv "$T/.shadercache-engine.warm-key.used" "$T/used.keep"
+out=$("$W" "$BUILD" --check --tests-dir "$T" "${X[@]}" --only engine-off); rc=$?
+mv "$T/used.keep" "$T/.shadercache-engine.warm-key.used"
+[ $rc = 3 ] && echo "$out" | grep -q "(engine-off): no list of the warm-up's own modules beside its stamp" &&
+    ok "an -off stamp at the key without its boot's list of modules: cold, exit 3" || no "no list: '$out' rc $rc"
 t0=$(date +%s%N)
 out=$("$W" "$BUILD" --tests-dir "$T" "${X[@]}"); rc=$?
 ms=$(( ($(date +%s%N) - t0) / 1000000 ))
@@ -211,6 +228,19 @@ nt=0; [ -f "$BUILD/tests/test-boot-sets.txt" ] && nt=$(grep -c '^[^|]' "$BUILD/t
     ok "the warm-up shows the compile report of each app process (2 self-tests, $nt tier boots)" || no "the app boots' reports ($nt tiers): '$out'"
 out=$("$W" "$BUILD" --check --tests-dir "$B/tests" "${F[@]}"); rc=$?
 [ $rc = 0 ] && [ "$out" = "warm at $key" ] && ok "...and the next call reads warm" || no "after the landing: '$out' rc $rc"
+own=$(printf '%s\n' 01000000000000000200000000000000 03000000000000000400000000000000)
+[ "$(cat "$B/tests/.shadercache.warm-key.used" 2>&1)" = "$own" ] && [ "$(cat "$B/tests/.shadercache-engine.warm-key.used" 2>&1)" = "$own" ] &&
+    ok "...each -off stamp carries its boot's OWN list: the microcode keys its launch stamped (not one an earlier launch used, not a compute record)" ||
+    no "the boot's list: [$(tr '\n' ' ' < "$B/tests/.shadercache.warm-key.used" 2>&1)]"
+rm -f "$B/tests/.shadercache.warm-key" "$B/tests/.shadercache.warm-key.used"
+out=$(FAKE_NO_USES=1 DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${F[@]}" --only app-off); rc=$?
+[ $rc = 0 ] && echo "$out" | grep -q "the app-off boot passed but wrote no list of its own modules" && [ ! -e "$B/tests/.shadercache.warm-key" ] &&
+    [ ! -e "$B/tests/.shadercache.warm-key.used" ] &&
+    ok "a boot whose home still holds the seeded table (its launch wrote none: an earlier launch's stamps): no list, NOT stamped" ||
+    no "a boot with no table of its own: rc $rc '$(echo "$out" | tail -2)'"
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${F[@]}" --only app-off); rc=$?
+[ $rc = 0 ] && [ -s "$B/tests/.shadercache.warm-key.used" ] && ok "...and the next boot that writes its table is stamped with its list" ||
+    no "the re-warm: rc $rc '$(echo "$out" | tail -2)'"
 # THE DISPLAY IS THE TREE's RIG (WORKFLOW-STREAMLINE-1 5.8: one way to get a display): with no DISPLAY a boot runs on
 # `rig.sh up --env` and the rig it started comes down at the end. Hermetic: a tree of links to this one's scripts and tests (its
 # rig-xvfb.pid there, never in the real tree; no lane's live rig reused) and a FAKE X server (a script named Xvfb on PATH, its
@@ -261,7 +291,7 @@ ls "$T/gpu.lock.q" 2> /dev/null | grep -qE '^[0-9]{12}\.s50$' && ok "a boot that
 # layers) This toy build has NO generated pass id: its record is not judged (the moved pass id is P1-P3 below)
 B2="$T/b2"; mkdir -p "$B2/tests" "$B2/engine/generated" "$B2/bin/media"; echo "$OGRE_LINE" > "$B2/CMakeCache.txt"; toy_cache "$B2/tests/.shadercache" 1 2; fake_print "$B2"
 cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$B2/engine/generated/"; cp -r "$BUILD/bin/media/Hlms" "$BUILD/bin/media/Photon" "$B2/bin/media/" 2>/dev/null
-k2=$("$W" "$B2" --key); printf '%s\n%s\n%s\n' "$k2" "k1 k2 " "sets none" > "$B2/tests/.shadercache.warm-key"
+k2=$("$W" "$B2" --key); printf '%s\n%s\n%s\n' "$k2" "k1 k2 " "sets none" > "$B2/tests/.shadercache.warm-key"; used_by_hand "$B2/tests/.shadercache.warm-key"
 sed -i 's/^engine \([0-9a-f]\)/engine f\1/' "$B2/identity.txt"; k2b=$("$W" "$B2" --key)
 i2=$(stat -c %i "$B2/tests/.shadercache/hlms.1.bin")
 out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B2" --tests-dir "$B2/tests" "${F[@]}" --only app-off); rc=$?
@@ -298,7 +328,7 @@ printf '#!/bin/sh\necho "$GCOV_PREFIX" > %s/b3.prefix\nexit 0\n' "$T" > "$T/cova
 mkdir -p "$B3/engine/generated" "$B3/bin/media"; cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$B3/engine/generated/"
 cp -r "$BUILD/bin/media/Hlms" "$BUILD/bin/media/Photon" "$B3/bin/media/" 2>/dev/null
 DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B3" --tests-dir "$B3/tests" --app "$T/covapp" --lab "$T/covapp" --cold-rows "$T/cold-none" --only app-on > /dev/null 2>&1
-printf '%s\n%s\n%s\n' "$("$W" "$B3" --key)" "k1 k2 " "sets none" > "$B3/tests/.shadercache.warm-key"
+printf '%s\n%s\n%s\n' "$("$W" "$B3" --key)" "k1 k2 " "sets none" > "$B3/tests/.shadercache.warm-key"; used_by_hand "$B3/tests/.shadercache.warm-key"
 DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B3" --tests-dir "$B3/tests" --app "$T/covapp" --lab "$T/covapp" --cold-rows "$T/cold-none" --only app-on > /dev/null 2>&1
 [ "$(cat "$T/b3.prefix" 2>/dev/null)" = "$B3/coverage/boots/app-on" ] && [ -d "$B3/coverage/boots/app-on" ] &&
     ok "a JAH_COVERAGE build's boot writes its profile under coverage/boots/<boot>" || no "the boot's GCOV_PREFIX: '$(cat "$T/b3.prefix" 2>/dev/null)'"
@@ -544,6 +574,7 @@ kk=$("$W" "$KB" --key); ck=$("$W" "$KB" --cold-key)
 KX=(--app "$T/app" --lab "$T/lab" --cold-rows "$KB/tests/rows.txt" --tests-dir "$KT")
 toy_cache "$KT/.shadercache" 1 2; toy_cache "$KT/.shadercache-engine" 1 2
 printf '%s\n%s\n%s\n' "$kk" "k1 k2 " "sets none" > "$KT/.shadercache.warm-key"; printf '%s\n%s\n' "$kk" "k1 k2 " > "$KT/.shadercache-engine.warm-key"
+used_by_hand "$KT/.shadercache.warm-key"; used_by_hand "$KT/.shadercache-engine.warm-key"
 printf '%s\n%s\n' "$kk" app > "$KT/.shadercache.driver-key"; printf '%s\n%s\n' "$kk" lab > "$KT/.shadercache-engine.driver-key"
 DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$KB" "${KX[@]}" --only cold-on > /dev/null 2>&1
 # WHY A CALL BOOTS, KEPT (TE-WARM-WHY (A)): the cold-on call's own log dir holds why.txt - its "cold at <key>: <why>" line and the

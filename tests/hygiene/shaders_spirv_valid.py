@@ -6,8 +6,10 @@
 # and only the validation layer's row (app.engine_selftest_validation, VUID-VkShaderModuleCreateInfo-pCode-08737) saw it.
 #
 # WHAT IT READS - THE BYTES THE ENGINE CREATED ITS MODULES FROM, at the build's cache key:
-#   (1) every entry of the two warm MICROCODE CACHES where the warm-up put them - the box root's directories (warm-app-cache.sh
-#       --where), else the tree's <build>/tests/.shadercache/microcode.cache (the app's warm-up) and
+#   (1) THIS BUILD's WARM-UP's OWN entries (NONDET-1 stage 4, the lead's ruling 2026-11-29: the box's shared cache is a union
+#       of every tree's forms at its cache id; each -off boot's list of the microcode keys it used, <build>/tests/<own>.warm-key
+#       .used, tests/support/shadercache_entries.py) of the two warm MICROCODE CACHES where the warm-up put them - the box
+#       root's directories (warm-app-cache.sh --where), else the tree's <build>/tests/.shadercache/microcode.cache (the app's warm-up) and
 #       <build>/tests/.shadercache-engine/microcode.cache (the engine rows'): Ogre's file (uint32 count; per entry a
 #       16-byte hash, a uint32 length, the blob), each blob the fork's JRL0 frame (OgreVulkanProgram.cpp:317-430: the magic
 #       'JRL0', the per-binding-type array-range keys, the SPIR-V) - vertex, pixel AND COMPUTE (Hlms compute, Photon, the
@@ -26,18 +28,15 @@
 # our emulated preamble (a permutation the engine failed to compile leaves no module in any cache; the engine counts its compile
 # failures itself: the self-test's line, quoted with the six). Nothing else: its coverage was a subset (the app warm-up's vertex
 # and pixel shaders only), and a module no warm-up and no row created is in neither the dump nor a cache.
-import concurrent.futures, glob, hashlib, os, re, shutil, struct, subprocess, sys, tempfile
+import concurrent.futures, hashlib, os, shutil, struct, subprocess, sys, tempfile
 
 src, build = sys.argv[1], sys.argv[2]
 sys.path.insert(0, os.path.join(src, "tests", "support"))
-import shadercache_read   # the stored layer (7.10: microcode.cache is one zstd frame), read as the engine reads it
+import shadercache_read   # noqa: E402  (the stored layer, 7.10: the controls write their microcode.cache as the engine stores it)
+from shadercache_entries import read_cache, stage_of, warm_modules  # noqa: E402  (the one reader of the cache and of the warm-up's list)
 glslang = sys.argv[3] if len(sys.argv) > 3 else (shutil.which("glslangValidator") or "/usr/bin/glslangValidator")
 spirv_val = shutil.which("spirv-val")
-tests = os.path.join(build, "tests")
-CACHES = (("app", ".shadercache", "app-off"), ("engine", ".shadercache-engine", "engine-off"))
-WARM = os.path.join(src, "scripts", "warm-app-cache.sh")
 JRL0 = 0x304C524A
-MODELS = {0: "vert", 1: "tesc", 2: "tese", 3: "geom", 4: "frag", 5: "comp", 5267: "task", 5268: "mesh"}
 
 
 def fail(msg):
@@ -47,58 +46,6 @@ def fail(msg):
 
 if not spirv_val or not os.path.isfile(glslang):
     fail("needs glslangValidator (%s) and spirv-val (spirv-tools)" % glslang)
-
-
-def read_cache(path):
-    """[(hash hex, spirv bytes)] of an Ogre microcode.cache of JRL0 frames, as stored (its zstd frame decoded); raises
-    ValueError naming the first thing the parser cannot read (a stored frame that does not decode whole, a short file, a
-    frame with no JRL0 magic, a SPIR-V size past its blob, trailing bytes)."""
-    data = shadercache_read.read_layer(path)
-    if len(data) < 4:
-        raise ValueError("%s: %d bytes, no entry count" % (path, len(data)))
-    n = struct.unpack_from("<I", data, 0)[0]
-    off, out = 4, []
-    for i in range(n):
-        if off + 20 > len(data):
-            raise ValueError("%s: entry %d of %d starts past the end (%d of %d bytes)" % (path, i, n, off, len(data)))
-        h = data[off:off + 16].hex()
-        ln = struct.unpack_from("<I", data, off + 16)[0]
-        off += 20
-        blob = data[off:off + ln]
-        if len(blob) != ln:
-            raise ValueError("%s: entry %d (%s) declares %d bytes, %d left" % (path, i, h[:16], ln, len(blob)))
-        off += ln
-        if len(blob) < 8 or struct.unpack_from("<I", blob, 0)[0] != JRL0:
-            raise ValueError("%s: entry %d (%s) is not a JRL0 frame" % (path, i, h[:16]))
-        o, nt = 8, struct.unpack_from("<I", blob, 4)[0]
-        for _ in range(nt):
-            c = struct.unpack_from("<I", blob, o)[0]
-            o += 4 + 4 * c
-        sz = struct.unpack_from("<I", blob, o)[0]
-        o += 4
-        if o + sz != len(blob):
-            raise ValueError("%s: entry %d (%s): its SPIR-V (%d bytes at %d) does not end its frame (%d)" % (
-                path, i, h[:16], sz, o, len(blob)))
-        out.append((h, blob[o:o + sz]))
-    if off != len(data):
-        raise ValueError("%s: %d trailing bytes after %d entries" % (path, len(data) - off, n))
-    return out
-
-
-def stage_of(spv):
-    """The first OpEntryPoint's execution model, else '?'."""
-    if len(spv) < 20 or struct.unpack_from("<I", spv, 0)[0] != 0x07230203:
-        return "?"
-    o = 20
-    while o + 4 <= len(spv):
-        w = struct.unpack_from("<I", spv, o)[0]
-        wc, op = w >> 16, w & 0xFFFF
-        if wc == 0:
-            return "?"
-        if op == 15:
-            return MODELS.get(struct.unpack_from("<I", spv, o + 4)[0], "?")
-        o += 4 * wc
-    return "?"
 
 
 def validate(spv):
@@ -157,38 +104,13 @@ with tempfile.TemporaryDirectory(prefix="spv-control-") as d:
     except ValueError as e:
         print("  ok   a truncated cache is refused: %s" % str(e).split(": ", 1)[-1][:120])
 
-# ---- THE CACHES, each at the current key
-modules = {}   # spirv sha -> [stage, [(source, hash)], spv]
-# (WHERE THE WARM-UP PUT IT: the box root's directory of the warm-up's display state - `--where <kind>.display`, the root the
-# tree recorded when the environment names none (this row runs under jah_no_warm_store) - else the tree's own; B2-TRAIN's red,
-# 2026-11-29: the row read the tree's own path after the box store had replaced it)
-for name, own, boot in CACHES:
-    r = subprocess.run(["bash", WARM, build, "--check", "--only", boot], capture_output=True, text=True)
-    if r.returncode != 0:
-        fail("the %s cache is not warm at this build's key (%s): run scripts/warm-app-cache.sh %s --only %s - its boot fills "
-             "the cache this row validates" % (name, (r.stdout.strip() or r.stderr.strip())[:200], build, boot))
-    w = subprocess.run(["bash", WARM, build, "--where", name + ".display"], capture_output=True, text=True)
-    if w.returncode not in (0, 3) or (w.returncode == 0 and not w.stdout.strip()):
-        fail("warm-app-cache.sh --where %s.display answered rc %d (%s)" % (name, w.returncode, w.stderr.strip()[:200]))
-    path = os.path.join(w.stdout.strip() if w.returncode == 0 else os.path.join(tests, own), "microcode.cache")
-    if not os.path.isfile(path):
-        fail("no %s microcode cache at %s although its warm-up says warm" % (name, path))
-    try:
-        entries = read_cache(path)
-    except ValueError as e:
-        fail("the %s cache cannot be read: %s" % (name, e))
-    for h, spv in entries:
-        k = hashlib.sha256(spv).hexdigest()
-        modules.setdefault(k, [stage_of(spv), [], spv])[1].append((name, h[:16]))
-# ---- THE RAY TIER's BUILT-INS
-rq = sorted(glob.glob(os.path.join(build, "engine", "generated", "rayquery", "*_spv.h")))
-if not rq:
-    fail("no ray-tier SPIR-V under %s/engine/generated/rayquery (build the tree)" % build)
-for f in rq:
-    words = [int(w, 16) for w in re.findall(r"0x[0-9a-fA-F]{8}", open(f).read())]
-    spv = struct.pack("<%dI" % len(words), *words)
-    k = hashlib.sha256(spv).hexdigest()
-    modules.setdefault(k, [stage_of(spv), [], spv])[1].append(("rayquery", os.path.basename(f)[:-6]))
+# ---- THE CACHES: THIS BUILD's WARM-UP's OWN MODULES (shadercache_entries.warm_modules: the two caches' entries the -off boots'
+# lists name - the box's shared cache is a union of every tree's forms at its cache id, NONDET-1 stage 4 - and the ray tier's
+# built-ins)
+try:
+    modules, nrq = warm_modules(src, build)
+except ValueError as e:
+    fail(str(e))
 counts = {}
 for st, srcs, _ in modules.values():
     for s in {s for s, _ in srcs}:
@@ -207,6 +129,6 @@ for k, why in bad:
     print("  FAIL %s module %s (%s): %s" % (st, k[:16], ", ".join("%s %s" % s for s in srcs[:3]), why[:300]))
 for s in sorted(counts):
     print("  %-8s %s" % (s, ", ".join("%s %d" % (st, n) for st, n in sorted(counts[s].items()))))
-print("%s: %d distinct modules (the app and engine caches at their keys, the ray tier's %d built-ins), %d invalid" %
-      ("FAIL" if bad else "PASS", len(modules), len(rq), len(bad)))
+print("%s: %d distinct modules (the app and engine warm-ups' own at their keys, the ray tier's %d built-ins), %d invalid" %
+      ("FAIL" if bad else "PASS", len(modules), nrq, len(bad)))
 sys.exit(1 if bad else 0)

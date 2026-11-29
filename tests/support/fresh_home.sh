@@ -67,6 +67,9 @@
 #                   "this build's <boot> is not warmed ... run spec.sh test (it warms first) or warm-app-cache.sh --only <boot>".
 #                   spec.sh test, merge and sprint.sh ship warm first, so their rows pass it; the warm-up's own boots set
 #                   JAH_WARM_CHECK=0; a build whose key cannot be read (a toy) is not checked.)
+#   --used <file>   (with --warm) a GREEN run writes <file> BEFORE its promotion: the microcode keys THIS run's own launch
+#                   used, read from the home's entry-uses.bin (shadercache_entries.py used) - the warm-up's -off boots' list of
+#                   their own modules (NONDET-1 stage 4: the shared cache is a union no build made); none readable = no file.
 #   --reset <dir>   also removed and recreated (a suite's export target beside its home).
 #   --rm <file>     also removed.
 #   --mkdir <dir>   also created.
@@ -79,7 +82,7 @@
 #                   name>/, replacing that home's previous evidence (one red kept per row). Without a command it is a
 #                   fixture row (a FIXTURES_SETUP home is wiped at its next setup).
 set -eu
-warm=0; keep=0; setup=0; key=""; promote=0; seed=""
+warm=0; keep=0; setup=0; key=""; promote=0; seed=""; used=""
 resets=""; rms=""; mkdirs=""
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -90,6 +93,7 @@ while [ $# -gt 0 ]; do
         --setup) setup=1; shift ;;
         --promote) promote=1; shift ;;
         --seed)  seed="${2:?--seed needs a cache directory}"; shift 2 ;;
+        --used)  used="${2:?--used needs a file}"; shift 2 ;;
         --reset) resets="$resets
 $2"; shift 2 ;;
         --rm)    rms="$rms
@@ -243,6 +247,11 @@ wipe_after() {
 rc="$1"
 if [ "$rc" = 0 ]; then
     # a GREEN run: its cache replaces the shared one by the three rules (the --warm help above; size decides nothing)
+    # (the run's OWN table: a home whose entry-uses.bin is still the seeded link of the shared one wrote none - that table is
+    # an earlier launch's)
+    if [ "$warm" = 1 ] && [ -n "$used" ] && ! [ "$home/$cache_rel/entry-uses.bin" -ef "$shared/entry-uses.bin" ]; then
+        python3 -I "$here/shadercache_entries.py" used "$home/$cache_rel" "$used" || true
+    fi
     if [ "$warm" = 1 ]; then promote_cache move; fi
     if [ "${JAH_KEEP_HOME:-}" = 1 ]; then
         echo "fresh_home.sh: JAH_KEEP_HOME=1 — the green run's home is kept: $home" >&2
