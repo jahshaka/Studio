@@ -223,7 +223,7 @@ struct CoreSteps {
 /// their shaders are in the set too), at the editor's camera pose. ONE world: its tiers' placeholders (3), its helpers
 /// (4) and the recorder's view of it (5). Born LOADING like a created world (the parked arm), released at step 4.
 void coreWorld(Engine &engine, View *view, Database *db, const std::function<void()> &poll, CoreSteps &steps,
-               const std::function<void(const char *)> &drain)
+               const std::function<void(const char *, bool)> &drain)
 {
     iris::ScenePtr doc = scenetemplate::build(SceneTemplate::Basic, db, nullptr);
     Scene *es = doc && view ? engine.createScene("startup-core-world", sceneworkers::count(sceneworkers::Tier::Primary))
@@ -316,7 +316,7 @@ void coreWorld(Engine &engine, View *view, Database *db, const std::function<voi
                 environmentOnce();
                 if (!steps.untilLanded(es, &mirror, frame, openset::kHoldingTerms & ~1u)) break;
             }
-            drain("the placeholders' step");
+            drain("the placeholders' step", true);   // the mode still on: its requests land before the tier goes
             sweep.reset();
             worldmodes::setPhoton(doc, photonOn, born);
             environmentOnce();
@@ -328,7 +328,7 @@ void coreWorld(Engine &engine, View *view, Database *db, const std::function<voi
         for (int i = 0; i < kWarmUpFrames; ++i) frame();
         es->setLoading(false);
         steps.untilLanded(es, &mirror, frame);
-        drain("the editor helpers' step");
+        drain("the editor helpers' step", false);
         steps.end();
         // (5) THE VIDEO RECORDER'S VIEW (VIDEO-REC-2): the view a recording draws (recordingview::create - the
         // recorder's own builder, at the recording's size), pushed as the recorder pushes it, every frame ARMED so the
@@ -350,7 +350,7 @@ void coreWorld(Engine &engine, View *view, Database *db, const std::function<voi
                     engine.request([&](Engine &) { while (rv->takeVideoFrame(picture, false)) {} });
                 };
                 steps.untilLanded(es, &mirror, recordedFrame);
-                drain("the recorder's step");
+                drain("the recorder's step", false);
                 engine.request([&](Engine &) { while (rv->takeVideoFrame(picture, true)) {} });
                 recorderView = SceneMirror::FrameView();
                 engine.destroyView(rv);
@@ -492,11 +492,14 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
     // BEFORE A SCENE OR A TIER GOES: its requests land first. Destroying a compute job CANCELS its request on the
     // background compiler (fork HlmsCompute::destroyComputeJob -> cancelKey): a step that ended with its permutations
     // still building would lose them (built live in the editor later). Frames until the settle's wait is over; a stall
-    // or the ceiling ends it, loudly.
-    const std::function<void(const char *)> drain = [&](const char *what) {
+    // or the ceiling ends it, loudly. `placeholdersByDesign`: the step draws with the compiler in its placeholders-only
+    // mode, so its placeholder draws are no unfinished work (gatesettle::Settle::placeholdersByDesign).
+    const std::function<void(const char *, bool)> drain = [&](const char *what, bool placeholdersByDesign) {
+        settle.placeholdersByDesign(placeholdersByDesign);
         while (!settle.waitOver()) oneFrame();
-        if (settle.failed())
-            qWarning("FAIL: shader build gate: %s did not settle - %s", what, settle.describe().c_str());
+        const bool failed = settle.failed();
+        settle.placeholdersByDesign(false);
+        if (failed) qWarning("FAIL: shader build gate: %s did not settle - %s", what, settle.describe().c_str());
     };
     // ---- Drive the build ---------------------------------------------------
     // MEASURED, and the reason this function is not just a wait loop: at this
@@ -598,7 +601,7 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
             cover.allowOffscreen = true;
             warmView->setOverlay(cover);
             steps.untilLanded(nullptr, nullptr, oneFrame);
-            drain("the window's step");
+            drain("the window's step", false);
             warmView->setOverlay(ViewOverlayDesc());
         }
         steps.end();
@@ -627,7 +630,7 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
             sky.mode = SkyMode::Atmosphere;
             skyScene->setSky(sky);
             steps.untilLanded(skyScene, nullptr, oneFrame);
-            drain("the sky's step");
+            drain("the sky's step", false);
             warmView->setScene(nullptr);
             engine->destroyScene(skyScene);
         }

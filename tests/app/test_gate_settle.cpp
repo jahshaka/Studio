@@ -10,7 +10,9 @@
 //       gate's wait (waitOver) ends at kStallMs, and describe() names what is pending (RED on the first cut, which
 //       counted them as movement: the startup gate spun 48,363 frames, spikes/cold-boot-1/S4arm);
 //   (5) a ray build STARTING (the in-flight count rising) is no landing;
-//   (6) the ceiling: a gate that lands something every frame and never settles still ends, at kCeilingMs.
+//   (6) the ceiling: a gate that lands something every frame and never settles still ends, at kCeilingMs;
+//   (7) the placeholders' step draws placeholders by design: they never hold its settle (RED on 7.2's first cut: its
+//       drain ended at kStallMs, 120 s of every cold gate); a deferral or a skip still does.
 #include "app/gatesettle.h"
 
 #include <cstdio>
@@ -117,6 +119,28 @@ int main()
         }
         CHECK(!stalledOnce && g.pastCeiling() && g.failed() && t == gatesettle::kCeilingMs,
               "(6) a landing every frame and never settled: no stall, the wait ends at the ceiling (%lld ms)", t);
+    }
+    {
+        // (7) THE PLACEHOLDERS' STEP (SHADER-SYSTEM-1 7.2): the compiler in its placeholders-only mode draws every object
+        // with its placeholder BY DESIGN - frames drawing placeholders with the queue empty and nothing deferred or skipped
+        // settle at once (counted, the step's drain never settled and ended at kStallMs, 120 s of every cold gate); a
+        // deferral or a skip still holds it, and with the mode off again a placeholder draw holds it as in (1).
+        Settle g;
+        Sample ph = s;
+        g.placeholdersByDesign(true);
+        g.feed(ph, 0);
+        ph.placeholderDraws += 6;
+        CHECK(g.feed(ph, 10) && g.waitOver() && !g.failed(),
+              "(7) placeholders by design: 6 placeholder draws, the queue empty, nothing deferred: settled at once");
+        ph.placeholderDraws += 6; ph.computeDeferred += 1;
+        CHECK(!g.feed(ph, 20), "(7) ...a compute dispatch deferred in such a frame still holds it");
+        ph.placeholderDraws += 6; ph.pendingSkips += 1;
+        CHECK(!g.feed(ph, 30), "(7) ...and a skipped draw");
+        g.placeholdersByDesign(false);
+        ph.placeholderDraws += 6;
+        g.feed(ph, 40);
+        ph.placeholderDraws += 6;
+        CHECK(!g.feed(ph, 50), "(7) the mode off again: a placeholder draw holds the settle (law (1))");
     }
     std::printf(gFailures ? "RESULT: %d FAILURE(S)\n" : "RESULT: PASS\n", gFailures);
     return gFailures ? 1 : 0;

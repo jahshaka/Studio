@@ -11,7 +11,8 @@
 // frame is cheap. A core step ends on the open's predicate (services/openset.h); before a scene goes, the gate's drain
 // waits here for its requests to land (destroying a compute job cancels its request):
 //   SETTLED (a frame's work is all there) - nothing on the background compiler (hlmsOutstanding 0), and since the frame
-//            before: no compute dispatch deferred, no draw with a placeholder, no pending skip.
+//            before: no compute dispatch deferred, no draw with a placeholder (but in the placeholders' step, which
+//            draws them by design: placeholdersByDesign), no pending skip.
 //   STALLED  (the hang guard, never a settle) - NOTHING HAS LANDED for kStallMs of the WALL: no compile finished
 //            (completed), no shader counted built (compiled), no ray pipeline build finished (rayBuildsInFlight fell). A
 //            deferral, a placeholder draw or a skipped draw is NOT movement: those counters rise on every frame of a gate
@@ -61,8 +62,7 @@ public:
         // MOVEMENT IS A LANDING (the header's STALLED): never a deferral, a placeholder or a skip
         const bool landed = first || s.completed > mLast.completed || s.compiled > mLast.compiled ||
                             s.rayBuildsInFlight < mLast.rayBuildsInFlight;
-        mQuietFrame = !first && s.computeDeferred == mLast.computeDeferred &&
-                      s.placeholderDraws == mLast.placeholderDraws && s.pendingSkips == mLast.pendingSkips;
+        mQuietFrame = !first && s.computeDeferred == mLast.computeDeferred && s.pendingSkips == mLast.pendingSkips;
         if (first) mFirstMs = nowMs;
         if (landed) mLastMoveMs = nowMs;
         mFrameDeferred = first ? 0 : s.computeDeferred - mLast.computeDeferred;
@@ -92,14 +92,22 @@ public:
         return b;
     }
     /// The last frame's work is all there (the header's SETTLED).
-    bool settled() const { return mHave && mQuietFrame && mLast.hlmsOutstanding == 0; }
+    bool settled() const
+    {
+        return mHave && mQuietFrame && (mPlaceholdersByDesign || mFramePlaceholders == 0) && mLast.hlmsOutstanding == 0;
+    }
+    /// THE PLACEHOLDERS' STEP DRAWS PLACEHOLDERS BY DESIGN (the compiler's placeholders-only mode: every draw takes the
+    /// placeholder for its pass and nothing else), so while it is on a placeholder draw is no unfinished work and that
+    /// step's drain settles on the queue, the deferrals and the skips. Counted, it never settled: the drain ended at
+    /// kStallMs, 120 s of every cold gate (SHADER-SYSTEM-1 7.2, spikes/shader-system-1/w1/g5/repro-shadercache.app.cold).
+    void placeholdersByDesign(bool on) { mPlaceholdersByDesign = on; }
     /// Nothing has moved for kStallMs (the header's STALLED).
     bool stalled() const { return mHave && mNow - mLastMoveMs >= kStallMs; }
     const Sample &last() const { return mLast; }
 
 private:
     Sample mLast;
-    bool mHave = false, mQuietFrame = false;
+    bool mHave = false, mQuietFrame = false, mPlaceholdersByDesign = false;
     long long mLastMoveMs = 0, mNow = 0, mFirstMs = 0;
     unsigned long long mFrameDeferred = 0, mFramePlaceholders = 0, mFrameSkips = 0;
 };
