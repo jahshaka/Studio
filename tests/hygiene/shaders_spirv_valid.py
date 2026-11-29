@@ -6,8 +6,9 @@
 # and only the validation layer's row (app.engine_selftest_validation, VUID-VkShaderModuleCreateInfo-pCode-08737) saw it.
 #
 # WHAT IT READS - THE BYTES THE ENGINE CREATED ITS MODULES FROM, at the build's cache key:
-#   (1) every entry of the tree's two warm MICROCODE CACHES - <build>/tests/.shadercache/microcode.cache (the app's warm-up)
-#       and <build>/tests/.shadercache-engine/microcode.cache (the engine rows'): Ogre's file (uint32 count; per entry a
+#   (1) every entry of the two warm MICROCODE CACHES where the warm-up put them - the box root's directories (warm-app-cache.sh
+#       --where), else the tree's <build>/tests/.shadercache/microcode.cache (the app's warm-up) and
+#       <build>/tests/.shadercache-engine/microcode.cache (the engine rows'): Ogre's file (uint32 count; per entry a
 #       16-byte hash, a uint32 length, the blob), each blob the fork's JRL0 frame (OgreVulkanProgram.cpp:317-430: the magic
 #       'JRL0', the per-binding-type array-range keys, the SPIR-V) - vertex, pixel AND COMPUTE (Hlms compute, Photon, the
 #       gather's Hlms side): the old row re-compiled the app warm-up's GLSL DUMP, which holds no compute module at all
@@ -31,8 +32,8 @@ src, build = sys.argv[1], sys.argv[2]
 glslang = sys.argv[3] if len(sys.argv) > 3 else (shutil.which("glslangValidator") or "/usr/bin/glslangValidator")
 spirv_val = shutil.which("spirv-val")
 tests = os.path.join(build, "tests")
-CACHES = (("app", os.path.join(tests, ".shadercache", "microcode.cache"), "app-off"),
-          ("engine", os.path.join(tests, ".shadercache-engine", "microcode.cache"), "engine-off"))
+CACHES = (("app", ".shadercache", "app-off"), ("engine", ".shadercache-engine", "engine-off"))
+WARM = os.path.join(src, "scripts", "warm-app-cache.sh")
 JRL0 = 0x304C524A
 MODELS = {0: "vert", 1: "tesc", 2: "tese", 3: "geom", 4: "frag", 5: "comp", 5267: "task", 5268: "mesh"}
 
@@ -153,12 +154,18 @@ with tempfile.TemporaryDirectory(prefix="spv-control-") as d:
 
 # ---- THE CACHES, each at the current key
 modules = {}   # spirv sha -> [stage, [(source, hash)], spv]
-for name, path, boot in CACHES:
-    r = subprocess.run(["bash", os.path.join(src, "scripts", "warm-app-cache.sh"), build, "--check", "--only", boot],
-                       capture_output=True, text=True)
+# (WHERE THE WARM-UP PUT IT: the box root's directory of the warm-up's display state - `--where <kind>.display`, the root the
+# tree recorded when the environment names none (this row runs under jah_no_warm_store) - else the tree's own; B2-TRAIN's red,
+# 2026-11-29: the row read the tree's own path after the box store had replaced it)
+for name, own, boot in CACHES:
+    r = subprocess.run(["bash", WARM, build, "--check", "--only", boot], capture_output=True, text=True)
     if r.returncode != 0:
         fail("the %s cache is not warm at this build's key (%s): run scripts/warm-app-cache.sh %s --only %s - its boot fills "
              "the cache this row validates" % (name, (r.stdout.strip() or r.stderr.strip())[:200], build, boot))
+    w = subprocess.run(["bash", WARM, build, "--where", name + ".display"], capture_output=True, text=True)
+    if w.returncode not in (0, 3) or (w.returncode == 0 and not w.stdout.strip()):
+        fail("warm-app-cache.sh --where %s.display answered rc %d (%s)" % (name, w.returncode, w.stderr.strip()[:200]))
+    path = os.path.join(w.stdout.strip() if w.returncode == 0 else os.path.join(tests, own), "microcode.cache")
     if not os.path.isfile(path):
         fail("no %s microcode cache at %s although its warm-up says warm" % (name, path))
     try:

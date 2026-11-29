@@ -766,6 +766,25 @@ rm -rf "$XS"
 echo "$o8" | grep -q "$f8 file(s) of $T/b8/tests/.shadercache NOT linked into the home" && [ "$n8" = 0 ] &&
     ok "R8: ONE FILESYSTEM - a shared cache on another is not linked by fresh_home.sh (said) - never a copy" ||
     no "R8 one filesystem: fresh_home '$o8' files $n8"
+# R9 A READ-ONLY CALL WRITES NOTHING, AND READS THE ROOT THE TREE RECORDED (B2-TRAIN's red, 2026-11-29: source.shaders_spirv_valid's
+# --check, run with the root unset - jah_no_warm_store - DELETED <tests>/.shadercache-root and judged the tree's own cache "gone";
+# every later row of that call booted on no shared cache). A toy tree warmed on the box root (its record written): a --check with
+# the root named, and one with it UNSET (the record read), answer warm; one with it set but EMPTY (none) judges the tree's own
+# cache, cold; --where <kind>.display names the warm-up's directory whatever the caller's display; and the tests dir and the root
+# are as they were - every entry's bytes, inode and time
+snap() { ( cd "$1" && find . -printf '%y %p %s %i %T@ %l\n' | LC_ALL=C sort && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum ); }
+toy_tree "$T/s9"; B9="$T/s9/build"; T9="$B9/tests"; rm -rf "$T9/.shadercache"
+o9=$(FAKE_SHADERS=2 SX "$B9" --only app-off 2>&1); r9=$?
+s0=$(snap "$T9"; snap "$SR")
+c0=$(env -u DISPLAY JAH_SHADER_CACHE_ROOT="$SR" "$W" "$B9" --check --only app-off 2>&1); r0=$?
+c1=$(env -u DISPLAY -u JAH_SHADER_CACHE_ROOT "$W" "$B9" --check --only app-off 2>&1); r1=$?
+c2=$(env -u DISPLAY JAH_SHADER_CACHE_ROOT= "$W" "$B9" --check --only app-off 2>&1); r2=$?
+w9=$(env -u DISPLAY -u JAH_SHADER_CACHE_ROOT "$W" "$B9" --where app.display 2>&1); r3=$?
+s1=$(snap "$T9"; snap "$SR")
+[ $r9 = 0 ] && [ $r0 = 0 ] && [ "$c0" = "warm at $pk" ] && [ $r1 = 0 ] && [ "$c1" = "warm at $pk" ] && [ $r2 = 3 ] && [ $r3 = 0 ] &&
+    [ "$w9" = "$PA" ] && [ "$s0" = "$s1" ] && [ "$(head -1 "$T9/.shadercache-root" 2>/dev/null)" = "$SR" ] &&
+    ok "R9: a --check writes nothing (the tests dir and the root byte-for-byte, inode and time) - the root named or UNSET (the tree's record read): warm; set but empty: the tree's own, cold; --where app.display names the warm-up's cache" ||
+    no "R9 a read-only call: warm-up rc $r9 '$(echo "$o9" | tail -1)' / named rc $r0 '$c0' / unset rc $r1 '$c1' / empty rc $r2 '$c2' / where rc $r3 [$w9] [$PA] / record [$(head -1 "$T9/.shadercache-root" 2>/dev/null)] / moved: $(diff <(echo "$s0") <(echo "$s1") | grep '^[<>]' | head -4 | tr '\n' ' ')"
 fi
 # THE LAST LINE IS THE VERDICT (CODING_RULES § 4: `<name>: PASSED` or `<name>: FAILED (<n>)`, a non-zero exit on failure)
 echo "tooling.warm_app_cache ($PART): $([ $fail = 0 ] && echo PASSED || echo "FAILED ($fail)")"

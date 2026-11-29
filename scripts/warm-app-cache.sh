@@ -48,12 +48,14 @@
 #                    scripts/gpu-exclusive.sh for itself (re-entrant under a holder), on the caller's DISPLAY or its own
 #                    Xvfb (60-99, 1920x1080x24, killed by its recorded pid); prints each boot's wall and the cache's size;
 #                    exits 0 when every boot passed (a failed boot's log kept under <tests-dir>/.evidence by fresh_home).
-#   --check          the answer alone, never a boot: exit 0 warm, 3 cold.
+#   --check          the answer alone, never a boot: exit 0 warm, 3 cold. READ-ONLY, like --where, --key and --cold-key: it
+#                    writes and deletes nothing; with JAH_SHADER_CACHE_ROOT unset it reads the root the tree recorded.
 #   --no-store       boot cold with no box cache root named, on purpose (a box with none). Without it, a call that would boot a
 #                    cache cold with JAH_SHADER_CACHE_ROOT unset is REFUSED (exit 2) with the line to run (the errors audit B13).
 #   --where <kind>   THE SHARED CACHE's DIRECTORY for <kind> (app or engine) in the box root, printed, exit 0 - the display state
-#                    the CALLER's (DISPLAY set: display, else headless); exit 3 with no root named (the tree's own then).
-#                    fresh_home.sh's one way to name it.
+#                    the CALLER's (DISPLAY set: display, else headless), or the one named: <kind>.display (the warm-up's - its
+#                    boots always have one) or <kind>.headless; exit 3 with no root (the tree's own then). fresh_home.sh's one
+#                    way to name it.
 #   --rig            a DISPLAY that is not a rig (outside :60-:99 - :0 is the OWNER's) is set aside and the tree's rig taken;
 #                    without it such a DISPLAY is REFUSED (exit 2) before any boot (URGENT #195; scripts/display-guard.sh).
 #   --key           THE TREE's SHADER KEY alone (below), printed, exit 0 - its one definition, read by a row that keeps
@@ -159,7 +161,8 @@ while [ $# -gt 0 ]; do
         --no-store) NOSTORE=1; shift ;;
         --cold-key) KEYONLY=1; COLDKEYONLY=1; shift ;;
         --where) WHERE="${2:?--where needs app or engine}"; shift 2
-                 case "$WHERE" in app|engine) ;; *) echo "warm-app-cache: --where app|engine, not $WHERE" >&2; exit 64 ;; esac ;;
+                 case "$WHERE" in app|engine|app.display|app.headless|engine.display|engine.headless) ;;
+                     *) echo "warm-app-cache: --where app|engine[.display|.headless], not $WHERE" >&2; exit 64 ;; esac ;;
         --tests-dir) TESTS="${2:?--tests-dir needs a directory}"; FAKED="$FAKED --tests-dir"; shift 2 ;;
         --app) APP="${2:?--app needs an executable}"; FAKED="$FAKED --app"; shift 2 ;;
         --lab) LAB="${2:?--lab needs an executable}"; FAKED="$FAKED --lab"; shift 2 ;;
@@ -194,7 +197,10 @@ export JAH_WARM_CHECK=0
 # never serves a tree's bin/shadercache-seed - the rows boot with JAHSHAKA_SHADER_SEED=none (tests/cmake/vram_rows.cmake)
 export JAHSHAKA_SHADER_SEED=none
 TESTS=${TESTS:-$BUILD/tests}
-mkdir -p "$TESTS"
+# A READ-ONLY CALL (--check, --where, --key, --cold-key) WRITES AND DELETES NOTHING (B2-TRAIN's red, 2026-11-29: a --check run
+# with the root unset deleted the tree's record of the box root, and every later row of that call booted on no shared cache)
+RO=0; { [ "$CHECK" = 1 ] || [ -n "$WHERE" ] || [ "$KEYONLY" = 1 ]; } && RO=1
+[ "$RO" = 1 ] || mkdir -p "$TESTS"
 
 # ---- THE KEY: THE ENGINE's PRINTED IDENTITY (the header) ------------------------------------------------------------
 gpu_line() {
@@ -212,8 +218,12 @@ identity_inputs() {   # the build's own app prints them (never --app: a guard ro
 INPUTS=$(identity_inputs) || exit 2
 KEY=$(printf '%s\n' "$INPUTS" | sha256sum | cut -c1-16)
 # THE BOX ROOT (the header): refused to a toy's shape unless the toy says the root is its own scratch (URGENT #193's class: a toy
-# under an inherited root wrote toy caches where every tree reads)
-ROOT=${JAH_SHADER_CACHE_ROOT:-}
+# under an inherited root wrote toy caches where every tree reads). A READ-ONLY call with the root UNSET (set but empty = none)
+# reads the one the tree's warm-up recorded (<tests>/.shadercache-root), as fresh_home.sh does: it answers for the cache the
+# warm-up put there (a row under jah_no_warm_store, a hand run), never for a tree-local cache the box store replaced
+if [ -n "${JAH_SHADER_CACHE_ROOT+set}" ]; then ROOT=$JAH_SHADER_CACHE_ROOT
+elif [ "$RO" = 1 ]; then ROOT=$(head -1 "$TESTS/.shadercache-root" 2>/dev/null || true)
+else ROOT=""; fi
 if [ -n "$ROOT" ] && [ -n "$FAKED" ] && [ "${JAH_CACHE_ROOT_ALLOW_FAKES:-}" != 1 ]; then
     [ -n "$WHERE" ] || echo "warm-app-cache: the box cache root is NOT used - this call overrides$FAKED (a toy's shape; a root toy sets JAH_CACHE_ROOT_ALLOW_FAKES=1 with its own scratch root)"
     ROOT=""
@@ -225,7 +235,11 @@ box_dir() {   # <kind> <display|headless>
 }
 if [ -n "$WHERE" ]; then
     [ -n "$ROOT" ] || exit 3
-    box_dir "$WHERE" "$([ -n "${DISPLAY:-}" ] && echo display || echo headless)"
+    # (<kind>.display / <kind>.headless: that state's directory - the warm-up's boots always have a display - else the caller's)
+    case "$WHERE" in
+        *.*) box_dir "${WHERE%.*}" "${WHERE#*.}" ;;
+        *) box_dir "$WHERE" "$([ -n "${DISPLAY:-}" ] && echo display || echo headless)" ;;
+    esac
     exit 0
 fi
 # THE COLD ROWS' KEY (WARM-SHARE-1 S3; TE-WARM-WHY (C) before it): a COLD row boots on no shared engine cache - every pipeline is
@@ -288,10 +302,12 @@ ENG_SHARED="$TESTS/.shadercache-engine"; ENG_STAMP="$TESTS/.shadercache-engine.w
 MEMO=""
 if [ -n "$ROOT" ]; then
     APP_SHARED=$(box_dir app display); ENG_SHARED=$(box_dir engine display); MEMO="$ROOT/memo/$KEY.display"
-    mkdir -p "$ROOT/app" "$ROOT/engine" "$ROOT/memo" ||
-        { echo "warm-app-cache: the box cache root $ROOT cannot be written" >&2; exit 2; }
-    printf '%s\n' "$ROOT" > "$TESTS/.shadercache-root.$$" && mv -f "$TESTS/.shadercache-root.$$" "$TESTS/.shadercache-root"
-elif [ -z "$FAKED" ]; then
+    if [ "$RO" = 0 ]; then
+        mkdir -p "$ROOT/app" "$ROOT/engine" "$ROOT/memo" ||
+            { echo "warm-app-cache: the box cache root $ROOT cannot be written" >&2; exit 2; }
+        printf '%s\n' "$ROOT" > "$TESTS/.shadercache-root.$$" && mv -f "$TESTS/.shadercache-root.$$" "$TESTS/.shadercache-root"
+    fi
+elif [ -z "$FAKED" ] && [ "$RO" = 0 ]; then
     rm -f "$TESTS/.shadercache-root"
 fi
 ENG_DSTAMP="$TESTS/.shadercache-engine.driver-key"
