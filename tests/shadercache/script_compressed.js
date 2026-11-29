@@ -1,4 +1,5 @@
-// shadercache.compressed's boot (compressed.py runs it three times on one cache and says the laws): a Pbs floor under a
+// shadercache.compressed's boot (compressed.py runs it three times on one cache and says the laws; corrupt_layer.py,
+// shadercache.corrupt_layer's, five times: the same layers, each made to lie): a Pbs floor under a
 // sun and the voxel GI's compute (so every compressed layer has entries: microcode, hlms, compute), in a SYNCHRONOUS
 // offscreen view, drawn and waited on; then the cache's read is printed, and the teardown saves.
 const kFrames = 4;   // each pass's frames: enough to ask for every program (the GI's first frames build its volumes)

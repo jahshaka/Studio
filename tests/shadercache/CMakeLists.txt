@@ -289,6 +289,19 @@ jah_gpu_row(shadercache.compressed CLASS engine FRAMES 24   # 3 boots x 8 drawn
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.compressed PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_builds(jahengine ROWS shadercache.compressed)
+# shadercache.corrupt_layer (SHADER-SYSTEM-1 7.10's red once) — A LAYER WHOSE COUNTS DISAGREE WITH ITS BYTES IS REFUSED,
+# NEVER A HANG OR A CRASH (corrupt_layer.py says the laws): five jahengine boots, each bounded - cold on an empty cache
+# of the row's own, then on a copy of it with ONE valid stored layer whose content lies (the microcode count raised, the
+# microcode truncated mid-entry, an Hlms recipe count raised: refused, the generation cold; the compute record count
+# raised: dropped alone), each save whole again.
+jah_gpu_row(shadercache.corrupt_layer CLASS engine FRAMES 40   # 5 boots x 8 drawn
+         COLD "the cache is the subject - five boots on a cache of its own, the first on an empty one compiles every program"
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/corrupt_layer.py" $<TARGET_FILE:jahengine>
+                 "${CMAKE_CURRENT_SOURCE_DIR}/script_compressed.js"
+                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_read.py" "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py"
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(shadercache.corrupt_layer PROPERTIES TIMEOUT 60 LABELS "shadercache")
+jah_builds(jahengine ROWS shadercache.corrupt_layer)
 # shadercache.seed_boot.twin + shadercache.seed_boot — THE ACCEPTANCE at the app (test_shader_seed_boot.cpp's header): a
 # virgin data root and HOME on THE ONE WARM DRIVER CACHE the warm-up prepares (the lock's; never a cold one inside the cap:
 # the lead's ruling P4), the shader cache cold (the twin, whose saved cache make-seed.sh turns into the seed) and seeded
