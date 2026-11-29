@@ -742,3 +742,8 @@ ui.build_toast.fresh_home 0.48  solo 2026-11-29 at e375b83e9 (spec.sh reprice, r
 vr.open_cover 44.01  solo 2026-11-29 at cc92e61b9 (spec.sh reprice, run 20261129T161022-cc92e61b9-p3373127)
 vr.open_cover.fresh_home 0.49  solo 2026-11-29 at 65b57c2cb (spec.sh reprice, run 20261129T161230-65b57c2cb-p3459050)
 engine.ray_refusal 1.72  solo 2026-11-29 at 921b45e63 (spec.sh reprice, run 20261129T093257-921b45e63-p598989)
+gi.reference_lambert_limit 3.46  solo 2026-11-29 at 443b6eb2e (spec.sh reprice, run 20261129T160505-443b6eb2e-p3151143)
+gi.reference_separable 0.48  solo 2026-11-29 at 443b6eb2e (spec.sh reprice, run 20261129T160510-443b6eb2e-p3151209)
+gi.reference_lookup 0.02  solo 2026-11-29 at 443b6eb2e (spec.sh reprice, run 20261129T160509-443b6eb2e-p3151176)
+gi.feedback_closed_box.fixed 2.84  solo 2026-11-29 at 443b6eb2e, BY HAND from spec.sh reprice's solo run (spec-logs/reprice-2026-11-29T160433+0100): RED AS BUILT - the model's amount, GATHER-TRUTH-1 stage 0's acceptance (reprice refuses a red's price)
+gi.feedback_facing_pair.fixed 9.31  solo 2026-11-29 at 443b6eb2e, BY HAND from spec.sh reprice's solo run (spec-logs/reprice-2026-11-29T160433+0100): RED AS BUILT - the model's amount, GATHER-TRUTH-1 stage 0's acceptance (reprice refuses a red's price)
