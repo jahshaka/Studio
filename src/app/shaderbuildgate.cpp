@@ -379,8 +379,8 @@ void coreWorld(Engine &engine, View *view, Database *db, const std::function<voi
         // published them - the editor's window says its own at its first synced frame (EngineSceneViewport::syncFrame);
         // the app rows hold the two equal, the gather on
         if (const auto *row = engine.published().view(view->id()))
-            qInfo("startup shader build: the core world's warm view drew the routes gather=%d integrate=%d reflect=%d",
-                  int(row->routeGather), int(row->routeIntegrate), int(row->routeReflect));
+            qInfo("startup shader build: the core world's warm view drew the routes gather=%d reflect=%d",
+                  int(row->routeGather), int(row->routeReflect));
         view->setScene(nullptr);
         mirror.setSource(nullptr);
     }

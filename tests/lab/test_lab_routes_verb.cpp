@@ -1,6 +1,6 @@
 // lab.routes_verb — THE LAB's ROUTE DECLARATION, its grammar and its judgement (PHOTON-7-9A; src/lab/labcommands.h).
 // CPU: the parser and the judge are pure (labcommands.cpp alone). LAW (enginetest::requireRoutes' own, for jahlab rows):
-// the chain's routes (gather, integrate, reflection) and the pause match EXACTLY - a route the frame ran and the line
+// the chain's routes (gather, reflection) and the pause match EXACTLY - a route the frame ran and the line
 // did not name is a mismatch too; a declared product (field, cards, store) must be live by the 16th frame after the
 // declaration (before it: Wait); every word once, from the set; `none` alone.
 #include <cstdio>
@@ -17,7 +17,7 @@ int main()
     std::string err;
     check(parse("routes gather reflection store", c, err) && c.verb == "routes" && c.args.size() == 3, "the line parses");
     RouteSet d, a;
-    check(parseRoutes({ "gather", "reflection", "store" }, d, err) && d.gather && d.reflection && d.store && !d.integrate,
+    check(parseRoutes({ "gather", "reflection", "store" }, d, err) && d.gather && d.reflection && d.store && !d.field,
           "the words set their routes");
     check(routesText(d) == "gather reflection store", "the text is the helper's order");
     check(!parseRoutes({ "gather", "gather" }, a, err) && !parseRoutes({ "rays" }, a, err) && !parseRoutes({}, a, err),
@@ -26,8 +26,9 @@ int main()
     // the judgement
     a = d;
     check(judgeRoutes(d, a, 1) == RouteVerdict::Match, "the same set: a match on frame 1");
-    a = d; a.integrate = true;
-    check(judgeRoutes(d, a, 1) == RouteVerdict::Mismatch, "a route the frame ran and the line did not name: a mismatch");
+    RouteSet g;
+    check(parseRoutes({ "reflection", "store" }, g, err), "a set without the gather");
+    check(judgeRoutes(g, d, 1) == RouteVerdict::Mismatch, "a route the frame ran and the line did not name: a mismatch");
     a = d; a.reflection = false;
     check(judgeRoutes(d, a, 1) == RouteVerdict::Mismatch, "a declared chain route missing: a mismatch at once");
     a = d; a.paused = true;

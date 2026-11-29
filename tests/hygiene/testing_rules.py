@@ -613,7 +613,7 @@ def r19_bad(tests, first_line=None):
 
 
 ROUTES_PENDING = os.path.join("tests", "hygiene", "routes_pending.txt")
-ROUTE_WORDS = {"gather", "integrate", "reflection", "field", "cards", "store", "paused", "none"}
+ROUTE_WORDS = {"gather", "reflection", "field", "cards", "store", "paused", "none"}
 _ROUTES_CALL = re.compile(r"\b(declareRoutes|requireRoutes)\s*\(")
 # THE LAB's DECLARATION (PHOTON-7-9A): a jahlab row's script writes a lab `routes <words>` line (the lab judges it against
 # the frame's published record, src/lab/labsession.cpp judgeDeclaredRoutes) - at a line's start, after a quote or a
@@ -688,13 +688,13 @@ def r16_declares(sources):
 def r16_bad(tests, declares, pending):
     """(new, stale, malformed): `new` = gi.* / rtreflect.* engine rows whose fixture declares no route and that
     routes_pending.txt does not list; `stale` = listed rows that declare now or are not registered; `malformed` = listed
-    rows with a word outside ROUTE_WORDS or a view naming neither gather, integrate nor none."""
+    rows with a word outside ROUTE_WORDS or a view naming neither gather nor none."""
     rows = {t["name"]: t for t in tests if t["name"].startswith(("gi.", "rtreflect.")) and _props(t).get("JAH_CLASS") == "engine"}
     undeclared = {n for n, t in rows.items() if not declares(t)}
     new = sorted(undeclared - set(pending))
     stale = sorted(n for n in pending if n not in undeclared)
     malformed = sorted(n for n, views in pending.items()
-                       if any(not v or v - ROUTE_WORDS or not v & {"gather", "integrate", "none"} for v in views))
+                       if any(not v or v - ROUTE_WORDS or not v & {"gather", "none"} for v in views))
     return new, stale, malformed
 
 
@@ -1030,14 +1030,14 @@ def the_rules_catch():
     rows16 = [E("gi.decl", "test_decl"), E("gi.bare", "test_bare"), E("gi.listed", "test_bare"), E("rtreflect.lab", "jahlab"),
               E("gi.done", "test_decl"), T("gi.cpu"), E("other.x", "test_bare")]
     dec16 = lambda t: os.path.basename(t["command"][-1]) == "test_decl"
-    p16 = routes_pending("gi.listed integrate store paused  # a Live view\nrtreflect.lab gather reflection\n"
-                         "gi.done gather store\ngi.gone integrate\ngi.bad gather ; sideways (v2)\n")
+    p16 = routes_pending("gi.listed gather store paused  # a Live view\nrtreflect.lab gather reflection\n"
+                         "gi.done gather store\ngi.gone gather\ngi.bad gather ; sideways (v2)\n")
     new16, stale16, bad16 = r16_bad(rows16, dec16, p16)
     check(new16 == ["gi.bare"] and stale16 == ["gi.bad", "gi.done", "gi.gone"] and bad16 == ["gi.bad"]
-          and p16["gi.listed"] == [{"integrate", "store", "paused"}] and len(p16["gi.bad"]) == 2,
+          and p16["gi.listed"] == [{"gather", "store", "paused"}] and len(p16["gi.bad"]) == 2,
           "R16 flags a GI / reflection engine row whose fixture declares no route and that the ratchet does not list; a "
           "listed row that declares now or is gone is stale; a declaration of a word outside the routes, or a view naming "
-          "no gather / integrate / none, is malformed; a CPU row and another subject are never read (%s %s %s)"
+          "no gather / none, is malformed; a CPU row and another subject are never read (%s %s %s)"
           % (new16, stale16, bad16))
     # THE LAB's DECLARATION (PHOTON-7-9A): a jahlab row whose script writes a `routes` line declares; a commented one does
     # not (the old rule answered False for every jahlab row: RED there)

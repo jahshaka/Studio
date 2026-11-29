@@ -211,15 +211,15 @@ inline EngineConfig testEngineConfig(std::string logFile, const EngineOverrides 
 #endif
 
 /// THE ROW DECLARES THE ROUTE IT MEASURES (URGENT #146, 2026-11-02). BISTRO-REST-1's rows gi.feedback_closed_box.room /
-/// .lamp.* were written, run, cross-run and reasoned about as "the screen-probe gather", but their view was
-/// OffscreenContract::Live, which then took the no-ray route's SCREEN INTEGRATE (the contract's GI meaning, deleted by
-/// ROUTE-ROWS-1: the route is detail::chainGiRoutes, OgreView::chainDesc - every view of a ray scene gathers). They also ran with GI PAUSED
+/// .lamp.* were written, run, cross-run and reasoned about as "the screen-probe gather", but their view took another
+/// route (the offscreen contract's GI meaning, deleted by ROUTE-ROWS-1: OgreView::chainDesc - every view of a scene
+/// whose GI is on gathers). They also ran with GI PAUSED
 /// (GiParams::updateBudget = 0), under which the field's dispatch counter reads 0 by construction. The row's output
 /// never said either. So a fixture that measures GI or a reflection DECLARES what its measured view runs:
 ///     enginetest::declareRoutes(view, scene, enginetest::Routes().gather().field().store());
 /// right after it creates the view. The FIRST frame rendered through enginetest::frames() after it asserts the
-/// declaration against the frame's own record: the view's chain as built (inspect::ViewEcho::routes(): the gather, the
-/// screen integrate, the ray reflection - each must match EXACTLY, a route the view runs and the row did not declare
+/// declaration against the frame's own record: the view's chain as built (inspect::ViewEcho::routes(): the gather and
+/// the ray reflection - each must match EXACTLY, a route the view runs and the row did not declare
 /// is a mismatch too) and the pause (the published GiStatus::updateBudget == 0 must equal paused()): a mismatch FAILS
 /// AT ONCE (exit 1), before any law, naming the declared and the actual routes. The scene's products (GiStatus: the
 /// field ifdBound, the cards' atlas built, the store's cascades) are built by the frames themselves, so each one
@@ -228,11 +228,10 @@ inline EngineConfig testEngineConfig(std::string logFile, const EngineOverrides 
 /// requireRoutes() is the check now, all of it at once (a view that already rendered). source.testing_rules R16 holds
 /// every gi.* / rtreflect.* engine row to it.
 struct Routes {
-    bool g = false, i = false, r = false;   ///< the view's chain: the gather, the screen integrate, the ray reflection
+    bool g = false, r = false;              ///< the view's chain: the gather, the ray reflection
     bool f = false, c = false, s = false;   ///< the scene's products: the irradiance field, the cards, the voxel store
     bool p = false;                         ///< GI paused (GiParams::updateBudget 0: the field and the probes frozen)
     Routes &gather()     { g = true; return *this; }
-    Routes &integrate()  { i = true; return *this; }   ///< the no-ray route's screen integrate (NO-RAY-CUT-1 removes it)
     Routes &reflection() { r = true; return *this; }
     Routes &field()      { f = true; return *this; }
     Routes &cards()      { c = true; return *this; }
@@ -243,7 +242,7 @@ inline std::string routesText(const Routes &r)
 {
     std::string t;
     const auto add = [&t](bool on, const char *w) { if (on) { if (!t.empty()) t += ' '; t += w; } };
-    add(r.g, "gather"); add(r.i, "integrate"); add(r.r, "reflection");
+    add(r.g, "gather"); add(r.r, "reflection");
     add(r.f, "field"); add(r.c, "cards"); add(r.s, "store"); add(r.p, "paused");
     return t.empty() ? std::string("none") : t;
 }
@@ -253,7 +252,7 @@ inline Routes actualRoutes(View *v, Scene *s)
     Routes a;
     if (const inspect::ViewEcho *ve = inspect::view(v)) {
         const inspect::ViewRoutes vr = ve->routes();
-        a.g = vr.probeGather; a.i = vr.screenIntegrate; a.r = vr.rayReflect;
+        a.g = vr.probeGather; a.r = vr.rayReflect;
     }
     const GiStatus gs = s->published().gi;
     a.f = gs.ifdBound;
@@ -272,20 +271,20 @@ inline bool requireRoutes(View *v, Scene *s, const Routes &declared, const char 
 {
     const Routes a = actualRoutes(v, s);
     // THE TWO DOORS AGREE (PHOTON-7-9A, the lead's ruling: the chain's routes are PUBLISHED for a host - the lab's
-    // `routes` verb reads ViewFrames' routeGather / routeIntegrate / routeReflect - and the
+    // `routes` verb reads ViewFrames' routeGather / routeReflect - and the
     // fixtures' door above answers them): on the frame judged, the view's published row says what inspect says, or
     // FAIL by name - every declaring fixture is this law's code test, so the two doors cannot drift.
     {
         const ViewFrames row = v->published();
-        if (row.id != 0 && (row.routeGather != a.g || row.routeIntegrate != a.i || row.routeReflect != a.r)) {
-            std::fprintf(stderr, "FAIL: %s's PUBLISHED routes {gather %d integrate %d reflection %d} differ from the inspect "
-                                 "door's {%d %d %d} on the same frame (PHOTON-7-9A: the two doors must agree)\n", what,
-                         int(row.routeGather), int(row.routeIntegrate), int(row.routeReflect), int(a.g), int(a.i), int(a.r));
+        if (row.id != 0 && (row.routeGather != a.g || row.routeReflect != a.r)) {
+            std::fprintf(stderr, "FAIL: %s's PUBLISHED routes {gather %d reflection %d} differ from the inspect "
+                                 "door's {%d %d} on the same frame (PHOTON-7-9A: the two doors must agree)\n", what,
+                         int(row.routeGather), int(row.routeReflect), int(a.g), int(a.r));
             std::fflush(nullptr);
             std::_Exit(1);
         }
     }
-    const bool chainOk = a.g == declared.g && a.i == declared.i && a.r == declared.r && a.p == declared.p;
+    const bool chainOk = a.g == declared.g && a.r == declared.r && a.p == declared.p;
     const bool productsOk = (!declared.f || a.f) && (!declared.c || a.c) && (!declared.s || a.s);
     if (chainOk && !productsOk && frame > 0 && frame < kRouteProductFrames) return false;
     const bool ok = chainOk && productsOk;
@@ -295,7 +294,7 @@ inline bool requireRoutes(View *v, Scene *s, const Routes &declared, const char 
     std::fflush(stdout);
     if (ok) return true;
     std::fprintf(stderr, "FAIL: %s measures {%s} but the frame's own record says {%s} (the view's chain: gather/"
-                         "integrate/reflection exact; the scene's field/cards/store live if declared; paused = "
+                         "reflection exact; the scene's field/cards/store live if declared; paused = "
                          "updateBudget 0) - fix the fixture's premise or its declaration before any law (URGENT #146)\n",
                  what, routesText(declared).c_str(), routesText(a).c_str());
     std::fflush(nullptr);

@@ -1725,7 +1725,7 @@ void Session::judgeDeclaredRoutes()
 {
     RouteSet a;
     const ViewFrames row = mView->published();
-    a.gather = row.routeGather; a.integrate = row.routeIntegrate; a.reflection = row.routeReflect;
+    a.gather = row.routeGather; a.reflection = row.routeReflect;
     const GiStatus gs = mScene->published().gi;
     a.field = gs.ifdBound;
     a.cards = gs.cards.built;

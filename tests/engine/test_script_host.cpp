@@ -641,7 +641,7 @@ int main()
     // 6. THE ROUTE DECLARATION's JUDGEMENT (engine.view.declareRoutes; RouteDeclaration.h): exactly requireRoutes' law
     {
         RouteWords decl;
-        decl.integrate = decl.reflection = decl.store = true;
+        decl.reflection = decl.store = true;
         RouteWords ran = decl;
         ran.store = false;   // the chain holds, the store not live yet
         std::string line;
@@ -654,19 +654,18 @@ int main()
                                  std::to_string(inspect::kRouteProductFrames));
         ran.store = true;
         check(judgeRoutes("v", decl, ran, true, ran, 3, line) == RouteJudgement::Held &&
-                  line == "ROUTES v: declared {integrate reflection store}, the frame ran {integrate reflection store} "
+                  line == "ROUTES v: declared {reflection store}, the frame ran {reflection store} "
                           "(frame 3 after the declaration)",
               "the declaration held prints both sides: " + line);
         RouteWords gathered = ran;
         gathered.gather = true;
-        gathered.integrate = false;
         check(judgeRoutes("v", decl, gathered, true, gathered, 1, line) == RouteJudgement::Broken &&
-                  line.find("declared {integrate reflection store}, the frame ran {gather reflection store}") != std::string::npos,
+                  line.find("declared {reflection store}, the frame ran {gather reflection store}") != std::string::npos,
               "a chain other than the declared one is BROKEN on the first frame, both sides named");
         RouteWords pub = ran;
-        pub.integrate = false;
+        pub.reflection = false;
         check(judgeRoutes("v", decl, ran, true, pub, 1, line) == RouteJudgement::Broken &&
-                  line.find("PUBLISHED routes {reflection} differ from the engine's own {integrate reflection}") !=
+                  line.find("PUBLISHED routes {none} differ from the engine's own {reflection}") !=
                       std::string::npos &&
                   judgeRoutes("v", decl, ran, false, pub, 1, line) == RouteJudgement::Held,
               "THE TWO DOORS: a published row unlike the engine's own record is BROKEN by name (no published row yet: "

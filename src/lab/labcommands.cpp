@@ -107,9 +107,9 @@ const std::vector<VerbDoc> &verbs()
         { "lamp", "lamp <name> intensity <v> | lamp <name> position x,y,z", 3, 3,
           "a lamp step: the named light's intensity or position written in the document (the mirror pushes it on the "
           "next frame); no frame is drawn" },
-        { "routes", "routes <gather|integrate|reflection|field|cards|store|paused ...> | routes none", 1, 7,
+        { "routes", "routes <gather|reflection|field|cards|store|paused ...> | routes none", 1, 6,
           "THE ROW DECLARES THE ROUTE IT MEASURES (URGENT #146 for the lab; PHOTON-7-9A): the lab view's chain (the "
-          "gather, the screen integrate, the ray reflection - EXACT, a route it runs and the line did not name is a "
+          "gather, the ray reflection - EXACT, a route it runs and the line did not name is a "
           "mismatch too), the GI pause (exact) and the scene's products (field, cards, store: live by the 16th frame) "
           "judged after the NEXT frame drawn against that frame's own record (the inspect door and the published "
           "GiStatus - enginetest::requireRoutes' doors); prints LAB ROUTES ... ok, or LAB FAILED routes and the run "
@@ -418,10 +418,10 @@ bool parseRoutes(const std::vector<std::string> &words, RouteSet &out, std::stri
     out = RouteSet();
     if (words.size() == 1 && words[0] == "none") return true;
     for (const std::string &w : words) {
-        bool *slot = w == "gather" ? &out.gather : w == "integrate" ? &out.integrate : w == "reflection" ? &out.reflection
+        bool *slot = w == "gather" ? &out.gather : w == "reflection" ? &out.reflection
                    : w == "field" ? &out.field : w == "cards" ? &out.cards : w == "store" ? &out.store
                    : w == "paused" ? &out.paused : nullptr;
-        if (!slot) { error = "'" + w + "' is not a route (gather integrate reflection field cards store paused, or none)"; return false; }
+        if (!slot) { error = "'" + w + "' is not a route (gather reflection field cards store paused, or none)"; return false; }
         if (*slot) { error = "'" + w + "' named twice"; return false; }
         *slot = true;
     }
@@ -433,15 +433,14 @@ std::string routesText(const RouteSet &r)
 {
     std::string t;
     const auto add = [&t](bool on, const char *w) { if (on) { if (!t.empty()) t += ' '; t += w; } };
-    add(r.gather, "gather"); add(r.integrate, "integrate"); add(r.reflection, "reflection");
+    add(r.gather, "gather"); add(r.reflection, "reflection");
     add(r.field, "field"); add(r.cards, "cards"); add(r.store, "store"); add(r.paused, "paused");
     return t.empty() ? std::string("none") : t;
 }
 
 RouteVerdict judgeRoutes(const RouteSet &declared, const RouteSet &actual, int frame)
 {
-    const bool chainOk = declared.gather == actual.gather && declared.integrate == actual.integrate &&
-                         declared.reflection == actual.reflection && declared.paused == actual.paused;
+    const bool chainOk = declared.gather == actual.gather && declared.reflection == actual.reflection && declared.paused == actual.paused;
     const bool productsOk = (!declared.field || actual.field) && (!declared.cards || actual.cards) &&
                             (!declared.store || actual.store);
     if (chainOk && productsOk) return RouteVerdict::Match;

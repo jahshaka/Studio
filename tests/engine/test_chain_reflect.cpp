@@ -1,7 +1,7 @@
 // engine.chain_reflect_sources / engine.reflect_chain_shape — THE REFLECTION CHAIN's RULES, as pure functions
 // (PHOTON-7-9A; irisgl/engine/src/ReflectChainRules.h). No device, no Ogre. One executable, one row per law (its argument):
-//   sources  THE HYBRID IS THE ONE SHAPE: a mono chain with the SSR row on reads the screen (first, then the rays on a ray
-//            chain; alone - the raster march - without rays); a STEREO chain reads no screen (VR's one explicit
+//   sources  THE HYBRID IS THE ONE SHAPE: a mono chain with the SSR row on reads the screen (first, then the rays); a
+//            STEREO chain reads no screen (VR's one explicit
 //            difference); the SSR row off reads nothing. The screen trace reads the last LINEAR stage (the refractives'
 //            copy, else the composite), never the distortion's warp nor the AO apply; the composed picture (the stop's
 //            displayed pixel) is the LAST stage that runs, in build's order refraction -> distortion -> AO; the stop reads
@@ -19,24 +19,18 @@ static void check(bool ok, const char *what) { std::printf("%s: %s\n", ok ? "ok"
 
 static int sources()
 {
-    // every SSR row, both shapes, both ray states: 3 x 2 x 2
+    // every SSR row, both shapes: 3 x 2
     int combos = 0, wrong = 0;
     for (int ssr = 0; ssr <= 2; ++ssr)
-        for (int st = 0; st < 2; ++st)
-            for (int rays = 0; rays < 2; ++rays) {
-                ++combos;
-                const bool stereo = st != 0, rayReflect = rays != 0;
-                const bool screen = reflectScreenSources(ssr, stereo);
-                const bool march = reflectRasterMarch(ssr, stereo, rayReflect);
-                const bool wantScreen = ssr > 0 && !stereo;
-                if (screen != wantScreen || march != (wantScreen && !rayReflect)) ++wrong;
-            }
+        for (int st = 0; st < 2; ++st) {
+            ++combos;
+            const bool stereo = st != 0;
+            if (reflectScreenSources(ssr, stereo) != (ssr > 0 && !stereo)) ++wrong;
+        }
     std::printf("the source rules over %d combinations: %d wrong\n", combos, wrong);
-    check(combos == 12 && wrong == 0, "screen sources = the SSR row on AND mono; the raster march = those without rays");
-    check(!reflectScreenSources(2, true) && !reflectRasterMarch(2, true, false),
-          "a stereo chain reads no screen, rays or not (VR's one explicit difference)");
-    check(reflectScreenSources(1, false) && !reflectRasterMarch(1, false, true),
-          "a mono ray chain is the hybrid: the screen first, then rays (no march)");
+    check(combos == 6 && wrong == 0, "screen sources = the SSR row on AND mono");
+    check(!reflectScreenSources(2, true), "a stereo chain reads no screen (VR's one explicit difference)");
+    check(reflectScreenSources(1, false), "a mono chain is the hybrid: the screen first, then rays");
     // the screen trace's source and the composed picture over the 8 combinations of the three linear-or-not stages
     int bad = 0;
     for (int m = 0; m < 8; ++m) {

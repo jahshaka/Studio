@@ -1,12 +1,11 @@
 # THE ROUTES RATCHET (URGENT #146, 2026-11-02; source.testing_rules R16): every gi.* / rtreflect.* engine row that renders
 # declares the route its measured view runs - enginetest::declareRoutes / requireRoutes in its fixture (asserted on the first
 # frame against the frame's own record: tests/support/enginetesthelpers.h) - or is listed here with its DECLARATION, derived
-# STATICALLY from its fixture (rays on -> the gather in every view, Live or StillPicture: ROUTE-ROWS-1 stage 0; rays off -> the screen integrate;
+# STATICALLY from its fixture (GI on -> the gather in every view, Live or StillPicture: ROUTE-ROWS-1 stage 0;
 # the post chain + ssr row -> the ray reflection; ddgi On -> the field; GiMode::Vct -> the store; updateBudget 0 -> paused).
 # A row LEAVES the list the commit its fixture declares (its first run asserts what is written here); a name is never added
 # (R16's ratchet). Several views: `;` between their declarations. jahlab rows: the lab's view is StillPicture
-# (src/lab/labsession.cpp) and the lab declares through its own record when it grows one. `integrate` rows measure the
-# no-ray route NO-RAY-CUT-1 removes.
+# (src/lab/labsession.cpp) and the lab declares through its own record when it grows one.
 gi.area_follow                           gather reflection store paused  # tests/gi/test_gi_area_follow.cpp: Live 0 / StillPicture 1 views, GiMode::Vct 1, updateBudget=0 1 (other 0), ddgi on 0 / off 1, rays off 0, post chain 1, ssr 1
 gi.card_closed_form                      gather reflection field store paused  # tests/gi/test_gi_card_closed_form.cpp: Live 0 / StillPicture 1 views, GiMode::Vct 1, updateBudget=0 1 (other 0), ddgi on 1 / off 0, rays off 0, post chain 1, ssr 1
 gi.card_contact_lift                     gather reflection store paused  # tests/gi/test_card_contact_lift.cpp: Live 0 / StillPicture 1 views, GiMode::Vct 1, updateBudget=0 1 (other 0), ddgi on 0 / off 0, rays off 0, post chain 1, ssr 1

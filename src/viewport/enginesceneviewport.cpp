@@ -2555,8 +2555,8 @@ void EngineSceneViewport::syncFrame(float dtOverride, bool recordable)
     if (!mRoutesSaid && view()->presentsAsWindow() && mMirror && mMirror->syncs() > 0) {
         if (const auto pv = publishedView(); pv && pv->presented > 0) {
             mRoutesSaid = true;
-            qInfo("editor viewport: its window's routes gather=%d integrate=%d reflect=%d", int(pv->routeGather),
-                  int(pv->routeIntegrate), int(pv->routeReflect));
+            qInfo("editor viewport: its window's routes gather=%d reflect=%d", int(pv->routeGather),
+                  int(pv->routeReflect));
         }
     }
     // The wall clock, unless a caller supplied a step. mFrameTimer is restarted

@@ -182,12 +182,12 @@ void gateDrawsWhatTheEditorDraws(const char *run, const QJsonObject &after)
               "the editor's frames built no final-target pipeline (the gate drew into the window's format and samples)");
         // THE GATE DRAWS THE WINDOW's ROUTE (SHADER-SYSTEM-1 stage 7a, the lead's ruling): the warm view is a PRESENTED
         // STAND-IN, so it gathers as the window does - each world's warm view and the editor's window SAY the routes the
-        // engine published for them, and they are equal, the gather on (red before: the gate's Live view drew the field's
-        // screen integrate - gather 0, integrate 1 - while the window gathered: its gather permutations built in its
-        // first frames, spikes/shader-system/ss7/r4/).
+        // engine published for them, and they are equal, the gather on (red before: the gate's Live view drew another
+        // route - gather 0 - while the window gathered: its gather permutations built in its first frames,
+        // spikes/shader-system/ss7/r4/).
         const QRegularExpression gateRoute(QStringLiteral("the (\\w+) world's warm view drew the routes (gather=\\d "
-                                                          "integrate=\\d reflect=\\d)"));
-        const QRegularExpression windowRoute(QStringLiteral("editor viewport: its window's routes (gather=\\d integrate=\\d "
+                                                          "reflect=\\d)"));
+        const QRegularExpression windowRoute(QStringLiteral("editor viewport: its window's routes (gather=\\d "
                                                             "reflect=\\d)"));
         QStringList gateRoutes;
         QString editorRoute;

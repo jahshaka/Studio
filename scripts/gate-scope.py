@@ -51,22 +51,20 @@ ENGINE_SUBSYSTEMS = [
     # the post chain: bloom, the display encode, the HDR meter, the screen-space passes it composes
     # (+ the exposure picture and the visibility buffer's draw — the chain composes both: the suites audit's S2 subjects,
     # defaults.exposure_plane and engine.atom_draw/parity, gate_selection_cases.json "S2 the chain")
-    # THE NO-RAY ROUTE'S SCREEN PRODUCERS' MEDIA (PHOTON-7 stage 7's read, F7) - the integrate's and the area
-    # visibility's compute shaders, the pixel's screen cone read and its area visibility read (both routes' product):
-    # the .cpp rule's rows below, BEFORE the post chain's Jah...Screen line (the table is first-match)
-    (r"media/Hlms/Jahshaka/Jah(ScreenIntegrate|ScreenAreaVis|ScreenCone|AreaVis)", ["gi", "rtreflect", "lights", "*screenshots"],
-     "the screen GI producers' media (the no-ray integrate, the area lights' visibility)"),
+    # THE PIXEL'S AREA VISIBILITY READ (PHOTON-7 stage 7's read, F7): the .cpp rule's rows below, BEFORE the post
+    # chain's Jah...Screen line (the table is first-match)
+    (r"media/Hlms/Jahshaka/JahAreaVis", ["gi", "rtreflect", "lights", "*screenshots"],
+     "the area lights' visibility read"),
     (r"media/Hlms/Jahshaka/Jah(Bloom|DisplayEncode|HdrMeter|Srgb|Screen)|src/OgreChain\.cpp$",
      ["hdr", "ssr", "looks", "*picture", "defaults"],
      "the post chain (bloom, encode, meter)"),
     # THE SCENE'S ONE LIGHT LIST (P1C-LIGHT-LIST; round 21): every world-lighting consumer reads its lights from it — the
     # voxels' light injection and the cards' relight (gi), Atom's hit decode (atom); the light rows and scale.lights
     (r"SceneLightList", ["lights", "gi", "atom"], "the scene's one light list"),
-    # THE NO-RAY ROUTE'S SCREEN PRODUCERS (PHOTON-7 stage 7, 7-6): the screen integrate and the area lights' visibility
-    # (both producers' one host text) - the diffuse, the specular and the area shadow every opaque pixel of a no-ray
-    # chain reads (gi), the ray tier's own area visibility (rtreflect's chain shares it), the lights' rows
-    (r"src/OgreScreenIntegrate\.cpp$|src/OgreAreaVis\.cpp$", ["gi", "rtreflect", "lights", "*screenshots"],
-     "the screen GI producers (the no-ray integrate, the area lights' visibility)"),
+    # THE AREA LIGHTS' VISIBILITY's HOST TEXT (PHOTON-7 stage 7, 7-A): the ray tier's area shadow every opaque pixel
+    # reads (gi), its reflection's chain (rtreflect), the lights' rows
+    (r"src/OgreAreaVis\.cpp$", ["gi", "rtreflect", "lights", "*screenshots"],
+     "the area lights' visibility"),
     # Photon: the voxel chain, the cascades, the gather, the cards, the probes, the irradiance field
     # (+ the screenshot rows: the GI lights every pixel a picture row compares — CONTACT-OCCLUSION-1's GI change went red on
     # pool.world_sky's clouds_2d arm and atom.occlusion_exact_app, gate_selection_cases.json; the hdr/ssr/looks fixtures,
@@ -74,7 +72,7 @@ ENGINE_SUBSYSTEMS = [
     # (+ the ray-traced reflection's rows: they READ the GI — the reflected surface's own light is the gather's and the
     # voxels', and a hit the cards or cascades answer is the world cache's; PHOTON-7 stage 4's hitch fix, a PhotonGi.cpp +
     # voxel-media change, left rtreflect.history_detectors red and unseen for 14 h, URGENT #39)
-    (r"^media/Photon/|^src/photon/|Photon|Voxel|Cascade|Gather|Card|Probe|Irradiance|Ifd|Vct|EnvironmentCones|"
+    (r"^media/Photon/|^src/photon/|Photon|Voxel|Cascade|Gather|Card|Probe|Irradiance|Ifd|Vct|"
      r"^src/OgreGi\.cpp$|SurfaceCache|JahshakaIbl|JahshakaPcc", ["gi", "rtreflect", "*screenshots"],
      "Photon (voxels, cascades, gather, cards, probes)"),
     # THE CUT-OUTS' MASKS (ATOM-3 stage 2: AlphaMasks.h / OgreAlphaMasks.cpp, the mask jobs, the GLSL reader): the
@@ -301,8 +299,6 @@ OGRE_VIEW_FUNCTIONS = {
     "setVrSsrOverride": ["vr"] + _REFL,
     # PHOTON-7 stage 0's read R1: the hit list's creation size, every build's (chainDesc asks for it)
     "hitListCreateRows": _CHAIN + ["gi", "vr"],
-    # PHOTON-7 stage 7, 7-6: the no-ray route's screen integrate, armed on the chain that carries its compute pass
-    "syncScreenGiListener": _CHAIN + ["gi"],
     **{f: ["engine", "perf"] for f in ("framesPresented", "notePresented", "blankFramesPresented")},
     **{f: ["shadow", "lights"] for f in ("shadows", "setShadows", "applyShadows", "dropWorkspaceForShadowRebuild",
                                          "recreateWorkspaceAfterShadowRebuild", "shadowNodeInstance")},
