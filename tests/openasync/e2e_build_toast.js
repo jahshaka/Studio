@@ -10,7 +10,7 @@
 //       work remaining (app.buildProgress);
 //   (3) THE HAND-OVER: from the open's call until the toast first hides, NO POLL (an event-loop turn: a verb returns
 //       to it) where work remains and neither the modal dialog nor the toast is up - counted; the toast is never up
-//       while the dialog is; NOT VACUOUS: the toast was up at a poll;
+//       while the dialog is (both read in ONE answer, app.buildToast's modal); NOT VACUOUS: the toast was up at a poll;
 //   (4) THE TOAST FOLLOWS THE VERB: at every poll it is up, its bars are its rows (the verb's answer of its last tick)
 //       one a set - value the batches' landed, maximum their total, the text the set's remaining or "done";
 //   (5) ITS BARS FALL TO DONE AND IT HIDES: a poll saw every bar done, and the toast hidden after it, within kFrames;
@@ -79,8 +79,9 @@ var sawAllDone = false, hiddenAfterDone = false, firstShown = null, firstGap = n
 function watch(p, s, t) {
     ++polls;
     var remains = workRemains(p);
-    if (remains && !s.modal && !t.visible) { ++gaps; if (!firstGap) firstGap = { poll: polls, sets: p.sets, end: s.end }; }
-    if (s.modal && t.visible) ++bothUp;
+    // the dialog and the toast from ONE answer (app.buildToast's modal): one UI-thread moment, never two verbs apart
+    if (remains && !t.modal && !t.visible) { ++gaps; if (!firstGap) firstGap = { poll: polls, sets: p.sets, end: s.end }; }
+    if (t.modal && t.visible) ++bothUp;
     if (t.visible) {
         ++toastPolls;
         if (!firstShown) firstShown = t;
@@ -93,8 +94,9 @@ function watch(p, s, t) {
 }
 ok(project.openAsync(guid) === true, "project.openAsync started the threaded open into the editor");
 while (project.openState() === "opening" && polls < 200000) {
-    // ORDER: the verb first, then the dialog, then the toast - a slice may run between two reads, and the toast is
-    // released in the dialog's own closing turn, so a later read never sees an older state
+    // THE VERB FIRST, THEN THE TOAST: the UI thread runs between two verbs, so the dialog's state is the toast's answer's
+    // own (t.modal) - read from a second verb, a dialog that closed between the two reads counted once as "both up"
+    // (batch 4's card check: 1 poll of 216). openStats here only names the end of a gap.
     var p = app.buildProgress(), s = app.openStats(), t = app.buildToast();
     watch(p, s, t);
 }
@@ -102,7 +104,7 @@ var end = app.openStats();
 var frames = 0;
 for (; frames < kFrames && !hiddenAfterDone; ++frames) {
     var p2 = app.buildProgress(), s2 = app.openStats(), t2 = app.buildToast();
-    if (!firstAfter) firstAfter = { sets: p2.sets, toast: t2.visible, modal: s2.modal };
+    if (!firstAfter) firstAfter = { sets: p2.sets, toast: t2.visible, modal: t2.modal };
     watch(p2, s2, t2);
     editor.frame(1);
 }

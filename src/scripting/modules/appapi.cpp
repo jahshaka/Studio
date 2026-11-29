@@ -406,7 +406,7 @@ QVector<VerbInfo> AppApi::verbs() const
           Needs::Engine },
         { "buildToast", "app.buildToast() -> {visible, held, x, y, width, height, rows[{name, batch, landed, total, "
                         "remaining, intakeOpen}], bars[{name, text, value, maximum}], focusInToast, activeIsToast, "
-                        "declaresNoFocus, showsWithoutActivating}",
+                        "declaresNoFocus, showsWithoutActivating, modal}",
           "THE TOP-LEFT TOAST of what builds in the background (SHADER-SYSTEM-1 7.4b-2), as it is right now: whether it "
           "is on screen, whether the open's dialog holds it (held: the dialog shows the open's progress; the toast takes "
           "over the turn the dialog closes), its rectangle in the main window's pixels, the rows of its last 4-Hz tick "
@@ -416,7 +416,9 @@ QVector<VerbInfo> AppApi::verbs() const
           "in it and whether it is the active window - it never takes focus; declaresNoFocus / showsWithoutActivating "
           "are what its native window tells a window manager (the platform window's WindowDoesNotAcceptFocus flag and "
           "its show-without-activating property: on X11 WM_HINTS input False and a zero user time), the guards a "
-          "display with no window manager never exercises. {} without a main window.",
+          "display with no window manager never exercises. modal: an application-modal window is up (app.openStats().modal) "
+          "at the SAME moment as the rest of this answer - a caller comparing the toast with the open's dialog reads "
+          "both here, never across two calls (the UI thread runs between two verbs). {} without a main window.",
           Needs::Window },
         { "setAsyncShaders", "app.setAsyncShaders(on) -> app.asyncShaders()",
           "Turns the background compile policy on or off for this session (see app.asyncShaders). A "
@@ -1339,7 +1341,8 @@ QVariantMap AppApi::buildToast()
                         { QStringLiteral("declaresNoFocus"),
                           native && native->flags().testFlag(Qt::WindowDoesNotAcceptFocus) },
                         { QStringLiteral("showsWithoutActivating"),
-                          native && native->property("_q_showWithoutActivating").toBool() } };
+                          native && native->property("_q_showWithoutActivating").toBool() },
+                        { QStringLiteral("modal"), QApplication::activeModalWidget() != nullptr } };
 }
 
 QVariantMap AppApi::setAsyncShaders(bool on)
