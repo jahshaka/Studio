@@ -1305,14 +1305,18 @@ set_target_properties(spec_albedo_table PROPERTIES CXX_STANDARD 17 AUTOMOC OFF A
 target_compile_options(spec_albedo_table PRIVATE -O2)
 
 # engine.service_priority (SHADER-SYSTEM-1 7.5) — THE SERVICE TAKES IN PRIORITY ORDER; THE REPLAY UNDER A COUNTED BUDGET, LIVE
-# (script_service_priority.js says the laws): on the shared warm engine cache the scene's records replay as the REPLAY
-# class under the test door shaders.replayHold (armed before the scene exists); the atmosphere sky's dispatches find their
-# records queued and BOOST them (boosted >= 1); the frame's jobs land with replay jobs still unrun (the order); at most
-# one REPLAY job ever runs at once (the budget); the control replayRequests >= 10. A script run by jahengine.
+# (script_service_priority.js says the laws): THE ROW PREPARES ITS OWN REPLAY (service_priority.py, batch 4's fix): a seed
+# boot draws the scene's atmosphere sky and files its compute records into the row's home cache; the measured boot's
+# records replay as the REPLAY class under the test door shaders.replayHold (armed before the scene exists); the
+# atmosphere sky's dispatches find their records queued and BOOST them (boosted >= 1); the frame's jobs land with replay
+# jobs still unrun (the order); at most one REPLAY job ever runs at once (the budget); the control replayRequests >= 10.
 jah_gpu_row(engine.service_priority CLASS engine FRAMES 120
-         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_service_priority.js" --test-doors --name engine.service_priority
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/service_priority.py" $<TARGET_FILE:jahengine>
+                 "${CMAKE_CURRENT_SOURCE_DIR}/script_service_priority_seed.js"
+                 "${CMAKE_CURRENT_SOURCE_DIR}/script_service_priority.js"
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.service_priority PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_builds(jahengine ROWS engine.service_priority)
 
 # engine.cache_refused_device (SHADER-SYSTEM-1, batch 4's fix) — A REFUSED DEVICE LEAVES THE SHADER CACHE AS IT WAS (the
 # lead's law: a cache that was never loaded never saves; cache_refused_device.py says the laws): the row's home holds the

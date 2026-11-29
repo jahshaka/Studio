@@ -1,5 +1,6 @@
 // engine.service_priority — THE SERVICE TAKES IN PRIORITY ORDER; THE REPLAY UNDER A COUNTED BUDGET (SHADER-SYSTEM-1 7.5). Run
-// by jahengine with --test-doors on the shared WARM engine cache: its compute records are replayed at the scene's first
+// by jahengine with --test-doors, the row's SECOND boot (service_priority.py): on the row's home cache, where its first boot
+// (script_service_priority_seed.js) filed this scene's compute records - its compute records are replayed at the scene's first
 // creation (ShaderCache::prewarmCompute) as the REPLAY class, which a service thread takes only after every other class,
 // at most kReplayRunning = 1 at once. The test door shaders.replayHold (a REPLAY job taken at most once every K publishes:
 // a count, never a sleep) is armed BEFORE the scene exists, so the replay is still queued while the frames run.
