@@ -967,7 +967,7 @@ add_test(NAME engine.compile_reasons COMMAND test_compile_reasons)
 set_tests_properties(engine.compile_reasons PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.compile_reasons)
 # engine.creation_feedback — THE COMPILE REPORT TAKES A PIPELINE's MS FROM THE DRIVER (SHADER-SYSTEM-1 stage 8;
-# creation_feedback.py says the laws): two jahengine boots (a Pbs floor and the voxel GI, no ray tier) on a shader cache
+# creation_feedback.py says the laws): two jahengine boots (a Pbs floor, no GI: no ray gather) on a shader cache
 # and a driver cache of the row's own, made empty: boot 1's misses' driver ms equal the fork's own bracket within 5 %, its
 # layer entries 0 bytes; boot 2's pipelines hits, every layer read with bytes and ms.
 jah_gpu_row(engine.creation_feedback CLASS engine FRAMES 16   # 2 boots x 8 drawn

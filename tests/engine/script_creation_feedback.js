@@ -1,5 +1,7 @@
-// engine.creation_feedback's boot (creation_feedback.py runs it twice, says the laws): a Pbs floor under a sun and the
-// voxel GI's compute (no ray tier), in a SYNCHRONOUS offscreen view, drawn and waited on; then the compile report and
+// engine.creation_feedback's boot (creation_feedback.py runs it twice, says the laws): a Pbs floor under a sun, NO GI
+// (the voxel GI's ray gather cost a cold boot 16.9 s of the driver's ray compiles, 22.7 s in all, against 2.1 s
+// without it: spikes/shader-system-1/w2b/cf-probe-1.txt, cf-probe-nogi.txt; the Atom's cut still gives the compute
+// kind its misses), in a SYNCHRONOUS offscreen view, drawn and waited on; then the compile report and
 // the fork's own create bracket (engine.published().shaders: graphicsPsoMs + computePsoMs, RenderSystem's
 // JahCompileCosts) are summed and printed as one line; the teardown saves the cache the second boot reads.
 const kFrames = 4;
@@ -16,7 +18,6 @@ host.check({ok: engine.node.attachMesh(scene, floor, {mesh: engine.mesh.unitCube
                                                       material: engine.material.createPbr(scene, {roughness: 0.9})}),
             what: "the Pbs floor"});
 engine.node.setTransform(scene, floor, {position: [0, -0.1, 0], scale: [20, 0.2, 20]});
-host.check({ok: engine.gi.set(scene, {mode: "vct", quality: "low"}), what: "the voxel GI (its compute)"});
 engine.frames(kFrames);
 engine.shaders.wait();
 engine.frames(kFrames);

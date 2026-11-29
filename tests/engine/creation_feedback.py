@@ -4,8 +4,9 @@
 Every pipeline create chains VK_EXT_pipeline_creation_feedback (fork VulkanDevice::jahFeedbackBegin / jahFeedbackNote)
 and the report (engine.shaders.compileReport) keeps the DRIVER's duration and its cache-hit bit; the fork's own bracket
 around the same calls (RenderSystem::getJahCompileCosts, published as graphicsPsoMs + computePsoMs) is the second
-instrument the first is held to. THE BOOTS (jahengine, script_creation_feedback.js: a Pbs floor and the voxel GI, no
-ray tier), each on a shader cache directory of the row's own (JAHSHAKA_SHADER_CACHE_DIR) and a driver cache of its
+instrument the first is held to. THE BOOTS (jahengine, script_creation_feedback.js: a Pbs floor under a sun, no GI, so
+no ray gather: the Atom's cut gives the compute kind), each on a shader cache directory of the row's own
+(JAHSHAKA_SHADER_CACHE_DIR) and a driver cache of its
 own (__GL_SHADER_DISK_CACHE_PATH), both made EMPTY first:
   1. on the empty caches: everything compiles; the teardown saves;
   2. on what boot 1 saved.
