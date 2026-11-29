@@ -1,11 +1,11 @@
 #!/bin/bash
 # GATHER-TRUTH-1 stage 0: build the lobe-true reference generator and write the scenes' data files (run by hand, never a
 # row; the lobe Form B: lobe.h on src/lab/ggx_albedo.h; the dense solves linalg.h, no third-party).
-#   run.sh [outdir]          the data files (CPUs 10-19): pair_feedback.ref, box_feedback.ref, room_bounce_series.ref
+#   run.sh [outdir]          the data files (CPUs 10-19): pair_feedback.ref, box_feedback.ref, room_bounce_series.ref, mirror_room.ref
 #   run.sh check [outdir]    + the convergence's check level, the angular check, the unfolded solve, the separable
-#                            lobe and the Monte Carlo cross-checks (~20 min on the old lobe). NOT RUN on Form B yet: the
-#                            Monte Carlo paths draw fresh cosines, and lobe.h memoises Es per cosine (directional() each):
-#                            a cosine table with its stated error is the check mode's own step (a named limit)
+#                            lobe and the Monte Carlo cross-checks (their paths read Es from lobe.h's cosine table,
+#                            its error printed beside their sigma)
+#   (every run also writes mirror_room.ref: gi.mirror_closed_form's room by a seeded trace on the exact lobe)
 # CPU only, CPUs 10-19 at nice 19 (the card is never touched). Every CHECK line is printed to <outdir>/run.log.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -19,7 +19,7 @@ log=$out/run.log
 : > "$log"
 cpu="taskset -c 10-19 nice -n 19"
 export OMP_NUM_THREADS=10
-sha=$(cat "$here"/lobe.h "$here"/quad.h "$here"/expand.h "$here"/pair.h "$here"/box.h "$here"/linalg.h "$here"/lobe_reference.cpp "$src"/lab/ggx_albedo.h | sha256sum | cut -c1-16)
+sha=$(cat "$here"/lobe.h "$here"/quad.h "$here"/expand.h "$here"/pair.h "$here"/box.h "$here"/linalg.h "$here"/ref_cells.h "$here"/lobe_reference.cpp "$src"/lab/ggx_albedo.h | sha256sum | cut -c1-16)
 echo "sources sha256 $sha" | tee -a "$log"
 $cpu g++ -O3 -march=native -fopenmp -std=c++20 -I"$src" "$here"/lobe_reference.cpp -o "$work"/lobe_reference
 status=$?
@@ -57,5 +57,7 @@ box box_feedback "gi.feedback_closed_box part box: the sealed 8 x 4 x 8 m box, e
 box room_bounce_series "gi.bounce_series' room: the sealed 8 x 4 x 8 m box, every inner face E 1, albedo 0.5, roughness 1, no sky (the main and the operator's arms)" \
     --E 1 --rho 0.5 --cells 0.078125,0.15625
 if [ $check = 1 ]; then $cpu "$bin" boxmc 100000000 >> "$log" 2>&1; fi
-grep -E "CHECK|CELLS|wrote|cells:|lobe n  96 nphi 512|SEPARABLE|L\* =" "$log"
+# THE MIRROR ROOM (gi.mirror_closed_form): its grid means and its skin cells at High's cascade-0 cell
+$cpu "$bin" mirror --grid 32768 --cell 8192 --C 0.078125 --out "$out"/mirror_room.ref --sha "$sha" >> "$log" 2>&1
+grep -E "CHECK|CELLS|wrote|cells:|lobe n  96 nphi 512|SEPARABLE|L\* =|GRID|SKIN|MIRROR" "$log"
 rm -rf "$work"

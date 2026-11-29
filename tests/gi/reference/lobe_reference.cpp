@@ -4,12 +4,15 @@
 #include "quad.h"
 #include "pair.h"
 #include "box.h"
+#include "ref_cells.h"
 #include <chrono>
 #include <map>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <tuple>
+#include <vector>
 
 // AN INDEPENDENT CHECK of the pair's Nystrom solve: a Monte Carlo walk of the same transport. By the symmetry a path
 // state is (the sphere, the exit cosine toward the previous vertex); the next incident direction is drawn by the cosine
@@ -110,7 +113,7 @@ static int runPair(int argc, char **argv)
         const double b1 = std::fabs(r.M1 - c.M1), b2 = std::fabs(r.M2 - c.M2);
         FILE *fp = std::fopen(outPath.c_str(), "w");
         std::fprintf(fp, "# GATHER-TRUTH-1 stage 0: THE LOBE-TRUE REFERENCE - gi.feedback_closed_box part pair (gi.feedback_facing_pair)\n");
-        std::fprintf(fp, "# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h pair.h linalg.h; src/lab/ggx_albedo.h), sources sha256 %s; "
+        std::fprintf(fp, "# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), sources sha256 %s; "
                          "run.sh writes this file\n", sha.c_str());
         std::fprintf(fp, "# scene: concentric spheres, the inner r1 %.3f m (faces outward) E1 %.4f albedo %.3f, the outer r2 %.3f m (faces "
                          "inward) E2 %.4f albedo %.3f; roughness 1, F0 0.04, metalness 0; nothing else (ideal spheres: the row's "
@@ -129,7 +132,11 @@ static int runPair(int argc, char **argv)
     if (argc > 1 && std::string(argv[1]) == "mc") {
         const long long paths = argc > 2 ? std::atoll(argv[2]) : 20000000ll;
         double M1, M2, s1, s2;
-        pairMonteCarlo(sc, paths, M1, M2, s1, s2);
+        pair::Scene t = sc;   // (the paths draw fresh cosines: Es from the cosine table, its error printed)
+        t.m1.tabulated = t.m2.tabulated = true;
+        std::printf("CHECK the cosine table at roughness %.2f: %d nodes, its largest error %.2e (A and B at every midpoint)\n",
+                    sc.m1.r, lobe::EsTable::kTableNodes, lobe::esTable(sc.m1.r).err);
+        pairMonteCarlo(t, paths, M1, M2, s1, s2);
         const pair::Result r = pair::solve(sc, 96, 512);
         std::printf("CHECK Monte Carlo (%lld paths a sphere): M1 %.7f +- %.7f (Nystrom %.7f: %+.2f sigma)  M2 %.7f +- %.7f "
                     "(Nystrom %.7f: %+.2f sigma)\n", paths, M1, s1, r.M1, (M1 - r.M1) / s1, M2, s2, r.M2, (M2 - r.M2) / s2);
@@ -336,6 +343,10 @@ static int runBoxMc(int argc, char **argv)
     const double HX = sc.HX, HZ = sc.HZ, H = sc.H;
     struct Pt { int w; double u, v; };
     const Pt pts[] = { { 0, 0.0, 0.0 }, { 0, 2.5, 1.0 }, { 0, 2.95, 2.95 }, { 2, 0.0, 2.0 }, { 2, 2.5, 1.2 }, { 2, 2.95, 1.05 } };
+    lobe::Material mt = sc.mat;   // (the paths draw fresh cosines: Es from the cosine table, its error printed)
+    mt.tabulated = true;
+    std::printf("CHECK the cosine table at roughness %.2f: %d nodes, its largest error %.2e (A and B at every midpoint)\n",
+                mt.r, lobe::EsTable::kTableNodes, lobe::esTable(mt.r).err);
     const unsigned long long salt = argc > 6 ? std::strtoull(argv[6], nullptr, 10) : 0ull;
     const int only = argc > 7 ? std::atoi(argv[7]) : -1;
     int ptIndex = -1;
@@ -378,7 +389,7 @@ static int runBoxMc(int argc, char **argv)
                         for (int k = 0; k < 3; ++k) { ot[k] = wo[k] - muo * nn[k]; it[k] = d[k] - mu * nn[k]; }
                         for (int k = 0; k < 3; ++k) { lo += ot[k] * ot[k]; li += it[k] * it[k]; dt += ot[k] * it[k]; }
                         const double cd = (lo > 0 && li > 0) ? dt / std::sqrt(lo * li) : 1.0;
-                        thr *= lobe::kPi * lobe::eval(sc.mat, mu, muo, cd);
+                        thr *= lobe::kPi * lobe::eval(mt, mu, muo, cd);
                     }
                     if (thr < 0.05) {
                         if (U(rng) > thr / 0.05) break;
@@ -410,6 +421,177 @@ static int runBoxMc(int argc, char **argv)
     return 0;
 }
 
+// THE MIRROR ROOM (gi.mirror_closed_form's: bounce_series' sealed room, every inner face E 1, the matte walls albedo 0.5 at
+// roughness 1, F0 0.04; its -z wall a near-mirror - metal, F0 0.95, roughness 0 - still emitting E), by a SEEDED PATH
+// TRACE ON THE EXACT LOBE: a matte point's M = E + (1/pi) INT Lin(w) A(mu) cos dw (A the lobe's directional albedo,
+// rho (1 - Es) + Es: the first direction by the cosine weighted by it), every later matte vertex by the cosine weighted
+// pi f (the coupled diffuse and the GGX lobe, lobe.h, Es from the cosine table), the mirror by its delta: the reflected
+// direction weighted R(mu) = F0 A(mu, 0) + B(mu, 0) (BRDF_Default at alpha 1e-3 by directional(), the table at r 0) -
+// every wall adding E where a path meets it. Russian roulette, unbiased. Two sets: THE GRID (mirrorGrid's 896 points:
+// the cards' law (1)), the mean of each room; THE SKIN (the mirror room's inner-skin cells at C, refcells::innerSkin:
+// the voxel store's law (2)), each folded cell's M at its face point.
+static int runMirror(int argc, char **argv)
+{
+    std::map<std::string, std::string> o;
+    for (int i = 1; i + 1 < argc; i += 2) o[std::string(argv[i]).substr(2)] = argv[i + 1];
+    const long long perPoint = o.count("grid") ? std::atoll(o["grid"].c_str()) : 65536ll;
+    const long long perCell = o.count("cell") ? std::atoll(o["cell"].c_str()) : 16384ll;
+    const double C = o.count("C") ? std::atof(o["C"].c_str()) : 0.078125;
+    const double E = 1.0, F0m = 0.95;
+    lobe::Material m;
+    m.rho = 0.5;
+    m.tabulated = true;
+    const lobe::EsTable &tm = lobe::esTable(1.0), &t0 = lobe::esTable(0.0);
+    const double esBar = lobe::EsBar(m);
+    std::printf("THE MIRROR ROOM: E %.1f, the matte walls rho %.2f r 1 F0 0.04 (a' %.7f), the -z wall metal F0 %.2f r 0; the "
+                "cosine tables' largest errors %.2e (r 1) / %.2e (r 0)\n", E, m.rho, m.rho * (1.0 - esBar) + esBar, F0m,
+                tm.err, t0.err);
+    const auto R = [&](double mu) { return F0m * t0.read(t0.A, mu) + t0.read(t0.B, mu); };
+    const auto A = [&](double mu) { return lobe::DA(m, mu) + lobe::Es(m, mu); };
+    const double lo3[3] = { -refcells::kHalfX, 0.0, -refcells::kHalfZ }, hi3[3] = { refcells::kHalfX, refcells::kHeight, refcells::kHalfZ };
+    const auto frame = [](const double *nn, double *ta, double *tb) {
+        const double h[3] = { std::fabs(nn[0]) < 0.9 ? 1.0 : 0.0, std::fabs(nn[0]) < 0.9 ? 0.0 : 1.0, 0.0 };
+        ta[0] = h[1] * nn[2] - h[2] * nn[1]; ta[1] = h[2] * nn[0] - h[0] * nn[2]; ta[2] = h[0] * nn[1] - h[1] * nn[0];
+        const double l = std::sqrt(ta[0] * ta[0] + ta[1] * ta[1] + ta[2] * ta[2]);
+        for (int k = 0; k < 3; ++k) ta[k] /= l;
+        tb[0] = nn[1] * ta[2] - nn[2] * ta[1]; tb[1] = nn[2] * ta[0] - nn[0] * ta[2]; tb[2] = nn[0] * ta[1] - nn[1] * ta[0];
+    };
+    // one path from a matte point X (inward normal n): its M estimate
+    const auto path = [&](const double *X, const double *n, bool mirror, std::mt19937_64 &rng) {
+        std::uniform_real_distribution<double> U(0.0, 1.0);
+        double o3[3] = { X[0], X[1], X[2] }, nn[3] = { n[0], n[1], n[2] }, ta[3], tb[3], wo[3] = { 0, 0, 0 }, d[3];
+        frame(nn, ta, tb);
+        double val = E, thr = 1.0;
+        bool first = true, specular = false;
+        for (int b = 0; b < 2000; ++b) {
+            if (!specular) {
+                const double mu = std::sqrt(U(rng)), ph = 2.0 * lobe::kPi * U(rng), s = std::sqrt(std::fmax(0.0, 1.0 - mu * mu));
+                for (int k = 0; k < 3; ++k) d[k] = mu * nn[k] + s * (std::cos(ph) * ta[k] + std::sin(ph) * tb[k]);
+                if (first) { thr *= A(mu); first = false; }
+                else {
+                    const double muo = wo[0] * nn[0] + wo[1] * nn[1] + wo[2] * nn[2];
+                    double ot[3], it[3], lo = 0, li = 0, dt = 0;
+                    for (int k = 0; k < 3; ++k) { ot[k] = wo[k] - muo * nn[k]; it[k] = d[k] - mu * nn[k]; }
+                    for (int k = 0; k < 3; ++k) { lo += ot[k] * ot[k]; li += it[k] * it[k]; dt += ot[k] * it[k]; }
+                    const double cd = (lo > 0 && li > 0) ? dt / std::sqrt(lo * li) : 1.0;
+                    thr *= lobe::kPi * lobe::eval(m, mu, muo, cd);
+                }
+            }
+            if (thr < 0.05) {
+                if (U(rng) > thr / 0.05) break;
+                thr = 0.05;
+            }
+            double tbest = 1e30, sg = 1;
+            int ax = 0;
+            for (int k = 0; k < 3; ++k) {
+                if (d[k] > 1e-15) { const double t = (hi3[k] - o3[k]) / d[k]; if (t < tbest) { tbest = t; ax = k; sg = -1; } }
+                else if (d[k] < -1e-15) { const double t = (lo3[k] - o3[k]) / d[k]; if (t < tbest) { tbest = t; ax = k; sg = 1; } }
+            }
+            for (int k = 0; k < 3; ++k) o3[k] += tbest * d[k];
+            o3[ax] = sg > 0 ? lo3[ax] : hi3[ax];
+            nn[0] = nn[1] = nn[2] = 0.0;
+            nn[ax] = sg;
+            val += thr * E;
+            specular = mirror && ax == 2 && sg > 0;   // (the -z wall: its inward normal +z)
+            if (specular) {
+                const double mu = -d[2];
+                thr *= R(mu);
+                d[2] = -d[2];
+            } else {
+                frame(nn, ta, tb);
+                for (int k = 0; k < 3; ++k) wo[k] = -d[k];
+            }
+        }
+        return val;
+    };
+    // THE GRID, each room
+    struct Pt { double X[3], n[3]; };
+    std::vector<Pt> grid;
+    refcells::mirrorGrid([&](int, float x, float y, float z, float nx, float ny, float nz) {
+        grid.push_back({ { x, y, z }, { nx, ny, nz } });
+    });
+    double gridM[2] = { 0, 0 }, gridS[2] = { 0, 0 };
+    for (int room = 0; room < 2; ++room) {
+        double a = 0.0, a2 = 0.0;
+#pragma omp parallel for schedule(dynamic) reduction(+ : a, a2)
+        for (int i = 0; i < int(grid.size()); ++i) {
+            std::mt19937_64 rng(0x9E3779B97F4A7C15ull * unsigned(i + 1) + 7919ull * unsigned(room));
+            double s = 0.0, s2 = 0.0;
+            for (long long p = 0; p < perPoint; ++p) { const double v = path(grid[i].X, grid[i].n, room == 1, rng); s += v; s2 += v * v; }
+            a += s;
+            a2 += s2;
+        }
+        const double N = double(perPoint) * double(grid.size());
+        gridM[room] = a / N;
+        gridS[room] = std::sqrt(std::fmax(0.0, a2 / N - gridM[room] * gridM[room]) / N);
+        std::printf("GRID %s: %zu points x %lld paths: the mean M %.7f +- %.7f\n", room ? "the mirror room" : "all matte",
+                    grid.size(), perPoint, gridM[room], gridS[room]);
+        std::fflush(stdout);
+    }
+    const double ratio = gridM[1] / gridM[0];
+    std::printf("THE GRID's RATIO (mirror / all matte) %.7f +- %.7f\n", ratio,
+                ratio * std::sqrt(std::pow(gridS[0] / gridM[0], 2) + std::pow(gridS[1] / gridM[1], 2)));
+    // THE SKIN: the mirror room's folded cells at C (a face's cells once: the lattice's two layers meet one face point)
+    std::map<std::tuple<char, int, int>, Pt> cells;
+    const int lim = int(std::ceil((refcells::kHalfX + 2.0 * C) / C));
+    for (int i = -lim; i <= lim; ++i)
+        for (int j = -2; j <= int(std::ceil((refcells::kHeight + 2.0 * C) / C)); ++j)
+            for (int k = -lim; k <= lim; ++k) {
+                const float p[3] = { float((i + 0.5) * C), float((j + 0.5) * C), float((k + 0.5) * C) };
+                float in[3];
+                refcells::Key key;
+                if (!refcells::innerSkin(p, float(C), in) || !refcells::mirrorKey(p, in, C, key)) continue;
+                Pt pt{ { std::fabs(p[0]), p[1], p[2] }, { in[0] != 0.0f ? 1.0 : 0.0, in[1] != 0.0f ? 1.0 : 0.0, double(in[2]) } };
+                if (key.face == 'F') pt.X[1] = 0.0;
+                else if (key.face == 'X') pt.X[0] = -refcells::kHalfX;   // (the folded wall: x = -HX, inward +x)
+                else pt.X[2] = refcells::kHalfZ;
+                cells.emplace(std::make_tuple(key.face, key.k1, key.k2), pt);
+            }
+    std::vector<std::pair<std::tuple<char, int, int>, Pt>> list(cells.begin(), cells.end());
+    std::vector<double> cm(list.size()), cs(list.size());
+#pragma omp parallel for schedule(dynamic)
+    for (int e = 0; e < int(list.size()); ++e) {
+        std::mt19937_64 rng(0x5EED5EEDull * unsigned(e + 7));
+        double s = 0.0, s2 = 0.0;
+        for (long long p = 0; p < perCell; ++p) { const double v = path(list[e].second.X, list[e].second.n, true, rng); s += v; s2 += v * v; }
+        cm[e] = s / double(perCell);
+        cs[e] = std::sqrt(std::fmax(0.0, s2 / double(perCell) - cm[e] * cm[e]) / double(perCell));
+    }
+    double mean = 0.0, sig = 0.0;
+    for (size_t e = 0; e < list.size(); ++e) { mean += cm[e]; sig += cs[e] * cs[e]; }
+    mean /= double(list.size());
+    sig = std::sqrt(sig) / double(list.size());
+    std::printf("SKIN C %.6f: %zu folded cells x %lld paths: their mean %.7f +- %.7f\n", C, list.size(), perCell, mean, sig);
+    if (o.count("out")) {
+        FILE *fp = std::fopen(o["out"].c_str(), "w");
+        std::fprintf(fp, "# GATHER-TRUTH-1 stage 0: THE LOBE-TRUE REFERENCE - gi.mirror_closed_form's room: the sealed 8 x 4 x 8 m box, every "
+                         "inner face E 1; the matte walls albedo 0.5 roughness 1 F0 0.04, the -z wall a near-mirror (metal F0 0.95, "
+                         "roughness 0) still emitting; no sky\n");
+        std::fprintf(fp, "# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), sources sha256 %s; "
+                         "run.sh writes this file\n", o.count("sha") ? o["sha"].c_str() : "unset");
+        std::fprintf(fp, "# THE LOBE: the matte walls HlmsPbs BRDF_Default at metalness 0 (lobe.h: the coupled diffuse, Form B, + GGX), "
+                         "the mirror R(mu) = F0 A(mu, 0) + B(mu, 0) along the mirror direction (alpha 1e-3); Es and R from the cosine "
+                         "tables, their largest errors %.2e / %.2e\n", tm.err, t0.err);
+        std::fprintf(fp, "# THE QUANTITY: M = the exitance / pi of a matte point, E + (1/pi) INT Lin A(mu) cos dw - what a card texel and "
+                         "a half hold. THE METHOD: a seeded path trace on the exact lobe (lobe_reference.cpp runMirror); bound = the "
+                         "standard error\n");
+        std::fprintf(fp, "# GRID rows 'G<room> M bound': the mean over the five matte faces' 0.5 m grid (refcells::mirrorGrid, %zu "
+                         "points x %lld paths), room 0 all matte, 1 the mirror room; their ratio %.7f\n", grid.size(), perPoint, ratio);
+        std::fprintf(fp, "G0 %.9f %.2e\nG1 %.9f %.2e\n", gridM[0], gridS[0], gridM[1], gridS[1]);
+        std::fprintf(fp, "# cells C %.6f: %zu folded cells of the mirror room's inner skin x %lld paths; their mean %.7f +- %.7f\n",
+                     C, list.size(), perCell, mean, sig);
+        std::fprintf(fp, "# LOOKUP: refcells::mirrorKey - floor and ceiling 'F' (floor(|x| / C), floor(z / C)), the +-x walls 'X' "
+                         "(floor(z / C), floor(y / C)), the +z wall 'Z' (floor(|x| / C), floor(y / C))\n");
+        std::fprintf(fp, "# columns: F|X|Z k1 k2 M bound\nC %.6f\n", C);
+        for (size_t e = 0; e < list.size(); ++e)
+            std::fprintf(fp, "%c %d %d %.9f %.2e\n", std::get<0>(list[e].first), std::get<1>(list[e].first),
+                         std::get<2>(list[e].first), cm[e], cs[e]);
+        std::fclose(fp);
+        std::printf("wrote %s\n", o["out"].c_str());
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     // THE PROOF's FLIPPED ARMS (linalg.h): `lobe_reference --flip sweeps1|pivot <mode> ...` - never a data run's
@@ -426,6 +608,7 @@ int main(int argc, char **argv)
     if (mode == "pair") return runPair(argc - 1, argv + 1);
     if (mode == "box") return runBox(argc - 1, argv + 1);
     if (mode == "boxmc") return runBoxMc(argc - 1, argv + 1);
-    std::fprintf(stderr, "usage: lobe_reference pair|box ...\n");
+    if (mode == "mirror") return runMirror(argc - 1, argv + 1);
+    std::fprintf(stderr, "usage: lobe_reference pair|box|boxmc|mirror ...\n");
     return 2;
 }

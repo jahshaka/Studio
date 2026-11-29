@@ -33,7 +33,7 @@ check = load(sys.argv[6])[0] if len(sys.argv) > 6 else None
 Lstar = float([h for h in head if "L*" in h][0].split()[-1])
 with open(out, 'w') as f:
     f.write('# GATHER-TRUTH-1 stage 0: THE LOBE-TRUE REFERENCE - %s\n' % scene)
-    f.write('# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h; src/lab/ggx_albedo.h), '
+    f.write('# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), '
             'sources sha256 %s; run.sh writes this file\n' % sha)
     f.write('# THE LOBE: HlmsPbs BRDF_Default at metalness 0 - (rho/pi) g, the coupled diffuse (Form B) + GGX D x height-correlated Smith Vis x '
             'Schlick F (F0 0.04, kS 1, no diffuse Fresnel); anchors in lobe.h\n')

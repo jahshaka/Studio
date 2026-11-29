@@ -17,7 +17,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <unordered_map>
+#include <vector>
 
 namespace lobe {
 constexpr double kPi = 3.14159265358979323846;
@@ -33,6 +35,9 @@ struct Material {
     // THE SEPARABLE MODEL: f = A_s(mi) A_s(mo) / (pi a'), A_s(mu) = rho (1 - Es(mu)) + S-bar, a' = rho (1 - Es-bar) + S-bar,
     // S-bar = Es-bar with the specular on, 0 without: with the specular off it IS the exact lobe (the identity row's law)
     bool separable = false;
+    // THE COSINE TABLE (the Monte Carlo paths: they draw fresh cosines, so Es by directional() per cosine is unbounded):
+    // Es read from esTable(r) instead - its error stated by the table itself
+    bool tabulated = false;
 };
 
 /// A(mu), B(mu) at roughness r by directional(), memoised per thread (the solves ask the same cosines again and again)
@@ -53,8 +58,59 @@ inline ggxalbedo::AB directionalAB(double mu, double r)
     memo.emplace(key, ab);
     return ab;
 }
+/// THE COSINE TABLE at roughness r: A and B at mu = t^2 on kTableNodes uniform t (graded toward grazing, where Es turns
+/// fastest), read by the cubic Hermite in t with the nodes' central-difference slopes (one-sided at the ends); `err` the
+/// largest |table - directional()| over A and B at every midpoint (the table's own error, measured as it is built)
+struct EsTable {
+    static constexpr int kTableNodes = 2049;
+    double r = -1.0, err = 0.0;
+    std::vector<double> A, B;
+    double read(const std::vector<double> &y, double mu) const
+    {
+        const double t = std::sqrt(std::fmin(1.0, std::fmax(0.0, mu))) * (kTableNodes - 1);
+        const int i = std::min(kTableNodes - 2, int(t));
+        const double s = t - i, h00 = (1 + 2 * s) * (1 - s) * (1 - s), h10 = s * (1 - s) * (1 - s), h01 = s * s * (3 - 2 * s),
+                     h11 = s * s * (s - 1);
+        const auto slope = [&](int k) {
+            return k == 0 ? y[1] - y[0] : k == kTableNodes - 1 ? y[k] - y[k - 1] : 0.5 * (y[k + 1] - y[k - 1]);
+        };
+        return h00 * y[i] + h10 * slope(i) + h01 * y[i + 1] + h11 * slope(i + 1);
+    }
+};
+inline const EsTable &esTable(double r)
+{
+    // (BUILT BEFORE THE PATHS' PARALLEL LOOPS - the Monte Carlo callers ask every roughness they read first - so inside
+    // them the map is read alone)
+    static std::map<double, EsTable> tables;
+    const auto it = tables.find(r);
+    if (it != tables.end()) return it->second;
+    {
+        EsTable n;
+        n.r = r;
+        n.A.resize(EsTable::kTableNodes);
+        n.B.resize(EsTable::kTableNodes);
+        std::vector<double> midA(EsTable::kTableNodes - 1), midB(EsTable::kTableNodes - 1);
+#pragma omp parallel for schedule(dynamic)
+        for (int i = 0; i < 2 * EsTable::kTableNodes - 1; ++i) {
+            const double t = double(i) / (2.0 * (EsTable::kTableNodes - 1));
+            double e = 0.0;
+            const ggxalbedo::AB ab = ggxalbedo::directional(t * t, r, kEsTol, e);
+            if (i % 2 == 0) { n.A[i / 2] = ab.A; n.B[i / 2] = ab.B; }
+            else { midA[i / 2] = ab.A; midB[i / 2] = ab.B; }
+        }
+        for (int i = 0; i + 1 < EsTable::kTableNodes; ++i) {
+            const double t = (i + 0.5) / (EsTable::kTableNodes - 1), mu = t * t;
+            n.err = std::fmax(n.err, std::fmax(std::fabs(n.read(n.A, mu) - midA[i]), std::fabs(n.read(n.B, mu) - midB[i])));
+        }
+        return tables.emplace(r, std::move(n)).first->second;
+    }
+}
 inline double Es(const Material &m, double mu)
 {
+    if (m.tabulated) {
+        const EsTable &t = esTable(m.r);
+        return m.F0 * t.read(t.A, mu) + t.read(t.B, mu);
+    }
     const ggxalbedo::AB ab = directionalAB(mu, m.r);
     return m.F0 * ab.A + ab.B;
 }
