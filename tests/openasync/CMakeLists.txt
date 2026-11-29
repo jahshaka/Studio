@@ -174,3 +174,28 @@ jah_gpu_row(project.open_live CLASS app TIER epic NEEDS photon TEST_WINDOW FRAME
 set_tests_properties(project.open_live PROPERTIES
     ENVIRONMENT "HOME=${_live_home};JAHSHAKA_DATA_ROOT=${_live_home}/.local/share/Jahshaka"
     TIMEOUT 60 LABELS "openasync")
+
+# project.open_dialog — THE SCENE OPENS BEHIND ONE BLOCKING DIALOG, EDITOR AND PLAYER ALIKE (SHADER-SYSTEM-1 7.3; the
+# laws and the control are e2e_open_dialog.js's head): TWO LAUNCHES (open_dialog.sh: a fixture, then the open under
+# test in a home of its own), the owner's route into the Player with the background compile policy on, over a world
+# carrying 12 material permutations the open's home never compiled -
+# the dialog application-modal to THE REVEAL, its bar never back and its remaining never 0 while the Materials work is
+# in flight, the reveal by the predicate within its frame bound, the Player begun at the step's start and played at the
+# reveal; CONTROL: no modal window at rest. It replaces the deleted canary scripting.e2e.presentation_state (the old
+# 2-present reveal: gone). NEVER PROMOTED: its subject is the compile of permutations no other row's cache may hold.
+set(_dialog_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-open-dialog)
+file(MAKE_DIRECTORY ${_dialog_home}/run)
+jah_gpu_row(project.open_dialog WARM_HOME "${_dialog_home}" CLASS app TIER low NEEDS NONE TEST_WINDOW
+         NO_PROMOTE "its subject is the open's compile of 12 permutations no other row draws: a promoted run caches them"
+         FRAMES 140   # its BOUND: the fixture's create (~20 boundary frames) + 2, the open's ~15 + K_STEP 24, x2
+         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/open_dialog.sh $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
+                 ${CMAKE_CURRENT_SOURCE_DIR}/e2e_open_dialog_fixture.js ${CMAKE_CURRENT_SOURCE_DIR}/e2e_open_dialog.js
+         WORKING_DIRECTORY ${_dialog_home}/run)
+set_tests_properties(project.open_dialog PROPERTIES
+    ENVIRONMENT "HOME=${_dialog_home};JAHSHAKA_DATA_ROOT=${_dialog_home}/.local/share/Jahshaka"
+    TIMEOUT 60 LABELS "openasync")
+jah_tsan_blocked(project.open_dialog)   # spawns the app: see jah_tsan_blocked
+if(TEST project.open_dialog)
+    jah_fresh_home_fixture(project.open_dialog.fresh_home openDialogFreshHome "${_dialog_home}" WARM LABELS "openasync")
+    set_property(TEST project.open_dialog APPEND PROPERTY FIXTURES_REQUIRED openDialogFreshHome)
+endif()

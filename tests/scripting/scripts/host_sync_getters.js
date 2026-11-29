@@ -34,7 +34,6 @@ for (var i = 0; i < 300; ++i) {
     if (i === 80) world.setShadowResolution(1024);
     if (i === 120) { editor.setOverlays({ stats: true }); overlayShown = true; }
     if (i === 200) {
-        editor.loadingCover(true);
         var covers0 = editor.viewportState().coversPresented;
         if (!project.openAsync(OTHER)) throw new Error("project.openAsync failed: " + app.lastError());
         for (var g = 0; g < 4000 && project.openState() !== "idle"; ++g) {
@@ -43,7 +42,6 @@ for (var i = 0; i < 300; ++i) {
         }
         covered = covered || editor.viewportState().coversPresented > covers0;
         console.log("the load in place: covers presented " + covers0 + " -> " + editor.viewportState().coversPresented);
-        editor.loadingCover(false);
         cube = scene.addPrimitive("cube", { position: [0, 0.5, 0] });
         editor.select(cube);
     }

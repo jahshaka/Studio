@@ -30,8 +30,8 @@ ProgressDialog::ProgressDialog(QWidget *parent) : QDialog(parent), ui(new Ui::Pr
     // app teardown must be able to close and destroy every progress dialog,
     // or a "loading" window outlives the main window (owner-reported).
     this->setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
-    // No modality: the old unparented dialog blocked nothing (WindowModal
-    // with no parent is inert), and imports must keep the app interactive.
+    // No modality by default: imports must keep the app interactive. The open
+    // asks for its own (setOpenModal).
 
     ui->stageLabel->setVisible(false);
     // Opt-in: flows that honor the latch (the import batch) call
@@ -63,6 +63,24 @@ void ProgressDialog::resetCancel()
 void ProgressDialog::setCancelVisible(bool visible)
 {
     ui->cancelButton->setVisible(visible);
+}
+
+void ProgressDialog::setOpenModal(bool modal)
+{
+    const Qt::WindowModality want = modal ? Qt::ApplicationModal : Qt::NonModal;
+    if (windowModality() == want && (!modal || isVisible())) return;
+    const bool wasVisible = isVisible();
+    if (wasVisible) hide();
+    setWindowModality(want);
+    if (!modal) {
+        if (wasVisible) show();
+        return;
+    }
+    if (const QWidget *owner = parentWidget()) {
+        adjustSize();
+        move(owner->window()->frameGeometry().center() - rect().center());
+    }
+    show();
 }
 
 void ProgressDialog::setStageText(const QString &text)

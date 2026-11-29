@@ -143,11 +143,13 @@ public:
     /// signals. Pumping is switched OFF for the duration: a pump from inside
     /// a slice re-enters the event loop and can destroy objects the slice is
     /// still using (ProgressDialog::setPumpsEventLoop documents the scar).
+    /// The open's dialog is APPLICATION-MODAL until its reveal (SHADER-SYSTEM-1
+    /// 7.3, ProgressDialog::setOpenModal); hideOpenProgress closes it.
     void showOpenProgress(int percent, const QString &text);
-    /// "Compiling shaders — n" on the open's dialog, painted NOW (no event
-    /// pass: the caller is inside a frame). A no-op when the dialog is down.
-    void showOpenCompileProgress(unsigned compiled);
     void hideOpenProgress();
+    /// The archive import's progress: the same dialog, NON-modal (the import
+    /// keeps the app interactive, with its Cancel).
+    void showImportProgress(int percent, const QString &text);
 
 public slots:
     // public for the scripting API (app.desktop(n))

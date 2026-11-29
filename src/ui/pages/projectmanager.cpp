@@ -293,7 +293,7 @@ void ProjectManager::importProjectFromFile(const QString& file, bool shouldOpen)
         // Parented: it dies with this page, and its destructor joins the worker.
         archiver = new ProjectArchiver(db, project, this);
         connect(archiver, &ProjectArchiver::progress, this,
-                [this](int percent, const QString &text) { showOpenProgress(percent, text); });
+                [this](int percent, const QString &text) { showImportProgress(percent, text); });
         connect(archiver, &ProjectArchiver::finished, this,
                 &ProjectManager::onArchiveImportFinished);
     }
@@ -1297,6 +1297,20 @@ void ProjectManager::showOpenProgress(int percent, const QString &text)
 {
 	if (!progressDialog) return;
 	progressDialog->setPumpsEventLoop(false);
+	// THE OPEN's ONE BLOCKING DIALOG (SHADER-SYSTEM-1 7.3): application-modal and centred from the open's first
+	// line to its reveal (an import that opens hands its non-modal dialog over here).
+	if (!progressDialog->isVisible() || !progressDialog->isModal()) {
+		progressDialog->resetCancel();
+		progressDialog->setCancelVisible(false);
+		progressDialog->setOpenModal(true);
+	}
+	progressDialog->setValueAndText(percent, text);
+}
+
+void ProjectManager::showImportProgress(int percent, const QString &text)
+{
+	if (!progressDialog) return;
+	progressDialog->setPumpsEventLoop(false);
 	if (!progressDialog->isVisible()) {
 		progressDialog->resetCancel();
 		progressDialog->setCancelVisible(false);
@@ -1305,20 +1319,12 @@ void ProjectManager::showOpenProgress(int percent, const QString &text)
 	progressDialog->setValueAndText(percent, text);
 }
 
-void ProjectManager::showOpenCompileProgress(unsigned compiled)
-{
-	if (!progressDialog || !progressDialog->isVisible()) return;
-	progressDialog->setPumpsEventLoop(false);   // never an event pass from inside a frame
-	progressDialog->setValueAndText(95, tr("Compiling shaders \u2014 %1").arg(compiled));
-	// QWidget's own repaint: synchronous, and it processes no events.
-	progressDialog->QWidget::repaint();
-}
-
 void ProjectManager::hideOpenProgress()
 {
 	if (!progressDialog) return;
 	progressDialog->setValue(100);
 	progressDialog->close();
+	progressDialog->setOpenModal(false);
 	// Back to the legacy behaviour for the remaining synchronous flows
 	// (archive import) that repaint by pumping.
 	progressDialog->setPumpsEventLoop(true);

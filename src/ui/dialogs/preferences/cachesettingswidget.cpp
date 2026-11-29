@@ -80,27 +80,6 @@ CacheSettingsWidget::CacheSettingsWidget(SettingsManager *settings, QWidget *par
     mEnabled->setChecked(mSettings->get(settingkeys::shaderCacheEnabled));
     layout->addWidget(mEnabled);
 
-    // SHADER_CACHE_SPEC §5. ON by default (SHADER_CACHE_AUDIT F3): re-measured
-    // against open.responsive on this build, the warm open's worst UI gap is
-    // 381.8 ms with this on — inside the 500 ms budget, and below the figure
-    // recorded with it OFF, because the self-disarming idle check pays the one
-    // no-op warm-up on the COLD open instead. The reasoning and both sets of
-    // numbers are at the call site in MainWindow's open plan. The switch stays
-    // for the same reason every other cache switch does: a machine with a
-    // pathological driver has to be able to say no without a rebuild.
-    if (ThemeManager::classicActive())
-        mWarmUpOnOpen = new QCheckBox(tr("Precompile a world's shaders while it opens"), this);
-    else {
-        auto *sw = new oclero::qlementine::Switch(this);
-        sw->setText(tr("Precompile a world's shaders while it opens"));
-        mWarmUpOnOpen = sw;
-    }
-    mWarmUpOnOpen->setChecked(mSettings->get(settingkeys::shaderWarmupOnOpen));
-    mWarmUpOnOpen->setToolTip(tr(
-        "Builds the shaders a world needs behind the loading screen instead of on the first "
-        "frames you see — including the ones for objects the camera cannot see yet."));
-    layout->addWidget(mWarmUpOnOpen);
-
     auto *form = new QFormLayout;
 
     // (b) WHERE it is. Read-only on purpose: the location is derived from the
@@ -213,6 +192,4 @@ void CacheSettingsWidget::saveSettings()
     // directory is resolved once, when the engine starts, and re-resolving it
     // under a live Hlms would mean tearing the engine down.
     mSettings->set(settingkeys::shaderCacheEnabled, mEnabled->isChecked());
-    // Read on every open, so this one takes effect immediately.
-    mSettings->set(settingkeys::shaderWarmupOnOpen, mWarmUpOnOpen->isChecked());
 }

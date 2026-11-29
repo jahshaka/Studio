@@ -55,6 +55,11 @@ public slots:
     /// emits on freed memory (exit-time SIGSEGV while quitting mid-import).
     void setPumpsEventLoop(bool pumps) { mPumps = pumps; }
 
+    /// THE OPEN's ONE BLOCKING DIALOG (SHADER-SYSTEM-1 7.3): true makes it APPLICATION-MODAL, centred on its
+    /// window, and shows it; false gives the other flows (the import) their non-modal dialog back. The modality is
+    /// set while the dialog is HIDDEN (Qt applies a window's modality when it is shown). Never exec().
+    void setOpenModal(bool modal);
+
 signals:
     /// The user asked to cancel (button or Esc). Emitted once per latch.
     void canceled();

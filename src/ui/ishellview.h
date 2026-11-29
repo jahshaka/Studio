@@ -35,6 +35,7 @@ For more information see the LICENSE file
 #include <QVariantMap>
 
 #include "services/closeunsaved.h"
+#include "services/opendialog.h"
 #include "services/scenetemplate.h"
 
 #include "irisgl/irisglfwd.h"
@@ -100,6 +101,8 @@ public:
     virtual bool isOpeningProject() const = 0;
     virtual unsigned openSliceBoundaries() const = 0;
     virtual unsigned openSliceBoundaryFrames() const = 0;
+    /// The open's blocking dialog as it last showed (SHADER-SYSTEM-1 7.3; app.openStats).
+    virtual opendialog::State openDialog() const = 0;
     /// The threaded export of project `guid` (the tile's Export, minus the dialog).
     virtual bool startProjectExport(const QString &guid, const QString &zipPath, QString *why) = 0;
     /// The interactive threaded import (the tray's batch + its progress UI).

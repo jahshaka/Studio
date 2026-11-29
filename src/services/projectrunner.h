@@ -26,16 +26,15 @@ For more information see the LICENSE file
 // is the Host's, so the order is written once and the shell keeps only the
 // stage bodies.
 //
-// ORDER MATTERS HERE (the viewport desktop-bleed defect, 2026-09-03).
-// Everything that can be done before the page switch IS done before it: the
-// document read, the session registrations and the viewport's scene binding all
-// happen while the desktop page — with its progress dialog — is still what the
-// user sees. The page switch is the LAST step, and even then the engine has not
-// put a frame of this world on screen yet, so the viewport wears its loading
-// cover until it has — an overlay the ENGINE draws into the frame it was going
-// to present anyway (irisgl/engine/src/OgreOverlayHud.cpp; owner decision D2).
-// Without a cover, the viewport's native window shows whatever pixels were on
-// that part of the screen before it was mapped: a copy of the desktop page.
+// ORDER MATTERS HERE (the viewport desktop-bleed defect, 2026-09-03; SHADER-SYSTEM-1
+// 7.3). The document read, the session registrations, the bind and the uploads
+// happen while the desktop page is still what the user sees; the page switches
+// at the open's STEP START, and from the open's first line to THE REVEAL the
+// viewport wears a BLACK cover — an overlay the ENGINE draws into the frame it
+// was going to present anyway (irisgl/engine/src/OgreOverlayHud.cpp) — under ONE
+// application-modal dialog. THE REVEAL (services/opendialog.h) is the step's
+// end: the set landed, or the 5-s bound; the cover drops, the dialog closes and
+// the Player plays.
 //
 // The synchronous open and the threaded one call exactly the same stages, in
 // exactly the same order — that is what keeps `project.open()` and every
@@ -48,10 +47,13 @@ For more information see the LICENSE file
 
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include "irisgl/irisglfwd.h"
 #include "irisgl/import/meshprewarm.h"
+#include "jahshaka/engine/Shaders.h"
 #include "services/closeunsaved.h"
+#include "services/opendialog.h"
 #include "services/openreads.h"
 #include "services/projectassets.h"
 #include "services/scenetemplate.h"
@@ -63,7 +65,6 @@ class Project;
 class ProjectArchiver;
 class ProjectService;
 class SceneOpenRunner;
-class SettingsManager;
 
 class ProjectRunner : public QObject
 {
@@ -88,10 +89,16 @@ public:
         /// The asset panel rebuilt for the world; `fresh` = a create's (its
         /// undo history starts empty and the title follows).
         virtual void buildPanels(bool fresh) = 0;
-        /// The page switch, the root selection and autoplay. Always last. False
-        /// when the reveal stopped early because the editor's view could not be
-        /// created (the window was sent back to the Desktop).
-        virtual bool revealWorld(bool playMode) = 0;
+        /// The page switch (the Editor, or the Player begun but not playing) and
+        /// the root selection, under the open's black cover: an interactive open's
+        /// at its step's START (SHADER-SYSTEM-1 7.3), the blocking open's at its
+        /// end. False when the editor's view could not be created (the window was
+        /// sent back to the Desktop).
+        virtual bool enterWorld(bool playMode) = 0;
+        /// THE REVEAL (SHADER-SYSTEM-1 7.3): the open's dialog closes and, in the
+        /// Player, the scene plays. After enterWorld; the cover is the viewport's
+        /// (IEditorViewport::endSceneLoad).
+        virtual void revealWorld() = 0;
         /// The first thing a close does, BEFORE the drain of an open in flight
         /// (the hover preview's borrowed material goes back first).
         virtual void prepareClose() = 0;
@@ -101,10 +108,8 @@ public:
         /// = the close was refused (or cancelled) and the world is untouched,
         /// `whyOut` saying why.
         virtual bool closeWorld(bool reopenInPlace, CloseUnsaved unsaved, QString *whyOut) = 0;
+        /// The open's blocking dialog: its bar (services/opendialog.h) and line.
         virtual void showOpenProgress(int percent, const QString &text) = 0;
-        /// THE OPEN'S COMPILE LINE: "Compiling shaders — n", fed at each turn of the
-        /// open's step with the frame requests since the step began (SHADER-SYSTEM-1 7.1).
-        virtual void showOpenCompileProgress(unsigned compiled) = 0;
         virtual void hideOpenProgress() = 0;
         /// A REFUSED OPEN (STUDIO-HYGIENE-1): the window lands on the Desktop and
         /// says `text` (a box for a person, a log line for a driven run).
@@ -117,8 +122,7 @@ public:
     };
 
     ProjectRunner(Database *db, Project *project, ProjectService *projectService,
-                  SettingsManager *settings, IEditorViewport *viewport, Host *host,
-                  QObject *parent = nullptr);
+                  IEditorViewport *viewport, Host *host, QObject *parent = nullptr);
     ~ProjectRunner() override;
 
     // ---- the open ----------------------------------------------------------
@@ -143,6 +147,8 @@ public:
     /// The open's slice-boundary counters (lane OPEN-FRAMES-1, app.openStats).
     unsigned sliceBoundaries() const;
     unsigned sliceBoundaryFrames() const { return mSliceBoundaryFrames; }
+    /// The open's dialog as it last showed (SHADER-SYSTEM-1 7.3, app.openStats).
+    opendialog::State openDialog() const { return mDialog; }
 
     // ---- the create ----------------------------------------------------------
     /// Creates the world of the project `guid` (a row createProjectShell has
@@ -205,14 +211,26 @@ signals:
 private:
     void startRunnerIfNeeded();
     void startOpenRun(bool playMode);
-    /// The open's and the create's step slice turn (SHADER-SYSTEM-1 7.1; IEditorViewport::stepOpen).
-    std::function<bool()> openStepTurn();
+    /// The open's and the create's step slice turn (SHADER-SYSTEM-1 7.1; IEditorViewport::stepOpen): its first turn
+    /// enters the world under the cover, its last is THE REVEAL (7.3: the set landed or the bound).
+    std::function<bool()> openStepTurn(bool playMode);
+    /// The dialog's bar: a slice's line (opendialog::slicePercent), a step turn's (the Materials batch). Nothing
+    /// after the reveal: the dialog is closed.
+    void showSliceProgress(int percent, const QString &text);
+    void showStepProgress();
+    /// A run's start: the dialog's state, its rows and the reveal reset.
+    void resetDialog();
     void startCreateRun(const QString &guid, const QString &filename, const QString &projectPath,
                         SceneTemplate kind);
     void stageBegin();
     void stageRead(const iris::MeshPrewarmPtr &prewarm, const openreads::Reads &reads);
     void stageBind(bool playMode);
-    void stageReveal(bool playMode);
+    /// The page switch under the cover (Host::enterWorld); false = the view could not be created.
+    bool stageEnter(bool playMode);
+    /// THE REVEAL: the cover drops (IEditorViewport::endSceneLoad), the dialog closes and the Player plays.
+    void stageReveal();
+    /// The run's last slice: the bake scope closes (after an entered world) and the ledger ends.
+    void stageEnd();
     /// The session registration from the worker's rows (OPEN-PATH-1): begin takes the rows, each step
     /// builds entries until `budgetMs` has gone (-1 = all of them) and answers whether it is done.
     void stageRegistrationsBegin(const openreads::Reads &reads);
@@ -228,13 +246,19 @@ private:
     Database *mDb = nullptr;
     Project *mProject = nullptr;
     ProjectService *mProjectService = nullptr;
-    SettingsManager *mSettings = nullptr;
     IEditorViewport *mViewport = nullptr;
     Host *mHost = nullptr;
     SceneOpenRunner *mRunner = nullptr;
     /// Counted here rather than in the runner because only the shell's
     /// viewport knows whether it drew.
     unsigned mSliceBoundaryFrames = 0;
+    /// THE OPEN's DIALOG (7.3): what it shows, the caller's previous rows (buildProgressRows' prev), the bound's
+    /// clock, whether the world was entered and whether it revealed.
+    opendialog::State mDialog;
+    std::vector<jahshaka::engine::BuildProgressRow> mDialogRows;
+    opendialog::OpenClock mOpenClock;
+    bool mEntered = false;
+    bool mRevealed = false;
     QString mOpenRefusal;
     iris::ScenePtr mPendingScene;
     /// The session rows being registered and the next one (stageRegistrationsStep).

@@ -66,7 +66,6 @@
 #include "services/materialpreviewservice.h"
 #include "services/engineerrorpump.h"
 #include "services/framemonitor.h"
-#include "services/loadingcover.h"
 #include "services/loadtimeline.h"
 #include "services/openset.h"
 #include "services/services.h"
@@ -191,14 +190,10 @@ EngineSceneViewport::EngineSceneViewport(const std::shared_ptr<Engine> &engine,
                 if (pace != mPaceSet) { mEngine->setFramePace(pace); mPaceSet = pace; }
                 // The window is spent by DRIVER frames of a REVEALED world —
                 // never by the load's own, which is what stops a slow load from
-                // consuming it before the user sees anything. `mWorldArriving`
-                // and not `mSceneLoadPending`: the latter is lowered by
-                // `refreshOverlay` and WIPED by `clearScene` in the middle of
-                // every load-in-place, so the slices after the teardown were
-                // spending this window while nothing of the new world existed
-                // (the Fable read, item 2). `mWorldArriving` is the host's own
-                // "a world is on its way", raised in beginSceneLoad, lowered at
-                // endSceneLoad, and deliberately sticky across clearScene.
+                // consuming it before the user sees anything. `mWorldArriving` is
+                // the host's own "a world is on its way", raised in beginSceneLoad,
+                // lowered at endSceneLoad (THE REVEAL), and deliberately sticky
+                // across clearScene.
                 if (!mWorldArriving && mStreamFramesLeft > 0) --mStreamFramesLeft;
             }
             // THE RECORDER ARMS LAST (VIDEO-REC-2): after refreshOverlay, whose
@@ -4029,10 +4024,10 @@ void EngineSceneViewport::end()
 // region and no Qt clock. It is a panel and two text areas in the frame the
 // engine was going to present anyway (irisgl/engine/src/OgreOverlayHud.cpp).
 //
-// WHAT SURVIVED, deliberately: presentationState(), framesPresented(),
-// kPresentsBeforeReveal and the editor.viewportState() verb they feed. The
-// state machine was never the problem — only its output device changed, and
-// scripting.e2e.presentation_state is the unchanged gate that says so.
+// WHAT SURVIVED, deliberately: presentationState(), framesPresented() and the
+// editor.viewportState() verb they feed. Since SHADER-SYSTEM-1 7.3 "loading"
+// lasts from beginSceneLoad to THE REVEAL (endSceneLoad), never a count of
+// presents.
 
 qulonglong EngineSceneViewport::presentsSinceBind() const
 {
@@ -4054,9 +4049,7 @@ QString EngineSceneViewport::presentationState() const
     // runs its law on the host instead of skipping it.
     if (!view() || !view()->presentsAsWindow()) return QStringLiteral("offscreen");
     if (!mScene) return QStringLiteral("noscene");
-    return presentsSinceBind() >= kPresentsBeforeReveal
-               ? QStringLiteral("presenting")
-               : QStringLiteral("loading");
+    return mWorldArriving ? QStringLiteral("loading") : QStringLiteral("presenting");
 }
 
 qulonglong EngineSceneViewport::framesPresented() const
@@ -4184,35 +4177,19 @@ jahshaka::engine::ViewOverlayDesc EngineSceneViewport::overlayDesc() const
         d.lines.push_back(indicator.toStdString());
     }
 
-    // A world is on its way. Asked for explicitly by beginSceneLoad rather than
-    // derived, because at that moment the OLD world is still bound (or none is)
-    // and the state machine would answer "presenting" or "noscene".
-    //
-    // THE COVER IS A PREFERENCE AND IT IS OFF BY DEFAULT (§3, owner's pick):
-    // with it off a load draws the world as it is — the sky, every object whose
-    // shader exists, fallback textures where the pixels have not landed, no
-    // lighting arm yet — and the line above says what is still coming. The
-    // panel is then never drawn for a load, at either of the two tests below:
-    // the second one matters as much as the first, because between
-    // `openStageBegin`'s teardown and the bind there is genuinely no world, and
-    // "No world open" is a statement about an idle window, not about a load in
-    // flight. (Since STALE-VIEW-1 that distinction is VISIBLE rather than
-    // theoretical: a scene-less view presents its background, so whatever is
-    // composed here is what the user sees in that gap.)
-    if (mSceneLoadPending) {
-        if (!mCoverThisLoad) return d;
+    // A world is on its way: THE OPEN's BLACK COVER (SHADER-SYSTEM-1 7.3), from
+    // beginSceneLoad to THE REVEAL (endSceneLoad), with no title - the open's one
+    // blocking dialog says what is happening. Asked for explicitly by the host
+    // rather than derived, because at beginSceneLoad the OLD world is still bound
+    // (or none is), and between the teardown and the bind there is no world at
+    // all: "No world open" is a statement about an idle window, not a load.
+    if (mWorldArriving) {
         d.cover = Cover::Loading;
-        d.coverTitle = tr("Loading world…").toStdString();
-        d.coverSubtitle = mLoadingTitle.toStdString();
+        d.coverFill = jahshaka::engine::Colour{ 0.0f, 0.0f, 0.0f, 1.0f };
         return d;
     }
     const QString state = presentationState();
-    if (state == QLatin1String("loading")) {
-        if (!mCoverThisLoad) return d;
-        d.cover = Cover::Loading;
-        d.coverTitle = tr("Loading world…").toStdString();
-        d.coverSubtitle = mLoadingTitle.toStdString();
-    } else if (state == QLatin1String("noscene")) {
+    if (state == QLatin1String("noscene")) {
         d.cover = Cover::NoScene;
         d.coverTitle = tr("No world open").toStdString();
         d.coverSubtitle = tr("Open or create a world from the Desktop").toStdString();
@@ -4332,22 +4309,17 @@ QString EngineSceneViewport::coverState() const
 
 QString EngineSceneViewport::composeIndicatorLine(bool driverFrame) const
 {
-    // WHEN THE LINE IS UP. While the host says a world is on its way it is up
-    // unconditionally — that is the only thing on screen saying so once the
-    // panel is off — and after the reveal it stays while the DRIVER's streaming
-    // window is open AND something is actually owed (see the note on
-    // sampleStreamingWork for why the driver's frames and nobody else's).
-    // Outside a load it never appears: a texture arriving behind an asset drop
-    // is not a world loading.
-    // WITH THE COVER ON THERE IS NO LINE, EVER (the Fable read, item 1; the
-    // lead's decision). ON is defined as "today's contract, byte for byte" —
-    // the panel until the second present, then the stream-in exactly as before
-    // this lane — and it is NOT byte for byte if the panel carries a caption:
-    // the HUD draws the stats text OVER the cover fill by design
-    // (jahshaka/engine/Overlay.h on ViewOverlayDesc::lines), so a line pushed
-    // here would appear on the grey panel and again during the ON stream-in.
-    // One test, before anything else is computed.
-    if (mCoverThisLoad) return QString();
+    // WHEN THE LINE IS UP: after THE REVEAL, while the DRIVER's streaming window
+    // is open AND something is actually owed (see the note on sampleStreamingWork
+    // for why the driver's frames and nobody else's). Outside a load it never
+    // appears: a texture arriving behind an asset drop is not a world loading.
+    // UNDER THE OPEN's BLACK COVER THERE IS NO LINE (SHADER-SYSTEM-1 7.3: the
+    // cover has no title; the open's dialog says what is happening): the HUD
+    // draws the stats text OVER the cover fill by design (jahshaka/engine/
+    // Overlay.h on ViewOverlayDesc::lines). One test, before anything else.
+    // `mWorldArriving` is the host's own flag: raised in beginSceneLoad, lowered
+    // at endSceneLoad, sticky across clearScene on purpose.
+    if (mWorldArriving) return QString();
     // AND NOTHING IS DRAWN WHERE NOTHING CAN BE SEEN. A load that runs with
     // this viewport hidden — every create and every open from the Desktop
     // page, which is most of them — still draws frames here (the open runner
@@ -4360,22 +4332,11 @@ QString EngineSceneViewport::composeIndicatorLine(bool driverFrame) const
     if (!isVisible()) return QString();
 
     const StreamingPending p = streamingPending();
-    // `mWorldArriving`, NOT `mSceneLoadPending` (the Fable read, item 2). The
-    // latter is lowered only by `refreshOverlay` — which runs on driver ticks —
-    // and wiped by `clearScene` mid-load, so it said "arriving" on a SCRIPTED
-    // frame taken between the reveal and the first tick (the line's quads then
-    // land in a deterministic frame's `submittedTriangles`: the atom_lods
-    // class, again) and said "not arriving" for the whole stretch after a
-    // load-in-place's teardown, which is when the line is most needed.
-    // `mWorldArriving` is the host's own flag: raised in beginSceneLoad,
-    // lowered at endSceneLoad, sticky across clearScene on purpose.
-    //
     // AFTER THE REVEAL the line is a DRIVER-frame thing (see sampleStreamingWork)
     // and lives until the load has ARRIVED — the settle law, counted in samples
     // (kArrivalSettleSamples), never a window of frames that a slow frame
     // stretches into minutes.
-    const bool arriving = mWorldArriving;
-    if (!arriving && !(driverFrame && !mStream.arrived)) return QString();
+    if (!driverFrame || mStream.arrived) return QString();
 
     // ASCII ONLY, and it is not a style choice: the overlay font is Ogre's
     // `DebugFont` (irisgl/engine/src/OgreOverlayHud.cpp), whose glyph range
@@ -4415,10 +4376,6 @@ QString EngineSceneViewport::composeIndicatorLine(bool driverFrame) const
 void EngineSceneViewport::refreshOverlay()
 {
     if (!view()) return;
-    // Presenting again: the load this viewport was told about is over.
-    if (mSceneLoadPending && mScene && presentsSinceBind() >= kPresentsBeforeReveal)
-        mSceneLoadPending = false;
-
     const jahshaka::engine::ViewOverlayDesc desc = overlayDesc();
     const bool wasUp = mCoverUp;
     mCoverUp = desc.cover != jahshaka::engine::ViewOverlayDesc::Cover::None;
@@ -4521,15 +4478,8 @@ void EngineSceneViewport::presentCovered(int frames)
     view()->setEnabled(wasEnabled);
     // A COVERED frame IS NOT A FRAME OF THE WORLD, and presentsSinceBind means
     // exactly that: "how many frames of the world bound right now are on
-    // screen". These frames show the cover, so they are rebased away.
-    //
-    // This is not bookkeeping pedantry — it is the contract
-    // scripting.e2e.presentation_state asserts and the reason the cover comes
-    // down at the right moment: without the rebase, the two frames this method
-    // draws to PUT THE COVER UP would immediately satisfy kPresentsBeforeReveal
-    // and take it straight back down over a world that has not drawn yet. (The
-    // driver's own ticks while the cover is up DO count, exactly as they always
-    // did — that is what eventually reveals the viewport.)
+    // screen". These frames show the cover, so they are rebased away (and the
+    // reveal rebases once more: endSceneLoad).
     if (covered) mPresentBaseline = presentedNow();
     // THE COUNT A CALLER DIFFERENCES ACROSS A LOAD to ask "was this one
     // covered" after the fact (IEditorViewport::coversPresented) — the LOADING
@@ -4554,8 +4504,8 @@ void EngineSceneViewport::presentBackground()
     if (sessionPaintsThisView()) return;   // the desktop shows the headset's eye (U3 read F2)
     if (mEngineScene) return;              // a world is bound: ordinary frames own the picture
     if (!isVisible()) return;              // no pixels of ours on screen to replace
-    // THE COVER ON PATH IS presentCovered's, BYTE FOR BYTE. With the preference
-    // ON the composed desc is the Loading panel and that route already draws it
+    // A LOAD's COVER IS presentCovered's, BYTE FOR BYTE: while a world arrives the
+    // composed desc is the open's black cover and that route already draws it
     // (and counts it); a second frame from here would put a cover on screen
     // that `coversPresented` never saw.
     if (overlayDesc().cover == jahshaka::engine::ViewOverlayDesc::Cover::Loading) return;
@@ -4581,14 +4531,10 @@ void EngineSceneViewport::beginSceneLoad(const QString &title)
     // The world on screen (if any) is about to be replaced: nothing presented
     // from here on belongs to the old one.
     mPresentBaseline = presentedNow();
-    mSceneLoadPending = true;
     mLoadingTitle = title;
     mOpenStep.running = false;   // an abandoned open's step never ended: this open's step starts its own
-    // THE COVER IS A PREFERENCE, LATCHED HERE (services/loadingcover.h,
-    // OPEN_COVER_SPEC §3; owner's pick: OFF by default, so the world appears at
-    // once and streams in behind one indicator line). Read ONCE per load: a
-    // preference toggled while a world is arriving must not put the panel up
-    // over a world that is already drawing.
+    // THE OPEN's BLACK COVER IS ALWAYS UP from here to THE REVEAL (SHADER-SYSTEM-1
+    // 7.3; the preference that switched it is removed): `mWorldArriving` below.
     //
     // WHAT A LOAD IN PLACE ACTUALLY SHOWS, measured rather than reasoned (lane
     // STALE-VIEW-1; the captures and the per-sample table are in
@@ -4626,9 +4572,8 @@ void EngineSceneViewport::beginSceneLoad(const QString &title)
     // `|| isVisible()` is still NOT shipped here: by the time this runs Qt
     // already reports this widget as not visible on both routes
     // (`presentCovered` returns early on exactly that) while its NATIVE
-    // window's pixels are still on screen. Measured with `coversPresented`:
-    // with the preference off, a create from the editor page and an open in
-    // place present ZERO loading covers, so the switch would change nothing.
+    // window's pixels are still on screen (measured with `coversPresented`, the
+    // grey cover's lane, 2026-09).
     //
     // WHAT IS NOT OURS TO DRAW, and it is the big number (measured on the rig,
     // 2026-09-21; VIEW-REBUILD-1): the editor viewport's native window is
@@ -4638,7 +4583,6 @@ void EngineSceneViewport::beginSceneLoad(const QString &title)
     // that is not on screen. For that stretch the user sees the watermark, in
     // this build exactly as in the one before it. That is a Studio question
     // (why the panel rebuild hides the viewport), not an engine one.
-    mCoverThisLoad = loadingcover::enabled();
     // The indicator's baselines. `shadersAtLoad` is the engine's running
     // compile total right now, so the progress pair counts THIS load's
     // compiles and not the boot's.
@@ -4693,8 +4637,9 @@ jahshaka::engine::FramePace EngineSceneViewport::driverFramePace() const
     if (!mEngine || !view() || !view()->presentsAsWindow()) return FramePace::Complete;   // (a stand-in paces as its window)
     // While the world is still arriving it is `Scene::setLoading` that holds
     // the arm back, not this — see the note on that verb: a load draws frames
-    // from half a dozen places and a per-frame flag cannot cover them all.
-    if (mSceneLoadPending) return FramePace::Complete;
+    // from half a dozen places and a per-frame flag cannot cover them all. Under
+    // the open's cover nothing of the world is the user's yet.
+    if (mWorldArriving) return FramePace::Complete;
     // Revealed, and something is still owed. The window is bounded so a scene
     // whose textures never arrive cannot leave the frame-edge drain switched
     // off for the rest of the session.
@@ -4703,16 +4648,19 @@ jahshaka::engine::FramePace EngineSceneViewport::driverFramePace() const
     return FramePace::Complete;
 }
 
-// THE END OF THE LOAD, SAID BY THE HOST (OPEN_COVER_SPEC §2 A). See the
-// interface's note for why it is not inferred from the present counter: the
-// open runner's own slice-boundary frames satisfy "two presented" while the
-// editor page is still hidden, and `clearScene` wipes the cover's flag in the
-// middle of every load-in-place.
+// THE END OF THE LOAD, SAID BY THE HOST (OPEN_COVER_SPEC §2 A): THE REVEAL
+// (SHADER-SYSTEM-1 7.3). See the interface's note for why it is not inferred
+// from the present counter. The cover drops NOW (the overlay is pushed here, so
+// the next frame drawn - a boundary frame, a tile's capture - is the world's),
+// and the frames presented under it are rebased away: presentsSinceBind counts
+// the revealed world's from here.
 void EngineSceneViewport::endSceneLoad()
 {
+    if (mWorldArriving) mPresentBaseline = presentedNow();
     mWorldArriving = false;
     mArmHeld = false;
     if (mEngineScene) mEngineScene->setLoading(false);
+    refreshOverlay();
 }
 
 // THE WORLD IS INSTALLED: ITS FIRST LIGHTING ARM BUILDS BEHIND THE OPEN (BUGS-6 stage 1).
@@ -4825,7 +4773,7 @@ bool EngineSceneViewport::stepOpen(unsigned &requested)
     requested = unsigned(frameRequests - mOpenStepRequestsAt);
     mOpenStep.requested = requested;
     const jahshaka::engine::PublishedFrame sp = mEngineScene->published();
-    openset::Frame f;
+    openset::Frame &f = mOpenStepLast;
     f.attachesOwed = unsigned(mMirror->attachesOwed());
     f.materialsIntakeOpen = s.sets[0].batches[0].intakeOpen;
     f.lightingIntakeOpen = s.sets[1].batches[0].intakeOpen;
@@ -4833,15 +4781,21 @@ bool EngineSceneViewport::stepOpen(unsigned &requested)
     f.environmentPending = sp.environmentPending;
     mOpenStep.termsSeen |= f.terms;
     mOpenStep.landed = openset::landed(f);
-    if (!mOpenStep.landed && mOpenStep.turns < kOpenStepFrames) return false;
+    if (mOpenStep.landed) endOpenStep();
+    return mOpenStep.landed;
+}
+
+void EngineSceneViewport::endOpenStep()
+{
+    if (!mOpenStep.running) return;
+    const openset::Frame &f = mOpenStepLast;
     if (!mOpenStep.landed)
         qWarning("scene open: the step reached its bound (%u frames) before its set landed - attaches owed %u, "
                  "materials intake %s, lighting intake %s, terms %u, environment %s; the open goes on",
-                 kOpenStepFrames, f.attachesOwed, f.materialsIntakeOpen ? "open" : "closed",
+                 mOpenStep.turns, f.attachesOwed, f.materialsIntakeOpen ? "open" : "closed",
                  f.lightingIntakeOpen ? "open" : "closed", f.terms, f.environmentPending ? "pending" : "landed");
-    view()->setEnabled(mOpenStepWasEnabled);
+    if (view()) view()->setEnabled(mOpenStepWasEnabled);
     mOpenStep.running = false;
-    return true;
 }
 
 void EngineSceneViewport::coverIfNotPresenting()
@@ -4925,9 +4879,6 @@ void EngineSceneViewport::clearScene()
     mScene.reset();
     mSelectedNode.reset();
     // No world bound: the cover says so (and the next bind starts from here).
-    // Whatever load was in flight is over — a close is not a load, and leaving
-    // the flag set would caption the NoScene cover "Loading world…" for ever.
-    mSceneLoadPending = false;
     mLoadingTitle.clear();
     // `mWorldArriving` is deliberately NOT cleared: an open raises it and then
     // calls this to tear the OLD world down, so clearing it here would hand the

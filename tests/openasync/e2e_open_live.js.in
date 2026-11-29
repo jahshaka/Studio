@@ -7,7 +7,7 @@
 //   meshes wearing as many materials, each its own TEXTURE beside it (make_many_meshes.py), saved; the app quits.
 // PHASE async, THE OPEN UNDER TEST: the owner's route, project.openAsync, with the background compile policy ON
 //   (app.setAsyncShaders(true)): its step slice draws the world one frame a turn (the runner's boundary frame) until
-//   THE SET HAS LANDED (services/openset.h) or its 600-frame bound. THE LAWS, read as running totals over the open
+//   THE SET HAS LANDED (services/openset.h) or the open's 5-s bound (7.3). THE LAWS, read as running totals over the open
 //   (each a counter, so every frame of the open is in it):
 //   (1) the step ENDED BY THE RULE (editor.openStep().landed) within K_STEP frames, and no frame of the open waited on
 //       a ray pipeline build (rayBuildsJoinedWaiting unmoved: an asynchronous scene refuses a build in flight at ANY

@@ -78,6 +78,16 @@ inline int stepPercent(int shown, const Materials &m)
     return std::max(shown, p);
 }
 
+/// What an open's dialog last showed, as app.openStats() reports it: why it revealed (None while the open runs, and
+/// for a blocking open, which has no step), the bar, and the Materials batch's remaining beside its work in flight as
+/// the same published frame said it (0 outside the step).
+struct State {
+    End end = End::None;
+    int percent = 0;
+    unsigned remaining = 0;
+    unsigned inFlight = 0;
+};
+
 }   // namespace opendialog
 
 #endif   // OPENDIALOG_H

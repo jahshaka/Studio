@@ -94,8 +94,8 @@ void applyBornWorld(const iris::ScenePtr &doc)
 /// (drain: destroying a compute job cancels its request on the background compiler, fork HlmsCompute::destroyComputeJob).
 enum CoreStep { kStepWindow, kStepSky, kStepPlaceholders, kStepHelpers, kStepRecorder, kCoreSteps };
 constexpr const char *kCoreStepNames[kCoreSteps] = { "window", "sky", "placeholders", "editor helpers", "recorder" };
-/// A step's bound: kPhaseFrames frames with NOTHING on the background compiler (the open's number,
-/// EngineSceneViewport::kOpenStepFrames), or the settle's stall or ceiling while permutations are on it
+/// A step's bound: kPhaseFrames frames with NOTHING on the background compiler, or the settle's stall or ceiling
+/// while permutations are on it
 /// (gatesettle::StepBound says why), past which the gate goes on with a FAIL line.
 constexpr int kPhaseFrames = 600;
 

@@ -22,7 +22,7 @@ For more information see the LICENSE file
 //
 // Keys that belong to a subsystem with its own key function keep it:
 // ThemeManager::settingsKey() ("appearance/theme"), framepacing::settingsKey()
-// ("viewport/pacing"), loadingcover::settingsKey(), the shortcut registry's
+// ("viewport/pacing"), the shortcut registry's
 // "shortcut/<id>" and the camera settings of cameraapi.
 
 #include <QtGlobal>
@@ -41,7 +41,6 @@ namespace settingkeys {
 /// The engine-drawn frame-stats readout (F3; STATS_OVERLAY_SPEC §5.3).
 inline constexpr SettingKey<bool> showFps{ "show_fps", false };
 inline constexpr SettingKey<bool> shadowMeshOptimization{ "shadow_mesh_optimization", true };
-inline constexpr SettingKey<bool> shaderWarmupOnOpen{ "shader_warmup_on_open", true };
 inline constexpr SettingKey<bool> shaderCacheEnabled{ "shader_cache_enabled", true };
 /// "default" | "jahshaka" (left-drag orbits in the Jahshaka scheme).
 inline constexpr SettingKey<const char *> mouseControls{ "mouse_controls", "default" };

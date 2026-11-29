@@ -13,6 +13,7 @@ For more information see the LICENSE file
 #include "viewport/editordata.h"
 
 #include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QElapsedTimer>
 #include <QFuture>
 #include <QThread>
@@ -21,8 +22,8 @@ For more information see the LICENSE file
 #include <atomic>
 
 #include "bridge/enginehost.h"
+#include "jahshaka/engine/Published.h"
 #include "data/project.h"
-#include "data/settingsmanager.h"
 #include "io/assetmanager.h"
 #include "services/assetstorepaths.h"
 #include "services/loadtimeline.h"
@@ -50,12 +51,19 @@ static const int kOpenWaitIdleMs = 1;
 /// boundary frame — sized by time, never by a count of assets.
 static const qint64 kRegistrationTurnMs = 50;
 
-ProjectRunner::ProjectRunner(Database *db, Project *project, ProjectService *projectService,
-                             SettingsManager *settings, IEditorViewport *viewport, Host *host,
-                             QObject *parent)
-    : QObject(parent), mDb(db), mProject(project), mProjectService(projectService),
-      mSettings(settings), mViewport(viewport), mHost(host)
+/// THE OPEN DIALOG's UI CLOCK (SHADER-SYSTEM-1 7.3, opendialog::OpenClock): the monotonic clock QElapsedTimer
+/// reads, in ms.
+static long long openClockMs()
 {
+	return QDeadlineTimer::current().deadline();
+}
+
+ProjectRunner::ProjectRunner(Database *db, Project *project, ProjectService *projectService,
+                             IEditorViewport *viewport, Host *host, QObject *parent)
+    : QObject(parent), mDb(db), mProject(project), mProjectService(projectService),
+      mViewport(viewport), mHost(host)
+{
+	mOpenClock.clock = &openClockMs;
 }
 
 ProjectRunner::~ProjectRunner() = default;
@@ -108,8 +116,8 @@ bool ProjectRunner::stageRegistrationsStep(qint64 budgetMs)
 		if (budgetMs >= 0 && turn.elapsed() >= budgetMs) break;
 	}
 	if (mSessionAt < n) {
-		mHost->showOpenProgress(45 + (10 * mSessionAt) / qMax(1, n),
-		                        tr("Preparing assets (%1 of %2)…").arg(mSessionAt).arg(n));
+		showSliceProgress(45 + (10 * mSessionAt) / qMax(1, n),
+		                  tr("Preparing assets (%1 of %2)…").arg(mSessionAt).arg(n));
 		return false;
 	}
 	LoadTimeline::add(QStringLiteral("sessionAssets"), 0.0, n);
@@ -125,16 +133,28 @@ void ProjectRunner::stageBind(bool playMode)
 	mHost->bindWorld(scene, std::move(mPendingEditorData), playMode);
 }
 
-void ProjectRunner::stageReveal(bool playMode)
+bool ProjectRunner::stageEnter(bool playMode)
 {
 	LoadTimeline::mark(QStringLiteral("switchSpace"));
-	// A REVEAL INTO A VIEW THAT COULD NOT BE CREATED stops early. It leaves the
-	// bake scope open behind it (the next stageBegin closes it) — but NOT the
-	// ledger's run any more (SHADER-WARM-2's merge read): an open run is a
-	// compile window (services/livecompiles.h), and one left open by a failed
-	// reveal switched the live-compile sentry off for the rest of the session.
-	if (!mHost->revealWorld(playMode)) { LoadTimeline::end(); return; }
-	MeshBakeStore::endScope();
+	mEntered = mHost->enterWorld(playMode);
+	return mEntered;
+}
+
+void ProjectRunner::stageReveal()
+{
+	LoadTimeline::mark(QStringLiteral("reveal"));
+	mRevealed = true;
+	// THE LOAD IS OVER FOR THE USER (OPEN_COVER_SPEC §2 A): the cover drops and the frames from here are his.
+	mViewport->endSceneLoad();
+	mHost->revealWorld();
+}
+
+void ProjectRunner::stageEnd()
+{
+	// A WORLD THAT COULD NOT BE ENTERED (its view could not be created) leaves the bake scope open behind it (the
+	// next stageBegin closes it) — but NOT the ledger's run (SHADER-WARM-2's merge read): an open run is a compile
+	// window (services/livecompiles.h), and one left open switched the live-compile sentry off for the session.
+	if (mEntered) MeshBakeStore::endScope();
 	LoadTimeline::end();
 }
 
@@ -202,8 +222,7 @@ iris::MeshPrewarmPtr ProjectRunner::prewarmModelsPumped(openreads::Reads &reads)
 	// open's progress up — before anything reads. Never a parse on the open.
 	// ...the clip files' CLIP bakes with them (SHIPPED-BAKES-1).
 	MeshBakeStore::rebuildPumped(mDb->connection(), stale, [this](int i, int n) {
-		mHost->showOpenProgress(5 + (20 * i) / qMax(1, n),
-		                        tr("Rebuilding models (%1 of %2)…").arg(i + 1).arg(n));
+		showSliceProgress(5 + (20 * i) / qMax(1, n), tr("Rebuilding models (%1 of %2)…").arg(i + 1).arg(n));
 	});
 
 	LoadTimeline::mark(QStringLiteral("parse(worker)"));
@@ -290,6 +309,7 @@ void ProjectRunner::open(bool playMode)
 
 	// The reads and the bakes, on a worker while this thread pumps (above).
 	mOpenRefusal.clear();
+	resetDialog();
 	LoadTimeline::mark(QStringLiteral("plan"));
 	openreads::Reads reads = openreads::prepare(mProject, mDb->filePath());
 	const iris::MeshPrewarmPtr prewarm = prewarmModelsPumped(reads);
@@ -315,12 +335,11 @@ void ProjectRunner::open(bool playMode)
 	// THE WORLD IS INSTALLED (BUGS-6 stage 1): this route renders no frame before
 	// its reveal, so the arm builds on the reveal's own first frame, inside the open.
 	mViewport->releaseLightingArm();
-	stageReveal(playMode);
-	// THE LOAD IS OVER (OPEN_COVER_SPEC §2 A). Said here and at the runner's
-	// `finished` — the two ends of the two routes — and NOT inside
-	// stageReveal, which is a SLICE on the threaded route with one more
-	// boundary frame behind it. (The first lighting arm no longer waits for
-	// this: releaseLightingArm above, BUGS-6 stage 1.)
+	// NO STEP ON THIS ROUTE (its caller's frames are synchronous and complete): it enters and reveals at once.
+	if (stageEnter(playMode)) stageReveal();
+	stageEnd();
+	// THE LOAD IS OVER (OPEN_COVER_SPEC §2 A) for a world that could not be entered too: the reveal said it for
+	// the rest; idempotent, as at the runner's `finished`.
 	mViewport->endSceneLoad();
 }
 
@@ -396,7 +415,7 @@ void ProjectRunner::startRunnerIfNeeded()
 	if (mRunner) return;
 	mRunner = new SceneOpenRunner(mDb, mProject, this);
 	connect(mRunner, &SceneOpenRunner::progress, this,
-	        [this](int percent, const QString &text) { mHost->showOpenProgress(percent, text); });
+	        [this](int percent, const QString &text) { showSliceProgress(percent, text); });
 	connect(mRunner, &SceneOpenRunner::finished, this, [this](bool) {
 		mHost->hideOpenProgress();
 		// EVERY SLICE HAS RUN, AND SO HAS THE LAST BOUNDARY FRAME: the world is
@@ -454,18 +473,71 @@ void ProjectRunner::startRunnerIfNeeded()
 	});
 }
 
-/// THE OPEN's STEP SLICE (SHADER-SYSTEM-1 7.1), the open's and the create's: the world's shaders compile on the
-/// service while the open draws it under the cover, one frame a turn (the boundary frame), until THE SET HAS LANDED
-/// or the step's bound (IEditorViewport::stepOpen). Never a join, never a drained frame. Gated by the Preferences
-/// switch (shader_warmup_on_open) until the owner's word on it.
-std::function<bool()> ProjectRunner::openStepTurn()
+/// THE OPEN's STEP SLICE (SHADER-SYSTEM-1 7.1, 7.3), the open's and the create's: the world's shaders compile on the
+/// service while the open draws it under the black cover, one frame a turn (the boundary frame). Its FIRST turn
+/// enters the world (the page switch: the Editor, or the Player begun) and starts the bound's clock; its LAST is THE
+/// REVEAL - the set landed (IEditorViewport::stepOpen) or the 5-s bound (opendialog::OpenClock), whichever first.
+/// Never a join, never a drained frame. A world that could not be entered has no step.
+std::function<bool()> ProjectRunner::openStepTurn(bool playMode)
 {
-	return [this]() {
+	return [this, playMode]() {
+		if (!mEntered) {
+			if (!stageEnter(playMode)) return true;
+			mOpenClock.start();
+		}
 		unsigned requested = 0;
 		const bool landed = mViewport->stepOpen(requested);
-		mHost->showOpenCompileProgress(requested);
-		return landed;
+		const opendialog::End end = mOpenClock.decide(landed);
+		showStepProgress();
+		if (end == opendialog::End::None) return false;
+		mViewport->endOpenStep();
+		mDialog.end = end;
+		stageReveal();
+		return true;
 	};
+}
+
+void ProjectRunner::resetDialog()
+{
+	mDialog = opendialog::State();
+	mDialogRows.clear();
+	mEntered = false;
+	mRevealed = false;
+}
+
+void ProjectRunner::showSliceProgress(int percent, const QString &text)
+{
+	if (mRevealed) return;
+	mDialog.percent = opendialog::slicePercent(mDialog.percent, percent);
+	mDialog.remaining = mDialog.inFlight = 0;   // no step yet: the bar is the slices'
+	mHost->showOpenProgress(mDialog.percent, text);
+}
+
+void ProjectRunner::showStepProgress()
+{
+	if (mRevealed) return;
+	// THE MATERIALS SET's NEWEST BATCH, as every notice reads it (the engine's one rule, app.buildProgress), against
+	// this dialog's own previous rows.
+	opendialog::Materials m;
+	mDialog.inFlight = 0;
+	if (auto engine = EngineHost::instance().engine()) {
+		const jahshaka::engine::AsyncShaderStats &shaders = engine->published().shaders;
+		mDialogRows = jahshaka::engine::buildProgressRows(shaders, mDialogRows);
+		mDialog.inFlight = shaders.sets[0].batches[0].inFlight;   // the Materials set (Shaders.h: sets in order)
+		for (const jahshaka::engine::BuildProgressRow &r : mDialogRows) {
+			if (r.name != "Materials" || r.batch != 0) continue;
+			m.shown = true;
+			m.total = r.total;
+			m.remaining = r.remaining;
+			m.intakeOpen = r.intakeOpen;
+		}
+	}
+	mDialog.percent = opendialog::stepPercent(mDialog.percent, m);
+	mDialog.remaining = m.remaining;
+	mHost->showOpenProgress(mDialog.percent,
+	                        opendialog::preparing(m)
+	                            ? tr("Preparing shaders — %1 requested").arg(m.total)
+	                            : tr("Compiling shaders — %1 of %2").arg(m.total - qMin(m.remaining, m.total)).arg(m.total));
 }
 
 /// THE ONE OPEN (OPEN-ASSIMP-1). Plans the model parses, starts the worker and
@@ -487,6 +559,7 @@ void ProjectRunner::startOpenRun(bool playMode)
 	// raises it again (idempotent — it only rebases the present counter, and
 	// nothing has presented in between).
 	mOpenRefusal.clear();
+	resetDialog();
 	mViewport->beginSceneLoad(mProject ? mProject->getProjectName() : QString());
 
 	// ---- the reads: the runner's workers, connections of their own ---------
@@ -531,11 +604,11 @@ void ProjectRunner::startOpenRun(bool playMode)
 		LoadTimeline::mark(QStringLiteral("assetWidget.trigger"));
 		mHost->buildPanels(false);
 	} });
-	slices.append({ QStringLiteral("Uploading geometry…"), 80, [this]() {
+	slices.append({ QStringLiteral("Uploading geometry…"), 75, [this]() {
 		LoadTimeline::mark(QStringLiteral("primeSceneSync"));
 		mViewport->primeSceneGeometry();
 	} });
-	slices.append({ QStringLiteral("Lighting the world…"), 90, [this]() {
+	slices.append({ QStringLiteral("Lighting the world…"), opendialog::kSlicesTop, [this]() {
 		LoadTimeline::mark(QStringLiteral("primeSceneEnvironment"));
 		mViewport->primeSceneEnvironment();
 		// THE WORLD IS INSTALLED: its first lighting arm builds on this slice's
@@ -543,14 +616,12 @@ void ProjectRunner::startOpenRun(bool playMode)
 		LoadTimeline::Accumulate arm(QStringLiteral("env:releaseLightingArm"));
 		mViewport->releaseLightingArm();
 	} });
-	if (mSettings->get(settingkeys::shaderWarmupOnOpen))
-		slices.append({ QStringLiteral("Compiling shaders…"), 95, {}, openStepTurn() });
+	slices.append({ QStringLiteral("Preparing shaders…"), opendialog::kSlicesTop, {}, openStepTurn(playMode) });
 	// NO MEDIA HERE (SC1-NEWPROJECT-STALL, lead decision 2026-10-10): an open or a
 	// create never touches Qt Multimedia. Its encoder probe (the FFmpeg backend's
 	// hardware-context check, ~0.7 s measured) is the FIRST RECORDING's, made by
 	// the recorder's own start (modules/capture/videorecorder.cpp).
-	slices.append({ QStringLiteral("Opening…"), 100,
-	                [this, playMode]() { stageReveal(playMode); } });
+	slices.append({ QStringLiteral("Opening…"), 100, [this]() { stageEnd(); } });
 
 	mRunner->setPlan(workerReads, slices,
 	                 mProject ? mProject->getProjectName() : QStringLiteral("scene"));
@@ -634,6 +705,7 @@ void ProjectRunner::startCreateRun(const QString &guid, const QString &filename,
     // The runner and its slice boundary are set up once, by whichever route
     // reaches them first, so there is ONE definition of what a boundary does.
     startRunnerIfNeeded();
+    resetDialog();
 
     QVector<SceneOpenRunner::Slice> slices;
     slices.append({ QStringLiteral("Preparing…"), 30, [this]() {
@@ -651,62 +723,34 @@ void ProjectRunner::startCreateRun(const QString &guid, const QString &filename,
         mPendingScene.reset();
         mHost->bindNewWorld(created);
     } });
-    slices.append({ QStringLiteral("Building the asset panel…"), 75, [this]() {
+    slices.append({ QStringLiteral("Building the asset panel…"), 70, [this]() {
         LoadTimeline::mark(QStringLiteral("assetWidget.trigger"));
         mHost->buildPanels(true);
     } });
-    slices.append({ QStringLiteral("Uploading geometry…"), 80, [this]() {
+    slices.append({ QStringLiteral("Uploading geometry…"), 75, [this]() {
         LoadTimeline::mark(QStringLiteral("primeSceneSync"));
         mViewport->primeSceneGeometry();
     } });
-    slices.append({ QStringLiteral("Lighting the world…"), 90, [this]() {
+    slices.append({ QStringLiteral("Lighting the world…"), opendialog::kSlicesTop, [this]() {
         LoadTimeline::mark(QStringLiteral("primeSceneEnvironment"));
         mViewport->primeSceneEnvironment();
         // THE WORLD IS INSTALLED: its first lighting arm builds on this slice's
         // boundary frame, behind the create (BUGS-6 stage 1; the interface's note).
         mViewport->releaseLightingArm();
     } });
-    if (mSettings->get(settingkeys::shaderWarmupOnOpen))
-        slices.append({ QStringLiteral("Compiling shaders…"), 95, {}, openStepTurn() });
-    // THE INITIAL SAVE GOES LAST, AFTER THE STEP. It ASKS for the project's
-    // TILE — the new world's first presented frame (CLOSE-SHOT-2), stored when
-    // the reveal below has drawn it; nothing is rendered for it here.
-    // Nothing downstream reads the row in between: the reveal below switches
-    // the page, and the desktop re-reads the tile when it is next shown.
-    //
-    // ...AND THE TILE NEEDS A VIEW (fix round item 5). `ProjectService::
-    // save(Create)` takes a headless branch when `viewport->isInitialized()`
-    // is false, writing the row with NO tile and no editor data — and a View is
-    // born in `EngineSceneViewport::showEvent`, because it needs the widget's
-    // MAPPED NATIVE WINDOW (the engine's own startup order: a render window
-    // before a scene manager). There is therefore no "create the editor context
-    // without switching page": showing the page IS what births it, and the page
-    // switch is the reveal below.
-    //
-    // MEASURED on the rig before this was written, and it does NOT fire today —
-    // the editor viewport is shown once during startup, so the View exists from
-    // boot and survives every close (`clearScene` keeps it deliberately): a
-    // create from the desktop wrote a 149-179 KB tile and real editor data,
-    // both as the session's first project and after a close. So this is a
-    // guarantee, not a repair: the flag records whether the save really had a
-    // viewport, and the reveal — which has just mapped the window — takes the
-    // tile if it did not.
-    auto hadViewport = std::make_shared<bool>(true);
-    slices.append({ QStringLiteral("Saving the scene…"), 97,
-                    [this, projectPath, hadViewport]() {
+    slices.append({ QStringLiteral("Preparing shaders…"), opendialog::kSlicesTop, {}, openStepTurn(false) });
+    // THE INITIAL SAVE GOES AFTER THE STEP, i.e. AFTER THE REVEAL. It ASKS for the
+    // project's TILE — the new world's first presented frame (CLOSE-SHOT-2), the
+    // first with the cover down; nothing is rendered for it here. Its View is
+    // there: the page switched at the step's start (a View is born when its page
+    // is shown, EngineSceneViewport::showEvent), and a world whose view could not
+    // be created was sent back to the Desktop there (the save then takes its
+    // headless branch: no tile, as before).
+    slices.append({ QStringLiteral("Saving the scene…"), 97, [this]() {
         LoadTimeline::mark(QStringLiteral("save(create)"));
-        *hadViewport = mViewport->isInitialized();
         mProjectService->save(mProject->getProjectGuid(), ProjectService::SaveReason::Create);
     } });
-    slices.append({ QStringLiteral("Opening…"), 100,
-                    [this, projectPath, hadViewport]() {
-        stageReveal(false);
-        if (!*hadViewport && mViewport->isInitialized()) {
-            qInfo("scene create: the tile was taken after the reveal — the editor page "
-                  "had never been shown, so the initial save had no viewport");
-            mProjectService->save(mProject->getProjectGuid(), ProjectService::SaveReason::Create);
-        }
-    } });
+    slices.append({ QStringLiteral("Opening…"), 100, [this]() { stageEnd(); } });
 
     mRunner->setPlan(SceneOpenRunner::Reads(), slices,
                      filename.isEmpty() ? QStringLiteral("scene") : filename);

@@ -1530,10 +1530,11 @@ public:
     /// Destroys the recording view and drops the hooks. Safe with none.
     virtual void endRecordingView() {}
     virtual jahshaka::engine::View *recordingView() const { return nullptr; }
-    /// "A world is about to be loaded into me": raises the loading cover and
-    /// PRESENTS it before returning, so it is on screen before the load blocks
-    /// the thread. `title` names the world (shown under the message). A no-op
-    /// for viewports with no on-screen render target.
+    /// "A world is about to be loaded into me": raises the open's BLACK cover
+    /// (SHADER-SYSTEM-1 7.3: always, no title) and PRESENTS it before returning,
+    /// so it is on screen before the load blocks the thread; it stays up until
+    /// endSceneLoad. `title` names the world (the indicator line's). A no-op for
+    /// viewports with no on-screen render target.
     virtual void beginSceneLoad(const QString &title = QString()) { Q_UNUSED(title); }
     /// WHAT THE WORLD STILL OWES while it streams in, and what the viewport is
     /// therefore saying about it (SPECS/OPEN_COVER_SPEC.md §2.1/§4, lane
@@ -1560,13 +1561,12 @@ public:
         bool any() const { return shaders || textures || gi || meshes; }
     };
     virtual StreamingPending streamingPending() const { return StreamingPending(); }
-    /// WHICH COVER IS UP, as a word: "none", "loading" or "noscene". The
-    /// loading cover is a preference (services/loadingcover.h) and a preference
-    /// whose whole job is drawing a panel needs a reading, or its test has to
-    /// photograph the screen. "noscene" is not a preference and always shows.
+    /// WHICH COVER IS UP, as a word: "none", "loading" (the open's black cover)
+    /// or "noscene". A panel whose whole job is to be drawn needs a reading, or
+    /// its test has to photograph the screen.
     virtual QString coverState() const { return QStringLiteral("none"); }
-    /// HOW MANY TIMES A COVER HAS BEEN PRESENTED by this viewport, ever. The
-    /// preference's whole contract is "was this load covered", and `coverState`
+    /// HOW MANY TIMES A COVER HAS BEEN PRESENTED by this viewport, ever. "Was
+    /// this load covered" is a question `coverState`
     /// — an instant — cannot answer it after the fact: a warm load is over
     /// before a caller polling from outside the process gets a second reading
     /// in. A caller differences this across a load instead. It counts the
@@ -1584,17 +1584,16 @@ public:
     /// argument as `coverState`: a line whose whole job is to be read needs a
     /// reading, or its test has to photograph the screen.
     virtual QString loadingIndicator() const { return QString(); }
-    /// THE OTHER END OF beginSceneLoad (SPECS/OPEN_COVER_SPEC.md §2 A): the
-    /// world is installed and the page it lives on has been switched to, so
-    /// the frames from here on are frames the user can see. The engine builds
-    /// a world's FIRST global-illumination arm only after this — the single
-    /// longest thing it does on the UI thread, and worth nothing at all while
-    /// the load is still running behind a cover.
+    /// THE OTHER END OF beginSceneLoad (SPECS/OPEN_COVER_SPEC.md §2 A): THE
+    /// REVEAL (SHADER-SYSTEM-1 7.3) - the black cover drops and the frames from
+    /// here on are frames the user can see (the present count rebases here).
+    /// Idempotent: the runner's end says it again for an open that never
+    /// revealed.
     ///
-    /// The host says it rather than the viewport inferring it: "two frames
-    /// have presented" is satisfied by the open runner's own boundary frames
-    /// long before the page is shown, and the cover's own state machine is
-    /// torn down and rebuilt mid-load (clearScene).
+    /// The host says it rather than the viewport inferring it: a count of
+    /// presents is satisfied by the open runner's own boundary frames under the
+    /// cover, and the cover's own state machine is torn down and rebuilt mid-load
+    /// (clearScene).
     virtual void endSceneLoad() {}
     /// THE WORLD IS INSTALLED (BUGS-6 stage 1): its geometry and its environment
     /// (the sky, the world settings, the camera) are in the renderer, so the
@@ -1637,17 +1636,20 @@ public:
     /// geometry share and then everything the environment sync finds owed.
     virtual void primeSceneGeometry() {}
     virtual void primeSceneEnvironment() {}
-    /// THE OPEN's STEP (SHADER-SYSTEM-1 7.1): one turn of an interactive open's step slice, while the loading
-    /// cover is up. The world's shaders compile on the background service while the open draws the world; the
-    /// FRAME of a turn is the runner's boundary frame that follows it (this draws none: one frame a turn). The view
-    /// draws for the step's length. Returns true once THE SET HAS LANDED (services/openset.h, over what the last
-    /// frame published) or at the bound (kOpenStepFrames turns, said with what was still owed); `requested`
-    /// receives the frame requests (graphics + compute) since the step began - the open's dialog line.
+    /// THE OPEN's STEP (SHADER-SYSTEM-1 7.1): one turn of an interactive open's step slice, under the open's black
+    /// cover. The world's shaders compile on the background service while the open draws the world; the FRAME of a
+    /// turn is the runner's boundary frame that follows it (this draws none: one frame a turn). The view draws for
+    /// the step's length. Returns true once THE SET HAS LANDED (services/openset.h, over what the last frame
+    /// published) and the step is then over; `requested` receives the frame requests (graphics + compute) since the
+    /// step began - the open's dialog line. The step's BOUND is the runner's (7.3: opendialog::OpenClock).
     virtual bool stepOpen(unsigned &requested) { requested = 0; return true; }
+    /// The step ended by the runner (its reveal): the view's enable given back; a step that had not landed says
+    /// what it still owed. A no-op when no step runs.
+    virtual void endOpenStep() {}
     /// The last (or the running) step, as editor.openStep() reports it.
     struct OpenStep {
         bool running = false;
-        bool landed = false;       ///< ended by the rule (false: by the bound, or not ended)
+        bool landed = false;       ///< ended by the rule (false: by the runner's bound, or not ended)
         unsigned turns = 0;        ///< the step's turns = the frames it read
         unsigned termsSeen = 0;    ///< Completeness::terms OR-ed over the frames the step read
         unsigned requested = 0;    ///< frame requests since the step began

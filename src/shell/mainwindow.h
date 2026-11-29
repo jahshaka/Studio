@@ -164,7 +164,8 @@ public:
 	ViewController *views() const { return viewController; }
     /// THE OPEN, THE CREATE AND THE CLOSE (services/projectrunner.h).
     ProjectRunner *projectRunner() const { return projects; }
-    void switchSpace(WindowSpaces space, bool force = false);
+    /// `playOnEntry` false: the Player is begun but not played (an open's step start; it plays at the reveal).
+    void switchSpace(WindowSpaces space, bool force = false, bool playOnEntry = true);
     /// ENTERING THE EDITOR PAGE, the whole of it, in one place (VIEW-REBUILD-1).
     ///
     /// This is switchSpace's EDITOR case: the page, the docks, the toolbars,
@@ -428,14 +429,14 @@ private:
     void bindNewWorld(const iris::ScenePtr &scene) override;
     iris::ScenePtr createWorld(SceneTemplate kind) override;
     void buildPanels(bool fresh) override;
-    bool revealWorld(bool playMode) override;
+    bool enterWorld(bool playMode) override;
+    void revealWorld() override;
     void prepareClose() override;
     bool closeWorld(bool reopenInPlace, CloseUnsaved unsaved, QString *whyOut) override;
     /// The close's first step: unsaved changes saved (auto-save), asked about, refused or
     /// dropped by `unsaved` (services/closeunsaved.h). False = the close does not happen.
     bool settleUnsaved(CloseUnsaved unsaved, QString *whyOut);
     void showOpenProgress(int percent, const QString &text) override;
-    void showOpenCompileProgress(unsigned compiled) override;
     void hideOpenProgress() override;
     void showOpenRefusal(const QString &text) override;
     bool saveOpenWorld() override;

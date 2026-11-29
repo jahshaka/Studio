@@ -139,7 +139,7 @@ QVector<VerbInfo> AppApi::verbs() const
         { "openStats", "app.openStats({reset:false}) -> {uiThreadParses, uiThreadParseMs, "
           "uiThreadResourceParses, uiThreadResourceParseMs, workerParses, workerParseMs, "
           "lastUiThreadParse, bakeHits, bakeMisses, bakeBuilds, uiThreadBakeBuilds, uiThreadBakeBuildMs, "
-          "lastUiThreadBakeBuild, sliceBoundaries, sliceBoundaryFrames}",
+          "lastUiThreadBakeBuild, sliceBoundaries, sliceBoundaryFrames, end, modal, bar:{percent, remaining, inFlight}}",
           "Model PARSES since the last reset, split by the thread that paid for them "
           "(irisgl/import/parsecensus.h), and the bake reads beside them. A project open must "
           "never parse a model on the UI thread — assimp on a 6 MB mesh is a second of frozen "
@@ -170,7 +170,17 @@ QVector<VerbInfo> AppApi::verbs() const
           "'sliceBoundaries' counts the crossings, 'sliceBoundaryFrames' how many of them really "
           "drew (a session with no viewport makes the engine's bare resource advance instead). "
           "Both are monotonic over the window's life, never reset by {reset:true} — only "
-          "differences mean anything.",
+          "differences mean anything. "
+          "THE OPEN's ONE BLOCKING DIALOG (SHADER-SYSTEM-1 7.3): an interactive open (project.openAsync, a tile, an "
+          "import's open, a create; the Editor and the Player alike) runs behind one APPLICATION-MODAL dialog over a "
+          "black cover; the page switches at its step's start and the Player plays at THE REVEAL. 'end' is why the "
+          "last such open revealed: \"predicate\" (its set landed: editor.openStep()) or \"bound\" (5 s on the "
+          "dialog's clock since its step began; what still builds streams after it), \"\" while an open runs and "
+          "after a blocking project.open (no step). 'modal' is whether an application-modal window is up right now "
+          "(the open's dialog while it opens). 'bar' is the dialog's bar as last shown: 'percent' (0-80 the slices, "
+          "80-100 the Materials set's newest batch, held while its intake is open; never back), that batch's "
+          "'remaining' (app.buildProgress's: never 0 while its work is in flight) and its 'inFlight' as the same "
+          "published frame said it (both 0 before the step). None of the three is reset.",
           Needs::Document },
         { "queryLog", "app.queryLog({on?}) -> {on, statements, byName:[{name, count}], "
           "thumbnailSelects:[{name, count, byGuid, sql}]}",
@@ -1018,6 +1028,13 @@ QVariantMap AppApi::openStats(const QVariantMap &options)
                host.shell ? host.shell->openSliceBoundaries() : 0u);
     out.insert(QStringLiteral("sliceBoundaryFrames"),
                host.shell ? host.shell->openSliceBoundaryFrames() : 0u);
+    // THE OPEN's DIALOG (SHADER-SYSTEM-1 7.3): why the last interactive open revealed, the modal state now, the bar.
+    const opendialog::State dialog = host.shell ? host.shell->openDialog() : opendialog::State();
+    out.insert(QStringLiteral("end"), QString::fromLatin1(opendialog::endName(dialog.end)));
+    out.insert(QStringLiteral("modal"), QApplication::activeModalWidget() != nullptr);
+    out.insert(QStringLiteral("bar"), QVariantMap{ { QStringLiteral("percent"), dialog.percent },
+                                                   { QStringLiteral("remaining"), dialog.remaining },
+                                                   { QStringLiteral("inFlight"), dialog.inFlight } });
     // Read FIRST, then zero: a caller measuring one open wants the numbers of
     // the window it just closed, not an empty map.
     if (options.value(QStringLiteral("reset")).toBool()) iris::ParseCensus::reset();

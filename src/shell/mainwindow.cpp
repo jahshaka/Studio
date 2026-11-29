@@ -248,7 +248,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     setupDesktop();
 	// THE OPEN, THE CREATE AND THE CLOSE (services/projectrunner.h): the order,
 	// the slices and the drains; this window is its Host — the stage bodies.
-	projects = new ProjectRunner(db, project, projectService, settings, sceneView, this, this);
+	projects = new ProjectRunner(db, project, projectService, sceneView, this, this);
 	// THE EXPORT'S PROGRESS, AND ITS FAILURE SAID OUT LOUD — the dialog is the
 	// window's; the archive is the runner's.
 	connect(projects, &ProjectRunner::exportStarted, this, [this]() {
@@ -740,7 +740,7 @@ void MainWindow::openAssetInModule(const QString &guid, const QString &kind,
     moduleHub->openAsset(ref);
 }
 
-void MainWindow::switchSpace(WindowSpaces space, bool force)
+void MainWindow::switchSpace(WindowSpaces space, bool force, bool playOnEntry)
 {
 	if (currentSpace == space && !force)
 		return;
@@ -828,8 +828,9 @@ void MainWindow::switchSpace(WindowSpaces space, bool force)
 			}
             // PLAY, not toggle (audit F4): entering the space is a statement,
             // not a button press. `app.space("player")` after `player.play()`
-            // used to STOP the scene.
-            playerView->playScene();
+            // used to STOP the scene. An open's step start enters it unplayed:
+            // it plays at the reveal (revealWorld).
+            if (playOnEntry) playerView->playScene();
 
             break;
         }
@@ -1061,11 +1062,6 @@ void MainWindow::showOpenProgress(int percent, const QString &text)
     if (pmContainer) pmContainer->showOpenProgress(percent, text);
 }
 
-void MainWindow::showOpenCompileProgress(unsigned compiled)
-{
-    if (pmContainer) pmContainer->showOpenCompileProgress(compiled);
-}
-
 void MainWindow::hideOpenProgress()
 {
     if (pmContainer) pmContainer->hideOpenProgress();
@@ -1101,29 +1097,25 @@ void MainWindow::openProjectAsync(bool playMode)
     projects->openAsync(playMode);
 }
 
-bool MainWindow::revealWorld(bool playMode)
+bool MainWindow::enterWorld(bool playMode)
 {
-	// THE PAGE THIS OPEN STARTED ON (VIEW-REBUILD-1). A load in place never
-	// leaves the editor any more, and switchSpace returns at once when the space
-	// it is asked for is already current — so the editor's own per-open dressing
-	// (the views label a fresh scene resets, the edit-mode chrome, the cover
-	// check) has to be asked for here, through the same function switchSpace
-	// calls. An open from the Desktop, a create and a play-mode open are
-	// unchanged: for them the page switch IS the reveal.
+	// THE PAGE SWITCHES AT THE OPEN's STEP START, UNDER THE BLACK COVER (SHADER-SYSTEM-1 7.3): the Editor, or the
+	// Player begun but NOT played - it plays at THE REVEAL (revealWorld). THE PAGE THIS OPEN STARTED ON
+	// (VIEW-REBUILD-1): a load in place never leaves the editor, and switchSpace returns at once when the space it is
+	// asked for is already current - so the editor's own per-open dressing (the views label a fresh scene resets, the
+	// edit-mode chrome, the cover check) is asked for here, through the same function switchSpace calls.
 	const bool alreadyInEditor = !playMode && currentSpace == WindowSpaces::EDITOR;
-	playMode ? switchSpace(WindowSpaces::PLAYER) : switchSpace(WindowSpaces::EDITOR);
+	playMode ? switchSpace(WindowSpaces::PLAYER, false, false) : switchSpace(WindowSpaces::EDITOR);
 	if (alreadyInEditor) enterEditorSpace();
 	// A REVEAL THAT ASKED FOR THE PLAYER AND DID NOT GET IT IS NOT A PLAYER
 	// REVEAL (SMOKE-FIX-1's fix round, F2). bounceFromPlayer can send this open
 	// to the editor instead, and everything below — the top bar's dressing, the
 	// autoplay — was still dressing the Player: `setPlayerMode(true)` was
 	// latched at bind time (bindWorld) and playScene() would have started
-	// play-IN-PLACE in an editor the user is looking at. The rest of this reveal
-	// treats the space the window actually landed on as the truth.
-	if (playMode && currentSpace != WindowSpaces::PLAYER) {
-		playbackService->setPlayerMode(false);
-		playMode = false;
-	}
+	// play-IN-PLACE in an editor the user is looking at. The rest of this open
+	// (and revealWorld's play) treats the space the window actually landed on as
+	// the truth.
+	if (playMode && currentSpace != WindowSpaces::PLAYER) playbackService->setPlayerMode(false);
 	// A SCENE OPEN into a broken view must bounce too, not just a manual space
 	// switch (STATS_OVERLAY_SPEC.md §6.4). switchSpace(EDITOR) has already run
 	// the same check and taken us to the Desktop; this stops the rest of the
@@ -1146,16 +1138,20 @@ bool MainWindow::revealWorld(bool playMode)
 		docks->properties()->setSceneNode(scene->getRootNode());
 	}
 
-	// autoplay scenes immediately
-	if (playMode) {
-		page->showPlayerPlaying();
-		playbackService->playScene();
-		playerView->onPlayScene();
-	}
-
 	// force a refresh
 	this->update();
 	return true;
+}
+
+void MainWindow::revealWorld()
+{
+	// THE REVEAL (SHADER-SYSTEM-1 7.3): the open's dialog closes and a Player open plays - PLAY, not toggle (audit
+	// F4), in the space the window actually landed on (enterWorld's bounce may have sent it to the editor).
+	hideOpenProgress();
+	if (currentSpace != WindowSpaces::PLAYER) return;
+	page->showPlayerPlaying();
+	playbackService->playScene();
+	playerView->playScene();
 }
 
 void MainWindow::prepareClose()

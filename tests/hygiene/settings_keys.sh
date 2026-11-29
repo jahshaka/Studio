@@ -4,7 +4,7 @@
 #
 # A preference is declared once, with its one default, in src/data/settingkeys.h
 # (or by a subsystem's own key function: ThemeManager::settingsKey,
-# framepacing::settingsKey, loadingcover::settingsKey, …) and read through
+# framepacing::settingsKey, …) and read through
 # SettingsManager::get. What this refuses is the pattern that made the table
 # necessary: a key LITERAL read WITH A DEFAULT — getValue("key", default) —
 # at more than one site, where the defaults drift apart one edit at a time;

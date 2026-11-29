@@ -19,6 +19,7 @@
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Monitor.h"
 #include "jahshaka/engine/Published.h"
+#include "services/openset.h"
 
 class SceneMirror;
 class EngineRenderDriver;
@@ -338,10 +339,10 @@ public:
     void primeSceneGeometry() override;
     void primeSceneEnvironment() override;
     bool stepOpen(unsigned &requested) override;
+    void endOpenStep() override;
     OpenStep openStep() const override { return mOpenStep; }
-    /// THE STEP's BOUND (SHADER-SYSTEM-1 7.1): turns, i.e. frames; past it the open goes on, said with the reason.
-    static constexpr unsigned kOpenStepFrames = 600u;
     OpenStep mOpenStep;
+    openset::Frame mOpenStepLast;                 ///< what the step's last turn read (endOpenStep names it)
     unsigned long long mOpenStepRequestsAt = 0;   ///< the frame requests when the step began
     bool mOpenStepWasEnabled = false;             ///< the view's enable when the step began (given back at its end)
     /// Recomputes the engine overlay — cover state AND stats readout — and
@@ -361,12 +362,12 @@ public:
     /// engine-drawn cover cannot: the caller is about to block this thread with
     /// a scene load, and the 16 ms driver tick that would draw the cover is
     /// queued behind it. So the cover's frames are drawn HERE, inline, exactly
-    /// where repaint() used to be — and TWO of them, because a Vulkan present
-    /// is queued and the first one is not yet on screen (the same reason
-    /// kPresentsBeforeReveal is 2).
+    /// where repaint() used to be — and kCoverPresents of them, because a Vulkan
+    /// present is queued and the first one is not yet on screen.
     ///
     /// Does nothing when there is no on-screen View to present into.
-    void presentCovered(int frames = int(kPresentsBeforeReveal));
+    void presentCovered(int frames = kCoverPresents);
+    static constexpr int kCoverPresents = 2;
     /// ONE FRAME OF THE VIEWPORT'S OWN BACKGROUND, right after a world is torn
     /// down (lane STALE-VIEW-1). The engine half — a scene-less View owns a
     /// clear-only workspace — only says what such a view DRAWS; something still
@@ -391,10 +392,6 @@ public:
     /// own counter does not restart — the viewport has to remember where the
     /// new world started.
     qulonglong presentsSinceBind() const;
-    /// Presented frames a scene needs before the cover comes down. Two, not
-    /// one: a Vulkan present is queued, so the frame counted first is not
-    /// guaranteed to be the one the compositor is showing.
-    static constexpr unsigned long long kPresentsBeforeReveal = 2;
 
     // ---- streaming a world in (SPECS/OPEN_COVER_SPEC.md §2.1) -------------
     /// What the NEXT engine frame drawn for THIS viewport may put off. The rule
@@ -498,11 +495,6 @@ private:
     /// reset with the mirror, which is made with each world.
     struct StreamTally { quint64 frames = 0; bool landed = false; };
     StreamTally mStreamTally;
-    /// THE COVER PREFERENCE, LATCHED FOR THE LENGTH OF ONE LOAD
-    /// (services/loadingcover.h, OPEN_COVER_SPEC §3). Read ONCE, in
-    /// `beginSceneLoad`: a preference toggled mid-load must not make the panel
-    /// appear and disappear between two frames of the same load.
-    bool mCoverThisLoad = false;
     /// The indicator's readings, sampled once per driver tick (see
     /// `sampleStreamingWork`). Mutable state, not a computation: two of the
     /// three numbers are DIFFERENCES across frames and there is exactly one
@@ -548,10 +540,9 @@ private:
     /// held line, so what is on screen and what `editor.viewportState()
     /// .indicator` reports are the same string).
     QString composeIndicatorLine(bool driverFrame) const;
-    /// A world is on its way and none of it is on screen yet — the engine's
-    /// half of `mSceneLoadPending`, and it needs to be its own flag because
-    /// `clearScene` wipes that one while an open is in flight (see
-    /// refreshOverlay). The cover's and the indicator's flag.
+    /// A world is on its way and none of it is on screen yet: raised in
+    /// beginSceneLoad, lowered at endSceneLoad (THE REVEAL, SHADER-SYSTEM-1 7.3),
+    /// sticky across clearScene. The black cover's flag.
     bool mWorldArriving = false;
     /// THE FIRST LIGHTING ARM IS HELD (BUGS-6 stage 1): raised with `mWorldArriving` in
     /// beginSceneLoad, lowered when the world is INSTALLED (releaseLightingArm, the open's own
@@ -754,14 +745,9 @@ private:
     bool mShotRadianceWanted = false;
     QVector<float> mShotRadiance;
     int mShotRadianceW = 0, mShotRadianceH = 0;
-    /// A world is on its way but nothing of it has presented yet. Set by
-    /// beginSceneLoad and cleared when the view starts presenting: the state
-    /// machine alone cannot tell "no world open" from "a world is loading",
-    /// because at beginSceneLoad time the OLD world is still bound (or none is).
-    bool mSceneLoadPending = false;
     /// Covers actually PRESENTED by this viewport, ever — `coversPresented()`.
     qulonglong mCoversPresented = 0;
-    /// The world's name, shown under "Loading world…" — beginSceneLoad's argument.
+    /// The world's name — beginSceneLoad's argument (the indicator line's).
     QString mLoadingTitle;
     /// View::framesPresented() at the moment the current world was bound
     /// (setScene/clearScene/beginSceneLoad) — the zero of presentsSinceBind.

@@ -98,6 +98,11 @@ unsigned ShellView::openSliceBoundaryFrames() const
     return mWindow->projectRunner()->sliceBoundaryFrames();
 }
 
+opendialog::State ShellView::openDialog() const
+{
+    return mWindow->projectRunner()->openDialog();
+}
+
 bool ShellView::startProjectExport(const QString &guid, const QString &zipPath, QString *why)
 {
     return mWindow->projectRunner()->startExport(guid, zipPath, why);
