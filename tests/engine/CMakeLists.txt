@@ -1411,11 +1411,3 @@ jah_gpu_row(engine.cache_refused_device CLASS engine FRAMES 0
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.cache_refused_device PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_builds(jahengine ROWS engine.cache_refused_device)
-
-# spec_albedo_table (MATERIAL-ENERGY-1 stage 3a; a TOOL, no row) — THE GENERATOR of irisgl's PhotonSpecularAlbedo.h: the
-# nodes by the converged quadrature (tests/support/ggx_albedo.h, engine.lobe_energy's L1 instrument), the hemispherical
-# rows as the bilinear table's exact moment, the read's error per band derived and written beside the floats.
-# Run by hand: spec_albedo_table irisgl/engine/src/photon/voxel/PhotonSpecularAlbedo.h   (-O2: ~70 k quadratures)
-add_executable(spec_albedo_table ${CMAKE_SOURCE_DIR}/tests/support/spec_albedo_table.cpp)
-set_target_properties(spec_albedo_table PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_compile_options(spec_albedo_table PRIVATE -O2)
