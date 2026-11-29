@@ -313,6 +313,7 @@ set_tests_properties(sky.ibl_complete_joins PROPERTIES TIMEOUT 60 LABELS "engine
 # KEY ON WHAT THE COMPILER SEES: a sky's IBL mips parse their template once (records = programs), each mip dispatches its
 # own group counts (read at the dispatch), and a second scene's convolution creates no driver pipeline and parses nothing;
 # the controls read above zero (test_engine_compute_key_live.cpp). COLD: a cache's records would serve the parses it counts.
+# 2 frames (each scene lands in its first; the wait is bounded at 3000).
 add_executable(test_engine_compute_key_live test_engine_compute_key_live.cpp)
 set_target_properties(test_engine_compute_key_live PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
@@ -323,7 +324,7 @@ target_compile_definitions(test_engine_compute_key_live PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_engine_compute_key_live PRIVATE JahshakaEngine OgreNext)
 add_dependencies(test_engine_compute_key_live JahshakaEngineMedia)
-jah_gpu_row(engine.compute_key_live CLASS engine
+jah_gpu_row(engine.compute_key_live CLASS engine FRAMES 2
          COLD "the subject is the parse and the driver pipeline a cache's compute records and pipeline blob would serve"
          COMMAND test_engine_compute_key_live
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
