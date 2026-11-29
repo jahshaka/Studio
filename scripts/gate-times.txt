@@ -359,7 +359,6 @@ tooling.warm_app_cache 7.28  solo 2026-11-23 at 92600b245 (spec.sh reprice, run 
 tooling.warm_cold_rows 3.75  solo 2026-11-23 at 92600b245 (spec.sh reprice, run 20261123T060346-92600b245-p2654094)
 tooling.warm_cold_calls 5.15  solo 2026-11-23 at 92600b245 (spec.sh reprice, run 20261123T060341-92600b245-p2651520)
 tooling.warm_key 4.04  solo 2026-11-23 at 92600b245 (spec.sh reprice, run 20261123T060352-92600b245-p2662727)
-tooling.warm_inherit 1.52  solo 2026-11-23 at 92600b245 (spec.sh reprice, run 20261123T060350-92600b245-p2659729)
 tooling.gpu_lock_fifo 5.33  solo (alone in its own ctest call, 2026-11-21, load 1.9, at 5c5f79b40: seven lock chains side by side, CARD-QUEUE-1)
 tooling.gpu_lock_holds 7.93  solo 2026-11-23 at 2a9ea8063 (spec.sh reprice, run 20261123T034758-2a9ea8063-p1099073)
 tooling.evidence_cap 0.09  solo 2026-11-23 at 2a9ea8063 (spec.sh reprice, run 20261123T034757-2a9ea8063-p1098196)

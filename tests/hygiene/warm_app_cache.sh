@@ -9,13 +9,13 @@
 # fake boots, the budget and the bounded wait), short (tooling.warm_short: a predicted nothing-built boot's short hold and its
 # proof by the engine's count, the boot's own printed wall, the hold's label - split from boots by proof, TE-WARM-C), cold (tooling.warm_cold_rows: the cold-on runner's rows - one at a time, the
 # crashed prime, the seeds), coldcall (tooling.warm_cold_calls: a call's own bounds - the held card, the deadline, the logs)
-# keys (tooling.warm_key: the key's terms, no top-up, the path-free stamps) or inherit (tooling.warm_inherit: a fresh tree
-# takes its parent's caches at an equal key) or store (tooling.warm_store: the box's warm store); none = all seven, a hand run.
-# usage: warm_app_cache.sh <source-dir> <build-dir> [boots|short|cold|coldcall|keys|inherit|store]
+# keys (tooling.warm_key: the key's terms, no top-up, the path-free stamps) or share (tooling.warm_cold_share: the cold rows'
+# primes shared by identity in the box's state) or store (tooling.warm_store: the box's warm store); none = all seven, a hand run.
+# usage: warm_app_cache.sh <source-dir> <build-dir> [boots|short|cold|coldcall|keys|share|store]
 set -u
 # (the boots' DISPLAY is :99 - a RIG number, URGENT #195: warm-app-cache.sh refuses any other; the fakes connect to nothing)
 SRC=${1:?source}; BUILD=${2:?build}; PART=${3:-all}
-case "$PART" in all|boots|short|cold|coldcall|keys|inherit|store) ;; *) echo "warm_app_cache.sh: <part> is boots, short, cold, coldcall, keys, inherit or store, not $PART" >&2; exit 64 ;; esac
+case "$PART" in all|boots|short|cold|coldcall|keys|share|store) ;; *) echo "warm_app_cache.sh: <part> is boots, short, cold, coldcall, keys, share or store, not $PART" >&2; exit 64 ;; esac
 want() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
 W="$SRC/scripts/warm-app-cache.sh"
 T=${KEEP_T:-$(mktemp -d)}; [ -n "${KEEP_T:-}" ] || trap 'rm -rf "$T"' EXIT   # (KEEP_T=<dir>: a hand debug run keeps its toys)
@@ -518,13 +518,13 @@ out=$("$W" "$T/tB-link/build" --check --app "$T/fake-app" --lab "$T/fake-app" --
 [ $rc = 0 ] && ok "...and called through another spelling of its path (a symlink): cold-on still warm" || no "another spelling: '$out' rc $rc"
 printf 'y' > "$T/tB/build/bin/media/x/c.png"
 out=$("$W" "$T/tB/build" --check --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$T/tB/build/tests/rows.txt" --only cold-on); rc=$?
-[ $rc = 3 ] && echo "$out" | grep -q 'p.cold (the staged media rebuilt since)' && ok "...a staged file's content moved: cold-on cold, the row named" ||
+[ $rc = 3 ] && echo "$out" | grep -q 'p.cold (the cold key moved (primed at [0-9a-f]* - moved: media))' && ok "...a staged file's content moved: cold-on cold, the row named (the identity's media term)" ||
     no "a media content change: '$out' rc $rc"
-# THE KEY IS THE ENGINE's PRINT (WARM-SHARE-1 S2; ruling 9: the rig's own hash went), THE COLD KEY ITS OWN TERMS (until S3): on a
-# toy tree warmed by hand at its key - a line of the print moved (the engine's build id; the staged media, which the print
-# digests): the KEY moves, every -off/-on boot cold, the cold rows warm; a byte of a ray-tier SPIR-V header or the shader cache's
-# code id in the build's header (cold terms, read by no print): the cold rows re-prime naming the term, the KEY holds; the fork
-# commit (compile_commands.json) moves neither. (red on the old script: the rig key moved on the fork commit and on the headers)
+# THE KEY IS THE ENGINE's PRINT (WARM-SHARE-1 S2; ruling 9: the rig's own hash went), AND SO IS THE COLD KEY with the fork's Hlms
+# implementation (S3): on a toy tree warmed by hand at its key - a line of the print moved (the engine's build id; the staged
+# media, which the print digests): the KEY moves, every -off/-on boot cold, and the cold rows re-prime naming the line; a byte
+# of a ray-tier SPIR-V header or the build-id header (read by no key now: the print says them) moves nothing; the fork commit
+# (compile_commands.json) moves neither. (red on S2's script: the cold rows warm at a moved print, cold at a header byte)
 toy_tree "$T/tK"; KB="$T/tK/build"; KT="$KB/tests"; mkdir -p "$KB/engine/generated/rayquery"; printf 'spv1' > "$KB/engine/generated/rayquery/rq_x_spv.h"
 printf '[{"command": "c++ -DJAHSHAKA_OGRE_FORK_COMMIT=%s -c x.cpp"}]\n' 1111111111111111111111111111111111111111 > "$KB/compile_commands.json"
 kk=$("$W" "$KB" --key); ck=$("$W" "$KB" --cold-key)
@@ -545,62 +545,33 @@ out=$("$W" "$KB" --check "${KX[@]}"); rc=$?
 cp "$KB/identity.txt" "$T/ident.bak"; sed -i 's/^engine \([0-9a-f]\)/engine f\1/' "$KB/identity.txt"
 o=$("$W" "$KB" --check "${KX[@]}"); r=$?
 [ $r = 3 ] && [ "$("$W" "$KB" --key)" != "$kk" ] && echo "$o" | grep -q '(app-off): the key moved' && echo "$o" | grep -q '(engine-on): the key moved' &&
-    ! echo "$o" | grep -q '(cold-on)' && ok "the print's engine line moved: the KEY moves, every -off/-on boot cold, the cold rows warm at their own key" ||
+    echo "$o" | grep -q "(cold-on): 1 of 1 to prime: p.cold (the cold key moved (primed at $ck - moved: engine))" &&
+    ok "the print's engine line moved: the KEY moves, every -off/-on boot cold, and the cold rows re-prime naming it (engine)" ||
     no "the print moved: '$o' rc $r"
 cp "$T/ident.bak" "$KB/identity.txt"
 cp "$KB/bin/media/Hlms/a.any" "$T/nonce.bak"; printf '// nonce' >> "$KB/bin/media/Hlms/a.any"
 o=$("$W" "$KB" --check "${KX[@]}"); r=$?
 [ $r = 3 ] && [ "$("$W" "$KB" --key)" != "$kk" ] && echo "$o" | grep -q '(app-on): the key moved' &&
-    echo "$o" | grep -q "(cold-on): 1 of 1 to prime: p.cold (the cold key moved (primed at $ck - moved: media-Hlms))" &&
-    ok "a NONCE in the staged Hlms media: the printed media digest and so the KEY move, every boot cold, the prime's stamp names its term (media-Hlms)" ||
+    echo "$o" | grep -q "(cold-on): 1 of 1 to prime: p.cold (the cold key moved (primed at $ck - moved: media))" &&
+    ok "a NONCE in the staged Hlms media: the printed media digest and so the KEY move, every boot cold, the prime's stamp names its term (media)" ||
     no "the nonce in the staged media: '$o' rc $r"
 cp "$T/nonce.bak" "$KB/bin/media/Hlms/a.any"
-cold_only() {   # <what> <term>: the cold rows re-prime naming <term>, the KEY holds
-    local o r; o=$("$W" "$KB" --check "${KX[@]}"); r=$?
-    [ $r = 3 ] && [ "$("$W" "$KB" --key)" = "$kk" ] && ! echo "$o" | grep -q '(app-off)' &&
-        echo "$o" | grep -q "(cold-on): 1 of 1 to prime: p.cold (the cold key moved (primed at $ck - moved: $2))" &&
-        ok "$1: a cold term alone - the cold rows re-prime naming it ($2), the printed KEY holds" || no "$1: '$o' rc $r"
-}
-cp "$KB/engine/generated/rayquery/rq_x_spv.h" "$T/nonce.bak"; printf '1' >> "$KB/engine/generated/rayquery/rq_x_spv.h"
-cold_only "a ray-tier SPIR-V header" rq-spirv
-cp "$T/nonce.bak" "$KB/engine/generated/rayquery/rq_x_spv.h"
-# C1 THE FORK COMMIT IS IN NO KEY (TE-WARM-WHY (C); WARM-SHARE-1 ruling 9): a fork-only move (the commit, no producer file: the
-# three compile-path ids equal) leaves every boot WARM. (red on the old script: the rig key moved, the -off/-on boots cold)
+# C1 THE FORK COMMIT IS IN NO KEY (TE-WARM-WHY (C); WARM-SHARE-1 ruling 9), NOR ANY GENERATED HEADER (S3: the print says them): a
+# fork-only move (the commit), a ray-tier SPIR-V header's byte and the build-id header's code id leave every boot WARM and both
+# keys equal. (red on S2's script: the cold rows re-primed at the header bytes)
 cp "$KB/compile_commands.json" "$T/cc.bak"; sed -i 's/=1111111111111111111111111111111111111111/=2222222222222222222222222222222222222222/' "$KB/compile_commands.json"
-o=$("$W" "$KB" --check "${KX[@]}"); r=$?
-[ $r = 0 ] && [ "$o" = "warm at $kk" ] && [ "$("$W" "$KB" --cold-key)" = "$ck" ] &&
-    ok "C1: a fork-only move (the commit, the compile-path ids equal): every boot warm - the fork commit is in no key" ||
-    no "C1 the fork-only move: '$o' rc $r"
-cp "$T/cc.bak" "$KB/compile_commands.json"; cp "$KB/engine/generated/jahshaka_engine_build_id.h" "$T/idc.bak"
-sed -i 's/^#define JAHSHAKA_COMPILE_PATH_MICROCODE_ID "\([0-9a-f]\)/#define JAHSHAKA_COMPILE_PATH_MICROCODE_ID "f\1/' "$KB/engine/generated/jahshaka_engine_build_id.h"
-o=$("$W" "$KB" --check "${KX[@]}" --only cold-on); r=$?
-[ $r = 3 ] && echo "$o" | grep -q "p.cold (the cold key moved (primed at $ck - moved: compile-microcode))" &&
-    ok "C2: a compile-path id moved (a producer file of the fork): the cold rows re-prime, the term named (compile-microcode)" ||
-    no "C2 the compile-path move: '$o' rc $r"
-cp "$T/idc.bak" "$KB/engine/generated/jahshaka_engine_build_id.h"
+cp "$KB/engine/generated/rayquery/rq_x_spv.h" "$T/spv.bak"; printf '1' >> "$KB/engine/generated/rayquery/rq_x_spv.h"
 cp "$KB/engine/generated/jahshaka_engine_build_id.h" "$T/id.bak"
 sed -i 's/^#define JAHSHAKA_SHADER_CACHE_CODE_ID "\([0-9a-f]\)/#define JAHSHAKA_SHADER_CACHE_CODE_ID "e\1/' "$KB/engine/generated/jahshaka_engine_build_id.h"
-cold_only "the shader cache's own code id in the build's header" cache-code
-grep -v SHADER_CACHE_CODE_ID "$T/id.bak" > "$KB/engine/generated/jahshaka_engine_build_id.h"
-"$W" "$KB" --key > /dev/null 2>&1; r=$?
-[ $r = 2 ] && ok "a build id header without the code id (an unbuilt or older tree): no key, exit 2 - never a key without the cache's code" || no "no code id: rc $r"
-mv "$KB/bin/Jahshaka" "$KB/bin/Jahshaka.gone"; cp "$T/id.bak" "$KB/engine/generated/jahshaka_engine_build_id.h"
-e=$("$W" "$KB" --key 2>&1 >/dev/null); r=$?; mv "$KB/bin/Jahshaka.gone" "$KB/bin/Jahshaka"
-[ $r = 2 ] && echo "$e" | grep -q 'no shader identity from' && [ "$("$W" "$KB" --key)" = "$kk" ] &&
-    ok "a build whose app prints no identity: no key, exit 2 naming it - the key is the engine's, never re-derived" || no "no print: rc $r '$e'"
-# C3 THE COLD KEY FAILS CLOSED (the lead's ruling 2026-11-23): a header that cannot say one of the three compile-path ids gives
-# NO key - --cold-key and --key exit 2 naming the id - never a cold key that silently drops the fork's producers (red before: a
-# cold key printed with an empty term, exit 0); the control: the whole header gives both keys
-c3=""
-for g in MICROCODE PREPROCESSOR COMPUTE; do
-    grep -v "JAHSHAKA_COMPILE_PATH_${g}_ID" "$T/id.bak" > "$KB/engine/generated/jahshaka_engine_build_id.h"
-    e=$("$W" "$KB" --cold-key 2>&1 >/dev/null); r1=$?; "$W" "$KB" --key > /dev/null 2>&1; r2=$?
-    [ $r1 = 2 ] && [ $r2 = 2 ] && echo "$e" | grep -q "no JAHSHAKA_COMPILE_PATH_${g}_ID in " || c3="$c3 $g:$r1/$r2"
-done
-cp "$T/id.bak" "$KB/engine/generated/jahshaka_engine_build_id.h"
-[ -z "$c3" ] && [ "$("$W" "$KB" --cold-key)" = "$ck" ] && [ "$("$W" "$KB" --key)" = "$kk" ] &&
-    ok "C3: a header without a compile-path id: --cold-key and --key exit 2 naming it (each of the three); the whole header gives both keys" ||
-    no "C3 the cold key fails closed: [$c3] ($("$W" "$KB" --cold-key 2>&1))"
+o=$("$W" "$KB" --check "${KX[@]}"); r=$?
+[ $r = 0 ] && [ "$o" = "warm at $kk" ] && [ "$("$W" "$KB" --cold-key)" = "$ck" ] &&
+    ok "C1: a fork-only move (the commit), a ray SPIR-V header byte, the build-id header's code id: every boot warm, both keys equal - the print is the key" ||
+    no "C1 the fork-only move: '$o' rc $r"
+cp "$T/cc.bak" "$KB/compile_commands.json"; cp "$T/spv.bak" "$KB/engine/generated/rayquery/rq_x_spv.h"; cp "$T/id.bak" "$KB/engine/generated/jahshaka_engine_build_id.h"
+mv "$KB/bin/Jahshaka" "$KB/bin/Jahshaka.gone"
+e=$("$W" "$KB" --key 2>&1 >/dev/null); r=$?; e2=$("$W" "$KB" --cold-key 2>&1 >/dev/null); r2=$?; mv "$KB/bin/Jahshaka.gone" "$KB/bin/Jahshaka"
+[ $r = 2 ] && [ $r2 = 2 ] && echo "$e" | grep -q 'no shader identity from' && echo "$e2" | grep -q 'no shader identity from' && [ "$("$W" "$KB" --key)" = "$kk" ] &&
+    ok "a build whose app prints no identity: no key and no cold key, exit 2 naming it - the key is the engine's, never re-derived" || no "no print: rc $r/$r2 '$e'"
 # C4 THE FORK's Hlms IMPLEMENTATION IS A TERM OF THE COLD KEY (the lead's ruling 2026-11-23, from the final read: OgreHlmsPbs.cpp
 # and OgreHlmsUnlit.cpp WRITE shader text - setProperty/setPiece - and are in no compile-path id): the toy build's fork is a toy
 # tree (OGRE_NEXT_SOURCE) - an edit of a fork file OUTSIDE Components/Hlms (OgreMain) leaves the cold key equal; an edit of
@@ -622,61 +593,78 @@ mv "$FK/Components.gone" "$FK/Components"; cp "$T/kcache.bak" "$KB/CMakeCache.tx
     ok "C4: the fork's Hlms implementation is a cold-key term - an OgreMain edit leaves it equal, a Components/Hlms src or include edit moves it (named hlms-impl), the rig key unmoved by either; no Components/Hlms: exit 2" ||
     no "C4 the Hlms implementation term: keys [$c40 $c41 $c42 $c43] rig [$k40 $k43] '$(echo "$o" | head -1 | cut -c1-200)' missing rc $r '$e'"
 fi
-if want inherit; then
-# THE INHERITANCE (TEST-STREAMLINE-1 1a; the reader's I1-I7; WARM-SHARE-1 B4): a parent toy tree warm at its key (both shared
-# caches stamped; a cold row primed, its private driver cache and its startup seed beside it) and a child toy tree of the same
-# content at another path. --inherit: the cold row's stamp, its driver cache and its seed taken (I6/I7, the path-free stamps of
-# 1a-1), the two shared caches NEVER (I1: the box's warm store is the one way); the child's driver writing its taken files
-# leaves the parent's as they were (I2b); a child whose key differs takes nothing (I3).
-[ "$PART" = inherit ] && toy_tree() {   # (the keys part's helper; this part may run alone)
+if want share; then
+# THE COLD ROWS' PRIMES SHARED BY IDENTITY (WARM-SHARE-1 S3; the box's state, <root>/state): toy trees at the real printed identity
+# under a scratch root, one cold row whose run writes its private driver cache (400 KB) and its startup seed beside its dir.
+# H1 the first tree's prime is published (its stamp, its driver cache, its seed); H2 a second tree at the same identity, another
+# path, primes 0 rows - no run, NO LOCK (the card held by another process all through), under 5 s - its state COPIED (never a
+# link: the driver writes it in place), warm after; H3 a row whose digest differs primes alone (another entry); H4 a torn entry
+# (its stamp cut short) is never taken - the tree primes, and its prime replaces it; H5 over the size cap the least recently
+# used entry goes first; H6 the seeded library template is taken at its seed key. (red on S2's script: every tree primed itself)
+SR2="$T/share-root"; mkdir -p "$SR2"
+s_tree() {   # <dir> [<its command's last word>]: a toy build at the real identity, one cold row
     local b="$1/build"
-    mkdir -p "$b/engine/generated" "$b/bin/media/Hlms" "$b/bin/media/Photon" "$b/bin/media/x" "$b/tests/row" "$b/tests/.shadercache"
-    cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$b/engine/generated/"
-    printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"; fake_print "$b"
-    printf 'h' > "$b/bin/media/Hlms/a.any"; printf 'p' > "$b/bin/media/Photon/b.any"; printf 'x' > "$b/bin/media/x/c.png"
-    printf '#!/bin/sh\nexit 0\n' > "$b/tests/row/fx"; chmod +x "$b/tests/row/fx"
-    printf 'p.cold\t%s\t-JAH_X\tenv\t__GL_SHADER_DISK_CACHE_PATH=%s\t%s\t--in\t%s\n' "$b/tests/row" "$b/tests/row/dc" "$b/tests/row/fx" \
-        "$b/tests/row/in.js" > "$b/tests/rows.txt"
+    mkdir -p "$b/bin/media/x" "$b/tests/row"
+    printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"; fake_print "$b"; printf 'x' > "$b/bin/media/x/c.png"
+    printf '#!/bin/sh\nd=$(dirname "$0"); echo "$d" >> %s/share-ran\nmkdir -p "$d/dc" "$d/seed-x"; head -c 409600 /dev/zero > "$d/dc/GLCache.bin"; echo k > "$d/seed-x/tree-key.txt"\n' "$T" > "$b/tests/row/fx"
+    chmod +x "$b/tests/row/fx"
+    printf 'p.cold\t%s\t-JAH_X\tenv\t__GL_SHADER_DISK_CACHE_PATH=%s\t%s\t--in\t%s\n' "$b/tests/row" "$b/tests/row/dc" "$b/tests/row/fx" "${2:-in.js}" > "$b/tests/rows.txt"
 }
-toy_tree "$T/iP"; toy_tree "$T/iC"; PB="$T/iP/build"; CB="$T/iC/build"; PT="$PB/tests"; CT="$CB/tests"
-IX() { "$W" "$1" --app "$T/app" --lab "$T/lab" --cold-rows "$1/tests/rows.txt" "${@:2}"; }
-pk=$(IX "$PB" --key)
-rm -rf "$PT/.shadercache"; toy_cache "$PT/.shadercache" 1 2; toy_cache "$PT/.shadercache-engine" 1 2
-printf '%s\n%s\n%s\n' "$pk" "k1 k2 " "sets none" > "$PT/.shadercache.warm-key"; printf '%s\n%s\n' "$pk" "k1 k2 " > "$PT/.shadercache-engine.warm-key"
-printf '%s\n%s\n' "$pk" app > "$PT/.shadercache.driver-key"; printf '%s\n%s\n' "$pk" lab > "$PT/.shadercache-engine.driver-key"
-DISPLAY=:99 JAH_GPU_LOCK_HELD=1 IX "$PB" --only cold-on > /dev/null 2>&1
-mkdir -p "$PT/row/dc" "$PT/row/seed-x"; echo drv > "$PT/row/dc/GLCache.bin"; echo k > "$PT/row/seed-x/tree-key.txt"
-out=$(IX "$PB" --check); rc=$?
-[ $rc = 0 ] && ok "the parent toy tree warm at $pk (every boot)" || no "the parent toy tree: '$out' rc $rc"
-out=$(IX "$CB" --check); rc=$?
-[ $rc = 3 ] && echo "$out" | grep -q 'no warm-up recorded' && ok "...the child, the same content at another path: cold before" || no "the child before: '$out' rc $rc"
-# I1 (WARM-SHARE-1 B4: THE STORE IS THE ONE WAY): --inherit takes the parent's cold-row prime - its stamp, its private driver
-# cache, its startup seed - and NEVER the two shared caches: the child's app and engine caches stay its own (cold here; the
-# box's warm store serves them at its first warm-up). (red on the old script: both shared caches taken, the child "warm")
-out=$(IX "$CB" --inherit "$PB"); rc=$?
-[ $rc = 0 ] && echo "$out" | grep -q "inherited at $pk from $PB: 1 cold row(s)" && ! echo "$out" | grep -q '\.shadercache' &&
-    [ ! -e "$CT/.shadercache/cache-manifest.txt" ] && [ ! -e "$CT/.shadercache-engine/cache-manifest.txt" ] &&
-    [ ! -e "$CT/.shadercache.warm-key" ] && [ ! -e "$CT/.shadercache.driver-key" ] &&
-    ok "I1: --inherit takes the cold row's prime and NEVER the two shared caches (the store is the one way, B4)" ||
-    no "I1 inherit: '$out' rc $rc"
-out=$(IX "$CB" --check); rc=$?
-[ $rc = 3 ] && echo "$out" | grep -q "the app rows' cache (app-off): no warm-up recorded" && ! echo "$out" | grep -q '(cold-on)' &&
-    ok "...the child's cold rows warm, its shared caches cold until the store or a boot warms them" || no "the child after: '$out' rc $rc"
-[ -f "$CT/row/dc/GLCache.bin" ] && [ -f "$CT/row/seed-x/tree-key.txt" ] &&
-    [ "$(sed -n 2,3p "$CT/.cold-rows/p.cold.driver-key")" = "$(sed -n 2,3p "$PT/.cold-rows/p.cold.driver-key")" ] &&
-    ok "I6/I7: the cold row's private driver cache and its seed taken; its stamp the parent's, paths aside" ||
-    no "I6/I7: the taken state"
-# I2b (the stage-1 audit's finding 1): the DRIVER writes its cache file in place - a child's driver appending to the taken
-# cache must leave the parent's bytes as they were (red when the inheritance hard-linked it)
-printf 'grown by the child' >> "$CT/row/dc/GLCache.bin"; printf 'x' >> "$CT/row/seed-x/tree-key.txt"
-[ "$(cat "$PT/row/dc/GLCache.bin")" = drv ] && [ "$(cat "$PT/row/seed-x/tree-key.txt")" = k ] &&
-    ok "I2b: a child's driver writing its taken driver cache in place (and its seed's stamp) leaves the parent's files as they were" ||
-    no "I2b: the parent's driver cache or seed was written through the child ($(cat "$PT/row/dc/GLCache.bin"))"
-# I3: a child whose key differs (a staged Hlms byte) takes nothing and stays cold
-toy_tree "$T/iD"; DB="$T/iD/build"; printf 'H' > "$DB/bin/media/Hlms/a.any"
-out=$(IX "$DB" --inherit "$PB"); rc=$?
-[ $rc = 3 ] && echo "$out" | grep -q "inherited nothing - the parent's cold key $("$W" "$PB" --cold-key) is not this tree's" && [ ! -e "$DB/tests/.shadercache.warm-key" ] &&
-    ok "I3: a child at another key: nothing taken, exit 3" || no "I3 another key: '$out' rc $rc"
+SH() { local b="$1/build"; shift; DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR2" "$W" "$b" --app "$T/app" \
+           --lab "$T/lab" --cold-rows "$b/tests/rows.txt" --only cold-on "$@"; }
+entries() { ls -1 "$SR2/state/cold" 2>/dev/null | grep -c .; }
+s_tree "$T/hP"; rm -f "$T/share-ran"; out=$(SH "$T/hP"); rc=$?
+e1=$(ls -1d "$SR2"/state/cold/*/ 2>/dev/null | head -1); e1=${e1%/}
+[ $rc = 0 ] && [ "$(entries)" = 1 ] && [ -f "$e1/files/tests/row/dc/GLCache.bin" ] && [ -f "$e1/files/tests/row/seed-x/tree-key.txt" ] &&
+    [ "$(cat "$e1/stamp")" = "$(cat "$T/hP/build/tests/.cold-rows/p.cold.driver-key")" ] && [ -f "$e1/stamp.inputs" ] &&
+    ok "H1: a tree's PRIMED row is published to the box's state - its stamp, its private driver cache, its startup seed" ||
+    no "H1 publish: rc $rc entries $(entries) '$(echo "$out" | tail -2)'"
+s_tree "$T/hC"; rm -f "$T/share-ran" "$T/gpuS.lock.holds"
+( exec 8>"$T/gpuS.lock"; flock 8; : > "$T/gpuS.held"; sleep 8 ) & hp=$!
+for _ in $(seq 50); do [ -e "$T/gpuS.held" ] && break; sleep 0.1; done
+t0=$(date +%s%N)
+out=$(env -u JAH_GPU_LOCK_HELD DISPLAY=:99 JAH_GPU_LOCK="$T/gpuS.lock" JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR2" "$W" "$T/hC/build" \
+      --app "$T/app" --lab "$T/lab" --cold-rows "$T/hC/build/tests/rows.txt" --only cold-on --budget 20 2>&1); rc=$?
+ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+kill -0 $hp 2>/dev/null; held=$?; kill $hp 2>/dev/null; wait $hp 2>/dev/null; rm -f "$T/gpuS.held"
+cg="$T/hC/build/tests/row/dc/GLCache.bin"
+[ $rc = 0 ] && [ $held = 0 ] && [ ! -e "$T/share-ran" ] && [ ! -s "$T/gpuS.lock.holds" ] && [ "$ms" -lt 5000 ] &&
+    echo "$out" | grep -q "TAKEN from the box's state at the cold key $(SH "$T/hC" --cold-key): p.cold" &&
+    [ -f "$cg" ] && [ "$(stat -c %i "$cg")" != "$(stat -c %i "$e1/files/tests/row/dc/GLCache.bin")" ] && [ -f "$T/hC/build/tests/row/seed-x/tree-key.txt" ] &&
+    [ "$(SH "$T/hC" --check)" = "warm at $(SH "$T/hC" --key)" ] &&
+    ok "H2: a second tree at the same identity primes 0 rows - no run, NO lock (the card held all through), ${ms} ms; its state copied, never linked; warm after" ||
+    no "H2 the take: rc $rc held $held ran [$(cat "$T/share-ran" 2>/dev/null)] holds [$(cat "$T/gpuS.lock.holds" 2>/dev/null)] ${ms} ms '$(echo "$out" | tail -2)'"
+s_tree "$T/hD" other.js; rm -f "$T/share-ran"; out=$(SH "$T/hD"); rc=$?
+[ $rc = 0 ] && [ "$(cat "$T/share-ran" 2>/dev/null)" = "$T/hD/build/tests/row" ] && [ "$(entries)" = 2 ] &&
+    ok "H3: a row whose digest differs (its command) primes alone - another entry" || no "H3 another digest: rc $rc ran [$(cat "$T/share-ran" 2>/dev/null)] entries $(entries)"
+cp "$e1/stamp" "$T/stamp.keep"; head -c 5 "$T/stamp.keep" > "$e1/stamp"
+s_tree "$T/hE"; rm -f "$T/share-ran"; out=$(SH "$T/hE"); rc=$?
+[ $rc = 0 ] && [ "$(cat "$T/share-ran" 2>/dev/null)" = "$T/hE/build/tests/row" ] && ! echo "$out" | grep -q TAKEN &&
+    [ "$(cat "$e1/stamp")" = "$(cat "$T/stamp.keep")" ] &&
+    ok "H4: a torn entry (its stamp cut short) is never taken - the tree primes, and its prime replaces the entry" ||
+    no "H4 the torn entry: rc $rc ran [$(cat "$T/share-ran" 2>/dev/null)] '$(echo "$out" | tail -1)'"
+eD=$(ls -1d "$SR2"/state/cold/*/ | grep -v "^$e1/" | head -1); eD=${eD%/}
+touch -d '2001-01-01' "$e1"; touch -d '2002-01-01' "$eD"
+s_tree "$T/hF" third.js; out=$(JAH_SHADER_STATE_CAP_MB=1 SH "$T/hF"); rc=$?
+[ $rc = 0 ] && [ ! -e "$e1" ] && [ -d "$eD" ] && [ "$(entries)" = 2 ] && echo "$out" | grep -q "the box's state over its cap (1024 KB): $e1 removed" &&
+    ok "H5: over the size cap (1 MB, three 400-KB primes) the least recently used entry goes first, the rest kept" ||
+    no "H5 the cap: rc $rc [$e1] [$eD] entries $(entries) '$(echo "$out" | grep -i cap)'"
+# H6 THE SEEDED LIBRARY TEMPLATE PER SEED KEY: a tree whose template is at its seed key publishes it; a second tree at the same key
+# takes it (copied) before seed_home.sh make, which then has nothing to make (the fake app would fail its NULL boot)
+seed_tree() {   # <dir>: a toy tests dir with seed key inputs (a producer line: no file)
+    s_tree "$1"; printf 'root %s\nproducer toy-1\n' "$1" > "$1/build/tests/seed-key-inputs.txt"
+}
+seed_tree "$T/hS1"; seed_tree "$T/hS2"; bk=$(sh "$SRC/tests/support/seed_home.sh" key "$T/hS1/build/tests")
+mkdir -p "$T/hS1/build/tests/.seedhome/data"; printf '%s\n1 shipped meshes\n' "$bk" > "$T/hS1/build/tests/.seedhome/seed-key"; echo db > "$T/hS1/build/tests/.seedhome/data/JahLibrary.db"
+DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR2" "$W" "$T/hS1/build" --app "$T/fake-app" --lab "$T/lab" \
+    --cold-rows "$T/hS1/build/tests/rows.txt" --only app-off > "$T/hS1.out" 2>&1
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR2" "$W" "$T/hS2/build" --app "$T/fake-app" --lab "$T/lab" \
+      --cold-rows "$T/hS2/build/tests/rows.txt" --only app-off 2>&1)
+sd="$T/hS2/build/tests/.seedhome/data/JahLibrary.db"
+[ -n "$bk" ] && [ -f "$SR2/state/seedhome/$bk/data/JahLibrary.db" ] && echo "$out" | grep -q "the seeded library template TAKEN from the box's state" &&
+    [ -f "$sd" ] && [ "$(stat -c %i "$sd")" != "$(stat -c %i "$SR2/state/seedhome/$bk/data/JahLibrary.db")" ] &&
+    ok "H6: the seeded library template is published at its seed key and a second tree takes it (copied) - nothing made" ||
+    no "H6 the template: key [$bk] '$(grep -i -E 'seed|template' "$T/hS1.out" | head -2)' '$(echo "$out" | grep -i -E 'seed|template' | head -2)'"
 fi
 if want store; then
 # THE BOX's ONE CACHE PER KIND AND ITS MEMO (WARM-SHARE-1 S2; URGENT #193's class): JAH_SHADER_CACHE_ROOT names the box root (the
@@ -689,7 +677,7 @@ if want store; then
 # writes nothing there; R7 fresh_home.sh links the box cache OF ITS OWN DISPLAY STATE (display / headless: the driver's
 # pipelineCacheUUID differs) from the root the tree's warm-up recorded; R8 ONE FILESYSTEM: a shared cache on another is not
 # linked (said) - never a copy. (red on the old harness: the tree's own caches and the store's per-KEY copies, no memo)
-[ "$PART" = store ] && toy_tree() {   # (the keys and inherit parts' helper; this part may run alone)
+[ "$PART" = store ] && toy_tree() {   # (the keys part's helper; this part may run alone)
     local b="$1/build"
     mkdir -p "$b/engine/generated" "$b/bin/media/Hlms" "$b/bin/media/Photon" "$b/bin/media/x" "$b/tests/.shadercache"
     cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$b/engine/generated/"

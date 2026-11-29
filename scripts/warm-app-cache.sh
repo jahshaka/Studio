@@ -56,22 +56,11 @@
 #                    fresh_home.sh's one way to name it.
 #   --rig            a DISPLAY that is not a rig (outside :60-:99 - :0 is the OWNER's) is set aside and the tree's rig taken;
 #                    without it such a DISPLAY is REFUSED (exit 2) before any boot (URGENT #195; scripts/display-guard.sh).
-#   --inherit <b>    A FRESH TREE TAKES ITS PARENT's COLD-ROW PRIMES AT AN EQUAL KEY (TEST-STREAMLINE-1 1a; `spec.sh new` calls
-#                    it after the build): <b> is the parent tree's build dir. Its COLD key, computed by THIS script, must equal
-#                    this tree's (else exit 3, nothing taken). NEVER THE TWO SHARED CACHES (WARM-SHARE-1 B4): the box's cache root
-#                    is the one way a tree shares another's warm shader caches.
-#                    Taken: each cold row the parent primed at the key
-#                    for the same registration (paths aside) and the same media by content, with its private driver cache
-#                    (a *CACHE*PATH* value under the parent's build: COPIED - the driver writes it in place) and its startup seed (a directory beside its working dir
-#                    holding tree-key.txt - its own freshness check still judges it). Prints what it took and what is still
-#                    to warm here; boots nothing, takes no card. Exit 0 (something or nothing taken), 3 (keys differ).
-#   --key            THE TREE's SHADER KEY alone (below), printed, exit 0 - its one definition, read by a row that keeps
+#   --key           THE TREE's SHADER KEY alone (below), printed, exit 0 - its one definition, read by a row that keeps
 #                    a cache of its own (shader.async_after_open.seed's stamp, URGENT #125), never a second formula.
-#   --cold-key       THE COLD ROWS' KEY alone, printed, exit 0 (TE-WARM-WHY (C): the cache's code id, the ray SPIR-V, the
-#                    staged media, glslang, the build type, the GPU, the engine's three compile-path ids and the fork's Hlms
-#                    implementation by content - "THE COLD ROWS' KEY" below, and what it does NOT cover; WARM-SHARE-1 S3 moves
-#                    it to the identity); both keys
-#                    exit 2 on an unbuilt tree or a build-id header that cannot name an id.
+#   --cold-key       THE COLD ROWS' KEY alone, printed, exit 0 (WARM-SHARE-1 S3: the KEY's lines - the engine's printed identity
+#                    and the GPU with its driver - and the fork's Hlms implementation by content: "THE COLD ROWS' KEY" below);
+#                    both keys exit 2 on an unbuilt tree (no identity printed, no fork Hlms implementation found).
 #   --tests-dir <d>  the shared cache's directory (default <build>/tests) - the guard row's own scratch.
 #   --app <exe>      the app the boot runs (default <build>/bin/Jahshaka) - the guard row's fake, which compiles nothing.
 #   --cold-rows <f>  the cold rows' list cold-on runs (default <build>/tests/test-cold-rows.txt) - the guard
@@ -128,12 +117,15 @@
 #   call's end, never the 60-s cap), the driver's cache ON, ONE ROW AT A TIME, EACH ITS OWN HOLD (tests/support/
 #   warm_cold_rows.sh; SHIP-CUT-2 0b, URGENT #155: run all at once, a prime died out of GPU memory and was stamped).
 #   A STAMP PER ROW, written only for a run the runner judged PRIMED (it reached its own end; a seed fresh after it):
-#   <tests>/.cold-rows/<row>.driver-key - the COLD key (--cold-key: a fork commit outside ShaderCompilePath.txt moves the
-#   key above, never this one; NOT COVERED: a fork edit outside that list and Components/Hlms that changes shader text - "THE COLD
-#   ROWS' KEY" below), the row's line digest (its command: a new or changed COLD row reads
-#   cold) and the BUILT digest, the size and time of every staged media file: what a row's own cache stamp keys on beyond
+#   <tests>/.cold-rows/<row>.driver-key - the COLD key (--cold-key; NOT COVERED: a fork edit outside ShaderCompilePath.txt and
+#   Components/Hlms that changes shader text - "THE COLD ROWS' KEY" below), the row's line digest (its command: a new or changed
+#   COLD row reads cold) and the BUILT digest, every staged media file by content: what a row's own cache stamp keys on beyond
 #   this key (the seed's stamp is this key, all of bin/media by content and the fork's BUILT_FROM; never a binary's bytes -
-#   URGENT #125). Only the rows not primed at the key run; the prime's cost is printed per row. A row on the
+#   URGENT #125). Only the rows not primed at the key run; the prime's cost is printed per row. THE BOX's STATE (WARM-SHARE-1
+#   S3; with a root): each PRIMED row's prime - its stamp, its private driver cache, its startup seed - is published to
+#   <root>/state/cold/<the stamp's hash>/ by temp-then-rename, and a tree cold for a row whose entry exists COPIES it in (the
+#   driver writes its cache in place) - no boot, no card; the seeded library template the same, <root>/state/seedhome/<seed key>/;
+#   the state kept under JAH_SHADER_STATE_CAP_MB (default 8192), its oldest entries (by last use) removed first. A row on the
 #   shared cache needs none of it - measured, with an EMPTY driver cache rtreflect.sphere_glint built all 13 ray
 #   pipelines through the shared VkPipelineCache in 1.04 s. A fixture that states its own cache while registered warm is
 #   refused at its start (enginetesthelpers.h), so this list cannot miss one of those.
@@ -157,7 +149,7 @@
 # content beyond the born World compiles on every run (the residue named, HARNESS-1). ONE answer for the boots named: "warm at <key>" when every one is, else "cold at <key>:
 # <each cold boot's why>" (exit 3 under --check; else their boots, in order).
 set -u
-BUILD=""; INHERIT=""; CHECK=0; KEYONLY=0; COLDKEYONLY=0; TESTS=""; APP=""; LAB=""; ONLY=""; BUDGET=1170; COLDROWS=""
+BUILD=""; CHECK=0; KEYONLY=0; COLDKEYONLY=0; TESTS=""; APP=""; LAB=""; ONLY=""; BUDGET=1170; COLDROWS=""
 ARGV=("$0" "$@"); TAKE_RIG=0; FAKED=""; NOSTORE=0; WHERE=""  # (URGENT #195: the call as given, for the refusal's safe line)
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -173,7 +165,6 @@ while [ $# -gt 0 ]; do
         --lab) LAB="${2:?--lab needs an executable}"; FAKED="$FAKED --lab"; shift 2 ;;
         --cold-rows) COLDROWS="${2:?--cold-rows needs a file}"; FAKED="$FAKED --cold-rows"; shift 2 ;;
         --only) ONLY="${2:?--only needs a boot}"; shift 2 ;;
-        --inherit) INHERIT="${2:?--inherit needs the parent build dir}"; shift 2 ;;
         --budget) BUDGET="${2:?--budget needs seconds}"; shift 2
                   case "$BUDGET" in ""|*[!0-9]*) echo "warm-app-cache: --budget <seconds>, not $BUDGET" >&2; exit 64 ;; esac ;;
         -*) echo "warm-app-cache: unknown flag $1" >&2; exit 64 ;;
@@ -237,53 +228,24 @@ if [ -n "$WHERE" ]; then
     box_dir "$WHERE" "$([ -n "${DISPLAY:-}" ] && echo display || echo headless)"
     exit 0
 fi
-cold_base_inputs() {   # the cold rows' key's terms but the compile path (S3 moves them to the identity)
-    local id="$BUILD/engine/generated/jahshaka_engine_build_id.h" code
-    [ -f "$id" ] || { echo "warm-app-cache: no engine build id at $id (build the tree first)" >&2; return 1; }
-    code=$(sed -n 's/^#define JAHSHAKA_SHADER_CACHE_CODE_ID "\([0-9a-f]*\)"$/\1/p' "$id")
-    [ -n "$code" ] || { echo "warm-app-cache: no JAHSHAKA_SHADER_CACHE_CODE_ID in $id (build the tree first)" >&2; return 1; }
-    echo "cache-code $code"
-    echo "rq-spirv $(cd "$BUILD/engine/generated" 2>/dev/null && find rayquery -name '*_spv.h' -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 -r sha256sum | sha256sum | cut -c1-64)"
-    local d
-    for d in Hlms Photon; do
-        [ -d "$BUILD/bin/media/$d" ] || { echo "warm-app-cache: no staged media $BUILD/bin/media/$d" >&2; return 1; }
-        echo "media-$d $(cd "$BUILD/bin/media/$d" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)"
-    done
-    echo "glslang $( [ -f /usr/include/glslang/build_info.h ] && sha256sum < /usr/include/glslang/build_info.h | cut -c1-64 || echo none)"
-    echo "type $(sed -n 's/^CMAKE_BUILD_TYPE:STRING=//p' "$BUILD/CMakeCache.txt" | head -1)"
-    gpu_line
-}
-# THE COLD ROWS' KEY (TE-WARM-WHY (C), the lead's ruling 2026-11-22): a COLD row boots on no shared engine cache - every pipeline
-# is the NVIDIA driver's, from that exe's own driver cache, which keys a pipeline on the SPIR-V it is handed (and the GPU and
-# driver). A `fork <commit>` term moved on ANY fork commit - a comment, a tool, a sample - and re-primed every cold row in
-# every tree; what the fork contributes to a shader byte is its PRODUCER files, which the engine already hashes BY CONTENT into
-# three ids (irisgl/cmake/ShaderCompilePath.txt, EngineBuildId.cmake: JAHSHAKA_COMPILE_PATH_{MICROCODE,PREPROCESSOR,COMPUTE}_ID).
-# The cold rows' stamps take cold_base_inputs' lines and those three ids; the seeds' staleness is unchanged. One function,
-# cold_inputs(), swapped for the binary's printed identity by WARM-SHARE-1 S3. The fork's Hlms implementation (Components/Hlms) is a term of its own (below). NOT COVERED, by design and written here
-# for the next reader: a fork edit OUTSIDE ShaderCompilePath.txt and Components/Hlms that changes generated shader TEXT moves no
-# term - the fork's other property writers, read 2026-11-23: OgreMain's Forward+ family (OgreForwardPlusBase, OgreForward3D,
-# OgreForwardClustered), OgreHlmsLowLevel, OgreRadialDensityMask, Components/Atmosphere's OgreAtmosphereNpr - and the cold row's
-# driver then compiles those pipelines under its cap, once (slow, never wrongly green; the same is true of every irisgl engine
-# edit: the KEY holds only the cache's own code id). A cold row caught compiling after a move no term saw is a FINDING: its
-# file joins ShaderCompilePath.txt (the engine's own law there: "a fork commit that touches none of these costs no compile
-# anywhere") or this key's Hlms term, its toy red first.
-# IT FAILS CLOSED (the lead's ruling 2026-11-23), as cold_base_inputs does for the code id: a header that cannot say one of the three
-# ids gives NO key (exit 2, --key too: a tree whose engine cannot say what its shaders are made from has no key to give) - never
-# a cold key that silently drops the fork's producers, and never the fork commit kept in its place (a fallback).
-# THE FORK's Hlms IMPLEMENTATION (the lead's ruling 2026-11-23, from TE-WARM-C's final read): Components/Hlms/{Pbs,Unlit,Common}
-# WRITE shader text - OgreHlmsPbs.cpp 139 setProperty/setPiece calls, OgreHlmsUnlit.cpp 50 - and are in no compile-path id (a
-# ShaderCompilePath group would re-parse the engine's cache too, which keys on the merged properties and needs no such term). The
-# cold key alone hashes them by content: every file under Components/Hlms/*/src and */include of the fork the build names
-# (CMakeCache OGRE_NEXT_SOURCE), by its path under Components/Hlms - the headers carry no piece or property TEXT (the IdString
-# names' strings are in src) but their enums, constants and inline code feed the values src sets. Failed closed like the ids.
+# THE COLD ROWS' KEY (WARM-SHARE-1 S3; TE-WARM-WHY (C) before it): a COLD row boots on no shared engine cache - every pipeline is
+# the NVIDIA driver's, from that exe's own driver cache, which keys a pipeline on the SPIR-V it is handed (and the GPU and
+# driver). Its key is the KEY's lines - the engine's printed identity (the four layer keys: the cache's code id, the three
+# compile-path ids, glslang, the build type; the engine's build id; the ray SPIR-V; the staged media; the startup pass) and the
+# GPU with its driver version - PLUS the one term the identity does not hold: THE FORK's Hlms IMPLEMENTATION (the lead's ruling
+# 2026-11-23, from TE-WARM-C's final read): Components/Hlms/{Pbs,Unlit,Common} WRITE shader text - OgreHlmsPbs.cpp 139
+# setProperty/setPiece calls, OgreHlmsUnlit.cpp 50 - and are in no compile-path id (a ShaderCompilePath group would re-parse the
+# engine's cache too, which keys on the merged properties and needs no such term). Hashed by content: every file under
+# Components/Hlms/*/src and */include of the fork the build names (CMakeCache OGRE_NEXT_SOURCE), by its path under
+# Components/Hlms; IT FAILS CLOSED (the lead's ruling 2026-11-23): no such tree gives NO key (exit 2, --key too). NOT COVERED,
+# by design and written here for the next reader: a fork edit OUTSIDE ShaderCompilePath.txt and Components/Hlms that changes
+# generated shader TEXT - OgreMain's Forward+ family (OgreForwardPlusBase, OgreForward3D, OgreForwardClustered),
+# OgreHlmsLowLevel, OgreRadialDensityMask, Components/Atmosphere's OgreAtmosphereNpr (read 2026-11-23) - and the cold row's
+# driver then compiles those pipelines under its cap, once (slow, never wrongly green). A cold row caught compiling after a
+# move no term saw is a FINDING: its file joins ShaderCompilePath.txt or this key's Hlms term, its toy red first.
 cold_inputs() {
-    local id="$BUILD/engine/generated/jahshaka_engine_build_id.h" g v hd
-    cold_base_inputs || return 1
-    for g in MICROCODE PREPROCESSOR COMPUTE; do
-        v=$(sed -n "s/^#define JAHSHAKA_COMPILE_PATH_${g}_ID \"\([0-9a-f]*\)\"$/\1/p" "$id")
-        [ -n "$v" ] || { echo "warm-app-cache: no JAHSHAKA_COMPILE_PATH_${g}_ID in $id (build the tree first)" >&2; return 1; }
-        echo "compile-$(echo "$g" | tr 'A-Z' 'a-z') $v"
-    done
+    local hd
+    printf '%s\n' "$INPUTS"
     hd="$(sed -n 's/^OGRE_NEXT_SOURCE:PATH=//p' "$BUILD/CMakeCache.txt" 2>/dev/null | head -1)/Components/Hlms"
     [ "$hd" != /Components/Hlms ] && [ -n "$(cd "$hd" 2>/dev/null && find . -mindepth 3 -path './*/src/*' -type f | head -1)" ] ||
         { echo "warm-app-cache: no fork Hlms implementation at $hd (OGRE_NEXT_SOURCE in $BUILD/CMakeCache.txt; build the tree first)" >&2; return 1; }
@@ -335,29 +297,33 @@ fi
 ENG_DSTAMP="$TESTS/.shadercache-engine.driver-key"
 APPX="${APP:-$BUILD/bin/Jahshaka}"; LABX="${LAB:-$BUILD/bin/jahlab}"
 COLDROWS="${COLDROWS:-$BUILD/tests/test-cold-rows.txt}"; COLD_SDIR="$TESTS/.cold-rows"
-built_digest() {   # [<build>]: every staged media file's CONTENT, by its path under bin/media - what a cold row's own cache may
+built_digest() {   # every staged media file's CONTENT, by its path under bin/media - what a cold row's own cache may
     # key on beyond the key (the seed's stamp hashes all of bin/media by content). NOT an exe's or the app's bytes: a relink
     # changes no shader (URGENT #125: keyed on the app's size and time, the seed and this boot re-ran ~160 s at every commit).
     # NOT the files' times or the tree's path (CODING_RULES §6, #154's rule: two trees at one key read 6 of 6 cold stamps
     # apart - a fresh tree's media staged at another time read "rebuilt since"): ~4 MB, ~30 ms
-    ( cd "${1:-$BUILD}/bin/media" 2>/dev/null && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum )
+    ( cd "$BUILD/bin/media" 2>/dev/null && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum )
 }
-built_key() { echo "built $(built_digest "${1:-}" | sha256sum | cut -c1-16)"; }   # [<build>]
-row_digest() {   # <the row's line> [<build> <src>]: its command, its tier, its dir - the tree's own paths written <build> and
-    # <src> first (CODING_RULES §6: the line carries the tree's spelling, test-cold-rows.txt; a tree path in a stamp made
-    # every other tree's stamp read "its registration changed")
-    # EVERY SPELLING of the tree (the stage-1 audit's finding 11: ~/Developer is a symlink to /mnt/work/Developer - a call made
-    # through the other spelling than the configure's left the lines unstripped and every stamp stale): the logical and the
-    # physical path of each, and the spellings its CMakeCache records (CMAKE_CACHEFILE_DIR / CMAKE_HOME_DIRECTORY)
-    local b=${2:-$BUILD} s=${3:-$SRC} l=$1 x
-    for x in "$b" "$(cd "$b" 2>/dev/null && pwd -P)" "$(sed -n 's/^CMAKE_CACHEFILE_DIR:INTERNAL=//p' "$b/CMakeCache.txt" 2>/dev/null)"; do
+built_key() { echo "built $(built_digest | sha256sum | cut -c1-16)"; }
+# EVERY SPELLING of the tree (the stage-1 audit's finding 11: ~/Developer is a symlink to /mnt/work/Developer - a call made
+# through the other spelling than the configure's left the lines unstripped and every stamp stale): the logical and the
+# physical path of each, and the spellings its CMakeCache records (CMAKE_CACHEFILE_DIR / CMAKE_HOME_DIRECTORY)
+tree_neutral() {   # <text>: every spelling of this build written <build>, of this source tree <src>
+    local l=$1 x
+    for x in "$BUILD" "$(cd "$BUILD" 2>/dev/null && pwd -P)" "$(sed -n 's/^CMAKE_CACHEFILE_DIR:INTERNAL=//p' "$BUILD/CMakeCache.txt" 2>/dev/null)"; do
         [ -n "$x" ] && l=${l//"$x"/<build>}
     done
-    for x in "$s" "$(cd "$s" 2>/dev/null && pwd -P)" "$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$b/CMakeCache.txt" 2>/dev/null)"; do
+    for x in "$SRC" "$(cd "$SRC" 2>/dev/null && pwd -P)" "$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$BUILD/CMakeCache.txt" 2>/dev/null)"; do
         [ -n "$x" ] && l=${l//"$x"/<src>}
     done
-    echo "row $(printf '%s' "$l" | sha256sum | cut -c1-16)"
+    printf '%s' "$l"
 }
+row_digest() {   # <the row's line>: its command, its tier, its dir - the tree's own paths written <build> and <src> first
+    # (CODING_RULES §6: the line carries the tree's spelling, test-cold-rows.txt; a tree path in a stamp made every other
+    # tree's stamp read "its registration changed")
+    echo "row $(tree_neutral "$1" | sha256sum | cut -c1-16)"
+}
+cold_stamp() { printf '%s\n%s\n%s\n' "$CKEY" "$(row_digest "$1")" "$BUILT_KEY"; }   # <line>: a primed row's stamp
 row_stamp_why() {   # <row> <line>: empty when this row's prime ran at this key, for this command, on this build
     local st="$COLD_SDIR/$1.driver-key"
     if [ ! -f "$st" ]; then echo "no prime recorded"
@@ -445,82 +411,100 @@ what_of() {
         cold-on) echo "the cold rows' own caches" ;;
     esac
 }
-# ---- THE INHERITANCE (TEST-STREAMLINE-1 1a): a fresh tree takes its PARENT's cold-row primes at an EQUAL key ------------
-if [ -n "$INHERIT" ]; then
-    PB=$(cd "$INHERIT" 2>/dev/null && pwd) || { echo "warm-app-cache: --inherit: no build dir $INHERIT" >&2; exit 64; }
-    [ "$PB" != "$BUILD" ] || { echo "warm-app-cache: --inherit: the parent is this build" >&2; exit 64; }
-    PSRC=$(cd "$PB/.." && pwd); PT="$PB/tests"
-    # THE PARENT's COLD KEY BY THIS SCRIPT's FORMULA (a stamp is comparable only at one formula; what is inherited is cold-row
-    # primes and the seed template, both judged by the cold key since TE-WARM-WHY (C)): equal, or nothing moves
-    PKEY=$(bash "$0" "$PB" --cold-key 2>/dev/null)
-    if [ -z "$PKEY" ] || [ "$PKEY" != "$CKEY" ]; then
-        echo "warm-app-cache: inherited nothing - the parent's cold key ${PKEY:-unreadable} is not this tree's $CKEY ($PB)"
-        exit 3
+# ---- THE BOX's STATE (WARM-SHARE-1 S3; the header): the cold rows' primes and the seeded library template, shared by key --------
+# <root>/state/cold/<hash of a row's stamp>/ = {stamp, stamp.inputs, paths, files/<build-relative path>...}: the row's own state
+# (row_state) COPIED out of the tree that primed it, published by temp-then-rename (a half-made entry is a dot-named temp, never
+# read); <root>/state/seedhome/<seed key>/ the template. A tree TAKES an entry by COPY (take: the driver grows its cache file in
+# place, a seed's stamp is written by a test - a link would let one tree write another's), the entry touched (its last use: the
+# size cap removes the least recently used first). With no root (a toy, a box with none): nothing published, nothing taken.
+STATE=""; [ -n "$ROOT" ] && STATE="$ROOT/state"
+take() {   # <src> <dst>: a directory COPIED into a sibling first, then renamed over ours under OUR lock
+    local nxt="$2.take.$$"
+    mkdir -p "$(dirname "$2")"; rm -rf "${nxt:?}"
+    cp -a "$1" "$nxt" || { rm -rf "${nxt:?}"; return 1; }
+    ( flock -w 60 9 || exit 1; rm -rf "${2:?}.old.$$"; [ -e "$2" ] && mv "$2" "$2.old.$$"; mv "$nxt" "$2"; rm -rf "${2:?}.old.$$" ) \
+        9>"$2.lock"
+}
+row_state() {   # <line>: the row's own state, one build-relative path a line - its private driver caches (a *CACHE*PATH* value
+    # under the build) and its startup seeds (a directory beside its working dir holding tree-key.txt: its own freshness check
+    # still judges it, #139)
+    local f a v d sd
+    readarray -t -d $'\t' f < <(tree_neutral "$1")
+    for a in "${f[@]:2}"; do
+        for v in $(printf '%s' "$a" | tr '\037' '\n'); do
+            case "$v" in *CACHE*PATH*=*) d=${v#*=}; case "$d" in "<build>"/*) [ -d "$BUILD/${d#<build>/}" ] && echo "${d#<build>/}" ;; esac ;; esac
+        done
+    done
+    case "${f[1]}" in "<build>"/*) ;; *) return 0 ;; esac
+    for sd in "$BUILD/${f[1]#<build>/}"/*/; do
+        sd=${sd%/}; [ -f "$sd/tree-key.txt" ] && echo "${sd#"$BUILD"/}"
+    done
+    return 0
+}
+prime_entry() { echo "$STATE/cold/$(cold_stamp "$1" | sha256sum | cut -c1-32)"; }   # <line>
+state_evict() {   # the state over its cap (JAH_SHADER_STATE_CAP_MB, default 8192): the least recently used entries removed first
+    local cap=$(( ${JAH_SHADER_STATE_CAP_MB:-8192} * 1024 )) e
+    while [ "$(du -sk "$STATE" 2>/dev/null | cut -f1)" -gt "$cap" ]; do
+        e=$(ls -1dtr "$STATE"/cold/*/ "$STATE"/seedhome/*/ 2>/dev/null | head -1)
+        [ -n "$e" ] || break
+        rm -rf "${e%/}" && echo "warm-app-cache: the box's state over its cap (${cap} KB): ${e%/} removed (the least recently used)"
+    done
+}
+prime_publish() {   # <row> <line>: a row this call PRIMED, its stamp written - its prime into the box's state
+    [ -n "$STATE" ] || return 0
+    local e tmp rel
+    e=$(prime_entry "$2")
+    if [ -d "$e" ]; then   # whole (another tree published it): kept; torn (its stamp not this one, no paths): set aside first
+        [ -f "$e/paths" ] && [ "$(cat "$e/stamp" 2>/dev/null)" = "$(cold_stamp "$2")" ] && return 0
+        mv -T "$e" "$STATE/cold/.torn.$$.${e##*/}" 2>/dev/null && rm -rf "${STATE:?}/cold/.torn.$$.${e##*/}"
     fi
-    got=""
-    # take <src> <dst>: a directory COPIED into a sibling first, then renamed over ours under OUR lock - every thing taken here
-    # is written IN PLACE by its writer (the NVIDIA driver grows a GLCache .bin mid-run; a seed's stamp is written by a test),
-    # so a link would let a child write its parent's file (the stage-1 audit's finding 1)
-    take() {
-        local nxt="$2.inherit.$$"
-        mkdir -p "$(dirname "$2")"; rm -rf "$nxt"
-        cp -a "$1" "$nxt" || { rm -rf "$nxt"; return 1; }
-        ( flock -w 60 9 || exit 1; rm -rf "$2.old.$$"; [ -e "$2" ] && mv "$2" "$2.old.$$"; mv "$nxt" "$2"; rm -rf "$2.old.$$" ) \
-            9>"$2.lock"
-    }
-    # (THE TWO SHARED CACHES ARE NOT INHERITED: the box root is the one way a tree shares another's -
-    #  WARM-SHARE-1 B4; this tree's own -on stamps follow its own boots and the box's memo)
-    [ -f "$TESTS/.warm-walls" ] || { [ -f "$PT/.warm-walls" ] && cp "$PT/.warm-walls" "$TESTS/.warm-walls"; }
-    # the seeded library template (TEST-STREAMLINE-1 3a item 5), COPIED - a home writes its library in place - when the
-    # parent's is at this tree's seed key (its own, not the warm key: tests/support/seed_home.sh)
-    bk=$(sh "$SRC/tests/support/seed_home.sh" key "$TESTS")
-    if [ -n "$bk" ] && [ "$(head -1 "$PT/.seedhome/seed-key" 2>/dev/null)" = "$bk" ] \
-           && [ "$(head -1 "$TESTS/.seedhome/seed-key" 2>/dev/null)" != "$bk" ]; then
-        take "$PT/.seedhome" "$TESTS/.seedhome" && got="$got .seedhome"
-    fi
-    # THE COLD ROWS: each row the parent primed at this key, for the same registration (paths aside) and the same staged
-    # media by content, takes the parent's stamp and the row's own state - its private driver cache (a *CACHE*PATH* value
-    # under the parent's build) and its startup seed (a directory beside its working dir holding tree-key.txt: the seed's own
-    # freshness check still judges it, #139)
-    case "$COLDROWS" in "$BUILD"/*) PROWS="$PB/${COLDROWS#"$BUILD"/}" ;; *) PROWS="$PB/tests/test-cold-rows.txt" ;; esac; n=0   # (the parent's own)
-    if [ -s "$COLDROWS" ] && [ -s "$PROWS" ]; then
-        BUILT_KEY=$(built_key); PBUILT=$(built_key "$PB")
-        mkdir -p "$COLD_SDIR"
-        while IFS= read -r line; do
-            [ -n "$line" ] || continue
-            row=${line%%$'\t'*}
-            [ -z "$(row_stamp_why "$row" "$line")" ] && continue   # ours primed already
-            pline=$(awk -F'\t' -v r="$row" '$1 == r' "$PROWS" | head -1); pst="$PT/.cold-rows/$row.driver-key"
-            [ -n "$pline" ] && [ -f "$pst" ] || continue
-            [ "$(sed -n 1p "$pst")" = "$CKEY" ] && [ "$(sed -n 2p "$pst")" = "$(row_digest "$pline" "$PB" "$PSRC")" ] &&
-                [ "$(sed -n 3p "$pst")" = "$PBUILT" ] && [ "$PBUILT" = "$BUILT_KEY" ] &&
-                [ "$(row_digest "$pline" "$PB" "$PSRC")" = "$(row_digest "$line")" ] || continue
-            readarray -t -d $'\t' f < <(printf '%s' "$pline")
-            wd=${f[1]}
-            for a in "${f[@]:2}"; do
-                for v in $(printf '%s' "$a" | tr '\037' '\n'); do
-                    case "$v" in *CACHE*PATH*=*) d=${v#*=}; case "$d" in "$PB"/*) [ -d "$d" ] && take "$d" "$BUILD/${d#"$PB"/}" ;; esac ;; esac
-                done
-            done
-            for sd in "$wd"/*/; do
-                rel=${sd%/}; rel=${rel#"$PB"/}
-                [ -f "$sd/tree-key.txt" ] && case "$sd" in "$PB"/*) take "${sd%/}" "$BUILD/$rel" ;; esac
-            done
-            printf '%s\n%s\n%s\n' "$CKEY" "$(row_digest "$line")" "$BUILT_KEY" > "$COLD_SDIR/$row.driver-key"; stamp_inputs "$COLD_SDIR/$row.driver-key" "$COLD_INPUTS"; n=$((n + 1))
-        done < "$COLDROWS"
-    fi
-    [ "$n" -gt 0 ] && got="$got $n cold row(s)"
-    echo "warm-app-cache: inherited at $KEY from $PB:${got:- nothing (the parent holds none at this key, or this tree is warm)}"
-    left=""; for b in $ALL; do [ -n "$(why_of "$b")" ] && left="$left $b"; done
-    echo "warm-app-cache: still to warm here:${left:- nothing}"
-    exit 0
-fi
+    tmp="$STATE/cold/.tmp.$$.${e##*/}"; rm -rf "${tmp:?}"; mkdir -p "$tmp/files" || return 0
+    row_state "$2" > "$tmp/paths"
+    while IFS= read -r rel; do
+        mkdir -p "$tmp/files/$(dirname "$rel")" && cp -a "$BUILD/$rel" "$tmp/files/$rel" || { rm -rf "${tmp:?}"; return 0; }
+    done < "$tmp/paths"
+    cp "$COLD_SDIR/$1.driver-key.inputs" "$tmp/stamp.inputs" && cp "$COLD_SDIR/$1.driver-key" "$tmp/stamp" &&
+        mv -T "$tmp" "$e" 2>/dev/null || rm -rf "${tmp:?}"
+    state_evict
+}
+state_take() {   # the cold rows this tree has not primed at their stamp: each whose entry the box holds, copied in and stamped
+    [ -n "$STATE" ] && [ -s "$COLDROWS" ] || return 0
+    BUILT_KEY=${BUILT_KEY:-$(built_key)}
+    local line row e rel ok got=""
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        row=${line%%$'\t'*}
+        [ -n "$(row_stamp_why "$row" "$line")" ] || continue
+        e=$(prime_entry "$line")
+        [ -f "$e/stamp" ] && [ -f "$e/paths" ] && [ "$(cat "$e/stamp")" = "$(cold_stamp "$line")" ] || continue
+        ok=1
+        while IFS= read -r rel; do take "$e/files/$rel" "$BUILD/$rel" || ok=0; done < "$e/paths"
+        [ "$ok" = 1 ] || continue
+        mkdir -p "$COLD_SDIR"; cp "$e/stamp.inputs" "$COLD_SDIR/$row.driver-key.inputs"
+        cp "$e/stamp" "$COLD_SDIR/$row.driver-key.$$" && mv -f "$COLD_SDIR/$row.driver-key.$$" "$COLD_SDIR/$row.driver-key" &&
+            touch "$e" && got="$got $row"
+    done < "$COLDROWS"
+    [ -n "$got" ] && echo "warm-app-cache: TAKEN from the box's state at the cold key $CKEY:$got - no boot, no card"
+    return 0
+}
 # THE SEEDED LIBRARY TEMPLATE (TEST-STREAMLINE-1 3a item 5; tests/support/seed_home.sh): the 17 shipped meshes' library,
-# made ONCE per seed key (seed_home.sh key: the bake producer, the assimp pin, the 17 sources...) by one NULL headless boot (no card, ~3 s) when the template is missing or at another key, so every
-# --warm home is COPIED a seeded library and its boot seeds nothing (0.93 s a boot). With the app boots asked for, never
-# under --check; a tests dir with no seed key inputs (a toy's, the guard rows') makes none and says nothing.
+# made ONCE per seed key (seed_home.sh key: the bake producer, the assimp pin, the 17 sources...) by one NULL headless boot (no
+# card, ~3 s) when the template is missing or at another key - TAKEN from the box's state at that key first, and the one made
+# published there - so every --warm home is COPIED a seeded library and its boot seeds nothing (0.93 s a boot). With the app
+# boots asked for, never under --check; a tests dir with no seed key inputs (a toy's, the guard rows') makes none, says nothing.
+seed_key_of() { head -1 "$1/seed-key" 2>/dev/null; }   # <template dir>
 if [ "$CHECK" = 0 ] && [ -f "$TESTS/seed-key-inputs.txt" ] && case " $SEL " in *" app-off "*) true ;; *) false ;; esac; then
+    bk=$(sh "$SRC/tests/support/seed_home.sh" key "$TESTS")
+    if [ -n "$STATE" ] && [ -n "$bk" ] && [ "$(seed_key_of "$TESTS/.seedhome")" != "$bk" ] && [ "$(seed_key_of "$STATE/seedhome/$bk")" = "$bk" ]; then
+        take "$STATE/seedhome/$bk" "$TESTS/.seedhome" && touch "$STATE/seedhome/$bk" &&
+            echo "warm-app-cache: the seeded library template TAKEN from the box's state at its seed key"
+    fi
     sh "$SRC/tests/support/seed_home.sh" make "$APPX" "$TESTS" || true
+    if [ -n "$STATE" ] && [ -n "$bk" ] && [ "$(seed_key_of "$TESTS/.seedhome")" = "$bk" ] && [ ! -d "$STATE/seedhome/$bk" ]; then
+        tmp="$STATE/seedhome/.tmp.$$"; rm -rf "${tmp:?}"; mkdir -p "$STATE/seedhome"
+        { cp -a "$TESTS/.seedhome" "$tmp" && mv -T "$tmp" "$STATE/seedhome/$bk" 2>/dev/null; } || rm -rf "${tmp:?}"
+        state_evict
+    fi
 fi
 compute_run() {   # RUN and why: the boots this call asked for that are cold, and why each
     RUN=""; why=""
@@ -537,7 +521,7 @@ compute_run() {   # RUN and why: the boots this call asked for that are cold, an
 # memo exists at this key TAKES it as its stamp - warm, no boot, no card - judged again like any stamp (cold_why: the box cache's
 # layer keys, its own manifest, the test tiers; an -on memo only for the same exe NAME: the driver keeps its per-exe cache in the
 # one user home every tree's run shares, gpu-exclusive.sh exports it; HARNESS-1 measured it keyed on the name). THE COLD ROWS
-# ARE NOT THE BOX's (WARM-SHARE-1 S3). The root is box data this repo never names (CODING_RULES § 7): the lead tools name it.
+# are the box's STATE's (above, WARM-SHARE-1 S3). The root is box data this repo never names (CODING_RULES § 7): the lead tools name it.
 shaders_of() { sed -n 's/^shaders \([0-9]*\)$/\1/p' "$1/cache-manifest.txt" 2>/dev/null | grep . || echo 0; }   # <cache dir>
 memo_take() {   # the cold boots this call asked for, from <root>/memo
     local b st x got=""
@@ -595,6 +579,15 @@ if [ -n "$MEMO" ] && box_needed; then
         exit 0
     fi
     echo "warm-app-cache: still cold after the box's memo: $why"
+fi
+if [ -n "$STATE" ] && case " $RUN " in *" cold-on "*) true ;; *) false ;; esac; then
+    state_take
+    compute_run
+    if [ -z "$RUN" ]; then
+        echo "warm-app-cache: warm at $KEY - $(echo "$SEL" | xargs) from the box's state, nothing booted"
+        exit 0
+    fi
+    echo "warm-app-cache: still cold after the box's state: $why"
 fi
 # AN -on BOOT RUNS ON ITS -off BOOT's CACHE: asked for alone while that cache is cold, nothing boots
 for b in $RUN; do
@@ -843,7 +836,8 @@ cold_boot() {
         [ -n "$line" ] || continue
         row=${line%%$'\t'*}
         if grep -qF "warm_cold_rows: $row: PRIMED" "$log"; then
-            printf '%s\n%s\n%s\n' "$CKEY" "$(row_digest "$line")" "$BUILT_KEY" > "$COLD_SDIR/$row.driver-key"; stamp_inputs "$COLD_SDIR/$row.driver-key" "$COLD_INPUTS"; n=$((n + 1))
+            cold_stamp "$line" > "$COLD_SDIR/$row.driver-key"; stamp_inputs "$COLD_SDIR/$row.driver-key" "$COLD_INPUTS"; n=$((n + 1))
+            prime_publish "$row" "$line"
         fi
     done < "$COLDROWS"
     note_wall cold-on "$(grep -oE 'PRIMED - its run [0-9]+ s' "$log" | awk '{ s += $(NF - 1) } END { print s + 0 }')"

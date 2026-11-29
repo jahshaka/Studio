@@ -348,10 +348,10 @@ if(Python3_Interpreter_FOUND)
     # the bounded wait (URGENT #52, #106); short - a predicted nothing-built boot's short hold proved by the engine's count, the
     # boot's own printed wall, the hold's label (split from boots by proof, TE-WARM-C: 13.5 s); cold - the cold-on runner's rows (#119, #155, the seeds); coldcall - a call's own
     # bounds (the held card, the deadline, the logs); keys - the key's terms, no top-up, #126's nonce, the path-free stamps;
-    # inherit - a fresh tree takes its parent's warm caches at an equal key (TEST-STREAMLINE-1 1a); store - THE BOX's WARM STORE
-    # (URGENT #193's class, 2026-11-21): one warm per key per box - published by a tree warm at its key, taken by a verified copy
-    # by another at the same key, a torn one refused, a second tree waiting on the key's lock (no card), unset = as before.
-    foreach(_wp IN ITEMS "warm_app_cache:boots" "warm_short:short" "warm_cold_rows:cold" "warm_cold_calls:coldcall" "warm_key:keys" "warm_inherit:inherit"
+    # cold_share - THE COLD ROWS' PRIMES SHARED BY IDENTITY (WARM-SHARE-1 S3): published to the box's state by the tree that
+    # primed them, taken by copy at the same identity (no run, no lock), a torn entry refused, the size cap; store - THE BOX's
+    # ONE CACHE PER KIND AND ITS MEMO (WARM-SHARE-1 S2): one warm per identity per box, a torn memo never read, unset = refused.
+    foreach(_wp IN ITEMS "warm_app_cache:boots" "warm_short:short" "warm_cold_rows:cold" "warm_cold_calls:coldcall" "warm_key:keys" "warm_cold_share:share"
                          "warm_store:store")
         string(REPLACE ":" ";" _wp "${_wp}")
         list(GET _wp 0 _wrow)
@@ -979,9 +979,9 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.display_guard_toy source.on_demand_rows source.on_demand_toy source.no_box_paths source.brick_list_bounded
     source.scene_time_one_meaning source.ray_views_cached source.card_report_layout source.ray_loops_bounded
     source.view_ray_origin source.engine_headers source.script_names)
-# the warm-up's key of this build (scripts/warm-app-cache.sh --key: the app's printed shader identity; the cold key: the staged media and the engine's build id):
+# the warm-up's key of this build (scripts/warm-app-cache.sh --key: the app's printed shader identity; the cold key: it and the staged media; the toys' header copy: the engine's build id):
 jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS tooling.warm_app_cache tooling.warm_short tooling.warm_cold_rows
-    tooling.warm_cold_calls tooling.warm_key tooling.warm_inherit tooling.warm_store source.display_guard)
+    tooling.warm_cold_calls tooling.warm_key tooling.warm_cold_share tooling.warm_store source.display_guard)
 jah_builds(JahshakaEngineMedia ROWS source.compute_size_keys)                  # <build>/bin/media, the staged media
 jah_builds(JahStartupPassId ROWS source.startup_pass_closure)                  # <build>/startup-pass-files.txt
 jah_builds(JahshakaEngine JahshakaScript Jahshaka IrisGL jahengine ROWS source.script_neutral)   # nm on each
