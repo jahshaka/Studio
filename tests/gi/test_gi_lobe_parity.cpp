@@ -45,6 +45,9 @@ int main()
     View *view = e->createOffscreenView("lobeparity", 64, 64, Colour(0, 0, 0), OffscreenContract::Live);
     Scene *scene = e->createScene("lobeparity");
     view->setScene(scene);
+    // THE ROUTE (R16): the law is one dispatch of its own, beside the empty scene's live view - which runs no chain route
+    // and builds the cards' atlas (the frame's own record, frame 1: {cards})
+    enginetest::declareRoutes(view, scene, enginetest::Routes().cards());
     enginetest::frames(e, 2);   // (the ray tier opens in a frame)
 
     struct Q { float muL, muV, r, kS; float F0[3]; };
