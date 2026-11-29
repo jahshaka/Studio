@@ -1015,6 +1015,19 @@ add_test(NAME engine.hit_list_law COMMAND test_hit_list_law)
 set_tests_properties(engine.hit_list_law PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.hit_list_law)
 
+# engine.feedback_rest_law — THE REST LAW OF THE VOXEL STORE as pure functions (MATERIAL-SWAP-1 stage 0; the law in
+# test_feedback_rest_law.cpp): the stop, the resume and the write hold the shaders run, read from their sources by
+# expression, and the band B they give. The header only, the two shader files as its input: a CPU code row.
+add_executable(test_feedback_rest_law test_feedback_rest_law.cpp)
+set_target_properties(test_feedback_rest_law PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_feedback_rest_law PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+add_test(NAME engine.feedback_rest_law COMMAND test_feedback_rest_law
+    ${CMAKE_SOURCE_DIR}/irisgl/engine/media/Photon/Voxel/PhotonBrickFeedback_cs.glsl
+    ${CMAKE_SOURCE_DIR}/irisgl/engine/media/Photon/Voxel/LightVctBounceInject_piece_cs.any)
+set_tests_properties(engine.feedback_rest_law PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.feedback_rest_law)
+jah_builds(test_feedback_rest_law ROWS engine.feedback_rest_law)
+
 # engine.compute_job_slots (NONDET-1 1a, fork items iii and iii-b) — A COMPUTE JOB'S SLOT THAT CHANGES TYPE KEEPS ITS
 # LISTENERS TRUE: a buffer over a texture slot stops the job listening to that texture; a texture over a buffer slot calls
 # nothing on the buffer (the slot is a union). The fork's HlmsComputeJob on the NULL render system: a CPU code row.

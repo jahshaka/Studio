@@ -52,10 +52,12 @@
 //        a', so the store follows its iterate only to within hold = max( 1, 0.5 / (1 - a') ) steps - 5.097 at the box's
 //        a' 0.902 (derived at monotoneLaw). A scheduler's pause cannot break it; an orbit, an overshoot or a read of a
 //        stale or mixed state can. The box's and the pair's steps are MATERIAL SWAPS (setNodeMaterial: the emission doubled, then halved
-//        back) - DECLARED RED to MATERIAL-SWAP-1 (its acceptance, this tip at the derived hold: box up 1,281 against the
-//        step / 15,651 past, box down 125 / 0, pair up 1,472 / 6,914; photon-7's own and worse there at one step's
-//        allowance: box up 17,608 / 99,734, down 3,844, pair up 1,393 / 3,223, down 17); pair.down and the lamp's relights
-//        green.
+//        back); each frame of a step prints its against / past counts beside what ran (a STEP line).
+//   (e) TWO HISTORIES AT EQUAL INPUTS (the down parts and box.same; the store's rest law (A), FeedbackRestLaw.h): the last
+//        rest ends at the first rest's inputs by another history, so every half-store word holds within 2B codes of the
+//        first rest's, B = 2 q + h / (1 - a') (7.08 q at the box's a' 0.902). box.same swaps the emitters to NEW materials
+//        EQUAL to the old at the first rest: any move is the swap's path's own; its control, the swap's changed region
+//        listed or rebuilt above zero (the swap reached the store).
 //   (iii) A REST IS A REST (every part): from the first frame the chain and the feedback owe nothing (GiStatus::chainOwed /
 //        feedbackOwed false), for 2 x lightWorkFrames + 2 frames nothing is owed, the half store does not change by a
 //        bit (Scene::giHalfStoreWords: its words as stored, compared word for word) and no brick resumes or passes - the window is the floor share's bound on how late an owed brick is
@@ -80,6 +82,7 @@
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
 #include "../../src/lab/ggx_albedo.h"
+#include "../../irisgl/engine/src/FeedbackRestLaw.h"
 #include "../support/lawline.h"
 #include "reference/ref_cells.h"
 
@@ -508,7 +511,34 @@ int main(int argc, char **argv)
     // steps (the code cap only lowers it): 5.097 at a' 0.902 (the box, the lamp rooms), 25.48 at the pair's outer 0.980,
     // 1.019 at photon-room's shell (`geom`, rho 0.5: 0.510).
     const double aMax = spheres ? std::max(a1, a2) : (has("geom") ? lobe(0.5) : a1);
-    const double hold = std::max(1.0, 0.5 / (1.0 - aMax));
+    const double hold = jahshaka::engine::detail::restlaw::holdSteps(aMax);
+    // THE BAND (the store's rest law (A), FeedbackRestLaw.h): B = 2 q + h / (1 - r) at r = the operator's bound a'; two
+    // histories that end at equal inputs hold within 2B per half (the down rows' first rest against their last, below)
+    const double band = jahshaka::engine::detail::restlaw::bandCodes(aMax);
+    std::printf("   THE BAND: a' %.5f, the write hold %.3f steps (%.4f q), B = %.3f q, two histories 2B = %.3f q\n", aMax, hold,
+                jahshaka::engine::detail::restlaw::holdCodes(aMax), band, 2.0 * band);
+    // TWO HISTORIES AT EQUAL INPUTS (MATERIAL-SWAP-1 stage 0 (e), (c)): every half-store word of one rest within 2B codes
+    // of the other's (a code: 1 % of the word's value, its floor the shader's 5.96e-6); the moved words counted beside it
+    const auto twoHistories = [&](const char *what, const std::vector<std::uint16_t> &a, const std::vector<std::uint16_t> &b) {
+        char m[220];
+        std::snprintf(m, sizeof m, "%s: both rests' half stores read, the same size", what);
+        CHECK(!a.empty() && a.size() == b.size(), m);
+        size_t moved = 0, over = 0;
+        double worst = 0.0;
+        for (size_t i = 0; i < a.size() && i < b.size(); ++i) {
+            if (a[i] == b[i]) continue;
+            ++moved;
+            const double x = halfValue(a[i]), y = halfValue(b[i]);
+            const double q = std::fabs(y - x) / (0.01 * std::max(std::max(std::fabs(x), std::fabs(y)), 5.9604645e-6));
+            worst = std::max(worst, q);
+            if (q > 2.0 * band) ++over;
+        }
+        std::printf("   %s: %zu of %zu half-store words differ, the worst %.3f q; past 2B = %.3f q: %zu\n", what, moved, a.size(),
+                    worst, 2.0 * band, over);
+        enginetest::lawLine((part + "_two_histories").c_str(), double(over), "words", "==", 0.0);
+        std::snprintf(m, sizeof m, "%s: TWO HISTORIES AT EQUAL INPUTS HOLD WITHIN 2B (%.3f q)", what, 2.0 * band);
+        CHECK(over == 0, m);
+    };
     const auto monotoneLaw = [&](const char *what, int dir, bool picture) {
         std::vector<std::vector<float>> hist;
         std::vector<double> pic;
@@ -524,18 +554,35 @@ int main(int argc, char **argv)
                             double(cs.cell), double(cs.centre.x), double(cs.centre.y), double(cs.centre.z));
             }
         hist.push_back(read(s, spheres, true).L);
+        // (MATERIAL-SWAP-1 stage 0 (b): what ran each frame of the step - the voxel sides' waited passes, each cascade's
+        // active bricks and the bricks its feedback ran - printed beside that frame's against / past counts below)
+        std::vector<std::string> ranLine;
+        std::vector<unsigned long long> ranF = ran0;
+        unsigned long long waits0 = s->published().gi.voxelSides.waits;
         int quiet = 0, k = 0;
         bool rested = false;
         for (; k < 900; ++k) {
             run(1);
             const Reading cur = read(s, spheres, true);
-            if (!cur.ok || cur.L.size() != hist.back().size()) { hist.clear(); hist.push_back(cur.L); continue; }
+            if (!cur.ok || cur.L.size() != hist.back().size()) { hist.clear(); ranLine.clear(); hist.push_back(cur.L); continue; }
             const bool same = std::memcmp(cur.L.data(), hist.back().data(), cur.L.size() * sizeof(float)) == 0;
             double storeDelta = 0.0;   // (the store's own change that frame: the strip voxels' sum of |delta|)
             for (size_t i = 0; i < cur.L.size(); ++i)
                 if (std::isfinite(cur.L[i]) && std::isfinite(hist.back()[i]))
                     storeDelta += std::fabs(double(cur.L[i]) - double(hist.back()[i]));
             hist.push_back(cur.L);
+            {
+                const GiStatus g = s->published().gi;
+                std::string l = "waits " + std::to_string(g.voxelSides.waits - waits0) + ";";
+                waits0 = g.voxelSides.waits;
+                for (size_t c = 0; c < g.cascades.size(); ++c) {
+                    const unsigned long long was = c < ranF.size() ? ranF[c] : 0ull;
+                    l += " c" + std::to_string(c) + " a" + std::to_string(g.cascades[c].feedbackActive) + " ran" +
+                         std::to_string(g.cascades[c].feedbackBricksRan - was);
+                    if (c < ranF.size()) ranF[c] = g.cascades[c].feedbackBricksRan;
+                }
+                ranLine.push_back(l);
+            }
             if (picture) {
                 Image img;
                 if (enginetest::readLinear(view, img) && img.rgba.size() == last.rgba.size()) {
@@ -576,17 +623,23 @@ int main(int argc, char **argv)
             const std::vector<float> &fin = hist.back();
             size_t against = 0, past = 0;
             double worstAgainst = 0.0, worstPast = 0.0;
-            for (size_t t = 1; t < hist.size(); ++t)
+            for (size_t t = 1; t < hist.size(); ++t) {
+                size_t againstT = 0, pastT = 0;
                 for (size_t i = 0; i < fin.size(); ++i) {
                     const double now = hist[t][i], was = hist[t - 1][i];
                     if (!std::isfinite(now) || !std::isfinite(was) || !std::isfinite(fin[i])) continue;   // (uncovered)
                     const double st = storeStep(std::max(std::fabs(now), std::fabs(was)));
                     const double moved = dir * (now - was);   // > 0: with the step
-                    if (moved < -hold * st) { ++against; worstAgainst = std::max(worstAgainst, -moved / st); }
+                    if (moved < -hold * st) { ++againstT; worstAgainst = std::max(worstAgainst, -moved / st); }
                     const double beyond = dir * (now - double(fin[i]));
                     const double sf = storeStep(std::fabs(double(fin[i])));
-                    if (beyond > hold * sf) { ++past; worstPast = std::max(worstPast, beyond / sf); }
+                    if (beyond > hold * sf) { ++pastT; worstPast = std::max(worstPast, beyond / sf); }
                 }
+                against += againstT;
+                past += pastT;
+                std::printf("   STEP frame %zu: against %zu past %zu | %s\n", t, againstT, pastT,
+                            t - 1 < ranLine.size() ? ranLine[t - 1].c_str() : "");
+            }
             std::printf("   (ii') %s: voxel moves AGAINST the step past the write hold (%.3f steps): %zu (the worst %.2f steps); "
                         "values PAST the new fixed point past it: %zu (the worst %.2f steps)\n", what, hold, against, worstAgainst,
                         past, worstPast);
@@ -783,10 +836,11 @@ int main(int argc, char **argv)
     const bool stepped = scene == "box" || scene == "pair" || scene == "lamp";
     const bool fixedPart = ((scene == "box" || scene == "pair") && step == "fixed") || (scene == "open" && step.empty()) ||
                            (scene == "box" && step == "relight");
-    if ((stepped && step != "up" && step != "down" && !fixedPart) || (room && !step.empty() && step != "up") ||
+    const bool samePart = scene == "box" && step == "same";
+    if ((stepped && step != "up" && step != "down" && !fixedPart && !samePart) || (room && !step.empty() && step != "up") ||
         (scene == "scroll" && !step.empty()) || (!stepped && !room && scene != "scroll" && !fixedPart)) {
-        std::printf("FAIL: the part %s (box.fixed|box.relight|box.up|box.down|pair.fixed|pair.up|pair.down|lamp.up|lamp.down|"
-                    "room|scroll|open)\n", part.c_str());
+        std::printf("FAIL: the part %s (box.fixed|box.relight|box.up|box.down|box.same|pair.fixed|pair.up|pair.down|"
+                    "lamp.up|lamp.down|room|scroll|open)\n", part.c_str());
         return 1;
     }
     // (the lamp and room parts: an interior lamp of 8 at the room's centre from the start - the first rest is the lamp's)
@@ -811,6 +865,14 @@ int main(int argc, char **argv)
     } else {
         restLaw(lit ? "the lamp at rest (the first rest)" : "the first rest", 900);
     }
+    // (the down and same parts end at the first rest's inputs by another history: its half store, kept for 2B)
+    std::vector<std::uint16_t> firstRest;
+    if (step == "down" || step == "same") s->giHalfStoreWords(0, firstRest);
+    const auto endTwoHistories = [&](const char *what) {
+        std::vector<std::uint16_t> last;
+        s->giHalfStoreWords(0, last);
+        twoHistories(what, firstRest, last);
+    };
     // (the scene's products at the first rest, all of the declaration at once: the field where ddgi is on, the cards where
     // they are on - built by now, so a product missing here is a premise broken, never a start-up)
     if (gi.ddgi == GiToggle::On) route.field();
@@ -822,6 +884,27 @@ int main(int argc, char **argv)
         relightLaw();
     } else if (fixedPart) {
         fixedPointLaw();
+    } else if (step == "same") {
+        // THE IDENTICAL-PARAMETERS SWAP (MATERIAL-SWAP-1 stage 0 (c)): every emitter swapped to a NEW material equal to
+        // its old one - the inputs do not change, so any move of the store is the swap's path's own; the law is the
+        // band's (two histories at equal inputs within 2B). ITS CONTROL: the swap reached the store - the changed-region
+        // list's closes that listed it (GiStatus::regionClosesListing) and the region rebuilds that re-voxelised it
+        // (CascadeStatus::regionRebuilds, summed), counted above zero
+        const auto regionWork = [&](unsigned long long &listed, unsigned long long &rebuilt) {
+            const GiStatus g = s->published().gi;
+            listed = g.regionClosesListing;
+            rebuilt = 0;
+            for (const auto &c : g.cascades) rebuilt += c.regionRebuilds;
+        };
+        unsigned long long listed0, rebuilt0, listed1, rebuilt1;
+        regionWork(listed0, rebuilt0);
+        for (NodeId n : emitters) s->setNodeMaterial(n, material(s, kRho, kE));
+        restLaw("after the identical swap", 900);
+        regionWork(listed1, rebuilt1);
+        std::printf("   the swap: %llu region-list closes listed it, %llu region rebuilds to its rest\n", listed1 - listed0,
+                    rebuilt1 - rebuilt0);
+        CHECK(listed1 + rebuilt1 > listed0 + rebuilt0, "(control) the identical swap reached the store: its region listed or rebuilt");
+        endTwoHistories("(e) the identical swap's rest against the first rest");
     } else if (scene == "box" || scene == "pair") {
         // the steps: the emission doubled (UP); for the DOWN row, doubled to its rest and then halved back
         // (the UP row: the step from the first rest - a verified one; (i) is the .fixed parts')
@@ -834,6 +917,7 @@ int main(int argc, char **argv)
             for (NodeId n : emitters) s->setNodeMaterial(n, material(s, kRho, kE));
             monotoneLaw("the emission halved back (down)", -1, false);
             restLaw("after the step down", 900);
+            endTwoHistories("(e) the last rest against the first (the same emission by another history)");
         }
     } else if (scene == "scroll") {
         // A STEP THAT SCROLLS CASCADE 0 ALONE (gi.scroll_slab G's): a placement pin holds cascade 1 at its own camera and
@@ -869,6 +953,7 @@ int main(int argc, char **argv)
             s->setLight(lamp, ld);
             monotoneLaw("the lamp stepped 12 -> 8 (down)", -1, false);
             restLaw("after the lamp step down", 900);
+            endTwoHistories("(e) the last rest against the first (the same lamp by another history)");
         }
     }
     std::printf("   the row rendered %d frames\n", rendered);

@@ -776,6 +776,10 @@ jah_gpu_row(gi.feedback_closed_box.up CLASS engine FRAMES 203 COMMAND test_gi_fe
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.down CLASS engine FRAMES 301 COMMAND test_gi_feedback_closed_box box.down
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+# .same (MATERIAL-SWAP-1 stage 0 (c)): the emitters swapped to NEW materials EQUAL to the old at the first rest - the
+# inputs unchanged, so the store's rest after it holds within the band's 2B of the first (FeedbackRestLaw.h)
+jah_gpu_row(gi.feedback_closed_box.same CLASS engine FRAMES 238 COMMAND test_gi_feedback_closed_box box.same
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_facing_pair.up CLASS engine FRAMES 247 COMMAND test_gi_feedback_closed_box pair.up
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_facing_pair.down CLASS engine FRAMES 388 COMMAND test_gi_feedback_closed_box pair.down
@@ -798,7 +802,7 @@ jah_gpu_row(gi.feedback_closed_box.room_geom CLASS engine FRAMES 148
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.feedback_closed_box.fixed gi.feedback_facing_pair.fixed gi.feedback_closed_box.open
                      gi.feedback_closed_box.relight
-                     gi.feedback_closed_box.up gi.feedback_closed_box.down gi.feedback_facing_pair.up
+                     gi.feedback_closed_box.up gi.feedback_closed_box.down gi.feedback_closed_box.same gi.feedback_facing_pair.up
                      gi.feedback_facing_pair.down gi.feedback_closed_box.lamp.up gi.feedback_closed_box.lamp.down
                      gi.feedback_closed_box.room gi.feedback_closed_box.room_geom
                      gi.feedback_closed_box.scroll
