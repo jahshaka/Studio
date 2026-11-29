@@ -145,6 +145,10 @@
 #           jah_gpu_row): jahlab on photon-rough at Epic, a few frames - the ray tier's every pipeline (the
 #           gather, the reflection and its compact pass, the resolve, the temporal, the filter) and the photon envs' Hlms
 #           set the lab rows share (--lab <exe>, default <build>/bin/jahlab).
+# EVERY PROCESS A BOOT RUNS PRINTS ITS COMPILE REPORT (SHADER-SYSTEM-1 stage 8) on its stdout, ONE result line each:
+# `compile-report: {feedback, cap, dropped, entries (counted), totals, layers}` - the self-test at its end, each tier boot
+# (warm_tier.js), the lab's boots through tests/support/warm_report.js (`LAB JS LOG: compile-report: ...`); the warm-up
+# shows every one (REPORT_LINE).
 # What a row draws beyond its tier's born World (its own scene, a sample, an engine fixture's content) it compiles once
 # more: a row wrapped by fresh_home.sh --warm promotes it on its own green run (every engine row; GPU rows run one at a
 # time, so the generation is its seed's); a row seeded by a WARM fixture (fresh_home.sh --setup) never promotes - its
@@ -312,6 +316,7 @@ elif [ -z "$FAKED" ] && [ "$RO" = 0 ]; then
 fi
 ENG_DSTAMP="$TESTS/.shadercache-engine.driver-key"
 APPX="${APP:-$BUILD/bin/Jahshaka}"; LABX="${LAB:-$BUILD/bin/jahlab}"
+REPORT_LINE='^(LAB JS LOG: )?compile-report: '   # a boot's process's compile report (the header's EVERY PROCESS)
 COLDROWS="${COLDROWS:-$BUILD/tests/test-cold-rows.txt}"; COLD_SDIR="$TESTS/.cold-rows"
 built_digest() {   # every staged media file's CONTENT, by its path under bin/media - what a cold row's own cache may
     # key on beyond the key (the seed's stamp hashes all of bin/media by content). NOT an exe's or the app's bytes: a relink
@@ -734,6 +739,7 @@ boot() {
     wall=$(tenths_since "$t0")
     grep -E 'fresh_home.sh|^gpu-lock: waited|^engine-selftest: .*-> (PASS|FAIL)|^warm_app_boot: |^LAB (END|FAILED)' "$log" |
         head -12
+    grep -E "$REPORT_LINE" "$log"   # every process's compile report (its stdout's result line), each shown
     RAN=1
     if [ $rc -ne 0 ]; then
         echo "warm-app-cache: the $name boot FAILED (exit $rc) after $(fmt_tenths "$wall") s - its log $log; the cache is not warm"
@@ -804,6 +810,7 @@ driver_boot() {
     wall=$(tenths_since "$t0")
     b1=$(du -sb "$dpath" 2>/dev/null | cut -f1)
     grep -E '^gpu-lock: waited' "$log" | head -1
+    grep -E "$REPORT_LINE" "$log"
     RAN=1
     if [ $rc -ne 0 ]; then
         echo "warm-app-cache: the $name boot FAILED (exit $rc) after $(fmt_tenths "$wall") s - its log $log"
@@ -912,7 +919,7 @@ for b in $RUN; do
         engine-off|engine-on)
             [ -x "$LABX" ] || { echo "warm-app-cache: no lab at $LABX" >&2; exit 2; }
             H="$TESTS/warm-engine-cache-home"; FH_ARGS="--warm --cache engine"; EXE="$LABX"
-            printf 'frames 4\nquit\n' > "$LABSCRIPT"
+            printf 'frames 4\njs load %s\njs run\nquit\n' "$SRC/tests/support/warm_report.js" > "$LABSCRIPT"   # (its report's line)
             LABCMD=(env "JAHSHAKA_SHADER_CACHE_DIR=$H/.local/share/Jahshaka/shadercache" JAH_TEXTURE_CACHE=0
                     "$LABX" --headless --no-stdin --size 960x540 --data-root "$H/run/lab" --env photon-rough --tier epic
                     --script "$LABSCRIPT")

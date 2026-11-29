@@ -798,6 +798,21 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
             if (gi.cascadeCommitShaderWaits != 0) return 1;
         }
     }
+    // THE BOOT's COMPILE REPORT ON STDOUT (SHADER-SYSTEM-1 stage 8: the warm-up prints it - scripts/warm-app-cache.sh shows
+    // the line of every process it boots): app.compileReport()'s totals and cache-layer reads with its entries COUNTED (4096
+    // entries are no line), the projection tests/support/warm_tier.js and warm_report.js print. A RESULT, never a log line.
+    if (ScriptEngine *scripting = window.scripting()) {
+        const ScriptResult r = scripting->evaluate(
+            QStringLiteral("(r => JSON.stringify({feedback: r.feedback, cap: r.cap, dropped: r.dropped, entries: r.entries.length, "
+                           "totals: r.totals, layers: r.layers}))(app.compileReport())"),
+            QStringLiteral("selftest-compile-report"), true, 0, ScriptRunPolicy::Off);
+        if (!r.ok) {
+            std::fprintf(stderr, "engine-selftest: the compile report could not be read: %s\n", qPrintable(r.toString()));
+            return 1;
+        }
+        std::printf("compile-report: %s\n", qPrintable(r.value.toString()));
+        std::fflush(stdout);
+    }
     // EVERY SHADER COMPILED (URGENT #83): the engine logs a program that fails to compile and survives it, so a
     // compute job whose shader fails never dispatches and the pictures above are merely wrong - a piece left out of
     // the light injection's list moved three hashes while every line here read PASS. Counted since the boot.

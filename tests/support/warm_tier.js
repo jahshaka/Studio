@@ -6,3 +6,8 @@
 // first dispatches (the startup gate's own quiet window is 30 frames).
 editor.frame(60);
 console.log("warm_tier: 60 frames drawn");
+// THE BOOT's COMPILE REPORT ON STDOUT (SHADER-SYSTEM-1 stage 8: the warm-up prints it): the totals and cache-layer reads, the
+// entries counted - the projection the selftest's end and warm_report.js (the lab's boots) print
+const r = app.compileReport();
+console.log("compile-report: " + JSON.stringify({feedback: r.feedback, cap: r.cap, dropped: r.dropped, entries: r.entries.length,
+                                                 totals: r.totals, layers: r.layers}));

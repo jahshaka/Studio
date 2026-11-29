@@ -83,6 +83,9 @@ if [ -n "${FAKE_PASS_LOG:-}" ]; then
     elif [ -z "${FAKE_PASS_ID:-}" ] && [ -f "$c/warm-pass.key" ]; then echo skipped >> "$FAKE_PASS_LOG"
     else echo ran >> "$FAKE_PASS_LOG"; rm -f "$c/warm-pass.key"; printf 'pass=%s|media=m|cache=c\n' "${FAKE_PASS_ID:-this-boot}" > "$c/warm-pass.key"; fi
 fi
+# THE PROCESS's COMPILE REPORT on its stdout (SHADER-SYSTEM-1 stage 8), the lab's through its console's prefix
+case " $* " in *" --headless "*) p="LAB JS LOG: " ;; *) p="" ;; esac
+echo "${p}compile-report: fake $*"
 exit 0
 APP
 chmod +x "$T/fake-app"
@@ -188,6 +191,10 @@ out=$(FAKE_RACE="$B/tests/.shadercache" DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B
 [ -e "$B/tests/.shadercache-engine.warm-key" ] && [ -e "$B/tests/.shadercache-engine.driver-key" ] &&
     grep -q 'shaders 3' "$B/tests/.shadercache-engine/cache-manifest.txt" &&
     ok "...while the engine rows' cache, booted by the lab and promoted, is stamped, and its -on boot after it" || no "the engine boots: '$out'"
+# THE WARM-UP PRINTS EVERY PROCESS's COMPILE REPORT (SHADER-SYSTEM-1 stage 8): the lab's two boots (off, on), their lines as
+# the lab prints them (red before: the boots' report lines were in their logs only)
+[ "$(echo "$out" | grep -c '^LAB JS LOG: compile-report: fake --headless ')" = 2 ] &&
+    ok "the warm-up shows the compile report of each lab boot (engine-off, engine-on)" || no "the lab boots' reports: '$out'"
 out=$("$W" "$BUILD" --check --tests-dir "$B/tests" "${F[@]}"); rc=$?
 [ $rc = 3 ] && echo "$out" | grep -q 'no warm-up recorded' && ok "...so the next call reads cold and warms again" || no "after the skip: '$out' rc $rc"
 out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${F[@]}"); rc=$?
@@ -196,6 +203,12 @@ out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${F[
     echo "$out" | grep -q "^warm_app_boot: test tier " && grep -q 'shaders 3' "$B/tests/.shadercache/cache-manifest.txt" &&
     ok "a promotion that lands (the shared cache replaced by the boot's grown one): stamped, then the -on boot" ||
     no "landed promotion: '$out' rc $rc"
+# ...and of each app process: the self-test of app-off and of app-on, and every tier boot of app-off (passed through
+# warm_app_boot.sh from its log)
+nt=0; [ -f "$BUILD/tests/test-boot-sets.txt" ] && nt=$(grep -c '^[^|]' "$BUILD/tests/test-boot-sets.txt")
+[ "$(echo "$out" | grep -c '^compile-report: fake --engine-selftest ')" = 2 ] &&
+    [ "$(echo "$out" | grep -c '^compile-report: fake --script .*/warm_tier\.js$')" = "$nt" ] &&
+    ok "the warm-up shows the compile report of each app process (2 self-tests, $nt tier boots)" || no "the app boots' reports ($nt tiers): '$out'"
 out=$("$W" "$BUILD" --check --tests-dir "$B/tests" "${F[@]}"); rc=$?
 [ $rc = 0 ] && [ "$out" = "warm at $key" ] && ok "...and the next call reads warm" || no "after the landing: '$out' rc $rc"
 # THE DISPLAY IS THE TREE's RIG (WORKFLOW-STREAMLINE-1 5.8: one way to get a display): with no DISPLAY a boot runs on

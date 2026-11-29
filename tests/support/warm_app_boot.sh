@@ -7,6 +7,8 @@
 #      app and VR rows declare, tests/CMakeLists.txt) - a row's tier draws its own permutations of the born World, which
 #      the all-features self-test never builds (log.engine: 3 pbs permutations, 256,658 bytes of pipelines a run).
 # All in ONE home, in order: each process loads the cache the one before it saved; the boot's promotion is fresh_home's.
+# Each process prints its COMPILE REPORT on stdout (`compile-report: {...}`, SHADER-SYSTEM-1 stage 8); a tier boot's line
+# is passed through to this script's stdout, its whole output kept in its log.
 # Exit: the first failing process's code.
 set -u
 APP=${1:?app}; PNG=${2:?png}; SETS=${3:?sets file}; LOGD=${4:?log dir}   # (each tier boot's log: <log-dir>/warm-tier-<n>.log)
@@ -20,8 +22,9 @@ while IFS='|' read -r tier needs; do
     [ -n "$tier" ] || continue
     n=$((n + 1))
     t0=$(date +%s)
-    JAHSHAKA_TEST_TIER="$tier" JAHSHAKA_TEST_NEEDS="$needs" "$APP" --script "$HERE/warm_tier.js" > "$LOGD/warm-tier-$n.log" 2>&1
-    rc=$?
+    JAHSHAKA_TEST_TIER="$tier" JAHSHAKA_TEST_NEEDS="$needs" "$APP" --script "$HERE/warm_tier.js" 2>&1 |
+        tee "$LOGD/warm-tier-$n.log" | grep '^compile-report: '
+    rc=${PIPESTATUS[0]}
     echo "warm_app_boot: test tier $tier, needs '$needs': exit $rc, $(( $(date +%s) - t0 )) s"
     [ $rc = 0 ] || { tail -20 "$LOGD/warm-tier-$n.log"; exit $rc; }
 done < "$SETS"
