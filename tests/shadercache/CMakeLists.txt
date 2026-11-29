@@ -260,7 +260,8 @@ set_tests_properties(shadercache.pipeline_guard PROPERTIES TIMEOUT 60 LABELS "sh
 # byte-identical (merge_refusals.py says the laws).
 add_test(NAME shadercache.merge_refusals
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/merge_refusals.py" "$<TARGET_FILE:jahlab>"
-                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py")
+                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py"
+                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_read.py")
 set_tests_properties(shadercache.merge_refusals PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_no_display(shadercache.merge_refusals)
 jah_builds(jahlab ROWS shadercache.merge_refusals)
@@ -283,7 +284,8 @@ jah_builds(jahengine ROWS shadercache.replay_use)
 jah_gpu_row(shadercache.compressed CLASS engine FRAMES 24   # 3 boots x 8 drawn
          COLD "the cache is the subject - three boots on a cache of its own, the first on an empty one compiles every program"
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/compressed.py" $<TARGET_FILE:jahengine>
-                 "${CMAKE_CURRENT_SOURCE_DIR}/script_compressed.js" "${CMAKE_SOURCE_DIR}/tests/support"
+                 "${CMAKE_CURRENT_SOURCE_DIR}/script_compressed.js"
+                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_read.py" "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py"
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.compressed PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_builds(jahengine ROWS shadercache.compressed)

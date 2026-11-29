@@ -24,7 +24,7 @@ THE LAWS:
       file's stored length and hash its manifest's) and its microcode layer decodes to its raw size again.
 RED ONCE (spikes/shader-system-1/w2b/red-once/shadercache.compressed.txt): the decompress removed - boot 2 refuses every
 layer ((2) red).
-Run: compressed.py <jahengine> <script_compressed.js> <tests/support>
+Run: compressed.py <jahengine> <script_compressed.js> <tests/support/shadercache_read.py> <tests/support/shadercache_check.py>
 """
 import importlib.util
 import os
@@ -100,13 +100,13 @@ def decoded(sr, d, name):
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 5:
         print(__doc__.strip().splitlines()[-1], flush=True)
         print(ROW + ": FAILED (1)", flush=True)
         return 1
-    jahengine, script, support = sys.argv[1:]
-    sr = load("shadercache_read", os.path.join(support, "shadercache_read.py"))
-    ck = load("shadercache_check", os.path.join(support, "shadercache_check.py"))
+    jahengine, script, read_py, check_py = sys.argv[1:]
+    sr = load("shadercache_read", read_py)
+    ck = load("shadercache_check", check_py)
     cache = os.path.abspath("compressed-cache")
     shutil.rmtree(cache, ignore_errors=True)
     os.makedirs(cache)

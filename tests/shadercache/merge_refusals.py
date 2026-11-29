@@ -16,7 +16,7 @@ THE LAWS:
   5  NOT WHOLE: a layer whose count claims a blob it does not hold (its manifest consistent) -> REFUSED
   6  IN USE: into's writer lock held by another process -> REFUSED
   and after every refusal INTO is byte-identical, nothing added (a lock file aside: the engine's own).
-usage: merge_refusals.py <jahlab binary> <tests/support/shadercache_check.py>"""
+usage: merge_refusals.py <jahlab binary> <tests/support/shadercache_check.py> <tests/support/shadercache_read.py>"""
 import fcntl
 import importlib.util
 import os
@@ -26,7 +26,7 @@ import subprocess
 import sys
 import tempfile
 
-lab, check_py = sys.argv[1], sys.argv[2]
+lab, check_py, read_py = sys.argv[1], sys.argv[2], sys.argv[3]
 def load(name, path):
     s = importlib.util.spec_from_file_location(name, path)
     m = importlib.util.module_from_spec(s)
@@ -35,7 +35,7 @@ def load(name, path):
 
 
 ck = load("shadercache_check", check_py)
-sr = load("shadercache_read", os.path.join(os.path.dirname(check_py), "shadercache_read.py"))
+sr = load("shadercache_read", read_py)
 fails = []
 KEY = "0123456789abcdef0123456789abcdef"
 
