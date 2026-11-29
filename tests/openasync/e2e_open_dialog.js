@@ -17,7 +17,13 @@
 //   (4) THE PLAYER begins at the step's start and plays at the reveal: no poll before the reveal saw it playing, the
 //       Player page was up (active) at a poll before it, and the first poll after it sees it playing with the
 //       dialog closed (modal false).
-// CONTROL: at rest after the open no modal window is up. RED with the dialog's modality removed: (1).
+//   (5) THE VIEW THE OPEN REVEALS IS WARMED, flagged as the editor's is: from the open's call through the revealed
+//       (Player) view's first frame after the reveal, no Hlms permutation's shader COMPILED in a frame
+//       (app.asyncShaders().graphicsCompiledInFrame, a process total, unmoved) - NOT VACUOUS: the K were compiled,
+//       on the service (its completed count moved by at least K over the same span).
+// CONTROL: at rest after the open no modal window is up. RED with the dialog's modality removed: (1). RED with the
+// Player's view left blocking (EnginePlayerView never sets its compile mode): (5), its permutations compiled in the
+// step's frames.
 var failures = 0;
 function ok(cond, msg) {
     if (cond) console.log("ok:   " + msg);
@@ -30,6 +36,8 @@ var guid = imported ? imported.guid : "";
 ok(!!guid, "the fixture's archive was imported (" + (guid || app.lastError()) + ")");
 
 app.setAsyncShaders(true);
+var K = 12;   // the fixture's permutations (e2e_open_dialog_fixture.js)
+var shaders0 = app.asyncShaders();
 ok(project.openAsync(guid, { play: true }) === true, "project.openAsync started the threaded open into the Player");
 var polls = 0, modalPolls = 0, modalBroken = 0, wasModal = false, back = 0, lastPercent = -1;
 var inFlightPolls = 0, remainingZero = 0, playedEarly = 0, activeBefore = false, afterReveal = null;
@@ -55,6 +63,8 @@ while (project.openState() === "opening" && ++polls < 200000) {
 }
 ok(project.openState() === "idle", "the open ran to the end (" + polls + " polls)");
 var end = app.openStats(), step = editor.openStep(), pz = player.state();
+editor.frame(1);   // the revealed view's first frame after the reveal (renderOneFrame draws every enabled view)
+var shaders1 = app.asyncShaders();
 if (!afterReveal) afterReveal = { modal: end.modal, playing: pz.playing, end: end.end };
 console.log("info: step " + J(step) + "; the reveal " + J(afterReveal) + "; bar " + J(end.bar));
 ok(modalPolls > 0 && modalBroken === 0, "(1) MODAL from the dialog's first line to the reveal (" + modalPolls
@@ -68,6 +78,10 @@ ok(playedEarly === 0 && activeBefore, "(4) the Player was up before the reveal a
    + " polls played early)");
 ok(afterReveal.playing === true && afterReveal.modal === false, "(4) at the reveal the Player plays and the dialog is "
    + "closed (" + J(afterReveal) + ")");
+var inFrame = shaders1.graphicsCompiledInFrame - shaders0.graphicsCompiledInFrame;
+var onService = shaders1.completed - shaders0.completed;
+ok(inFrame === 0 && onService >= K, "(5) the revealed view warmed: " + inFrame + " permutation(s) compiled in a frame "
+   + "through its first frame after the reveal, " + onService + " built on the service (at least " + K + ")");
 ok(app.openStats().modal === false, "CONTROL: at rest no modal window is up");
 
 if (failures) throw new Error("project.open_dialog: FAILED (" + failures + ")");

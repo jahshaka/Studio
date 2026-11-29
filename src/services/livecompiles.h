@@ -117,11 +117,11 @@ inline void arm(std::function<unsigned()> total)
 }
 inline bool armed() { return state().armed; }
 
-/// THE COMPILE MODE OF THE EDITOR'S VIEW (ASYNC-SHADERS-1). Startup compiles BLOCKING (the
+/// THE COMPILE MODE OF THE EDITOR'S AND THE PLAYER'S VIEWS (ASYNC-SHADERS-1). Startup compiles BLOCKING (the
 /// splash); after it a view compiles in the background and never freezes the window - an
 /// interactive open included (SHADER-SYSTEM-1 7.1: the open's world compiles on the service
 /// while its step draws frames; a compile window only names where a compile is counted). The
-/// viewport applies this to its view before every frame it draws.
+/// editor's viewport and the Player's view apply it to their views before the frames they draw.
 inline void setAsyncPolicy(bool on) { state().asyncPolicy = on; }
 inline bool asyncPolicy() { return state().asyncPolicy; }
 inline bool asyncNow()

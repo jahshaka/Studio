@@ -181,7 +181,8 @@ set_tests_properties(project.open_live PROPERTIES
 # carrying 12 material permutations the open's home never compiled -
 # the dialog application-modal to THE REVEAL, its bar never back and its remaining never 0 while the Materials work is
 # in flight, the reveal by the predicate within its frame bound, the Player begun at the step's start and played at the
-# reveal; CONTROL: no modal window at rest. It replaces the deleted canary scripting.e2e.presentation_state (the old
+# reveal, the view it reveals warmed (no permutation compiled in a frame through its first frame after the reveal, the
+# 12 built on the service); CONTROL: no modal window at rest. It replaces the deleted canary scripting.e2e.presentation_state (the old
 # 2-present reveal: gone). NEVER PROMOTED: its subject is the compile of permutations no other row's cache may hold.
 set(_dialog_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-open-dialog)
 file(MAKE_DIRECTORY ${_dialog_home}/run)

@@ -12,6 +12,7 @@
 #include "viewport/enginerenderdriver.h"
 #include "bridge/enginehost.h"
 #include "services/framemonitor.h"
+#include "services/livecompiles.h"
 #include "viewport/ieditorviewport.h"
 #include "viewport/keyboardstate.h"
 #include "irisgl/core/viewport.h"
@@ -138,6 +139,11 @@ bool EnginePlayerView::start(QString *why)
                        : tr("the Player's 3D view could not be created: %1").arg(viewCreationError());
         return false;
     }
+    // THE PLAYER's VIEW COMPILES AS THE EDITOR's DOES (ASYNC-SHADERS-1; SHADER-SYSTEM-1 7.3), set BEFORE the bind (a
+    // view hands its mode to the scene it binds) and before its first frame: an open into the Player draws this view
+    // in the step's boundary frames (renderOneFrame draws every enabled view), and a blocking view there compiled its
+    // permutations in the frame behind a frozen dialog. Kept every driver frame by syncFrame.
+    view()->setAsyncShaders(livecompiles::asyncNow());
     if (!mScene->attach(view())) {
         view()->setEnabled(false);
         if (why)
@@ -420,6 +426,7 @@ void EnginePlayerView::syncFrame()
     // compares when nothing moved, so it belongs at the top of the only edge
     // that did not already have it.
     adoptEditorScene();
+    view()->setAsyncShaders(livecompiles::asyncNow());   // the compile mode, every frame (start()'s note)
     if (!mScene->attach(view())) return;
     // THE FRAME ABOUT TO BE RENDERED IS A PLAYER FRAME (RENDER_LOOP_MONITOR_SPEC
     // §4.2's frame reason). This runs inside the driver's beforeFrame, after the
