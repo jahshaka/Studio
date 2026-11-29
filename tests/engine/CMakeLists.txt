@@ -1263,7 +1263,7 @@ set(JAH_LOBE_PIECES
 add_executable(test_lobe_energy test_lobe_energy.cpp)
 set_target_properties(test_lobe_energy PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(test_lobe_energy PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
-jah_glsl_as_cpp(test_lobe_energy OUT jah_lobe_pieces.h PIECES ${JAH_LOBE_PIECES} OUT_PARAMS 5 ARRAYS 0)
+jah_glsl_as_cpp(test_lobe_energy OUT jah_lobe_pieces.h PIECES ${JAH_LOBE_PIECES} OUT_PARAMS 12 ARRAYS 0)
 add_test(NAME engine.lobe_energy COMMAND test_lobe_energy)
 set_tests_properties(engine.lobe_energy PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.lobe_energy)
@@ -1274,7 +1274,7 @@ jah_no_display(engine.lobe_energy)
 add_executable(lobe_picture ${CMAKE_SOURCE_DIR}/tests/support/lobe_picture.cpp)
 set_target_properties(lobe_picture PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(lobe_picture PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
-jah_glsl_as_cpp(lobe_picture OUT jah_lobe_pieces.h PIECES ${JAH_LOBE_PIECES} OUT_PARAMS 5 ARRAYS 0)
+jah_glsl_as_cpp(lobe_picture OUT jah_lobe_pieces.h PIECES ${JAH_LOBE_PIECES} OUT_PARAMS 12 ARRAYS 0)
 target_link_libraries(lobe_picture PRIVATE IrisGL Qt6::Gui)
 
 # spec_albedo_table (MATERIAL-ENERGY-1 stage 3a; a TOOL, no row) — THE GENERATOR of irisgl's PhotonSpecularAlbedo.h: the

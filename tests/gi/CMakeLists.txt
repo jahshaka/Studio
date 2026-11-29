@@ -825,7 +825,7 @@ target_include_directories(test_gi_lobe_parity PRIVATE ${CMAKE_SOURCE_DIR}/irisg
 jah_glsl_as_cpp(test_gi_lobe_parity OUT jah_lobe_pieces.h
     PIECES "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahBrdf_piece_all.any"
            "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahSpecularAlbedo_piece_all.any"
-    OUT_PARAMS 5 ARRAYS 0)
+    OUT_PARAMS 12 ARRAYS 0)
 target_link_libraries(test_gi_lobe_parity PRIVATE JahshakaEngine)
 add_dependencies(test_gi_lobe_parity JahshakaEngineMedia)
 jah_gpu_row(gi.lobe_parity CLASS engine FRAMES 2 COMMAND test_gi_lobe_parity

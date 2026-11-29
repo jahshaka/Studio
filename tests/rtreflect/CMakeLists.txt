@@ -120,7 +120,7 @@ target_include_directories(test_sphere_glint_energy PRIVATE ${CMAKE_SOURCE_DIR}/
 jah_glsl_as_cpp(test_sphere_glint_energy OUT jah_lobe_pieces.h
     PIECES "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahBrdf_piece_all.any"
            "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahSpecularAlbedo_piece_all.any"
-    OUT_PARAMS 5 ARRAYS 0)
+    OUT_PARAMS 12 ARRAYS 0)
 add_test(NAME rtreflect.sphere_glint_energy COMMAND test_sphere_glint_energy WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(rtreflect.sphere_glint_energy PROPERTIES LABELS "engine" TIMEOUT 60)
 jah_no_display(rtreflect.sphere_glint_energy)
