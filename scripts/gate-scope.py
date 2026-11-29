@@ -203,7 +203,7 @@ OGRE_SCENE_FUNCTIONS = {
     # fixtures' door onto the engine's record (EngineInspect.h)
     "bindEngine": _CORE, "publishBonePoses": ["skeletal", "avatar", "sockets", "mirror"],
     # COLD-BOOT-1 item 3: the frame's completeness, noted for every drawn scene before its cards plan (giAtRest, the rest)
-    "noteFrameCompleteness": _CORE,
+    "noteFrameCompleteness": _CORE, "pictureTerms": _CORE,   # (7.1: the picture's terms, read by the capture's rule too)
     # SHADER-SYSTEM-1 stage 7, P3: the ray routes' landed sets (the door's input) and the ahead pass's count, latched there
     **{f: ["gi"] + _CORE for f in ("aheadPassOff", "aheadPassesPrepared", "noteAheadPass", "noteRouteAheadWanted",
                                    "noteRouteNotReady", "routeSetBuilt")},
@@ -312,7 +312,7 @@ OGRE_VIEW_FUNCTIONS = {
     **{f: ["shadercache", "threading"] for f in ("setAsyncShaders", "asyncShaders", "computeHlms")},
     **{f: ["capture", "engine"] for f in ("requestFrameCapture", "excludeFromCapture", "capturesWith",
                                           "ensureCaptureWorkspace", "beginFrameCapture", "downloadLayer0", "mapTicket",
-                                          "recordFrameCapture", "frameCaptureState", "takeFrameCapture",
+                                          "recordFrameCapture", "closeFrameCapture", "frameCaptureState", "takeFrameCapture",
                                           "destroyCaptureWorkspace", "releaseFrameCapture")},
 }
 # A FUNCTION THE MAPS DO NOT NAME (a NEW function, round 15): its NAME's keywords, first match — only a name no keyword

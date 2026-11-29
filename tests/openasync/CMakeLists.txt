@@ -164,7 +164,8 @@ foreach(OPEN_LIVE_PHASE fixture async control)
 endforeach()
 set(_live_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-open-live)
 file(MAKE_DIRECTORY ${_live_home}/run)
-jah_gpu_row(project.open_live CLASS app TIER epic NEEDS photon TEST_WINDOW
+# FRAMES 225: an LD_PRELOAD meter of Ogre::Root::_fireFrameEnded over one warm run (70 + 70 + 85, the three launches).
+jah_gpu_row(project.open_live CLASS app TIER epic NEEDS photon TEST_WINDOW FRAMES 225
          COMMAND ${JAH_FRESH_HOME} --warm ${_live_home} --
                  sh ${CMAKE_CURRENT_SOURCE_DIR}/open_live.sh $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
                  ${CMAKE_CURRENT_BINARY_DIR}/e2e_open_live_fixture.js ${CMAKE_CURRENT_BINARY_DIR}/e2e_open_live_async.js
