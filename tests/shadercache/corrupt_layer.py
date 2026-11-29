@@ -19,13 +19,11 @@ EMPTY: JAHSHAKA_SHADER_CACHE_DIR, never the box's shared cache):
   D. compute.bin, its record count raised to 2^64-1.
 THE LAWS:
   (1) BOUNDED: every boot exits 0 within its bound and prints its line;
-  (2) A, B, C REFUSED, THE GENERATION COLD ONCE (spec :95, today's "load failed (...) - starting cold"): the case's layer
-      named in layersNotLoaded, no microcode and no Hlms layer loaded, and it compiles exactly boot 0's count (nothing of
-      the refused generation reached Ogre: the CONTROL above zero);
-  (3) D DROPPED ALONE (ShaderCache::loadCompute: "not a compute layer - dropped, the other layers stand"): compute named
-      in layersNotLoaded with no record loaded, the microcode and an Hlms layer loaded; its save files boot 0's record
-      count again (the CONTROL above zero; its programs' SPIR-V is the microcode's, so nothing compiles);
-  (4) ...AND EACH SAVE MAKES IT WHOLE: after every boot the directory is one consistent generation (shadercache_check)
+  (2) EVERY CASE REFUSED, THE GENERATION COLD ONCE (spec :95, ONE RULE FOR EVERY LAYER, the compute layer's too:
+      "load failed (...) - starting cold"): the case's layer named in layersNotLoaded, no microcode, no Hlms layer and no
+      compute record loaded, and it compiles exactly boot 0's count (nothing of the refused generation reached Ogre: the
+      CONTROL above zero); a compute case's save files boot 0's record count again (its CONTROL above zero);
+  (3) ...AND EACH SAVE MAKES IT WHOLE: after every boot the directory is one consistent generation (shadercache_check)
       whose case layer decodes to its manifest's raw size.
 RED ONCE (spikes/shader-system-1/w2b/red-once/shadercache.corrupt_layer.txt): at the parent (the loaders unchecked).
 Run: corrupt_layer.py <jahengine> <script_compressed.js> <tests/support/shadercache_read.py> <tests/support/shadercache_check.py>
@@ -217,26 +215,23 @@ def main():
             if not b:
                 continue
             ran += 1
+            law(layer in b["notLoaded"] and not b["microcode"] and b["hlms"] == 0 and b["compute"] == 0 and
+                b["compiled"] == b0["compiled"] > 0,
+                "(2) case %s REFUSED, THE GENERATION COLD: layersNotLoaded %s, microcode %d, %d hlms layer(s), %d compute "
+                "record(s), compiled %d of a cold generation's %d"
+                % (case, ",".join(b["notLoaded"]) or "-", b["microcode"], b["hlms"], b["compute"], b["compiled"],
+                   b0["compiled"]))
             if layer == "compute":
                 before, after = records(sr, pristine), records(sr, cache)
-                law("compute" in b["notLoaded"] and b["compute"] == 0 and b["microcode"] and b["hlms"] > 0 and
-                    after == before > 0,
-                    "(3) case %s DROPPED ALONE: layersNotLoaded %s, %d compute record(s) loaded, microcode %d, %d hlms "
-                    "layer(s); its save filed %d record(s) again of boot 0's %d (the CONTROL above zero)"
-                    % (case, ",".join(b["notLoaded"]) or "-", b["compute"], b["microcode"], b["hlms"], after, before))
-            else:
-                law(layer in b["notLoaded"] and not b["microcode"] and b["hlms"] == 0 and
-                    b["compiled"] == b0["compiled"] > 0,
-                    "(2) case %s REFUSED, THE GENERATION COLD: layersNotLoaded %s, microcode %d, %d hlms layer(s), "
-                    "compiled %d of a cold generation's %d"
-                    % (case, ",".join(b["notLoaded"]) or "-", b["microcode"], b["hlms"], b["compiled"], b0["compiled"]))
+                law(after == before > 0, "(2) case %s: its save filed %d compute record(s) again of boot 0's %d (the "
+                                         "CONTROL above zero)" % (case, after, before))
             rc, why = ck.check(cache)
             try:
                 back = len(sr.read_layer(os.path.join(cache, name)))
             except (OSError, ValueError):
                 back = -1
             law(rc == 0 and back == raw_of(cache, name) >= 0,
-                "(4) case %s's save made it whole: %s; %s decodes to %d of its raw %d" % (case, why, name, back,
+                "(3) case %s's save made it whole: %s; %s decodes to %d of its raw %d" % (case, why, name, back,
                                                                                         raw_of(cache, name)))
         if ran != len(cases):
             FAILS.append("%d of the %d cases ran" % (ran, len(cases)))
