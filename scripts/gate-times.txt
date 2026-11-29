@@ -753,4 +753,4 @@ shadercache.replay_use 4.11  solo 2026-11-29 at 5624238f4 (spec.sh reprice, run 
 engine.compile_reasons 0.00  solo 2026-11-29 at 5535e23bb (spec.sh reprice, run 20261129T203536-5535e23bb-p2535682)
 engine.creation_feedback 2.43  solo 2026-11-29 at d840371e9 (spec.sh reprice, run 20261129T205030-d840371e9-p2719071)
 shadercache.compressed 4.54  solo 2026-11-29 at ccb0700a7 (spec.sh reprice, run 20261129T221743-ccb0700a7-p3977003)
-shadercache.corrupt_layer 8.57  solo 2026-11-29 at 48d61ec38 (spec.sh reprice, run 20261129T224955-48d61ec38-p346209)
+shadercache.corrupt_layer 14.00  solo 2026-11-29 at 8a6ae76d3 (spec.sh reprice, run 20261129T232608-8a6ae76d3-p954291)
