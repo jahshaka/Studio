@@ -42,8 +42,9 @@ ENGINE_CMAKE = 'irisgl/engine/CMakeLists.txt'
 OGRE_CMAKE = 'cmake/IncludeOgre.cmake'
 # THE FLOORS (3): the files each path set read at irisgl 23b2725c0 / fork 6828d2d78 (engine: shaders and C++ of
 # src/media/include; staged: the shaders of the 9 folders the staging copies from outside irisgl/engine - the fork's
-# Hlms Common/Pbs/Unlit, 2.0/scripts/materials Common/HDR/Tutorial_SSAO/Tutorial_SMAA, Compute/Tools, Compute/Algorithms/IBL)
-FLOORS = {'engine': 335, 'staged': 115}
+# Hlms Common/Pbs/Unlit, 2.0/scripts/materials Common/HDR/Tutorial_SSAO/Tutorial_SMAA, Compute/Tools, Compute/Algorithms/IBL);
+# staged 114 since fork 294d0d098 (MATERIAL-ENERGY-1 stage 4 deleted the Pbs piece JahDiffuseAlbedo_piece_all.any)
+FLOORS = {'engine': 335, 'staged': 114}
 SEAM_LINE = re.compile(r'#\s*(define\s+\w+|ifndef\s+JAH_RQ_GLSL\s*$|endif\s*$)')
 COPY = re.compile(r'copy_directory\s+"\$\{(\w+)\}([^"]*)"')
 STAGE_FORM = re.compile(r'\bcopy_directory\b|-E\s+copy(_if_different)?\b|\bfile\s*\(\s*COPY\b')
