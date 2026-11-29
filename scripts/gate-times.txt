@@ -759,3 +759,4 @@ shadercache.corrupt_layer.enum 2.04  solo 2026-11-29 at 92a68c211 (spec.sh repri
 shadercache.corrupt_layer.ceiling 2.05  solo 2026-11-29 at 92a68c211 (spec.sh reprice, run 20261129T233824-92a68c211-p1192035)
 shadercache.corrupt_layer.clean 0.02  solo 2026-11-29 at 92a68c211 (spec.sh reprice, run 20261129T233824-92a68c211-p1192035)
 source.shader_local_arrays 2.34  solo 2026-11-29 at e8e248f55 (spec.sh reprice, run 20261129T173311-e8e248f55-p89101)
+gi.feedback_closed_box.open 2.62  by hand (spec.sh reprice, 2026-11-29)

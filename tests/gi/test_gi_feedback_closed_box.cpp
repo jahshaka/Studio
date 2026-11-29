@@ -17,7 +17,9 @@
 // The pair's two-surface Jacobi matrix [[0, a1], [a2 F21, a2 (1 - F21)]] (F21 = (r1 / r2)^2) has eigenvalues
 // (a2 (1 - F21) +- sqrt( (a2 (1 - F21))^2 + 4 a1 a2 F21 )) / 2 = +0.973, -0.101: the operator's spectral radius 0.973, and
 // a sign-flipping mode (-s) - the two-surface exchange the iteration must not orbit in.
-// THE PARTS: box.fixed / pair.fixed ((i) alone), box.up / box.down (the emission stepped up; the down row steps it up to
+// THE OPEN PLANE (part open, (iv) alone): the box's emitting floor slab under a ONE-SIDED open quad whose back it sees -
+// the control of GATHER-TRUTH-1 stage 1's mark (a half hidden only where its start lies inside closed geometry).
+// THE PARTS: box.fixed / pair.fixed ((i) alone), open ((iv) alone), box.up / box.down (the emission stepped up; the down row steps it up to
 // its rest and back), pair.up / pair.down (the same, the spheres), scroll (gi.scroll_slab
 // G's ingredients: a two-cascade 64-cell chain at High - 5 m / 20 m - the roof open to a sun of 5 and a sky of 0.05, an
 // emissive panel in the slab a pinned cascade-0 scroll brings in), lamp.up / lamp.down (an interior lamp 8 -> 12 and,
@@ -105,6 +107,7 @@ const float kHalfX = 4.0f;
 const float kHalfZ = 4.0f, kHeight = 4.0f, kThick = 0.3f;
 const float kR1 = 1.0f, kR2 = 3.0f;
 const Vec3 kSphereCentre(0.0f, 4.0f, 0.0f);
+const float kOpenHeight = 0.5f, kOpenSide = 6.0f;
 
 double storeStep(double L)
 {
@@ -153,6 +156,16 @@ MeshData sphereMesh(float r, bool inward, int seg = 96, int rings = 48)
             if (inward) d.indices.insert(d.indices.end(), { a, b, a + 1, a + 1, b, b + 1 });
             else d.indices.insert(d.indices.end(), { a, a + 1, b, a + 1, b + 1, b });
         }
+    return d;
+}
+/// a ONE-SIDED unit quad in the y = 0 plane (x, z in [-0.5, 0.5]), its one face looking +y (unitCubeMesh's +y face's
+/// winding): an open surface, no solid behind it
+MeshData quadMesh()
+{
+    MeshData d;
+    d.positions = { -0.5f, 0.0f, 0.5f, 0.5f, 0.0f, 0.5f, 0.5f, 0.0f, -0.5f, -0.5f, 0.0f, -0.5f };
+    d.normals = { 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f };
+    d.indices = { 0u, 1u, 2u, 0u, 2u, 3u };
     return d;
 }
 
@@ -313,6 +326,17 @@ int main(int argc, char **argv)
         sky[0] = sky[1] = sky[2] = 0.5f;
         s->setAmbientSh(sky);
         enginetest::testCameraLookAt(view, Vec3(0.0f, 2.0f, 0.0f), Vec3(0.0f, 2.0f, -3.0f));
+    } else if (scene == "open") {
+        // THE OPEN PLANE (the control of GATHER-TRUTH-1 stage 1's mark): the box's emitting floor slab (a closed solid,
+        // E, rho) under a ONE-SIDED OPEN quad kOpenSide wide at kOpenHeight, its one face looking UP - the floor's top
+        // sees the quad's BACK; no sky, nothing else
+        emitters.push_back(slab(s, Vec3(0.0f, -0.5f * kThick, 0.0f), Vec3(2.0f * kHalfX + 2.0f * kThick, kThick,
+                                                                         2.0f * kHalfZ + 2.0f * kThick), kE));
+        const NodeId q = s->createNode();
+        s->attachMesh(q, s->createMesh(quadMesh()), material(s, kRho, 0.0f));
+        enginetest::setNodePosition(s, q, Vec3(0.0f, kOpenHeight, 0.0f));
+        enginetest::setNodeScale(s, q, Vec3(kOpenSide, 1.0f, kOpenSide));
+        enginetest::testCameraLookAt(view, Vec3(0.0f, 2.0f, 0.0f), Vec3(0.0f, 0.0f, -3.0f));
     } else {
         const float w = 2.0f * kHalfX + 2.0f * kThick, d = 2.0f * kHalfZ + 2.0f * kThick;
         emitters.push_back(slab(s, Vec3(0.0f, -0.5f * kThick, 0.0f), Vec3(w, kThick, d), kE));
@@ -595,12 +619,53 @@ int main(int argc, char **argv)
                          "orbit floor of its reference");
     };
 
+    // (iv) A HALF IS HIDDEN ONLY WHERE ITS START LIES INSIDE CLOSED GEOMETRY (the open part; GATHER-TRUTH-1 stage 1's
+    // mark, CODING_RULES 1: what blocks blocks): the floor's top under the open quad starts in free space, so its half is
+    // visible and keeps its light - its stored light over its coverage at least its own emission E (every other term of
+    // the transport is non-negative: L = E + rho (the gather) >= E), within a code (0.01 E). A mark that hid it (its light
+    // zeroed) leaves the covered half with no light. Read on the cells under the quad at least half a metre inside its
+    // edges, whose +y half the voxeliser covered (the floor's top).
+    const auto openLaw = [&]() {
+        GiVoxelVolume v;
+        const float in = 0.5f * kOpenSide - 0.5f;   // (the cells whose centre lies half a metre inside the quad's edges)
+        if (!s->giVoxelVolume(0, v) || !v.available || v.halfLight.empty() || v.coverageP.empty()) {
+            std::printf("FAIL: the open part's cells read back\n");
+            ++failures;
+            return;
+        }
+        size_t n = 0, lost = 0, low = 0;
+        double mean = 0.0, least = 1e30;
+        for (int z = 0; z < v.depth; ++z)
+            for (int y = 0; y < v.height; ++y)
+                for (int x = 0; x < v.width; ++x) {
+                    const size_t c = (size_t(z) * v.height + y) * v.width + x;
+                    const float px = v.origin[0] + v.cell[0] * (x + 0.5f), py = v.origin[1] + v.cell[1] * (y + 0.5f),
+                                pz = v.origin[2] + v.cell[2] * (z + 0.5f);
+                    if (std::fabs(px) > in || std::fabs(pz) > in || std::fabs(py) > v.cell[1]) continue;
+                    if (!(v.coverageP[4 * c + 1] > 0.5f)) continue;   // (the floor's top: its +y half covered)
+                    ++n;
+                    const float *side = &v.halfLight[(((size_t(z) * v.height + y) * 6u + 3u) * v.width + x) * 4u];
+                    if (!(side[3] > 0.5f)) { ++lost; continue; }
+                    const double L = std::max(std::max(side[0], side[1]), side[2]) / side[3];
+                    mean += L;
+                    least = std::min(least, L);
+                    if (L < 0.99 * kE) ++low;
+                }
+        std::printf("   (iv) the open plane: %zu floor-top halves under the quad; %zu hold no light, %zu under 0.99 E; their "
+                    "mean %.6f, the least %.6f (E %.3f)\n", n, lost, low, n > lost ? mean / double(n - lost) : 0.0,
+                    n > lost ? least : 0.0, double(kE));
+        enginetest::lawLine((part + "_lost").c_str(), double(lost + low), "halves", "==", 0.0);
+        CHECK(n > 0, "(iv) the floor's top under the open quad is read (the control: covered halves found)");
+        CHECK(lost == 0 && low == 0, "(iv) A VISIBLE HALF KEEPS ITS LIGHT: every floor-top half under the open quad holds at "
+                                     "least its emission");
+    };
+
     const bool stepped = scene == "box" || scene == "pair" || scene == "lamp";
-    const bool fixedPart = (scene == "box" || scene == "pair") && step == "fixed";
+    const bool fixedPart = ((scene == "box" || scene == "pair") && step == "fixed") || (scene == "open" && step.empty());
     if ((stepped && step != "up" && step != "down" && !fixedPart) || (room && !step.empty() && step != "up") ||
-        (scene == "scroll" && !step.empty()) || (!stepped && !room && scene != "scroll")) {
-        std::printf("FAIL: the part %s (box.fixed|box.up|box.down|pair.fixed|pair.up|pair.down|lamp.up|lamp.down|room|scroll)\n",
-                    part.c_str());
+        (scene == "scroll" && !step.empty()) || (!stepped && !room && scene != "scroll" && !fixedPart)) {
+        std::printf("FAIL: the part %s (box.fixed|box.up|box.down|pair.fixed|pair.up|pair.down|lamp.up|lamp.down|room|scroll|"
+                    "open)\n", part.c_str());
         return 1;
     }
     // (the lamp and room parts: an interior lamp of 8 at the room's centre from the start - the first rest is the lamp's)
@@ -630,7 +695,9 @@ int main(int argc, char **argv)
     if (gi.ddgi == GiToggle::On) route.field();
     if (gi.cards) route.cards();
     enginetest::requireRoutes(view, s, route, ("gi.feedback " + part + "'s view at the first rest").c_str());
-    if (fixedPart) {
+    if (scene == "open") {
+        openLaw();
+    } else if (fixedPart) {
         fixedPointLaw();
     } else if (scene == "box" || scene == "pair") {
         // the steps: the emission doubled (UP); for the DOWN row, doubled to its rest and then halved back

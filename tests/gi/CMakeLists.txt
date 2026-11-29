@@ -741,6 +741,9 @@ set_tests_properties(gi.share_law PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscr
 #         .room_geom) StillPicture - the screen-probe gather, the store, the field (and .room's the cards); the store parts
 #         (.up, .down, .scroll, the pair) Live - the screen-probe gather (since ROUTE-ROWS-1 stage 0) and the store
 #         (store laws only; the view exists to tick the frame). GI live at the shipped default updateBudget 1 everywhere.
+#   (iv)  A HALF IS HIDDEN ONLY WHERE ITS START LIES INSIDE CLOSED GEOMETRY (row .open, GATHER-TRUTH-1 stage 1's control):
+#         the emitting floor slab under a one-sided open quad whose BACK it sees - every floor-top half under the quad keeps
+#         at least its emission (0 halves lost); red under a back-face rule ("any ray met a back face": 4096 of 4096 lost).
 #   .scroll: gi.scroll_slab G's two-cascade chain at High, a pinned cascade-0 scroll bringing an emissive panel in - it comes
 #         to rest and (iii) holds after it.
 add_executable(test_gi_feedback_closed_box test_gi_feedback_closed_box.cpp)
@@ -757,6 +760,8 @@ target_compile_definitions(test_gi_feedback_closed_box PRIVATE
 target_link_libraries(test_gi_feedback_closed_box PRIVATE JahshakaEngine)
 add_dependencies(test_gi_feedback_closed_box JahshakaEngineMedia)
 jah_gpu_row(gi.feedback_closed_box.fixed CLASS engine FRAMES 202 COMMAND test_gi_feedback_closed_box box.fixed
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_gpu_row(gi.feedback_closed_box.open CLASS engine FRAMES 37 COMMAND test_gi_feedback_closed_box open
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_facing_pair.fixed CLASS engine FRAMES 797 COMMAND test_gi_feedback_closed_box pair.fixed
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
@@ -784,7 +789,7 @@ jah_gpu_row(gi.feedback_closed_box.room_geom CLASS engine FRAMES 148
          COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/feedback_lamp.sh $<TARGET_FILE:test_gi_feedback_closed_box>
                  ${CMAKE_CURRENT_BINARY_DIR}/work/feedback_room_geom room geom
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(gi.feedback_closed_box.fixed gi.feedback_facing_pair.fixed
+set_tests_properties(gi.feedback_closed_box.fixed gi.feedback_facing_pair.fixed gi.feedback_closed_box.open
                      gi.feedback_closed_box.up gi.feedback_closed_box.down gi.feedback_facing_pair.up
                      gi.feedback_facing_pair.down gi.feedback_closed_box.lamp.up gi.feedback_closed_box.lamp.down
                      gi.feedback_closed_box.room gi.feedback_closed_box.room_geom
