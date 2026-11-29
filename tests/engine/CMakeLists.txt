@@ -1313,3 +1313,15 @@ jah_gpu_row(engine.service_priority CLASS engine FRAMES 120
          COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_service_priority.js" --test-doors --name engine.service_priority
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.service_priority PROPERTIES TIMEOUT 60 LABELS "engine")
+
+# engine.cache_refused_device (SHADER-SYSTEM-1, batch 4's fix) — A REFUSED DEVICE LEAVES THE SHADER CACHE AS IT WAS (the
+# lead's law: a cache that was never loaded never saves; cache_refused_device.py says the laws): the row's home holds the
+# shared warm engine cache, read file by file; jahengine runs a scene before any view under the device fault injection
+# (refused: the cache never loaded) and tears down; the files read again are the same, byte for byte. CONTROL: the home's
+# cache was warm. Batch 4's feature end: engine.ray_refusal's refused engines emptied the box's shared engine cache.
+jah_gpu_row(engine.cache_refused_device CLASS engine FRAMES 0
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/cache_refused_device.py" $<TARGET_FILE:jahengine>
+                 "${CMAKE_CURRENT_SOURCE_DIR}/script_cache_refused_device.js"
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.cache_refused_device PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_builds(jahengine ROWS engine.cache_refused_device)
