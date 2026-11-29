@@ -4,10 +4,14 @@
 // same numbers in, same strings out.
 #pragma once
 
+#include "jahshaka/engine/Shaders.h"   // BuildProgressRow: a header-only struct (no engine link here)
+
 #include <string>
 #include <vector>
 
 namespace lab {
+
+using BuildRows = std::vector<jahshaka::engine::BuildProgressRow>;
 
 struct OverlayInput
 {
@@ -27,10 +31,24 @@ struct OverlayInput
     /// folder, its state ("loaded", "ran ok, 3 checks", "FAILED (1)", "ran: no checks", "no scripts in <folder>") and
     /// the first error line of its last run
     std::string js, jsFolder, jsState, jsError;
+    /// WHAT BUILDS (lab 0.4): the engine's ONE rule's answer, buildProgressRows (empty: no work, no row)
+    BuildRows building;
 };
 
 /// The rows, top to bottom.
 std::vector<std::string> overlayRows(const OverlayInput &in);
+
+/// LAB 0.4, THE LAB SAYS WHAT IT BUILDS - every word from the engine's ONE rule's rows (jahshaka/engine/Shaders.h
+/// buildProgressRows: remaining never 0 while a set's work is in flight; done = intake closed and remaining 0).
+/// One row's words: "<set> <remaining> left (<landed> of <total>)", "<set> done (<landed> of <total>)"; the set's
+/// older batch (batch 1) is named "<set> (older batch)".
+std::string buildingLine(const jahshaka::engine::BuildProgressRow &r);
+/// The LAB BUILDING lines to print now, ONCE PER CHANGE: "LAB BUILDING " + each row of `now` whose words differ from
+/// the same set's same batch in `prev` (the caller's previous answer) or that `prev` did not have.
+std::vector<std::string> buildingPrints(const BuildRows &now, const BuildRows &prev);
+/// A set's NEWEST batch ENDED in this answer: a batch-0 row of one of `sets` done now that `prev` did not show done
+/// (the rule shows a set done only after an answer that showed it working). Lab 0.5's save at a batch's end.
+bool batchEnded(const BuildRows &now, const BuildRows &prev, const std::vector<std::string> &sets);
 /// A count with thousands separators ("1,234,567").
 std::string grouped(unsigned long long n);
 

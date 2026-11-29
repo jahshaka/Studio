@@ -11,6 +11,7 @@
 
 #include "labcamera.h"
 #include "labcommands.h"
+#include "laboverlay.h"
 #include "labscene.h"
 #include "labwindow.h"
 #include "envs/env.h"
@@ -177,9 +178,10 @@ private:
     /// --headless and --no-idle-frames stay lockstep and synchronous
     bool mAsync = false;
     unsigned long long mRaysLanded = 0;   ///< the ray builds landed as the last frame closed (each arrival printed)
-    /// (lab 0.5) the newest batch of each shader set - Materials, Lighting, Ray tracing - DONE as the last frame closed:
-    /// a batch's end saves the shader cache
-    bool mBatchDone[3] = { false, false, false };
+    /// (lab 0.4) the engine's ONE rule's answer as the last frame closed (buildProgressRows: its own `prev`): the overlay's
+    /// building row, the LAB BUILDING lines once per change, and (lab 0.5) a batch's end - Materials, Lighting, Ray
+    /// tracing - saving the shader cache
+    BuildRows mBuildRows;
     std::chrono::steady_clock::time_point mStart;
 
     // THE SCRIPT (LAB-SCRIPTS-1): the loaded file, the LAST run's host (kept until the next run, `js clear` or the end,

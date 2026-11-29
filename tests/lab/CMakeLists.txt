@@ -103,6 +103,18 @@ add_test(NAME lab.js_folder COMMAND test_lab_js_folder)
 set_tests_properties(lab.js_folder PROPERTIES TIMEOUT 60 LABELS "lab" JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(lab.js_folder)
 
+# lab.building_rows (SHADER-SYSTEM-1 lab 0.4) — THE LAB SAYS WHAT IT BUILDS (test_lab_building_rows.cpp says the law): the
+# overlay's building row and the LAB BUILDING lines are words over the engine's ONE rule's rows - hidden at no work, never
+# "0 left" or "done" while work remains, printed once per change, a batch's end seen once (lab 0.5's save). The overlay and
+# the rule compile alone (src/lab/laboverlay.cpp, irisgl/engine/src/BuildProgress.cpp): a CPU code row.
+add_executable(test_lab_building_rows test_lab_building_rows.cpp ${CMAKE_SOURCE_DIR}/src/lab/laboverlay.cpp
+               ${CMAKE_SOURCE_DIR}/irisgl/engine/src/BuildProgress.cpp)
+set_target_properties(test_lab_building_rows PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_lab_building_rows PRIVATE ${CMAKE_SOURCE_DIR}/src/lab ${CMAKE_SOURCE_DIR}/irisgl/engine/include)
+add_test(NAME lab.building_rows COMMAND test_lab_building_rows)
+set_tests_properties(lab.building_rows PROPERTIES TIMEOUT 60 LABELS "lab" JAHSHAKA_TEST_FRAMES 0)
+jah_no_display(lab.building_rows)
+
 # lab.strip_click (LAB-SCRIPTS-1 stage 2) — THE STRIP's RUN BUTTON RUNS THE SCRIPT: the lab in a WINDOW on the rig's display,
 # a real click (xdotool) on Run is `js run` through the one parser; F9 is the control (strip_click.sh says the law). The
 # first frame and 2 x 3 frames after the inputs - EXACTLY (--no-idle-frames: the window draws only what is asked).

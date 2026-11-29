@@ -564,18 +564,17 @@ void Session::frame()
                         sh.rayBuildsJoinedWaiting);
             std::fflush(stdout);
         }
-        // THE CACHE AT EACH BATCH's END (lab 0.5): a shader set's newest batch DONE (its intake closed, nothing of it
-        // left: Shaders.h's rule) saves - the copy chunked over the frames, the file on the engine's writer, off the
-        // frame; the exit's save is the engine's own (its destruction saves whole)
-        bool ended = false;
-        for (size_t k = 0; k < 3; ++k) {
-            const AsyncShaderStats::BuildSet::Batch &b = sh.sets[k].batches[0];
-            const bool done = b.total > 0 && !b.intakeOpen && b.landed >= b.total && b.inFlight == 0;
-            ended = ended || (done && !mBatchDone[k]);
-            mBatchDone[k] = done;
-        }
+        // WHAT BUILDS (lab 0.4): the engine's ONE rule over the published sets, its LAB BUILDING lines once per change
+        const BuildRows rows = buildProgressRows(sh, mBuildRows);
+        for (const std::string &line : buildingPrints(rows, mBuildRows)) std::printf("%s\n", line.c_str());
+        // THE CACHE AT EACH BATCH's END (lab 0.5): the newest batch of Materials, Lighting or Ray tracing DONE by the
+        // same rule saves - the copy chunked over the frames, the file on the engine's writer, off the frame; the
+        // exit's save is the engine's own (its destruction saves whole)
+        const bool ended = batchEnded(rows, mBuildRows, { sh.sets[0].name, sh.sets[1].name, sh.sets[2].name });
+        mBuildRows = rows;
         if (ended && mEngine->saveShaderCache())
             std::printf("LAB SHADER CACHE saved at frame %llu (a batch ended)\n", mFrames);
+        std::fflush(stdout);
     }
     if (mRoutesPending) judgeDeclaredRoutes();
     if (mFrames % (kStatsWindowFrames / 2) == 0) mEngine->publishRenderStats(kStatsWindowFrames);
@@ -616,6 +615,7 @@ void Session::pushOverlay()
     in.cam[0] = p.x(); in.cam[1] = p.y(); in.cam[2] = p.z();
     in.target[0] = t.x(); in.target[1] = t.y(); in.target[2] = t.z();
     in.frame = mFrames;
+    in.building = mBuildRows;
     if (!mJsPath.empty() || !mJsState.empty()) {
         in.js = mJsPath.empty() ? std::string("-") : mJsPlace;   // kept at the press: no folder read on the frame loop
         in.jsFolder = jsFolder();
