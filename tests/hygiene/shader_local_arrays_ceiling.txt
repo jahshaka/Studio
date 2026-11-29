@@ -1,10 +1,9 @@
 # source.shader_local_arrays's ceiling (shader_local_arrays.py says why): the count of THIS build's warm-up modules that index a
 # local array (Function or Private storage) with a non-constant index. It ONLY FALLS: a stage that rewrites a module with
 # constant indices lowers it in the same commit, written by the tool (shader_local_arrays.py <src> <build> --write), never by hand.
-# KNOWN LIMIT (NONDET-1 stage 4, measured 2026-11-29: spikes/nondet-1/s4b/): today the warm-up's list holds every microcode
-# key its boot HIT, the replay of the box's shared Hlms recipe layer included (OgreShaderCache.cpp applyTo), so most of these
-# are recipes no draw of this build asked for (245 against 64 without the replay, one build). And the FIRST boot after a
-# media change listed 4 bounce modules fewer than the next (245, then 249 at one build): the list can miss what a boot
-# compiles. The count falls when a use is recorded only where a draw or a job first finds a recipe (the lead's ruling (a),
-# the shader lane's fix).
-modules 241
+# WHAT A WARM-UP's LIST HOLDS: the microcode a draw or a dispatch of its boot USED - a replay of the box's shared Hlms or
+# compute recipe layer marks no use, a draw's or a dispatch's first find of a replayed recipe does (the fork's
+# GpuProgramManager::JahReplayScope, SHADER-SYSTEM-1's use fix); so the count is this build's own modules, not the union of
+# recipes every tree replayed. KNOWN LIMIT (NONDET-1 stage 4, spikes/nondet-1/s4b/, not re-measured since the use fix): the
+# first boot after a media change listed 4 bounce modules fewer than the next (245, then 249 at one build).
+modules 46
