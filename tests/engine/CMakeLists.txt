@@ -727,8 +727,9 @@ jah_gpu_row(script.batch_equals_single CLASS engine FRAMES 32
 set_tests_properties(script.batch_equals_single PROPERTIES TIMEOUT 60 LABELS "engine")
 
 # script.radiance_picture (SCRIPT-IN-ENGINE-1 stage 2 B1; RULED 6 and 10) — THE RADIANCE PICTURE READS THE SCENE's
-# LINEAR RADIANCE: a Lambert patch under a uniform ambient reads albedo x ambient within the half float's rounding
-# (2^-11 relative), the patch above zero (the control), frame 16 equal to frame 60 (the settle's bound). A script run by
+# LINEAR RADIANCE: a rough dielectric patch under a uniform ambient reads albedo x ambient x (1 - Es) / pi (the coupled
+# lobe's environment albedo, MATERIAL-ENERGY-1 stage 3b) within the half float's rounding (one of the two halves that
+# bracket it), the patch above zero (the control), frame 16 equal to frame 60 (the settle's bound). A script run by
 # jahengine (readPixels' content "radiance", engine.radiance.mean). 60 frames.
 jah_gpu_row(script.radiance_picture CLASS engine FRAMES 60
          COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_radiance_picture.js" --name script.radiance_picture
@@ -1251,13 +1252,13 @@ add_test(NAME engine.chain_gi_routes COMMAND test_chain_gi_routes)
 set_tests_properties(engine.chain_gi_routes PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.chain_gi_routes)
 
-# engine.lobe_energy (MATERIAL-ENERGY-1 stage 1) — THE LOBE RETURNS NO MORE LIGHT THAN IT RECEIVES: the fork's shipped
-# JahBrdf / JahDiffuseAlbedo / JahSpecularAlbedo text COMPILED as C++ (tests/support/glsl_as_cpp.*: the engine's own unwrap
-# step, two counted rewrites), the table #included; the laws and their derivation in test_lobe_energy.cpp. CPU only.
+# engine.lobe_energy (MATERIAL-ENERGY-1 stages 1, 3a, 3b) — THE LOBE RETURNS NO MORE LIGHT THAN IT RECEIVES: the fork's
+# shipped JahBrdf / JahSpecularAlbedo text (the coupled diffuse lobe the pixel shades with) COMPILED as C++
+# (tests/support/glsl_as_cpp.*: the engine's own unwrap step, two counted rewrites), the table #included; the laws and their
+# derivation in test_lobe_energy.cpp. CPU only.
 include(${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake)
 set(JAH_LOBE_PIECES
     "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahBrdf_piece_all.any"
-    "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahDiffuseAlbedo_piece_all.any"
     "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahSpecularAlbedo_piece_all.any")
 add_executable(test_lobe_energy test_lobe_energy.cpp)
 set_target_properties(test_lobe_energy PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)

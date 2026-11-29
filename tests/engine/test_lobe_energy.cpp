@@ -1,13 +1,14 @@
-// engine.lobe_energy (MATERIAL-ENERGY-1 stage 1) - THE LOBE RETURNS NO MORE LIGHT THAN IT RECEIVES. CPU only: the fork's
-// shipped JahBrdf / JahDiffuseAlbedo / JahSpecularAlbedo text COMPILED as C++ (tests/support/glsl_as_cpp.h, through the
-// engine's own unwrap step), the table it reads #included (irisgl PhotonSpecularAlbedo.h); tests/support/lobe_energy.h.
+// engine.lobe_energy (MATERIAL-ENERGY-1 stages 1, 3a, 3b) - THE LOBE RETURNS NO MORE LIGHT THAN IT RECEIVES. CPU only: the
+// fork's shipped JahBrdf / JahSpecularAlbedo text COMPILED as C++ (tests/support/glsl_as_cpp.h, through the engine's own
+// unwrap step) - the coupled diffuse lobe the pixel shades with (jahCoupledDiffuse on jahSpecularEs / jahSpecularEsBar) -
+// the table it reads #included (irisgl PhotonSpecularAlbedo.h); tests/support/lobe_energy.h.
 //
 // THE QUANTITY. A surface lit by a uniform white sky of radiance 1 (the WHITE FURNACE) returns toward a view at cosine mu
 // its TOTAL DIRECTIONAL ALBEDO A( mu ) = int ( f_d + f_s ) mu_i dw_i. The specular part is Es( mu ) = kS ( F0 A + B ), the
 // GGX lobe's own integral (the table); the diffuse part is rho_d D( mu ), D the diffuse lobe's integral relative to kD.
 // THE LAW (P2, every metalness): energy the specular does not reflect is what the diffuse may scatter, so a coupled lobe has
 //     A( mu ) = rho_d + ( 1 - rho_d ) Es( mu )        (= 1 in the furnace, rho_d = 1; = Es <= 1 for a metal, rho_d = 0)
-// which holds iff D( mu ) = 1 - Es( mu ). FORM B (lobe_energy.h) gives D = ( 1 - Es( mu ) ) ( 1 - M ) / ( 1 - Es-bar ),
+// which holds iff D( mu ) = 1 - Es( mu ). FORM B (the shipped text) gives D = ( 1 - Es( mu ) ) ( 1 - M ) / ( 1 - Es-bar ),
 // M = 2 int Es mu dmu: exact iff the table's hemispherical rows ARE the moment M of its own bilinear directional table -
 // P1: the shipped rows since stage 3a (tests/support/spec_albedo_table.cpp writes them; checked here against
 // exactMomentTable(), to one float rounding; the rows before 3a were off by 1.64e-4).
@@ -29,24 +30,26 @@
 //        u = 2^-24. A bilinear read rounds 3 times in each of its 2 mix levels (6u of entries <= 1) and its cell position
 //        x = 31 v once (<= 2^-20 at x < 32, times the steepest cell step 0.14: <= 3u): |dA|, |dB| <= 9u, so
 //        |dEs| <= kS ( F0 + 1 ) 9u <= 18u; the quadrature averages reads, |dQ| <= 18u; a stored row rounds once and the
-//        hemispherical lerp 3 times, |d( 1 - Es-bar )| <= 8u. D = ( 1 - Es( mu ) ) Q / ( 1 - Es-bar ), so
-//          eps2 = rho_d [ 18u + ( 1 - Es( mu ) ) 26u / ( 1 - Es-bar ) ]
+//        hemispherical lerp 3 times, |d( 1 - Es-bar )| <= 8u. D = ( 1 - Es( mu ) ) Q / ( 1 - Es-bar ), and the shipped
+//        jahCoupledDiffuse evaluates g in float (each 1 - Es rounded once, a product and a quotient: 4u of g, so 4u of
+//        D <= ( 1 - Es( mu ) ) 4u / ( 1 - Es-bar )), so
+//          eps2 = rho_d [ 18u + ( 1 - Es( mu ) ) 30u / ( 1 - Es-bar ) ]
 //        (largest at the near-mirror F0 1, kS 1, r 0, where 1 - Es-bar = 4.4e-5 amplifies the rounding of Es near 1 - the
 //        fp32 GPU has the same). The quadrature's convergence: split 2 against 1 on a sub-grid, within the same eps2.
 // THE GRID: r 0, 0.05 ... 1; mu 0, 0.001, 1/64 ... 1; the materials: the specular workflow at rho_d 1 (F0 0.02 0.04 0.08 0.9
 // 0.6 0.3 1, kS 1 and 0.5 - the coloured F0 ( 0.9, 0.6, 0.3 ) is its three channels) and the metallic workflow (rho 1 0.9 0.6
 // 0.3, metalness 0 0.5 1). The coupling is per channel, so a scalar channel is the whole law.
 //
-// RED FIRST - TODAY's SHIPPED LOBE, A NAMED NEGATIVE ARM (it must BREAK the law; the row's red-first evidence, kept in
-// spikes/material-energy-1/stage1/): the Frostbite-renormalised Disney diffuse (JahBrdf jahDisneyDiffuse) integrated the same
-// way: A = 1.1155 at rho_d 1, F0 0.04, r 1, mu 0 (its closed form jahDiffuseAlbedo + the table; 1.1138 at mu 0.001; 0.698
-// head-on). WHEN STAGE 3 SHIPS FORM B THIS ARM FLIPS: delete it then (and compile Form B from the shipped text here).
+// RED FIRST (stage 1, kept in spikes/material-energy-1/stage1/): the lobe the pixel shipped before stage 3b - the
+// Frostbite-renormalised Disney diffuse - read A = 1.1155 at rho_d 1, F0 0.04, r 1, mu 0 and 0.698 head-on; its arm was
+// deleted when the shipped text became Form B (stage 3b; spikes/m1b/red-once/engine.lobe_energy-3b.txt is this row with
+// the shipped jahCoupledDiffuse's coupling removed - Lambert - L2 red).
 // NEGATIVE CONTROLS (kept): Form B normalised by 1 - Es( 1 ) instead of 1 - Es-bar, and with no normaliser, must break L2
 // (the preflight: by 4.58 % and 8.24 % at F0 0.04); Form B on rows that are NOT the bilinear table's moment - the
 // trapezoid rule's moment of the same nodes, off by ( h^2 / 3 ) ( a_0 - a_31 ) - breaks it at F0 1, r 0 (P1: the rows
 // before 3a, off by 1.6e-4, read +50.2 % at grazing there; a floor max( 1 - Es-bar, 1e-3 ) made that a 10.7 % LOSS).
-// GUARDS: f( L, V ) = f( V, L ) exactly (Form B, today's diffuse, the shipped specular); kS 0 -> Form B = rho / pi exactly
-// (today's Disney ignores kS: an arm); Es <= 1 (a metal returns at most what it receives).
+// GUARDS: f( L, V ) = f( V, L ) exactly (Form B, the shipped specular); kS 0 -> Form B = rho / pi exactly; Es <= 1 (a
+// metal returns at most what it receives).
 // PRINTED, NOT GATED (the lead's rulings 3 and 4): an area light's coupling at its centre direction against the exact
 // ( 1 - Es )-weighted rectangle, and at the form-factor vector's direction (ruling 3 reversed by its own 1 % trigger: P8 (a)
 // takes the form-factor vector, -43 % -> -3.2 % for a horizon-clipped wide light; -6.2 % stays at grazing, r 0); the
@@ -112,17 +115,22 @@ std::vector<double> muGrid()
 }
 double eps2(const Channel &c, double mu, double r)
 {
-    return c.rhoD * (18.0 * kU + (1.0 - es(c, mu, r)) * 26.0 * kU / formBNorm(c, r));
+    return c.rhoD * (18.0 * kU + (1.0 - es(c, mu, r)) * 30.0 * kU / formBNorm(c, r));
 }
 // A( mu ) with the diffuse by direct quadrature: Form B at normaliser `norm` (the table gTable names)
 double totalFormB(const Channel &c, double mu, double r, double norm, int split = 1)
 {
-    const double D = albedoQuad([&](double nl, double nv, double) { return formB(c, nl, nv, r, norm); }, mu, split);
-    return c.rhoD * D + es(c, mu, r);
-}
-double totalToday(const Channel &c, double mu, double r)
-{
-    const double D = albedoQuad([&](double nl, double nv, double vh) { return today(nl, nv, vh, r); }, mu);
+    // the shipped jahCoupledDiffuse at each node; its view term is the quadrature's constant and Form B has no azimuth
+    // (albedoQuad's 4 azimuth samples of a node share its light cosine), so each is read once
+    const jahglsl::vec3 v{ float(1.0 - es(c, mu, r)) }, n{ float(norm) };
+    double lastNl = -1.0, lastG = 0.0;
+    const double D = albedoQuad([&](double nl, double, double) {
+        if (nl != lastNl) {
+            lastNl = nl;
+            lastG = jahglsl::jahCoupledDiffuse(jahglsl::vec3(float(1.0 - es(c, nl, r))), v, n).x;
+        }
+        return lastG;
+    }, mu, split);
     return c.rhoD * D + es(c, mu, r);
 }
 double closedForm(const Channel &c, double mu, double r) { return c.rhoD + (1.0 - c.rhoD) * es(c, mu, r); }
@@ -151,20 +159,6 @@ int main()
     const auto derived = exactMomentTable();
     const Channel plaster{ 1.0, 0.04, 1.0 };
     char line[512];
-
-    // ---- RED FIRST: today's shipped lobe, the ground read's numbers (the shim's proof)
-    const double t0 = todayAlbedo(0.0, 1.0) + es(plaster, 0.0, 1.0);
-    const double t1 = todayAlbedo(0.001, 1.0) + es(plaster, 0.001, 1.0);
-    const double tn = todayAlbedo(1.0, 1.0) + es(plaster, 1.0, 1.0);
-    std::printf("-- the shipped text, compiled: TODAY's total albedo at rho_d 1, F0 0.04, r 1: %.4f at mu 0, %.4f at mu 0.001, "
-                "%.4f head-on\n", t0, t1, tn);
-    // the shim's proof is the DIFFUSE closed form's: the ground read's totals 1.1155 / 1.1138 / 0.698 less the table before
-    // stage 3a's Es there (0.08402 / 0.08360 / 0.01231: its nodes ( 0, 31 ), the read at v 0.001, ( 31, 31 )), the
-    // totals' own rounding the bar
-    check(std::fabs(todayAlbedo(0.0, 1.0) - 1.03148) < 5e-5 && std::fabs(todayAlbedo(0.001, 1.0) - 1.03020) < 5e-5 &&
-              std::fabs(todayAlbedo(1.0, 1.0) - 0.68569) < 5e-4,
-          "the compiled shipped text reproduces the ground read's python evaluation of the diffuse closed form (1.03148 / "
-          "1.03020 / 0.68569: its totals less the pre-3a table's Es)");
 
     // ---- P1: the shipped hemispherical rows ARE the exact moment of the bilinear directional table (to one rounding)
     double moveA = 0.0, moveB = 0.0;
@@ -239,39 +233,6 @@ int main()
                           worstB[b], kErrB[b] + kRefErr, ratio[b], at[b][0], at[b][1]);
             check(ratio[b] <= 1.0, line);
         }
-    }
-
-    // ---- TODAY's SHIPPED LOBE (the named negative arm): it BREAKS the law
-    {
-        Worst up, down, upP, downP;
-        double closedVsQuad = 0.0;
-        for (const auto &m : mats) {
-            if (m.c.rhoD <= 0.0) continue;
-            const bool isPlaster = m.c.rhoD == 1.0 && m.c.F0 == 0.04 && m.c.kS == 1.0;
-            for (double r : rs)
-                for (double mu : mus) {
-                    const double d = totalToday(m.c, mu, r) - closedForm(m.c, mu, r);
-                    if (d > up.dev) up = { d, 0.0, r, mu, m.name };
-                    if (d < down.dev) down = { d, 0.0, r, mu, m.name };
-                    if (isPlaster && d > upP.dev) upP = { d, 0.0, r, mu, m.name };
-                    if (isPlaster && d < downP.dev) downP = { d, 0.0, r, mu, m.name };
-                }
-        }
-        std::printf("-- TODAY at white plaster (rho_d 1, F0 0.04, kS 1): the furnace reads %+.2f %% at r %.2f, mu %.4f and %+.2f %% "
-                    "at r %.2f, mu %.4f\n", 100.0 * upP.dev, upP.r, upP.mu, 100.0 * downP.dev, downP.r, downP.mu);
-        for (double r : rs)
-            for (double mu : mus)
-                closedVsQuad = std::max(closedVsQuad, std::fabs(todayAlbedo(mu, r) - albedoQuad(
-                    [&](double nl, double nv, double vh) { return today(nl, nv, vh, r); }, mu)));
-        std::snprintf(line, sizeof line, "TODAY's shipped lobe BREAKS the law (red first): it CREATES %+.2f %% (%s, r %.2f, mu "
-                      "%.4f) and loses %+.2f %% (%s, r %.2f, mu %.4f); its closed form is its own integral within %.2g - "
-                      "IF THIS FAILS, STAGE 3 SHIPPED THE COUPLED LOBE: DELETE THIS ARM",
-                      100.0 * up.dev, up.mat, up.r, up.mu, 100.0 * down.dev, down.mat, down.r, down.mu, closedVsQuad);
-        check(up.dev > 0.1 && up.dev > 1000.0 * eps2(plaster, up.mu, up.r) && down.dev < -0.25, line);
-        const double lam = today(0.5, 0.5, std::sqrt(0.5 * (1.0 + 0.5 * 0.5 + 0.75)), 1.0);
-        std::snprintf(line, sizeof line, "TODAY's shipped lobe ignores kS: at kS 0, r 1 its diffuse is %.4f x rho / pi, not 1 "
-                      "(Form B: 1 exactly) - DELETE WITH THE ARM AT STAGE 3", lam);
-        check(std::fabs(lam - 1.0) > 0.01, line);
     }
 
     // ---- NEGATIVE CONTROLS: the wrong normaliser, no normaliser, the shipped rows
@@ -352,9 +313,6 @@ int main()
                         recip = recip && formB(c, a, b, r, formBNorm(c, r)) == formB(c, b, a, r, formBNorm(c, r));
                         const float sa = float(std::sqrt(1.0 - a * a)), sb = float(std::sqrt(1.0 - b * b));
                         const jahglsl::vec3 L(sa, 0.0f, float(a)), V(-0.6f * sb, 0.8f * sb, float(b));
-                        const jahglsl::vec3 H = jahglsl::normalize(L + V);
-                        const float vh = jahglsl::dot(V, H);
-                        recip = recip && today(a, b, vh, r) == today(b, a, vh, r);
                         const jahglsl::vec3 s1 = jahglsl::jahSpecularLobe(N, L, V, float(r), jahglsl::vec3(float(c.F0)), 1.0f);
                         const jahglsl::vec3 s2 = jahglsl::jahSpecularLobe(N, V, L, float(r), jahglsl::vec3(float(c.F0)), 1.0f);
                         // the shipped specular takes V.H where the swapped call takes L.H - equal, rounded apart by <= 6u;
@@ -363,7 +321,7 @@ int main()
                         specWorst = std::max(specWorst, double(std::fabs(s1.x - s2.x) / std::fabs(s1.x)));
                         recip = recip && std::fabs(s1.x - s2.x) <= (32.0 * kU / c.F0 + 2.0 * kU) * std::fabs(s1.x);
                     }
-        std::snprintf(line, sizeof line, "f(L, V) = f(V, L): Form B and today's diffuse EXACTLY; the shipped specular "
+        std::snprintf(line, sizeof line, "f(L, V) = f(V, L): Form B EXACTLY; the shipped specular "
                       "(jahSpecularLobe) to its fp32 rounding (worst %.2g relative, bar 32u / F0 + 2u)", specWorst);
         check(recip, line);
         bool lambert = true;

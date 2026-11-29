@@ -211,7 +211,7 @@ float tauAlongSun(const std::vector<float> &tau, unsigned n, float tile, const f
 
 /// THE GROUND'S IRRADIANCE, in the renderer's units, split in its two terms —
 /// the physics claim is about IRRADIANCE, and the ground's pixel carries the
-/// material's two different responses to it (HlmsPbs's Disney diffuse answers a
+/// material's two different responses to it (HlmsPbs's coupled diffuse answers a
 /// grazing sun and the ambient's hemisphere differently), so it is computed
 /// from what the engine applies: the sky's ambient SH (the environment the sheet
 /// is captured into; the Sky Light's gain is 1) evaluated for an up-facing
@@ -253,9 +253,13 @@ int caseEnergy() {
     // plate facing the sun reflects, times pi". Measured on the ground itself: a
     // BLACK sky (no sky light, no sheet light: coverage 0) and a zenith sun, so
     // the ground's radiance is its albedo times the plate's times HlmsPbs's
-    // Disney diffuse at V = L = N (its energy factor, 1/1.51 at roughness 1) —
-    // against the number the engine received. A pi between them lights the sheet
-    // pi times brighter than the sun it stands in (x3.1 or x0.32 here).
+    // coupled diffuse at V = L = N (MATERIAL-ENERGY-1 stage 3b, JahBrdf's
+    // jahCoupledDiffuse): ( 1 - Es( 1 ) )^2 / ( 1 - Es-bar ) at roughness 1, F0
+    // 0.04, kS 1 - the shipped table's node ( 31, 31 ), Es( 1, 1 ) = 0.0123064
+    // (= int_0^1 mu / ( 1 + mu ) F dmu at alpha 1), and its row 31, Es-bar( 1 ) =
+    // 0.0190222: 0.99446 — against the number the engine received. A pi between
+    // them lights the sheet pi times brighter than the sun it stands in (x3.1 or
+    // x0.32 here).
     {
         r.doc->skyType = iris::SkyType::SINGLE_COLOR;
         r.doc->skyColor = iris::SrgbColor(0, 0, 0);
@@ -265,13 +269,13 @@ int caseEnergy() {
         const double g = r.ground() / 3.0;
         const SkyDesc sd = jahshaka::engine::inspect::scene(r.escene)->sky();
         const double albedo = std::pow((128.0 / 255.0 + 0.055) / 1.055, 2.4);
-        const double disney = 1.0 / 1.51;
+        const double lobe = (1.0 - 0.0123064) * (1.0 - 0.0123064) / (1.0 - 0.0190222);
         const double plate = double(sd.clouds.sunIrradiance.r + sd.clouds.sunIrradiance.g +
                                     sd.clouds.sunIrradiance.b) / (3.0 * M_PI);
-        const double ratio = g / (albedo * disney * plate);
+        const double ratio = g / (albedo * lobe * plate);
         std::printf("   E0: ground %.4f under a zenith sun on a black sky; the sheet's plate %.4f x "
-                    "albedo %.4f x Disney %.3f = %.4f (x%.3f)\n", g, plate, albedo, disney,
-                    albedo * disney * plate, ratio);
+                    "albedo %.4f x the coupled lobe %.5f = %.4f (x%.3f)\n", g, plate, albedo, lobe,
+                    albedo * lobe * plate, ratio);
         CHECK(sd.clouds.hasSun && ratio > 0.88 && ratio < 1.12,
               "E0. the sheet's sun irradiance is the ground's (a plate's radiance x pi)");
         r.doc->skyType = iris::SkyType::REALISTIC;

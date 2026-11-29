@@ -33,11 +33,14 @@
 
 /// THE GREY CARD A ROUGH 18 % SPHERE LANDS ON (PHOTON-ENV-1). The studio's
 /// exposure keys an 18 % LAMBERTIAN card to the display's grey-card band,
-/// 105-130 (display codes). The renderer's matte diffuse is the normalised
-/// Disney lobe, whose energy factor at perceptual roughness 1 is 1/1.51, and
-/// since PHOTON-ENV-1 the ENVIRONMENT lobe carries it too (it always did for
-/// the direct lobe — MEASURE-1a decision b), so a roughness-1 18 % sphere lit
-/// by the studio alone reflects 0.662 of the card: the band is the card's,
+/// 105-130 (display codes). The renderer's matte diffuse is the COUPLED lobe
+/// (MATERIAL-ENERGY-1 stage 3b, JahBrdf's jahCoupledDiffuse), whose environment
+/// albedo toward a view at cosine v is 1 - Es( v ) (BRDF_EnvMap); over a sphere's
+/// silhouette the views are distributed as 2 v dv, so the silhouette's mean
+/// albedo is 2 int ( 1 - Es( v ) ) v dv = 1 - Es-bar - at roughness 1, F0 0.04,
+/// kS 1 the shipped table's row 31, Es-bar( 1 ) = 0.0190222: a roughness-1 18 %
+/// sphere lit by the studio alone reflects 0.981 of the card in its diffuse (its
+/// specular, Es, is not in the band): the band is the card's,
 /// scaled by that factor in the SCENE's light - BEFORE the film - and developed
 /// through the film again (BISTRO-FIXES-3: the band used to scale the DISPLAY's
 /// linear light, which is the film's slope only for a straight film; the softer
@@ -59,9 +62,9 @@ static double greyCardDisplay(double displayCode, double linearScale)
     const double e = l <= 0.0031308 ? l * 12.92 : 1.055 * std::pow(l, 1.0 / 2.4) - 0.055;
     return 255.0 * e;
 }
-static const double kRoughEnergyFactor = 1.0 / 1.51;
-static const double kGreyLo = greyCardDisplay(105.0, kRoughEnergyFactor);
-static const double kGreyHi = greyCardDisplay(130.0, kRoughEnergyFactor);
+static const double kRoughLobeAlbedo = 1.0 - 0.0190222;
+static const double kGreyLo = greyCardDisplay(105.0, kRoughLobeAlbedo);
+static const double kGreyHi = greyCardDisplay(130.0, kRoughLobeAlbedo);
 
 #include "../support/previewdump.h"
 #include "irisgl/irisglfwd.h"
@@ -292,10 +295,10 @@ int main(int argc, char **argv)
         previewGreyMean = meanOver(grey, mask);
         std::printf("    18%% grey diffuse sphere: mean %.1f/255 over the silhouette (display)\n",
                     previewGreyMean);
-        std::printf("    (the grey card at energyFactor(1): %.1f-%.1f)\n", kGreyLo, kGreyHi);
+        std::printf("    (the grey card at the coupled lobe's silhouette albedo 1 - Es-bar(1): %.1f-%.1f)\n", kGreyLo, kGreyHi);
         CHECK(previewGreyMean >= kGreyLo && previewGreyMean <= kGreyHi,
-              "the rough 18% grey sphere lands on the grey card scaled by the diffuse lobe's "
-              "energy factor (105-130 x 1/1.51 in linear light)");
+              "the rough 18% grey sphere lands on the grey card scaled by the coupled diffuse lobe's "
+              "silhouette albedo (105-130 x (1 - Es-bar(1)) in linear light)");
 
         // ---- 6. the subject is inside the frame at every dock shape ----
         struct Shape { const char *name; int w, h; };

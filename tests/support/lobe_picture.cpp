@@ -1,24 +1,25 @@
-// lobe_picture (MATERIAL-ENERGY-1 stage 0) - THE OWNER'S BEFORE / AFTER: one PNG of spheres, today's shipped lobe beside
-// the corrected one (Form B), rendered on the CPU THROUGH engine.lobe_energy's own code path (tests/support/lobe_energy.h:
-// the shipped JahBrdf / JahDiffuseAlbedo / JahSpecularAlbedo text compiled, Form B as the row states it, the shipped table).
+// lobe_picture (MATERIAL-ENERGY-1 stage 0; its "today" half removed at stage 3b, when the shipped lobe became Form B) - one
+// PNG of spheres under the SHIPPED lobe, rendered on the CPU THROUGH engine.lobe_energy's own code path
+// (tests/support/lobe_energy.h: the shipped JahBrdf / JahSpecularAlbedo text compiled, the shipped table); the owner's
+// stage-0 before / after is spikes/material-energy-1/stage0/before-after.png, the rendered pairs spikes/m1b/look/.
 // Not a row: a tool, run by hand -   lobe_picture <out.png>
 //
 // THE ROWS (orthographic spheres, the view along -z, roughness 0 / 0.25 / 0.5 / 0.75 / 1 in five columns):
 //   1 the WHITE FURNACE - a white non-metal (rho 1, F0 0.04) in a uniform white sky: the pixel is the sky times the total
-//     albedo, i.e. the environment term BRDF_EnvMap computes for a uniform sky (today: rho_d jahDiffuseAlbedo + Es;
-//     corrected: rho_d ( 1 - Es ) + Es). A sphere that conserves energy and absorbs nothing VANISHES.
+//     albedo, i.e. the environment term BRDF_EnvMap computes for a uniform sky, rho_d ( 1 - Es ) + Es. A sphere that
+//     conserves energy and absorbs nothing VANISHES.
 //   2 a HEADLAMP - the point light at the camera (L = V), a light grey non-metal (rho 0.8), black sky: the pixel's direct
-//     term, BRDF_Default's diffuse (today jahDisneyDiffuse; corrected Form B) plus the shipped specular (jahSpecularLobe).
+//     term, BRDF_Default's diffuse (the coupled lobe, Form B) plus the shipped specular (jahSpecularLobe).
 //   3 a SIDE LIGHT 60 degrees from the camera, the same material: the grazing side.
-//   4 a METAL (F0 0.9 / 0.6 / 0.3, metalness 1) in the white sky: no diffuse, so nothing changes - the control.
+//   4 a METAL (F0 0.9 / 0.6 / 0.3, metalness 1) in the white sky: no diffuse - the control.
 //   5 (ALSO FOUND, not this fix - the lead's ruling P8 (c)) a silver metal under a LARGE NEAR LAMP (a sphere light, R / d
 //     0.3): today's glint (the shipped jahSphereLightWiden: the lobe widened and renormalised at the lamp's centre) beside
 //     the TRUE highlight - the shipped POINT lobe (jahSpecularLobe at the material's alpha) integrated over the lamp's solid
 //     angle per pixel, by MIS (the balance heuristic) of the cone's and the lobe's own samples, both estimating the same
-//     integral. Form B does not touch it.
+//     integral. Form B does not touch it; stage 3c fixes it.
 // THE DISPLAY: as the app's viewport shows it - thumbgrade::codeRGB (tests/support/thumbnailgrade.h) at the document's
 // default 0 stops: the tonemapper's fixed exposure iris::lens::exposureMultiplier( exposureStopsToChain( 0 ) ), the film
-// curve's one C++ transcription iris::lens::filmRGB, the sRGB encode. Under each pair, the ratios in LINEAR light.
+// curve's one C++ transcription iris::lens::filmRGB, the sRGB encode. Under each tile, its numbers in LINEAR light.
 #include <QtGui/QFont>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QImage>
@@ -55,7 +56,6 @@ V3 norm(V3 a) { return mul(a, 1.0 / std::sqrt(dot(a, a))); }
 V3 cross(V3 a, V3 b) { return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
 jahglsl::vec3 g3(V3 a) { return jahglsl::vec3(float(a.x), float(a.y), float(a.z)); }
 
-enum class Lobe { Today, Corrected };
 enum class Scene { Furnace, Headlamp, Side, Metal, BigLamp };
 
 // the shipped point specular (BRDF_Default's, jahSpecularLobe) of one channel, times kS
@@ -63,11 +63,8 @@ double specular(const Channel &c, V3 N, V3 L, V3 V, double r)
 {
     return c.kS * jahglsl::jahSpecularLobe(g3(N), g3(L), g3(V), float(r), jahglsl::vec3(float(c.F0)), 1.0f).x;
 }
-// the diffuse lobe relative to kD, today's or Form B's
-double diffuse(Lobe lobe, const Channel &c, double nl, double nv, double vh, double r)
-{
-    return lobe == Lobe::Today ? today(nl, nv, vh, r) : formB(c, nl, nv, r, formBNorm(c, r));
-}
+// the shipped diffuse lobe relative to kD (Form B)
+double diffuse(const Channel &c, double nl, double nv, double r) { return formB(c, nl, nv, r, formBNorm(c, r)); }
 
 // THE BIG NEAR LAMP (row 5): the lamp's centre direction, its angular radius s = asin( R / d ), its radiance
 const V3 kLampDir = norm({ -0.35, 0.35, 0.87 });
@@ -135,8 +132,8 @@ double bigLampTrue(const Channel &c, V3 N, V3 V, double r)
     return kLampRadiance * sum;
 }
 
-// one pixel's linear radiance; `inside` false = the background
-Rgb shade(Scene scene, Lobe lobe, double r, double x, double y, bool &inside)
+// one pixel's linear radiance; `inside` false = the background; `truth` = row 5's true highlight (else the shipped glint)
+Rgb shade(Scene scene, bool truth, double r, double x, double y, bool &inside)
 {
     Rgb out;
     const double rr = x * x + y * y;
@@ -156,17 +153,15 @@ Rgb shade(Scene scene, Lobe lobe, double r, double x, double y, bool &inside)
                                                   : Channel{ 0.8, 0.04, 1.0 };
         double v = 0.0;
         if (skyRow) {
-            const double d = lobe == Lobe::Today ? todayAlbedo(nv, r) : formBAlbedo(c, nv, r);
-            v = kSky * (c.rhoD * d + es(c, nv, r));
+            v = kSky * (c.rhoD * formBAlbedo(c, nv, r) + es(c, nv, r));
         } else if (scene == Scene::BigLamp) {
-            v = lobe == Lobe::Today ? bigLampToday(c, N, V, r) : bigLampTrue(c, N, V, r);
+            v = truth ? bigLampTrue(c, N, V, r) : bigLampToday(c, N, V, r);
         } else {
             const double ang = scene == Scene::Headlamp ? 0.0 : 60.0 * kPi / 180.0;
             const V3 L = { std::sin(ang), 0.0, std::cos(ang) };
             const double nl = dot(N, L);
             if (nl > 0.0) {
-                const V3 H = norm(add(L, V));
-                v = kLamp * nl * (c.rhoD / kPi * diffuse(lobe, c, nl, nv, dot(V, H), r) + specular(c, N, L, V, r));
+                v = kLamp * nl * (c.rhoD / kPi * diffuse(c, nl, nv, r) + specular(c, N, L, V, r));
             }
         }
         out.c[ch] = v;
@@ -178,7 +173,7 @@ struct Tile {
     QImage img;
     double sumY = 0.0, centreY = 0.0;
 };
-Tile render(Scene scene, Lobe lobe, double r)
+Tile render(Scene scene, bool truth, double r)
 {
     Tile t;
     t.img = QImage(kTile, kTile, QImage::Format_RGB32);
@@ -190,7 +185,7 @@ Tile render(Scene scene, Lobe lobe, double r)
                 for (int sx = 0; sx < ss; ++sx) {
                     const double x = 2.0 * (px + (sx + 0.5) / ss) / kTile - 1.0, y = 1.0 - 2.0 * (py + (sy + 0.5) / ss) / kTile;
                     bool inside = false;
-                    const Rgb v = shade(scene, lobe, r, x, y, inside);
+                    const Rgb v = shade(scene, truth, r, x, y, inside);
                     for (int ch = 0; ch < 3; ++ch) acc.c[ch] += v.c[ch] / (ss * ss);
                     if (inside) t.sumY += luminance(v) / (ss * ss);
                 }
@@ -203,7 +198,7 @@ Tile render(Scene scene, Lobe lobe, double r)
     for (int py = kTile / 2 - 1; py <= kTile / 2; ++py)
         for (int px = kTile / 2 - 1; px <= kTile / 2; ++px) {
             bool inside = false;
-            t.centreY += luminance(shade(scene, lobe, r, 2.0 * (px + 0.5) / kTile - 1.0, 1.0 - 2.0 * (py + 0.5) / kTile, inside)) / 4.0;
+            t.centreY += luminance(shade(scene, truth, r, 2.0 * (px + 0.5) / kTile - 1.0, 1.0 - 2.0 * (py + 0.5) / kTile, inside)) / 4.0;
         }
     return t;
 }
@@ -224,10 +219,10 @@ int main(int argc, char **argv)
     };
     const RowDef rows[5] = {
         { Scene::Furnace, "White ball in an evenly lit white room", "a correct ball returns all the light: it disappears",
-          "today", "corrected" },
-        { Scene::Headlamp, "Light from the camera", "light grey ball, the lamp behind the viewer", "today", "corrected" },
-        { Scene::Side, "Light from the side", "the lamp 60 degrees to the right", "today", "corrected" },
-        { Scene::Metal, "Metal in the white room", "check: metal must not change", "today", "corrected" },
+          "", "shipped" },
+        { Scene::Headlamp, "Light from the camera", "light grey ball, the lamp behind the viewer", "", "shipped" },
+        { Scene::Side, "Light from the side", "the lamp 60 degrees to the right", "", "shipped" },
+        { Scene::Metal, "Metal in the white room", "the control: no diffuse", "", "shipped" },
         { Scene::BigLamp, "Also found (not this fix): silver ball, big lamp close by", "today's shine beside the true one",
           "today", "true" },
     };
@@ -240,7 +235,7 @@ int main(int argc, char **argv)
     QFont big("Sans", 15, QFont::Bold), mid("Sans", 11), small("Sans", 10), tiny("Sans", 9);
     p.setPen(QColor(235, 235, 235));
     p.setFont(big);
-    p.drawText(margin, 30, "The same materials, today and corrected");
+    p.drawText(margin, 30, "The shipped lobe (the coupled diffuse, Form B)");
     p.setFont(mid);
     for (int k = 0; k < 5; ++k) {
         const int x0 = labelW + k * colW;
@@ -249,7 +244,7 @@ int main(int argc, char **argv)
     }
     p.drawText(QRect(labelW, 64, 5 * colW - 28, 20), Qt::AlignCenter, QString::fromUtf8("smoother   ←     →   rougher"));
 
-    std::printf("row, roughness, today middle, corrected middle, ratio middle, today whole, corrected whole, ratio whole\n");
+    std::printf("row, roughness, middle, whole (row 5: the shipped glint's then the true one's)\n");
     for (int row = 0; row < 5; ++row) {
         const int y0 = top + row * rowH;
         p.setPen(QColor(235, 235, 235));
@@ -260,9 +255,10 @@ int main(int argc, char **argv)
         p.drawText(QRect(margin, y0 + 72, labelW - 2 * margin, 50), Qt::TextWordWrap, rows[row].sub);
         for (int k = 0; k < 5; ++k) {
             const int x0 = labelW + k * colW;
-            const Tile a = render(rows[row].scene, Lobe::Today, kRough[k]);
-            const Tile b = render(rows[row].scene, Lobe::Corrected, kRough[k]);
-            p.drawImage(x0, y0, a.img);
+            const bool pair = rows[row].scene == Scene::BigLamp;   // row 5 alone is a pair: the shipped glint, the true one
+            const Tile a = render(rows[row].scene, false, kRough[k]);
+            const Tile b = pair ? render(rows[row].scene, true, kRough[k]) : a;
+            if (pair) p.drawImage(x0, y0, a.img);
             p.drawImage(x0 + kTile + 8, y0, b.img);
             p.setPen(QColor(200, 200, 200));
             p.setFont(tiny);
@@ -272,22 +268,23 @@ int main(int argc, char **argv)
             const double discArea = kPi * (kTile / 2.0) * (kTile / 2.0);
             if (rows[row].scene == Scene::Furnace) {
                 // the ball's brightness against the room's, the whole ball, linear
-                const double ta = a.sumY / discArea / kSky, tb = b.sumY / discArea / kSky;
-                line1 = QString("ball vs room: %1 → %2").arg(ta, 0, 'f', 2).arg(tb, 0, 'f', 3);
+                line1 = QString("ball vs room: %1").arg(b.sumY / discArea / kSky, 0, 'f', 3);
                 line2 = QString("(1.000 = the right answer)");
+            } else if (pair) {
+                line1 = QString("true vs shipped: ×%1 overall").arg(b.sumY / a.sumY, 0, 'f', 3);
             } else {
-                const double rm = b.centreY / a.centreY, rw = b.sumY / a.sumY;
-                line1 = QString(rows[row].scene == Scene::BigLamp ? "true vs today: ×%1 overall" : "brighter: ×%1 overall")
-                            .arg(rw, 0, 'f', 3);
-                line2 = rows[row].scene == Scene::BigLamp ? QString() : QString("×%1 in the middle").arg(rm, 0, 'f', 3);
+                line1 = QString("middle %1, whole %2").arg(b.centreY, 0, 'f', 3).arg(b.sumY / discArea, 0, 'f', 3);
             }
             p.setPen(QColor(235, 235, 235));
             p.setFont(small);
             p.drawText(QRect(x0 - 4, y0 + kTile + 18, 2 * kTile + 16, 18), Qt::AlignCenter, line1);
             p.setPen(QColor(170, 170, 170));
             p.drawText(QRect(x0 - 4, y0 + kTile + 36, 2 * kTile + 16, 18), Qt::AlignCenter, line2);
-            std::printf("%d, %.2f, %.6f, %.6f, %.4f, %.6f, %.6f, %.4f\n", row + 1, kRough[k], a.centreY, b.centreY,
-                        b.centreY / a.centreY, a.sumY / discArea, b.sumY / discArea, b.sumY / a.sumY);
+            if (pair)
+                std::printf("%d, %.2f, %.6f, %.6f, %.6f, %.6f\n", row + 1, kRough[k], a.centreY, a.sumY / discArea, b.centreY,
+                            b.sumY / discArea);
+            else
+                std::printf("%d, %.2f, %.6f, %.6f\n", row + 1, kRough[k], b.centreY, b.sumY / discArea);
         }
     }
     p.setPen(QColor(150, 150, 150));

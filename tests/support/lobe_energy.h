@@ -1,19 +1,19 @@
-// THE LOBE'S ENERGY ON THE CPU (MATERIAL-ENERGY-1 stages 0-1): ONE code path for engine.lobe_energy (the law) and for the
-// owner's before/after picture (tests/support/lobe_picture.cpp) - the shipped text, compiled; the coupled diffuse the spec
-// rules (Form B), stated once; the hemisphere quadrature that integrates either.
+// THE LOBE'S ENERGY ON THE CPU (MATERIAL-ENERGY-1 stages 0-3b): ONE code path for engine.lobe_energy (the law) and for the
+// lobe picture (tests/support/lobe_picture.cpp) - the shipped text, compiled, the coupled diffuse (Form B) included since
+// stage 3b; the hemisphere quadrature that integrates it.
 //
-// THE SHIPPED TEXT: the fork's JahBrdf, JahDiffuseAlbedo and JahSpecularAlbedo pieces (irisgl/thirdparty/ogre-next/
+// THE SHIPPED TEXT: the fork's JahBrdf and JahSpecularAlbedo pieces (irisgl/thirdparty/ogre-next/
 // Samples/Media/Hlms/Pbs/Any), compiled as C++ through tests/support/glsl_as_cpp.h (namespace jahglsl); the table they
 // read through JAH_SPEC_ALBEDO( k ) is irisgl's PhotonSpecularAlbedo.h - the shipped floats (whose 32 hemispherical rows
 // ARE the exact moment of the bilinear directional table since stage 3a: exactMomentTable() restates them, the row
 // checks it), or a copy a negative control points it at (UseTable).
 //
-// FORM B (the owner's ruling, ledger 4453; the spec's "After"): per channel, relative to kD = rho_d / pi as
-// jahDisneyDiffuse is,
+// FORM B (the owner's ruling, ledger 4453; the spec's "After"), SHIPPED since stage 3b as JahBrdf's jahCoupledDiffuse on
+// JahSpecularAlbedo's jahSpecularEs / jahSpecularEsBar: per channel, relative to kD = rho_d / pi,
 //     g( mu_i, mu_o ) = ( 1 - Es( mu_i ) ) ( 1 - Es( mu_o ) ) / ( 1 - Es-bar ),   Es = kS ( F0 A + B ),  Es-bar = kS ( F0 A-bar + B-bar )
 // Its cosine-weighted integral over the light's hemisphere is ( 1 - Es( mu_o ) ) ( 1 - M ) / ( 1 - Es-bar ), M = 2 int Es mu dmu
-// - so the furnace holds EXACTLY when Es-bar = M: the reason the rows are re-derived (P1). A TEST-SIDE STATEMENT until stage
-// 3 ships the text; stage 3 deletes it and compiles the shipped one here.
+// - so the furnace holds EXACTLY when Es-bar = M: the reason the rows are re-derived (P1). Evaluated here through the
+// compiled text, one channel at a time (a scalar channel is the whole law: the coupling is per channel).
 #pragma once
 
 #include <algorithm>
@@ -67,17 +67,14 @@ inline void specAlbedoHemi(double r, double &A, double &B)
     A = a;
     B = b;
 }
+/// The shipped Es and Es-bar of one channel (jahSpecularEs / jahSpecularEsBar).
 inline double es(const Channel &c, double v, double r)
 {
-    double A, B;
-    specAlbedo(v, r, A, B);
-    return c.kS * (c.F0 * A + B);
+    return jahglsl::jahSpecularEs(float(v), float(r), jahglsl::vec3(float(c.F0)), jahglsl::vec3(float(c.kS))).x;
 }
 inline double esBar(const Channel &c, double r)
 {
-    double A, B;
-    specAlbedoHemi(r, A, B);
-    return c.kS * (c.F0 * A + B);
+    return jahglsl::jahSpecularEsBar(float(r), jahglsl::vec3(float(c.F0)), jahglsl::vec3(float(c.kS))).x;
 }
 
 /// P1: the 32 hemispherical rows as the EXACT MOMENT of the bilinear directional table. Along v the read is the
@@ -112,29 +109,23 @@ struct UseTable {
     ~UseTable() { gTable = saved; }
 };
 
-/// FORM B's lobe relative to kD (see the header): `norm` is its normaliser, 1 - Es-bar as ruled (formBNorm); the row's
-/// negative controls pass others.
+/// FORM B's lobe relative to kD, the SHIPPED jahCoupledDiffuse (see the header): `norm` is the 1 - Es-bar it is handed, as
+/// the pixel hands it (formBNorm); the row's negative controls pass others.
 inline double formBNorm(const Channel &c, double r) { return 1.0 - esBar(c, r); }
 inline double formB(const Channel &c, double mui, double muo, double r, double norm)
 {
-    return (1.0 - es(c, mui, r)) * (1.0 - es(c, muo, r)) / norm;
+    return jahglsl::jahCoupledDiffuse(jahglsl::vec3(float(1.0 - es(c, mui, r))), jahglsl::vec3(float(1.0 - es(c, muo, r))),
+                                      jahglsl::vec3(float(norm))).x;
 }
-/// ...and its directional albedo as the environment term will state it (the integral of the lobe when Es-bar = M).
+/// ...and its directional albedo as the environment term (BRDF_EnvMap) states it: 1 - Es( mu_o ), the lobe's integral when
+/// Es-bar = M.
 inline double formBAlbedo(const Channel &c, double muo, double r) { return 1.0 - es(c, muo, r); }
-
-/// TODAY's lobe, the shipped text: the normalised Disney diffuse relative to kD, and its closed-form directional albedo.
-inline double today(double NdotL, double NdotV, double VdotH, double r)
-{
-    return jahglsl::jahDisneyDiffuse(float(NdotL), float(NdotV), float(VdotH), float(r));
-}
-inline double todayAlbedo(double muo, double r) { return jahglsl::jahDiffuseAlbedo(float(muo), float(r)); }
 
 /// A diffuse lobe's directional albedo BY DIRECT QUADRATURE over the light's hemisphere, (1 / pi) int g mu_i dw_i, the
 /// view at cos `muo` (N = +z, V in the xz plane): `g( NdotL, NdotV, VdotH )`. Gauss-Legendre, 5 nodes in each of
 /// 31 x `split` cells of mu_i aligned with the table's knots, so a lobe piecewise-polynomial in mu_i of degree <= 8 per
-/// cell is integrated EXACTLY (Form B: the table's linear Es times mu, degree 2; today's Disney: degree 8 after the
-/// azimuth); the azimuth by 4 midpoints, exact for a trigonometric polynomial of degree <= 3 (the lobes: <= 2 - Disney's
-/// k^2 in V.L). `split` 2 against 1 is the row's convergence check.
+/// cell is integrated EXACTLY (Form B: the table's linear Es times mu, degree 2); the azimuth by 4 midpoints, exact for a
+/// trigonometric polynomial of degree <= 3 (Form B is constant in it). `split` 2 against 1 is the row's convergence check.
 template <class Lobe>
 double albedoQuad(Lobe g, double muo, int split = 1)
 {
