@@ -14,7 +14,7 @@
 //   (5) F2a - TWO JOBS OF EQUAL TEXT WHOSE SLOTS DIFFER IN TYPE NEVER SHARE A PROGRAM: under a hook that leaves the root
 //       layout out of its key, the second job still misses (the hit compares the layout) and gets its own program.
 //   (6) F2b - THE KEY READS THE RENDER SYSTEM's PROPERTIES, set at the parse's start: a precision mode change moves the key
-//       of the same job (two records), never the same key over another parse.
+//       of the same job of a template that READS it (two records), never the same key over another parse.
 //   (7) THE NEXT LAUNCH: a second Root takes the first's records through jahPrewarmCode - code only, on the async compiler
 //       - and the job's first dispatch builds its PSO with NO parse.
 //   (8) THE JOIN (the final read's item 3a): the same, dispatched BEFORE the prewarmed code is published (its program
@@ -22,6 +22,17 @@
 //   (9) THE SHARED JOB's PUBLISH (stage 7a): an asynchronously published permutation writes none of the job's values
 //       (they are its current permutation's) and consumes none; each program gets them whole at its own first dispatch,
 //       and a dispatch clears with ITS value - read back from the program's parameters.
+//   THE READ SET (SHADER-SYSTEM-1 7.7: the key on what the compiler sees; the parse keyed on what the template read):
+//  (10) A PROPERTY THE TEMPLATE NEVER READS IS NO INPUT: a job of the same template with another value of an unread
+//       property HITS the first one's record - no parse (RED with the properties term back to every property).
+//  (11) A PROPERTY IT READS IS: another value parses again and files another record.
+//  (12) TWO READ SETS OF ONE TEMPLATE KEY APART: a template whose reads branch (`jah_branch` picks `jah_a` or `jah_b`)
+//       records two sets; a job matching either one's values hits it, whatever the property the other set reads.
+//  (13) ABSENT IS NOT ITS DEFAULT: a property read while absent, then SET to the reader's default (0), parses again.
+//  (15) A GROUP COUNT IS THE PIPELINE's INPUT, NOT THE PARSE's (the lead's ruling, 2026-11-29): a template that never
+//       reads its counts parses once for two jobs of other counts, and each dispatch carries its own counts.
+//  (14) THE SERVICE THREAD's SLOT RECORDS: a permutation parsed by the background compiler (its own slot) files a record
+//       whose read set holds what its parse read - a synchronous clone differing only in an unread property hits it.
 #include <OgreAbiUtils.h>
 #include <OgreGpuProgramManager.h>
 #include <OgreHlmsCompute.h>
@@ -40,8 +51,11 @@
 #include <Vao/OgreTexBufferPacked.h>
 #include <Vao/OgreVaoManager.h>
 
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <exception>
+#include <initializer_list>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
@@ -63,10 +77,19 @@ void hook(const Ogre::HlmsCompute::JahKeyInputs &in, Ogre::uint64 out[2]) {
     if (!gHookConstant) {
         for (const auto &p : *in.pieceFiles) b += "|F" + p.first + "=" + *p.second;
         for (const auto &c : *in.cppPieces) b += "|C" + std::to_string(c.first.mHash) + "=" + c.second;
-        for (const auto &p : *in.properties) b += "|P" + std::to_string(p.keyName.mHash) + "=" + std::to_string(p.value);
+        for (const auto &p : *in.reads)
+            b += "|P" + std::to_string(p.name) + (p.present ? "=" + std::to_string(p.value) : std::string(":absent"));
         if (gHookLayout) b += "|L" + *in.rootLayout;
     }
     Ogre::MurmurHash3_x64_128(b.data(), int(b.size()), 0x1234u, out);
+}
+
+/// (15) The group counts each dispatch carries, read at the dispatch (the fork's dispatch hook, the bound PSO).
+Ogre::HlmsCompute *gHc = nullptr;
+std::vector<std::array<Ogre::uint32, 3>> gDispatched;
+void captureCounts(const Ogre::HlmsComputeJob *job) {
+    const Ogre::HlmsComputePso *pso = gHc ? gHc->getJahBoundPso(job) : nullptr;
+    if (pso) gDispatched.push_back({ { pso->mNumThreadGroups[0], pso->mNumThreadGroups[1], pso->mNumThreadGroups[2] } });
 }
 
 void writeFile(const std::string &path, const std::string &bytes) { std::ofstream(path, std::ios::binary) << bytes; }
@@ -160,6 +183,11 @@ static int run() {
     writeFile(dir + "/JahHitA.glsl", templateText("A"));
     writeFile(dir + "/JahHitB.glsl", templateText("B"));
     writeFile(dir + "/JahHitBody_piece_cs.any", "@piece( Body )// body@end\n");
+    // (6), (10)-(14): templates that READ properties (7.7) - the precision mode, one property, a branch.
+    writeFile(dir + "/JahHitP.glsl", templateText("P @value( precision_mode )"));
+    writeFile(dir + "/JahHitR.glsl", templateText("R @value( jah_read )"));
+    writeFile(dir + "/JahHitBr.glsl",
+              templateText("Br @property( jah_branch ) a=@value( jah_a ) @else b=@value( jah_b ) @end"));
 
     std::vector<Ogre::HlmsCompute::JahCodeRecord> handedOver;
     {
@@ -298,12 +326,12 @@ static int run() {
         // (6) F2b: the render system's properties are the key's
         {
             l.rs->getMutableCapabilities()->setCapability(Ogre::RSC_SHADER_FLOAT16);
-            Ogre::HlmsComputeJob *m = makeJob(hc, "rs/m", "JahHitA");
+            Ogre::HlmsComputeJob *m = makeJob(hc, "rs/m", "JahHitP");
             hc->dispatch(m, nullptr, nullptr);
             hc->getJahRecords(recs);
             const size_t before = recs.size();
             hc->setPrecisionMode(Ogre::Hlms::PrecisionMidf16);
-            Ogre::HlmsComputeJob *n = makeJob(hc, "rs/n", "JahHitA");
+            Ogre::HlmsComputeJob *n = makeJob(hc, "rs/n", "JahHitP");
             hc->dispatch(n, nullptr, nullptr);
             hc->getJahRecords(recs);
             CHECK(recs.size() == before + 1u,
@@ -312,6 +340,67 @@ static int run() {
             hc->setPrecisionMode(Ogre::Hlms::PrecisionFull32);
             hc->destroyComputeJob("rs/m");
             hc->destroyComputeJob("rs/n");
+        }
+
+        // (10)-(13) THE READ SET
+        {
+            const auto job = [&](const char *name, const char *tmpl,
+                                 std::initializer_list<std::pair<const char *, Ogre::int32>> props) {
+                Ogre::HlmsComputeJob *j = makeJob(hc, name, tmpl);
+                for (const auto &p : props) j->setProperty(p.first, p.second);
+                return j;
+            };
+            const auto parsesOf = [&](Ogre::HlmsComputeJob *j) {
+                const Ogre::uint64 p = hc->getJahParsedInFrame();
+                hc->dispatch(j, nullptr, nullptr);
+                return hc->getJahParsedInFrame() - p;
+            };
+            const size_t r0 = (hc->getJahRecords(recs), recs.size());
+            const Ogre::uint64 first = parsesOf(job("read/1", "JahHitR", { { "jah_read", 3 }, { "jah_unread", 1 } }));
+            const Ogre::uint64 unread = parsesOf(job("read/2", "JahHitR", { { "jah_read", 3 }, { "jah_unread", 2 } }));
+            CHECK(first == 1u && unread == 0u,
+                  "(10) a property the template never reads is no input: the second job (another jah_unread) HITS - "
+                  "parsed %llu then %llu", (unsigned long long)first, (unsigned long long)unread);
+            const Ogre::uint64 read = parsesOf(job("read/3", "JahHitR", { { "jah_read", 4 }, { "jah_unread", 1 } }));
+            CHECK(read == 1u && (hc->getJahRecords(recs), recs.size()) == r0 + 2u,
+                  "(11) a property it reads is: another jah_read parses again (%llu) and files another record (%zu new)",
+                  (unsigned long long)read, recs.size() - r0);
+            const Ogre::uint64 b1 = parsesOf(job("branch/1", "JahHitBr", { { "jah_branch", 1 }, { "jah_a", 5 } }));
+            const Ogre::uint64 b2 = parsesOf(job("branch/2", "JahHitBr", { { "jah_branch", 0 }, { "jah_b", 7 } }));
+            const Ogre::uint64 b3 =
+                parsesOf(job("branch/3", "JahHitBr", { { "jah_branch", 0 }, { "jah_b", 7 }, { "jah_a", 99 } }));
+            const Ogre::uint64 b4 =
+                parsesOf(job("branch/4", "JahHitBr", { { "jah_branch", 1 }, { "jah_a", 5 }, { "jah_b", 1234 } }));
+            CHECK(b1 == 1u && b2 == 1u && b3 == 0u && b4 == 0u,
+                  "(12) two read sets of one template key apart: each branch parses once (%llu, %llu) and a job matching "
+                  "either set's values hits it whatever the other set's property (%llu, %llu)",
+                  (unsigned long long)b1, (unsigned long long)b2, (unsigned long long)b3, (unsigned long long)b4);
+            const Ogre::uint64 absent = parsesOf(job("absent/1", "JahHitR", {}));
+            const Ogre::uint64 zero = parsesOf(job("absent/2", "JahHitR", { { "jah_read", 0 } }));
+            CHECK(absent == 1u && zero == 1u,
+                  "(13) absent is not its default: jah_read absent parses (%llu), then SET to the reader's default 0 "
+                  "parses again (%llu)", (unsigned long long)absent, (unsigned long long)zero);
+            for (const char *n : { "read/1", "read/2", "read/3", "branch/1", "branch/2", "branch/3", "branch/4",
+                                   "absent/1", "absent/2" })
+                hc->destroyComputeJob(n);
+
+            // (15) THE COUNTS THE JOB OWNS: a template that never reads its group counts parses once for two jobs of
+            // other counts, and EACH dispatch carries its own (read at the dispatch: the hook and the bound PSO).
+            gHc = hc;
+            Ogre::HlmsCompute::msJahDispatchHook = captureCounts;
+            Ogre::HlmsComputeJob *g1 = job("groups/1", "JahHitR", { { "jah_read", 9 } });
+            Ogre::HlmsComputeJob *g2 = job("groups/2", "JahHitR", { { "jah_read", 9 } });
+            g2->setNumThreadGroups(4u, 2u, 3u);
+            gDispatched.clear();
+            const Ogre::uint64 gp1 = parsesOf(g1), gp2 = parsesOf(g2);
+            Ogre::HlmsCompute::msJahDispatchHook = nullptr;
+            const bool own = gDispatched.size() == 2u && gDispatched[0] == std::array<Ogre::uint32, 3>{ { 1u, 1u, 1u } } &&
+                             gDispatched[1] == std::array<Ogre::uint32, 3>{ { 4u, 2u, 3u } };
+            CHECK(gp1 == 1u && gp2 == 0u && own,
+                  "(15) two jobs of other group counts: parsed %llu then %llu, and each dispatch carries ITS OWN counts "
+                  "(%s)", (unsigned long long)gp1, (unsigned long long)gp2, own ? "1x1x1, 4x2x3" : "NOT their own");
+            hc->destroyComputeJob("groups/1");
+            hc->destroyComputeJob("groups/2");
         }
         Ogre::HlmsCompute::msJahComputeKeyHook = nullptr;
     }
@@ -446,6 +535,46 @@ static int run() {
         gCaptureParams = false;
         gMadeParams.clear();
         hc->destroyComputeJob("clear/shared");
+        compiler->setNumThreads(0u);
+        Ogre::HlmsCompute::msJahComputeKeyHook = nullptr;
+    }
+
+    // (14) THE SERVICE THREAD's SLOT RECORDS: a permutation the background compiler parses (compileAsync, its own slot)
+    // files - at its publish - a record whose read set holds what that parse read; a synchronous clone differing only in
+    // an unread property hits it.
+    {
+        Launch l;
+        if (!l.boot(dir, "hit-5.log")) { std::printf("FAIL: the fifth NULL boot\n"); return 1; }
+        Ogre::HlmsCompute *hc = l.hc;
+        Ogre::HlmsCompute::msJahComputeKeyHook = hook;
+        Ogre::HlmsAsyncCompiler *compiler = l.root->getHlmsManager()->getAsyncCompiler();
+        compiler->setNumThreads(1u, 0);
+        Ogre::HlmsComputeJob *s1 = makeJob(hc, "service/1", "JahHitR");
+        s1->setProperty("jah_read", 3);
+        s1->setProperty("jah_unread", 1);
+        hc->setDeferredDispatch(true);
+        hc->dispatch(s1, nullptr, nullptr);   // requested: parsed on the service thread's slot
+        compiler->waitForAll();
+        hc->setDeferredDispatch(false);
+        std::vector<Ogre::HlmsCompute::JahCodeRecordPtr> recs;
+        hc->getJahRecords(recs);
+        const Ogre::uint32 readName = Ogre::IdString("jah_read").getU32Value();
+        const Ogre::uint32 unreadName = Ogre::IdString("jah_unread").getU32Value();
+        const bool holds = recs.size() == 1u &&
+                           std::count(recs[0]->readNames.begin(), recs[0]->readNames.end(), readName) == 1 &&
+                           std::count(recs[0]->readNames.begin(), recs[0]->readNames.end(), unreadName) == 0;
+        CHECK(holds, "(14) the service's parse filed %zu record(s), its read set holding jah_read and not jah_unread "
+                     "(%zu names)", recs.size(), recs.empty() ? size_t(0) : recs[0]->readNames.size());
+        Ogre::HlmsComputeJob *s2 = makeJob(hc, "service/2", "JahHitR");
+        s2->setProperty("jah_read", 3);
+        s2->setProperty("jah_unread", 2);
+        const Ogre::uint64 p0 = hc->getJahParsedInFrame();
+        hc->dispatch(s2, nullptr, nullptr);
+        CHECK(hc->getJahParsedInFrame() == p0,
+              "(14) a synchronous clone differing only in jah_unread hits the service-recorded record: parsed +%llu",
+              (unsigned long long)(hc->getJahParsedInFrame() - p0));
+        hc->destroyComputeJob("service/1");
+        hc->destroyComputeJob("service/2");
         compiler->setNumThreads(0u);
         Ogre::HlmsCompute::msJahComputeKeyHook = nullptr;
     }

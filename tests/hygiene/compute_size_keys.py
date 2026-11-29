@@ -20,7 +20,7 @@
 # CLAUSE (2), THE COMPUTE LAYER's RECORD KEY (COLD-BOOT-1 stage 3; the lead's condition 3 on P6: per VIEW, no per-run
 # value): the input key a record is found by (irisgl engine/src/ComputeRecord.h, ComputeKeyInputs and
 # computeRecordInputKey) reads EXACTLY what a template's parse reads - the template's bytes, the piece files, the C++
-# pieces, the properties - plus the ROOT LAYOUT's bytes (ruled in by the lead, 2026-11-22: SHADER-SYSTEM-1's start
+# pieces, the properties the parse READ (its read set: SHADER-SYSTEM-1 7.7) - plus the ROOT LAYOUT's bytes (ruled in by the lead, 2026-11-22: SHADER-SYSTEM-1's start
 # preflight F2a - a slot's type reaches no property, and two jobs of equal text with other slot types need two programs) -
 # and nothing of a view: the
 # struct holds exactly those five fields, and neither it nor the key function names a view, a camera, an eye, a viewport
@@ -80,7 +80,8 @@ def judge(jsons, idx):
     return bad
 
 
-KEY_FIELDS = ['templateText', 'pieceFiles', 'cppPieces', 'properties', 'rootLayout']
+# (SHADER-SYSTEM-1 7.7) `reads`: the properties the parse READ (its read set), never every property.
+KEY_FIELDS = ['templateText', 'pieceFiles', 'cppPieces', 'reads', 'rootLayout']
 VIEW_WORDS = re.compile(r'\b\w*(?:[Vv]iew|[Cc]amera|[Ee]ye|[Vv]iewport|[Ww]idth|[Hh]eight|[Rr]esolution|[Ss]ize)\w*\b')
 
 
@@ -158,9 +159,9 @@ def self_test():
             'flag_false': {'source': 'Plain_cs', 'inform_shader_of_texture_size': False},
             'missing': {'source': 'Nowhere_cs', 'inform_shader_of_texture_size': True}}}, open(j, 'w'))
         got = sorted(b[1] for b in judge([j], index_files([t])))
-    good_h = ('struct ComputeKeyInputs {\n std::string templateText;\n V pieceFiles;\n V cppPieces;\n P properties;\n'
+    good_h = ('struct ComputeKeyInputs {\n std::string templateText;\n V pieceFiles;\n V cppPieces;\n P reads;\n'
               ' std::string rootLayout;\n};\n')
-    bad_h = good_h.replace(' P properties;', ' P properties;\n unsigned viewWidth;')
+    bad_h = good_h.replace(' P reads;', ' P reads;\n unsigned viewWidth;')
     good_c = 'ComputeKey128 computeRecordInputKey(const ComputeKeyInputs &in) {\n    k.u64(in.pieceFiles.size());\n}\n'
     bad_c = good_c.replace('k.u64(in.pieceFiles.size());', 'k.u64(in.pieceFiles.size()); k.u64(eyeIndex);')
     rk = (not record_key_faults(good_h, good_c)) and bool(record_key_faults(bad_h, good_c)) and bool(record_key_faults(good_h, bad_c))

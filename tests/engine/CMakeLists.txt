@@ -309,6 +309,25 @@ jah_gpu_row(sky.ibl_complete_joins CLASS engine FRAMES 4
          COMMAND test_engine_ibl_complete_joins
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(sky.ibl_complete_joins PROPERTIES TIMEOUT 60 LABELS "engine")
+# engine.compute_key_live (SHADER-SYSTEM-1 7.7; folds engine.compute_parse_once and engine.ibl_pipeline_shared) - THE COMPUTE
+# KEY ON WHAT THE COMPILER SEES: a sky's IBL mips parse their template once (records = programs), each mip dispatches its
+# own group counts (read at the dispatch), and a second scene's convolution creates no driver pipeline and parses nothing;
+# the controls read above zero (test_engine_compute_key_live.cpp). COLD: a cache's records would serve the parses it counts.
+add_executable(test_engine_compute_key_live test_engine_compute_key_live.cpp)
+set_target_properties(test_engine_compute_key_live PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_compute_key_live PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_engine_compute_key_live PRIVATE JahshakaEngine OgreNext)
+add_dependencies(test_engine_compute_key_live JahshakaEngineMedia)
+jah_gpu_row(engine.compute_key_live CLASS engine
+         COLD "the subject is the parse and the driver pipeline a cache's compute records and pipeline blob would serve"
+         COMMAND test_engine_compute_key_live
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.compute_key_live PROPERTIES TIMEOUT 60 LABELS "engine")
 # engine.placeholders_door (SHADER-SYSTEM-1 7.0, the landing's red gi.card_build_late.pso) - THE PLACEHOLDERS-ONLY TEST DOOR
 # REACHES THE COMPILER FROM ANY CALL ORDER: set before any view, the compiler holds it after a view and a frame; off after
 # the setter(false); the control, set with the view existing (test_engine_placeholders_door.cpp). 4 frames.

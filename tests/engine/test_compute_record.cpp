@@ -2,8 +2,10 @@
 // (irisgl engine/src/ComputeRecord.h says why). The laws:
 //   (1) A RECORD SURVIVES THE LAYER: records -> compute.bin's bytes -> records, equal field for field, in order.
 //   (2) THE INPUT KEY IS THE CONTENT THE PARSE READS (the lead's ruling P3): a changed template, piece file, C++ piece,
-//       property or root layout (SHADER-SYSTEM-1 F2a: a slot's type reaches no property) moves the key of the job that
-//       reads it; a change to ANOTHER job's piece does not move this job's key;
+//       read property's value or root layout (SHADER-SYSTEM-1 F2a: a slot's type reaches no property) moves the key of
+//       the job that reads it; a property read while ABSENT keys apart from one set to its caller's default (7.7: else
+//       a job that later sets it to the default is a wrong hit); a change to ANOTHER job's piece does not move this
+//       job's key;
 //       the C++ pieces' container order is not an input. NEGATIVE CONTROL: two jobs differing ONLY in a C++ piece get two
 //       keys - the key HlmsCompute::permutationKey gave (source name + piece file names + properties, fork
 //       OgreHlmsCompute.cpp) folds no C++ piece and could not tell them apart; its fields are restated here as
@@ -44,6 +46,8 @@ ComputeCodeRecord makeRecord(const std::string &name, const std::string &source,
     r.jobSized = true;
     r.files = { { name + "_cs.glsl", computeFileHash("template of " + name) },
                 { "CrossPlatformSettings_piece_all.glsl", computeFileHash("shared piece v1") } };
+    r.readNames = { 0x1111u, std::uint32_t(name.size()) << 8 };   // the read set round-trips with the record
+    r.jobCounts = 0x38u;                                           // ...and the counts the job owns
     ComputeKeyInputs in;
     in.templateText = "template of " + name;
     r.inputKey = computeRecordInputKey(in);
@@ -57,7 +61,7 @@ ComputeKeyInputs jobInputs(const std::string &piece, const std::string &cppPiece
     in.pieceFiles = { { "CrossPlatformSettings_piece_all.glsl", "#define ogre_float float\n" },
                       { "Body_piece_cs.any", piece } };
     in.cppPieces = { { 0x3333u, "// header\n" }, { 0x4444u, cppPiece } };
-    in.properties = { { 0x1111u, 8 }, { 0x2222u, 1 } };
+    in.reads = { { 0x1111u, 8, true }, { 0x2222u, 1, true } };
     in.rootLayout = std::string(48, '\x05');
     return in;
 }
@@ -67,7 +71,7 @@ ComputeKeyInputs jobInputs(const std::string &piece, const std::string &cppPiece
 std::string todaysKeyFields(const ComputeKeyInputs &in, const std::string &sourceName) {
     std::string k = sourceName;
     for (const auto &f : in.pieceFiles) k += "|" + f.first;
-    for (const auto &p : in.properties) k += "|" + std::to_string(p.first) + "=" + std::to_string(p.second);
+    for (const auto &p : in.reads) k += "|" + std::to_string(p.name) + "=" + std::to_string(p.value);
     return k;
 }
 
@@ -99,8 +103,12 @@ int main() {
     CHECK(computeRecordInputKey(p) != k0, "(2) a changed PIECE FILE's bytes move the key");
     ComputeKeyInputs c = base; c.cppPieces[1].second = "extra B\n";
     CHECK(computeRecordInputKey(c) != k0, "(2) a changed C++ PIECE moves the key");
-    ComputeKeyInputs v = base; v.properties[0].second = 16;
-    CHECK(computeRecordInputKey(v) != k0, "(2) a changed PROPERTY value moves the key");
+    ComputeKeyInputs v = base; v.reads[0].value = 16;
+    CHECK(computeRecordInputKey(v) != k0, "(2) a changed READ PROPERTY's value moves the key");
+    ComputeKeyInputs absent = base; absent.reads[1] = { 0x2222u, 0, false };
+    ComputeKeyInputs setToDefault = base; setToDefault.reads[1] = { 0x2222u, 0, true };
+    CHECK(computeRecordInputKey(absent) != computeRecordInputKey(setToDefault),
+          "(2) a property read while ABSENT keys apart from one SET to its caller's default (0)");
     ComputeKeyInputs l = base; l.rootLayout[7] = '\x06';
     CHECK(computeRecordInputKey(l) != k0,
           "(2) a changed ROOT LAYOUT moves the key (equal text, other slot types: SHADER-SYSTEM-1 F2a)");
