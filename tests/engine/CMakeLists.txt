@@ -910,7 +910,7 @@ set_source_files_properties(test_compute_store_chain.cpp PROPERTIES COMPILE_DEFI
 target_include_directories(test_compute_store_chain PRIVATE
     "${CMAKE_SOURCE_DIR}/irisgl/engine/src" "${JAHSHAKA_ENGINE_BUILD_ID_DIR}")
 target_compile_definitions(test_compute_store_chain PRIVATE JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}")
-target_link_libraries(test_compute_store_chain PRIVATE JahshakaEngine OgreNext)
+target_link_libraries(test_compute_store_chain PRIVATE JahshakaEngine OgreNext libzstd_static)   # (zstd: shadercache_layer.h)
 add_test(NAME engine.compute_store_chain COMMAND test_compute_store_chain
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.compute_store_chain PROPERTIES TIMEOUT 60 LABELS "engine")
@@ -1096,7 +1096,7 @@ set_source_files_properties(test_shader_cache_uses.cpp PROPERTIES COMPILE_DEFINI
 target_include_directories(test_shader_cache_uses PRIVATE
     "${CMAKE_SOURCE_DIR}/irisgl/engine/src" "${JAHSHAKA_ENGINE_BUILD_ID_DIR}" "${CMAKE_SOURCE_DIR}")   # "irisgl/core/files.h"
 target_compile_definitions(test_shader_cache_uses PRIVATE JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}")
-target_link_libraries(test_shader_cache_uses PRIVATE JahshakaEngine OgreNext IrisCore)
+target_link_libraries(test_shader_cache_uses PRIVATE JahshakaEngine OgreNext IrisCore libzstd_static)   # (zstd: shadercache_layer.h)
 foreach(_layer microcode hlms compute)
     add_test(NAME engine.shader_cache_uses.${_layer} COMMAND test_shader_cache_uses --${_layer}
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")

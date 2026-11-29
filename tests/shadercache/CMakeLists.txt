@@ -213,7 +213,7 @@ target_compile_definitions(test_shader_seed PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/"
     JAHSHAKA_TEST_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-target_link_libraries(test_shader_seed PRIVATE JahshakaEngine)
+target_link_libraries(test_shader_seed PRIVATE JahshakaEngine libzstd_static)   # (zstd: tests/support/shadercache_layer.h)
 add_dependencies(test_shader_seed JahshakaEngineMedia)
 jah_gpu_row(shadercache.seed CLASS engine FRAMES 18
          COLD "the seed and the cache are the subject — the suite states its own directories and attacks them"
@@ -276,6 +276,17 @@ jah_gpu_row(shadercache.replay_use CLASS engine FRAMES 18   # 2 x 8 drawn + each
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.replay_use PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_builds(jahengine ROWS shadercache.replay_use)
+# shadercache.compressed (SHADER-SYSTEM-1 7.10) — OUR SHADER CACHE FILES ARE STORED COMPRESSED AND READ BACK WHOLE
+# (compressed.py says the laws): three jahengine boots on one empty cache of the row's own - cold (it saves), warm (the
+# round trip: microcode, hlms and compute loaded, nothing compiled; every compressed layer stored smaller than its raw
+# size), and after one flipped byte in the stored microcode.cache (refused by name, cold once, its save whole again).
+jah_gpu_row(shadercache.compressed CLASS engine FRAMES 24   # 3 boots x 8 drawn
+         COLD "the cache is the subject - three boots on a cache of its own, the first on an empty one compiles every program"
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/compressed.py" $<TARGET_FILE:jahengine>
+                 "${CMAKE_CURRENT_SOURCE_DIR}/script_compressed.js" "${CMAKE_SOURCE_DIR}/tests/support"
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(shadercache.compressed PROPERTIES TIMEOUT 60 LABELS "shadercache")
+jah_builds(jahengine ROWS shadercache.compressed)
 # shadercache.seed_boot.twin + shadercache.seed_boot — THE ACCEPTANCE at the app (test_shader_seed_boot.cpp's header): a
 # virgin data root and HOME on THE ONE WARM DRIVER CACHE the warm-up prepares (the lock's; never a cold one inside the cap:
 # the lead's ruling P4), the shader cache cold (the twin, whose saved cache make-seed.sh turns into the seed) and seeded

@@ -18,6 +18,7 @@
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Shaders.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/shadercache_layer.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -104,10 +105,10 @@ bool copyDir(const std::string &from, const std::string &to)
 
 unsigned entriesOf(const std::string &microcodeFile)
 {
-    std::ifstream f(microcodeFile, std::ios::binary);
+    const std::string raw = shadercachetest::readLayer(microcodeFile);   // the stored layer decoded (7.10)
     unsigned n = 0;
-    f.read(reinterpret_cast<char *>(&n), sizeof n);
-    return f ? n : 0u;
+    if (raw.size() >= sizeof n) std::memcpy(&n, raw.data(), sizeof n);
+    return n;
 }
 
 }  // namespace
@@ -165,7 +166,12 @@ int main()
         std::ifstream in(seedStale + "/cache-manifest.txt");
         std::string text, line;
         while (std::getline(in, line)) {
-            if (line.rfind("file microcode.cache ", 0) == 0) line = line.substr(0, line.rfind(' ')) + " 00000000000000000000000000000000";
+            if (line.rfind("file microcode.cache ", 0) == 0) {   // the KEY, by position: file <name> <bytes> <hash> <key> <raw>
+                std::istringstream ls(line);
+                std::string tag, name, bytes, hash, key, raw;
+                ls >> tag >> name >> bytes >> hash >> key >> raw;
+                line = tag + " " + name + " " + bytes + " " + hash + " 00000000000000000000000000000000 " + raw;
+            }
             text += line + "\n";
         }
         std::ofstream(seedStale + "/cache-manifest.txt", std::ios::trunc) << text;

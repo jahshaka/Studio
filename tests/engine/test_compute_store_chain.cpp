@@ -27,6 +27,7 @@
 #include <string>
 #include <unistd.h>
 #include "jahshaka/engine/Shaders.h"
+#include "../support/shadercache_layer.h"   // compute.bin's contents (7.10: stored as one zstd frame)
 
 using namespace jahshaka::engine::detail;
 
@@ -122,11 +123,7 @@ static int run() {
     const LaunchResult first = launch(dir, "chain-1.log");
     CHECK(first.parsed == 1u && first.psos == 1u, "(1) the first launch parses its permutation (%llu) and builds its PSO",
           first.parsed);
-    std::vector<char> bytes;
-    {
-        std::ifstream f(dir + "/cache/compute.bin", std::ios::binary);
-        bytes.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-    }
+    const std::string bytes = shadercachetest::readLayer(dir + "/cache/compute.bin");
     const ComputeLayerRead saved = readComputeLayer(bytes.data(), bytes.size());
     CHECK(saved.ok && saved.records.size() == 1u && saved.rejected == 0u,
           "(1) its save wrote compute.bin with the record (%zu, rejected %u)", saved.records.size(), saved.rejected);

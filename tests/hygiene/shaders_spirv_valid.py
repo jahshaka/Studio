@@ -29,6 +29,8 @@
 import concurrent.futures, glob, hashlib, os, re, shutil, struct, subprocess, sys, tempfile
 
 src, build = sys.argv[1], sys.argv[2]
+sys.path.insert(0, os.path.join(src, "tests", "support"))
+import shadercache_read   # the stored layer (7.10: microcode.cache is one zstd frame), read as the engine reads it
 glslang = sys.argv[3] if len(sys.argv) > 3 else (shutil.which("glslangValidator") or "/usr/bin/glslangValidator")
 spirv_val = shutil.which("spirv-val")
 tests = os.path.join(build, "tests")
@@ -48,9 +50,10 @@ if not spirv_val or not os.path.isfile(glslang):
 
 
 def read_cache(path):
-    """[(hash hex, spirv bytes)] of an Ogre microcode.cache of JRL0 frames; raises ValueError naming the first entry the
-    parser cannot read (a short file, a frame with no JRL0 magic, a SPIR-V size past its blob, trailing bytes)."""
-    data = open(path, "rb").read()
+    """[(hash hex, spirv bytes)] of an Ogre microcode.cache of JRL0 frames, as stored (its zstd frame decoded); raises
+    ValueError naming the first thing the parser cannot read (a stored frame that does not decode whole, a short file, a
+    frame with no JRL0 magic, a SPIR-V size past its blob, trailing bytes)."""
+    data = shadercache_read.read_layer(path)
     if len(data) < 4:
         raise ValueError("%s: %d bytes, no entry count" % (path, len(data)))
     n = struct.unpack_from("<I", data, 0)[0]
@@ -109,12 +112,14 @@ def validate(spv):
 
 
 def jrl0_cache(path, spvs):
-    """A synthetic microcode.cache of JRL0 frames (no binding-type ranges) - the negative controls' input."""
+    """A synthetic microcode.cache of JRL0 frames (no binding-type ranges), stored as the engine stores it - the negative
+    controls' input."""
+    raw = struct.pack("<I", len(spvs))
+    for i, spv in enumerate(spvs):
+        blob = struct.pack("<II", JRL0, 0) + struct.pack("<I", len(spv)) + spv
+        raw += hashlib.md5(b"%d" % i).digest() + struct.pack("<I", len(blob)) + blob
     with open(path, "wb") as f:
-        f.write(struct.pack("<I", len(spvs)))
-        for i, spv in enumerate(spvs):
-            blob = struct.pack("<II", JRL0, 0) + struct.pack("<I", len(spv)) + spv
-            f.write(hashlib.md5(b"%d" % i).digest() + struct.pack("<I", len(blob)) + blob)
+        f.write(shadercache_read.pack("microcode.cache", raw))
 
 
 # ---- THE NEGATIVE CONTROLS: the fault's own pattern (a global texture used directly in a comparison sampler's constructor
@@ -144,8 +149,8 @@ with tempfile.TemporaryDirectory(prefix="spv-control-") as d:
         fail("the negative control (the fog march's fault pattern, in a JRL0 frame) was found VALID or not a pixel shader "
              "(%s): the check cannot see the class it guards" % stage_of(mods[0][1]))
     print("  ok   the negative control (the fault's pattern, framed as the engine frames it) is found invalid: %s" % why[:140])
-    data = open(c, "rb").read()
-    open(c, "wb").write(data[:len(data) - 7])
+    data = shadercache_read.read_layer(c)   # (the CONTENT truncated, stored whole: the parser's own law, not zstd's)
+    open(c, "wb").write(shadercache_read.pack("microcode.cache", data[:len(data) - 7]))
     try:
         read_cache(c)
         fail("a truncated cache was READ: the parser would validate a part of a module and call it whole")

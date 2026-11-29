@@ -50,6 +50,7 @@
 #include <OgreRoot.h>
 
 #include "irisgl/core/files.h"   // the staged primitives the temps' writers use (law 6)
+#include "../support/shadercache_layer.h"   // a stored layer's contents (7.10: law 7 reads the hlms header)
 
 #include <cstdio>
 #include <cstdlib>
@@ -511,7 +512,8 @@ static int run(const std::string &mode) {
         r.unlit->getTemplateChecksum(live);
         r.end();
         Ogre::uint64 saved[2] = { 0u, 0u };
-        const std::string file = readFile(dir + "/reparse/hlms." + std::to_string(int(Ogre::HLMS_UNLIT)) + ".bin");
+        const std::string file =   // the stored layer decoded (7.10)
+            shadercachetest::readLayer(dir + "/reparse/hlms." + std::to_string(int(Ogre::HLMS_UNLIT)) + ".bin");
         if (file.size() >= 22u) std::memcpy(saved, file.data() + 6, 16u);   // the header: u16 x3, then the checksum
         CHECK(before[0] != live[0] || before[1] != live[1],
               "(7) CONTROL: the template edit moved the checksum (%016llx -> %016llx)", (unsigned long long)before[0],
