@@ -738,3 +738,4 @@ project.reveal_rule 0.00  solo 2026-11-29 at 5d3d178d9 (spec.sh reprice, run 202
 project.open_bar_rule 0.00  solo 2026-11-29 at 5d3d178d9 (spec.sh reprice, run 20261129T140838-5d3d178d9-p737401)
 project.open_dialog.fresh_home 0.49  solo 2026-11-29 at 5d3d178d9 (spec.sh reprice, run 20261129T140840-5d3d178d9-p737868)
 project.open_dialog 8.88  solo 2026-11-29 at d5a52189a (spec.sh reprice, run 20261129T142309-d5a52189a-p965439)
+ui.build_toast 9.32  solo 2026-11-29 at 03f6c6a37 (spec.sh reprice, run 20261129T145717-03f6c6a37-p1734732)
