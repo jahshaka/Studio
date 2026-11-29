@@ -48,5 +48,62 @@ d_held=$(dbg -u DISPLAY JAH_GPU_LOCK="$T/lock" JAH_GPU_LOCK_HELD=1 JAH_GPU_NO_SC
 d_nest=$(dbg -u DISPLAY JAH_GPU_LOCK="$T/lock" JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=jahgpu-toy)
 want "$([ "$d_own $d_held $d_nest" = "unset unset unset" ] && echo 1)" \
      "(4) a hold started with DEBUGINFOD_URLS set: its command sees it unset through each door ('$d_own' '$d_held' '$d_nest')"
+# (5) NO HOLD's COMMAND REACHES THE USER's XR RUNTIME (URGENT #236: a test woke the user-level Monado, socket-activated at
+# $XDG_RUNTIME_DIR/monado_comp_ipc, and its compositor opened a window on the owner's display). Started with a FAKE user runtime
+# dir ($T/user) as its XDG_RUNTIME_DIR, through each door a hold's command: (a) carries that path in NO variable; (b) meets at
+# its own $XDG_RUNTIME_DIR/monado_comp_ipc the hold's runtime - this toy's fake monado-service, socket-activated, which answers
+# its pid, the XDG_RUNTIME_DIR and HOME it was started with and its compositor - and that pid is the one the hold recorded
+# (JAH_XR_RUNTIME_PID); XR_RUNTIME_JSON is the manifest named; (c) after the hold the runtime's pid is gone and its dir removed.
+# THE CONTROL: the probe run bare (no lock) reads the fake user path in its environment - the detector reads non-zero.
+mkdir -p "$T/bin" "$T/user" && chmod 700 "$T/user"
+cat > "$T/bin/monado-service" << 'PY'
+#!/usr/bin/env python3
+import os, signal, socket
+c, _ = socket.socket(fileno=3).accept()   # LISTEN_FDS=1: the activator's listening socket
+e = os.environ.get
+c.sendall(("%d %s %s %s\n" % (os.getpid(), e("XDG_RUNTIME_DIR", "unset"), e("HOME", "unset"), e("XRT_COMPOSITOR_NULL", "unset"))).encode())
+c.close()
+signal.pause()
+PY
+chmod +x "$T/bin/monado-service"
+cat > "$T/probe.py" << 'PY'
+import os, socket, sys
+user, x = sys.argv[1], os.environ.get("XDG_RUNTIME_DIR", "")
+leak = ",".join(sorted(k for k, v in os.environ.items() if user in v)) or "none"
+ans = ["-"] * 4
+p = os.path.join(x, "monado_comp_ipc")
+if x != user and os.path.exists(p):
+    s = socket.socket(socket.AF_UNIX)
+    s.connect(p)
+    ans = (s.makefile().readline().split() + ["-"] * 4)[:4]
+mode = oct(os.stat(x).st_mode & 0o777) if x and os.path.isdir(x) else "-"
+print("leak=%s xdg=%s mode=%s rec=%s pid=%s svc_xdg=%s svc_home=%s null=%s json=%s" % (leak, x, mode,
+      os.environ.get("JAH_XR_RUNTIME_PID", "-") or "-", ans[0], ans[1], ans[2], ans[3], os.environ.get("XR_RUNTIME_JSON", "-")),
+      flush=True)
+PY
+echo '{}' > "$T/monado.json"
+xrp() { env -u JAH_XR_DIR -u XR_RUNTIME_JSON XDG_RUNTIME_DIR="$T/user" PATH="$T/bin:$PATH" JAH_MONADO_MANIFEST="$T/monado.json" "$@"; }
+bare=$(xrp python3 -I "$T/probe.py" "$T/user")
+want "$(case "$bare" in "leak=XDG_RUNTIME_DIR "*) echo 1 ;; esac)" "(5) the control: the probe run bare reads the user path ($bare)"
+command -v systemd-socket-activate > /dev/null 2>&1 \
+    || want 0 "(5) systemd-socket-activate is on PATH (the hold's runtime is socket-activated by it)"
+door() {   # <door name> <env args...>: the probe through that door, then (c)
+    local name=$1 out kv leak="" xdg="" mode="" rec="" pid="" sx="" sh="" null="" json=""; shift
+    out=$(xrp env -u DISPLAY "$@" JAH_GPU_LOCK="$T/lock" "$LOCKSH" --label E python3 -I "$T/probe.py" "$T/user")
+    for kv in $out; do
+        case "$kv" in leak=*) leak=${kv#*=} ;; xdg=*) xdg=${kv#*=} ;; mode=*) mode=${kv#*=} ;; rec=*) rec=${kv#*=} ;;
+            pid=*) pid=${kv#*=} ;; svc_xdg=*) sx=${kv#*=} ;; svc_home=*) sh=${kv#*=} ;; null=*) null=${kv#*=} ;; json=*) json=${kv#*=} ;; esac
+    done
+    want "$([ "$leak" = none ] && [ "$mode" = 0o700 ] && case "$xdg" in /tmp/jahxr.*) echo 1 ;; esac)" \
+         "(5a) $name: the command carries the user path in no variable, its XDG_RUNTIME_DIR private ($out)"
+    want "$([ -n "$pid" ] && [ "$pid" != - ] && [ "$pid" = "$rec" ] && [ "$sx" = "$xdg" ] && [ "$sh" = "$xdg" ] && [ "$null" = 1 ] \
+              && [ "$json" = "$T/monado.json" ] && echo 1)" \
+         "(5b) $name: the runtime met is the hold's (pid $pid = recorded $rec, its XDG and HOME the private dir, null compositor, manifest)"
+    want "$([ -n "$xdg" ] && [ ! -e "$xdg" ] && { [ -z "$pid" ] || [ "$pid" = - ] || [ ! -d "/proc/$pid" ]; } && echo 1)" \
+         "(5c) $name: after the hold the runtime pid $pid is gone and $xdg removed"
+}
+door own -u JAH_GPU_LOCK_HELD -u JAH_GPU_HOLD JAH_GPU_NO_SCOPE=1
+door held -u JAH_GPU_HOLD JAH_GPU_LOCK_HELD=1 JAH_GPU_NO_SCOPE=1
+door nested JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=jahgpu-toy
 echo "tooling.row_lock_env: $([ $fails = 0 ] && echo PASS || echo "FAIL ($fails)")"
 exit $((fails > 0))

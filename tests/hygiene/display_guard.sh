@@ -34,6 +34,7 @@ scripts/sanitize.sh guard
 scripts/threading/texture-ab.sh guard
 scripts/threading/warmup-ab.sh guard
 tests/support/fresh_home.sh guard
+scripts/xr-private.sh guard
 scripts/perf-ab.py own
 scripts/width_pair.py own
 scripts/lab/dolly.sh own

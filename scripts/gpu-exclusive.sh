@@ -234,7 +234,11 @@ if [ -n "${DISPLAY:-}" ] && ! jah_rig_display "$DISPLAY"; then
     unset DISPLAY
 fi
 bound=(); [ -n "$rt" ] && bound=(timeout -k 10 "$rt")
-[ "${JAH_GPU_LOCK_HELD:-}" = 1 ] && [ -n "${JAH_GPU_HOLD:-}" ] && exec "${bound[@]}" "$@"   # inside a hold: its sweep is ours
+# NOTHING UNDER THE LOCK REACHES THE USER's XR RUNTIME (URGENT #236, 2026-11-29: a test woke the user-level Monado, whose
+# compositor opened a window on the owner's display): every door runs its command through scripts/xr-private.sh - a private
+# XDG_RUNTIME_DIR and the hold's own Monado, socket-activated there, stopped by its recorded pid (that script's header)
+xrp="$here/xr-private.sh"
+[ "${JAH_GPU_LOCK_HELD:-}" = 1 ] && [ -n "${JAH_GPU_HOLD:-}" ] && exec "$xrp" "${bound[@]}" "$@"   # inside a hold: its sweep is ours
 lock="${JAH_GPU_LOCK:-$card_lock}"
 # THE TREE's CHECK MARK (URGENT #153's mark, TEST-STREAMLINE-1 block D's collision 2026-11-03): a hand `gpu-exclusive.sh ...
 # ctest --test-dir <build>` set none, so a builder found its tree free and relinked bin/Jahshaka 4 min into a 6-min re-price -
@@ -292,10 +296,10 @@ hold_run() {
     if [ -z "${JAH_GPU_NO_SCOPE:-}" ] && command -v systemd-run > /dev/null 2>&1 \
        && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus" ]; then
         hold_how=scope
-        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit systemd-run --user --scope --quiet --collect --expand-environment=no --unit="$unit" -p MemoryMax="${JAH_GPU_MEM_MAX:-16G}" -p MemorySwapMax="${JAH_GPU_SWAP_MAX:-4G}" -- "$@"
+        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit systemd-run --user --scope --quiet --collect --expand-environment=no --unit="$unit" -p MemoryMax="${JAH_GPU_MEM_MAX:-16G}" -p MemorySwapMax="${JAH_GPU_SWAP_MAX:-4G}" -- "$xrp" "$@"
     else
         hold_how=mark
-        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit "$@"
+        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit "$xrp" "$@"
     fi
     local rc=$?
     hold_sweep "$unit"
