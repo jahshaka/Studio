@@ -761,3 +761,5 @@ shadercache.corrupt_layer.clean 0.02  solo 2026-11-30 at a7b6fa3ba (spec.sh repr
 source.shader_local_arrays 1.57  solo 2026-11-30 at 26538246a (spec.sh reprice, run 20261130T022945-26538246a-p3043522)
 gi.feedback_closed_box.open 2.62  by hand (spec.sh reprice, 2026-11-29)
 gi.feedback_closed_box.relight 7.79  by hand (spec.sh reprice, 2026-11-29)
+gi.feedback_closed_box.same 3.06  solo 2026-11-29 at dff0968d1 (spec.sh reprice, run 20261129T213351-dff0968d1-p3012039)
+engine.feedback_rest_law 0.00  solo 2026-11-29 at dff0968d1 (spec.sh reprice, run 20261129T213350-dff0968d1-p3011602)
