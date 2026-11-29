@@ -609,7 +609,7 @@ source.view_ray_origin 0.07  solo 2026-11-23 at 53744c0b1 (spec.sh reprice, run 
 db.layer 0.03  solo 2026-11-23 at 216507f6b (spec.sh reprice, run 20261123T235743-216507f6b-p1150517)
 db.units 0.23  solo 2026-11-23 at 216507f6b (spec.sh reprice, run 20261123T235745-216507f6b-p1150588)
 script.batch_equals_single 1.12  solo 2026-11-23 at 53744c0b1 (spec.sh reprice, run 20261123T163233-53744c0b1-p2426267)
-source.script_build_id 0.10  solo 2026-11-23 at 3c36d2053 (spec.sh reprice, run 20261123T211154-3c36d2053-p3535461)
+source.script_build_id 0.16  solo 2026-11-29 at 03258420c (spec.sh reprice, run 20261129T151646-03258420c-p2248772)
 source.on_demand_rows 1.08  by hand (spec.sh reprice, 2026-11-22)
 source.on_demand_toy 0.03  by hand (spec.sh reprice, 2026-11-22)
 skeletal.share 0.02  by hand (spec.sh reprice, 2026-11-22)
