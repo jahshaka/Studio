@@ -32,6 +32,9 @@ public:
 signals:
 
 private:
+    /// The step line and its bar in the splash picture's free band (the .cpp's kColumnX..: nothing overlaps its text).
+    void placeStepLine();
+
     QLabel* version_label_ = nullptr;
     QLabel* shader_label_ = nullptr;
     QProgressBar* shader_bar_ = nullptr;
