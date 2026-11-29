@@ -153,6 +153,10 @@ void VrModule::reportStartFailure(bool dialog, const QString &fallbackReason)
         title = QObject::tr("VR did not start");
         text = QObject::tr("The VR runtime cannot use the GPU this editor runs on.");
         break;
+    case VrFailure::NoRayQuery:   // the engine's one sentence (the start-up refusal's), never a second wording
+        title = QObject::tr("VR did not start");
+        text = reason;
+        break;
     case VrFailure::Disabled:
         title = QObject::tr("VR is off");
         text = QObject::tr("VR is off for this run (--no-vr or JAHSHAKA_VR=0).");

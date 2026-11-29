@@ -2,7 +2,7 @@
 // R1). There is no rays-off route, so no engine path may hand back a view, a scene or a VR connection on such a device:
 // createView (the window's device), createOffscreenView (the surfaceless window's), createScene before any view
 // (prepareDevice) and vrConnect (reached by vrProbe) each refuse with the ONE sentence (RayPredicate.h kRayQueryRefusal), in lastError
-// (and in vrInfo's reason, its failure DeviceMismatch). Before the stage only prepareDevice refused: createOffscreenView drew frames
+// (and in vrInfo's reason, its failure NoRayQuery). Before the stage only prepareDevice refused: createOffscreenView drew frames
 // on a refused device (test_rt_reflect's deleted --format-check: "the frames draw either way").
 // THE DEVICE WITHOUT RAY QUERY is the stage-2 fault injection JAHSHAKA_RAY_DENY_STORAGE_FORMAT=R32G32_UINT (the device
 // cannot store the reflection's state texel: OgreRayQuery.cpp rayStorageFormatRefused). The device's answer is asked once
@@ -109,8 +109,8 @@ int main()
         expectRefused(e, offscreen(e) == nullptr, "(1b) createOffscreenView on the refused device");
         expectRefused(e, e->createScene("refusal-scene") == nullptr, "(1c) createScene on the refused device");
         const bool vr = e->vrProbe();
-        CHECK(!vr && e->vrInfo().failure == VrFailure::DeviceMismatch && e->vrInfo().reason == kSentence,
-              "(1d) vrProbe (vrConnect) on the refused device: refused, failure DeviceMismatch, reason the sentence (\"%s\")",
+        CHECK(!vr && e->vrInfo().failure == VrFailure::NoRayQuery && e->vrInfo().reason == kSentence,
+              "(1d) vrProbe (vrConnect) on the refused device: refused, failure NoRayQuery, reason the sentence (\"%s\")",
               e->vrInfo().reason.c_str());
     }
     {   // (2) createOffscreenView makes the device (the surfaceless window)
@@ -128,8 +128,8 @@ int main()
         auto engine = makeEngine("test-engine-ray-refusal-vr-ogre.log", nullptr, true);
         if (!engine) return 1;
         const bool vr = engine->vrProbe();
-        CHECK(!vr && engine->vrInfo().failure == VrFailure::DeviceMismatch && engine->vrInfo().reason == kSentence,
-              "(4) vrProbe (vrConnect) as the device's first maker: refused, failure DeviceMismatch, reason the sentence (\"%s\")",
+        CHECK(!vr && engine->vrInfo().failure == VrFailure::NoRayQuery && engine->vrInfo().reason == kSentence,
+              "(4) vrProbe (vrConnect) as the device's first maker: refused, failure NoRayQuery, reason the sentence (\"%s\")",
               engine->vrInfo().reason.c_str());
     }
     streamingpicture::closeWindow(display, window);

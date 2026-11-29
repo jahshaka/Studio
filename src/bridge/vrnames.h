@@ -61,6 +61,7 @@ inline QString failure(jahshaka::engine::VrFailure f)
     case VrFailure::RuntimeBroken:  return QStringLiteral("runtimeBroken");
     case VrFailure::DeviceMismatch: return QStringLiteral("deviceMismatch");
     case VrFailure::ConnectionLost: return QStringLiteral("connectionLost");
+    case VrFailure::NoRayQuery:     return QStringLiteral("noRayQuery");
     }
     return QStringLiteral("unknown");
 }
