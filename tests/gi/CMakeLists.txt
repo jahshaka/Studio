@@ -1742,10 +1742,11 @@ set_tests_properties(gi.async_arm_cold PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=o
 jah_gpu_row(gi.async_arm_warm CLASS engine FRAMES 900 COMMAND test_gi_async_arm_cold warm
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.async_arm_warm PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
-# gi.complete_joins (SHADER-SYSTEM-1 7a, R2 (c)) - A COMPLETE FRAME's LIGHTING ARM IS A FUNCTION OF THE FRAMES, NEVER OF THE
-# SERVICE's WALL TIME: an asynchronous scene with the background compiler held slow (the test door shaders.serviceSlow)
-# defers nothing on Complete frames and SETTLES on the picture a synchronous one settles on, within a code: asynchronous
-# building changes when the picture arrives, never which (on the ray tier: NO-RAY-CUT-1 stage 0; test_gi_complete_joins.cpp).
+# gi.complete_joins (SHADER-SYSTEM-1 7a, R2 (c); re-derived at 7.1, BATCH 3) - A LATE COMPUTE PERMUTATION CHANGES WHEN AN
+# ASYNCHRONOUS SCENE's PICTURE ARRIVES, NEVER WHICH: an asynchronous scene with the background compiler held slow (the test
+# door shaders.serviceSlow) defers (it never joins), each frame that leaves work pending waits on the service (the
+# published state, an event), and it SETTLES on the picture a synchronous one settles on, within a code; its picture
+# before it is complete differs (the control). On the ray tier (NO-RAY-CUT-1 stage 0; test_gi_complete_joins.cpp).
 add_executable(test_gi_complete_joins test_gi_complete_joins.cpp)
 set_target_properties(test_gi_complete_joins PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -1758,6 +1759,6 @@ target_compile_definitions(test_gi_complete_joins PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_complete_joins PRIVATE JahshakaEngine)
 add_dependencies(test_gi_complete_joins JahshakaEngineMedia)
-jah_gpu_row(gi.complete_joins CLASS engine FRAMES 108 COMMAND test_gi_complete_joins
+jah_gpu_row(gi.complete_joins CLASS engine FRAMES 110 COMMAND test_gi_complete_joins
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.complete_joins PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")

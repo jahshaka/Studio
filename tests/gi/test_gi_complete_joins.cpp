@@ -1,21 +1,24 @@
-// gi.complete_joins — A COMPLETE FRAME's COMPUTE IS A FUNCTION OF THE FRAMES, NEVER OF THE SERVICE's WALL TIME
-// (SHADER-SYSTEM-1 7a, R2 (c)). THE ONE ASYNC-SHADER RULE: a compile a scene's frames need may land a frame later only on a
-// frame that does not owe the whole picture; a COMPLETE frame (the editor's outside a load, a screenshot's) waits for it.
-// Six engine sites put compute off in an asynchronous scene on ANY pace - the GI's deferral (PhotonComponent::
-// deferDispatches), the surface cache's relight and accumulation (requestAsync), the voxel commit (commitLightReady), the
-// screen integrate (ScreenGiListener::dispatchRuns), the atmosphere and the convolution - and the fork's HlmsCompute::
-// dispatch put off every dispatch of an asynchronous workspace (Atom's culls): the editor's Complete frames drew what the
-// background compiler had got to. Now the pace reaches the fork in ONE place (HlmsCompute::_jahSetFrameOwesPicture at the
-// frame head): on a frame that owes its picture requestAsync answers ready and dispatch() JOINS the request in flight
-// (AsyncShaderStats::computeJoins) - every site inherits it (source.compute_pace_one_place).
+// gi.complete_joins — A LATE COMPUTE PERMUTATION CHANGES WHEN AN ASYNCHRONOUS SCENE's PICTURE ARRIVES, NEVER WHICH PICTURE
+// (SHADER-SYSTEM-1 7a R2 (c); its laws re-derived at 7.1, BATCH 3). THE ONE ASYNC-SHADER RULE (the spec's domain rule): a
+// SYNCHRONOUS scene joins what is in flight; an ASYNCHRONOUS scene never joins and never drains - what is not ready is
+// deferred and marks a completeness term (term 64: a compute dispatch deferred), at ANY pace. The frame head says so in
+// ONE place (irisgl OgreEngine.cpp: HlmsCompute::_jahSetFrameOwesPicture only when a synchronous scene draws in the frame;
+// source.compute_pace_one_place). A DEFERRED JOB IS NEVER LOST: it runs on the service and is published at a frame head
+// (Root -> HlmsManager::_publishAsyncCompiles), and the site that deferred it dispatches it at its next try - its dependent
+// (the atmosphere's next table, the lighting arm's next stage) is first requested then (measured, frames only:
+// spikes/shader-system-1/w2/batch3/measureB.txt, every job landed, S at rest at frame 874, 1.0 s of service time).
 // THE SCRIPT, ON THE RAY TIER (NO-RAY-CUT-1 stage 0: no rays-off route is supported; the row ran the rays off until then):
 // a floor, a box, a shadowing sun, an atmosphere sky and the voxel GI at High with bounces, in a 64 x 64 offscreen Live
 // view on the rig's shared cache, every frame on the default COMPLETE pace, twice in one process: R, the REFERENCE - a
 // SYNCHRONOUS view (nothing is ever put off: every frame's picture is the one it owes); S, the SLOW SERVICE - an
 // ASYNCHRONOUS view with every background compile held kServiceSlowMs before it runs (the test door shaders.serviceSlow:
 // a loaded box or a cold driver, made on demand). Each run first draws a PRIMING view and scene of the same content
-// (the ray pipelines launched - Engine::prepareRayPipelines - and waited for, kPrimeFrames frames), then destroys them
-// and measures a fresh view and scene: no ray build is in flight when the measured frames start.
+// (the ray pipelines launched - Engine::prepareRayPipelines - and THE PRIMING SETTLE, below), then destroys them and
+// measures a fresh view and scene: no ray build is in flight when the measured frames start.
+// THE WAIT IS ON THE PUBLISHED STATE (the lead's ruling, BATCH 3): the service's arrival is wall time, so a frame after
+// which work is still pending (AsyncShaderStats::pending > 0) is followed by Engine::waitForAsyncShaders - an EVENT, the
+// service drained - before the next frame: S's frames still defer (no frame joins), and its arrival is a function of its
+// frames (each wait lands one level of every dependency chain), never of the service's speed.
 // WHY LAW (1) IS A SETTLED PICTURE, NOT A FIXED FRAME (the lead's ruling, 2026-11-29): a ray scene's views gather, and
 // the gather is a ray consumer under P1's door (RayAheadDoor.h:35): a scene on the service whose route's landed set is
 // not built is refused at any pace, and the landed set is PER SCENE (RayQueryTier::routeSetBuilt, OgreRayQuery.cpp:
@@ -26,12 +29,12 @@
 // THE LAWS: (1) S's picture, once its scene reads complete (no completeness term: no 4, no 64) and has stopped moving
 // (THE SETTLE, below: kStill equal frames, bounded at kSettleCap), is R's settled picture within one display code on
 // every pixel (one code: the display's quantum; a held picture is exact, so a code is the rounding of an equal radiance
-// reached through another history, never a different picture). (2) S's frames put no compute dispatch off: the
-// published computeDeferred did not move and no frame read term 64 (a compute dispatch deferred). RED before R2 (c):
-// 700, 7 frames (the rays off).
-// CONTROLS: S's frames joined at least one in-flight request (computeJoins > 0) - the service WAS late; and S's picture
-// at its first INCOMPLETE frame is NOT R's settled picture (> 0 px over one code) - the comparison of (1) made before S
-// is complete fails, so (1) is not a run where S was never late (that is the row's red-once too).
+// reached through another history, never a different picture).
+// SUPERSEDED BY 7.1 AND DELETED (BATCH 3): the old law (2), "S's Complete frames put no compute dispatch off", and its
+// control "S joined an in-flight request (computeJoins > 0)" stated the pre-7.1 rule (an asynchronous scene's Complete
+// frame joined); an asynchronous scene now never joins, so both read their opposite by design.
+// THE CONTROL: S's picture at its first INCOMPLETE frame is NOT R's settled picture (> 0 px over one code) - the
+// comparison of (1) made before S is complete fails, so (1) is not a run where S was never late (the row's red-once).
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiParams.h"
 #include "jahshaka/engine/Pictures.h"
@@ -59,27 +62,25 @@ static int failures = 0;
 static constexpr int kStill = 4;
 static constexpr int kSettleCap = 128;
 /// The door's hold on each background compile (ms): an INJECTED SLOWNESS whose only job is to be longer than a dispatch -
-/// a request still in flight when its own frame dispatches it (requested and dispatched in the same frame). THE LAW NEVER
-/// RESTS ON ITS LENGTH: the CONTROL (S joined > 0) is what proves S was late, and it FAILS THE ROW when it reads 0 (a
-/// CHECK, never skipped). A loaded box makes a hold longer, never shorter: the direction is safe. It was the row's cost: at 100 ms S
-/// joined 112 requests (r2c/green-LastTest.log), 11.2 s of holds against the row's 13.12 s solo run - over an engine
-/// fixture's 10-s class budget (the joins one after another: INFERRED from those totals, not timed apart).
+/// a request still in flight when its own frame dispatches it (requested and dispatched in the same frame), so S's
+/// first frames defer. THE LAW NEVER RESTS ON ITS LENGTH: the CONTROL (S's picture before complete is not R's) is what
+/// proves S was late, and it FAILS THE ROW when it reads 0 (a CHECK, never skipped). A loaded box makes a hold longer,
+/// never shorter: the direction is safe.
 static constexpr double kServiceSlowMs = 10.0;
-/// Term 64 of PublishedFrame::Completeness: a compute dispatch deferred (Types.h).
-static constexpr unsigned kTermDeferred = 64u;
 
-/// The priming's frames (the header), the SAME count in R and S (a frame-keyed sequence sees the same frame index in
-/// both): a wait for the service before each, so the gather's landed set, requested on the first frames, is built by the
-/// last - THE BOUND: a priming still incomplete at its last frame FAILS the row (the premise of (1) not met), never
-/// measured.
-static constexpr int kPrimeFrames = 6;
+/// THE PRIMING SETTLE (the header): a wait for the service before each priming frame, until the priming scene reads
+/// complete with every ray build landed - each round lands one level of every chain (measured at 7.1: R complete at its
+/// 2nd frame, S at its 11th, batch3/measureB2.txt). R and S follow the same rule, so their counts may differ: the
+/// measured phase is a fresh view and scene and (1) compares SETTLED pictures (S's measured history differs from R's
+/// anyway: its deferrals). THE BOUND, kPrimeCap: a hang guard, never the law's bar - a priming not complete by then
+/// FAILS the row (the premise of (1) not met), never measured.
+static constexpr int kPrimeCap = 64;
 
 struct Run {
     Image picture;                 ///< the settled picture (THE SETTLE)
     Image early;                   ///< the picture of the first INCOMPLETE frame (law (1)'s control: S's, before it lands)
     bool ok = false, primed = false, settled = false, earlyOk = false;
-    unsigned long long joins = 0, deferred = 0;
-    int termFrames = 0, incompleteFrames = 0, settleFrame = 0, drawn = 0;
+    int primeFrames = 0, incompleteFrames = 0, settleFrame = 0, drawn = 0;
 };
 
 /// The worst channel difference in display codes between two pictures of one size (256 when they differ in size).
@@ -144,14 +145,15 @@ static Run runOnce(bool slowAsync)
         if (!buildScene(ps)) { std::printf("FAIL: the priming scene (%s)\n", e->lastError().c_str()); return r; }
         enginetest::frames(e, 1);
         e->prepareRayPipelines();
-        for (int f = 1; f < kPrimeFrames; ++f) {
+        AsyncShaderStats st = e->published().shaders;
+        for (r.primeFrames = 1; r.primeFrames < kPrimeCap && !r.primed; ++r.primeFrames) {
             e->waitForAsyncShaders();
             enginetest::frames(e, 1);
+            st = e->published().shaders;
+            r.primed = !ps->published().completeness.incomplete && st.rayBuildsInFlight == 0u && st.rayBuildsLanded > 0u;
         }
-        const AsyncShaderStats st = e->published().shaders;
-        r.primed = !ps->published().completeness.incomplete && st.rayBuildsInFlight == 0u && st.rayBuildsLanded > 0u;
         std::printf("    %s's priming, %d frames: the scene %s, %llu ray build(s) landed, %u in flight\n",
-                    slowAsync ? "S" : "R", kPrimeFrames, ps->published().completeness.incomplete ? "INCOMPLETE" : "complete",
+                    slowAsync ? "S" : "R", r.primeFrames, ps->published().completeness.incomplete ? "INCOMPLETE" : "complete",
                     st.rayBuildsLanded, st.rayBuildsInFlight);
         pv->setScene(nullptr);
         enginetest::destroyView(e, pv);
@@ -170,15 +172,15 @@ static Run runOnce(bool slowAsync)
     enginetest::declareRoutes(view, scene, enginetest::Routes().gather().store(),
                               slowAsync ? "gi.complete_joins S's view" : "gi.complete_joins R's view");
     if (slowAsync) e->setArm("shaders.serviceSlow", kServiceSlowMs);
-    const AsyncShaderStats before = e->published().shaders;
     Image prev;
     int still = 0;
     r.ok = true;
     for (int f = 1; f <= kSettleCap && r.ok; ++f) {
+        // THE WAIT ON THE PUBLISHED STATE (the header): work still pending after the frame before is landed first
+        if (e->published().shaders.pending > 0u) e->waitForAsyncShaders();
         enginetest::frames(e, 1);   // the default pace: Complete
         ++r.drawn;
         const unsigned terms = scene->published().completeness.terms;
-        if (terms & kTermDeferred) ++r.termFrames;
         Image img;
         r.ok = view->readPixels(img) && !img.rgba.empty();
         if (terms) {
@@ -194,8 +196,6 @@ static Run runOnce(bool slowAsync)
     }
     std::printf("    %s: %s at frame %d (%d frames drawn, %d incomplete)\n", slowAsync ? "S" : "R",
                 r.settled ? "settled" : "NOT settled", r.settleFrame, r.drawn, r.incompleteFrames);
-    r.joins = e->published().shaders.computeJoins - before.computeJoins;
-    r.deferred = e->published().shaders.computeDeferred - before.computeDeferred;
     if (slowAsync) e->setArm("shaders.serviceSlow", 0.0);
     enginetest::poseRegistry().erase(scene);
     engine.reset();
@@ -209,24 +209,19 @@ int main()
     const Run ref = runOnce(false);
     const Run slow = runOnce(true);
     CHECK(ref.ok && slow.ok, "both runs drew and read every frame");
-    CHECK(ref.primed && slow.primed, "THE BOUND: both primings ended complete in %d frames, no ray build in flight",
-          kPrimeFrames);
+    CHECK(ref.primed && slow.primed, "THE BOUND: both primings ended complete within %d frames (R in %d, S in %d), no "
+          "ray build in flight", kPrimeCap, ref.primeFrames, slow.primeFrames);
     CHECK(ref.settled && slow.settled, "THE BOUND: both runs settled within %d frames (R at %d, S at %d)", kSettleCap,
           ref.settleFrame, slow.settleFrame);
     if (!ref.ok || !slow.ok || !ref.primed || !slow.primed || !ref.settled || !slow.settled) return 1;
     const int over = pixelsOverOneCode(ref.picture, slow.picture), earlyOver = pixelsOverOneCode(ref.picture, slow.early);
-    std::printf("    S (asynchronous, the service held %.0f ms a job): %llu join(s), %llu compute dispatch(es) deferred, %d frame(s) "
-                "read term 64, %d incomplete; settled at frame %d (R at %d), worst %d code(s) from R's settled picture, "
-                "%d pixel(s) over one code; its first incomplete frame: %d pixel(s) over one code\n", kServiceSlowMs,
-                slow.joins, slow.deferred, slow.termFrames, slow.incompleteFrames, slow.settleFrame, ref.settleFrame,
+    std::printf("    S (asynchronous, the service held %.0f ms a job): %d incomplete frame(s); settled at frame %d (R at %d), "
+                "worst %d code(s) from R's settled picture, %d pixel(s) over one code; its first incomplete frame: %d "
+                "pixel(s) over one code\n", kServiceSlowMs, slow.incompleteFrames, slow.settleFrame, ref.settleFrame,
                 worstCode(ref.picture, slow.picture), over, earlyOver);
-    CHECK(slow.joins > 0ull, "CONTROL: S's Complete frames joined %llu in-flight request(s) (above 0: the service was "
-                             "late)", slow.joins);
     CHECK(slow.earlyOk && earlyOver > 0, "CONTROL of (1): S's picture BEFORE it is complete is not R's settled one (%d "
                                           "pixels over one code; %d incomplete frames) - the comparison sees a late "
                                           "picture", earlyOver, slow.incompleteFrames);
-    CHECK(slow.deferred == 0ull && slow.termFrames == 0, "(2) S's Complete frames deferred no compute dispatch (%llu) "
-                                                         "and none read term 64 (%d)", slow.deferred, slow.termFrames);
     CHECK(over == 0, "(1) S's settled picture is R's settled picture within one code on every pixel (%d over)", over);
     if (failures) std::printf("gi.complete_joins: FAIL (%d)\n", failures);
     else std::printf("gi.complete_joins: PASS\n");
