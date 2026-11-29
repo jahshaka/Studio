@@ -485,7 +485,7 @@ int main(int argc, char **argv)
             const QString key = QString::fromStdString(prop->name);
             switch (prop->type) {
             case iris::PropertyType::Bool:  values[key] = static_cast<iris::BoolProperty *>(prop)->value; break;
-            // List is the ENUM row (alphaMode, brdf) and serializes as the
+            // List is the ENUM row (alphaMode, workflow) and serializes as the
             // plain int it stores — same case as Int, exactly as SceneWriter does.
             case iris::PropertyType::Int:   values[key] = static_cast<iris::IntProperty *>(prop)->value; break;
             case iris::PropertyType::List:  values[key] = static_cast<iris::ListProperty *>(prop)->value; break;

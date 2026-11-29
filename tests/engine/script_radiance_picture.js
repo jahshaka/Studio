@@ -9,8 +9,8 @@
 //       (AmbientLighting_piece_ps.any:77, irradianceSH :17-26 - band 0 is sh0 alone);
 //   (2) the material's diffuse is albedo x kD, kD = 1 / pi (OgreHlmsPbsDatablock.cpp:494-497, setDiffuse), and the
 //       environment's diffuse term multiplies by pi (200.BRDFs_piece_ps.any:352-353): the two cancel;
-//   (3) fresnelD = 1: the Default BRDF carries no diffuse-Fresnel flag (PbrParams::brdf "Default", Materials.h:265;
-//       OgreMaterials.cpp:274-284 sets it; FresnelHasDiffuse only from FLAG_HAS_DIFFUSE_FRESNEL, OgreHlmsPbs.cpp:853-858;
+//   (3) fresnelD = 1: the Default BRDF carries no diffuse-Fresnel flag (every datablock is PbsBrdf::Default:
+//       OgreMaterials.cpp applyPbr sets it, source.one_lighting_model; FresnelHasDiffuse only from FLAG_HAS_DIFFUSE_FRESNEL, OgreHlmsPbs.cpp:853-858;
 //       the @else at 200.BRDFs_piece_ps.any:341);
 //   (4) the lobe is the NORMALISED DISNEY diffuse's directional albedo DA(v, r), not Lambert's 1
 //       (200.BRDFs_piece_ps.any:352-353, JahDiffuseAlbedo_piece_all.any): ef (1 + k a)(1 + k b) over the light's

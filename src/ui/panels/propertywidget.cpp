@@ -209,7 +209,7 @@ void PropertyWidget::addEnumProperty(iris::Property *prop)
             listener->onPropertyChangeEnd(listProp);
         }
         emit onPropertyChanged(listProp);
-        // A pick can change which OTHER rows are available (BRDF -> clear coat).
+        // A pick can change which OTHER rows are available (shading model, workflow).
         applyRowConstraints();
     });
 }
@@ -696,7 +696,7 @@ void PropertyWidget::applyRowConstraints()
     // ---- 1. the SHADING MODEL (HLMS_ADOPTION P4a) ----
     // Unlit is a different renderer family, not a switch on this one: it has no
     // lighting term at all, so metalness, roughness, normals, emissive, the
-    // BRDF, the clear coat, shadow reception and their maps have nothing to
+    // clear coat, shadow reception and their maps have nothing to
     // reach. Texture tiling is in the list for a narrower reason — uvScale
     // rides a shader piece belonging to the lit family, and the unlit
     // equivalent is deliberately out of v1 (decision D-P4a).
@@ -778,18 +778,6 @@ void PropertyWidget::applyRowConstraints()
                 rowByName.value(QStringLiteral("metallicMap"))))
             w->ui->label->setText(
                 QString::fromLatin1(iris::PbrMaterial::sharedMapDisplayName(workflow)));
-    }
-
-    // ---- 2. the clear coat's BRDF family (HLMS_ADOPTION P1) ----
-    // Clear coat is only representable on the renderer's Default BRDF family
-    // (the diffuse-fresnel variants of Default included).
-    bool haveBrdf = false;
-    const int brdfIndex = valueOf(QStringLiteral("brdf"), &haveBrdf);
-    if (haveBrdf && !unlit && !distortion) {
-        const bool coatOk = iris::PbrMaterial::brdfSupportsClearCoat(brdfIndex);
-        const QString why = tr("Clear coat is only available on the Default BRDF family.");
-        constrain(QStringLiteral("clearCoat"), coatOk, why);
-        constrain(QStringLiteral("clearCoatRoughness"), coatOk, why);
     }
 }
 

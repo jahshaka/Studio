@@ -148,7 +148,7 @@ QByteArray objectNode(const QString &guid, const QString &meshGuid, const QStrin
         values.insert(QLatin1String(map), QString());
         values.insert(QLatin1String(map) + QStringLiteral("Address"), 0);
     }
-    for (const char *scalar : { "alpha", "alphaCutoff", "alphaMode", "anisotropy", "brdf", "clearCoat",
+    for (const char *scalar : { "alpha", "alphaCutoff", "alphaMode", "anisotropy", "clearCoat",
                                 "clearCoatRoughness", "detail0Blend", "detail0OffsetU", "detail0OffsetV",
                                 "detail0ScaleU", "detail0ScaleV", "detail0Weight", "detail1Blend", "emissiveIntensity",
                                 "ior", "metallic", "normalFactor", "refractionStrength", "roughness",

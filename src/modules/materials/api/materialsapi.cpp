@@ -1731,7 +1731,7 @@ bool MaterialApi::set(const QString &nodeId, const QVariantMap &values)
             // (that is the whole point of the type), so match them here and
             // REFUSE an unknown name rather than coerce it to zero. Applies to
             // every enum row on every material: workflow, alphaMode,
-            // shadingModel, brdf.
+            // shadingModel.
             if (auto *list = dynamic_cast<iris::ListProperty *>(prop)) {
                 if (newValue.typeId() == QMetaType::QString) {
                     const QString label = newValue.toString();
@@ -1750,8 +1750,8 @@ bool MaterialApi::set(const QString &nodeId, const QVariantMap &values)
                 // that is not an oversight. Enum rows are ints ON DISK, and the
                 // documented rule is that a document written by a NEWER build
                 // must still open: the document stores what it was told and the
-                // engine boundary falls back to the safe value (brdfEngineName
-                // returns "Default" for any unknown index). scripting.e2e.
+                // engine boundary falls back to the safe value (the mirror maps
+                // an unknown shading-model index to Lit). scripting.e2e.
                 // pbs_knobs asserts exactly that, by name.
                 //
                 // A bad NAME is a different thing and is refused above: a label

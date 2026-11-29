@@ -579,9 +579,6 @@ int convertPbrMaterial(Ctx &c, iris::PbrMaterial *pbr, iris::FaceCullingMode cul
     // KHR_materials_clearcoat straight onto MeshPhysicalMaterial.clearcoat /
     // .clearcoatRoughness. Written only when there IS a coat, so a material
     // without one produces byte-identical glTF to before this feature existed.
-    // The renderer only honours a coat on the Default BRDF family, so the
-    // export obeys the same rule rather than exporting a coat the editor is
-    // not showing.
     // The UNLIT shading model has a CORE glTF home (HLMS_ADOPTION P4a §6.1):
     // KHR_materials_unlit is the extension every stock viewer implements, and
     // three.js maps it onto MeshBasicMaterial — which is exactly what the
@@ -594,7 +591,7 @@ int convertPbrMaterial(Ctx &c, iris::PbrMaterial *pbr, iris::FaceCullingMode cul
         m["extensions"] = ext;
     }
 
-    if (pbr->clearCoat > 0.0f && iris::PbrMaterial::brdfSupportsClearCoat(pbr->brdf)) {
+    if (pbr->clearCoat > 0.0f) {
         c.useExtension("KHR_materials_clearcoat");
         QJsonObject coat;
         coat["clearcoatFactor"] = double(std::min(1.0f, std::max(0.0f, pbr->clearCoat)));
@@ -613,7 +610,7 @@ int convertPbrMaterial(Ctx &c, iris::PbrMaterial *pbr, iris::FaceCullingMode cul
     // not author (HLMS_ADOPTION P6). Per-material IBL intensity is a real
     // capability if it is ever wanted; it comes back as a declared row that
     // reaches the renderer, not as an export-only field.
-    // BRDF, receive-shadows and emissive-as-lightmap have NO glTF equivalent.
+    // Receive-shadows and emissive-as-lightmap have NO glTF equivalent.
     // They ride extras.jah and the viewer ignores them — said here rather than
     // faked onto some near-miss extension. A three.js viewer always receives
     // shadows and always adds emissive on top; that divergence is real and
@@ -673,7 +670,6 @@ int convertPbrMaterial(Ctx &c, iris::PbrMaterial *pbr, iris::FaceCullingMode cul
             m["extensions"] = ext;
         }
     }
-    if (pbr->brdf != 0) jah["brdf"] = QString::fromStdString(iris::PbrMaterial::brdfEngineName(pbr->brdf));
     if (!pbr->receiveShadows) jah["receiveShadows"] = false;
     if (pbr->emissiveAsLightmap) jah["emissiveAsLightmap"] = true;
     if (pbr->alphaMode == 4) jah["blendMode"] = "additive";

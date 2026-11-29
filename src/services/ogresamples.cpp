@@ -51,7 +51,7 @@ const QVector<Entry> &table()
         // planet's atmosphere since SKY-ATMOSPHERE-1), so what is left to say
         // is about the materials.
         { QStringLiteral("PbsMaterials"), QStringLiteral("PBS Materials"),
-          QStringLiteral("3 of their 6 BRDF names exist here. Their palette reflects a "
+          QStringLiteral("Their BRDF cycle is not ported: Jahshaka has one lighting model. Their palette reflects a "
                          "cubemap from their media; ours reflects the sky. Their grid spins; "
                          "a saved scene stands still.") },
         { QStringLiteral("LocalCubemaps"), QStringLiteral("Local Cubemaps"),
@@ -63,7 +63,8 @@ const QVector<Entry> &table()
         { QStringLiteral("Refractions"), QStringLiteral("Refractions"),
           QString() },
         { QStringLiteral("Hdr"), QStringLiteral("HDR"),
-          QStringLiteral("Their exposure presets are a keyboard cycle; ours is a scene setting.") },
+          QStringLiteral("Their exposure presets are a keyboard cycle; ours is a scene setting. Their "
+                         "spheres' diffuse-Fresnel BRDF is not ported: Jahshaka has one lighting model.") },
         { QStringLiteral("AreaApproxLights"), QStringLiteral("Area Lights"),
           QStringLiteral("Area lights never cast shadows — on either side.") },
         { QStringLiteral("ScreenSpaceReflections"), QStringLiteral("Screen Space Reflections"),

@@ -845,7 +845,7 @@ void SceneWriter::writeSceneNodeMaterial(QJsonObject& matObj, iris::MaterialPtr 
 			valuesObj[key] = double(static_cast<const iris::FloatProperty *>(prop)->value);
         }
 
-        // An enum row (PropertyType::List — alphaMode, brdf) writes as the
+        // An enum row (PropertyType::List — alphaMode, workflow) writes as the
         // plain INT it stores, exactly like an IntProperty. That is why enums
         // were moved onto ListProperty rather than given a new on-disk shape:
         // materials saved before the move read back identically.

@@ -22,10 +22,8 @@
 //
 //   * THE BRDF CYCLE. Their F4 key walks six BRDFs — Default, CookTorrance,
 //     BlinnPhong, BlinnPhongLegacyMath, BlinnPhongFullLegacy,
-//     DefaultUncorrelated. Our material's `brdf` row offers six too, but only
-//     THREE are the same three (Default, CookTorrance, BlinnPhong); the other
-//     three of ours are the separate-diffuse-fresnel variants. The port is
-//     authored on Default, which is both engines' default.
+//     DefaultUncorrelated. Jahshaka has ONE lighting model (MATERIAL-ENERGY-1
+//     stage 2), so the port shows their Default only.
 //   * THE REFLECTION CUBE. Their palette reflects SaintPetersBasilica.dds, a
 //     cubemap from their media. Ours reflects THE SKY, through the same
 //     HlmsPbs reflection slot — the sky capture is our environment map, so

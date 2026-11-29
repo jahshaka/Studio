@@ -365,8 +365,8 @@ function ogrePbsBase(opts) {
 ///                 unit sphere, so this is HALF their meshScale
 ///   opts.altScale optional second scale used where x == z (SSAO's 2 vs 3)
 ///   opts.y        their height (1.0 everywhere so far)
-///   opts.extra    extra material rows merged into every sphere (Hdr's brdf,
-///                 Refractions' alphaMode)
+///   opts.extra    extra material rows merged into every sphere (Refractions'
+///                 alphaMode)
 ///   opts.n        grid size (8)
 ///
 /// F0 IS ENCODED, NOT PASTED: their setFresnel(Vector3(f), false) is a LINEAR

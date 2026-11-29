@@ -127,13 +127,13 @@ static std::string fields(const iris::PbrMaterial &m)
                (unsigned long long)x.blue16() << 16 | x.alpha16() | (x.isValid() ? 0 : 1ull);
     };
     std::snprintf(b, sizeof b, "%llx %llx %llx %llx %g %g %g %g %g %g %g %g %g %g %g %g %g %g %d %g %g %g %d %d %g %d %d "
-                  "%g %d %d %d %g %g %s %s %d",
+                  "%g %d %d %g %g %s %s %d",
                   c(m.baseColor), c(m.emissiveColor), c(m.specularColor), c(m.fresnelColor), m.metallicFactor,
                   m.roughnessFactor, m.normalFactor, m.emissiveIntensity, m.alpha, m.textureScale, m.textureScaleV,
                   m.textureOffsetU, m.textureOffsetV, m.textureRotation, m.roughnessLowerBound, m.roughnessUpperBound,
                   m.alphaCutoff, m.refractionStrength, m.alphaMode, m.clearCoat, m.clearCoatRoughness, m.ior,
                   m.shadingModel, m.workflow, m.anisotropy, int(m.useFresnelColor), int(m.separateFresnel),
-                  m.textureVelocityU, m.brdf, int(m.receiveShadows), int(m.emissiveAsLightmap), m.textureVelocityV,
+                  m.textureVelocityU, int(m.receiveShadows), int(m.emissiveAsLightmap), m.textureVelocityV,
                   m.detail[0].weight, m.customPiecePixel.c_str(), m.customPieceVertex.c_str(),
                   int(m.textures.size()));
     std::string out = b;
@@ -195,6 +195,22 @@ static void testMaterialRows()
     }
     CHECK(!mat->setValue("noSuchRow", iris::Value(1.0)) && !mat->setValue("detail9Weight", iris::Value(1.0)),
           "an unknown name (and a detail layer past the last) is refused");
+    {
+        // ONE LIGHTING MODEL (MATERIAL-ENERGY-1 stage 2): the material lists no row of the deleted BRDF picker, and
+        // setValue refuses its name with nothing moved - an old project's key is not read. The control: the coat rows the
+        // picker used to gate are still listed.
+        const std::string gone = "brdf";   // one_lighting_model: the guard
+        int goneRows = 0, coatRows = 0;
+        for (const iris::Property *p : mat->properties()) {
+            goneRows += p->name == gone;
+            coatRows += p->name == "clearCoat" || p->name == "clearCoatRoughness";
+        }
+        const std::string before = fields(*mat);
+        const auto rev = mat->revision();
+        CHECK(goneRows == 0 && !mat->setValue(gone, iris::Value(1)) && fields(*mat) == before && mat->revision() == rev,
+              "one lighting model: no BRDF row, its name refused, nothing moved (" + std::to_string(goneRows) + " row(s))");
+        CHECK(coatRows == 2, "control: the two clear-coat rows are listed (" + std::to_string(coatRows) + ")");
+    }
     CHECK(mat->setValue("alpha", iris::Value(1)) && mat->alpha == 1.0f,
           "RULED E (1): a Float row takes an Int as its number");
     const int alphaMode = mat->alphaMode;

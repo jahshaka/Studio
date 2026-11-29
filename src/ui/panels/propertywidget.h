@@ -156,11 +156,10 @@ private:
     /// rows that CONSTRAIN other rows (see applyRowConstraints).
     QHash<QString, QWidget*> rowByName;
 
-    /// Cross-row availability. One rule today: the two clear-coat rows are
-    /// disabled unless the material's BRDF is in the Default family, because
-    /// the renderer cannot carry a coat on any other one. Disabling (rather
-    /// than zeroing) is the decided behaviour — the authored coat survives a
-    /// round trip through another BRDF (HLMS_ADOPTION_SPEC D-P1b).
+    /// Cross-row availability: the shading model greys the rows its family
+    /// cannot reach, the workflow greys the fresnel or the metallic rows.
+    /// Disabling (rather than zeroing) is the decided behaviour — the authored
+    /// values survive a round trip through another pick.
     void applyRowConstraints();
 
     void updatePane();

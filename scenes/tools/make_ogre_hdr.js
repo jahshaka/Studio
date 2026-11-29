@@ -58,13 +58,9 @@ ogrePbsBase({ sky: "realistic", sunDir: [-1, -1, -1], sunPower: Math.PI, skyLigh
 ogreSpot("Warm Spot", [-10, 10, 10], [1, -1, -1], [0.8, 0.4, 0.2], 1.5, 20);
 ogreSpot("Cold Spot", [10, 10, -10], [-1, -1, 1], [0.2, 0.4, 0.8], 1.5, 20);
 
-// Their palette, with the one material difference this sample makes:
-// setBrdf(DefaultHasDiffuseFresnel) on every sphere — which IS one of our six
-// BRDF names, so this row ports exactly where the PbsMaterials BRDF cycle
-// could not. The enum travels by its DISPLAY LABEL, which is what
-// material.properties(id) lists: "Default (Diffuse Fresnel)".
-ogrePalette({ prefix: "Palette", spacing: 1.0, y: 1.0, scale: 0.5,
-              extra: { brdf: "Default (Diffuse Fresnel)" } });
+// Their palette. Theirs also switches every sphere to a diffuse-Fresnel BRDF;
+// Jahshaka has ONE lighting model (MATERIAL-ENERGY-1 stage 2), so ours is on it.
+ogrePalette({ prefix: "Palette", spacing: 1.0, y: 1.0, scale: 0.5 });
 
 photonOff();
 

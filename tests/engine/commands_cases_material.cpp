@@ -53,7 +53,6 @@ PbrParams filledPbr()
     p.refractionStrength = 0.5f;
     p.clearCoat = 1.0f;
     p.clearCoatRoughness = 0.5f;
-    p.brdf = "CookTorranceSeparateDiffuseFresnel";
     p.receiveShadows = false;
     p.emissiveAsLightmap = true;
     p.shadingModel = ShadingModel::Distortion;
@@ -86,7 +85,7 @@ void casesMaterial(Fixture &f)
         bool both = true;
         for (const PbrParams &in : {PbrParams(), filledPbr()}) {
             PbrParams back;
-            back.brdf = "BlinnPhong";   // (a value the round trip must overwrite)
+            back.shadingModel = ShadingModel::Unlit;   // (a value the round trip must overwrite: neither in's)
             std::string w;
             const bool read = Record<PbrParams>::table().fromValue(toValue(in), back, "params", w);
             both = both && read && back == in && back.albedo.a == in.albedo.a && back.emissive.a == in.emissive.a;
@@ -124,7 +123,7 @@ void casesMaterial(Fixture &f)
             {pbr("refractionStrength", Value(-1.0)), "params.refractionStrength -1 is outside >= 0"},
             {pbr("clearCoat", Value(2.0)), "params.clearCoat 2 is outside 0..1"},
             {pbr("clearCoatRoughness", Value(2.0)), "params.clearCoatRoughness 2 is outside 0..1"},
-            {pbr("brdf", Value("Phong")), "params.brdf 'Phong' is not one of"},
+            {pbr("brdf", Value("Default")), "params has no member 'brdf'"},   // one_lighting_model: the guard (the key is gone)
             {pbr("shadingModel", Value("toon")), "params.shadingModel 'toon' is not one of"},
             {pbr("workflow", Value("gloss")), "params.workflow 'gloss' is not one of"},
             {pbr("detail", detail(13)), "params.detail[1].blend 13 is outside 0..12"},
