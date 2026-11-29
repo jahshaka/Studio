@@ -728,3 +728,4 @@ app.gate_core 0.00  solo 2026-11-29 at f7e0119fb (spec.sh reprice, run 20261129T
 engine.lobe_energy 4.33  solo 2026-11-29 at c1ab5b4e1 (spec.sh reprice, run 20261129T120503-c1ab5b4e1-p3016776)
 source.one_lighting_model 2.20  solo 2026-11-29 at c1ab5b4e1 (spec.sh reprice, run 20261129T120509-c1ab5b4e1-p3016888)
 gi.lobe_parity 1.28  solo 2026-11-29 at c1ab5b4e1 (spec.sh reprice, run 20261129T120643-c1ab5b4e1-p3023828)
+lab.cold_first_frame 1.93  solo 2026-11-29 at 55da49b4c (spec.sh reprice, run 20261129T105921-55da49b4c-p1887342)
