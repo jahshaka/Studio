@@ -16,7 +16,12 @@ EMPTY: JAHSHAKA_SHADER_CACHE_DIR, never the box's shared cache):
   A. microcode.cache, its entry count raised to 0xFFFFFFFF (the found hang: ~4.3 billion iterations);
   B. microcode.cache, its content TRUNCATED in the middle of an entry's microcode (the length read exceeds the bytes);
   C. the largest hlms.N.bin, its recipe count raised to 0xFFFFFFFF (an allocation from it: std::length_error, a crash);
-  D. compute.bin, its record count raised to 2^64-1.
+  D. compute.bin, its record count raised to 2^64-1;
+  E. the largest hlms.N.bin, its first PSO's first vertex element's TYPE raised to 0xFFFFFFFF (an enum no enumerator
+     names: fork OgreHlmsDiskCache.cpp loadFrom checks every enum and bool byte before use);
+  F. microcode.cache replaced by a crafted zstd frame that DECLARES 2^62 bytes, its manifest's raw size the same (the
+     two agree): past the raw ceiling every layer is held to (OgreShaderCache.cpp kMaxLayerRawBytes), refused before
+     the allocation (unbounded, it was std::bad_alloc out of the load: a crash).
 THE LAWS:
   (1) BOUNDED: every boot exits 0 within its bound and prints its line;
   (2) EVERY CASE REFUSED, THE GENERATION COLD ONCE (spec :95, ONE RULE FOR EVERY LAYER, the compute layer's too:
@@ -93,8 +98,9 @@ def raw_of(d, name):
 
 
 def rewrite(sr, ck, d, name, raw):
-    """`name` stored again from the raw bytes `raw`, its manifest line made to match: a VALID stored file."""
-    stored = sr.pack(name, raw)
+    """`name` stored again from the raw bytes `raw` (or, for a CraftedFrame, its own stored bytes and raw size), its
+    manifest line made to match: a VALID stored file."""
+    stored = raw.stored if isinstance(raw, CraftedFrame) else sr.pack(name, raw)
     with open(os.path.join(d, name), "wb") as f:
         f.write(stored)
     h = ck.engine_hash(d) or ck.fallback(len(stored))
@@ -153,6 +159,81 @@ def compute_count(raw):
     return raw[:8] + struct.pack("<Q", 0xFFFFFFFFFFFFFFFF) + raw[16:]
 
 
+STAGES = 5   # fork OgreCommon.h ShaderType: NumShaderTypes
+
+
+def hlms_first_vertex_type_at(raw):
+    """The offset of the first PSO's first vertex element's type in an hlms.N.bin (fork OgreHlmsDiskCache.cpp saveTo,
+    read as loadFrom reads it): the recipes (each a RenderableCache and a String per stage), the PSO count, then PSO 0's
+    RenderableCache, its pass properties, its vertex buffer count and buffer 0's element count. An IdString is its u32
+    hash and, when the file's debug-string size (the header's second u16) is not 0, a u16-prefixed string; a String is
+    u32-prefixed; a RenderableCache its properties (a u32 count of an IdString and an int32) and a u32-counted list of
+    (IdString, String) per stage."""
+    (debug,) = struct.unpack_from("<H", raw, 2)
+    at = [hlms_recipe_count_at(raw)]
+
+    def u32():
+        (v,) = struct.unpack_from("<I", raw, at[0])
+        at[0] += 4
+        return v
+
+    def idstring():
+        at[0] += 4
+        if debug:
+            (n,) = struct.unpack_from("<H", raw, at[0])
+            at[0] += 2 + n
+
+    def string():
+        n = u32()   # (read first: `at[0] += u32()` would add to the offset before the read moved it)
+        at[0] += n
+
+    def properties():
+        for _ in range(u32()):
+            idstring()
+            at[0] += 4
+
+    def renderable():
+        properties()
+        for _ in range(STAGES):
+            for _ in range(u32()):
+                idstring()
+                string()
+
+    for _ in range(u32()):
+        renderable()
+        for _ in range(STAGES):
+            string()
+    if u32() == 0:
+        raise ValueError("no PSO")
+    renderable()
+    properties()
+    if u32() == 0 or u32() == 0:
+        raise ValueError("PSO 0 has no vertex element")
+    if at[0] + 4 > len(raw):
+        raise ValueError("the walk passed the layer's end")
+    return at[0]
+
+
+def hlms_vertex_type(raw):
+    at = hlms_first_vertex_type_at(raw)
+    return raw[:at] + struct.pack("<I", 0xFFFFFFFF) + raw[at + 4:]
+
+
+class CraftedFrame:
+    """A zstd frame header alone (RFC 8878 3.1.1: the magic; a descriptor 0xE0 - an 8-byte content size, single
+    segment, no checksum, no dictionary; the content size), then one empty last raw block: it DECLARES `raw` bytes."""
+    def __init__(self, raw):
+        self.raw = raw
+        self.stored = struct.pack("<I", 0xFD2FB528) + bytes([0xE0]) + struct.pack("<Q", raw) + bytes([1, 0, 0])
+
+    def __len__(self):
+        return self.raw
+
+
+def micro_past_ceiling(raw):
+    return CraftedFrame(1 << 62)
+
+
 def records(sr, d):
     """compute.bin's record count in the directory `d` (after its 8-byte magic: irisgl ComputeRecord.cpp), or -1."""
     try:
@@ -192,7 +273,10 @@ def main():
         cases = [("A", "microcode.cache", "its entry count raised to 0xFFFFFFFF", micro_count, "microcode"),
                  ("B", "microcode.cache", "its content truncated mid-entry", micro_truncate, "microcode"),
                  ("C", None, "its recipe count raised to 0xFFFFFFFF", hlms_count, "hlms"),
-                 ("D", "compute.bin", "its record count raised to 2^64-1", compute_count, "compute")]
+                 ("D", "compute.bin", "its record count raised to 2^64-1", compute_count, "compute"),
+                 ("E", None, "its first vertex element's type raised to 0xFFFFFFFF", hlms_vertex_type, "hlms"),
+                 ("F", "microcode.cache", "a crafted frame and manifest line declaring 2^62 raw bytes",
+                  micro_past_ceiling, "microcode")]
         pristine = cache + ".boot0"
         shutil.rmtree(pristine, ignore_errors=True)
         if b0:
