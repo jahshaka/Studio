@@ -211,7 +211,7 @@ set_tests_properties(shadercache.merge PROPERTIES TIMEOUT 60 LABELS "shadercache
 # byte-identical (merge_refusals.py says the laws).
 add_test(NAME shadercache.merge_refusals
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/merge_refusals.py" "$<TARGET_FILE:jahlab>"
-                 "${CMAKE_SOURCE_DIR}/tests/support")
+                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py")
 set_tests_properties(shadercache.merge_refusals PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_no_display(shadercache.merge_refusals)
 jah_builds(jahlab ROWS shadercache.merge_refusals)
