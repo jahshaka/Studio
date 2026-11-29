@@ -855,17 +855,9 @@ jah_builds(jahengine ROWS mcp.engine_session)
 # engine.hit_list_law — THE REFLECTION REST's RECORD ALLOWANCE as a pure function (URGENT #157; test_hit_list_law.cpp says
 # the law): a function of the view's target (its hit list's creation capacity) and the rest's batching count, never of
 # how large the list once grew; a list smaller than its creation size caps it. The header only: a CPU code row.
-# IT IS ALSO THE ROW OF irisgl 4576b132's detachScene RESET (mHitListRows = 0), and no row of its own exists, for a stated
-# reason (the landing audit's F7, the lead's ruling (a), 2026-11-04; card/te9: the host arm hit_list_rebind could not grow
-# the list - a 924 x 565 view's demand ~652k records under 825,344 - and was deleted):
-# - a SAME-SHAPE re-attach keeps the old workspace definition's rows: OgreView::setScene rebuilds the definition only on
-#   sceneShapeMoved() (OgreView.cpp:1027), and hitListRows is not shape (OgreChain.cpp:695; the list's rows,
-#   OgreChain.cpp:2177);
-# - the allowance reads min(the list as built, the creation capacity) (HitListLaw.h, this row), so the PICTURE never
-#   depends on the rows;
-# - the reset shows only at the next definition rebuild after a shape change in the new scene.
-# The history-dependent list SIZE (memory, not picture) is the lead's declared item; its fixer is a builder (the list
-# re-made at max(0, create) on a re-attach).
+# The allowance reads min(the list as built, the creation capacity) (HitListLaw.h, this row), so the PICTURE never
+# depends on the list's rows; the list's SIZE across a re-attach (detachScene's reset, setScene's rebuild when the
+# definition's rows differ) is engine.hit_list_reattach's (HISTORY-1 stage 2).
 # engine.compute_record — THE COMPUTE LAYER's RECORD AND ITS TWO KEYS (COLD-BOOT-1 stage 3; test_compute_record.cpp says
 # why): the round trip through compute.bin's bytes, the input key moving with exactly the content a parse reads (its
 # negative control: the old permutation key's fields merge two jobs differing only in a C++ piece), the pairing law (a
@@ -1027,6 +1019,23 @@ add_test(NAME engine.feedback_rest_law COMMAND test_feedback_rest_law
 set_tests_properties(engine.feedback_rest_law PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.feedback_rest_law)
 jah_builds(test_feedback_rest_law ROWS engine.feedback_rest_law)
+
+# engine.hit_list_reattach — THE HIT LIST IS THE VIEW's, NEVER ITS PAST SCENE's (HISTORY-1 stage 2; the law and the path in
+# test_engine_hit_list_reattach.cpp): a list grown by scene A's overflow and baked by one definition rebuild; A detached;
+# B, A's shape, attached: B's first read-back reads the view's creation records.
+add_executable(test_engine_hit_list_reattach test_engine_hit_list_reattach.cpp)
+set_target_properties(test_engine_hit_list_reattach PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_hit_list_reattach PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_engine_hit_list_reattach PRIVATE JahshakaEngine)
+add_dependencies(test_engine_hit_list_reattach JahshakaEngineMedia)
+jah_gpu_row(engine.hit_list_reattach CLASS engine FRAMES 16 COMMAND test_engine_hit_list_reattach
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.hit_list_reattach PROPERTIES TIMEOUT 60 LABELS "engine")
 
 # engine.compute_job_slots (NONDET-1 1a, fork items iii and iii-b) — A COMPUTE JOB'S SLOT THAT CHANGES TYPE KEEPS ITS
 # LISTENERS TRUE: a buffer over a texture slot stops the job listening to that texture; a texture over a buffer slot calls
