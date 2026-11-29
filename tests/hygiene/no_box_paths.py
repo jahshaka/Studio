@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """source.no_box_paths - THE STUDIO REPO KNOWS NO BOX (CODING_RULES § 7, the owner and the lead 2026-11-21): no tracked file of
 the Studio tree or of irisgl names the lead repo's box-local root (`~/Developer/local`, box data: BOX-LOCAL-1) - a box input
-reaches a Studio tool as an argument or a JAH_* variable the lead's tools set (the warm store: JAH_WARM_STORE, URGENT #193's
+reaches a Studio tool as an argument or a JAH_* variable the lead's tools set (the box cache root: JAH_SHADER_CACHE_ROOT, URGENT #193's
 fix), never a default path into the lead repo. A naming is LITERAL (`Developer/local`) or COMPOSED (`.../Developer}/local`,
 the default of a variable spelled around the brace - rig.sh's form, which a literal grep misses).
 THE RATCHET: tests/hygiene/box_paths_pending.txt names today's namings with their fix; it only SHRINKS - a naming it does not
@@ -73,7 +73,7 @@ def self_test(tmp):
 
 
 # THE SECOND LAW (URGENT #193's own red, 2026-11-21): a row whose OWN script invokes scripts/warm-app-cache.sh declares its store
-# (jah_no_warm_store: JAH_WARM_STORE unset in its ENVIRONMENT_MODIFICATION, or its own value in ENVIRONMENT) - a toy that
+# (jah_no_warm_store: JAH_SHADER_CACHE_ROOT unset in its ENVIRONMENT_MODIFICATION, or its own value in ENVIRONMENT) - a toy that
 # inherited the box's store from a lead tool published toy caches at the real key. fresh_home.sh and row-env.sh call it with
 # --key only, which exits before any store (their lines are checked to say so).
 KEY_ONLY = ("tests/support/fresh_home.sh", "scripts/row-env.sh")
@@ -91,7 +91,7 @@ def calls_warm(text, python=False):
 
 def store_rows(root, build):
     """(undeclared rows, key-only breaches): rows whose own script (an argument under the tree) invokes warm-app-cache.sh with no
-    JAH_WARM_STORE in their environment; KEY_ONLY files whose invocation is not --key alone"""
+    JAH_SHADER_CACHE_ROOT in their environment; KEY_ONLY files whose invocation is not --key alone"""
     import json
     r = subprocess.run(["ctest", "--test-dir", build, "--show-only=json-v1"], capture_output=True, text=True)
     tests = json.loads(r.stdout or "{}").get("tests", []) if r.returncode == 0 else []
@@ -106,7 +106,7 @@ def store_rows(root, build):
             rel = os.path.relpath(ap, rootp)
             if rel in KEY_ONLY or rel == "tests/hygiene/no_box_paths.py" or not rel.endswith((".sh", ".py")):
                 continue
-            if calls_warm(open(ap, errors="replace").read(), rel.endswith(".py")) and "JAH_WARM_STORE" not in env:
+            if calls_warm(open(ap, errors="replace").read(), rel.endswith(".py")) and "JAH_SHADER_CACHE_ROOT" not in env:
                 bad.append("%s (%s)" % (t["name"], rel))
     breach = []
     for rel in KEY_ONLY:
@@ -149,7 +149,7 @@ def main():
             return 1
         print("  ok   the store census: every row whose own script runs warm-app-cache.sh declares its store (%d undeclared)" % len(srows))
     for r in srows:
-        print("  FAIL %s drives scripts/warm-app-cache.sh with no JAH_WARM_STORE of its own (jah_no_warm_store)" % r)
+        print("  FAIL %s drives scripts/warm-app-cache.sh with no JAH_SHADER_CACHE_ROOT of its own (jah_no_warm_store)" % r)
     for r in breach:
         print("  FAIL %s calls warm-app-cache.sh beyond --key (the store census exempts it as --key only)" % r)
     ok = not new and not stale and not srows and not breach

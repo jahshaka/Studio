@@ -12,8 +12,8 @@
 // cold home is seeded with THE STARTUP SEED: the shader cache a launch that only boots and quits
 // leaves (`e2e-async-after-open-seed/`, kept beside the row's home), STAMPED WITH THE TREE'S KEY (urgent #38): WHAT
 // THE SEED IS A FUNCTION OF, and nothing else (URGENT #125, HARNESS-4) - THE TREE's SHADER KEY (`scripts/warm-app-cache.sh
-// <build> --key`: its one definition - the engine's build id, the ray tier's SPIR-V, the fork commit, the staged Hlms
-// and Photon media, glslang, the build type, the GPU and its driver: what the engine's own cache layers key on), the
+// <build> --key`: its one definition - the app's printed shader identity (`--print-shader-identity`: the layer keys, the
+// engine's build id, the ray tier's SPIR-V, the media digest, the startup pass) and the GPU and its driver), the
 // sha256 of EVERY staged media file (a texture's format can pick a permutation) and the Ogre install's BUILT_FROM.
 // NEVER the app binary's bytes: keyed on its size and time until #125, the seed went stale at every relink - every
 // commit of every lane - and the warm-up's cold-on boot re-made it (~160 s) though nothing it holds had moved. A

@@ -39,6 +39,14 @@ OGRE_LINE=$(grep -m1 '^OGRE_NEXT_SOURCE:PATH=' "$BUILD/CMakeCache.txt")
 RPASS=$(sed -n 's/^#define JAH_STARTUP_PASS_CODE_ID "\([0-9a-f]*\)"$/\1/p' "$BUILD/generated/jah_startup_pass_id.h" 2>/dev/null)
 toy_cache "$T/.shadercache" 1 2
 toy_cache "$T/.shadercache-engine" 1 2
+# THE KEY IS THE APP's PRINTED IDENTITY (WARM-SHARE-1 S2): a toy build's bin/Jahshaka prints the real build's identity lines
+# (<toy>/identity.txt, a toy moves a line there) with the `media` line its own staged media's digest, as the engine's is
+"$BUILD/bin/Jahshaka" --print-shader-identity > "$T/realid.txt" || { echo "warm_app_cache.sh: no identity from $BUILD/bin/Jahshaka"; exit 1; }
+fake_print() {   # <toy build>
+    mkdir -p "$1/bin"; cp "$T/realid.txt" "$1/identity.txt"
+    printf '#!/bin/sh\n[ "$1" = --print-shader-identity ] || exit 0\nb=$(cd "$(dirname "$0")/.." && pwd)\nm=$(cd "$b/bin/media" 2>/dev/null && find . -type f | LC_ALL=C sort | xargs -r cat | sha256sum | cut -c1-32)\nsed "s/^media .*/media ${m:-none}/" "$b/identity.txt"\n' > "$1/bin/Jahshaka"
+    chmod +x "$1/bin/Jahshaka"
+}
 fail=0
 ok() { echo "  ok: $1"; }
 no() { echo "  FAIL: $1"; fail=$((fail + 1)); }
@@ -91,7 +99,7 @@ chmod +x "$T/seqfx"; mkdir -p "$T/y" "$T/z"
 # THE STALE-RECORD TOY (the boots part's P1-P3 and the short part's B1-B4): a toy build warm at its key whose app cache's
 # startup-pass record names pass aaaa.. while the build's pass id is bbbb.. (sets B4, k4, i4)
 b4_toy() {
-    B4="$T/b4"; rm -rf "$B4"; mkdir -p "$B4/tests" "$B4/engine/generated" "$B4/generated" "$B4/bin/media"; echo "$OGRE_LINE" > "$B4/CMakeCache.txt"; toy_cache "$B4/tests/.shadercache" 1 2
+    B4="$T/b4"; rm -rf "$B4"; mkdir -p "$B4/tests" "$B4/engine/generated" "$B4/generated" "$B4/bin/media"; echo "$OGRE_LINE" > "$B4/CMakeCache.txt"; toy_cache "$B4/tests/.shadercache" 1 2; fake_print "$B4"
     cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$B4/engine/generated/"; cp -r "$BUILD/bin/media/Hlms" "$BUILD/bin/media/Photon" "$B4/bin/media/" 2>/dev/null
     printf '#define JAH_STARTUP_PASS_CODE_ID "%s"\n' bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb > "$B4/generated/jah_startup_pass_id.h"
     printf 'pass=%s|media=m|cache=c\n' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > "$B4/tests/.shadercache/warm-pass.key"
@@ -234,24 +242,22 @@ ls "$T/gpu.lock.q" 2> /dev/null | grep -qE '^[0-9]{12}\.s50$' && ok "a boot that
     ok "the card held past the boot's wait (a tenth of a 10-s budget): exit 75 in $s s, nothing booted" ||
     no "the held card: '$out' rc $rc in $s s"
 # NO TOP-UP (WARM-SHARE-1 ruling 5; spikes/warm-share/drop-hlms.md: the top-up's --drop-hlms left the PBS recipes 41 -> 0 and
-# every row compiled again): an -off cache warm at the key whose ENGINE BUILD ID moved since its stamp (the engine's code alone
-# changed) is WARM - nothing boots, the shared union keeps every recipe a green row promoted (its hlms and compute layers and
-# the startup pass's record untouched, the same inodes). (red on the old script: "a TOP-UP", a boot whose promotion dropped
-# the hlms and compute layers) This toy build has NO generated pass id: its record is not judged - the real engine id is a
-# term of the pass id, and a moved pass id is the case below (P1-P3), one boot that keeps the union
-B2="$T/b2"; mkdir -p "$B2/tests" "$B2/engine/generated" "$B2/bin/media"; echo "$OGRE_LINE" > "$B2/CMakeCache.txt"; toy_cache "$B2/tests/.shadercache" 1 2
+# every row compiled again): the engine's code moved alone (the print's `engine` line: its full build id, WARM-SHARE-1 S2 - the
+# key is the identity) - the key moves and ONE app-off boot runs ON THE UNION: its hlms and compute layers kept (the same inodes),
+# nothing dropped; the next call is warm. (red on the old script: "a TOP-UP", a boot whose promotion dropped the hlms and compute
+# layers) This toy build has NO generated pass id: its record is not judged (the moved pass id is P1-P3 below)
+B2="$T/b2"; mkdir -p "$B2/tests" "$B2/engine/generated" "$B2/bin/media"; echo "$OGRE_LINE" > "$B2/CMakeCache.txt"; toy_cache "$B2/tests/.shadercache" 1 2; fake_print "$B2"
 cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$B2/engine/generated/"; cp -r "$BUILD/bin/media/Hlms" "$BUILD/bin/media/Photon" "$B2/bin/media/" 2>/dev/null
-printf 'pass=an-earlier-boot\n' > "$B2/tests/.shadercache/warm-pass.key"
 k2=$("$W" "$B2" --key); printf '%s\n%s\n%s\n' "$k2" "k1 k2 " "sets none" > "$B2/tests/.shadercache.warm-key"
-echo 0000000000000000 > "$B2/tests/.shadercache.engine-id"   # (an old tree's leftover stamp: read by nothing now)
-sed -i 's/^#define JAHSHAKA_ENGINE_BUILD_ID "\([0-9a-f]\)/#define JAHSHAKA_ENGINE_BUILD_ID "f\1/' "$B2/engine/generated/jahshaka_engine_build_id.h"
-i2=$(stat -c %i "$B2/tests/.shadercache/hlms.1.bin"); : > "$T/b2.pass"
-out=$(FAKE_PASS_LOG="$T/b2.pass" DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B2" --tests-dir "$B2/tests" "${F[@]}" --only app-off); rc=$?
-[ $rc = 0 ] && [ "$out" = "warm at $k2" ] && [ ! -s "$T/b2.pass" ] && [ "$("$W" "$B2" --key)" = "$k2" ] &&
+sed -i 's/^engine \([0-9a-f]\)/engine f\1/' "$B2/identity.txt"; k2b=$("$W" "$B2" --key)
+i2=$(stat -c %i "$B2/tests/.shadercache/hlms.1.bin")
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B2" --tests-dir "$B2/tests" "${F[@]}" --only app-off); rc=$?
+o2=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B2" --tests-dir "$B2/tests" "${F[@]}" --only app-off --check)
+[ $rc = 0 ] && [ "$k2b" != "$k2" ] && echo "$out" | grep -q "cold at $k2b: .*(app-off): the key moved (warmed at $k2" &&
     grep -q '^file hlms\.1\.bin' "$B2/tests/.shadercache/cache-manifest.txt" && grep -q '^file compute\.bin' "$B2/tests/.shadercache/cache-manifest.txt" &&
-    [ "$(stat -c %i "$B2/tests/.shadercache/hlms.1.bin")" = "$i2" ] && [ "$(cat "$B2/tests/.shadercache/warm-pass.key")" = pass=an-earlier-boot ] &&
-    ok "NO TOP-UP: the engine's code moved alone (its build id) - warm at the key, nothing booted, the union's hlms and compute layers and the pass record kept (the same inode)" ||
-    no "no top-up: rc $rc '$out' pass [$(tr '\n' ' ' < "$T/b2.pass")] $(tr '\n' ';' < "$B2/tests/.shadercache/cache-manifest.txt")"
+    [ "$(stat -c %i "$B2/tests/.shadercache/hlms.1.bin")" = "$i2" ] && [ "$o2" = "warm at $k2b" ] &&
+    ok "NO TOP-UP: the engine's code moved alone (the print's engine line) - the key moves, ONE app-off boot on the union, its hlms and compute layers kept (the same inode), then warm" ||
+    no "no top-up: rc $rc '$out' then '$o2' $(tr '\n' ';' < "$B2/tests/.shadercache/cache-manifest.txt")"
 # THE STARTUP PASS's RECORD (TE-WARM-WHY (D); spikes/validation-slow/): a cache warm at the key whose record names ANOTHER
 # build's pass id (an engine or a Studio edit kept the key; a copy taken from the store) is COLD for app-off - ONE boot over the
 # warm cache (no --drop-hlms: the hlms and compute layers kept, the same inodes) runs the pass, its promotion carries the record;
@@ -274,7 +280,7 @@ out=$(P4); rc=$?
     ok "P3: the next call is warm at the key and boots nothing (the control: an equal record)" ||
     no "P3 after the refresh: rc $rc '$out' pass [$(tr '\n' ' ' < "$T/b4.pass")]"
 # A COVERAGE BUILD's BOOT WRITES ITS PROFILE UNDER coverage/boots/<boot> (the 2a audit's finding 1; red before: nothing set it)
-B3="$T/b3"; mkdir -p "$B3/tests"; printf 'JAH_COVERAGE:BOOL=ON\n%s\n' "$OGRE_LINE" > "$B3/CMakeCache.txt"; toy_cache "$B3/tests/.shadercache" 1 2
+B3="$T/b3"; mkdir -p "$B3/tests"; printf 'JAH_COVERAGE:BOOL=ON\n%s\n' "$OGRE_LINE" > "$B3/CMakeCache.txt"; toy_cache "$B3/tests/.shadercache" 1 2; fake_print "$B3"
 printf '#!/bin/sh\necho "$GCOV_PREFIX" > %s/b3.prefix\nexit 0\n' "$T" > "$T/covapp"; chmod +x "$T/covapp"
 mkdir -p "$B3/engine/generated" "$B3/bin/media"; cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$B3/engine/generated/"
 cp -r "$BUILD/bin/media/Hlms" "$BUILD/bin/media/Photon" "$B3/bin/media/" 2>/dev/null
@@ -337,7 +343,7 @@ out=$(B4P old-media FAKE_SHADERS=3); rc=$?
 # THE BOOT's OWN WALL (block A, 2026-11-03: "the boot 75 s" was 27.5 s of the card's wait + 47.5 s of boot): another holder keeps
 # the card 2 s past the call's ticket, the toy boot takes ~0 s - the line prints the boot's own wall and the wait beside it (red
 # before: "the boot 3 s")
-B4="$T/b4"; mkdir -p "$B4/tests"; echo "$OGRE_LINE" > "$B4/CMakeCache.txt"; toy_cache "$B4/tests/.shadercache" 1 2   # (cold: no warm-up recorded)
+B4="$T/b4"; mkdir -p "$B4/tests"; echo "$OGRE_LINE" > "$B4/CMakeCache.txt"; toy_cache "$B4/tests/.shadercache" 1 2; fake_print "$B4"   # (cold: no warm-up recorded)
 # (RED ONCE UNDER -j4, 2026-11-03, two races: (1) the walls were whole seconds and the wait floored - "own = wall - wait"
 # read 2 s for a 0.4-s boot when the 2.1 s spanned three second boundaries; both are tenths now; (2) "sleep 0.3" assumed the
 # holder had the lock by then - a loaded box can start the call first (wait 0): the call now starts only once the holder has
@@ -489,7 +495,7 @@ toy_tree() {   # <dir>: a toy build the key reads, a cold row under it
     local b="$1/build"
     mkdir -p "$b/engine/generated" "$b/bin/media/Hlms" "$b/bin/media/Photon" "$b/bin/media/x" "$b/tests/row" "$b/tests/.shadercache"
     cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$b/engine/generated/"
-    printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"
+    printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"; fake_print "$b"
     printf 'h' > "$b/bin/media/Hlms/a.any"; printf 'p' > "$b/bin/media/Photon/b.any"; printf 'x' > "$b/bin/media/x/c.png"
     printf '#!/bin/sh\nexit 0\n' > "$b/tests/row/fx"; chmod +x "$b/tests/row/fx"
     printf 'p.cold\t%s\t-JAH_X\tenv\t__GL_SHADER_DISK_CACHE_PATH=%s\t%s\t--in\t%s\n' "$b/tests/row" "$b/tests/row/dc" "$b/tests/row/fx" \
@@ -514,9 +520,11 @@ printf 'y' > "$T/tB/build/bin/media/x/c.png"
 out=$("$W" "$T/tB/build" --check --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$T/tB/build/tests/rows.txt" --only cold-on); rc=$?
 [ $rc = 3 ] && echo "$out" | grep -q 'p.cold (the staged media rebuilt since)' && ok "...a staged file's content moved: cold-on cold, the row named" ||
     no "a media content change: '$out' rc $rc"
-# THE NARROWED KEY, NO TOP-UP (TEST-STREAMLINE-1 1a; WARM-SHARE-1 ruling 5; #126's nonce case on the narrowed key, CPU half): on
-# a toy tree warmed by hand at its key - ONLY the engine's full build id moved: the key holds, EVERY boot warm (no top-up); a byte of the staged Hlms media, a ray-tier SPIR-V header or the shader cache's code id moved:
-# the KEY moves, every boot cold (the shader that changed is the one that runs - the card half is block A)
+# THE KEY IS THE ENGINE's PRINT (WARM-SHARE-1 S2; ruling 9: the rig's own hash went), THE COLD KEY ITS OWN TERMS (until S3): on a
+# toy tree warmed by hand at its key - a line of the print moved (the engine's build id; the staged media, which the print
+# digests): the KEY moves, every -off/-on boot cold, the cold rows warm; a byte of a ray-tier SPIR-V header or the shader cache's
+# code id in the build's header (cold terms, read by no print): the cold rows re-prime naming the term, the KEY holds; the fork
+# commit (compile_commands.json) moves neither. (red on the old script: the rig key moved on the fork commit and on the headers)
 toy_tree "$T/tK"; KB="$T/tK/build"; KT="$KB/tests"; mkdir -p "$KB/engine/generated/rayquery"; printf 'spv1' > "$KB/engine/generated/rayquery/rq_x_spv.h"
 printf '[{"command": "c++ -DJAHSHAKA_OGRE_FORK_COMMIT=%s -c x.cpp"}]\n' 1111111111111111111111111111111111111111 > "$KB/compile_commands.json"
 kk=$("$W" "$KB" --key); ck=$("$W" "$KB" --cold-key)
@@ -529,35 +537,39 @@ DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$KB" "${KX[@]}" --only cold-on > /dev/null
 # key's inputs, one line a term (red before (A): no why.txt)
 wy=$(ls -1t "$KT"/warm-logs/*/why.txt 2> /dev/null | head -1)
 [ -n "$wy" ] && grep -q "^cold at $kk: the cold rows' own caches (cold-on): 1 of 1 to prime: p.cold (no prime recorded)" "$wy" &&
-    grep -q '^inputs:$' "$wy" && grep -q '^cache-code [0-9a-f]' "$wy" && grep -q '^media-Hlms [0-9a-f]' "$wy" && grep -q '^rq-spirv [0-9a-f]' "$wy" &&
-    ok "A2: a booting call keeps why.txt in its log dir - the cold-at line and the key's inputs, a term a line" ||
+    grep -q '^inputs:$' "$wy" && grep -q '^layer\.hlms [0-9a-f]' "$wy" && grep -q '^engine [0-9a-f]' "$wy" && grep -q '^media [0-9a-f]' "$wy" &&
+    grep -q '^gpu ' "$wy" && ok "A2: a booting call keeps why.txt in its log dir - the cold-at line and the key's inputs (the print's lines), a term a line" ||
     no "A2 why.txt: [${wy:-none}] $(tr '\n' '|' < "${wy:-/dev/null}" | cut -c1-300)"
 out=$("$W" "$KB" --check "${KX[@]}"); rc=$?
-[ $rc = 0 ] && [ "$out" = "warm at $kk" ] && ok "the narrowed key's toy tree warm at $kk (every boot)" || no "the toy tree warm: '$out' rc $rc"
-sed -i 's/^#define JAHSHAKA_ENGINE_BUILD_ID "\([0-9a-f]\)/#define JAHSHAKA_ENGINE_BUILD_ID "f\1/' "$KB/engine/generated/jahshaka_engine_build_id.h"
-out=$("$W" "$KB" --check "${KX[@]}"); rc=$?
-[ $rc = 0 ] && [ "$out" = "warm at $kk" ] && [ "$("$W" "$KB" --key)" = "$kk" ] &&
-    ok "an engine edit alone (the full build id): the KEY holds and every boot reads WARM - no top-up (WARM-SHARE-1 ruling 5)" ||
-    no "the engine edit alone: '$out' rc $rc"
-nonce() {   # <what> <file> <bytes> <term>: the key moves, every boot cold; a stamp that kept its inputs names the moved term
-    # (TE-WARM-WHY (A): the cold row's stamp was written by its prime - <stamp>.inputs; the hand-made -off/-on stamps kept none)
-    cp "$2" "$T/nonce.bak"; printf '%s' "$3" >> "$2"
+[ $rc = 0 ] && [ "$out" = "warm at $kk" ] && ok "the toy tree warm at its printed key $kk (every boot)" || no "the toy tree warm: '$out' rc $rc"
+cp "$KB/identity.txt" "$T/ident.bak"; sed -i 's/^engine \([0-9a-f]\)/engine f\1/' "$KB/identity.txt"
+o=$("$W" "$KB" --check "${KX[@]}"); r=$?
+[ $r = 3 ] && [ "$("$W" "$KB" --key)" != "$kk" ] && echo "$o" | grep -q '(app-off): the key moved' && echo "$o" | grep -q '(engine-on): the key moved' &&
+    ! echo "$o" | grep -q '(cold-on)' && ok "the print's engine line moved: the KEY moves, every -off/-on boot cold, the cold rows warm at their own key" ||
+    no "the print moved: '$o' rc $r"
+cp "$T/ident.bak" "$KB/identity.txt"
+cp "$KB/bin/media/Hlms/a.any" "$T/nonce.bak"; printf '// nonce' >> "$KB/bin/media/Hlms/a.any"
+o=$("$W" "$KB" --check "${KX[@]}"); r=$?
+[ $r = 3 ] && [ "$("$W" "$KB" --key)" != "$kk" ] && echo "$o" | grep -q '(app-on): the key moved' &&
+    echo "$o" | grep -q "(cold-on): 1 of 1 to prime: p.cold (the cold key moved (primed at $ck - moved: media-Hlms))" &&
+    ok "a NONCE in the staged Hlms media: the printed media digest and so the KEY move, every boot cold, the prime's stamp names its term (media-Hlms)" ||
+    no "the nonce in the staged media: '$o' rc $r"
+cp "$T/nonce.bak" "$KB/bin/media/Hlms/a.any"
+cold_only() {   # <what> <term>: the cold rows re-prime naming <term>, the KEY holds
     local o r; o=$("$W" "$KB" --check "${KX[@]}"); r=$?
-    [ $r = 3 ] && [ "$("$W" "$KB" --key)" != "$kk" ] && echo "$o" | grep -q '(app-on): the key moved' &&
-        echo "$o" | grep -q "(cold-on): 1 of 1 to prime: p.cold (the cold key moved (primed at $ck - moved: $4))" &&
-        ok "a NONCE in $1: the key moves, every boot cold, the prime's stamp names the term that moved ($4)" || no "the nonce in $1: '$o' rc $r"
-    cp "$T/nonce.bak" "$2"
+    [ $r = 3 ] && [ "$("$W" "$KB" --key)" = "$kk" ] && ! echo "$o" | grep -q '(app-off)' &&
+        echo "$o" | grep -q "(cold-on): 1 of 1 to prime: p.cold (the cold key moved (primed at $ck - moved: $2))" &&
+        ok "$1: a cold term alone - the cold rows re-prime naming it ($2), the printed KEY holds" || no "$1: '$o' rc $r"
 }
-nonce "the staged Hlms media" "$KB/bin/media/Hlms/a.any" "// nonce" media-Hlms
-nonce "a ray-tier SPIR-V header" "$KB/engine/generated/rayquery/rq_x_spv.h" "1" rq-spirv
-# THE COLD ROWS' KEY (TE-WARM-WHY (C)): a FORK-ONLY move (the fork commit, no producer file: the three compile-path ids equal)
-# moves the rig KEY - the -off/-on boots cold - and leaves the cold rows WARM (their driver caches read no fork commit); a
-# compile-path id moved re-primes them, the term named. (red before (C): the fork commit re-primed every cold row)
+cp "$KB/engine/generated/rayquery/rq_x_spv.h" "$T/nonce.bak"; printf '1' >> "$KB/engine/generated/rayquery/rq_x_spv.h"
+cold_only "a ray-tier SPIR-V header" rq-spirv
+cp "$T/nonce.bak" "$KB/engine/generated/rayquery/rq_x_spv.h"
+# C1 THE FORK COMMIT IS IN NO KEY (TE-WARM-WHY (C); WARM-SHARE-1 ruling 9): a fork-only move (the commit, no producer file: the
+# three compile-path ids equal) leaves every boot WARM. (red on the old script: the rig key moved, the -off/-on boots cold)
 cp "$KB/compile_commands.json" "$T/cc.bak"; sed -i 's/=1111111111111111111111111111111111111111/=2222222222222222222222222222222222222222/' "$KB/compile_commands.json"
 o=$("$W" "$KB" --check "${KX[@]}"); r=$?
-[ $r = 3 ] && [ "$("$W" "$KB" --key)" != "$kk" ] && [ "$("$W" "$KB" --cold-key)" = "$ck" ] && echo "$o" | grep -q '(app-off): the key moved' &&
-    ! echo "$o" | grep -q '(cold-on)' && [ -z "$("$W" "$KB" --check "${KX[@]}" --only cold-on | grep -v "^warm at")" ] &&
-    ok "C1: a fork-only move (the commit, the compile-path ids equal): the rig key moves, the cold rows stay WARM at their cold key" ||
+[ $r = 0 ] && [ "$o" = "warm at $kk" ] && [ "$("$W" "$KB" --cold-key)" = "$ck" ] &&
+    ok "C1: a fork-only move (the commit, the compile-path ids equal): every boot warm - the fork commit is in no key" ||
     no "C1 the fork-only move: '$o' rc $r"
 cp "$T/cc.bak" "$KB/compile_commands.json"; cp "$KB/engine/generated/jahshaka_engine_build_id.h" "$T/idc.bak"
 sed -i 's/^#define JAHSHAKA_COMPILE_PATH_MICROCODE_ID "\([0-9a-f]\)/#define JAHSHAKA_COMPILE_PATH_MICROCODE_ID "f\1/' "$KB/engine/generated/jahshaka_engine_build_id.h"
@@ -568,11 +580,14 @@ o=$("$W" "$KB" --check "${KX[@]}" --only cold-on); r=$?
 cp "$T/idc.bak" "$KB/engine/generated/jahshaka_engine_build_id.h"
 cp "$KB/engine/generated/jahshaka_engine_build_id.h" "$T/id.bak"
 sed -i 's/^#define JAHSHAKA_SHADER_CACHE_CODE_ID "\([0-9a-f]\)/#define JAHSHAKA_SHADER_CACHE_CODE_ID "e\1/' "$KB/engine/generated/jahshaka_engine_build_id.h"
-o=$("$W" "$KB" --check "${KX[@]}"); r=$?
-[ $r = 3 ] && [ "$("$W" "$KB" --key)" != "$kk" ] && ok "the shader cache's own code moved (JAHSHAKA_SHADER_CACHE_CODE_ID): the key moves" || no "the code id: '$o' rc $r"
+cold_only "the shader cache's own code id in the build's header" cache-code
 grep -v SHADER_CACHE_CODE_ID "$T/id.bak" > "$KB/engine/generated/jahshaka_engine_build_id.h"
 "$W" "$KB" --key > /dev/null 2>&1; r=$?
 [ $r = 2 ] && ok "a build id header without the code id (an unbuilt or older tree): no key, exit 2 - never a key without the cache's code" || no "no code id: rc $r"
+mv "$KB/bin/Jahshaka" "$KB/bin/Jahshaka.gone"; cp "$T/id.bak" "$KB/engine/generated/jahshaka_engine_build_id.h"
+e=$("$W" "$KB" --key 2>&1 >/dev/null); r=$?; mv "$KB/bin/Jahshaka.gone" "$KB/bin/Jahshaka"
+[ $r = 2 ] && echo "$e" | grep -q 'no shader identity from' && [ "$("$W" "$KB" --key)" = "$kk" ] &&
+    ok "a build whose app prints no identity: no key, exit 2 naming it - the key is the engine's, never re-derived" || no "no print: rc $r '$e'"
 # C3 THE COLD KEY FAILS CLOSED (the lead's ruling 2026-11-23): a header that cannot say one of the three compile-path ids gives
 # NO key - --cold-key and --key exit 2 naming the id - never a cold key that silently drops the fork's producers (red before: a
 # cold key printed with an empty term, exit 0); the control: the whole header gives both keys
@@ -617,7 +632,7 @@ if want inherit; then
     local b="$1/build"
     mkdir -p "$b/engine/generated" "$b/bin/media/Hlms" "$b/bin/media/Photon" "$b/bin/media/x" "$b/tests/row" "$b/tests/.shadercache"
     cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$b/engine/generated/"
-    printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"
+    printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"; fake_print "$b"
     printf 'h' > "$b/bin/media/Hlms/a.any"; printf 'p' > "$b/bin/media/Photon/b.any"; printf 'x' > "$b/bin/media/x/c.png"
     printf '#!/bin/sh\nexit 0\n' > "$b/tests/row/fx"; chmod +x "$b/tests/row/fx"
     printf 'p.cold\t%s\t-JAH_X\tenv\t__GL_SHADER_DISK_CACHE_PATH=%s\t%s\t--in\t%s\n' "$b/tests/row" "$b/tests/row/dc" "$b/tests/row/fx" \
@@ -664,188 +679,105 @@ out=$(IX "$DB" --inherit "$PB"); rc=$?
     ok "I3: a child at another key: nothing taken, exit 3" || no "I3 another key: '$out' rc $rc"
 fi
 if want store; then
-# THE BOX's WARM STORE (URGENT #193's class; the lead's design 2026-11-21): JAH_WARM_STORE names a store directory (the lead's
-# tools set it; this repo names no box path). S1 a tree warm at its key PUBLISHES its caches (and its -on stamps) when it
-# answers "warm" - BY HARD LINKS (one inode, no copy); S2 another tree at the SAME key, cold, TAKES them - warm with no boot
-# (its fake app never runs), its files the store's own inodes, and a write the engine's way (by rename) leaves the store's
-# bytes as they were; S3 a TORN stored cache is not taken - that boot runs; S4 with
-# JAH_WARM_STORE unset a call that would boot cold is REFUSED (B13) and with --no-store nothing is read or written there (as before); S5 the key's lock held by another tree: this call WAITS on
-# it (said, no card) and takes after it; S6 another key takes nothing; S7 a toy-shaped call under an inherited store writes nothing;
-# S8 ONE FILESYSTEM (the owner, 2026-11-22: the box's store beside the trees): a store on another filesystem is NOT taken from
-# (said, the tree boots) and a shared cache on another is NOT linked into a home by fresh_home.sh (said) - never a copy
-# (red on the old harness: both copied, silently)
+# THE BOX's ONE CACHE PER KIND AND ITS MEMO (WARM-SHARE-1 S2; URGENT #193's class): JAH_SHADER_CACHE_ROOT names the box root (the
+# lead's tools set it; this repo names no box path). R1 a tree's boots run ON THE BOX's cache (<root>/<kind>/<fingerprint>-<gpu>
+# .display, the tree's own never made) and a boot that compiled nothing (the box cache's `shaders` count equal before and after)
+# writes the memo; R2 a second tree at the SAME printed identity is warm from the memo - no boot, NO LOCK (the card held by
+# another process all through), its stamps the memo's; R3 one byte of the identity differs: a miss that boots; another layer-key
+# fingerprint: another directory, the first untouched; R4 a memo half-written (its temp name left) is never read; R5 the root
+# unset: a call that would boot cold is REFUSED (B13), --no-store boots as before; R6 a toy-shaped call under an inherited root
+# writes nothing there; R7 fresh_home.sh links the box cache OF ITS OWN DISPLAY STATE (display / headless: the driver's
+# pipelineCacheUUID differs) from the root the tree's warm-up recorded; R8 ONE FILESYSTEM: a shared cache on another is not
+# linked (said) - never a copy. (red on the old harness: the tree's own caches and the store's per-KEY copies, no memo)
 [ "$PART" = store ] && toy_tree() {   # (the keys and inherit parts' helper; this part may run alone)
     local b="$1/build"
     mkdir -p "$b/engine/generated" "$b/bin/media/Hlms" "$b/bin/media/Photon" "$b/bin/media/x" "$b/tests/.shadercache"
     cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$b/engine/generated/"
-    printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"
+    printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"; fake_print "$b"
     printf 'h' > "$b/bin/media/Hlms/a.any"; printf 'p' > "$b/bin/media/Photon/b.any"; printf 'x' > "$b/bin/media/x/c.png"
 }
-ST="$T/store"; mkdir -p "$ST"
+SR="$T/root"; mkdir -p "$SR"
 printf '#!/bin/sh\necho "BOOTED $*" >> %s/s-booted\nexec %s "$@"\n' "$T" "$T/fake-app" > "$T/s-app"; chmod +x "$T/s-app"
-# (the store toys drive the script with fakes: they say so - JAH_WARM_STORE_ALLOW_FAKES=1, with THEIR OWN scratch store - or the
-# store refuses a call of a toy's shape, S7)
-SX() { local b="$1"; shift; DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_WARM_STORE_ALLOW_FAKES=1 "$W" "$b" --app "$T/s-app" --lab "$T/s-app" \
-           --cold-rows "$T/cold-none" --only app-off,app-on,engine-off,engine-on "$@"; }
-toy_tree "$T/sP"; PB="$T/sP/build"; PT="$PB/tests"
-pk=$("$W" "$PB" --key)
-rm -rf "$PT/.shadercache"; toy_cache "$PT/.shadercache" 1 2; toy_cache "$PT/.shadercache-engine" 1 2
-printf '%s\n%s\n%s\n' "$pk" "k1 k2 " "sets none" > "$PT/.shadercache.warm-key"; printf '%s\n%s\n' "$pk" "k1 k2 " > "$PT/.shadercache-engine.warm-key"
-printf '%s\n%s\n' "$pk" s-app > "$PT/.shadercache.driver-key"; printf '%s\n%s\n' "$pk" s-app > "$PT/.shadercache-engine.driver-key"
-out=$(JAH_WARM_STORE="$ST" SX "$PB"); rc=$?
-[ $rc = 0 ] && [ "$(echo "$out" | head -1)" = "warm at $pk" ] && echo "$out" | grep -q "PUBLISHED to the box's warm store at $pk" &&
-    cmp -s "$PT/.shadercache/hlms.1.bin" "$ST/$pk/app/cache/hlms.1.bin" && [ -f "$ST/$pk/engine/cache/cache-manifest.txt" ] &&
-    [ "$(stat -c %i "$PT/.shadercache/hlms.1.bin")" = "$(stat -c %i "$ST/$pk/app/cache/hlms.1.bin")" ] &&
-    [ "$(sed -n 2p "$ST/$pk/app/driver-key")" = s-app ] && ok "S1: a tree warm at $pk publishes its two caches and their -on stamps when it answers warm" ||
-    no "S1 publish: '$out' rc $rc"
-toy_tree "$T/sC"; CB="$T/sC/build"; CT="$CB/tests"; rm -f "$T/s-booted"
-out=$(JAH_WARM_STORE="$ST" SX "$CB"); rc=$?
-[ $rc = 0 ] && echo "$out" | grep -q "TAKEN from the box's warm store at $pk" && echo "$out" | grep -q "from the store, nothing booted" &&
-    [ ! -e "$T/s-booted" ] && cmp -s "$ST/$pk/app/cache/hlms.1.bin" "$CT/.shadercache/hlms.1.bin" &&
-    [ "$(stat -c %i "$ST/$pk/app/cache/hlms.1.bin")" = "$(stat -c %i "$CT/.shadercache/hlms.1.bin")" ] &&
-    [ "$(SX "$CB" --check)" = "warm at $pk" ] && ok "S2: a tree cold at the SAME key takes both caches and the -on stamps: warm, its app never booted" ||
-    no "S2 take: '$out' rc $rc booted [$(cat "$T/s-booted" 2>/dev/null)]"
-printf 'GROWN' > "$CT/.shadercache/hlms.1.bin.tmp"; mv "$CT/.shadercache/hlms.1.bin.tmp" "$CT/.shadercache/hlms.1.bin"
-[ "$(cat "$ST/$pk/app/cache/hlms.1.bin")" = 0123456789 ] &&
-    ok "S2b: the taken files are the store's own (one inode) - a tree's write the engine's way (by rename) leaves the store's as they were" ||
-    no "S2b: the store was written through the tree"
-# S2c THE SERVE TAKES NO LOCK (WARM-SHARE-1's law: a second tree at one KEY is served with no card): a third tree at the same
-# key with the card's lock (a private one) HELD by another process all through - the serve ends while the holder still holds
-# it (the margin: the holder's 8-s sleep), nothing booted, and the lock's hold log gains no line. (red with the store taken
-# away - JAH_WARM_STORE unset: the tree boots and waits on the held card)
+# (the root toys drive the script with fakes: they say so - JAH_CACHE_ROOT_ALLOW_FAKES=1, with THEIR OWN scratch root - or the
+# root refuses a call of a toy's shape, R6)
+SX() { local b="$1"; shift; DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR" "$W" "$b" --app "$T/s-app" \
+           --lab "$T/s-app" --cold-rows "$T/cold-none" --only app-off,app-on,engine-off,engine-on "$@"; }
+where() { DISPLAY=${3-:99} JAH_SHADER_CACHE_ROOT="$SR" "$W" "$1" --where "$2"; }   # <build> <kind> [<display>]
+toy_tree "$T/sP"; PB="$T/sP/build"; PT="$PB/tests"; rm -rf "$PT/.shadercache"
+pk=$("$W" "$PB" --key); PA=$(where "$PB" app); PE=$(where "$PB" engine)
+toy_cache "$PA" 1 2; toy_cache "$PE" 1 2; rm -f "$T/s-booted"
+out=$(FAKE_SHADERS=2 SX "$PB"); rc=$?
+[ $rc = 0 ] && case "$PA" in "$SR/app/"*-*.display) true ;; *) false ;; esac && [ ! -e "$PT/.shadercache" ] &&
+    [ "$(grep -c BOOTED "$T/s-booted" 2>/dev/null)" = 4 ] && [ "$(head -1 "$PT/.shadercache-root")" = "$SR" ] &&
+    [ -f "$SR/memo/$pk.display.app-off" ] && [ -f "$SR/memo/$pk.display.engine-off" ] && [ -f "$SR/memo/$pk.display.app-on" ] &&
+    echo "$out" | grep -q "the box's memo written at $pk (app-off: the boot compiled nothing)" &&
+    ok "R1: a tree's four boots ran on the box's caches ($SR/app/<fingerprint>-<gpu>.display), the tree's own never made, the root recorded; boots that compiled nothing wrote the memo" ||
+    no "R1 the box's boots: rc $rc booted [$(grep -c BOOTED "$T/s-booted" 2>/dev/null)] dir [$PA] memo [$(ls "$SR/memo" 2>/dev/null | tr '\n' ' ')] '$(echo "$out" | tail -3)'"
 sN() { toy_tree "$T/sN$1"; rm -f "$T/s-booted" "$T/gpuN.lock.holds"
        ( exec 8>"$T/gpuN.lock"; flock 8; : > "$T/gpuN.held"; sleep 8 ) & np=$!
        for _ in $(seq 50); do [ -e "$T/gpuN.held" ] && break; sleep 0.1; done
-       out=$(env -u JAH_GPU_LOCK_HELD DISPLAY=:99 JAH_GPU_LOCK="$T/gpuN.lock" JAH_WARM_STORE_ALLOW_FAKES=1 ${2:+JAH_WARM_STORE="$2"} "$W" "$T/sN$1/build" \
+       out=$(env -u JAH_GPU_LOCK_HELD DISPLAY=:99 JAH_GPU_LOCK="$T/gpuN.lock" JAH_CACHE_ROOT_ALLOW_FAKES=1 ${2:+JAH_SHADER_CACHE_ROOT="$2"} "$W" "$T/sN$1/build" \
              --app "$T/s-app" --lab "$T/s-app" --cold-rows "$T/cold-none" --only app-off,app-on,engine-off,engine-on --budget 20 2>&1); rc=$?
        kill -0 $np 2>/dev/null; still=$?; kill $np 2>/dev/null; wait $np 2>/dev/null; rm -f "$T/gpuN.held"; }
-sN 1 "$ST"
-[ $rc = 0 ] && [ $still = 0 ] && echo "$out" | grep -q "from the store, nothing booted" && [ ! -e "$T/s-booted" ] && [ ! -s "$T/gpuN.lock.holds" ] &&
-    ok "S2c: the serve takes NO lock - a second tree at the key warm while another holds the card, nothing booted, no hold logged" ||
-    no "S2c the serve's lock: rc $rc still-held $still booted [$(cat "$T/s-booted" 2>/dev/null)] holds [$(cat "$T/gpuN.lock.holds" 2>/dev/null)] '$(echo "$out" | tail -2)'"
+sN 1 "$SR"
+[ $rc = 0 ] && [ $still = 0 ] && echo "$out" | grep -q "TAKEN from the box's memo at $pk: app-off app-on engine-off engine-on" &&
+    echo "$out" | grep -q "from the box's memo, nothing booted" && [ ! -e "$T/s-booted" ] && [ ! -s "$T/gpuN.lock.holds" ] &&
+    [ "$(SX "$T/sN1/build" --check)" = "warm at $pk" ] &&
+    ok "R2: a second tree at the same printed identity is warm from the memo - nothing booted, NO lock taken (the card held all through), no hold logged" ||
+    no "R2 the memo: rc $rc still-held $still booted [$(cat "$T/s-booted" 2>/dev/null)] holds [$(cat "$T/gpuN.lock.holds" 2>/dev/null)] '$(echo "$out" | tail -2)'"
+toy_tree "$T/sK"; KB="$T/sK/build"; sed -i 's/^engine \([0-9a-f]\)/engine f\1/' "$KB/identity.txt"; rm -f "$T/s-booted"
+out=$(FAKE_SHADERS=2 SX "$KB" --only engine-off); rc=$?
+pm=$(md5sum < "$PE/cache-manifest.txt")
+toy_tree "$T/sF"; FB="$T/sF/build"; sed -i 's/^cache \([0-9a-f]\)/cache f\1/' "$FB/identity.txt"; FE=$(where "$FB" engine)
+o3=$(SX "$FB" --only engine-off); r3=$?
+[ $rc = 0 ] && [ -e "$T/s-booted" ] && ! echo "$out" | grep -q "TAKEN" && [ $r3 = 0 ] && [ "$FE" != "$PE" ] && [ -f "$FE/cache-manifest.txt" ] &&
+    [ "$(md5sum < "$PE/cache-manifest.txt")" = "$pm" ] &&
+    ok "R3: one byte of the identity differs - a memo miss that boots; another layer-key fingerprint - another directory, the first untouched" ||
+    no "R3 a miss: rc $rc booted [$(cat "$T/s-booted" 2>/dev/null)] '$(echo "$out" | tail -1)' / rc $r3 [$FE] '$(echo "$o3" | tail -1)'"
+mv "$SR/memo/$pk.display.engine-off" "$T/memo.keep"; head -c 3 "$T/memo.keep" > "$SR/memo/$pk.display.engine-off.4242"
+toy_tree "$T/sH"; rm -f "$T/s-booted"; out=$(SX "$T/sH/build" --only engine-off); rc=$?
+mv "$T/memo.keep" "$SR/memo/$pk.display.engine-off"; rm -f "$SR/memo/$pk.display.engine-off.4242"
+[ $rc = 0 ] && [ -e "$T/s-booted" ] && ! echo "$out" | grep -q "TAKEN" &&
+    ok "R4: a memo half-written (its temp name left, truncated) is never read - the tree boots" || no "R4 the torn memo: rc $rc '$(echo "$out" | tail -1)'"
 toy_tree "$T/sU"; UB="$T/sU/build"; rm -f "$T/s-booted"
-out0=$(env -u JAH_WARM_STORE bash -c "$(declare -f SX); W='$W'; T='$T'; SX '$UB' --only engine-off" 2>&1); rc0=$?
+out0=$(env -u JAH_SHADER_CACHE_ROOT bash -c "$(declare -f SX); W='$W'; T='$T'; SR=''; SX '$UB' --only engine-off" 2>&1); rc0=$?
 booted0=$([ -e "$T/s-booted" ] && echo y || echo n)
-out=$(env -u JAH_WARM_STORE bash -c "$(declare -f SX); W='$W'; T='$T'; SX '$UB' --only engine-off --no-store" 2>&1); rc=$?
+out=$(env -u JAH_SHADER_CACHE_ROOT DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 "$W" "$UB" --app "$T/s-app" --lab "$T/s-app" \
+      --cold-rows "$T/cold-none" --only engine-off --no-store 2>&1); rc=$?
 [ $rc0 = 2 ] && [ $booted0 = n ] && echo "$out0" | grep -q "REFUSED (exit 2) - this call would boot cold" && echo "$out0" | grep -q -- "--no-store" \
-    && [ -e "$T/s-booted" ] && ! echo "$out" | grep -q "store" \
-    && ok "S4: JAH_WARM_STORE unset - a call that would boot cold is REFUSED (exit 2, the lines to run named; the errors audit B13); with --no-store no store is read or written and the cold tree boots as before" ||
-    no "S4 unset: rc $rc0 booted $booted0 '$out0' // rc $rc '$out'"
-printf '9876543210' > "$ST/$pk/engine/cache/hlms.1.bin.t"; mv "$ST/$pk/engine/cache/hlms.1.bin.t" "$ST/$pk/engine/cache/hlms.1.bin"   # (by rename: its inode is the publisher's too)
-toy_tree "$T/sT"; TB="$T/sT/build"; rm -f "$T/s-booted"
-out=$(JAH_WARM_STORE="$ST" SX "$TB" --only engine-off); rc=$?
-echo "$out" | grep -q "the store's engine cache at $pk fails its own manifest - not taken" && [ -e "$T/s-booted" ] &&
-    ok "S3: a TORN stored cache is not taken - its boot runs (#117's rule)" || no "S3 torn: '$out' rc $rc"
-rm -rf "$ST/$pk/engine"; cp -a "$PT/.shadercache-engine" "$T/eng.ok"; mkdir -p "$ST/$pk/engine"; cp -a "$T/eng.ok" "$ST/$pk/engine/cache"
-cp "$PT/.shadercache-engine.warm-key" "$ST/$pk/engine/warm-key"
-toy_tree "$T/sL"; LB="$T/sL/build"; rm -f "$T/s-booted"
-( exec 8>"$ST/$pk/.key.lock"; flock 8; sleep 1.5 ) & lp=$!
-sleep 0.3
-out=$(JAH_WARM_STORE="$ST" SX "$LB" --only engine-off --budget 20); rc=$?
-wait $lp
-[ $rc = 0 ] && echo "$out" | grep -q "is being warmed by another tree .* waiting on the store's key lock (no card)" &&
-    echo "$out" | grep -q "TAKEN from the box's warm store" && [ ! -e "$T/s-booted" ] &&
-    ok "S5: the key's lock held by another tree - this call waits on it (no card) and then takes, no boot" || no "S5 the key lock: '$out' rc $rc"
-# S7 THE NEGATIVE CONTROL (URGENT #193's own red, 2026-11-21 16:01): a toy run under an INHERITED real-looking store - the
-# script on the REAL build dir (its real key), fakes, a scratch tests dir, no ALLOW - writes NOTHING there: neither the cold
-# toy's take/boot nor the warm toy's publish (red on photon-7 8407d7fff: it published 10-byte caches at the real key)
-RS="$T/real-looking-store"; mkdir -p "$RS"; RB="$T/s7"; mkdir -p "$RB/tests"
-o1=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_WARM_STORE="$RS" "$W" "$BUILD" --tests-dir "$RB/tests" "${F[@]}" --only engine-off 2>&1)
-o2=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_WARM_STORE="$RS" "$W" "$PB" --app "$T/s-app" --lab "$T/s-app" --cold-rows "$T/cold-none" \
+    && [ $rc = 0 ] && [ -e "$T/s-booted" ] && [ -f "$UB/tests/.shadercache-engine/cache-manifest.txt" ] && [ ! -e "$UB/tests/.shadercache-root" ] \
+    && ok "R5: JAH_SHADER_CACHE_ROOT unset - a call that would boot cold is REFUSED (exit 2, the lines to run named; B13); with --no-store the tree boots on its own cache as before" ||
+    no "R5 unset: rc $rc0 booted $booted0 '$out0' // rc $rc '$out'"
+# R6 THE NEGATIVE CONTROL (URGENT #193's own red, 2026-11-21 16:01): a toy run under an INHERITED real-looking root - the script
+# on the REAL build dir (its real key), fakes, a scratch tests dir, no ALLOW - writes NOTHING there, warm or cold
+RS="$T/real-looking-root"; mkdir -p "$RS"; RB="$T/s7"; mkdir -p "$RB/tests"
+o1=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_SHADER_CACHE_ROOT="$RS" "$W" "$BUILD" --tests-dir "$RB/tests" "${F[@]}" --only engine-off 2>&1)
+o2=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_SHADER_CACHE_ROOT="$RS" "$W" "$PB" --app "$T/s-app" --lab "$T/s-app" --cold-rows "$T/cold-none" \
      --only app-off,engine-off 2>&1)
-[ -z "$(ls -A "$RS")" ] && echo "$o1" | grep -q "the warm store is NOT used - this call overrides" &&
-    echo "$o2" | grep -q "the warm store is NOT used" && ok "S7: a toy-shaped call under an inherited store (the real build's key, fakes) writes NOTHING there, warm or cold" ||
-    no "S7 the inherited store: $(ls -A "$RS" | head -3) // $(echo "$o1" | tail -1) // $(echo "$o2" | tail -1)"
-# S8 ONE FILESYSTEM: the same warm store on ANOTHER filesystem (/dev/shm, a tmpfs) - not taken, said, the tree boots; and a
-# tree's shared cache on another filesystem - fresh_home.sh links none of it into a home and says so (never a copy)
-XS=$(mktemp -d /dev/shm/warm-store-toy.XXXXXX); cp -a "$ST/$pk" "$XS/"
-toy_tree "$T/sX"; XB="$T/sX/build"; rm -f "$T/s-booted"
-out=$(JAH_WARM_STORE="$XS" SX "$XB" --only engine-off); rc=$?
+[ -z "$(ls -A "$RS")" ] && echo "$o1" | grep -q "the box cache root is NOT used - this call overrides" &&
+    echo "$o2" | grep -q "the box cache root is NOT used" && ok "R6: a toy-shaped call under an inherited root (the real build's key, fakes) writes NOTHING there, warm or cold" ||
+    no "R6 the inherited root: $(ls -A "$RS" | head -3) // $(echo "$o1" | tail -1) // $(echo "$o2" | tail -1)"
+# R7 THE DISPLAY STATE (the driver's pipelineCacheUUID: DOCS/traps/engine/vulkan-and-gpu-resources.md): fresh_home.sh with no root in
+# its environment links the box cache the tree's record names, for ITS display state - with DISPLAY the .display one (the
+# warm-up's), without it the .headless one (another directory: a blob primed in one state is refused in the other)
+PH=$(where "$PB" app ""); toy_cache "$PH" 3 7
+oD=$(env -u JAH_SHADER_CACHE_ROOT DISPLAY=:99 JAH_WARM_CHECK=0 sh "$SRC/tests/support/fresh_home.sh" --warm --keep-home "$PT/hD" -- true 2>&1); rD=$?
+oH=$(env -u JAH_SHADER_CACHE_ROOT -u DISPLAY JAH_WARM_CHECK=0 sh "$SRC/tests/support/fresh_home.sh" --warm --keep-home "$PT/hH" -- true 2>&1); rH=$?
+c="$PT/hD/.local/share/Jahshaka/shadercache"; ch="$PT/hH/.local/share/Jahshaka/shadercache"
+[ $rD = 0 ] && [ $rH = 0 ] && [ "$PH" != "$PA" ] && case "$PH" in *.headless) true ;; *) false ;; esac &&
+    [ "$(stat -c %i "$c/hlms.1.bin")" = "$(stat -c %i "$PA/hlms.1.bin")" ] && [ "$(stat -c %i "$ch/hlms.1.bin")" = "$(stat -c %i "$PH/hlms.1.bin")" ] &&
+    ok "R7: fresh_home.sh links the box cache of its own display state from the tree's recorded root - .display with DISPLAY, .headless without" ||
+    no "R7 the display state: rc $rD/$rH [$PA] [$PH] '$oD' '$oH'"
+# R8 ONE FILESYSTEM: a tree's shared cache on another filesystem (/dev/shm, a tmpfs) - fresh_home.sh links none of it into a home
+# and says so (never a copy)
+XS=$(mktemp -d /dev/shm/warm-root-toy.XXXXXX)
 mkdir -p "$T/b8/tests"; touch "$T/b8/CMakeCache.txt"; toy_cache "$XS/fh" 1 2; f8=$(find "$XS/fh" -type f | wc -l); ln -s "$XS/fh" "$T/b8/tests/.shadercache"
-o8=$(env -u DISPLAY JAH_WARM_CHECK=0 sh "$SRC/tests/support/fresh_home.sh" --warm --keep-home "$T/b8/tests/h8" -- true 2>&1)
+o8=$(env -u DISPLAY -u JAH_SHADER_CACHE_ROOT JAH_WARM_CHECK=0 sh "$SRC/tests/support/fresh_home.sh" --warm --keep-home "$T/b8/tests/h8" -- true 2>&1)
 n8=$(find "$T/b8/tests/h8/.local/share/Jahshaka/shadercache" -type f 2>/dev/null | wc -l)
 rm -rf "$XS"
-echo "$out" | grep -q "the store's engine cache NOT taken - $XS is not on the filesystem of" && [ -e "$T/s-booted" ] &&
-    echo "$o8" | grep -q "$f8 file(s) of $T/b8/tests/.shadercache NOT linked into the home" && [ "$n8" = 0 ] &&
-    ok "S8: ONE FILESYSTEM - a store on another is not taken (said, the tree boots); a shared cache on another is not linked by fresh_home.sh (said) - never a copy" ||
-    no "S8 one filesystem: rc $rc '$(echo "$out" | grep -i store | head -2)' fresh_home '$o8' files $n8"
-toy_tree "$T/sK"; KB="$T/sK/build"; printf 'H' > "$KB/bin/media/Hlms/a.any"; rm -f "$T/s-booted"
-out=$(JAH_WARM_STORE="$ST" SX "$KB" --only engine-off); rc=$?
-! echo "$out" | grep -q "TAKEN" && [ -e "$T/s-booted" ] && ok "S6: another key takes nothing from the store - it warms itself" || no "S6 another key: '$out' rc $rc"
-# S9 THE STORE's COPY CARRIES ITS PUBLISHER's STARTUP-PASS RECORD (TE-WARM-WHY (D); spikes/validation-slow/: the box's store held
-# records of 14:18 and 15:10 while every tree taking from it had another pass id): a tree at the SAME key but another pass id
-# takes the app cache and its -on stamp from the store (no card) and is still COLD for the record - ONE app-off boot (the fake
-# app runs the pass; the union kept), then warm. (red on the script before (D): "from the store, nothing booted", the record
-# the publisher's - every app row of that tree then paid the pass, the two validation rows under the layer each)
-p9a=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; p9b=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-ST9="$T/store9"; mkdir -p "$ST9"
-toy_tree "$T/sQ"; QB="$T/sQ/build"; QT="$QB/tests"; mkdir -p "$QB/generated"
-printf '#define JAH_STARTUP_PASS_CODE_ID "%s"\n' "$p9a" > "$QB/generated/jah_startup_pass_id.h"
-rm -rf "$QT/.shadercache"; toy_cache "$QT/.shadercache" 1 2; toy_cache "$QT/.shadercache-engine" 1 2
-printf 'pass=%s|media=m|cache=c\n' "$p9a" > "$QT/.shadercache/warm-pass.key"
-printf '%s\n%s\n%s\n' "$pk" "k1 k2 " "sets none" > "$QT/.shadercache.warm-key"; printf '%s\n%s\n' "$pk" "k1 k2 " > "$QT/.shadercache-engine.warm-key"
-printf '%s\n%s\n' "$pk" s-app > "$QT/.shadercache.driver-key"; printf '%s\n%s\n' "$pk" s-app > "$QT/.shadercache-engine.driver-key"
-o9p=$(JAH_WARM_STORE="$ST9" SX "$QB")
-toy_tree "$T/sR"; RB9="$T/sR/build"; mkdir -p "$RB9/generated"
-printf '#define JAH_STARTUP_PASS_CODE_ID "%s"\n' "$p9b" > "$RB9/generated/jah_startup_pass_id.h"
-rm -f "$T/s-booted"; : > "$T/s9.pass"
-out=$(FAKE_PASS_ID=$p9b FAKE_PASS_LOG="$T/s9.pass" JAH_WARM_STORE="$ST9" SX "$RB9" --only app-off,app-on); rc=$?
-[ $rc = 0 ] && echo "$o9p" | grep -q "PUBLISHED to the box's warm store at $pk" && echo "$out" | grep -q "TAKEN from the box's warm store at $pk" &&
-    echo "$out" | grep -q "the startup pass's record is another build's (pass aaaaaaaa, this build's bbbbbbbb)" &&
-    [ "$(grep -c BOOTED "$T/s-booted" 2>/dev/null)" = 1 ] && [ "$(cat "$T/s9.pass")" = ran ] &&
-    grep -q "^pass=$p9b|" "$RB9/tests/.shadercache/warm-pass.key" && [ "$(SX "$RB9" --only app-off,app-on --check)" = "warm at $pk" ] &&
-    ok "S9: a store copy at the key carries its publisher's pass record - taken, then ONE app-off boot ran the pass, the record this build's, warm" ||
-    no "S9 the store's pass record: rc $rc booted [$(cat "$T/s-booted" 2>/dev/null | tr '\n' ' ')] pass [$(tr '\n' ' ' < "$T/s9.pass")] '$(echo "$out" | grep -iE "taken|record|cold at|warm at" | head -4 | tr '\n' '|')'"
-# S10 A CACHE WARM AT THE KEY NEVER TAKES FROM THE STORE (TE-WARM-WHY's final read, VERDICT BACK, the lead's ruling 2026-11-22):
-# a tree warm at the key whose ONLY why is a stale pass record, the store at the same key holding a DIFFERENT (older) cache - the
-# refresh runs on the tree's OWN union: nothing TAKEN, the store's key lock never taken (held here by another process all through:
-# a call that opened the store would wait on it and say so), ONE app-off boot, the local hlms and compute files the same inodes,
-# the record this build's. (red on 94461a5cb: the store's copy TAKEN over the tree's union after the lock's wait - the class
-# WARM-SHARE-1 ruling 5 deleted; measured on the box: 1189 -> 804 shaders)
-p10a=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; p10b=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-ST10="$T/store10"; mkdir -p "$ST10/$pk/app"
-toy_cache "$ST10/$pk/app/cache" 7 9; printf 'pass=%s|media=m|cache=c\n' "$p10a" > "$ST10/$pk/app/cache/warm-pass.key"
-printf '%s\n%s\n%s\n' "$pk" "k1 k2 " "sets none" > "$ST10/$pk/app/warm-key"
-toy_tree "$T/sW"; WB="$T/sW/build"; WT="$WB/tests"; mkdir -p "$WB/generated"
-printf '#define JAH_STARTUP_PASS_CODE_ID "%s"\n' "$p10b" > "$WB/generated/jah_startup_pass_id.h"
-rm -rf "$WT/.shadercache"; toy_cache "$WT/.shadercache" 1 2; printf 'pass=%s|media=m|cache=c\n' "$p10a" > "$WT/.shadercache/warm-pass.key"
-printf '%s\n%s\n%s\n' "$pk" "k1 k2 " "sets none" > "$WT/.shadercache.warm-key"
-iH=$(stat -c %i "$WT/.shadercache/hlms.1.bin"); iC=$(stat -c %i "$WT/.shadercache/compute.bin")
-rm -f "$T/k10.held" "$T/s-booted"; : > "$T/s10.pass"
-( exec 8>"$ST10/$pk/.key.lock"; flock 8; : > "$T/k10.held"; sleep ${S10_HOLD:-15} ) & kp=$!
-for _ in $(seq 50); do [ -e "$T/k10.held" ] && break; sleep 0.1; done
-out=$(FAKE_PASS_ID=$p10b FAKE_PASS_LOG="$T/s10.pass" JAH_WARM_STORE="$ST10" SX "$WB" --only app-off --budget 20 2>&1); rc=$?
-# (the holder is KILLED once the call is back, after asserting it still held the lock all through - its margin a 15-s sleep;
-# waiting its sleep out cost the row 4 s of its 10-s budget)
-kill -0 $kp 2>/dev/null; held=$?; kill $kp 2>/dev/null; wait $kp 2>/dev/null
-[ $rc = 0 ] && [ $held = 0 ] && ! echo "$out" | grep -q "TAKEN" && ! echo "$out" | grep -q "being warmed by another tree" &&
-    [ "$(grep -c BOOTED "$T/s-booted" 2>/dev/null)" = 1 ] && [ "$(cat "$T/s10.pass")" = ran ] &&
-    [ "$(stat -c %i "$WT/.shadercache/hlms.1.bin")" = "$iH" ] && [ "$(stat -c %i "$WT/.shadercache/compute.bin")" = "$iC" ] &&
-    ! grep -q '^shaders 9' "$WT/.shadercache/cache-manifest.txt" && grep -q "^pass=$p10b|" "$WT/.shadercache/warm-pass.key" &&
-    ok "S10: a cache warm at the key with only a stale pass record - no take, no key lock, ONE refresh boot on the tree's own union (the same inodes)" ||
-    no "S10 the warm tree and the store: rc $rc still-held $held booted [$(cat "$T/s-booted" 2>/dev/null | tr '\n' ' ')] pass [$(tr '\n' ' ' < "$T/s10.pass")] '$(echo "$out" | grep -iE "taken|lock|warmed by|cold at|warm at" | head -4 | tr '\n' '|')'"
-# S11 THE STORE TAKES A REFRESHED RECORD, NEVER A POORER UNION (WARM-SHARE-1 stage 3's line, the lead's ruling 2026-11-22): a tree
-# warm at the key the store already holds (the same stamp) whose startup-pass record differs - a POORER union (fewer shaders than
-# the store's) refreshes ONLY the store's record (a new file: the store's caches and every taker's links untouched); a union at
-# least as rich replaces the store's copy whole. (red before: the store kept its first publisher's record, each taker paying one
-# refresh boot)
-ST11="$T/store11"; mkdir -p "$ST11"
-s11() {   # <dir> <shaders> <record id>: a tree warm at $pk, its app cache holding <shaders>, its record <id>
-    toy_tree "$1"; local t="$1/build/tests"; rm -rf "$t/.shadercache"; toy_cache "$t/.shadercache" 1 "$2"
-    printf 'pass=%s|media=m|cache=c\n' "$3" > "$t/.shadercache/warm-pass.key"
-    printf '%s\n%s\n%s\n' "$pk" "k1 k2 " "sets none" > "$t/.shadercache.warm-key"; printf '%s\n%s\n' "$pk" "k1 k2 " > "$t/.shadercache-engine.warm-key"
-    toy_cache "$t/.shadercache-engine" 1 2
-    printf '%s\n%s\n' "$pk" s-app > "$t/.shadercache.driver-key"; printf '%s\n%s\n' "$pk" s-app > "$t/.shadercache-engine.driver-key"
-}
-s11 "$T/s11P" 9 p11a; JAH_WARM_STORE="$ST11" SX "$T/s11P/build" > /dev/null 2>&1
-iS=$(stat -c %i "$ST11/$pk/app/cache/hlms.1.bin")
-s11 "$T/s11Q" 2 p11b; o1=$(JAH_WARM_STORE="$ST11" SX "$T/s11Q/build" 2>&1)
-r1="$(sed -n 's/^shaders //p' "$ST11/$pk/app/cache/cache-manifest.txt") $(cut -d'|' -f1 "$ST11/$pk/app/cache/warm-pass.key") $([ "$(stat -c %i "$ST11/$pk/app/cache/hlms.1.bin")" = "$iS" ] && echo same || echo moved)"
-s11 "$T/s11R" 12 p11c; o2=$(JAH_WARM_STORE="$ST11" SX "$T/s11R/build" 2>&1)
-r2="$(sed -n 's/^shaders //p' "$ST11/$pk/app/cache/cache-manifest.txt") $(cut -d'|' -f1 "$ST11/$pk/app/cache/warm-pass.key")"
-[ "$r1" = "9 pass=p11b same" ] && echo "$o1" | grep -q "PUBLISHED to the box's warm store at $pk.*app-record" && [ "$r2" = "12 pass=p11c" ] &&
-    ok "S11: a poorer tree's refreshed record reaches the store alone (9 shaders kept, the record p11b, the store's files untouched); a richer tree replaces the store's copy (12, p11c)" ||
-    no "S11 the store's record: poorer [$r1] '$(echo "$o1" | grep PUBLISHED)' richer [$r2] '$(echo "$o2" | grep PUBLISHED)'"
+echo "$o8" | grep -q "$f8 file(s) of $T/b8/tests/.shadercache NOT linked into the home" && [ "$n8" = 0 ] &&
+    ok "R8: ONE FILESYSTEM - a shared cache on another is not linked by fresh_home.sh (said) - never a copy" ||
+    no "R8 one filesystem: fresh_home '$o8' files $n8"
 fi
 # THE LAST LINE IS THE VERDICT (CODING_RULES § 4: `<name>: PASSED` or `<name>: FAILED (<n>)`, a non-zero exit on failure)
 echo "tooling.warm_app_cache ($PART): $([ $fail = 0 ] && echo PASSED || echo "FAILED ($fail)")"

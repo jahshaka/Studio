@@ -10,19 +10,25 @@
 # app.engine_selftest_validation and avatar.responsive timed out cold, app.test_needs_boot ran 56 s of its 60).
 # This is not a test: it boots the app ONCE, UNCAPPED, when the key moved, and leaves the shared cache warm for the rows.
 #
-# THE KEY: what the engine's shader-cache layer keys are made of (irisgl/engine/src/OgreShaderCache.cpp configure() and
-# load()), read from the build without booting - the shader cache's CODE id (<build>/engine/generated/
-# jahshaka_engine_build_id.h's JAHSHAKA_SHADER_CACHE_CODE_ID: the container's own source, kCacheFormat in it; NOT every
-# engine source since TEST-STREAMLINE-1 1a: an Hlms entry is keyed by its merged properties + pieces after every C++ hook,
-# so an engine edit adds entries, never makes one wrong - irisgl/cmake/EngineBuildId.cmake), THE RAY TIER's BUILT-IN SPIR-V
-# (<build>/engine/generated/rayquery/*_spv.h: compiled into the engine, not media, and outside the build id - an
-# rq_reflect edit left both caches "warm" while every boot paid ~30 s building the reflection's two pipelines cold, and
-# a row at the cap timed out and promoted nothing: gi.rough_reference 60 s, 2026-10-28), the fork commit the engine was compiled
-# against (compile_commands.json's JAHSHAKA_OGRE_FORK_COMMIT), the staged Hlms and Photon media (<build>/bin/media, the
-# directories the engine hashes), glslang's build_info.h, the build type, and the GPU (name and driver). sha256 of
-# those, its first 16 hex digits.
-# NO TOP-UP (WARM-SHARE-1 ruling 5, MEASURED first: spikes/warm-share/drop-hlms.md): an engine edit that keeps the key boots
-# nothing here. The shared cache is used AS IT IS: its layers are keyed by content (an entry is never served wrong; a template
+# THE KEY IS THE ENGINE's OWN IDENTITY (WARM-SHARE-1 S2; ruling 9: the rig's own hash of the code id, the fork COMMIT and the
+# media is gone): the lines `<build>/bin/Jahshaka --print-shader-identity` prints with no device (the four layer keys, the
+# cache fingerprint, the engine's full build id, the ray SPIR-V, the media digest, the startup pass's code and identity:
+# src/app/shaderbuildgate.cpp printShaderIdentity, the engine's shaderIdentityText) and the GPU (name and driver - the one
+# term the print cannot see: the layers whose engine key holds the device are dropped at load). sha256 of those, its first 16
+# hex digits. The engine says what its cache is made of; this script re-derives none of it (a build that cannot print gives NO
+# key, exit 2).
+# THE BOX's ONE CACHE PER KIND (WARM-SHARE-1 S2; ruling 2): with JAH_SHADER_CACHE_ROOT named (box data: the lead tools set it;
+# this repo names no box path) a tree's shared caches are <root>/<app|engine>/<cache fingerprint>-<gpu>.<display|headless>/ -
+# the engine's printed layer-key fingerprint, the GPU, and THE DISPLAY STATE (the driver reports another pipelineCacheUUID with
+# and without a display, so a blob primed in one state is refused in the other: DOCS/traps/engine/vulkan-and-gpu-resources.md;
+# the warm-up's boots always have one) - linked and promoted by fresh_home.sh exactly as the tree's own were (`--where <kind>`
+# prints it: the one formula, fresh_home's too; the tree records its root in <tests>/.shadercache-root so a row run by hand finds
+# the same cache). Without a root the tree's <tests>/.shadercache(-engine) as before (a toy, a box with none).
+# THE MEMO (ruling 4): <root>/memo/<key>.display.<boot> - a copy of the boot's stamp, written (temp, then rename) by an -off boot
+# that COMPILED NOTHING (the engine's own `shaders` count in the box cache's manifest equal before and after): the box cache is
+# whole for that identity. A tree cold at a key whose memo exists TAKES it as its stamp - warm, no boot, no card - and judges it
+# like any stamp (the layer keys still the box cache's, the cache passing its own manifest, the test tiers equal).
+# NO TOP-UP (WARM-SHARE-1 ruling 5, MEASURED first: spikes/warm-share/drop-hlms.md): a boot never drops a layer. The shared cache is used AS IT IS: its layers are keyed by content (an entry is never served wrong; a template
 # change is re-parsed by Ogre), a permutation it lacks compiles ONCE in the first green row that draws it and is promoted (a
 # row run twice: 12 compiles, then 0), and dead permutations leave by the engine's own size cap (one mechanism, the
 # engine's: DOCS/traps/WORKTREES_AND_FORK.md "THE SHADER CACHE EVICTS BY SIZE"). The top-up it replaces REPLACED the union
@@ -43,14 +49,17 @@
 #                    Xvfb (60-99, 1920x1080x24, killed by its recorded pid); prints each boot's wall and the cache's size;
 #                    exits 0 when every boot passed (a failed boot's log kept under <tests-dir>/.evidence by fresh_home).
 #   --check          the answer alone, never a boot: exit 0 warm, 3 cold.
-#   --no-store       boot cold with no warm store named, on purpose (a box with none). Without it, a call that would boot a cache
-#                    cold with JAH_WARM_STORE unset is REFUSED (exit 2) with the line to run (the errors audit B13).
+#   --no-store       boot cold with no box cache root named, on purpose (a box with none). Without it, a call that would boot a
+#                    cache cold with JAH_SHADER_CACHE_ROOT unset is REFUSED (exit 2) with the line to run (the errors audit B13).
+#   --where <kind>   THE SHARED CACHE's DIRECTORY for <kind> (app or engine) in the box root, printed, exit 0 - the display state
+#                    the CALLER's (DISPLAY set: display, else headless); exit 3 with no root named (the tree's own then).
+#                    fresh_home.sh's one way to name it.
 #   --rig            a DISPLAY that is not a rig (outside :60-:99 - :0 is the OWNER's) is set aside and the tree's rig taken;
 #                    without it such a DISPLAY is REFUSED (exit 2) before any boot (URGENT #195; scripts/display-guard.sh).
 #   --inherit <b>    A FRESH TREE TAKES ITS PARENT's COLD-ROW PRIMES AT AN EQUAL KEY (TEST-STREAMLINE-1 1a; `spec.sh new` calls
 #                    it after the build): <b> is the parent tree's build dir. Its COLD key, computed by THIS script, must equal
-#                    this tree's (else exit 3, nothing taken). NEVER THE TWO SHARED CACHES (WARM-SHARE-1 B4): the box's warm store
-#                    is the one way a tree takes another's warm shader caches (its first warm-up call, at the key, no card).
+#                    this tree's (else exit 3, nothing taken). NEVER THE TWO SHARED CACHES (WARM-SHARE-1 B4): the box's cache root
+#                    is the one way a tree shares another's warm shader caches.
 #                    Taken: each cold row the parent primed at the key
 #                    for the same registration (paths aside) and the same media by content, with its private driver cache
 #                    (a *CACHE*PATH* value under the parent's build: COPIED - the driver writes it in place) and its startup seed (a directory beside its working dir
@@ -58,9 +67,10 @@
 #                    to warm here; boots nothing, takes no card. Exit 0 (something or nothing taken), 3 (keys differ).
 #   --key            THE TREE's SHADER KEY alone (below), printed, exit 0 - its one definition, read by a row that keeps
 #                    a cache of its own (shader.async_after_open.seed's stamp, URGENT #125), never a second formula.
-#   --cold-key       THE COLD ROWS' KEY alone, printed, exit 0 (TE-WARM-WHY (C): the key above with the fork COMMIT replaced by
-#                    the engine's three compile-path ids and the fork's Hlms implementation by content - "THE COLD ROWS' KEY"
-#                    below, and what it does NOT cover); both keys
+#   --cold-key       THE COLD ROWS' KEY alone, printed, exit 0 (TE-WARM-WHY (C): the cache's code id, the ray SPIR-V, the
+#                    staged media, glslang, the build type, the GPU, the engine's three compile-path ids and the fork's Hlms
+#                    implementation by content - "THE COLD ROWS' KEY" below, and what it does NOT cover; WARM-SHARE-1 S3 moves
+#                    it to the identity); both keys
 #                    exit 2 on an unbuilt tree or a build-id header that cannot name an id.
 #   --tests-dir <d>  the shared cache's directory (default <build>/tests) - the guard row's own scratch.
 #   --app <exe>      the app the boot runs (default <build>/bin/Jahshaka) - the guard row's fake, which compiles nothing.
@@ -148,7 +158,7 @@
 # <each cold boot's why>" (exit 3 under --check; else their boots, in order).
 set -u
 BUILD=""; INHERIT=""; CHECK=0; KEYONLY=0; COLDKEYONLY=0; TESTS=""; APP=""; LAB=""; ONLY=""; BUDGET=1170; COLDROWS=""
-ARGV=("$0" "$@"); TAKE_RIG=0; FAKED=""; NOSTORE=0   # (URGENT #195: the call as given, for the refusal's safe line)
+ARGV=("$0" "$@"); TAKE_RIG=0; FAKED=""; NOSTORE=0; WHERE=""  # (URGENT #195: the call as given, for the refusal's safe line)
 while [ $# -gt 0 ]; do
     case "$1" in
         --check) CHECK=1; shift ;;
@@ -156,6 +166,8 @@ while [ $# -gt 0 ]; do
         --key) KEYONLY=1; shift ;;
         --no-store) NOSTORE=1; shift ;;
         --cold-key) KEYONLY=1; COLDKEYONLY=1; shift ;;
+        --where) WHERE="${2:?--where needs app or engine}"; shift 2
+                 case "$WHERE" in app|engine) ;; *) echo "warm-app-cache: --where app|engine, not $WHERE" >&2; exit 64 ;; esac ;;
         --tests-dir) TESTS="${2:?--tests-dir needs a directory}"; FAKED="$FAKED --tests-dir"; shift 2 ;;
         --app) APP="${2:?--app needs an executable}"; FAKED="$FAKED --app"; shift 2 ;;
         --lab) LAB="${2:?--lab needs an executable}"; FAKED="$FAKED --lab"; shift 2 ;;
@@ -193,15 +205,45 @@ export JAHSHAKA_SHADER_SEED=none
 TESTS=${TESTS:-$BUILD/tests}
 mkdir -p "$TESTS"
 
-# ---- THE KEY ------------------------------------------------------------------------------------------------------
-key_inputs() {
+# ---- THE KEY: THE ENGINE's PRINTED IDENTITY (the header) ------------------------------------------------------------
+gpu_line() {
+    local gpu
+    gpu=$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null | head -1)
+    echo "gpu ${gpu:-unknown}"
+}
+identity_inputs() {   # the build's own app prints them (never --app: a guard row's fake boots, the build says what it is)
+    local p x="$BUILD/bin/Jahshaka"
+    p=$("$x" --print-shader-identity 2>/dev/null) && printf '%s\n' "$p" | grep -q '^identity ' ||
+        { echo "warm-app-cache: no shader identity from $x --print-shader-identity (build the tree first)" >&2; return 1; }
+    printf '%s\n' "$p" | grep -v '^shader-identity '
+    gpu_line
+}
+INPUTS=$(identity_inputs) || exit 2
+KEY=$(printf '%s\n' "$INPUTS" | sha256sum | cut -c1-16)
+# THE BOX ROOT (the header): refused to a toy's shape unless the toy says the root is its own scratch (URGENT #193's class: a toy
+# under an inherited root wrote toy caches where every tree reads)
+ROOT=${JAH_SHADER_CACHE_ROOT:-}
+if [ -n "$ROOT" ] && [ -n "$FAKED" ] && [ "${JAH_CACHE_ROOT_ALLOW_FAKES:-}" != 1 ]; then
+    [ -n "$WHERE" ] || echo "warm-app-cache: the box cache root is NOT used - this call overrides$FAKED (a toy's shape; a root toy sets JAH_CACHE_ROOT_ALLOW_FAKES=1 with its own scratch root)"
+    ROOT=""
+fi
+# (the boots' fresh_home.sh reads the root it is HANDED, set but empty = none - never the tree's record behind a refused root)
+export JAH_SHADER_CACHE_ROOT="$ROOT"
+box_dir() {   # <kind> <display|headless>
+    echo "$ROOT/$1/$(printf '%s\n' "$INPUTS" | sed -n 's/^cache //p')-$(gpu_line | sha256sum | cut -c1-16).$2"
+}
+if [ -n "$WHERE" ]; then
+    [ -n "$ROOT" ] || exit 3
+    box_dir "$WHERE" "$([ -n "${DISPLAY:-}" ] && echo display || echo headless)"
+    exit 0
+fi
+cold_base_inputs() {   # the cold rows' key's terms but the compile path (S3 moves them to the identity)
     local id="$BUILD/engine/generated/jahshaka_engine_build_id.h" code
     [ -f "$id" ] || { echo "warm-app-cache: no engine build id at $id (build the tree first)" >&2; return 1; }
     code=$(sed -n 's/^#define JAHSHAKA_SHADER_CACHE_CODE_ID "\([0-9a-f]*\)"$/\1/p' "$id")
     [ -n "$code" ] || { echo "warm-app-cache: no JAHSHAKA_SHADER_CACHE_CODE_ID in $id (build the tree first)" >&2; return 1; }
     echo "cache-code $code"
     echo "rq-spirv $(cd "$BUILD/engine/generated" 2>/dev/null && find rayquery -name '*_spv.h' -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 -r sha256sum | sha256sum | cut -c1-64)"
-    echo "fork $(grep -o -m1 'JAHSHAKA_OGRE_FORK_COMMIT=[^ ]*' "$BUILD/compile_commands.json" 2>/dev/null | grep -oE '[0-9a-f]{40}' | head -1)"
     local d
     for d in Hlms Photon; do
         [ -d "$BUILD/bin/media/$d" ] || { echo "warm-app-cache: no staged media $BUILD/bin/media/$d" >&2; return 1; }
@@ -209,20 +251,15 @@ key_inputs() {
     done
     echo "glslang $( [ -f /usr/include/glslang/build_info.h ] && sha256sum < /usr/include/glslang/build_info.h | cut -c1-64 || echo none)"
     echo "type $(sed -n 's/^CMAKE_BUILD_TYPE:STRING=//p' "$BUILD/CMakeCache.txt" | head -1)"
-    local gpu
-    gpu=$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null | head -1)
-    echo "gpu ${gpu:-unknown}"
+    gpu_line
 }
-INPUTS=$(key_inputs) || exit 2
-KEY=$(printf '%s\n' "$INPUTS" | sha256sum | cut -c1-16)
 # THE COLD ROWS' KEY (TE-WARM-WHY (C), the lead's ruling 2026-11-22): a COLD row boots on no shared engine cache - every pipeline
 # is the NVIDIA driver's, from that exe's own driver cache, which keys a pipeline on the SPIR-V it is handed (and the GPU and
-# driver). The rig KEY's `fork <commit>` moved on ANY fork commit - a comment, a tool, a sample - and re-primed every cold row in
+# driver). A `fork <commit>` term moved on ANY fork commit - a comment, a tool, a sample - and re-primed every cold row in
 # every tree; what the fork contributes to a shader byte is its PRODUCER files, which the engine already hashes BY CONTENT into
 # three ids (irisgl/cmake/ShaderCompilePath.txt, EngineBuildId.cmake: JAHSHAKA_COMPILE_PATH_{MICROCODE,PREPROCESSOR,COMPUTE}_ID).
-# The cold rows' stamps take key_inputs' lines with the fork commit REPLACED by those three ids; the rig KEY (the -off and -on
-# boots) and the seeds' staleness are unchanged. One function, cold_inputs(), swapped for the binary's printed identity when it
-# lands. The fork's Hlms implementation (Components/Hlms) is a term of its own (below). NOT COVERED, by design and written here
+# The cold rows' stamps take cold_base_inputs' lines and those three ids; the seeds' staleness is unchanged. One function,
+# cold_inputs(), swapped for the binary's printed identity by WARM-SHARE-1 S3. The fork's Hlms implementation (Components/Hlms) is a term of its own (below). NOT COVERED, by design and written here
 # for the next reader: a fork edit OUTSIDE ShaderCompilePath.txt and Components/Hlms that changes generated shader TEXT moves no
 # term - the fork's other property writers, read 2026-11-23: OgreMain's Forward+ family (OgreForwardPlusBase, OgreForward3D,
 # OgreForwardClustered), OgreHlmsLowLevel, OgreRadialDensityMask, Components/Atmosphere's OgreAtmosphereNpr - and the cold row's
@@ -230,7 +267,7 @@ KEY=$(printf '%s\n' "$INPUTS" | sha256sum | cut -c1-16)
 # edit: the KEY holds only the cache's own code id). A cold row caught compiling after a move no term saw is a FINDING: its
 # file joins ShaderCompilePath.txt (the engine's own law there: "a fork commit that touches none of these costs no compile
 # anywhere") or this key's Hlms term, its toy red first.
-# IT FAILS CLOSED (the lead's ruling 2026-11-23), as key_inputs does for the code id: a header that cannot say one of the three
+# IT FAILS CLOSED (the lead's ruling 2026-11-23), as cold_base_inputs does for the code id: a header that cannot say one of the three
 # ids gives NO key (exit 2, --key too: a tree whose engine cannot say what its shaders are made from has no key to give) - never
 # a cold key that silently drops the fork's producers, and never the fork commit kept in its place (a fallback).
 # THE FORK's Hlms IMPLEMENTATION (the lead's ruling 2026-11-23, from TE-WARM-C's final read): Components/Hlms/{Pbs,Unlit,Common}
@@ -241,7 +278,7 @@ KEY=$(printf '%s\n' "$INPUTS" | sha256sum | cut -c1-16)
 # names' strings are in src) but their enums, constants and inline code feed the values src sets. Failed closed like the ids.
 cold_inputs() {
     local id="$BUILD/engine/generated/jahshaka_engine_build_id.h" g v hd
-    printf '%s\n' "$INPUTS" | grep -v '^fork '
+    cold_base_inputs || return 1
     for g in MICROCODE PREPROCESSOR COMPUTE; do
         v=$(sed -n "s/^#define JAHSHAKA_COMPILE_PATH_${g}_ID \"\([0-9a-f]*\)\"$/\1/p" "$id")
         [ -n "$v" ] || { echo "warm-app-cache: no JAHSHAKA_COMPILE_PATH_${g}_ID in $id (build the tree first)" >&2; return 1; }
@@ -256,8 +293,8 @@ COLD_INPUTS=$(cold_inputs) || exit 2
 CKEY=$(printf '%s\n' "$COLD_INPUTS" | sha256sum | cut -c1-16)
 [ "$KEYONLY" = 1 ] && { if [ "$COLDKEYONLY" = 1 ]; then echo "$CKEY"; else echo "$KEY"; fi; exit 0; }
 # THE KEY's INPUTS KEPT BESIDE EVERY STAMP (TE-WARM-WHY (A), the lead's ruling 2026-11-22): a stamp names its key, a hash - "the
-# key moved" said nothing of WHICH term moved (the fork? the staged media? the ray SPIR-V?). Every stamp written at KEY gets
-# <stamp>.inputs, key_inputs' lines at that moment; a later "the key moved" names the terms whose lines differ.
+# key moved" said nothing of WHICH term moved (the engine? the staged media? the ray SPIR-V?). Every stamp written at KEY gets
+# <stamp>.inputs, the identity's lines at that moment; a later "the key moved" names the terms whose lines differ.
 stamp_inputs() { printf '%s\n' "${2:-$INPUTS}" > "$1.inputs"; }   # <stamp> [<inputs>: the cold rows' own]
 moved_terms() {   # <stamp> [<inputs>]: " - moved: <term>, <term>" when its kept inputs differ from this build's, else nothing
     [ -f "$1.inputs" ] || return 0
@@ -284,6 +321,17 @@ SETS="$BUILD/tests/test-boot-sets.txt"
 SETS_DIGEST="sets $( [ -f "$SETS" ] && sha256sum < "$SETS" | cut -c1-16 || echo none)"
 APP_SHARED="$TESTS/.shadercache"; APP_STAMP="$TESTS/.shadercache.warm-key"; APP_DSTAMP="$TESTS/.shadercache.driver-key"
 ENG_SHARED="$TESTS/.shadercache-engine"; ENG_STAMP="$TESTS/.shadercache-engine.warm-key"
+# WITH A ROOT the shared caches are the box's (the warm-up's boots run on a display), the tree's record names the root for its
+# rows (fresh_home.sh reads it when JAH_SHADER_CACHE_ROOT is unset: a row run by hand); without one the record goes
+MEMO=""
+if [ -n "$ROOT" ]; then
+    APP_SHARED=$(box_dir app display); ENG_SHARED=$(box_dir engine display); MEMO="$ROOT/memo/$KEY.display"
+    mkdir -p "$ROOT/app" "$ROOT/engine" "$ROOT/memo" ||
+        { echo "warm-app-cache: the box cache root $ROOT cannot be written" >&2; exit 2; }
+    printf '%s\n' "$ROOT" > "$TESTS/.shadercache-root.$$" && mv -f "$TESTS/.shadercache-root.$$" "$TESTS/.shadercache-root"
+elif [ -z "$FAKED" ]; then
+    rm -f "$TESTS/.shadercache-root"
+fi
 ENG_DSTAMP="$TESTS/.shadercache-engine.driver-key"
 APPX="${APP:-$BUILD/bin/Jahshaka}"; LABX="${LAB:-$BUILD/bin/jahlab}"
 COLDROWS="${COLDROWS:-$BUILD/tests/test-cold-rows.txt}"; COLD_SDIR="$TESTS/.cold-rows"
@@ -346,7 +394,7 @@ coldrows_why() {   # the cold rows: empty when every one is primed at this key a
 # wrote (fresh_home.sh), so the two validation rows paid it in every check (31-60 s against 12-17 s, 2026-11-22). The KEY does
 # not hold that id (an engine or a Studio edit keeps it): the app cache is warm only when its record names this build's id too,
 # else ONE app-off boot over the warm cache (fresh_home --warm, never --drop-hlms: the union is kept) runs the pass and its
-# promotion carries the record. A cache TAKEN from the store carries its publisher's record and is judged the same. A build
+# promotion carries the record. A box cache carries the record of the last boot it promoted and is judged the same. A build
 # with no generated id (a toy's) is not judged.
 pass_why() {   # <shared>: empty when its startup-pass record names this build's pass id
     local id rec
@@ -420,8 +468,8 @@ if [ -n "$INHERIT" ]; then
         ( flock -w 60 9 || exit 1; rm -rf "$2.old.$$"; [ -e "$2" ] && mv "$2" "$2.old.$$"; mv "$nxt" "$2"; rm -rf "$2.old.$$" ) \
             9>"$2.lock"
     }
-    # (THE TWO SHARED CACHES ARE NOT INHERITED: the box's warm store is the one way a tree takes another's - its first warm-up
-    #  call takes them at the key, no card (WARM-SHARE-1 B4); this tree's own -on stamps follow its own boots)
+    # (THE TWO SHARED CACHES ARE NOT INHERITED: the box root is the one way a tree shares another's -
+    #  WARM-SHARE-1 B4; this tree's own -on stamps follow its own boots and the box's memo)
     [ -f "$TESTS/.warm-walls" ] || { [ -f "$PT/.warm-walls" ] && cp "$PT/.warm-walls" "$TESTS/.warm-walls"; }
     # the seeded library template (TEST-STREAMLINE-1 3a item 5), COPIED - a home writes its library in place - when the
     # parent's is at this tree's seed key (its own, not the warm key: tests/support/seed_home.sh)
@@ -485,121 +533,41 @@ compute_run() {   # RUN and why: the boots this call asked for that are cold, an
     done
     RUN=${RUN# }
 }
-# ---- THE BOX's WARM STORE (URGENT #193's class, the lead's design 2026-11-21: five trees warmed their own copy of the same
-# caches, ~15 min of card each) - ONE WARM PER KEY PER BOX. The store is a directory the CALLER names in JAH_WARM_STORE (box
-# data: the lead's tools set it; this repo names no box path, CODING_RULES § 7); unset, nothing here runs and the tree warms
-# itself as before. <store>/<KEY>/{app,engine}/ holds a cache warm at KEY (cache/, its warm-key stamp, and the
-# driver-key stamp of its -on boot). Under the key's lock (<store>/<KEY>/.key.lock - a second tree at the key WAITS there,
-# never on the card): a cold -off cache is TAKEN verified (its manifest checked by the engine's own rule,
-# tests/support/shadercache_check.py) BY HARD LINKS into a sibling, renamed in under the tree's own lock - NO COPY: the engine
-# writes a cache file only by rename (iris::files::writeAtomic), never in place, and a promotion renames a new directory over the
-# old, so a link is never written through; THE STORE LIVES ON THE TREES' FILESYSTEM (the owner, 2026-11-22: the box's
-# local/warm-store on the NVMe - a link cannot cross a filesystem; a store on another is refused by name, never copied), its
-# stamps with it, then JUDGED AGAIN here like any other
-# (a stamp at another sets digest still reads cold and boots). An -on boot's stamp is taken only
-# for the same exe NAME: the driver keeps its per-exe cache in the one user home every tree's run shares (gpu-exclusive.sh
-# exports it; HARNESS-1 measured it keyed on the name). After the boots, a cache warm at KEY is PUBLISHED (hard links renamed
-# in; the newer replaces). THE COLD ROWS ARE NOT IN THE STORE (this first cut): their primes stay each tree's own cold-on boot.
-# THE STORE DEFENDS ITSELF (URGENT #193's own red, 2026-11-21 16:01: toy rows run under a lead tool INHERITED the real store and
-# published 10-byte toy caches at the REAL key - they drive this script on the real build dir, so they compute its real key, with
-# fake apps and a scratch tests dir). A call that overrides --app, --lab, --tests-dir or --cold-rows - the shape of every toy and
-# of no real warm-up - never reaches a store, UNLESS JAH_WARM_STORE_ALLOW_FAKES=1 says the store is the toy's own scratch (the
-# store's toy part sets both, explicitly). And a publish carries only a cache that passes its own manifest. (A size floor was
-# the other candidate - a guess at what a toy is; the call's shape is not.)
-STORE=${JAH_WARM_STORE:-}; SK=""; STORE_LOCKED=""
-if [ -n "$STORE" ] && [ -n "$FAKED" ] && [ "${JAH_WARM_STORE_ALLOW_FAKES:-}" != 1 ]; then
-    echo "warm-app-cache: the warm store is NOT used - this call overrides$FAKED (a toy's shape; a store toy sets JAH_WARM_STORE_ALLOW_FAKES=1 with its own scratch store)"
-    STORE=""
-fi
-store_open() {   # <wait s>: the key's directory and lock; 0 locked, 1 not (the store then unused this call)
-    [ -n "$STORE" ] || return 1
-    SK="$STORE/$KEY"
-    mkdir -p "$SK" 2>/dev/null || { echo "warm-app-cache: the warm store $STORE cannot be written - this call warms here" >&2; STORE=""; return 1; }
-    exec 7>"$SK/.key.lock"
-    if ! flock -n 7; then
-        [ "$1" = 0 ] && { exec 7>&-; return 1; }
-        echo "warm-app-cache: key $KEY is being warmed by another tree ($(cat "$SK/.warming" 2>/dev/null || echo '?')) - waiting on the store's key lock (no card), at most $1 s"
-        flock -w "$1" 7 || { echo "warm-app-cache: the key lock not released in $1 s - this call warms here"; exec 7>&-; return 1; }
-    fi
-    echo "pid $$ $(basename "$SRC") since $(date '+%F %T')" > "$SK/.warming"
-    STORE_LOCKED=1
-}
-store_take() {   # the cold -off caches (and their -on stamps) this call asked for, from <store>/<KEY>
-    local b c sh st ds x S nxt got=""
-    for b in $RUN; do
-        case "$b" in app-off) c=app sh=$APP_SHARED st=$APP_STAMP ;; engine-off) c=engine sh=$ENG_SHARED st=$ENG_STAMP ;; *) continue ;; esac
-        [ -n "$(cache_why "$b")" ] || continue   # warm at the key (only the pass record stale): the tree's own union stays
-        S="$SK/$c"
-        [ -d "$S/cache" ] && [ "$(sed -n 1p "$S/warm-key" 2>/dev/null)" = "$KEY" ] || continue
-        python3 -I "$SRC/tests/support/shadercache_check.py" "$S/cache" > /dev/null 2>&1 ||
-            { echo "warm-app-cache: the store's $c cache at $KEY fails its own manifest - not taken"; continue; }
-        nxt="$sh.store.$$"; rm -rf "$nxt"
-        cp -al "$S/cache" "$nxt" 2>/dev/null && rm -f "$nxt/cache.lock" ||
-            { echo "warm-app-cache: the store's $c cache NOT taken - $STORE is not on the filesystem of $TESTS (a hard link cannot" \
-                   "cross one; the box's store lives beside the trees: one way, never a copy)"; rm -rf "$nxt"; continue; }
-        ( flock -w 60 9 || exit 1; rm -rf "$sh.old.$$"; [ -e "$sh" ] && mv "$sh" "$sh.old.$$"; mv "$nxt" "$sh"; rm -rf "$sh.old.$$" ) \
-            9>"$sh.lock" || { rm -rf "$nxt"; continue; }
-        cp "$S/warm-key" "$st"; stamp_inputs "$st"
-        got="$got $c ($(du -sh "$sh" | cut -f1))"
-    done
-    for b in $RUN; do
-        case "$b" in app-on) c=app ds=$APP_DSTAMP x=$APPX ;; engine-on) c=engine ds=$ENG_DSTAMP x=$LABX ;; *) continue ;; esac
-        S="$SK/$c/driver-key"
-        [ "$(sed -n 1p "$S" 2>/dev/null)" = "$KEY" ] && [ "$(sed -n 2p "$S")" = "$(exe_id "$x")" ] && cp "$S" "$ds" && stamp_inputs "$ds" && got="$got $c-on"
-    done
-    [ -n "$got" ] && echo "warm-app-cache: TAKEN from the box's warm store at $KEY ($SK):$got - no boot for them, no card"
-    return 0
-}
+# ---- THE BOX's MEMO (the header; WARM-SHARE-1 ruling 4, URGENT #193's class: one warm per identity per box). A cold boot whose
+# memo exists at this key TAKES it as its stamp - warm, no boot, no card - judged again like any stamp (cold_why: the box cache's
+# layer keys, its own manifest, the test tiers; an -on memo only for the same exe NAME: the driver keeps its per-exe cache in the
+# one user home every tree's run shares, gpu-exclusive.sh exports it; HARNESS-1 measured it keyed on the name). THE COLD ROWS
+# ARE NOT THE BOX's (WARM-SHARE-1 S3). The root is box data this repo never names (CODING_RULES § 7): the lead tools name it.
 shaders_of() { sed -n 's/^shaders \([0-9]*\)$/\1/p' "$1/cache-manifest.txt" 2>/dev/null | grep . || echo 0; }   # <cache dir>
-store_publish() {   # every cache of this tree warm at KEY (and its -on stamp) into <store>/<KEY>, the newer replacing (a
-    # poorer app union at the store's own stamp: its startup-pass record alone, below)
-    local c sh st ds S nxt pub=""
-    for c in app engine; do
-        if [ $c = app ]; then sh=$APP_SHARED st=$APP_STAMP ds=$APP_DSTAMP; else sh=$ENG_SHARED st=$ENG_STAMP ds=$ENG_DSTAMP; fi
-        [ -f "$st" ] && [ -z "$(cold_why "$sh" "$st")" ] || continue
-        S="$SK/$c"
-        if cmp -s "$st" "$S/warm-key"; then   # the store holds this warm-up already
-            [ -f "$ds" ] && [ "$(sed -n 1p "$ds")" = "$KEY" ] && ! cmp -s "$ds" "$S/driver-key" && cp "$ds" "$S/driver-key" && pub="$pub $c-on"
-            # A REFRESHED STARTUP-PASS RECORD REACHES THE STORE (WARM-SHARE-1 stage 3, the lead's ruling 2026-11-22): the store kept its
-            # first publisher's record, so every later take paid one refresh boot. A union at least as rich (the manifest's `shaders`
-            # count) replaces the store's copy whole (below); a POORER one refreshes ONLY the store's record - a new file by rename, so
-            # the store's caches and every taker's hard links stay as they were: a richer union is never replaced by a poorer one
-            [ $c = app ] && [ -f "$sh/warm-pass.key" ] && ! cmp -s "$sh/warm-pass.key" "$S/cache/warm-pass.key" || continue
-            # (RICHER IS THE COUNT, NOT THE SET - the lead's ruling 2026-11-23: the engine's manifest holds no entry ids, only
-            # `saved`, `shaders` and its `file` lines, so a superset cannot be read cheaply; an EQUAL count with another set replaces)
-            if [ "$(shaders_of "$sh")" -lt "$(shaders_of "$S/cache")" ]; then
-                cp "$sh/warm-pass.key" "$S/cache/.warm-pass.key.$$" && mv -f "$S/cache/.warm-pass.key.$$" "$S/cache/warm-pass.key" &&
-                    pub="$pub app-record"
-                continue
-            fi
-        fi
-        nxt="$SK/.$c.new.$$"; rm -rf "$nxt"; mkdir -p "$nxt"
-        ( flock -s -w 60 9 || exit 1; cp -al "$sh" "$nxt/cache" 2>/dev/null && rm -f "$nxt/cache/cache.lock" && cp "$st" "$nxt/warm-key" ) 9>"$sh.lock" ||
-            { echo "warm-app-cache: the $c cache NOT published - $STORE is not on the filesystem of $TESTS (a hard link cannot cross one)"
-              rm -rf "$nxt"; continue; }
-        [ -f "$ds" ] && [ "$(sed -n 1p "$ds")" = "$KEY" ] && cp "$ds" "$nxt/driver-key"
-        python3 -I "$SRC/tests/support/shadercache_check.py" "$nxt/cache" > /dev/null 2>&1 || { rm -rf "$nxt"; continue; }
-        rm -rf "$S.old.$$"; [ -e "$S" ] && mv "$S" "$S.old.$$"; mv "$nxt" "$S"; rm -rf "$S.old.$$"
-        pub="$pub $c ($(du -sh "$S/cache" | cut -f1))"
+memo_take() {   # the cold boots this call asked for, from <root>/memo
+    local b st x got=""
+    for b in $RUN; do
+        case "$b" in
+            app-off) st=$APP_STAMP x="" ;; engine-off) st=$ENG_STAMP x="" ;;
+            app-on) st=$APP_DSTAMP x=$APPX ;; engine-on) st=$ENG_DSTAMP x=$LABX ;; *) continue ;;
+        esac
+        [ -f "$MEMO.$b" ] && [ -n "$(why_of "$b")" ] || continue
+        [ -z "$x" ] || [ "$(sed -n 2p "$MEMO.$b")" = "$(exe_id "$x")" ] || continue
+        cp "$MEMO.$b" "$st.$$" && mv -f "$st.$$" "$st" && stamp_inputs "$st" && got="$got $b"
     done
-    [ -n "$pub" ] && echo "warm-app-cache: PUBLISHED to the box's warm store at $KEY ($SK):$pub"
+    [ -n "$got" ] && echo "warm-app-cache: TAKEN from the box's memo at $KEY:$got - no boot, no card"
     return 0
+}
+memo_write() {   # <boot> <stamp> <why>: the box's record at this key, by temp then rename (a half-written memo is never read)
+    [ -n "$MEMO" ] || return 0
+    cp "$2" "$MEMO.$1.$$" && mv -f "$MEMO.$1.$$" "$MEMO.$1" && echo "warm-app-cache: the box's memo written at $KEY ($1: $3)"
 }
 compute_run
 if [ -z "$RUN" ]; then
     echo "warm at $KEY"
-    # (a tree warm here seeds the store when its key is free: never waits)
-    [ "$CHECK" = 0 ] && store_open 0 && store_publish
     exit 0
 fi
 echo "cold at $KEY: $why"
 FIRST_WHY=$why
 [ "$CHECK" = 1 ] && exit 3
-# THE STORE IS OPENED ONLY FOR A BOOT COLD BY ITS CACHE (TE-WARM-WHY's final read, the lead's ruling 2026-11-22): a cache warm at
-# the key whose ONLY why is the startup pass's record needs no store - taking the store's copy would REPLACE the tree's grown
-# union with the store's older one (measured: 1189 -> 804, 1141 -> 804, 1103 -> 973 shaders) and hold the key's lock through the
-# refresh boot; a cache warm at the key never takes from the store (the law before (D)); the cold rows are never the store's
-store_needed() {
+# THE BOX IS READ ONLY FOR A BOOT COLD BY ITS CACHE (TE-WARM-WHY's final read, the lead's ruling 2026-11-22): a cache warm at the
+# key whose ONLY why is the startup pass's record boots on what it holds; the cold rows are never the box's
+box_needed() {
     local b
     for b in $RUN; do
         case "$b" in
@@ -610,24 +578,23 @@ store_needed() {
     done
     return 1
 }
-# A COLD BOOT NEVER RUNS WITH NO STORE NAMED BY ACCIDENT (the errors audit 2026-11-23 B13; URGENT #215's second half: a hand
-# warm-up with JAH_WARM_STORE unset booted cold for 81 s while another tree had warmed the key): a call that could take from a
-# store (not a toy's shape - or one that says it is a store toy, JAH_WARM_STORE_ALLOW_FAKES=1) and would boot a cache cold, with
-# no store named, is REFUSED (exit 2) with the line to run; `--no-store` says so on purpose (a box with no store, a cold warm-up
-# wanted). The store's path is box data this repo never names (CODING_RULES § 7): the lead tools name it.
-if [ -z "${JAH_WARM_STORE:-}" ] && [ "$NOSTORE" != 1 ] && { [ -z "$FAKED" ] || [ "${JAH_WARM_STORE_ALLOW_FAKES:-}" = 1 ]; } \
-   && store_needed; then
-    echo "warm-app-cache: REFUSED (exit 2) - this call would boot cold ($FIRST_WHY) with NO warm store named (JAH_WARM_STORE unset), so a cache another tree warmed at $KEY is never taken. Name the box's store - the lead tools' \`cache.sh status <tree>\` prints the line with it: JAH_WARM_STORE=<the box's warm store> ${ARGV[*]} - or, a box with none or a cold warm-up on purpose: ${ARGV[*]} --no-store" >&2
+# A COLD BOOT NEVER RUNS WITH NO ROOT NAMED BY ACCIDENT (the errors audit 2026-11-23 B13; URGENT #215's second half: a hand
+# warm-up with no box store named booted cold for 81 s while another tree had warmed the key): a call that could read the box
+# (not a toy's shape - or one that says it is a root toy, JAH_CACHE_ROOT_ALLOW_FAKES=1) and would boot a cache cold, with no
+# root named, is REFUSED (exit 2) with the line to run; `--no-store` says so on purpose (a box with none, a cold warm-up wanted)
+if [ -z "${JAH_SHADER_CACHE_ROOT:-}" ] && [ "$NOSTORE" != 1 ] && { [ -z "$FAKED" ] || [ "${JAH_CACHE_ROOT_ALLOW_FAKES:-}" = 1 ]; } \
+   && box_needed; then
+    echo "warm-app-cache: REFUSED (exit 2) - this call would boot cold ($FIRST_WHY) with NO box cache root named (JAH_SHADER_CACHE_ROOT unset), so the box's cache at $KEY is never read. Name the box's root - the lead tools' \`cache.sh status <tree>\` prints the line with it: JAH_SHADER_CACHE_ROOT=<the box's root> ${ARGV[*]} - or, a box with none or a cold warm-up on purpose: ${ARGV[*]} --no-store" >&2
     exit 2
 fi
-if store_needed && store_open "$BUDGET"; then
-    store_take
+if [ -n "$MEMO" ] && box_needed; then
+    memo_take
     compute_run
     if [ -z "$RUN" ]; then
-        echo "warm-app-cache: warm at $KEY - $(echo "$SEL" | xargs) from the store, nothing booted"
+        echo "warm-app-cache: warm at $KEY - $(echo "$SEL" | xargs) from the box's memo, nothing booted"
         exit 0
     fi
-    echo "warm-app-cache: still cold after the store: $why"
+    echo "warm-app-cache: still cold after the box's memo: $why"
 fi
 # AN -on BOOT RUNS ON ITS -off BOOT's CACHE: asked for alone while that cache is cold, nothing boots
 for b in $RUN; do
@@ -649,9 +616,9 @@ LOGS="${JAH_WARM_LOG_DIR:-$WLOGS/$(date +%Y%m%dT%H%M%S)-$$-$(echo "$RUN" | tr ' 
 mkdir -p "$LOGS"
 ls -1dt "$WLOGS"/*/ 2>/dev/null | tail -n +41 | xargs -r rm -rf
 echo "warm-app-cache: this call's logs: $LOGS"
-# WHY THIS CALL BOOTS (TE-WARM-WHY (A)): <logs>/why.txt - the "cold at" line as the call first said it, the why after the store,
+# WHY THIS CALL BOOTS (TE-WARM-WHY (A)): <logs>/why.txt - the "cold at" line as the call first said it, the why after the box's memo,
 # and key_inputs' lines (the key's terms; cache.sh status reads it beside the stamps' kept inputs)
-{ echo "cold at $KEY: $FIRST_WHY"; [ "$why" = "$FIRST_WHY" ] || echo "after the store: $why"; echo "inputs:"; printf '%s\n' "$INPUTS"; } > "$LOGS/why.txt"
+{ echo "cold at $KEY: $FIRST_WHY"; [ "$why" = "$FIRST_WHY" ] || echo "after the memo: $why"; echo "inputs:"; printf '%s\n' "$INPUTS"; } > "$LOGS/why.txt"
 # THE DISPLAY IS THE TREE's RIG (WORKFLOW-STREAMLINE-1 5.8: one way to get a display): with no DISPLAY given, `rig.sh up --env`
 # (its Xvfb by its real pid, a rig already up in the tree reused) and `rig.sh down` at the exit only when this call started it
 # (the Xvfb this script once started itself was recorded as `$!` of its wrapper - the class GATE_AND_RIG names - and killed by it)
@@ -743,10 +710,11 @@ boot() {
     room "$name" "$rest"
     echo "warm-app-cache: booting $(what_of "$name") ($name): $(basename "$EXE") on $DISPLAY (home $home;" \
          "the card's wait at most ${WAIT} s)"
-    local t0 rc wall skipped waited w
+    local t0 rc wall skipped waited w n0=""
+    [ -f "$shared/cache-manifest.txt" ] && n0=$(shaders_of "$shared")   # (the memo's proof: the engine's own count, after)
     t0=$(now_ns)
     # THE HOLD's LABEL NAMES THE KEY IT WARMS (WARM-SHARE-1 S2): a miss is a hold "warm-app-cache (<boot>) at <key>" in the hold
-    # log, a hit is none - the saving MEASURED, never predicted (the key: the rig KEY until the engine prints its identity)
+    # log, a hit is none - the saving MEASURED, never predicted
     # THE DRIVER's CACHE OFF for this boot (URGENT #100): every pipeline is compiled into the engine's VkPipelineCache,
     # which every exe loads - a driver-cache hit would leave it out of it
     ( cd "$BUILD/bin" && HOME="$home" JAHSHAKA_DATA_ROOT="$home/.local/share/Jahshaka" QT_QPA_PLATFORM=xcb \
@@ -800,6 +768,8 @@ boot() {
     stamp_inputs "$stamp"
     echo "warm-app-cache: $(what_of "$name") warm at $KEY - the boot ${wall} s (the card's wait ${waited} s), $(du -sh "$shared" | cut -f1)" \
          "($(sed -n 's/^shaders //p' "$shared/cache-manifest.txt") shaders)"
+    # THE MEMO ONLY FROM A BOOT THAT COMPILED NOTHING (ruling 4): the box cache was whole for this identity before it ran
+    [ -n "$n0" ] && [ "$n0" = "$(shaders_of "$shared")" ] && memo_write "$name" "$stamp" "the boot compiled nothing"
     # THE PASS's RECORD AFTER THE BOOT (TE-WARM-WHY (D)): a promoted app-off boot leaves the record at this build's pass id; one
     # that does not (the pass never completed: src/app/shaderbuildgate.cpp writes the record only then) is said, never re-booted
     # in a loop - the next call judges it again
@@ -833,6 +803,7 @@ driver_boot() {
     waited=$(waited_of "$log"); wall=$(( wall - waited )); [ "$wall" -ge 0 ] || wall=0   # THE BOOT's OWN WALL (block A), tenths
     note_wall "$name" "$(( (wall + 5) / 10 ))"; waited=$(fmt_tenths "$waited"); wall=$(fmt_tenths "$wall")
     printf '%s\n%s\n' "$KEY" "$(exe_id "$exe")" > "$dstamp"; stamp_inputs "$dstamp"
+    memo_write "$name" "$dstamp" "the exe's driver cache stored"
     echo "warm-app-cache: $(what_of "$name") stored at $KEY - the boot ${wall} s (the card's wait ${waited} s), the driver cache" \
          "$(( (${b1:-0} - ${b0:-0}) / 1048576 )) MB grown"
     return 0
@@ -950,5 +921,4 @@ for b in $SEL; do [ -z "$(why_of "$b")" ] || still="$still $b"; done
 if [ -z "$still" ]; then
     echo "warm-app-cache: warm at $KEY - $(echo $SEL | tr ' ' ',')"
 fi
-[ -n "$STORE_LOCKED" ] && store_publish
 exit 0

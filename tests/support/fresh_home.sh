@@ -131,7 +131,19 @@ if [ -n "${DISPLAY:-}" ] && ! jah_rig_display "$DISPLAY"; then
 fi
 cache_rel=.local/share/Jahshaka/shadercache
 shared=""
-[ -n "$tests_dir" ] && shared="$tests_dir/.shadercache${key:+-$key}"
+# THE BOX's ONE CACHE PER KIND (WARM-SHARE-1 S2): with a box root - JAH_SHADER_CACHE_ROOT (set but empty: none), else when it is
+# unset the one the tree's warm-up recorded (<tests>/.shadercache-root: a row run by hand) - the app and engine caches are the
+# box's, named by the warm-up's own formula for THIS run's display state (`warm-app-cache.sh <build> --where <kind>`); else the
+# tree's own
+if [ -n "$tests_dir" ] && { [ -z "$key" ] || [ "$key" = engine ]; }; then
+    root="${JAH_SHADER_CACHE_ROOT-$(head -1 "$tests_dir/.shadercache-root" 2>/dev/null || true)}"
+    if [ -n "$root" ]; then
+        shared=$(JAH_SHADER_CACHE_ROOT="$root" bash "$srcroot/scripts/warm-app-cache.sh" "$(dirname "$tests_dir")" --where "${key:-app}") ||
+            { echo "fresh_home.sh: the box cache root $root named no cache (warm-app-cache.sh --where) - nothing run" >&2; exit 2; }
+        mkdir -p "$(dirname "$shared")"
+    fi
+fi
+[ -n "$tests_dir" ] && [ -z "$shared" ] && shared="$tests_dir/.shadercache${key:+-$key}"
 # A CACHE'S GENERATION: the hash of its manifest (every save rewrites it: `saved <ms>`) and of the startup gate's
 # global-pass record beside it (warm-pass.key, src/app/shaderbuildgate.cpp, URGENT #104: a run whose pass completed
 # over a warm cache saves no layer but writes the record - that run must promote it, or every row re-runs the pass),
