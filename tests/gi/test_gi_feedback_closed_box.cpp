@@ -17,15 +17,19 @@
 // The pair's two-surface Jacobi matrix [[0, a1], [a2 F21, a2 (1 - F21)]] (F21 = (r1 / r2)^2) has eigenvalues
 // (a2 (1 - F21) +- sqrt( (a2 (1 - F21))^2 + 4 a1 a2 F21 )) / 2 = +0.973, -0.101: the operator's spectral radius 0.973, and
 // a sign-flipping mode (-s) - the two-surface exchange the iteration must not orbit in.
-// THE DOWN PART's OUTER ALBEDO IS 0.7 (a2 = 0.70570; the eigenvalues +0.725, -0.098 - the facing pair and its exchange
-// kept), BY ITS FRAMES (the lead's ruling 2026-11-29, launch 3): the frames to a rest go as 1 / (1 - rho). MEASURED at
+// THE STEPPED PARTS' OUTER ALBEDO IS 0.7 (pair.up, pair.down: a2 = 0.70570; the eigenvalues +0.725, -0.098 - the facing
+// pair and its exchange kept), BY THEIR FRAMES (the lead's rulings 2026-11-29, launches 3 and 4): the frames to a rest go
+// as 1 / (1 - rho). THE UP PART at a2 0.98038: 1,150 frames in 14.98 s (its record at b4-train 349b7d165), its two
+// convergences (from zero, to 2E) ~547 + 524 = 1,071 frames of them (the down part's, the same two); at rho 0.725
+// ~1,071 x 0.0275 / 0.275 ~ 107 frames, the row ~107 + 79 ~ 186 frames ~ 6.6 s; MEASURED 252 frames in 3.84 s (rests
+// 79 / 95 / 2; spikes/m2/pair-up-arms/). THE DOWN PART: MEASURED at
 // a2 0.98038 (rho 0.9725): its three convergences 547 + 524 + 674 = 1,745 frames, the row 1,861 frames in 22.45 s, and
 // a 2E-start variant 1,341 frames in 17.51 s - so a frame ~9.5 ms and the boot ~4.8 s (spikes/m2/pair-down-arms/). At
 // rho 0.725 the convergences take 1,745 x 0.0275 / 0.275 ~ 175 frames, the row ~175 + 160 (the (iii) windows, the last
 // rest, the run(2)s) ~ 335 frames ~ 8.0 s: inside the engine class's 10 s with a fifth to spare (rho 0.814 at albedo 0.8
 // predicts 8.8 s; 0.9's 0.902, 11.0 s). Its bars follow from the same formulae at the scene's largest lobe a', now the
-// inner's a1 (THE BAND below: the write hold 5.10 steps, B = 7.08 q). The up and fixed parts keep 0.98 (pair.fixed's
-// reference is at it).
+// inner's a1 (THE BAND below: the write hold 5.10 steps, B = 7.08 q), the up part's too. The fixed part keeps 0.98
+// (pair.fixed's reference is at it).
 // THE OPEN PLANE (part open, (iv) alone): the box's emitting floor slab under a ONE-SIDED open quad whose back it sees -
 // the control of GATHER-TRUTH-1 stage 1's mark (a half hidden only where its start lies inside closed geometry).
 // THE PARTS: box.fixed / pair.fixed ((i) alone), open ((iv) alone), box.up / box.down (the emission stepped up; the down row steps it up to
@@ -114,7 +118,7 @@ static int failures = 0;
 
 namespace {
 const float kE = 0.1f;
-const float kRho = 0.9f, kRhoOuter = 0.98f, kRhoOuterDown = 0.7f;
+const float kRho = 0.9f, kRhoOuter = 0.98f, kRhoOuterStepped = 0.7f;
 const float kHalfX = 4.0f;
 const float kHalfZ = 4.0f, kHeight = 4.0f, kThick = 0.3f;
 const float kR1 = 1.0f, kR2 = 3.0f;
@@ -345,8 +349,8 @@ int main(int argc, char **argv)
     s->setAmbientSh(sh);   // no sky
     std::vector<NodeId> emitters;
     double radius = 0.0;   // (the operator's spectral radius: (i)'s truncation and its orbit floor)
-    // (the pair's outer albedo: the down part's by its frames, THE DOWN PART's OUTER ALBEDO above)
-    const float rhoOuter = step == "down" ? kRhoOuterDown : kRhoOuter;
+    // (the pair's outer albedo: the stepped parts' by their frames, THE STEPPED PARTS' OUTER ALBEDO above)
+    const float rhoOuter = (step == "up" || step == "down") ? kRhoOuterStepped : kRhoOuter;
     const double a1 = lobe(kRho), a2 = lobe(rhoOuter);
     if (spheres) {
         const NodeId in = s->createNode();
@@ -519,8 +523,8 @@ int main(int argc, char **argv)
     // at most the operator's bound, the scene's largest lobe a' (the brick's prior and every measured ratio are under it).
     // So the store follows its iterate only to within that hold: a held half released by a later write meets it from up to
     // a hold away, and a resting half sits up to a hold off its fixed point - the law allows hold = max( 1, 0.5 / (1 - a') )
-    // steps (the code cap only lowers it): 5.097 at a' 0.902 (the box, the lamp rooms), 25.48 at the pair's outer 0.980,
-    // 1.019 at photon-room's shell (`geom`, rho 0.5: 0.510).
+    // steps (the code cap only lowers it): 5.097 at a' 0.902 (the box, the lamp rooms, the pair's
+    // stepped parts: their inner's a1 is the larger), 1.019 at photon-room's shell (`geom`, rho 0.5: 0.510).
     const double aMax = spheres ? std::max(a1, a2) : (has("geom") ? lobe(0.5) : a1);
     const double hold = jahshaka::engine::detail::restlaw::holdSteps(aMax);
     // THE BAND (the store's rest law (A), FeedbackRestLaw.h): B = 2 q + h / (1 - r) at r = the operator's bound a'; two
