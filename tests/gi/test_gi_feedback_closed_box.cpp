@@ -6,25 +6,19 @@
 //
 // THE BOX (parts box, scroll, lamp, room): a SEALED 8 x 4 x 8 m room (0.3 m slabs, every seam overlapped - gi.bounce_series'
 // room) whose inner walls EMIT a uniform radiance E = 0.1 and reflect with albedo rho = 0.9 at roughness 1 (a dielectric,
-// F0 0.04), no sky. THE CLOSED FORM (checked by hand): a wall's surface radiance is its emission plus its re-emission of
-// what it gathers, L = E + a' <L_in> - <L_in> the cosine-weighted mean radiance its hemisphere sees, a' the material's WHOLE
-// lobe integral: Form B's coupled diffuse rho ( 1 - Es-bar ) plus the 4 % specular layer's Es-bar = F0 A-bar + B-bar
-// (src/lab/ggx_albedo.h's CoupledLobe, by direct integration, which derives it; gi.bounce_series (2)'s a'). In a
-// SEALED room of one E and one a' the uniform L* = E / (1 - a') satisfies it EXACTLY at every point (every direction of
-// every hemisphere ends on a wall at L*, so <L_in> = L*), and it is the UNIQUE fixed point (a' < 1: a contraction).
-// a' = 0.9 x 0.98099 + 0.01901 = 0.90190, L* = 0.1 / 0.09810 = 1.01938.
-// THE PAIR (parts pair.up / pair.down, gi.feedback_facing_pair.*): TWO CONCENTRIC SPHERES - the inner (radius 1 m, its faces outward)
+// F0 0.04), no sky. Its lobe-true fixed point is GATHER-TRUTH-1's reference, box_feedback.ref (tests/gi/reference/: the
+// transport solved on the exact lobe, Form B's coupled diffuse and the GGX specular, per cell of the store's grid; within
+// -0.055 .. +0.011 % of the Lambertian E / (1 - a'), whose limit gi.reference_lambert_limit holds). a' the material's
+// WHOLE lobe integral, Form B's rho ( 1 - Es-bar ) + Es-bar (src/lab/ggx_albedo.h's CoupledLobe): 0.90190 - the operator's
+// spectral radius (a sealed room of one a': L* is its eigenvector).
+// THE PAIR (parts pair.*, gi.feedback_facing_pair.*): TWO CONCENTRIC SPHERES - the inner (radius 1 m, its faces outward)
 // emitting E1 = 0.1 with albedo 0.9 (a1 = 0.90190), the outer (radius 3 m, its faces inward) not emitting, albedo 0.98
-// (a2 = 0.98 x 0.98099 + 0.01901 = 0.98038), nothing else. THE CLOSED FORM (checked by hand): by symmetry each sphere's
-// radiance is uniform; the inner sphere's hemisphere sees only the outer (F12 = 1), the outer's sees the inner over the
-// share F21 = (r1 / r2)^2 = 1/9 of its cosine-weighted hemisphere (the inner sphere's projected solid angle from any point of
-// the outer, over pi: exactly the area ratio for concentric spheres) and itself over the rest, so
-//   L1 = E1 + a1 L2,   L2 = a2 ( F21 L1 + (1 - F21) L2 )
-//   =>  L2 = a2 F21 E1 / ( 1 - a2 (1 - F21) - a1 a2 F21 ) = 0.359441,  L1 = E1 + a1 L2 = 0.424180.
-// The pair's Jacobi matrix [[0, a1], [a2 F21, a2 (1 - F21)]] has eigenvalues (a2 (1 - F21) +- sqrt( (a2 (1 - F21))^2 +
-// 4 a1 a2 F21 )) / 2 = +0.973, -0.101: a sign-flipping mode (-s) - the two-surface exchange the iteration must not orbit in.
-// THE PARTS: box.up / box.down (the closed form and the emission stepped up; the down row steps it up to its rest and
-// back), pair.up / pair.down (the same, the spheres), scroll (gi.scroll_slab
+// (a2 = 0.98038), nothing else; its lobe-true fixed point pair_feedback.ref (each sphere's M, uniform by the symmetry).
+// The pair's two-surface Jacobi matrix [[0, a1], [a2 F21, a2 (1 - F21)]] (F21 = (r1 / r2)^2) has eigenvalues
+// (a2 (1 - F21) +- sqrt( (a2 (1 - F21))^2 + 4 a1 a2 F21 )) / 2 = +0.973, -0.101: the operator's spectral radius 0.973, and
+// a sign-flipping mode (-s) - the two-surface exchange the iteration must not orbit in.
+// THE PARTS: box.fixed / pair.fixed ((i) alone), box.up / box.down (the emission stepped up; the down row steps it up to
+// its rest and back), pair.up / pair.down (the same, the spheres), scroll (gi.scroll_slab
 // G's ingredients: a two-cascade 64-cell chain at High - 5 m / 20 m - the roof open to a sun of 5 and a sky of 0.05, an
 // emissive panel in the slab a pinned cascade-0 scroll brings in), lamp.up / lamp.down (an interior lamp 8 -> 12 and,
 // from its rest at 12, back to 8; the field on, a
@@ -34,17 +28,19 @@
 // THE LAWS, on the surface voxels (the box's: a cell inside a face, a metre from its edges, its room-facing half covered;
 // the spheres': a cell within a cell of the sphere, its half facing along the radius covered; L = that half's light over
 // its coverage):
-//   (i)  THE FIXED POINT IS THE CLOSED FORM (box.up, pair.up, at the rest after the step: the form is linear in E, so at
-//        2E it is twice the one below): at the feedback's rest every voxel within ONE CODE plus ONE STORE
-//        STEP of the closed form - the engine's own bounds: a brick stops once the tail of its series is under a code
-//        (PhotonBrickFeedback_cs.glsl), and the half-float store rounds to nearest (a step 2^(floor(log2 L) - 10)).
-//        Printed beside it, THE DEFICIT SPLIT: a 64-pass Jacobi of the same state (the door gi.bounceJacobi - no stop law,
-//        but WITH the write hold: "feedback = Jacobi" means the feedback equals the HELD Jacobi) - the Jacobi against the
-//        closed form is what the gather reads off it, the feedback against the Jacobi is where the iteration stops.
-//        DECLARED RED to GATHER-TRUTH-1 (the lead, 2026-11-02): at 2E box -1.492 % (the Jacobi -1.428 %, worst 6.21 codes),
-//        pair inner +0.747 %, outer +8.451 % (worst 9.35) on this lane's tip (at E photon-7: -18.68 / +0.49 / +6.59 %) -
-//        measured on the old Disney lobe; the closed form above is Form B's whole lobe since MATERIAL-ENERGY-1 stage 5
-//        (the stores and the hit read couple it since its stage 4), re-measured at that feature's end. Never loosened here.
+//   (i)  THE FIXED POINT IS THE OPERATOR's (box.fixed, pair.fixed - GATHER-TRUTH-1 stage 0, its rulings 2 and 4: judged
+//        AT THE OPERATOR, at the first rest): the measuring door gi.bounceJacobi on cascade 0, the write hold lifted inside
+//        it (LightVctBounceInject_piece_cs.any: the door's passes iterate the operator itself), restarted from the direct
+//        term E, for N TRACED passes (the cascade's own pass count: a waited frame is no pass since NO-RAY-CUT-1 stage 3's
+//        carry), then every surface voxel against the lobe-true reference T (its .ref cell) within
+//            bar = the reference's bound + 0.01 T + 0.5 / (1 - rho) store steps at T
+//        - THE TRUNCATION: from E the N-pass iterate is the series' partial sum, its tail at most rho^N L (rho the
+//        operator's spectral radius: the box's a' 0.902, the pair's 0.973), so N = ceil( ln 1e-3 / ln rho ) holds it
+//        under a tenth of a code (67 at the box, 252 at the pair); THE CODE, 0.01 T: what the gather's own estimator
+//        may read off the operator - the law's bar since BISTRO-REST-1; THE ORBIT FLOOR: round-to-nearest cannot bring a
+//        contraction rho closer to its fixed point than 0.5 / (1 - rho) store steps (the inject's THE ROUNDING ORBIT),
+//        the derived fp16 floor of ruling 3 (5.1 steps at the box, 18.5 at the pair). Never re-barred: a red is the
+//        model's amount, read and handed to its stage.
 //   (ii') MONOTONE TO THE NEW FIXED POINT (box, pair, lamp; up and down), per voxel: after a step UP of the sources the old
 //        fixed point is a SUB-solution, x_old = A x_old + b_old <= A x_old + b_new, and for a positive A every update in
 //        ANY order - Jacobi, Gauss-Seidel, the feedback's asynchronous slices - keeps x non-decreasing and <= x* (by
@@ -83,6 +79,7 @@
 #include "../support/enginetesthelpers.h"
 #include "../../src/lab/ggx_albedo.h"
 #include "../support/lawline.h"
+#include "reference/ref_cells.h"
 
 #include <algorithm>
 #include <cmath>
@@ -172,6 +169,7 @@ struct Reading {
     bool ok = false;
     std::vector<float> L;
     std::vector<int> surface;
+    std::vector<float> pos, in;   // (each voxel's centre and its face's inward normal: its reference cell's key)
     double mean[2] = { 0.0, 0.0 };
     size_t count[2] = { 0, 0 };
 };
@@ -206,23 +204,8 @@ Reading read(Scene *s, bool spheres, bool strip = false)
                     else continue;
                     const float sg = surf == 0 ? 1.0f : -1.0f;
                     for (int k = 0; k < 3; ++k) in[k] = sg * q[k] / std::max(rad, 1e-6f);
-                } else {
-                    const bool inGrown = std::fabs(p[0]) < kHalfX + cell && std::fabs(p[2]) < kHalfZ + cell &&
-                                         p[1] > -cell && p[1] < kHeight + cell;
-                    const bool inShrunk = std::fabs(p[0]) < kHalfX - cell && std::fabs(p[2]) < kHalfZ - cell &&
-                                          p[1] > cell && p[1] < kHeight - cell;
-                    if (!inGrown || inShrunk) continue;
-                    int near = 0;
-                    near += std::fabs(p[0]) > kHalfX - 1.0f ? 1 : 0;
-                    near += std::fabs(p[2]) > kHalfZ - 1.0f ? 1 : 0;
-                    near += (p[1] < 1.0f || p[1] > kHeight - 1.0f) ? 1 : 0;
-                    if (near > 1) continue;
-                    const float dx = kHalfX - std::fabs(p[0]), dz = kHalfZ - std::fabs(p[2]), dy0 = p[1], dy1 = kHeight - p[1];
-                    const float dmin = std::min(std::min(std::fabs(dx), std::fabs(dz)), std::min(std::fabs(dy0), std::fabs(dy1)));
-                    if (dmin == std::fabs(dy0)) in[1] = 1.0f;
-                    else if (dmin == std::fabs(dy1)) in[1] = -1.0f;
-                    else if (dmin == std::fabs(dx)) in[0] = p[0] > 0.0f ? -1.0f : 1.0f;
-                    else in[2] = p[2] > 0.0f ? -1.0f : 1.0f;
+                } else if (!refcells::innerSkin(p, cell, in)) {   // (the box's inner skin: the reference's own predicate)
+                    continue;
                 }
                 // the dominant axis of the free-space direction, its half (axis a's -a half at block 2a, +a at 2a + 1)
                 const int a = std::fabs(in[0]) >= std::fabs(in[1]) && std::fabs(in[0]) >= std::fabs(in[2]) ? 0
@@ -234,6 +217,8 @@ Reading read(Scene *s, bool spheres, bool strip = false)
                 const float L = side[3] > 0.5f ? std::max(std::max(side[0], side[1]), side[2]) / side[3] : NAN;
                 r.L.push_back(L);
                 r.surface.push_back(surf);
+                r.pos.insert(r.pos.end(), { p[0], p[1], p[2] });
+                r.in.insert(r.in.end(), { in[0], in[1], in[2] });
                 if (!(side[3] > 0.5f)) continue;
                 r.mean[surf] += L;
                 ++r.count[surf];
@@ -289,7 +274,7 @@ int main(int argc, char **argv)
     float sh[27] = {};
     s->setAmbientSh(sh);   // no sky
     std::vector<NodeId> emitters;
-    double target[2] = { 0.0, 0.0 };
+    double radius = 0.0;   // (the operator's spectral radius: (i)'s truncation and its orbit floor)
     const double a1 = lobe(kRho), a2 = lobe(kRhoOuter);
     if (spheres) {
         const NodeId in = s->createNode();
@@ -300,11 +285,10 @@ int main(int argc, char **argv)
         s->attachMesh(out, s->createMesh(sphereMesh(kR2, true)), material(s, kRhoOuter, 0.0f));
         enginetest::setNodePosition(s, out, kSphereCentre);
         const double F21 = (kR1 / kR2) * (kR1 / kR2);
-        target[1] = a2 * F21 * kE / (1.0 - a2 * (1.0 - F21) - a1 * a2 * F21);
-        target[0] = kE + a1 * target[1];
         const double tr = a2 * (1.0 - F21), disc = std::sqrt(tr * tr + 4.0 * a1 * a2 * F21);
-        std::printf("   the pair: a1 %.5f, a2 %.5f, F21 %.5f; L1 = %.6f, L2 = %.6f; the Jacobi's eigenvalues %+.4f, %+.4f\n",
-                    a1, a2, F21, target[0], target[1], 0.5 * (tr + disc), 0.5 * (tr - disc));
+        radius = 0.5 * (tr + disc);
+        std::printf("   the pair: a1 %.5f, a2 %.5f, F21 %.5f; the Jacobi's eigenvalues %+.4f, %+.4f\n",
+                    a1, a2, F21, 0.5 * (tr + disc), 0.5 * (tr - disc));
         enginetest::testCameraLookAt(view, Vec3(kSphereCentre.x, kSphereCentre.y, kSphereCentre.z + 2.0f), kSphereCentre);
     } else if (has("geom")) {
         // photon-room's shell (src/lab/envs/photon_room.cpp roomShell), matte rho 0.5 at roughness 1
@@ -351,7 +335,7 @@ int main(int argc, char **argv)
         } else {
             emitters.push_back(slab(s, Vec3(0.0f, 0.5f * kHeight, kHalfZ + 0.5f * kThick), Vec3(w, kHeight + 2.0f * kThick, kThick), kE));
         }
-        target[0] = kE / (1.0 - a1);
+        radius = a1;
         if (scene == "scroll") {
             // THE SCROLL'S PANEL (gi.scroll_slab G's): an emissive panel in the slab cascade 0's scroll brings in
             const NodeId glow = s->createNode();
@@ -366,8 +350,8 @@ int main(int argc, char **argv)
             enginetest::addDirectionalLight(s, Vec3(0.3f, -1.0f, -0.5f), 5.0f);
             s->setAmbient(Colour(0.05f, 0.05f, 0.05f), Colour(0.05f, 0.05f, 0.05f));
         }
-        std::printf("   the box: a' %.5f (diffuse %.5f + specular %.5f, by integration); L* = E / (1 - a') = %.6f\n", a1,
-                    a1 - lobe(0.0), lobe(0.0), target[0]);
+        std::printf("   the box: a' %.5f (diffuse %.5f + specular %.5f, by integration): the operator's spectral radius\n", a1,
+                    a1 - lobe(0.0), lobe(0.0));
         enginetest::testCameraLookAt(view, Vec3(0.0f, 2.0f, 0.0f), Vec3(0.0f, 2.0f, -3.0f));
     }
     GiParams gi;
@@ -551,47 +535,72 @@ int main(int argc, char **argv)
             std::printf("   (ii) %s: the picture's per-frame mean change (%zu frames) -> %s\n", what, pic.size(), path.c_str());
         }
     };
-    // (i): the fixed point against the closed form, and the deficit split by a 64-pass Jacobi
-    const auto fixedPointLaw = [&](const Reading &fb, const double scale) {
+    // (i) THE FIXED POINT IS THE OPERATOR's (the header's law): the door on cascade 0, N traced passes, every surface voxel
+    // against its reference cell within the bar
+    const auto fixedPointLaw = [&]() {
+        refcells::Table ref;
+        std::string err;
+        const std::string file = std::string(JAH_GI_REFERENCE_DIR) + (spheres ? "pair_feedback.ref" : "box_feedback.ref");
+        if (!refcells::load(file, ref, err)) { std::printf("FAIL: the reference: %s\n", err.c_str()); ++failures; return; }
+        const int N = int(std::ceil(std::log(1e-3) / std::log(radius)));
+        const double orbit = 0.5 / (1.0 - radius);
+        const unsigned long long p0 = s->published().gi.cascades[0].feedbackPasses;
+        const int cap = 2 * N + 60;   // (the bound: a pass a frame, the waits of a cold ray build and the status's lag)
         e->setArm("gi.bounceJacobi", 1.0);
-        run(64);
-        const Reading j64 = read(s, spheres);
+        int f = 0;
+        for (; f < cap && s->published().gi.cascades[0].feedbackPasses - p0 < (unsigned long long)N; ++f) run(1);
+        const unsigned long long passes = s->published().gi.cascades[0].feedbackPasses - p0;
+        const Reading j = read(s, spheres);
         e->setArm("gi.bounceJacobi", 0.0);
         run(2);
-        size_t over = 0;
-        double worst = 0.0;
-        double fbMean[2] = { 0, 0 }, jMean[2] = { 0, 0 };
-        size_t n[2] = { 0, 0 };
-        for (size_t i = 0; i < fb.L.size(); ++i) {
-            if (!std::isfinite(fb.L[i])) continue;   // (an uncovered half's slot)
-            const int k = fb.surface[i];
-            const double T = scale * target[k];
-            const double off = std::fabs(double(fb.L[i]) - T);
-            if (off > 0.01 * T + storeStep(T)) ++over;
+        char m[240];
+        std::snprintf(m, sizeof m, "(i) the door ran %d traced passes of cascade 0 (%llu in %d frames, cap %d)", N, passes, f, cap);
+        CHECK(passes >= (unsigned long long)N, m);
+        if (!j.ok) { std::printf("FAIL: the surfaces read back\n"); ++failures; return; }
+        const double C = s->published().gi.cascades[0].cell;
+        size_t over = 0, missing = 0, n[2] = { 0, 0 };
+        double worst = 0.0, mean[2] = { 0, 0 }, refMean[2] = { 0, 0 };
+        for (size_t i = 0; i < j.L.size(); ++i) {
+            if (!std::isfinite(j.L[i])) continue;   // (an uncovered half's slot)
+            const int k = j.surface[i];
+            double T = 0.0, bound = 0.0;
+            if (spheres) {
+                const auto it = ref.singles.find(k ? "1" : "0");
+                if (it == ref.singles.end()) { ++missing; continue; }
+                T = it->second.first;
+                bound = it->second.second;
+            } else {
+                refcells::Key key;
+                if (!refcells::boxKey(&j.pos[3 * i], &j.in[3 * i], C, key) || !ref.find(C, key, T, bound)) { ++missing; continue; }
+            }
+            const double off = std::fabs(double(j.L[i]) - T);
+            if (off > bound + 0.01 * T + orbit * storeStep(T)) ++over;
             worst = std::max(worst, off / (0.01 * T));
-            fbMean[k] += fb.L[i];
+            mean[k] += j.L[i];
+            refMean[k] += T;
             ++n[k];
-            if (j64.ok && i < j64.L.size()) jMean[k] += j64.L[i];
         }
         for (int k = 0; k < (spheres ? 2 : 1); ++k) {
             if (!n[k]) continue;
-            fbMean[k] /= double(n[k]);
-            jMean[k] /= double(n[k]);
-            const double T = scale * target[k];
-            std::printf("   (i) %s: %zu voxels; the closed form %.6f; the feedback's mean %+.3f %%, the Jacobi-64's %+.3f %% "
-                        "(the gather's own reading), the feedback against the Jacobi %+.3f %% (the iteration's stop)\n",
-                        spheres ? (k ? "the outer sphere" : "the inner sphere") : "the box", n[k], T,
-                        100.0 * (fbMean[k] / T - 1.0), 100.0 * (jMean[k] / T - 1.0), 100.0 * (fbMean[k] / jMean[k] - 1.0));
+            std::printf("   (i) %s: %zu voxels; the reference's mean %.6f, the door's %.6f (%+.3f %%)\n",
+                        spheres ? (k ? "the outer sphere" : "the inner sphere") : "the box", n[k], refMean[k] / n[k],
+                        mean[k] / n[k], 100.0 * (mean[k] / refMean[k] - 1.0));
         }
-        std::printf("   (i) the worst voxel %.2f codes off the closed form; %zu of %zu past a code and a step\n", worst, over, fb.L.size());
-        enginetest::lawLine((part + ".fixed_point_worst").c_str(), worst, "codes");
-        CHECK(over == 0, "(i) THE FIXED POINT IS THE CLOSED FORM: every surface voxel within a code and a step of it");
+        std::printf("   (i) N %d (rho %.4f), the orbit floor %.2f steps; the worst voxel %.2f codes off its reference; %zu of %zu "
+                    "past the bar; %zu without a reference cell (cell %.6f m)\n", N, radius, orbit, worst, over, j.L.size(),
+                    missing, C);
+        enginetest::lawLine((part + "_worst").c_str(), worst, "codes");
+        CHECK(missing == 0 && n[0] > 0, "(i) every surface voxel has its reference cell (the reference's lattice)");
+        CHECK(over == 0, "(i) THE FIXED POINT IS THE OPERATOR's: every surface voxel within the reference's bound, a code and the "
+                         "orbit floor of its reference");
     };
 
     const bool stepped = scene == "box" || scene == "pair" || scene == "lamp";
-    if ((stepped && step != "up" && step != "down") || (room && !step.empty() && step != "up") ||
+    const bool fixedPart = (scene == "box" || scene == "pair") && step == "fixed";
+    if ((stepped && step != "up" && step != "down" && !fixedPart) || (room && !step.empty() && step != "up") ||
         (scene == "scroll" && !step.empty()) || (!stepped && !room && scene != "scroll")) {
-        std::printf("FAIL: the part %s (box.up|box.down|pair.up|pair.down|lamp.up|lamp.down|room|scroll)\n", part.c_str());
+        std::printf("FAIL: the part %s (box.fixed|box.up|box.down|pair.fixed|pair.up|pair.down|lamp.up|lamp.down|room|scroll)\n",
+                    part.c_str());
         return 1;
     }
     // (the lamp and room parts: an interior lamp of 8 at the room's centre from the start - the first rest is the lamp's)
@@ -607,23 +616,29 @@ int main(int argc, char **argv)
         s->setNodeTransform(lamp, Vec3(0.0f, has("geom") ? 6.0f : 2.0f, 0.0f), Quat(), Vec3(1, 1, 1));
         s->setLight(lamp, ld);
     }
-    restLaw(lit ? "the lamp at rest (the first rest)" : "the first rest", 900);
+    if (fixedPart) {
+        // (the .fixed parts: (i) alone, at the first rest - its wait bounded, no (iii) law here)
+        run(2);
+        int f = 2;
+        for (; f < 900 && owes(); ++f) run(1);
+        CHECK(!owes(), "the first rest: the chain and the feedback owe nothing (cap 900 frames)");
+    } else {
+        restLaw(lit ? "the lamp at rest (the first rest)" : "the first rest", 900);
+    }
     // (the scene's products at the first rest, all of the declaration at once: the field where ddgi is on, the cards where
     // they are on - built by now, so a product missing here is a premise broken, never a start-up)
     if (gi.ddgi == GiToggle::On) route.field();
     if (gi.cards) route.cards();
     enginetest::requireRoutes(view, s, route, ("gi.feedback " + part + "'s view at the first rest").c_str());
-    if (scene == "box" || scene == "pair") {
+    if (fixedPart) {
+        fixedPointLaw();
+    } else if (scene == "box" || scene == "pair") {
         // the steps: the emission doubled (UP); for the DOWN row, doubled to its rest and then halved back
-        // (the UP row: the step from the first rest - a verified one - and (i) at the rest after it: the closed form is
-        // linear in the emission, so at 2E it is 2 L*; the 64-pass Jacobi door last, no law after it)
+        // (the UP row: the step from the first rest - a verified one; (i) is the .fixed parts')
         for (NodeId n : emitters) s->setNodeMaterial(n, material(s, kRho, 2.0f * kE));
         if (step == "up") {
             monotoneLaw("the emission doubled (up)", +1, false);
             restLaw("after the step up", 900);
-            const Reading r = read(s, spheres);
-            if (!r.ok) { std::printf("FAIL: the surfaces read back\n"); return 1; }
-            fixedPointLaw(r, 2.0);
         } else {
             restLaw("the emission doubled, at its rest", 900);
             for (NodeId n : emitters) s->setNodeMaterial(n, material(s, kRho, kE));

@@ -24,10 +24,11 @@
 //       Jacobi's radiance - the stop law's own bound (a brick stops once the tail of its series is under a code); the
 //       door is seen to run (every brick of cascade 0 a frame, no outer cascade forced);
 //   (2) THE SERIES' LIMIT WITH NO ESCAPE (PHOTON-7 10-3 R12: physics, not a picked 3 % around a measured e): a sealed
-//       room escapes nothing, so the reference is E / (1 - a'), a' the material's WHOLE lobe by direct integration (the
-//       coupled diffuse's rho (1 - Es-bar) + the dielectric's 4 % specular layer, Es-bar = F0 A-bar + B-bar - the store
-//       re-emits both) - the Jacobi within ONE STORE STEP of it (2^(floor(log2 L) - 10)), the feedback within that and its stop
-//       law's code. The voxels are read on their ROOM-FACING side (the preflight's W3: a two-sided voxel's light is its
+//       room escapes nothing, so the reference is the room's LOBE-TRUE fixed point (GATHER-TRUTH-1 stage 0:
+//       tests/gi/reference/room_bounce_series.ref, the transport on the exact lobe per cell of the store's grid, -0.136 ..
+//       +0.028 % of the Lambertian E / (1 - a'), a' the material's WHOLE lobe: the coupled diffuse's rho (1 - Es-bar) + the
+//       dielectric's 4 % specular layer Es-bar) over the voxels read - the Jacobi within ONE STORE STEP of it
+//       (2^(floor(log2 L) - 10)), the feedback within that and its stop law's code. The voxels are read on their ROOM-FACING side (the preflight's W3: a two-sided voxel's light is its
 //       two sides' mean, which averaged the void-lit outer face in - the old "escape": now c0 e = 0.000 exactly).
 //       DECLARED RED (OPEN_REDS, plan 1.6): on the gather the Jacobi reads -0.363 % of the limit at High and Epic, 5.92 q
 //       (ROUTE-ROWS-1 stage 2, 2026-11-29). REDS-1 fixed three causes: the diffuse lobe's fit to Ogre's DFG
@@ -101,6 +102,7 @@
 #include "../support/enginetesthelpers.h"
 #include "../../src/lab/ggx_albedo.h"
 #include "../support/lawline.h"
+#include "reference/ref_cells.h"
 
 #include <algorithm>
 #include <chrono>
@@ -155,6 +157,7 @@ struct Reading {
     size_t voxels = 0;
     double mean = 0.0;
     std::vector<float> L;   // the selected voxels' surface radiance (the brightest channel), in selection order
+    std::vector<float> pos, in;   // (each voxel's centre and its face's inward normal: its reference cell's key)
 };
 
 /// A cascade's inner-wall voxels: centred within one of its cells inside a face of the room, a metre from its edges, their
@@ -170,29 +173,13 @@ Reading read(Scene *s, int cascade = 0)
             for (int x = 0; x < v.width; ++x) {
                 const float p[3] = { v.origin[0] + cell * (x + 0.5f), v.origin[1] + cell * (y + 0.5f),
                                      v.origin[2] + cell * (z + 0.5f) };
-                // inside the room's inner box grown by a cell, and not inside it shrunk by a cell: the inner skin
-                const bool inGrown = std::fabs(p[0]) < kHalfX + cell && std::fabs(p[2]) < kHalfZ + cell &&
-                                     p[1] > -cell && p[1] < kHeight + cell;
-                const bool inShrunk = std::fabs(p[0]) < kHalfX - cell && std::fabs(p[2]) < kHalfZ - cell &&
-                                      p[1] > cell && p[1] < kHeight - cell;
-                if (!inGrown || inShrunk) continue;
-                // a metre from every edge of the face it is on (the corners' gather sees another mix)
-                int near = 0;
-                near += std::fabs(p[0]) > kHalfX - 1.0f ? 1 : 0;
-                near += std::fabs(p[2]) > kHalfZ - 1.0f ? 1 : 0;
-                near += (p[1] < 1.0f || p[1] > kHeight - 1.0f) ? 1 : 0;
-                if (near > 1) continue;
-                // THE ROOM-FACING HALF (PHOTON-7 10-3 R12, the preflight's W3; VOXEL-R13's half store): a wall cell read
-                // whole would average the outer face (lit by the void) into the inner one - the "escape" the old law
-                // measured. The half whose faces look INTO the room is read: on the face's axis, the half looking inward.
-                float in[3] = { 0.0f, 0.0f, 0.0f };   // the inward normal of the face the cell lies on
-                const float dx = kHalfX - std::fabs(p[0]), dz = kHalfZ - std::fabs(p[2]), dy0 = p[1],
-                            dy1 = kHeight - p[1];
-                const float dmin = std::min(std::min(std::fabs(dx), std::fabs(dz)), std::min(std::fabs(dy0), std::fabs(dy1)));
-                if (dmin == std::fabs(dy0)) in[1] = 1.0f;
-                else if (dmin == std::fabs(dy1)) in[1] = -1.0f;
-                else if (dmin == std::fabs(dx)) in[0] = p[0] > 0.0f ? -1.0f : 1.0f;
-                else in[2] = p[2] > 0.0f ? -1.0f : 1.0f;
+                // the inner skin, a metre from every edge of the face it is on (refcells::innerSkin: the reference's own
+                // predicate) - and THE ROOM-FACING HALF (PHOTON-7 10-3 R12, the preflight's W3; VOXEL-R13's half store): a
+                // wall cell read whole would average the outer face (lit by the void) into the inner one - the "escape" the
+                // old law measured. The half whose faces look INTO the room is read: on the face's axis, the half looking
+                // inward (`in`, the inward normal of the face the cell lies on).
+                float in[3];
+                if (!refcells::innerSkin(p, cell, in)) continue;
                 // (the half store: axis a's -a half at block 2a, its +a half at 2a + 1)
                 const int a = std::fabs(in[0]) > 0.5f ? 0 : std::fabs(in[1]) > 0.5f ? 1 : 2;
                 const size_t b = size_t(2 * a + (in[a] > 0.0f ? 1 : 0));
@@ -201,6 +188,8 @@ Reading read(Scene *s, int cascade = 0)
                 if (!(c > 0.5f)) continue;
                 const float L = std::max(std::max(side[0], side[1]), side[2]) / c;
                 r.L.push_back(L);
+                r.pos.insert(r.pos.end(), { p[0], p[1], p[2] });
+                r.in.insert(r.in.end(), { in[0], in[1], in[2] });
                 r.mean += L;
             }
     r.voxels = r.L.size();
@@ -902,25 +891,47 @@ int main(int argc, char **argv)
         law("feedback_vs_jacobi_worst", 100.0 * worst, "codes");
         law("feedback_vs_jacobi_over", double(over), "voxels", "==", 0.0);
         CHECK(over == 0u, "(1) FEEDBACK = A 64-PASS JACOBI WITHIN ONE CODE at every inner-wall voxel");
-        // THE PHYSICS' OWN LIMIT (R12): a sealed room escapes NOTHING, so the reference is e = 0 - L = E / (1 - a') - and
-        // the bar the store's QUANTUM at it (one half-float step: 2^(floor(log2 L) - 10)) beside the Jacobi's 64-pass
-        // truncation (a'^64 L, nothing) - never a picked 3 % around a measured escape. The feedback adds its stop law's
-        // own bound, (1)'s one code.
-        // a' IS THE MATERIAL's WHOLE LOBE, by direct integration (the store re-emits both, the bounce's own rule): the
-        // coupled diffuse's rho (1 - Es-bar), plus the dielectric's 4 % specular layer, Es-bar = F0 A-bar + B-bar (kS 1).
+        // THE PHYSICS' OWN LIMIT (R12; GATHER-TRUTH-1 stage 0): a sealed room escapes NOTHING, so the reference is the
+        // room's LOBE-TRUE fixed point - room_bounce_series.ref (tests/gi/reference/: the transport solved on the exact lobe,
+        // Form B's coupled diffuse and the GGX specular, per cell of the store's grid), its mean over the very voxels the
+        // Jacobi read - and the bar the store's QUANTUM at it (one half-float step: 2^(floor(log2 L) - 10)) beside the
+        // Jacobi's 64-pass truncation (a'^64 L, nothing) - never a picked 3 % around a measured escape. The feedback adds its
+        // stop law's own bound, (1)'s one code. (Printed beside it: the Lambertian E / (1 - a'), a' the material's whole
+        // lobe by direct integration - the reference's limit, gi.reference_lambert_limit's.)
         const double aTrue = kA;
-        const double limit0 = kE / (1.0 - aTrue);
-        const double q0 = std::ldexp(1.0, int(std::floor(std::log2(limit0))) - 10);
-        std::printf("   THE e = 0 LIMIT E / (1 - a'), a' %.5f (diffuse %.5f + specular %.5f, by integration) = %.5f (q %.6f): the "
-                    "Jacobi-64 %+.6f (%+.3f %%), the feedback %+.6f, the operator's arm %.5f; the store's own a' %.5f\n", aTrue,
-                    kRho * kLobe.albedoHemi(), kLobe.esBar(), limit0, q0, j64.mean - limit0,
-                    100.0 * (j64.mean / limit0 - 1.0), fb.mean - limit0, lOp, j64.mean > 0.0 ? 1.0 - kE / j64.mean : -1.0);
+        const double lambert = kE / (1.0 - aTrue);
+        double limit0 = 0.0;
+        size_t refMissing = 0;
+        {
+            refcells::Table ref;
+            std::string err;
+            const bool loaded = refcells::load(std::string(JAH_GI_REFERENCE_DIR) + "room_bounce_series.ref", ref, err);
+            if (!loaded) std::printf("FAIL: the reference: %s\n", err.c_str());
+            const double C = atRest.cascades[0].cell;
+            size_t n = 0;
+            for (size_t i = 0; loaded && i < j64.voxels; ++i) {
+                refcells::Key key;
+                double M = 0.0, b = 0.0;
+                if (!refcells::boxKey(&j64.pos[3 * i], &j64.in[3 * i], C, key) || !ref.find(C, key, M, b)) { ++refMissing; continue; }
+                limit0 += M;
+                ++n;
+            }
+            limit0 = n ? limit0 / double(n) : 0.0;
+            refMissing += loaded ? 0u : 1u;
+        }
+        CHECK(refMissing == 0 && limit0 > 0.0, "(2) every inner-wall voxel has its reference cell (the reference's lattice)");
+        const double q0 = std::ldexp(1.0, int(std::floor(std::log2(std::max(limit0, 1e-6)))) - 10);
+        std::printf("   THE LOBE-TRUE LIMIT (room_bounce_series.ref over the Jacobi's voxels) %.5f (q %.6f; the Lambertian E / "
+                    "(1 - a'), a' %.5f = diffuse %.5f + specular %.5f: %.5f): the Jacobi-64 %+.6f (%+.3f %%), the feedback %+.6f, "
+                    "the operator's arm %.5f; the store's own a' %.5f\n", limit0, q0, aTrue, kRho * kLobe.albedoHemi(),
+                    kLobe.esBar(), lambert, j64.mean - limit0, 100.0 * (j64.mean / limit0 - 1.0), fb.mean - limit0, lOp,
+                    j64.mean > 0.0 ? 1.0 - kE / j64.mean : -1.0);
         law("jacobi_vs_limit", std::fabs(j64.mean - limit0) / q0, "q", "<=", 1.0);
         law("feedback_vs_limit", std::fabs(fb.mean - limit0) / q0, "q", "<=", 1.0 + 0.01 * limit0 / q0);
         law("operator_vs_limit", std::fabs(lOp - limit0) / q0, "q", "<=", 1.0 + 0.01 * limit0 / q0);
         CHECK(std::fabs(j64.mean - limit0) <= q0 && std::fabs(fb.mean - limit0) <= q0 + 0.01 * limit0,
-              "(2) THE SERIES' LIMIT WITH NO ESCAPE: the Jacobi within one store step of E / (1 - a'), the feedback within "
-              "that and its stop law's code");
+              "(2) THE SERIES' LIMIT WITH NO ESCAPE: the Jacobi within one store step of the lobe-true reference, the feedback "
+              "within that and its stop law's code");
         CHECK(std::fabs(lOp - limit0) <= q0 + 0.01 * limit0,
               "(2b) THE OPERATOR'S ARM AT THE SAME LIMIT, within a store step and the stop law's code (a sealed room's sky "
               "is never seen: whatever S is)");

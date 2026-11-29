@@ -329,6 +329,7 @@ set_target_properties(test_gi_mirror_closed_form PROPERTIES
     BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
     INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
 target_compile_definitions(test_gi_mirror_closed_form PRIVATE
+    JAH_GI_REFERENCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/reference/"
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_mirror_closed_form PRIVATE JahshakaEngine)
@@ -716,11 +717,10 @@ set_tests_properties(gi.share_law PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscr
 # gi.feedback_closed_box.* and gi.feedback_facing_pair.* (BISTRO-REST-1, the owner's order 2026-11-02: "create a real test
 # and test it with that first") - PHOTON'S FEEDBACK AGAINST CLOSED FORMS AT THE RAY TIER, the voxel store read directly;
 # test_gi_feedback_closed_box.cpp derives each law. One step a row (the fixture's 10 s budget). Fixtures.
-#   (i)   THE FIXED POINT IS THE CLOSED FORM - the sealed box's L* = E / (1 - a') (exact in a sealed room of one material),
-#         the concentric pair's L1 / L2 (F21 = (r1 / r2)^2), within a code and a store step; the deficit split by a 64-pass
-#         (held) Jacobi printed beside it. Rows .up of the box and the pair. DECLARED RED to GATHER-TRUTH-1: the closed form
-#         is Lambertian, HlmsPbs's diffuse Disney - the expectation to be re-derived from the lobe reference
-#         (GATHER-TRUTH-1 S0); never loosened here.
+#   (i)   THE FIXED POINT IS THE OPERATOR's (rows .fixed of the box and the pair; GATHER-TRUTH-1 stage 0): at the first
+#         rest, the Jacobi door on cascade 0 with the write hold lifted inside it, N traced passes (a tenth of a code of
+#         truncation), every surface voxel within the lobe-true reference's bound + a code + the orbit floor
+#         0.5 / (1 - rho) steps of its reference cell (tests/gi/reference/box_feedback.ref, pair_feedback.ref).
 #   (ii') MONOTONE TO THE NEW FIXED POINT, per voxel - after a step up the old fixed point is a sub-solution of a positive
 #         operator, so every update in any order keeps each voxel non-decreasing and at most its new fixed point (a step
 #         down the mirror), within one store step. The box's and the pair's steps are material swaps (setNodeMaterial):
@@ -751,15 +751,20 @@ set_target_properties(test_gi_feedback_closed_box PROPERTIES
     BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
     INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
 target_compile_definitions(test_gi_feedback_closed_box PRIVATE
+    JAH_GI_REFERENCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/reference/"
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_feedback_closed_box PRIVATE JahshakaEngine)
 add_dependencies(test_gi_feedback_closed_box JahshakaEngineMedia)
-jah_gpu_row(gi.feedback_closed_box.up CLASS engine FRAMES 269 COMMAND test_gi_feedback_closed_box box.up
+jah_gpu_row(gi.feedback_closed_box.fixed CLASS engine FRAMES 202 COMMAND test_gi_feedback_closed_box box.fixed
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_gpu_row(gi.feedback_facing_pair.fixed CLASS engine FRAMES 797 COMMAND test_gi_feedback_closed_box pair.fixed
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_gpu_row(gi.feedback_closed_box.up CLASS engine FRAMES 203 COMMAND test_gi_feedback_closed_box box.up
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.down CLASS engine FRAMES 301 COMMAND test_gi_feedback_closed_box box.down
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-jah_gpu_row(gi.feedback_facing_pair.up CLASS engine FRAMES 313 COMMAND test_gi_feedback_closed_box pair.up
+jah_gpu_row(gi.feedback_facing_pair.up CLASS engine FRAMES 247 COMMAND test_gi_feedback_closed_box pair.up
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_facing_pair.down CLASS engine FRAMES 388 COMMAND test_gi_feedback_closed_box pair.down
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
@@ -779,11 +784,33 @@ jah_gpu_row(gi.feedback_closed_box.room_geom CLASS engine FRAMES 148
          COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/feedback_lamp.sh $<TARGET_FILE:test_gi_feedback_closed_box>
                  ${CMAKE_CURRENT_BINARY_DIR}/work/feedback_room_geom room geom
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(gi.feedback_closed_box.up gi.feedback_closed_box.down gi.feedback_facing_pair.up
+set_tests_properties(gi.feedback_closed_box.fixed gi.feedback_facing_pair.fixed
+                     gi.feedback_closed_box.up gi.feedback_closed_box.down gi.feedback_facing_pair.up
                      gi.feedback_facing_pair.down gi.feedback_closed_box.lamp.up gi.feedback_closed_box.lamp.down
                      gi.feedback_closed_box.room gi.feedback_closed_box.room_geom
                      gi.feedback_closed_box.scroll
                      PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
+
+# gi.reference_lambert_limit / gi.reference_separable / gi.reference_lookup (GATHER-TRUTH-1 stage 0) - THE LOBE-TRUE
+# REFERENCE's OWN LAWS on the CPU (test_gi_reference.cpp states them): the generator's Lambertian mode is the closed forms
+# (the box's E / (1 - a') within a tenth of a store step, the pair's two-surface form to 1e-12); Form B's separable mode
+# is its exact lobe, diffuse only (1e-12 pointwise, 1e-9 through the pair's solve); every inner-skin voxel of the
+# fixtures' lattice has its data file's row and every data file carries the sources' sha. The generator's code
+# (tests/gi/reference/, run by hand by run.sh) compiled into one row a part. Pure arithmetic: no display.
+add_executable(test_gi_reference test_gi_reference.cpp)
+set_target_properties(test_gi_reference PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(test_gi_reference PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(test_gi_reference PRIVATE JAH_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+# (the generator's solves at -O2, so the row keeps its budget in a Debug tree; its OpenMP pragmas run single-threaded)
+target_compile_options(test_gi_reference PRIVATE -O2 -Wno-unknown-pragmas)
+foreach(_part lambert_limit separable lookup)
+    add_test(NAME gi.reference_${_part} COMMAND test_gi_reference ${_part} WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(gi.reference_${_part} PROPERTIES LABELS "gi" TIMEOUT 60 JAHSHAKA_TEST_FRAMES 0)
+    jah_no_display(gi.reference_${_part})
+endforeach()
 
 # gi.card_law (BISTRO-REST-1) - A CARD TEXEL NEVER SENDS NEGATIVE LIGHT, AND ITS MOVE RULE READS EVERY VALID REFERENCE AS
 # ONE: the shipped stored terms, read and move (jah_card_view.glsl, through Engine::giLaw's test-only job) - the read never
@@ -944,9 +971,9 @@ set_tests_properties(gi.small_emitter PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=of
 # gi.bounce_series.<tier> (PHOTON-7 stage 4; SPECS/PHOTON_7_SPEC.md stage 4) — THE BOUNCES CONVERGE BY FEEDBACK TO THE
 # SERIES' LIMIT, read in the voxel store, at High and Epic (a fixture's 10 s budget): a sealed 8 x 4 x 8 m room of emissive
 # walls at albedo 0.5 - the feedback at its rest within one code of a 64-pass Jacobi over cascade 0 (the measuring door
-# gi.bounceJacobi), both within 3 % of
-# E / (1 - a'(1 - e)) with e the room's escape MEASURED by its sky-leak arm, and the operator's own arm (the sky held at
-# E / (1 - a')) converging to it (test_gi_bounce_series.cpp says the laws). A fixture.
+# gi.bounceJacobi), the Jacobi within a store step of the sealed room's lobe-true fixed point (GATHER-TRUTH-1 stage 0:
+# tests/gi/reference/room_bounce_series.ref over the voxels read; the escape e MEASURED by its sky-leak arm, printed), and
+# the operator's own arm (the sky held at E / (1 - a')) converging to it (test_gi_bounce_series.cpp says the laws). A fixture.
 add_executable(test_gi_bounce_series test_gi_bounce_series.cpp)
 set_target_properties(test_gi_bounce_series PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -955,6 +982,7 @@ set_target_properties(test_gi_bounce_series PROPERTIES
     BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
     INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
 target_compile_definitions(test_gi_bounce_series PRIVATE
+    JAH_GI_REFERENCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/reference/"
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_bounce_series PRIVATE JahshakaEngine)
