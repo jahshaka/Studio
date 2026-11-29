@@ -9,6 +9,9 @@ function ok(cond, msg) {
     if (cond) console.log("ok:   " + msg);
     else { console.log("FAIL: " + msg); ++failures; }
 }
+// THE BACKGROUND POLICY ON (a scripted run starts synchronous): the fixture's compiles go to the service, never into
+// a frame (a frame's own compile makes the run half-cold: no price).
+app.setAsyncShaders(true);
 ok(!!project.create("Open Dialog", { template: "basic" }), "the world was created");
 var spheres = scene.addPrimitive("sphere", { position: [0, 1, -2], count: K });
 var workflows = ["Metallic", "Specular", "Specular (Fresnel)"];
@@ -20,6 +23,7 @@ for (var k = 0; k < K; ++k)
         refused.push(k + ": " + app.lastError());
 ok(refused.length === 0, "every permutation's material.set was taken (" + refused.join("; ") + ")");
 editor.frame(2);
+app.waitForAsyncShaders();
 ok(project.save() === true, "the world saved");
 var out = project.exportArchive("open_dialog.zip");
 ok(!!out && !!out.path, "the archive was written (" + (out ? out.path : app.lastError()) + ")");
