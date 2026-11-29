@@ -60,6 +60,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
@@ -329,6 +330,62 @@ int gateGapLaw(const QString &home, const QString &which)
     return failures ? 1 : 0;
 }
 
+/// app.gate_core (SHADER-SYSTEM-1 stage 7.2; `--gate-core`, no launch) - THE GATE IS THE CORE SET, read from run 1's kept
+/// numbers (cold-run.json: the app's own gate on a cold app cache, its driver cache primed - shadercache.app.cold's
+/// launch, so the proof costs no second cold boot). The laws:
+///   (1) atGate.phases are the five core steps in order - window, sky, placeholders, editor helpers, recorder - each
+///       ended on "predicate" or "bound" (none skipped: a cold cache runs the pass); no step for a template world, the
+///       tile or a tier's GI loop;
+///   (2) the splash bar's values (atGate.progress) never fall, and never read 0 while the step's work remained.
+///   CONTROL: the steps' compiles sum above 0 (a cold gate compiled) and passRan. A missing run file or field FAILS.
+int gateCoreLaw(const QString &home)
+{
+    const QString file = home + QStringLiteral("/cold-run.json");
+    std::printf("== app.gate_core: the startup gate is the core set (run 1, cold: %s)\n", qPrintable(file));
+    QFile f(file);
+    const QJsonObject runObj = f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object() : QJsonObject();
+    const QJsonObject at = runObj.value("async").toObject().value("atGate").toObject();
+    const QJsonArray phases = at.value("phases").toArray(), progress = at.value("progress").toArray();
+    CHECK(!at.isEmpty() && !phases.isEmpty() && !progress.isEmpty(),
+          "run 1 kept the gate's record (async.atGate: its phases and its bar's values)");
+    static const char *const kCore[] = { "window", "sky", "placeholders", "editor helpers", "recorder" };
+    QStringList names;
+    bool endedLawful = true;
+    long long compiledSum = 0;
+    for (const QJsonValue &v : phases) {
+        const QJsonObject p = v.toObject();
+        const QString ended = p.value("ended").toString();
+        names << p.value("name").toString();
+        endedLawful = endedLawful && (ended == QStringLiteral("predicate") || ended == QStringLiteral("bound"));
+        compiledSum += p.value("compiled").toInteger();
+        std::printf("   step %s: ended on its %s, %d frames, %lld compiled, %lld ms\n", qPrintable(names.last()),
+                    qPrintable(ended), p.value("frames").toInt(), p.value("compiled").toInteger(),
+                    p.value("ms").toInteger());
+    }
+    QStringList core;
+    for (const char *n : kCore) core << QString::fromLatin1(n);
+    const QByteArray order = "(1) the steps are the five core steps in order (" + names.join(QStringLiteral(", ")).toUtf8() + ")";
+    CHECK(names == core, order.constData());
+    CHECK(endedLawful, "(1) each ended on its predicate or its bound (none skipped on a cold cache)");
+    int lastValue = 0, falls = 0, zeroWhileWork = 0;
+    for (const QJsonValue &v : progress) {
+        const QJsonObject s = v.toObject();
+        const int value = s.value("value").toInt();
+        if (value < lastValue) ++falls;
+        if (value == 0 && s.value("remaining").toInt() > 0) ++zeroWhileWork;
+        lastValue = value;
+    }
+    std::printf("   the bar: %lld value(s) shown, the last %d of 1000; %d fall(s), %d zero(s) while work remained\n",
+                static_cast<long long>(progress.size()), lastValue, falls, zeroWhileWork);
+    CHECK(falls == 0, "(2) the bar's values never fall");
+    CHECK(zeroWhileWork == 0, "(2) the bar never reads 0 while the step's work remained");
+    const QByteArray control = "CONTROL: the pass ran and the steps compiled " + QByteArray::number(compiledSum) +
+                               " shader(s) (a cold gate compiled)";
+    CHECK(at.value("passRan").toBool() && compiledSum > 0, control.constData());
+    std::printf(failures ? "RESULT: %d FAILURE(S)\n" : "RESULT: PASS\n", failures);
+    return failures ? 1 : 0;
+}
+
 }  // namespace
 
 int main(int argc, char **argv)
@@ -343,9 +400,11 @@ int main(int argc, char **argv)
     const bool gapRow = mode == QStringLiteral("--gap") && argc > 2 &&
                         (QString::fromLocal8Bit(argv[2]) == QStringLiteral("cold") ||
                          QString::fromLocal8Bit(argv[2]) == QStringLiteral("warm"));
-    if (!churnRow && !clearedRow && !coldRow && !warmRow && !killedRow && !gapRow && mode != QStringLiteral("--clean")) {
-        std::printf("usage: test_shader_cache_app --cold | --warm | --cleared | --gap cold|warm | --clean | --killed | "
-                    "--churn (one row a launch, URGENT #136; --gap launches nothing)\n");
+    const bool gateCoreRow = mode == QStringLiteral("--gate-core");
+    if (!churnRow && !clearedRow && !coldRow && !warmRow && !killedRow && !gapRow && !gateCoreRow &&
+        mode != QStringLiteral("--clean")) {
+        std::printf("usage: test_shader_cache_app --cold | --warm | --cleared | --gap cold|warm | --gate-core | --clean | "
+                    "--killed | --churn (one row a launch, URGENT #136; --gap and --gate-core launch nothing)\n");
         return 64;
     }
 
@@ -355,6 +414,7 @@ int main(int argc, char **argv)
                     : QStringLiteral("e2e-home-shadercache"));
     // THE GAP ROWS READ, THEY LAUNCH NOTHING (no part marker, no home made: a missing home is their FAIL)
     if (gapRow) return gateGapLaw(home, QString::fromLocal8Bit(argv[2]));
+    if (gateCoreRow) return gateCoreLaw(home);
     if (mode == QStringLiteral("--clean")) {
         // THE FIXTURE's CLEANUP (shadercache.app.clean): the home the cold, warm and cleared rows shared, removed after every
         // part that ran - no launch, no card. A PART THAT DID NOT END GREEN (red, or killed at the cap: its `.started`

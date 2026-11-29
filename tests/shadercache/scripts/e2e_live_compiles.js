@@ -6,7 +6,8 @@
 // every compile that broke that, and the driver (test_live_compiles.cpp) asserts 0.
 function live() { return app.shaderCache().liveCompiles; }
 function compiled() { return app.shaderCache().compiledThisRun; }
-var r = { atStart: live(), compiledAtStart: compiled(), phases: [] };
+var r = { atStart: live(), compiledAtStart: compiled(), phases: [],
+          passRan: !!(app.asyncShaders().atGate || {}).passRan };   // the gate ran its global pass (SHADER-SYSTEM-1 7.2)
 function phase(label, fn) {
     var a = live(), c = compiled();
     fn();

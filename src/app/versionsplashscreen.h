@@ -18,13 +18,13 @@ public:
     /// The startup shader build, shown on the splash while it runs
     /// (SHADER_CACHE_SPEC — owner decision 2026-09-04: shader compilation at
     /// startup happens behind the launch screen, never behind the live UI).
-    /// `total` is what the last saved run needed; 0 means we have never saved a
-    /// cache and there is no denominator yet, so only the count is shown.
-    /// Passing done < 0 hides the line again. Shown as a BAR and the line
-    /// "Compiling shaders — n of N" (SHADER-WARM-2, the owner: "a dialog with a
-    /// progress bar so the user knows what's happening"); with no denominator
-    /// the bar is a busy bar and the line the count alone.
-    void showShaderBuild(int done, int total);
+    /// Shown as a BAR and the line "Compiling shaders — step i of n", then
+    /// "— landed of requested" while the step has asked for shaders
+    /// (SHADER-SYSTEM-1 7.2; SHADER-WARM-2, the owner: "a dialog with a progress
+    /// bar so the user knows what's happening"). `step` counts from 1; `bar` is
+    /// the gate's bar (app/gateprogress.h, of gateprogress::kScale). The line is
+    /// hidden again by showBusy(QString()).
+    void showGateStep(int step, int steps, unsigned landed, unsigned requested, int bar);
     /// A one-time step the startup waits on, said in plain words on the same line, its BAR a busy bar (the
     /// library's index build: LARGE-LIBRARY-1). An empty line hides them again.
     void showBusy(const QString &line);

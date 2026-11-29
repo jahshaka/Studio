@@ -28,6 +28,8 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <string>
+#include <vector>
 
 namespace livecompiles
 {
@@ -54,6 +56,25 @@ struct State
         /// editor shows its view AT ONCE).
         std::chrono::steady_clock::time_point at{};
         bool noted = false;
+        /// THE CORE SET's RECORD (SHADER-SYSTEM-1 stage 7.2): the global pass ran (its key moved, the cache was cold
+        /// or not whole - the warm-pass skip otherwise), and each core step in its order: its frames, the shaders it
+        /// compiled, its wall ms (reported, never a law) and how it ENDED - "predicate" (the open's rule,
+        /// services/openset.h), "bound" (its kPhaseFrames, LOUD) or "skipped" (the pass did not run).
+        bool passRan = false;
+        struct Phase {
+            std::string name, ended;
+            int frames = 0;
+            unsigned compiled = 0;
+            long long ms = 0;
+        };
+        std::vector<Phase> phases;
+        /// The bar's values the splash received, in order (app/gateprogress.h: per kScale), each with the step's work
+        /// remaining when it was shown.
+        struct Progress {
+            int value = 0;
+            unsigned remaining = 0;
+        };
+        std::vector<Progress> progress;
     } gateEnd;
 };
 

@@ -85,9 +85,8 @@ int main(int argc, char **argv)
 
     const QJsonObject warm = runApp(home, script);
     assertRun("warm", warm);
-    const QString passLine = QStringLiteral("template's world took");
-    CHECK(!gLastOutput.contains(passLine),
-          "a warm launch with the same key does not run the global pass again");
+    CHECK(cold.value("passRan").toBool(), "the cold launch ran the global pass (app.asyncShaders().atGate.passRan)");
+    CHECK(!warm.value("passRan").toBool(), "a warm launch with the same key does not run the global pass again");
 
     // ---- A STUDIO-ONLY CHANGE (the merge read): Ogre's cache stays warm, but the
     // global pass's key — the Studio commit + the cache fingerprint — moved. The pass
@@ -114,7 +113,7 @@ int main(int argc, char **argv)
     assertRun("keymoved", moved);
     CHECK(gLastOutput.contains(QStringLiteral("the global pass's key moved")),
           "a moved key with a warm Ogre cache is SEEN");
-    CHECK(gLastOutput.contains(passLine), "...and the global pass RUNS over the warm cache");
+    CHECK(moved.value("passRan").toBool(), "...and the global pass RUNS over the warm cache");
     CHECK(!readRecord().isEmpty() && readRecord() != QStringLiteral("an-older-studio-build|0"),
           "...and records the new key once it completed");
 

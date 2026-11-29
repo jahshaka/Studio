@@ -19,12 +19,13 @@
 #   (3) in the gate's file, a DESTRUCTOR's body (the gate's scope guard: every way out) sets the pace back -
 #       setFramePace(FramePace::Complete) - and the warm view's compiles back - setAsyncShaders(false) - and the gate's
 #       file calls setFramePace( nowhere else but gateFrame;
-#   (4) THE COMPLETE TAIL: a world phase ends on Complete frames - the gate's file runs a gatesettle::Tail with the frames'
-#       pace set to FramePace::Complete (`pace = FramePace::Complete`) - the frames the editor draws, so what they ask for
-#       (the cards a reader demands, their captures) is built in the gate on every launch alike (shadercache.app.warm).
+#   (4) A CORE STEP ENDS ON ITS PREDICATE OR ITS LOUD BOUND, NO COMPLETE TAIL (SHADER-SYSTEM-1 7.2): the gate's file reads
+#       the open's predicate (`openset::landed(`) against its bound (`kPhaseFrames`), names FramePace::Complete only in
+#       its scope guard (no gate frame on the Complete pace: what the editor's Complete frames ask for streams after the
+#       splash) and runs no gatesettle::Tail.
 # A NEGATIVE CONTROL runs first: a synthetic tree with a third setter (red), a bare renderOneFrame in the gate (red), a
-# gate that never gives the pace back (red), one that gives it back outside a destructor (red), a gate with no Complete
-# tail (red), the lawful shape (green).
+# gate that never gives the pace back (red), one that gives it back outside a destructor (red), a gate with a Complete
+# tail (red), a gate whose steps never read the predicate (red), the lawful shape (green).
 # usage: gate_pace.py <source dir>
 import os, re, sys, tempfile
 
@@ -82,9 +83,12 @@ def gate_law(rel, code):
                    'out' % rel)
     if sets != 2 or complete != 1:
         bad.append('(3) %s: setFramePace( %d time(s) - only gateFrame\'s and the scope guard\'s Complete' % (rel, sets))
-    if 'gatesettle::Tail' not in nospace or 'pace=FramePace::Complete' not in nospace:
-        bad.append('(4) %s: no world phase ends on a Complete tail (a gatesettle::Tail over frames at '
-                   'pace = FramePace::Complete)' % rel)
+    if 'gatesettle::Tail' in nospace or nospace.count('FramePace::Complete') != 1:
+        bad.append('(4) %s: a Complete tail (a gatesettle::Tail, or FramePace::Complete beyond the scope guard: %d) - a '
+                   'core step ends on its predicate or its bound' % (rel, nospace.count('FramePace::Complete')))
+    if 'openset::landed(' not in nospace or 'kPhaseFrames' not in nospace:
+        bad.append('(4) %s: no core step ends on the open\'s predicate (openset::landed() against its bound '
+                   '(kPhaseFrames)' % rel)
     return bad
 
 
@@ -92,13 +96,15 @@ def control():
     frame = ('void gateFrame(E &e, FramePace pace = FramePace::Streaming) { e.setFramePace(pace); e.renderOneFrame(); }\n'
              '// renderOneFrame( in a comment\n')
     guard = 'struct S { E &e; V *v; ~S() { e.setFramePace( FramePace::Complete ); if (v) { v->setAsyncShaders(false); } } };\n'
-    tail = 'void w(E &e) { FramePace pace; gatesettle::Tail t; pace = FramePace::Complete; gateFrame(e, pace); }\n'
+    tail = 'void w(E &e, F f) { for (int n = 0; !openset::landed(f) && n < kPhaseFrames; ++n) gateFrame(e); }\n'
     gate_ok = frame + guard + tail
     cases = [
         ('a third setter', {GATE: gate_ok, 'src/ui/x.cpp': 'void f(E &e) { e.setFramePace(FramePace::Streaming); }'}, True),
         ('a bare frame in the gate', {GATE: gate_ok + 'void g(E &e) { e.renderOneFrame(); }'}, True),
         ('a gate that never gives the pace back', {GATE: frame + tail}, True),
-        ('a gate with no Complete tail', {GATE: frame + guard}, True),
+        ('a gate with a Complete tail',
+         {GATE: gate_ok + 'void t(E &e) { FramePace pace = FramePace::Complete; gateFrame(e, pace); }'}, True),
+        ('a gate whose steps never read the predicate', {GATE: frame + guard}, True),
         ('the pace given back outside a destructor',
          {GATE: frame + tail + 'void end(E &e, V *v) { e.setFramePace(FramePace::Complete); v->setAsyncShaders(false); }'}, True),
         ('the warm view left asynchronous',

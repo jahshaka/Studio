@@ -337,6 +337,17 @@ add_test(NAME app.gate_settle COMMAND test_gate_settle)
 set_tests_properties(app.gate_settle PROPERTIES TIMEOUT 60 LABELS "scripting")
 jah_no_display(app.gate_settle)
 
+# app.gate_progress — THE STARTUP GATE's BAR (SHADER-SYSTEM-1 stage 7.2; test_gate_progress.cpp says the laws): "step i of
+# n", then landed of requested inside the step, the step's work the frame sets' batches opened inside it (their totals
+# fixed at the intake, 7.4a); the bar never back and never 0 while work remains. A header-only pure function: CPU, no
+# engine, no display.
+add_executable(test_gate_progress test_gate_progress.cpp)
+set_target_properties(test_gate_progress PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_gate_progress PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME app.gate_progress COMMAND test_gate_progress)
+set_tests_properties(app.gate_progress PROPERTIES TIMEOUT 60 LABELS "scripting")
+jah_no_display(app.gate_progress)
+
 # app.qtstd — THE EDITOR's QtCore CONVERSIONS ARE EXACT (NOQT-DOCUMENT-1 stage 4; test_qtstd.cpp says the laws): iris::Value
 # <-> QJsonValue / QVariant round trips, kind and bits (2^53 + 1 as an Int), an Object in Qt's own order after it, and
 # the colour's QJsonObject codec (the four F accessors, the clamp, the invalid colours by name). CPU, no engine, no display.

@@ -87,6 +87,14 @@ add_test(NAME shadercache.app.warm_gate_gap COMMAND test_shader_cache_app --gap 
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.app.warm_gate_gap PROPERTIES TIMEOUT 60 LABELS "shadercache"
     FIXTURES_REQUIRED shadercacheAppWarm)
+# app.gate_core (SHADER-SYSTEM-1 stage 7.2) - THE STARTUP GATE IS THE CORE SET, read from run 1's kept numbers
+# (cold-run.json: the app's own gate on a cold app cache, its driver cache primed): the five core steps in order, each
+# ended on its predicate or its bound; the splash bar's values never fall and never read 0 while work remained; CONTROL:
+# the steps compiled above 0. NO LAUNCH, NO CARD (the gap rows' pattern: .cold's boot is the live run).
+add_test(NAME app.gate_core COMMAND test_shader_cache_app --gate-core WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(app.gate_core PROPERTIES TIMEOUT 60 LABELS "shadercache"
+    FIXTURES_REQUIRED shadercacheAppCold)
+jah_no_display(app.gate_core)
 add_test(NAME shadercache.app.clean COMMAND test_shader_cache_app --clean WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.app.clean PROPERTIES TIMEOUT 60 LABELS "shadercache"
     FIXTURES_CLEANUP "shadercacheAppCold;shadercacheAppWarm")

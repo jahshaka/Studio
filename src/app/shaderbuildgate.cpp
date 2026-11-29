@@ -7,6 +7,9 @@
 #include "jah_startup_pass_id.h"   // JAH_STARTUP_PASS_CODE_ID (cmake/startup_pass_id.py)
 #include "app/startuppasskey.h"
 #include "app/gatesettle.h"   // the settle on published state (COLD-BOOT-1 stage 4)
+#include "app/gateprogress.h"   // the bar: step i of n (SHADER-SYSTEM-1 7.2)
+#include "services/livecompiles.h"
+#include "services/openset.h"   // a core step ends on the open's predicate
 #include <QCoreApplication>
 #include "services/defaultfloormaterial.h"
 #include "irisgl/document/scenegraph/worldmodes.h"
@@ -18,10 +21,6 @@
 #include "irisgl/document/scenegraph/cameranode.h"
 #include "irisgl/document/scenegraph/meshnode.h"
 #include "irisgl/core/guid.h"
-#include "data/materialpreset.h"
-#include "io/builtinmaterials.h"
-#include "io/materialpresets.h"
-#include "services/scenenodehelper.h"
 #include "services/scenetemplate.h"
 #include "services/scenetemplatebuilder.h"
 #include "viewport/gizmooverlay.h"
@@ -75,16 +74,28 @@ void applyBornWorld(const iris::ScenePtr &doc)
     else worldmodes::setMode(doc, worldmodes::Mode::Epic);
 }
 
-/// THE SETTLE, ON PUBLISHED STATE (COLD-BOOT-1 stage 4; app/gatesettle.h). The gate's scene is ASYNCHRONOUS for the
-/// whole gate: its permutations build on the background compiler and its ray pipelines on their builders (all started
-/// at the gate's first frame, Engine::prepareRayPipelines), so a frame never waits for a compile and the splash's events
-/// are pumped between frames - the window answers throughout. What the gate waits for is the engine's published state
-/// saying the work is done (nothing pending, no dispatch deferred, no placeholder drawn): never a join on the UI thread.
-/// (It used to compile INSIDE its frames, and the reflection's two cold driver compiles were one 100-s freeze of the
-/// window: spikes/cold-boot-1/S1b.) Every frame is on the Streaming pace (gateFrame). The final settle's bound is a frame
-/// count over SETTLED frames; every wait of the gate ends only by gatesettle::Settle::waitOver - settled, NOTHING LANDING
-/// for kStallMs, or the gate's ceiling kCeilingMs - the last two with a FAIL line naming what is pending.
-constexpr int kSettleFrameCap = 64;
+/// THE CORE SET (SHADER-SYSTEM-1 stage 7.2): what the startup gate builds is a CONSTANT - everything else streams (a
+/// world's own materials behind its open's step, 7.1; the GI's compute set of every tier and the ray pipelines in the
+/// frames that first ask for them). Five steps, in this order:
+///   (1) the window: the editor window's chain, its overlay and the loading cover, scene-less, in the window's shape
+///       (the editor's window presents its first frames so: EngineSceneViewport::showEvent);
+///   (2) the sky: the analytic sky's environment - its capture, its convolution and its SH become every PBS datablock's
+///       reflection cube, which is in a permutation's hash and root layout;
+///   (3) placeholders: the grey placeholder an object waits under, a permutation of each tier's PASS, for EVERY tier
+///       (a tier change has nothing to draw its waiting objects with until the placeholder's own compile lands);
+///   (4) the editor helpers: the editor's world as the editor draws it - the outline, the light wires, the camera
+///       bodies, the grid and the gizmo - at the tier a new scene is born with;
+///   (5) the recorder: the video recorder's view and its NV12 job, armed as a recording draws it (VIDEO-REC-2: the
+///       session's first recording compiled it on the UI thread, a 585-ms click).
+/// EACH STEP ENDS ON THE OPEN's PREDICATE over its own scene (services/openset.h: the mirror owes no attach, the frame
+/// sets' intake closed, the frame drew no placeholder and skipped no draw, the sky's environment landed) or at
+/// kPhaseFrames, LOUDLY. Steps 3-5 are the GLOBAL PASS: a warm cache whose pass key holds skips them (runPass). The ray
+/// pipelines start at the gate's first frame and are never waited for. Before a scene goes, its requests land first
+/// (drain: destroying a compute job cancels its request on the background compiler, fork HlmsCompute::destroyComputeJob).
+enum CoreStep { kStepWindow, kStepSky, kStepPlaceholders, kStepHelpers, kStepRecorder, kCoreSteps };
+constexpr const char *kCoreStepNames[kCoreSteps] = { "window", "sky", "placeholders", "editor helpers", "recorder" };
+/// A step's bound: the open's (EngineSceneViewport::kOpenStepFrames), past which the gate goes on with a FAIL line.
+constexpr int kPhaseFrames = 600;
 
 /// The warm-up view. Small on purpose: nothing about which SHADERS get built
 /// depends on the resolution, and a 32x32 render target costs nothing.
@@ -95,80 +106,16 @@ constexpr unsigned kWarmUpSize = 32;
 /// that only runs on a later frame.
 constexpr int kWarmUpFrames = 4;
 
-/// THE GI COMPUTE SET'S FRAMES (PHOTON-VOXEL-5): the warm scene's GI must voxelise, inject,
-/// bounce, build the directional mips, integrate the field and light the cards before the
-/// window shows - each compute job compiles on its first DISPATCH and nowhere else. Bounded:
-/// the frames stop when the GI reports it is at rest, or at this many.
-constexpr int kWarmUpGiFrames = 240;
-
-/// One closed box (24 vertices, the four corners of each face with its own normal), for the
-/// warm scene's GI to have something to voxelise.
-MeshData warmUpBox()
+/// THE GATE's FRAME (COLD-BOOT-1 stage 4): every gate frame is on the STREAMING pace. A frame on the Complete pace owes
+/// the whole picture, so every consumer JOINS what it needs (OgreScene::compilesInBackground is false under it); that is
+/// the reveal law of every view a user sees, and the editor's frames keep it (the viewport sets its own pace). The gate's
+/// frames are shown to nobody but the splash: here, and only here, a compile lands frames later. The pace is IN FORCE
+/// UNTIL SET AGAIN (Engine::setFramePace; the engine never lowers it), so the gate gives it back with everything else it
+/// changed: GateScope. (source.gate_pace: nothing else sets Streaming, every gate frame is this one, the gate's scope
+/// restores the pace, and a core step ends on its predicate or its bound - never on Complete frames.)
+void gateFrame(Engine &engine)
 {
-    MeshData md;
-    static const float n[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
-    for (int f = 0; f < 6; ++f) {
-        // two axes across the face, oriented so (u x v) = n: counter-clockwise from outside
-        const int a = f / 2, u = (a + 1) % 3, v = (a + 2) % 3;
-        const float sg = n[f][a];
-        const unsigned base = unsigned(md.positions.size() / 3);
-        const float corners[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
-        for (const auto &c : corners) {
-            float p[3];
-            p[a] = 0.5f * sg; p[u] = 0.5f * c[0]; p[v] = 0.5f * c[1] * sg;
-            md.positions.insert(md.positions.end(), { p[0], p[1], p[2] });
-            md.normals.insert(md.normals.end(), { n[f][0], n[f][1], n[f][2] });
-            md.uvs.insert(md.uvs.end(), { 0.5f + 0.5f * c[0], 0.5f + 0.5f * c[1] });
-        }
-        md.indices.insert(md.indices.end(), { base, base + 1u, base + 2u, base, base + 2u, base + 3u });
-    }
-    return md;
-}
-
-/// One more of the warm box, in `scene` (a mesh per call: the floor stands in twice).
-MeshId boxMeshFor(Scene *scene) { return scene ? scene->createMesh(warmUpBox()) : MeshId(0); }
-
-/// Frames the warm worlds may take: the arm binds and the compiles stop well inside it
-/// (measured cold: the Basic world settles in ~60 frames).
-constexpr int kWarmWorldFrameCap = 240;
-/// ...and "stopped" means this many frames in a row compiled nothing (ENGINE trap 7:
-/// frames, never a wall-clock wait).
-constexpr int kWarmWorldQuietFrames = 30;
-/// THE RECORDER'S VIEW (VIDEO-REC-2): drawn until no shader has compiled for
-/// this many frames (its chain compiles on its first frames; the NV12 job on
-/// the first ARMED frame), at most kWarmRecordFrameCap.
-constexpr int kWarmRecordQuietFrames = 8;
-constexpr int kWarmRecordFrameCap = 48;
-
-/// One shipped preset per sphere, in rows in front of the editor's default camera (a
-/// sphere the camera cannot see is culled and compiles nothing).
-void addPresetRow(const iris::ScenePtr &doc, Database *db)
-{
-    const QVector<MaterialPreset> &presets = MaterialPresets::all();
-    for (int i = 0; i < presets.size(); ++i) {
-        iris::MeshNodePtr node = SceneNodeHelper::createBasicMeshNode(
-            QStringLiteral(":/content/primitives/sphere.obj"), presets[i].name,
-            QString::fromStdString(iris::newGuid()), db);
-        if (!node) continue;
-        node->setLocalPos(iris::Vec3(-4.0f + 2.0f * float(i % 5), 1.0f, 2.0f - 2.0f * float(i / 5)));
-        node->setLocalScale(iris::Vec3(0.8f, 0.8f, 0.8f));
-        node->setMaterial(BuiltinMaterials::fromPreset(presets[i]));
-        doc->rootNode->addChild(node);
-    }
-}
-
-/// THE GATE's FRAME (COLD-BOOT-1 stage 4): the gate's frames build up on the STREAMING pace. A frame on the
-/// Complete pace owes the whole picture, so every consumer JOINS what it needs (OgreScene::compilesInBackground is false
-/// under it: a ray pipeline build is waited for in the frame - the 47-s join of spikes/cold-boot-1/S4arm - and the lighting
-/// arm runs whole); that is the reveal law of every view a user sees, and the editor's frames keep it (the viewport sets
-/// its own pace). The gate's frames are shown to nobody but the splash: here, and only here, a compile lands frames later
-/// and the gate waits for it on the published state (gatesettle.h). The pace is IN FORCE UNTIL SET AGAIN (Engine::
-/// setFramePace; the engine never lowers it), so the gate gives it back with everything else it changed: GateScope.
-/// A world phase ENDS on COMPLETE frames (gatesettle::Tail, completeTail below): the frames the editor will draw.
-/// (source.gate_pace: nothing else sets Streaming, every gate frame is this one, and the gate's scope restores the pace.)
-void gateFrame(Engine &engine, FramePace pace = FramePace::Streaming)
-{
-    engine.setFramePace(pace);
+    engine.setFramePace(FramePace::Streaming);
     engine.renderOneFrame();
 }
 
@@ -187,22 +134,107 @@ struct GateScope {
     }
 };
 
-/// THE EDITOR'S WORLD, AS THE EDITOR DRAWS IT (SHADER-WARM-2; see the call site). The
-/// template's own document, a mirror configured as EngineSceneViewport configures its
-/// own, the editor's helpers at their defaults (plus the grid and a selected node with
-/// its gizmo, so their shaders are in the set too), the editor's camera pose, and the
-/// world's environment and its whole post chain (the offscreen opt-in). Born LOADING like
-/// a created world (the parked arm's permutations), then released so the arm builds (its
-/// compute set and the lit permutations), then graded like the project tile. Returns the
-/// frames rendered.
-int warmEditorWorld(Engine &engine, View *view, Database *db, SceneTemplate kind, bool presets,
-                    const std::function<void()> &poll, const gatesettle::Settle &settle)
+/// THE GATE's STEPS AND ITS BAR: the step being run, its work (the frame sets' batches opened inside it, fed by the
+/// gate's poll after every frame: app/gateprogress.h) and its end, written into the gate's record (GateEnd::phases).
+struct CoreSteps {
+    Engine &engine;
+    livecompiles::State::GateEnd &record;
+    int current = -1;          ///< the step being run (the bar's index); -1 before the first
+    int frames = 0;            ///< its frames (the poll counts every gate frame)
+    unsigned compiledAt = 0;   ///< the shaders compiled when it began
+    bool hitBound = false;
+    QElapsedTimer wall;
+    gateprogress::Work work;
+    gateprogress::Bar bar;
+
+    static void readSets(const AsyncShaderStats &as, gateprogress::Set (&out)[gateprogress::kSets])
+    {
+        for (int i = 0; i < gateprogress::kSets; ++i) {
+            const AsyncShaderStats::BuildSet::Batch *b = as.sets[i].batches;
+            for (int k = 0; k < 2; ++k) {
+                gateprogress::Batch &o = k == 0 ? out[i].newest : out[i].before;
+                o.landed = b[k].landed;
+                o.total = b[k].total;
+                o.inFlight = b[k].inFlight;
+                o.intakeOpen = b[k].intakeOpen;
+            }
+        }
+    }
+    void begin(int step)
+    {
+        current = step;
+        frames = 0;
+        hitBound = false;
+        wall.start();
+        unsigned c = 0, f = 0, e = 0;
+        engine.shaderBuildProgress(c, f, e);
+        compiledAt = c;
+        gateprogress::Set sets[gateprogress::kSets];
+        readSets(engine.published().shaders, sets);
+        work.begin(sets);
+    }
+    /// `oneFrame` (one gate frame, then the poll) until the open's predicate over `scene` and its `mirror` (null: the
+    /// step draws no scene, or none through a mirror) or the step's bound. `heldTerms`: the completeness terms that hold
+    /// it - the placeholders step draws its placeholders BY DESIGN (the compiler's placeholders-only mode), so only a
+    /// skipped draw (the placeholder itself still building) holds it there. The predicate is read on TWO frames in a row:
+    /// a change pushed in the first (a tier, an armed recorder) may ask for its permutations only in the frame after,
+    /// and a step that asked for nothing has no intake to close.
+    bool untilLanded(Scene *scene, const SceneMirror *mirror, const std::function<void()> &oneFrame,
+                     unsigned heldTerms = openset::kHoldingTerms)
+    {
+        int inARow = 0;
+        while (frames < kPhaseFrames) {
+            oneFrame();
+            const AsyncShaderStats as = engine.published().shaders;
+            openset::Frame f;
+            f.attachesOwed = mirror ? unsigned(mirror->attachesOwed()) : 0u;
+            f.materialsIntakeOpen = as.sets[0].batches[0].intakeOpen;
+            f.lightingIntakeOpen = as.sets[1].batches[0].intakeOpen;
+            if (scene) {
+                const PublishedFrame sp = scene->published();
+                f.terms = sp.completeness.terms & heldTerms;
+                f.environmentPending = sp.environmentPending;
+            }
+            inARow = openset::landed(f) ? inARow + 1 : 0;
+            if (inARow >= 2) return true;
+        }
+        hitBound = true;
+        return false;
+    }
+    void end()
+    {
+        unsigned c = 0, f = 0, e = 0;
+        engine.shaderBuildProgress(c, f, e);
+        const char *name = kCoreStepNames[current];
+        record.phases.push_back({ name, hitBound ? "bound" : "predicate", frames, c - compiledAt, wall.elapsed() });
+        if (hitBound)
+            qWarning("FAIL: shader build gate: core step %d of %d (%s) reached its bound (%d frames) before its set "
+                     "landed - the gate goes on, the rest streams", current + 1, int(kCoreSteps), name, kPhaseFrames);
+        qInfo("startup shader build: core step %d of %d (%s) ended on its %s: %d frames, %lld ms, %u shader(s) compiled",
+              current + 1, int(kCoreSteps), name, hitBound ? "bound" : "predicate", frames,
+              static_cast<long long>(wall.elapsed()), c - compiledAt);
+    }
+    void skip(int step) { record.phases.push_back({ kCoreStepNames[step], "skipped", 0, 0u, 0 }); }
+};
+
+/// STEPS 3-5, THE CORE WORLD (SHADER-SYSTEM-1 7.2; SHADER-WARM-2's shape): the Basic template's own document - the
+/// floor the editor selects, under the world's environment - through a mirror configured as EngineSceneViewport
+/// configures its own, the editor's helpers at their defaults (plus the grid and a selected node with its gizmo, so
+/// their shaders are in the set too), at the editor's camera pose. ONE world: its tiers' placeholders (3), its helpers
+/// (4) and the recorder's view of it (5). Born LOADING like a created world (the parked arm), released at step 4.
+void coreWorld(Engine &engine, View *view, Database *db, const std::function<void()> &poll, CoreSteps &steps,
+               const std::function<void(const char *)> &drain)
 {
-    const auto settled = [&](bool needRays) { return settle.settled(needRays); };
-    iris::ScenePtr doc = scenetemplate::build(kind, db, nullptr);
-    if (!doc || !view) return 0;
+    iris::ScenePtr doc = scenetemplate::build(SceneTemplate::Basic, db, nullptr);
+    Scene *es = doc && view ? engine.createScene("startup-core-world", sceneworkers::count(sceneworkers::Tier::Primary))
+                            : nullptr;
+    if (!es) {
+        steps.skip(kStepPlaceholders);
+        steps.skip(kStepHelpers);
+        steps.skip(kStepRecorder);
+        return;
+    }
     applyBornWorld(doc);
-    if (presets) addPresetRow(doc, db);
     // The node the editor would have selected: the first mesh (the floor).
     iris::SceneNodePtr selected;
     for (const iris::SceneNodePtr &child : doc->rootNode->children())
@@ -211,13 +243,7 @@ int warmEditorWorld(Engine &engine, View *view, Database *db, SceneTemplate kind
     camera->setLocalPos(iris::Vec3(0, 5, 14));      // EngineSceneViewport's explorer pose
     camera->lookAt(iris::Vec3(0, 0, 0));
     camera->setAspectRatio(16.0f / 9.0f);
-
-    Scene *es = engine.createScene(kind == SceneTemplate::Basic ? "startup-warmup-basic"
-                                                                : "startup-warmup-world",
-                                   sceneworkers::count(sceneworkers::Tier::Primary));
-    if (!es) return 0;
     es->setAmbient(Colour(0.25f, 0.27f, 0.32f), Colour(0.15f, 0.15f, 0.18f));   // the editor's
-    int frames = 0;
     {
         SceneMirror mirror(es);
         mirror.setGroundPlaneMaterial(defaultfloormaterial::createUnpinned());
@@ -231,30 +257,18 @@ int warmEditorWorld(Engine &engine, View *view, Database *db, SceneTemplate kind
         // samples and shadows to a view that presentsAsWindow - the stand-in does), as it does to the editor's window.
         view->setVrHelpersVisible(true);
         mirror.invalidateEnvironment();
-        // pushEditorHelpers at the editor's defaults, and the grid on (a View
-        // Options toggle away, so its shader belongs to the set).
+        // pushEditorHelpers at the editor's defaults, and the grid on (a View Options toggle away, so its shader belongs
+        // to the set).
         mirror.setHideDefaultFloor(false);
         mirror.setGroundPlane(false);
         mirror.setLightWires(true);
         mirror.setCameraBodies(true);
         mirror.setHighlightWireframe(false);
-        mirror.setHighlightedNodes(selected ? QList<iris::SceneNodePtr>{ selected }
-                                            : QList<iris::SceneNodePtr>{},
+        mirror.setHighlightedNodes(selected ? QList<iris::SceneNodePtr>{ selected } : QList<iris::SceneNodePtr>{},
                                    selected);
         mirror.setGrid(true, SnapSettings::translateSize(), SceneMirror::GridPlane::Floor);
-        // ONE FRAME: the sky and the camera on the warm-up view (and the recorder's view when one is warming),
-        // in the frame's input (U0 3a).
-        SceneMirror::FrameView recorderView;   // empty unless the recorder warms (3)
-        FramePace pace = FramePace::Streaming;   // the build-up's; a phase's COMPLETE TAIL sets Complete (completeTail)
-        // THE RAY TIER's BUILDS IN FLIGHT AT THE CACHE's BUILD (the card line, completeTail): read in the first frame
-        // whose snapshot says the world's cards are built - a card reader whose build is still in flight then cannot
-        // stamp inside the demand window that build opened.
-        bool cardsBuiltSeen = false;
-        unsigned buildsAtCardBuild = 0u;
-        // ...AND THE LAST FRAME THAT WAS INCOMPLETE (the card line): the cache's frame of the last gate frame whose views
-        // drew a placeholder, and of the last that skipped a pending draw (AsyncShaderStats: the views' draws, the
-        // capture's excluded) - a reader on a placeholder (rough 0.8) traces no reflection ray and stamps nothing
-        unsigned long long placeholdersSeen = 0ull, skipsSeen = 0ull, lastPlaceholderFrame = 0ull, lastSkipFrame = 0ull;
+        // ONE FRAME: the sky and the camera on the warm view (and the recorder's view in step 5), in the frame's input.
+        SceneMirror::FrameView recorderView;
         auto frame = [&]() {
             SceneMirror::FrameView fv;
             fv.view = view;
@@ -264,27 +278,14 @@ int warmEditorWorld(Engine &engine, View *view, Database *db, SceneTemplate kind
             if (recorderView.view) views.views.push_back(recorderView);
             mirror.sync(views);
             gizmo.updateSize(camera);
-            overlay.update(selected ? &gizmo : nullptr, camera->getGlobalPosition(),
-                           iris::Vec3(0, 0, -1), iris::Vec3(0, 0, -1));
-            gateFrame(engine, pace);
-            if (!cardsBuiltSeen && es->published().gi.cards.built) {
-                cardsBuiltSeen = true;
-                buildsAtCardBuild = engine.published().shaders.rayBuildsInFlight;
-            }
-            {
-                const AsyncShaderStats &as = engine.published().shaders;
-                const unsigned long long cacheFrame = es->published().gi.cards.cacheFrame;
-                if (as.placeholderDraws != placeholdersSeen) lastPlaceholderFrame = cacheFrame;
-                if (as.pendingSkips != skipsSeen) lastSkipFrame = cacheFrame;
-                placeholdersSeen = as.placeholderDraws;
-                skipsSeen = as.pendingSkips;
-            }
-            ++frames;
+            overlay.update(selected ? &gizmo : nullptr, camera->getGlobalPosition(), iris::Vec3(0, 0, -1),
+                           iris::Vec3(0, 0, -1));
+            gateFrame(engine);
             poll();
         };
-        // THE WORLD'S ENVIRONMENT ONCE, AND ITS WHOLE CHAIN. The stand-in takes the window's chain by its contract;
-        // the record also carries the project tile's Scene grade (secondaryfx::applyScene: the fixed exposure) so the
-        // tile's form is warmed too - it rides the environment's own record (FrameView::finish): one description per
+        // THE WORLD'S ENVIRONMENT ONCE, AND ITS WHOLE CHAIN. The stand-in takes the window's chain by its contract; the
+        // record also carries the project tile's Scene grade (secondaryfx::applyScene: the fixed exposure) so the tile's
+        // form is in the set too - it rides the environment's own record (FrameView::finish): one description per
         // record, so the flags never alternate and the workspace is built once.
         const auto environmentOnce = [&]() {
             SceneMirror::FrameView ev;
@@ -297,102 +298,13 @@ int warmEditorWorld(Engine &engine, View *view, Database *db, SceneTemplate kind
             };
             mirror.sync(SceneMirror::FrameViews{ { ev } });
         };
-        environmentOnce();
-        // (1) arriving: the parked arm, the way a create's first frames draw it.
-        for (int i = 0; i < kWarmUpFrames; ++i) frame();
-        // (2) on screen: the arm builds; until it is BOUND and nothing has compiled
-        // for kWarmWorldQuietFrames frames, or the cap. Bound, not at rest: the
-        // field's convergence after the bind (~200 frames) compiles nothing.
-        es->setLoading(false);
-        unsigned c = 0, f = 0, e = 0;
-        engine.shaderBuildProgress(c, f, e);
-        unsigned last = c;
-        int quiet = 0;
-        const auto untilQuiet = [&](bool needRays) {
-            int phaseFrames = 0;
-            quiet = 0;
-            while (phaseFrames < kWarmWorldFrameCap && quiet < kWarmWorldQuietFrames) {
-                frame();
-                ++phaseFrames;
-                engine.shaderBuildProgress(c, f, e);
-                const GiStatus &gi = es->published().gi;   // the snapshot (U3 stage 2)
-                const bool armed = gi.mode == GiMode::Off || gi.vctBound;
-                quiet = (c == last && armed && settled(needRays)) ? quiet + 1 : 0;
-                last = c;
-            }
-        };
-        // THE COMPLETE TAIL (COLD-BOOT-1; gatesettle::Tail): the Streaming build-up gone quiet, the phase ends on COMPLETE
-        // frames - the frames the editor draws: every consumer joins what it needs (all built by now), the lighting arm
-        // whole - until 30 of them in a row compiled nothing and settled, a compile resetting the count. So what those
-        // frames ask for is built inside them, on every launch alike: the cards a reader demanded, admitted and captured,
-        // and their capture permutations (the Streaming phase alone left them to timing: a cold launch built one, the warm
-        // launch after it six - shadercache.app.warm, spikes/cold-boot-1/repro-warm; the old gate, every frame Complete,
-        // built them on every launch). Its frames, wall and longest frame are logged: a Complete frame that compiles holds
-        // the window for that compile. `oneFrame` is the phase's own frame (the recorder's arms its video frame).
-        const auto completeTail = [&](const std::function<void()> &oneFrame, const char *what) {
-            gatesettle::Tail tail;
-            QElapsedTimer wall; wall.start();
-            qint64 longest = 0;
-            pace = FramePace::Complete;
-            while (!tail.done()) {
-                engine.shaderBuildProgress(c, f, e);
-                const unsigned before = c + f;
-                QElapsedTimer one; one.start();
-                oneFrame();
-                longest = std::max(longest, one.elapsed());
-                engine.shaderBuildProgress(c, f, e);
-                tail.feed(c + f - before, settled(true));
-            }
-            pace = FramePace::Streaming;
-            last = c;
-            const GiStatus &gi = es->published().gi;
-            // ...and THE DEMAND THE CARDS WERE DECIDED ON (CardCacheStatus: the cache's frame, the last change, each
-            // reader's first and newest stamp since it - 0 the reflection, 1 the gather - the rest decisions taken, the
-            // readers and the admissions of the last one) with the ray builds in flight at the cache's build: a line
-            // reading "admitted 0" says on its own whether a reader stamped inside the window
-            qInfo("startup shader build: the %s world's %s: a Complete tail of %d frames, %lld ms, the longest frame %lld ms;"
-                  " its cards %s, admitted %llu, captured %llu, queued %u, resident %u; demand: cache frame %llu, changed"
-                  " %llu, first %llu/%llu, newest %llu/%llu, rest decisions %llu (readers %u, admitted %u), ray builds in"
-                  " flight at the cache's build %u, the last placeholder at %llu, the last pending skip at %llu; the frame"
-                  " %s (terms %u, %llu incomplete in a row, completion serial %llu)",
-                  es->name().c_str(), what, tail.frames(), static_cast<long long>(wall.elapsed()),
-                  static_cast<long long>(longest), gi.cards.built ? "built" : "NOT BUILT", gi.cards.admitted,
-                  gi.cards.captures, gi.cards.queueLength, gi.cards.cardsResident, gi.cards.cacheFrame,
-                  gi.cards.demandChangeFrame, gi.cards.demandFirst[0], gi.cards.demandFirst[1], gi.cards.demandNewest[0],
-                  gi.cards.demandNewest[1], gi.cards.restDecisions, gi.cards.decisionReaders, gi.cards.decisionAdmitted,
-                  buildsAtCardBuild, lastPlaceholderFrame, lastSkipFrame,
-                  es->published().completeness.incomplete ? "INCOMPLETE" : "complete", es->published().completeness.terms,
-                  es->published().completeness.incompleteFrames, es->published().completeness.completionSerial);
-            if (tail.failed())   // the cap, never a silent pass
-                qWarning("FAIL: shader build gate: the %s world's %s Complete tail did not go quiet in %d frames - %s",
-                         es->name().c_str(), what, gatesettle::Tail::kCap, settle.describe().c_str());
-        };
-        untilQuiet(false);
-        // (2a) THE RAY PIPELINES' CONSUMERS (COLD-BOOT-1 stage 4): the builds started at the gate's first frame are waited
-        // for HERE, on the published state, frames flowing and the window answering (never a join): then this world's
-        // frames run the reflection, the gather, the cards' and the glass's passes on built pipelines, and what those
-        // compile is built before the phase ends. The wait ENDS (gatesettle::Settle::waitOver): settled, or nothing
-        // landing for kStallMs, or the gate's ceiling - the second and third loudly (a gate never spins).
-        while (!settle.waitOver(true)) frame();
-        if (settle.failed(true))
-            qWarning("FAIL: shader build gate: the world's ray pipelines did not settle - %s", settle.describe().c_str());
-        untilQuiet(true);
-        completeTail(frame, "view");
-        // (2b) EVERY OTHER TIER'S PLACEHOLDERS (ASYNC-SHADERS-1). A tier is a new PASS, and the
-        // grey placeholder an object waits under is itself a permutation of that pass — so
-        // unless it is built here, a tier change has nothing to draw its waiting objects with
-        // until the placeholder's own compile lands (measured on a cold cache, a Basic world's
-        // change to Low: 90 frames held). Drawn with the view asynchronous and the compiler in
-        // its placeholders-only mode, every object requests the placeholder for the new pass
-        // and nothing else; the frame waits for the background compiler until the tier
-        // compiles nothing. (Building the worlds' own permutations at every tier too was
-        // measured: +29 s on the cold gate. Their compile is what the placeholder covers.)
+        // (3) EVERY TIER's PLACEHOLDERS (ASYNC-SHADERS-1): drawn with the compiler in its placeholders-only mode, every
+        // object requests the placeholder for the tier's pass and nothing else. The mode is process-wide: SCOPED, so
+        // whatever leaves this block turns it off.
+        steps.begin(kStepPlaceholders);
         {
             const worldmodes::PhotonTier born = worldmodes::photonTier(doc);
             const bool photonOn = worldmodes::photonEnabled(doc);
-            // SCOPED: the mode is process-wide, and left on it would leave every asynchronous
-            // object of the session on its placeholder. Whatever leaves this block turns it off.
-            // (The view is asynchronous for the whole gate: COLD-BOOT-1 stage 4.)
             struct PlaceholdersOnly {
                 Engine &e;
                 explicit PlaceholdersOnly(Engine &engine_) : e(engine_) { e.setAsyncShaderPlaceholdersOnly(true); }
@@ -400,63 +312,35 @@ int warmEditorWorld(Engine &engine, View *view, Database *db, SceneTemplate kind
             };
             std::optional<PlaceholdersOnly> sweep(std::in_place, engine);
             for (int t = 0; t <= 3; ++t) {
-                const worldmodes::PhotonTier tier = worldmodes::PhotonTier(t);
-                if (tier == born) continue;
-                worldmodes::setPhoton(doc, photonOn, tier);
+                worldmodes::setPhoton(doc, photonOn, worldmodes::PhotonTier(t));
                 environmentOnce();
-                AsyncShaderStats as = engine.published().shaders;
-                unsigned long long lastDone = as.completed;
-                engine.shaderBuildProgress(c, f, e);
-                last = c;
-                quiet = 0;
-                for (int tf = 0; tf < kWarmWorldFrameCap && quiet < kWarmWorldQuietFrames; ++tf) {
-                    frame();   // (settled() below: the placeholders built - never a wait on the UI thread)
-                    as = engine.published().shaders;
-                    engine.shaderBuildProgress(c, f, e);
-                    const GiStatus &gi = es->published().gi;   // the snapshot (U3 stage 2)
-                    const bool armed = gi.mode == GiMode::Off || gi.vctBound;
-                    quiet = (c == last && as.completed == lastDone && armed && settled(false)) ? quiet + 1 : 0;
-                    last = c;
-                    lastDone = as.completed;
-                }
+                if (!steps.untilLanded(es, &mirror, frame, openset::kHoldingTerms & ~1u)) break;
             }
+            drain("the placeholders' step");
             sweep.reset();
             worldmodes::setPhoton(doc, photonOn, born);
             environmentOnce();
-            for (int i = 0; i < kWarmUpFrames; ++i) frame();
         }
-        // (3) the project tile's capture (CLOSE-SHOT-2: a save's tile is the view's
-        // own frame drawn a second time without the furniture, View::
-        // requestFrameCapture) — its chain instance has no shadow node and the
-        // furniture baked out, and its first frame compiled HlmsAtom permutations
-        // on the UI thread (measured: 5 on Showroom 2, 10 with 16 lamps, on the
-        // close that took the session's first tile). Taken here, once, on this
-        // view's whole chain.
-        bool captureArmed = false;   // REQUESTS (U3 stage 4a): the capture's arm and its take
-        engine.request([&](Engine &) { captureArmed = view->requestFrameCapture(false); });
-        if (captureArmed) {
-            frame();
-            jahshaka::engine::Image tile;
-            engine.request([&](Engine &) { view->takeFrameCapture(tile, true); });
-        }
-        // (4) THE VIDEO RECORDER'S VIEW (VIDEO-REC-2): the view a recording draws
-        // (recordingview::create — the recorder's own builder, at the recording's
-        // size), pushed as the recorder pushes it, every frame ARMED so the NV12
-        // compute job dispatches. Measured in VIDEO-REC-1: the session's FIRST
-        // recording compiled this on the UI thread (a 585 ms click). Scene only —
-        // the switch's default; the helpers' shaders are the editor view's above.
+        steps.end();
+        // (4) THE EDITOR HELPERS, at the born tier: arriving (the parked arm, the way a create's first frames draw it),
+        // then on screen - the arm builds and streams.
+        steps.begin(kStepHelpers);
+        for (int i = 0; i < kWarmUpFrames; ++i) frame();
+        es->setLoading(false);
+        steps.untilLanded(es, &mirror, frame);
+        drain("the editor helpers' step");
+        steps.end();
+        // (5) THE VIDEO RECORDER'S VIEW (VIDEO-REC-2): the view a recording draws (recordingview::create - the
+        // recorder's own builder, at the recording's size), pushed as the recorder pushes it, every frame ARMED so the
+        // NV12 compute job dispatches. Scene only - the switch's default; the helpers' shaders are the warm view's.
+        steps.begin(kStepRecorder);
         {
             QString why;
             View *rv = recordingview::create(engine, es, "startup-warmup-recording", recordingview::kWidth,
                                              recordingview::kHeight, /*helpers*/ false, &why);
             if (rv) {
-                // ...asynchronous like the warm view (a view hands its flag to its scene: OgreView::setScene), so the
-                // world's scene stays asynchronous for the whole gate (COLD-BOOT-1 stage 4)
+                // ...asynchronous like the warm view (a view hands its flag to its scene: OgreView::setScene)
                 rv->setAsyncShaders(true);
-                unsigned c = 0, f = 0, e = 0;
-                engine.shaderBuildProgress(c, f, e);
-                unsigned last = c + f;
-                int quiet = 0;
                 jahshaka::engine::VideoFrameNv12 picture;
                 recorderView = recordingview::frameView(rv, camera, 0.0f);
                 quint64 armed = 0;
@@ -465,16 +349,8 @@ int warmEditorWorld(Engine &engine, View *view, Database *db, SceneTemplate kind
                     frame();
                     engine.request([&](Engine &) { while (rv->takeVideoFrame(picture, false)) {} });
                 };
-                for (int i = 0; i < kWarmRecordFrameCap && quiet < kWarmRecordQuietFrames; ++i) {
-                    recordedFrame();
-                    engine.shaderBuildProgress(c, f, e);
-                    quiet = (c + f == last && settled(false)) ? quiet + 1 : 0;
-                    last = c + f;
-                }
-                // ...and ITS COMPLETE TAIL: the recorder's view gathers at its own size and pose, so its readers may demand
-                // cards the warm view's did not; those cards' captures and their light job are built here, in the frames a
-                // recording draws.
-                completeTail(recordedFrame, "recorder view");
+                steps.untilLanded(es, &mirror, recordedFrame);
+                drain("the recorder's step");
                 engine.request([&](Engine &) { while (rv->takeVideoFrame(picture, true)) {} });
                 recorderView = SceneMirror::FrameView();
                 engine.destroyView(rv);
@@ -482,18 +358,17 @@ int warmEditorWorld(Engine &engine, View *view, Database *db, SceneTemplate kind
                 qWarning("startup shader build: the recorder's view could not be made: %s", qPrintable(why));
             }
         }
+        steps.end();
         // THE ROUTE IT DREW, READ BACK (SHADER-SYSTEM-1 stage 7a): the chain's routes of its last frame as the engine
         // published them - the editor's window says its own at its first synced frame (EngineSceneViewport::syncFrame);
         // the app rows hold the two equal, the gather on
         if (const auto *row = engine.published().view(view->id()))
-            qInfo("startup shader build: the %s world's warm view drew the routes gather=%d integrate=%d reflect=%d",
-                  kind == SceneTemplate::Basic ? "Basic" : "World", int(row->routeGather), int(row->routeIntegrate),
-                  int(row->routeReflect));
+            qInfo("startup shader build: the core world's warm view drew the routes gather=%d integrate=%d reflect=%d",
+                  int(row->routeGather), int(row->routeIntegrate), int(row->routeReflect));
         view->setScene(nullptr);
         mirror.setSource(nullptr);
     }
     engine.destroyScene(es);
-    return frames;
 }
 
 // THE GLOBAL PASS's RECORD LIVES IN THE CACHE IT DESCRIBES (URGENT #104, 2026-10-28). It was the setting
@@ -549,12 +424,13 @@ int printShaderIdentity(const QString &mediaDir)
     return 0;
 }
 
-unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash, Database *db)
+unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash, Database *db,
+                                  livecompiles::State::GateEnd &record)
 {
     auto engine = EngineHost::instance().engine();
     if (!engine) return 0;   // headless: no engine, no shaders, no wait
     // THE STAGED MEDIA's DIGEST, a term of the global pass's key (below), read OFF the UI thread (~4 MB, 17 ms measured in
-    // Debug: shadercache.startup_pass_key prints it) while the warm-up's frames run; joined where the key is formed
+    // Debug: shadercache.startup_pass_key prints it) while the gate's frames run; joined where the key is formed
     std::future<std::string> mediaDigest = std::async(std::launch::async, jahshaka::engine::mediaDigest,
                                                       (QCoreApplication::applicationDirPath() + QStringLiteral("/media")).toStdString());
 
@@ -566,10 +442,13 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
     unsigned last = entryTotal;
     bool shown = false;
 
-    // AFTER EVERY FRAME: the settle fed from the published state, the splash moved when the count did, and the window's
-    // events pumped - every frame, so the window answers throughout (COLD-BOOT-1 stage 4). User input stays out: a click
-    // on a QSplashScreen hides it.
+    // AFTER EVERY FRAME: the settle fed from the published state, the step's work and the bar (the splash moved when
+    // they did, each value the splash received kept in the record), and the window's events pumped - every frame, so
+    // the window answers throughout (COLD-BOOT-1 stage 4). User input stays out: a click on a QSplashScreen hides it.
     gatesettle::Settle settle;
+    CoreSteps steps{ *engine, record };
+    int shownStep = -1, shownBar = -1;
+    unsigned shownLanded = 0, shownRequested = 0;
     auto poll = [&]() {
         const AsyncShaderStats as = engine->published().shaders;
         engine->shaderBuildProgress(compiled, cached, expected);
@@ -581,30 +460,44 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
         smp.pendingSkips = as.pendingSkips;
         smp.completed = unsigned(as.completed);
         smp.compiled = compiled + cached;
-        settle.feed(smp, total.elapsed(), false);
-        const unsigned now = compiled + cached;
-        if (now != last) {
-            last = now;
-            splash.showShaderBuild(int(now), int(expected));
-            shown = true;
-            splash.repaint();
+        settle.feed(smp, total.elapsed());
+        last = compiled + cached;
+        if (steps.current >= 0) {
+            ++steps.frames;
+            gateprogress::Set sets[gateprogress::kSets];
+            CoreSteps::readSets(as, sets);
+            steps.work.feed(sets);
+            const unsigned landed = steps.work.landed(), requested = steps.work.total();
+            const unsigned remaining = steps.work.remaining();
+            const int bar = steps.bar.feed(steps.current, kCoreSteps, landed, requested, remaining);
+            if (record.progress.empty() || record.progress.back().value != bar ||
+                (record.progress.back().remaining > 0) != (remaining > 0))
+                record.progress.push_back({ bar, remaining });
+            if (steps.current != shownStep || bar != shownBar || landed != shownLanded || requested != shownRequested) {
+                shownStep = steps.current;
+                shownBar = bar;
+                shownLanded = landed;
+                shownRequested = requested;
+                splash.showGateStep(steps.current + 1, kCoreSteps, landed, requested, bar);
+                shown = true;
+                splash.repaint();
+            }
         }
         app.processEvents(QEventLoop::ExcludeUserInputEvents, 5);
     };
-    const auto settled = [&](bool needRays) { return settle.settled(needRays); };
+    const auto oneFrame = [&]() {
+        gateFrame(*engine);
+        poll();
+    };
     // BEFORE A SCENE OR A TIER GOES: its requests land first. Destroying a compute job CANCELS its request on the
-    // background compiler (fork HlmsCompute::destroyComputeJob -> cancelKey): a phase that ended on its frame cap with
-    // its permutations still building would lose them (built live in the editor later). Frames until the settle's
-    // wait is over; a stall or the ceiling ends it, loudly.
-    const auto drain = [&](const char *what) {
-        while (!settle.waitOver(false)) {
-            gateFrame(*engine);
-            poll();
-        }
-        if (settle.failed(false))
+    // background compiler (fork HlmsCompute::destroyComputeJob -> cancelKey): a step that ended with its permutations
+    // still building would lose them (built live in the editor later). Frames until the settle's wait is over; a stall
+    // or the ceiling ends it, loudly.
+    const std::function<void(const char *)> drain = [&](const char *what) {
+        while (!settle.waitOver()) oneFrame();
+        if (settle.failed())
             qWarning("FAIL: shader build gate: %s did not settle - %s", what, settle.describe().c_str());
     };
-
     // ---- Drive the build ---------------------------------------------------
     // MEASURED, and the reason this function is not just a wait loop: at this
     // point in startup NOTHING has compiled — not one shader of the ~66 a
@@ -689,322 +582,96 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
     // Worthless without mode 2 — P1 — and free the moment it lands, because the
     // per-scene warm-up on the editor scene (viewport/enginesceneviewport.cpp)
     // already runs at Tier::Primary and always satisfied the predicate.
-    GiParams warmGi;            // the GI the warm scene was given (the bound frames below)
-    bool haveWarmGi = false;
-    Scene *warmScene = warmView ? engine->createScene(
-                                      "startup-warmup",
-                                      sceneworkers::count(sceneworkers::Tier::Primary))
-                                : nullptr;
-    if (warmScene) {
-        warmView->setScene(warmScene);
-        // THE ONE PUSH OF A PHASE WITH NO MIRROR: this first phase (the box and the GI's compute set) is no document
-        // synced through a SceneMirror, so nothing else gives the view the window's pass - the window's validated count
-        // and its shadows, as the mirror pushes them to the worlds below.
-        warmView->setShadows(SceneMirror::windowPass(*born).shadows);
-        warmView->setSampleCount(target.samples);
-        // A REPRESENTATIVE LIGHT RIG, not a lit scene: one shadow-casting
-        // directional plus ambient is the smallest thing that makes the pass
-        // hash look like the editor's (it is also exactly what
-        // tests/shadercache/test_warm_up.cpp builds for the same reason). No
-        // geometry — the recorded set brings its own degenerate renderables,
-        // and anything else here would compile permutations nothing draws,
-        // which is the defect being fixed.
-        warmScene->setAmbient(Colour(0.3f, 0.3f, 0.35f), Colour(0.1f, 0.1f, 0.12f));
-        const NodeId sun = warmScene->createNode();
-        if (sun) {
-            // A light points down its node's -Y (the engine's convention), and
-            // the identity orientation already aims it straight down — which is
-            // all this needs. No transform, no rotation maths.
-            LightDesc l;
-            l.type = LightType::Directional;
-            l.colour = Colour(1.0f, 1.0f, 1.0f);
-            l.intensity = 1.0f;
-            l.castShadows = SceneMirror::windowPass(*born).shadows;
-            warmScene->setLight(sun, l);
-        }
-        // THE SKY's ENVIRONMENT LANDS BEFORE ANY OBJECT IS DRAWN (SHADER-SYSTEM-1, the final read's item 3b): the
-        // analytic sky's capture, its convolution and its SH become every PBS datablock's reflection cube
-        // (OgreScene::landEnvironmentIfComplete -> applyReflectionToAll), and the cube is in a permutation's hash and
-        // root layout - in the stock depth prepass too. It used to land when the GI frames ran on a cold cache (the
-        // convolution compiling in the background: ~frame 52) but at frame 1 on a warm one, while the box was still
-        // in its first, stock frames: a warm launch drew a state - the box in the stock depth pass WITH the cube - no
-        // cleared launch reached, and compiled it in a frame (hlms.1 #45, shadercache.app.warm). So the sky first, and
-        // the boxes only once the scene PUBLISHES its environment landed (environmentPending false, the SH valid): on
-        // every cache the box's first frames draw under the cube. A stall or the ceiling ends the wait, loudly.
+    if (!warmView) {
+        for (int s = 0; s < kCoreSteps; ++s) steps.skip(s);
+    } else {
+        // (1) THE WINDOW, ONCE, IN THE WINDOW's SHAPE (SHADER-SYSTEM-1 7a): the editor's window presents its first frames
+        // scene-less - the blank chain, the clear and the cover (EngineSceneViewport::showEvent) - so the blank chain's
+        // pipelines and the cover's HUD pair (Jahshaka/OverlayFill, Fonts/DebugFont) are drawn here first, on this view in
+        // the window's format and samples (offscreen views draw an overlay only when they opt in: allowOffscreen).
+        steps.begin(kStepWindow);
         {
+            ViewOverlayDesc cover;
+            cover.cover = ViewOverlayDesc::Cover::Loading;
+            cover.coverTitle = "Loading world";
+            cover.coverSubtitle = "startup";
+            cover.allowOffscreen = true;
+            warmView->setOverlay(cover);
+            steps.untilLanded(nullptr, nullptr, oneFrame);
+            drain("the window's step");
+            warmView->setOverlay(ViewOverlayDesc());
+        }
+        steps.end();
+        // (2) THE SKY's ENVIRONMENT (SHADER-SYSTEM-1, the final read's item 3b): the analytic sky's capture, its
+        // convolution and its SH become every PBS datablock's reflection cube (OgreScene::landEnvironmentIfComplete ->
+        // applyReflectionToAll), and the cube is in a permutation's hash and root layout. A scene of its own with no
+        // object - the sky, the ambient and one shadow-casting sun, the smallest thing that gives the pass the editor's
+        // hash (the window's validated samples and its shadows: no mirror pushes them to this scene) - until the open's
+        // predicate reads its environment landed.
+        steps.begin(kStepSky);
+        if (Scene *skyScene = engine->createScene("startup-warmup", sceneworkers::count(sceneworkers::Tier::Primary))) {
+            warmView->setScene(skyScene);
+            warmView->setShadows(SceneMirror::windowPass(*born).shadows);
+            warmView->setSampleCount(target.samples);
+            skyScene->setAmbient(Colour(0.3f, 0.3f, 0.35f), Colour(0.1f, 0.1f, 0.12f));
+            // A light points down its node's -Y (the engine's convention): the identity orientation aims it straight down.
+            if (const NodeId sun = skyScene->createNode()) {
+                LightDesc l;
+                l.type = LightType::Directional;
+                l.colour = Colour(1.0f, 1.0f, 1.0f);
+                l.intensity = 1.0f;
+                l.castShadows = SceneMirror::windowPass(*born).shadows;
+                skyScene->setLight(sun, l);
+            }
             SkyDesc sky;
             sky.mode = SkyMode::Atmosphere;
-            warmScene->setSky(sky);
+            skyScene->setSky(sky);
+            steps.untilLanded(skyScene, nullptr, oneFrame);
+            drain("the sky's step");
+            warmView->setScene(nullptr);
+            engine->destroyScene(skyScene);
         }
-        const auto environmentOwed = [&]() {
-            return warmScene->published().environmentPending || !warmScene->published().skyAmbientShValid;
-        };
-        int envFrames = 0;
-        QElapsedTimer envTimer; envTimer.start();
-        while (environmentOwed() && !settle.stalled() && !settle.pastCeiling()) {
-            gateFrame(*engine);
-            poll();
-            ++envFrames;
-        }
-        if (environmentOwed())
-            qWarning("FAIL: shader build gate: the warm-up scene's environment did not land - %s",
-                     settle.describe().c_str());
-        qInfo("startup shader build: the warm-up scene's sky environment landed after %d frames, %lld ms (before its "
-              "boxes are drawn)", envFrames, (long long)envTimer.elapsed());
-        // THE GI COMPUTE SET (PHOTON-VOXEL-5; owner smoke from a wiped data root = a cold cache):
-        // a box and the tier a new scene is born with (Epic, the Photon table), so the voxeliser,
-        // the light injection, the bounce, step 0/1, the field and the card light job DISPATCH
-        // here, behind the splash - a compute job compiles on its first dispatch and nowhere else
-        // (HlmsCompute::dispatch), outside the render-queue warm-up. The world's own permutations
-        // differ where its GI does (another tier, a sky cube); this is the default world's set.
-        const NodeId box = warmScene->createNode();
-        const MeshId boxMesh = box ? warmScene->createMesh(warmUpBox()) : MeshId(0);
-        PbrParams boxMat;
-        boxMat.albedo = Colour(0.8f, 0.8f, 0.8f);
-        const MaterialId boxMatId = boxMesh ? warmScene->createPbrMaterial(boxMat) : MaterialId(0);
-        // ...TEXTURED (the voxeliser's texture-pool permutation - every world's ground has a map)
-        // under the ANALYTIC SKY set above (the bounce, the field and the cards read its environment cube:
-        // their `jah_env` permutation) - the default world's shape.
-        if (boxMatId) {
-            const unsigned char grey[4 * 4 * 4] = {
-                200, 200, 200, 255, 180, 180, 180, 255, 200, 200, 200, 255, 180, 180, 180, 255,
-                180, 180, 180, 255, 200, 200, 200, 255, 180, 180, 180, 255, 200, 200, 200, 255,
-                200, 200, 200, 255, 180, 180, 180, 255, 200, 200, 200, 255, 180, 180, 180, 255,
-                180, 180, 180, 255, 200, 200, 200, 255, 180, 180, 180, 255, 200, 200, 200, 255 };
-            const TextureId tex = warmScene->createTexture(4u, 4u, grey, true, true);
-            if (tex) warmScene->setPbrTexture(boxMatId, PbrTextureSlot::Albedo, tex);
-        }
-        // THE VOXELISER'S OTHER TWO VARIANTS (ASYNC-SHADERS-1). The voxeliser compiles one
-        // compute variant per texture combination it meets (none, albedo, emissive, both —
-        // PhotonVoxelizer.cpp's c_numVctProperties) and a scene's first GI build dispatches
-        // the ones its materials need inside one frame: measured, the Tornado sample's
-        // open compiled two of them on the UI thread after its dialog. The box above is the
-        // albedo variant; two more boxes carry an emissive map, with and without an albedo,
-        // so the cold gate builds all four.
-        if (boxMesh) {
-            const unsigned char glow[4 * 4 * 4] = {
-                40, 30, 20, 255, 40, 30, 20, 255, 40, 30, 20, 255, 40, 30, 20, 255,
-                40, 30, 20, 255, 40, 30, 20, 255, 40, 30, 20, 255, 40, 30, 20, 255,
-                40, 30, 20, 255, 40, 30, 20, 255, 40, 30, 20, 255, 40, 30, 20, 255,
-                40, 30, 20, 255, 40, 30, 20, 255, 40, 30, 20, 255, 40, 30, 20, 255 };
-            for (int withAlbedo = 0; withAlbedo < 2; ++withAlbedo) {
-                const NodeId extra = warmScene->createNode();
-                PbrParams m;
-                m.albedo = Colour(0.5f, 0.5f, 0.5f);
-                const MaterialId mat = extra ? warmScene->createPbrMaterial(m) : MaterialId(0);
-                if (!mat) continue;
-                const TextureId emissive = warmScene->createTexture(4u, 4u, glow, true, true);
-                if (emissive) warmScene->setPbrTexture(mat, PbrTextureSlot::Emissive, emissive);
-                if (withAlbedo) {
-                    const TextureId albedo = warmScene->createTexture(4u, 4u, glow, true, true);
-                    if (albedo) warmScene->setPbrTexture(mat, PbrTextureSlot::Albedo, albedo);
-                }
-                warmScene->attachMesh(extra, boxMesh, mat);
-                warmScene->setNodeTransform(extra, Vec3(withAlbedo ? 3.0f : -3.0f, 0.0f, 0.0f),
-                                            Quat(), Vec3(1.0f, 1.0f, 1.0f));
-            }
-        }
-        if (box && boxMesh && boxMatId && warmScene->attachMesh(box, boxMesh, boxMatId)) {
-            // ...the tier a new scene of THIS PROCESS is born with: Epic, or the process's
-            // test tier (TEST-TIER-1, services/testtier.h — a Low test process must not build
-            // the Epic chain here either: measured, this warm-up was a 1.28 GB transient in a
-            // process whose scenes then held 0.3 GB), resolved through the World Mode registry.
-            const worldmodes::PhotonTier tier = worldmodes::photonTier(born);
-            GiParams gi;
-            gi.mode = worldmodes::photonEnabled(born)
-                          ? GiMode(qBound(0, worldmodes::photonTechnique(tier), 2)) : GiMode::Off;
-            gi.quality = GiQuality(qBound(0, worldmodes::photonQuality(tier), 3));
-            gi.bounces = worldmodes::photonBounces(tier) > 0;
-            gi.ddgi = worldmodes::photonDdgi(tier) ? GiToggle::On : GiToggle::Off;
-            warmScene->setGlobalIllumination(gi);
-            warmGi = gi;
-            haveWarmGi = true;
-        }
-    }
-    // What this covers is everything PROCESS-WIDE: Hlms registration, all the
-    // low-level material scripts (sky, DPSM, depth utils, copy/resolve, ESM,
-    // HDR, SSAO, SMAA) and the compositor chain. What it cannot cover on its
-    // own is the Hlms permutations — the Hlms generates a shader per RENDERABLE
-    // and the permutation set is a property of the CONTENT. Those are compiled
-    // by the open's own frames instead, behind the loading cover (the open's step, SHADER-SYSTEM-1 7.1).
-    for (int i = 0; i < kWarmUpFrames && warmView; ++i) {
-        gateFrame(*engine);
-        poll();
-    }
-    // ...and the GI's frames, ONLY ON A COLD CACHE (the frames above compiled something: a warm
-    // cache has every compute PSO already and would pay the GI's settle, ~1.1 s, on every
-    // launch for nothing), until no shader has compiled for kGiQuietFrames frames - the compute
-    // set dispatches in the GI's first frames; its settle after that compiles nothing - or the
-    // GI is at rest, or the bound.
-    constexpr int kGiQuietFrames = 30;
-    int giFrames = 0;
-    QElapsedTimer giTimer; giTimer.start();
-    engine->shaderBuildProgress(compiled, cached, expected);
-    // THE GLOBAL PASS RUNS WHEN ITS KEY MOVED, not only when Ogre's cache was cold
-    // (the merge read): the cache key never names the Studio code, so a Studio-only
-    // change to a preset, a template or a helper shader left Ogre's cache warm and the
-    // pass skipped — and the change compiled LIVE. The key of the last COMPLETED pass is
-    // WHAT DECIDES ITS BYTES (TEST-STREAMLINE-1 point 3; it named the Studio COMMIT, so every
-    // commit re-ran it): this pass's own sources and the engine's full build id
-    // (JAH_STARTUP_PASS_CODE_ID), the staged media by content and the cache fingerprint
-    // (app/startuppasskey.h, the one definition the test seeds read too); a cold cache runs it as well.
-    // ...AND WHEN THE CACHE IT FILLS IS NOT WHOLE (SHADER-SYSTEM-1 stage 6a): the key is CONTENT (startupPassKey: no
-    // device term, so `--print-shader-identity` prints it with no GPU), and a driver or a card change is seen where the
-    // cache sees it - the layers whose key holds the GPU are dropped at the load (layersNotLoaded). The compile count
-    // does not see it: the dropped recipes regenerate from a whole microcode layer and compile nothing.
-    const QString passKey = startupPassKey(QString::fromStdString(mediaDigest.get()));
-    std::vector<std::string> notLoaded;
-    engine->request([&](jahshaka::engine::Engine &e) { notLoaded = e.shaderCacheStats().layersNotLoaded; });   // a REQUEST (U3 stage 3)
-    const bool keyMoved = readWarmPassRecord() != passKey;   // the record in the cache it describes (URGENT #104)
-    const bool runPass = compiled > 0 || keyMoved || !notLoaded.empty();
-    if (keyMoved && compiled == 0)
-        qInfo("startup shader build: the global pass's key moved (what it compiles changed: its code, "
-              "the engine, the media or the cache) — running it over a warm cache");
-    if (!notLoaded.empty()) {
-        std::string names;
-        for (const std::string &n : notLoaded) names += (names.empty() ? "" : ", ") + n;
-        qInfo("startup shader build: the cache's load left %zu layer(s) empty (%s) - running the global pass",
-              notLoaded.size(), names.c_str());
-    }
-    unsigned lastCompiled = compiled;
-    int quiet = 0;
-    // ...AND UNTIL THE LIGHTING ARM IS BOUND (TEST-TIER-1): the Atom-off frames below draw the
-    // box WITH the cone tracer, which means nothing before the arm is bound; "quiet" alone does not
-    // promise that, so the loop also runs until the arm has been bound for kWarmUpFrames frames
-    // (the log line says so when it never was).
-    auto armBound = [&]() {
-        if (!haveWarmGi || warmGi.mode == GiMode::Off) return true;
-        // Every GI mode the tiers ship voxelises (VCT, alone or under the probes): the arm is
-        // bound when the cone tracer is.
-        return warmScene->published().gi.vctBound;
-    };
-    int boundFrames = 0;
-    for (; runPass && warmScene && giFrames < kWarmUpGiFrames &&
-           ((quiet < kGiQuietFrames && !warmScene->published().gi.giAtRest) || boundFrames < kWarmUpFrames);
-         ++giFrames) {
-        gateFrame(*engine);
-        poll();
+        steps.end();
         engine->shaderBuildProgress(compiled, cached, expected);
-        quiet = (compiled == lastCompiled && settled(false)) ? quiet + 1 : 0;
-        lastCompiled = compiled;
-        if (armBound()) ++boundFrames;
-    }
-    // ...AND THE STATE A WARM CACHE DRAWS FIRST (the diagnosis: spikes/test-tier-1/coldgate/). On a
-    // warm cache the arm binds inside the first frames — before the visibility buffer has taken the
-    // box over — so the box is drawn once through STOCK PBS on the warm view's GI route (the editor's:
-    // it gathers where the scene traces, as every view does - ROUTE-ROWS-1). A cold boot, whose arm binds
-    // only after its compute set compiled, has handed the box to Atom by then and never draws that
-    // permutation; the second boot after every cache rebuild compiled it and ran this whole warm-up
-    // again. Drawn here on the cold boot: the id pass off.
-    if (runPass && warmScene && haveWarmGi && warmGi.mode != GiMode::Off) {
-        warmScene->setAtomDrawEnabled(false);
-        for (int i = 0; i < kWarmUpFrames; ++i) {
-            gateFrame(*engine);
-            poll();
+        // THE GLOBAL PASS RUNS WHEN ITS KEY MOVED, not only when Ogre's cache was cold
+        // (the merge read): the cache key never names the Studio code, so a Studio-only
+        // change to a preset, a template or a helper shader left Ogre's cache warm and the
+        // pass skipped — and the change compiled LIVE. The key of the last COMPLETED pass is
+        // WHAT DECIDES ITS BYTES (TEST-STREAMLINE-1 point 3; it named the Studio COMMIT, so every
+        // commit re-ran it): this pass's own sources and the engine's full build id
+        // (JAH_STARTUP_PASS_CODE_ID), the staged media by content and the cache fingerprint
+        // (app/startuppasskey.h, the one definition the test seeds read too); a cold cache runs it as well.
+        // ...AND WHEN THE CACHE IT FILLS IS NOT WHOLE (SHADER-SYSTEM-1 stage 6a): the key is CONTENT (startupPassKey: no
+        // device term, so `--print-shader-identity` prints it with no GPU), and a driver or a card change is seen where the
+        // cache sees it - the layers whose key holds the GPU are dropped at the load (layersNotLoaded). The compile count
+        // does not see it: the dropped recipes regenerate from a whole microcode layer and compile nothing.
+        const QString passKey = startupPassKey(QString::fromStdString(mediaDigest.get()));
+        std::vector<std::string> notLoaded;
+        engine->request([&](jahshaka::engine::Engine &e) { notLoaded = e.shaderCacheStats().layersNotLoaded; });   // a REQUEST (U3 stage 3)
+        const bool keyMoved = readWarmPassRecord() != passKey;   // the record in the cache it describes (URGENT #104)
+        const bool runPass = compiled > 0 || keyMoved || !notLoaded.empty();
+        if (keyMoved && compiled == 0)
+            qInfo("startup shader build: the global pass's key moved (what it compiles changed: its code, "
+                  "the engine, the media or the cache) — running it over a warm cache");
+        if (!notLoaded.empty()) {
+            std::string names;
+            for (const std::string &n : notLoaded) names += (names.empty() ? "" : ", ") + n;
+            qInfo("startup shader build: the cache's load left %zu layer(s) empty (%s) - running the global pass",
+                  notLoaded.size(), names.c_str());
         }
-        warmScene->setAtomDrawEnabled(true);
-    }
-    // ...AND THE DELTA INJECTION (PHOTON-7 stage 4): a cascade rebuilt where it stands, a lamp's change and a whole
-    // relight inject their direct term as a DELTA over the kept voxels (the feedback keeps the bounce), and the first one
-    // after a project is open compiled VCT/LightInjection's delta permutation on the UI thread (shader.async_after_open,
-    // 0.67 s). The arm's whole relight (Scene::refreshGiLighting) dispatches that permutation here, per tier, until the
-    // compiles go quiet again.
-    const auto warmDelta = [&]() {
-        if (!warmScene || !warmScene->refreshGiLighting()) return 0;
-        int frames = 0, deltaQuiet = 0;
-        engine->shaderBuildProgress(compiled, cached, expected);
-        unsigned deltaLast = compiled;
-        for (; frames < kWarmUpGiFrames && deltaQuiet < kGiQuietFrames; ++frames) {
-            gateFrame(*engine);
-            poll();
-            engine->shaderBuildProgress(compiled, cached, expected);
-            deltaQuiet = (compiled == deltaLast && settled(false)) ? deltaQuiet + 1 : 0;
-            deltaLast = compiled;
+        // STEPS 3-5, THE GLOBAL PASS: the core world (coreWorld), recorded only once the pass has COMPLETED - a launch
+        // killed half way runs it again.
+        record.passRan = runPass && db;
+        if (record.passRan) {
+            coreWorld(*engine, warmView, db, poll, steps, drain);
+            writeWarmPassRecord(passKey);
+        } else {
+            steps.skip(kStepPlaceholders);
+            steps.skip(kStepHelpers);
+            steps.skip(kStepRecorder);
         }
-        return frames;
-    };
-    if (runPass && warmScene && haveWarmGi && warmGi.mode != GiMode::Off) giFrames += warmDelta();
-    // EVERY OTHER TIER'S COMPUTE SET TOO (ASYNC-SHADERS-1). After a project is open a tier
-    // change must not compile on the UI thread, and the voxel arm's compute permutations
-    // (the injection, the bounce, the field's integration, the card light — per cascade
-    // count, anisotropy and bounce count) cannot be drawn with a placeholder: the arm is
-    // rebuilt from scratch and dispatches them inside one frame. Measured on a cold cache:
-    // a Basic world's change to Low compiled five of them in the frame (1.25 s). So the
-    // cold gate builds each tier's arm once over the warm-up box, until its compiles go
-    // quiet; a warm launch skips it with the rest of the pass.
-    if (runPass && warmScene && haveWarmGi) {
-        for (int t = 0; t <= 3; ++t) {
-            const worldmodes::PhotonTier tier = worldmodes::PhotonTier(t);
-            GiParams gi = warmGi;
-            gi.mode = GiMode(qBound(0, worldmodes::photonTechnique(tier), 2));
-            gi.quality = GiQuality(qBound(0, worldmodes::photonQuality(tier), 3));
-            gi.bounces = worldmodes::photonBounces(tier) > 0;
-            gi.ddgi = worldmodes::photonDdgi(tier) ? GiToggle::On : GiToggle::Off;
-            if (gi.mode == warmGi.mode && gi.quality == warmGi.quality &&
-                gi.bounces == warmGi.bounces && gi.ddgi == warmGi.ddgi)
-                continue;  // the born tier: built above
-            warmScene->setGlobalIllumination(gi);
-            int tierQuiet = 0, tierFrames = 0;
-            engine->shaderBuildProgress(compiled, cached, expected);
-            unsigned tierLast = compiled;
-            for (; tierFrames < kWarmUpGiFrames &&
-                   (tierQuiet < kGiQuietFrames || !warmScene->published().gi.vctBound);
-                 ++tierFrames) {
-                gateFrame(*engine);
-                poll();
-                engine->shaderBuildProgress(compiled, cached, expected);
-                tierQuiet = (compiled == tierLast && settled(false)) ? tierQuiet + 1 : 0;
-                tierLast = compiled;
-            }
-            giFrames += tierFrames;
-            if (gi.mode != GiMode::Off) giFrames += warmDelta();
-            drain("a tier's compute set");   // before the next tier rebuilds the arm (its jobs, its requests)
-        }
-        // NO RESTORE (BUGS-7 (c)): the born tier's arm was built above, and the warm-up scene is destroyed next — a
-        // push back to it built a lighting arm nothing drew (four frames of the gate).
     }
-    qInfo("startup shader build: the GI compute set's warm-up took %d frames, %lld ms%s%s", giFrames,
-          static_cast<long long>(giTimer.elapsed()), runPass ? "" : " (a warm cache: skipped — the global pass's key is the recorded one)",
-          runPass && boundFrames == 0 ? " (the lighting arm never bound)" : "");
-
-    // THE EDITOR'S WORLDS, THROUGH THE EDITOR'S OWN MIRROR (SHADER-WARM-2; was ATOM
-    // S3-DRAW's hand-built floor). The owner's shape: the startup gate compiles the
-    // GLOBAL set — the engine's passes, the editor's own (the outline, the light
-    // wires, the camera bodies, the grid, the gizmo) and the DEFAULT MATERIALS (the
-    // templates' floors, the shipped presets) — so the Desktop, a new Basic or World
-    // project and a preset dropped on a node compile nothing after the splash.
-    //
-    // MEASURED, and why the hand-built floor had to go: on a cold launch it left 19
-    // compiles to the editor's first frames (the PBS permutations with the world's
-    // HEIGHT FOG and atmosphere buffer — jah_height_fog, hlms_fog, jah_atmo_buf —
-    // which a hand-set sky never pushes; the unlit light wires; the GI card light
-    // job and its capture pass) and 15 more to a Basic create. The remedy is not a
-    // closer imitation: it is the real document (scenetemplate::build, the verb's
-    // own builder, with no project, so it writes nothing) pushed by a SceneMirror
-    // configured as the editor configures its own (EngineSceneViewport::
-    // ensureEngineScene / pushEditorHelpers), under the world's own environment
-    // (buildEnvironment — the same call the viewport makes every frame).
-    if (runPass && warmView && db) {
-        drain("the GI compute set's warm-up");   // before its scene goes (its jobs, its requests)
-        warmView->setScene(nullptr);
-        if (warmScene) engine->destroyScene(warmScene);
-        warmScene = nullptr;
-        const SceneTemplate kinds[] = { SceneTemplate::Basic, SceneTemplate::World };
-        for (const SceneTemplate kind : kinds) {
-            engine->shaderBuildProgress(compiled, cached, expected);
-            const unsigned before = compiled;
-            QElapsedTimer worldTimer; worldTimer.start();
-            const int frames = warmEditorWorld(*engine, warmView, db, kind,
-                                               /*presets*/ kind == SceneTemplate::Basic, poll, settle);
-            engine->shaderBuildProgress(compiled, cached, expected);
-            qInfo("startup shader build: the %s template's world took %d frames, %lld ms and "
-                  "compiled %u shader(s)",
-                  kind == SceneTemplate::Basic ? "Basic (and the presets')" : "World", frames,
-                  static_cast<long long>(worldTimer.elapsed()), compiled - before);
-        }
-        // Recorded only once the pass has COMPLETED: a launch killed half way runs it again.
-        writeWarmPassRecord(passKey);
-    }
+    steps.current = -1;
 
     // THE RECORDED SET IS GONE (WARMUPSET-2, 2026-09-21). A replay used to run
     // here: the previous session's permutation list, applied to degenerate
@@ -1048,45 +715,7 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
     // That is an engine defect and it is not this lane's to fix. The price of
     // routing around it is one disabled 32x32 view (a 4 KB render target, a
     // camera and a workspace) held for the session, which renderOneFrame skips.
-    if (warmScene) engine->destroyScene(warmScene);
-    // THE COVER, ONCE, IN THE WINDOW's SHAPE (SHADER-SYSTEM-1 7a): the editor's window presents its first frames
-    // scene-less - the blank chain, the clear and the cover (EngineSceneViewport::showEvent) - so the blank chain's
-    // pipelines and the cover's HUD pair (Jahshaka/OverlayFill, Fonts/DebugFont) are drawn here first, on this view
-    // in the window's format and samples (offscreen views draw an overlay only when they opt in: allowOffscreen).
-    if (warmView) {
-        if (warmView->scene()) warmView->setScene(nullptr);
-        ViewOverlayDesc cover;
-        cover.cover = ViewOverlayDesc::Cover::Loading;
-        cover.coverTitle = "Loading world";
-        cover.coverSubtitle = "startup";
-        cover.allowOffscreen = true;
-        warmView->setOverlay(cover);
-        gateFrame(*engine);
-        poll();
-        drain("the cover's frame");
-        warmView->setOverlay(ViewOverlayDesc());
-    }
-    if (warmView)  warmView->setEnabled(false);
-
-    // ---- Settle: until a whole frame's work is there, the ray builds joined -----------
-    // On the published state (gatesettle.h), the window's events pumped between frames (poll); counted in SETTLED frames
-    // - a frame that settles and compiled nothing ends it. The hang guard is the settle's (nothing LANDING for kStallMs,
-    // or the gate's ceiling): a FAIL line, and the editor opens with the work still landing - never a freeze or a spin.
-    for (int settledFrames = 0; settledFrames < kSettleFrameCap;) {
-        engine->shaderBuildProgress(compiled, cached, expected);
-        const unsigned before = compiled + cached;
-        gateFrame(*engine);
-        poll();
-        if (settle.failed(true)) {
-            qWarning("FAIL: shader build gate: the final settle did not settle (%u shaders) - %s - showing the window; "
-                     "the rest lands in the background", last, settle.describe().c_str());
-            break;
-        }
-        if (!settled(true)) continue;
-        ++settledFrames;
-        if (last == before) break;
-    }
-
+    if (warmView) warmView->setEnabled(false);
     // THE GATE's WORK IS SAVED WHEN IT RETURNS (SHADER-SYSTEM-1 stage 7a, call 9). The host's watchdog saves a burst only
     // after three quiet seconds, and it starts after the gate (main.cpp): a first launch killed 2.4 s after its gate lost
     // all 318 compiles (spikes/cold-wipe L1). The gate has settled here - the watchdog's own condition - so a gate that
@@ -1101,7 +730,7 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
     engine->shaderBuildProgress(compiled, cached, expected);
     if (compiled == 0) {
         qInfo("startup shader build: the gate compiled nothing - no save at the gate (0 frames)");
-    } else if (!settle.failed(true)) {
+    } else if (!settle.failed()) {
         engine->saveShaderCache();
         bool inFlight = true;
         int saveFrames = 0;
@@ -1126,7 +755,7 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
               saveFrames, static_cast<long long>(saveTimer.elapsed()));
     }
 
-    if (shown) splash.showShaderBuild(-1, 0);
+    if (shown) splash.showBusy(QString());
     // NOT recorded in LoadTimeline: that ledger belongs to a scene OPEN, and
     // add() is a documented no-op outside begin()/end(). The startup build's
     // numbers live in the Ogre log and, verb-side, in app.shaderCache()'s

@@ -10,26 +10,22 @@
 // inside the live window is a flake generator. Moving the whole burst in front
 // of the window removes the race instead of tuning it.
 //
-// WHAT THIS IS. After MainWindow is constructed (which starts the engine,
-// creates the views and registers the Hlms) but before the splash is dismissed,
-// this pumps the event loop — so the render driver's frames actually run, and
-// every shader those frames need compiles — while the splash shows
-// "Building shaders 34/68". It returns once the compile count has stopped
-// moving, or when the hard deadline expires.
+// WHAT THIS IS (SHADER-SYSTEM-1 stage 7.2). After MainWindow is constructed (which starts the engine, creates the
+// views and registers the Hlms) but before the splash is dismissed, the gate draws its own frames on a small view that
+// stands in for the editor's window - the window's events pumped between them - and builds THE CORE SET, a constant
+// list of five steps (shaderbuildgate.cpp, CoreStep): the window's chain, overlay and cover; the sky's environment;
+// the placeholders of every tier; the editor's helpers; the recorder's view. Each step ends on the open's predicate
+// (services/openset.h) or its bound; everything else streams after the splash (a world's own shaders behind its
+// open's step, the GI's compute set and the ray pipelines in the frames that ask for them).
 //
-//   first-ever launch : the full build, behind the splash, tens of seconds if
-//                       the machine is slow. Nothing renders half-built.
-//   warm launch       : the counter races through cache hits and the gate
-//                       returns almost immediately.
-//   any launch        : a compile burst NEVER lands behind the live UI.
+//   first-ever launch : the five steps, behind the splash.
+//   warm launch       : the warm-pass record holds, so the steps of the global pass (3-5) are skipped.
 //
-// The denominator comes from the last saved cache (ShaderCacheStats::
-// expectedShaders): the run that wrote the cache recorded how many shaders it
-// needed. A first-ever launch has no denominator and shows a plain count.
-//
-// Everything here is observable through the existing verbs: the numerator is
-// app.shaderCache().compiledThisRun + .loadedThisRun, and the denominator is
-// .expectedShaders.
+// The splash says "Compiling shaders — step i of n", then "— landed of requested" inside the step, its bar
+// (step index + landed / total) / n, never back and never 0 while work remains (app/gateprogress.h). The record -
+// the steps, how each ended, the bar's values - is app.asyncShaders().atGate (services/livecompiles.h, GateEnd).
+
+#include "services/livecompiles.h"   // GateEnd: the core set's record
 
 #include <QtGlobal>
 
@@ -43,8 +39,10 @@ class Database;
 /// runs return immediately). Safe to call when the cache is disabled: the
 /// counters run regardless, and the gate simply waits for the same burst.
 /// `db` is the library the templates' documents are built against (their floors
-/// wear the shipped, BAKED cube); null skips the editor worlds.
-unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash, Database *db);
+/// wear the shipped, BAKED cube); null skips the core world (steps 3-5). `record` receives the core set's record
+/// (GateEnd::passRan, phases, progress).
+unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash, Database *db,
+                                  livecompiles::State::GateEnd &record);
 
 /// THE STARTUP PASS's KEY, NO DEVICE (SHADER-SYSTEM-1 stage 6a): the pass's code id (JAH_STARTUP_PASS_CODE_ID: its
 /// sources, the engine's build id and its ray SPIR-V's id), the staged media by content (jahshaka::engine::mediaDigest) and

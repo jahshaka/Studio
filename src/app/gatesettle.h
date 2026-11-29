@@ -7,11 +7,11 @@
 // first call - and the reflection's two cold driver compiles were one join of 100 s on the render thread with the UI
 // thread waiting on it (spikes/cold-boot-1/S1b: the longest UI block 104 s of a 154-s gate). Now the gate's scene is
 // ASYNCHRONOUS for the whole gate (its permutations build on the background compiler, its ray pipelines on their
-// builders, started at the gate's first frame: Engine::prepareRayPipelines) and a frame is cheap; what the gate waits for
-// is the published state saying the work is done:
+// builders, started at the gate's first frame: Engine::prepareRayPipelines, never waited for - SHADER-SYSTEM-1 7.2) and a
+// frame is cheap. A core step ends on the open's predicate (services/openset.h); before a scene goes, the gate's drain
+// waits here for its requests to land (destroying a compute job cancels its request):
 //   SETTLED (a frame's work is all there) - nothing on the background compiler (hlmsOutstanding 0), and since the frame
-//            before: no compute dispatch deferred, no draw with a placeholder, no pending skip; with `needRays`, no ray
-//            pipeline build in flight either (a world phase, whose frames run the reflection's consumers).
+//            before: no compute dispatch deferred, no draw with a placeholder, no pending skip.
 //   STALLED  (the hang guard, never a settle) - NOTHING HAS LANDED for kStallMs of the WALL: no compile finished
 //            (completed), no shader counted built (compiled), no ray pipeline build finished (rayBuildsInFlight fell). A
 //            deferral, a placeholder draw or a skipped draw is NOT movement: those counters rise on every frame of a gate
@@ -54,8 +54,8 @@ constexpr long long kCeilingMs = 600000;
 
 class Settle {
 public:
-    /// Feeds the reading after a frame and the wall clock (ms) at it. Returns settled(needRays) of that frame.
-    bool feed(const Sample &s, long long nowMs, bool needRays)
+    /// Feeds the reading after a frame and the wall clock (ms) at it. Returns settled() of that frame.
+    bool feed(const Sample &s, long long nowMs)
     {
         const bool first = !mHave;
         // MOVEMENT IS A LANDING (the header's STALLED): never a deferral, a placeholder or a skip
@@ -71,14 +71,14 @@ public:
         mLast = s;
         mHave = true;
         mNow = nowMs;
-        return settled(needRays);
+        return settled();
     }
     /// The gate has run kCeilingMs of the wall in all (the header's PAST THE CEILING).
     bool pastCeiling() const { return mHave && mNow - mFirstMs >= kCeilingMs; }
     /// THE GATE's WAITS END HERE, and only here: settled, stalled or past the ceiling (every gate loop's condition).
-    bool waitOver(bool needRays) const { return settled(needRays) || stalled() || pastCeiling(); }
+    bool waitOver() const { return settled() || stalled() || pastCeiling(); }
     /// The wait ended without settling: the caller's FAIL line.
-    bool failed(bool needRays) const { return !settled(needRays) && (stalled() || pastCeiling()); }
+    bool failed() const { return !settled() && (stalled() || pastCeiling()); }
     /// What is still pending, for the caller's FAIL line: the background compiler's queue, the ray builds in flight, and
     /// what the last frame deferred, drew with a placeholder or skipped; with the ms since anything landed.
     std::string describe() const
@@ -92,10 +92,7 @@ public:
         return b;
     }
     /// The last frame's work is all there (the header's SETTLED).
-    bool settled(bool needRays) const
-    {
-        return mHave && mQuietFrame && mLast.hlmsOutstanding == 0 && (!needRays || mLast.rayBuildsInFlight == 0);
-    }
+    bool settled() const { return mHave && mQuietFrame && mLast.hlmsOutstanding == 0; }
     /// Nothing has moved for kStallMs (the header's STALLED).
     bool stalled() const { return mHave && mNow - mLastMoveMs >= kStallMs; }
     const Sample &last() const { return mLast; }
@@ -105,31 +102,6 @@ private:
     bool mHave = false, mQuietFrame = false;
     long long mLastMoveMs = 0, mNow = 0, mFirstMs = 0;
     unsigned long long mFrameDeferred = 0, mFramePlaceholders = 0, mFrameSkips = 0;
-};
-
-/// THE COMPLETE TAIL (COLD-BOOT-1): a gate phase whose Streaming build-up has gone quiet ends on COMPLETE frames - the frames
-/// the editor will draw (every consumer joins what it needs, the lighting arm whole) - until kQuietFrames of them in a row
-/// compiled nothing and settled. A compile or an unsettled frame resets the count, so the work those frames ask for (the
-/// cards a reader demanded, their captures' permutations) is built before the phase ends: the old gate's construction, every
-/// frame Complete, which built it the same on every launch (shadercache.app.warm 26 of 26 on record). Bounded by kCap
-/// frames, past which it FAILED (the caller's FAIL line: never a silent pass on a cap).
-class Tail {
-public:
-    static constexpr int kQuietFrames = 30;
-    static constexpr int kCap = 240;
-    /// One Complete frame: `compiledDelta` shaders compiled in it, `settled` the settle's reading after it.
-    void feed(unsigned compiledDelta, bool settled)
-    {
-        ++mFrames;
-        mQuiet = (compiledDelta == 0u && settled) ? mQuiet + 1 : 0;
-    }
-    bool done() const { return mQuiet >= kQuietFrames || mFrames >= kCap; }
-    bool failed() const { return mQuiet < kQuietFrames && mFrames >= kCap; }
-    int frames() const { return mFrames; }
-    int quiet() const { return mQuiet; }
-
-private:
-    int mFrames = 0, mQuiet = 0;
 };
 
 }  // namespace gatesettle

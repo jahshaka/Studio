@@ -563,10 +563,10 @@ int main(int argc, char *argv[])
     // 2026-09-04). MainWindow's constructor has started the engine, created the
     // views and registered the Hlms; what it has NOT done is render, and the
     // Hlms compiles per renderable on first use. So the gate pumps frames with
-    // the window still hidden, shows "Building shaders N/M" on the splash, and
-    // returns when the count settles. A cold first launch pays for its whole
-    // build here; a warm one races through cache hits.
-    holdSplashForShaderBuild(app, splash, window.database());
+    // the window still hidden, builds the CORE SET in five steps (the splash says
+    // "step i of n"; SHADER-SYSTEM-1 7.2) and returns; the rest streams after it.
+    livecompiles::State::GateEnd gateEnd;   // the core set's record (SHADER-SYSTEM-1 7.2), then the gate's totals
+    holdSplashForShaderBuild(app, splash, window.database(), gateEnd);
     // ...and from here a compile on the UI thread outside a compile dialog is a
     // named defect (services/livecompiles.h, SHADER-WARM-2).
     if (auto engine = EngineHost::instance().engine()) {
@@ -574,7 +574,7 @@ int main(int argc, char *argv[])
             // WHAT THE GATE's FRAMES HAD BUILT (SHADER-SYSTEM-1 stage 7a): the editor's frames from here build nothing
             // the gate did not - app.asyncShaders().atGate is the base a script reads them against.
             const jahshaka::engine::AsyncShaderStats g = engine->published().shaders;
-            livecompiles::State::GateEnd end;
+            livecompiles::State::GateEnd &end = gateEnd;
             end.graphicsBuiltInFrame = g.graphicsBuiltInFrame;
             end.graphicsCompiledInFrame = g.graphicsCompiledInFrame;
             end.lowLevelBuiltInFrame = g.lowLevelBuiltInFrame;

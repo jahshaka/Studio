@@ -355,7 +355,11 @@ QVector<VerbInfo> AppApi::verbs() const
           "compiled there, lowLevelBuiltInFrame the post chain's low-level pipelines (always built in the frame that "
           "first draws them): after the startup gate the editor's frames move none of the three - atGate holds the five in-a-frame "
           "totals as the startup gate returned (graphicsBuiltInFrame, graphicsCompiledInFrame, lowLevelBuiltInFrame, "
-          "computeParsedInFrame, computePsoInFrame; empty when no gate ran), the base the editor's frames are read against. "
+          "computeParsedInFrame, computePsoInFrame; empty when no gate ran), the base the editor's frames are read against, "
+          "and the gate's CORE SET (SHADER-SYSTEM-1 7.2): passRan (the global pass ran: its key moved or the cache was cold), "
+          "phases[{name, ended, frames, compiled, ms}] - the five core steps in order (window, sky, placeholders, editor "
+          "helpers, recorder), each ended on 'predicate' (the open's rule), 'bound' (600 frames, logged) or 'skipped' - and "
+          "progress[{value, remaining}], the splash bar's values (of 1000) in order, each with the step's work remaining. "
           "rayBuildsJoinedWaiting counts the times a frame or a "
           "wait blocked on a ray pipeline build that was not finished (COLD-BOOT-1 stage 4: the startup gate waits on "
           "pending, never on a join, so it reads 0 after the gate and in every editor frame). rayBuildsLanded counts the "
@@ -1190,6 +1194,19 @@ QVariantMap AppApi::asyncShaders()
         at["lowLevelBuiltInFrame"]    = QVariant::fromValue(qulonglong(g.lowLevelBuiltInFrame));
         at["computeParsedInFrame"]    = QVariant::fromValue(qulonglong(g.computeParsedInFrame));
         at["computePsoInFrame"]       = QVariant::fromValue(qulonglong(g.computePsoInFrame));
+        at["passRan"] = g.passRan;
+        QVariantList phases;
+        for (const livecompiles::State::GateEnd::Phase &p : g.phases)
+            phases.append(QVariantMap{ { QStringLiteral("name"), QString::fromStdString(p.name) },
+                                       { QStringLiteral("ended"), QString::fromStdString(p.ended) },
+                                       { QStringLiteral("frames"), p.frames },
+                                       { QStringLiteral("compiled"), p.compiled },
+                                       { QStringLiteral("ms"), QVariant::fromValue(qlonglong(p.ms)) } });
+        at["phases"] = phases;
+        QVariantList progress;
+        for (const livecompiles::State::GateEnd::Progress &p : g.progress)
+            progress.append(QVariantMap{ { QStringLiteral("value"), p.value }, { QStringLiteral("remaining"), p.remaining } });
+        at["progress"] = progress;
         m["atGate"] = at;
     }
     return m;
