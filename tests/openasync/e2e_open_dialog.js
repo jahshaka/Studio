@@ -1,7 +1,7 @@
 // project.open_dialog — THE SCENE OPENS BEHIND ONE BLOCKING DIALOG, EDITOR AND PLAYER ALIKE (SHADER-SYSTEM-1 stage 7.3).
 // open_dialog.sh's SECOND launch, the owner's route: project.openAsync into the PLAYER with the background compile
 // policy ON (app.setAsyncShaders(true): a scripted run starts synchronous). THE WORLD is the fixture's archive
-// (e2e_open_dialog_fixture.js: the basic template's world with K = 12 material permutations no other row's cache
+// (e2e_open_dialog_fixture.js: the basic template's world with K = 8 material permutations no other row's cache
 // holds), imported here. THIS PROCESS RUNS IN A HOME OF ITS OWN whose shader cache was seeded before the fixture ran,
 // so the K are compiled by the open under test and nothing before it: its step has a Materials batch in flight (the
 // first cut, one process, compiled them before the open: 0 polls in flight). NEVER PROMOTED (both homes).
@@ -36,7 +36,7 @@ var guid = imported ? imported.guid : "";
 ok(!!guid, "the fixture's archive was imported (" + (guid || app.lastError()) + ")");
 
 app.setAsyncShaders(true);
-var K = 12;   // the fixture's permutations (e2e_open_dialog_fixture.js)
+var K = 8;   // the fixture's permutations (e2e_open_dialog_fixture.js)
 var shaders0 = app.asyncShaders();
 ok(project.openAsync(guid, { play: true }) === true, "project.openAsync started the threaded open into the Player");
 var polls = 0, modalPolls = 0, modalBroken = 0, wasModal = false, back = 0, lastPercent = -1;

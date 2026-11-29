@@ -158,7 +158,7 @@ set_tests_properties(shader.async_after_open PROPERTIES TIMEOUT 60 LABELS "shade
     FIXTURES_REQUIRED asyncAfterOpenSeed DEPENDS shader.async_after_open.seed)
 
 # app.build_progress (SHADER-SYSTEM-1 stage 7.4b-1) - THE VERB app.buildProgress(prev), LIVE (scripts/e2e_build_progress.js
-# says the laws): K = 12 new permutations in one frame on the background compiler open a Materials batch; every answer with
+# says the laws): K = 8 new permutations in one frame on the background compiler open a Materials batch; every answer with
 # its work in flight reads remaining >= 1 (and at least one does: not vacuous); its fraction never falls; gone one answer
 # after done; CONTROL at rest: no set. The app's own door only (a test arm is never the app's: no slow-service door).
 set(_bp_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-build-progress)

@@ -178,16 +178,16 @@ set_tests_properties(project.open_live PROPERTIES
 # project.open_dialog — THE SCENE OPENS BEHIND ONE BLOCKING DIALOG, EDITOR AND PLAYER ALIKE (SHADER-SYSTEM-1 7.3; the
 # laws and the control are e2e_open_dialog.js's head): TWO LAUNCHES (open_dialog.sh: a fixture, then the open under
 # test in a home of its own), the owner's route into the Player with the background compile policy on, over a world
-# carrying 12 material permutations the open's home never compiled -
+# carrying 8 material permutations the open's home never compiled -
 # the dialog application-modal to THE REVEAL, its bar never back and its remaining never 0 while the Materials work is
 # in flight, the reveal by the predicate within its frame bound, the Player begun at the step's start and played at the
 # reveal, the view it reveals warmed (no permutation compiled in a frame through its first frame after the reveal, the
-# 12 built on the service); CONTROL: no modal window at rest. It replaces the deleted canary scripting.e2e.presentation_state (the old
+# 8 built on the service); CONTROL: no modal window at rest. It replaces the deleted canary scripting.e2e.presentation_state (the old
 # 2-present reveal: gone). NEVER PROMOTED: its subject is the compile of permutations no other row's cache may hold.
 set(_dialog_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-open-dialog)
 file(MAKE_DIRECTORY ${_dialog_home}/run)
 jah_gpu_row(project.open_dialog WARM_HOME "${_dialog_home}" CLASS app TIER low NEEDS NONE TEST_WINDOW
-         NO_PROMOTE "its subject is the open's compile of 12 permutations no other row draws: a promoted run caches them"
+         NO_PROMOTE "its subject is the open's compile of 8 permutations no other row draws: a promoted run caches them"
          FRAMES 140   # its BOUND: the fixture's create (~20 boundary frames) + 2, the open's ~15 + K_STEP 24, x2
          COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/open_dialog.sh $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
                  ${CMAKE_CURRENT_SOURCE_DIR}/e2e_open_dialog_fixture.js ${CMAKE_CURRENT_SOURCE_DIR}/e2e_open_dialog.js
@@ -203,14 +203,14 @@ if(TEST project.open_dialog)
 endif()
 
 # ui.build_toast — WHAT BUILDS IN THE BACKGROUND, TOP LEFT, ONE BAR PER SET (SHADER-SYSTEM-1 7.4b-2; the laws and the red
-# are e2e_build_toast.js's head): project.open_dialog's two launches and fixture world (its 12 permutations the open's
-# home never compiled), the open's bound tuned to 0 (app.openBound) so the step reveals by the bound with the 12 in
+# are e2e_build_toast.js's head): project.open_dialog's two launches and fixture world (its 8 permutations the open's
+# home never compiled), the open's bound tuned to 0 (app.openBound) so the step reveals by the bound with the 8 in
 # flight - the toast takes over with no poll where neither it nor the dialog is up, its bars are the verb's rows, they
 # fall to done, it hides, it never takes focus; CONTROL: no toast at rest. NEVER PROMOTED, as project.open_dialog.
 set(_toast_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-build-toast)
 file(MAKE_DIRECTORY ${_toast_home}/run)
 jah_gpu_row(ui.build_toast WARM_HOME "${_toast_home}" CLASS app TIER low NEEDS NONE TEST_WINDOW
-         NO_PROMOTE "its subject is the open's compile of 12 permutations no other row draws: a promoted run caches them"
+         NO_PROMOTE "its subject is the open's compile of 8 permutations no other row draws: a promoted run caches them"
          FRAMES 700   # its BOUND: the fixture's create ~22, the rest's settle 30, the open's ~15, the toast's life kFrames 600
          COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/open_dialog.sh $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
                  ${CMAKE_CURRENT_SOURCE_DIR}/e2e_open_dialog_fixture.js ${CMAKE_CURRENT_SOURCE_DIR}/e2e_build_toast.js

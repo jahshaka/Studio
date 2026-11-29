@@ -1,5 +1,5 @@
 // ui.build_toast — WHAT BUILDS IN THE BACKGROUND, TOP LEFT, ONE BAR PER SET (SHADER-SYSTEM-1 stage 7.4b-2).
-// open_dialog.sh's SECOND launch (project.open_dialog's fixture: the basic template's world with K = 12 material
+// open_dialog.sh's SECOND launch (project.open_dialog's fixture: the basic template's world with K = 8 material
 // permutations this process's cache never held), opened through project.openAsync into the editor with the background
 // compile policy on, the open's BOUND tuned to 0 (app.openBound, a development build's: the lead's ruling) - so the
 // step reveals by "bound" on its first turn with the K in flight and the toast takes over. The row's laws never read

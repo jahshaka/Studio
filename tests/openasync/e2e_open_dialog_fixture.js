@@ -1,9 +1,9 @@
 // project.open_dialog, THE FIXTURE (open_dialog.sh's first launch; e2e_open_dialog.js's head says why it is a process
-// and a HOME of its own): the basic template's world with K = 12 spheres wearing app.build_progress's 12 permutations
-// (BRDF x receive shadows x workflow: e2e_build_progress.js says why no other row's cache holds them), saved and
+// and a HOME of its own): the basic template's world with K = 8 spheres wearing app.build_progress's 8 permutations
+// (workflow x separate Fresnel x receive shadows: e2e_build_progress.js says why no other row's cache holds them), saved and
 // exported as an archive into the run directory. This process draws (and caches) them; the open under test runs in a
 // home whose cache was seeded before this ran, so it never holds them.
-var K = 12;
+var K = 8;
 var failures = 0;
 function ok(cond, msg) {
     if (cond) console.log("ok:   " + msg);
@@ -14,12 +14,11 @@ function ok(cond, msg) {
 app.setAsyncShaders(true);
 ok(!!project.create("Open Dialog", { template: "basic" }), "the world was created");
 var spheres = scene.addPrimitive("sphere", { position: [0, 1, -2], count: K });
-var workflows = ["Metallic", "Specular", "Specular (Fresnel)"];
-var brdfs = ["Cook-Torrance (Diffuse Fresnel)", "Blinn-Phong (Diffuse Fresnel)"];
+var workflows = ["Specular", "Specular (Fresnel)"];
 var refused = [];
 for (var k = 0; k < K; ++k)
-    if (!material.set(spheres[k], { baseColor: "#8090a0", brdf: brdfs[k & 1], receiveShadows: (k & 2) ? false : true,
-                                    workflow: workflows[k >> 2] }))
+    if (!material.set(spheres[k], { baseColor: "#8090a0", separateFresnel: (k & 1) ? true : false,
+                                    receiveShadows: (k & 2) ? false : true, workflow: workflows[k >> 2] }))
         refused.push(k + ": " + app.lastError());
 ok(refused.length === 0, "every permutation's material.set was taken (" + refused.join("; ") + ")");
 editor.frame(2);
