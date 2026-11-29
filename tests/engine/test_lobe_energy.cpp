@@ -9,16 +9,20 @@
 //     A( mu ) = rho_d + ( 1 - rho_d ) Es( mu )        (= 1 in the furnace, rho_d = 1; = Es <= 1 for a metal, rho_d = 0)
 // which holds iff D( mu ) = 1 - Es( mu ). FORM B (lobe_energy.h) gives D = ( 1 - Es( mu ) ) ( 1 - M ) / ( 1 - Es-bar ),
 // M = 2 int Es mu dmu: exact iff the table's hemispherical rows ARE the moment M of its own bilinear directional table -
-// P1's re-derived rows (exactMomentTable(); the shipped rows move by <= 1.64e-4 and stage 3 ships them).
+// P1: the shipped rows since stage 3a (tests/support/spec_albedo_table.cpp writes them; checked here against
+// exactMomentTable(), to one float rounding; the rows before 3a were off by 1.64e-4).
 //
 // THE LAW IN TWO PARTS (the lead's ruling 2026-11-22):
-// (L1) THE TABLE IS THE LOBE'S INTEGRAL: Es_tab against enginetest::ggxSpecularAlbedo, an independent quadrature of the same
-//      GGX lobe. ONLY AT mu >= 0.001 - NOT A LOOSENED BAR: the reference floors the view cosine at 1e-3 itself
-//      (enginetesthelpers.h, ggxSpecularAlbedo's first line), so at mu = 0 it evaluates mu = 0.001 and there is nothing
-//      independent to compare with; mu = 0 is L2's. PRINTED, GATED AT STAGE 3 (the lead's ruling A, 2026-11-22): the
-//      table's own stated bound is FALSE today (0.65 % at v >= 0.2 from the bilinear read in r at low roughness; up to 6 %
-//      absolute in the first v cell, where the low-roughness albedo dips steeply at grazing); stage 3 rebuilds the table so
-//      a true bound holds by construction, and gates L1 at that derived bound - never at a bar read off today's data.
+// (L1) THE TABLE IS THE LOBE'S INTEGRAL, WITHIN ITS DERIVED BOUND (P7, stage 3a): the shipped read against the CONVERGED
+//      instrument (tests/support/ggx_albedo.h: the visibility's edge solved, adaptive Gauss-Kronrod - the old reference,
+//      enginetest::ggxSpecularAlbedo, moved by 1e-3 between n 2048 and 4096 at grazing with F0 1). THE INSTRUMENT FIRST:
+//      its move between tolerance kRowTol and kRowTol / 100 on a sub-grid is measured here and must be <= kRefErr - a
+//      reference error is never read as a table error. THE BAR: | dA | <= kErrA[ band ] + kRefErr, | dB | <= kErrB[ band ]
+//      + kRefErr (so | dEs | <= kS ( F0 kErrA + kErrB ) + 2 kRefErr for every F0 and kS), the header's bounds per band of
+//      v, which the generator DERIVES from the read against the instrument on every cell's 9 x 9 lattice; this row's grid
+//      (r 0.05 j, mu k / 64) is not that lattice, so it is an independent sample of the claim. mu 0 included: the table's
+//      node v 0 and the instrument both take the view cosine's floor 1e-3. RED ONCE on the table before 3a (its own
+//      statement, 0.22 % at v >= 0.2, was false: spikes/m1b/red-once/engine.lobe_energy-L1.txt).
 // (L2) THE COUPLING IS EXACT: with the table's own Es (whatever its accuracy), the diffuse lobe integrated by DIRECT
 //      quadrature over the light's hemisphere (albedoQuad: exact for these lobes, see there) gives A = rho_d + ( 1 - rho_d ) Es
 //      at EVERY grid point, mu = 0 included (P3), within the float rounding of the shipped reads:
@@ -38,8 +42,9 @@
 // way: A = 1.1155 at rho_d 1, F0 0.04, r 1, mu 0 (its closed form jahDiffuseAlbedo + the table; 1.1138 at mu 0.001; 0.698
 // head-on). WHEN STAGE 3 SHIPS FORM B THIS ARM FLIPS: delete it then (and compile Form B from the shipped text here).
 // NEGATIVE CONTROLS (kept): Form B normalised by 1 - Es( 1 ) instead of 1 - Es-bar, and with no normaliser, must break L2
-// (the preflight: by 4.58 % and 8.24 % at F0 0.04); Form B on the SHIPPED rows breaks it at F0 1 (+50.2 % at grazing, r 0;
-// a floor max( 1 - Es-bar, 1e-3 ) makes that a 10.7 % LOSS: P1).
+// (the preflight: by 4.58 % and 8.24 % at F0 0.04); Form B on rows that are NOT the bilinear table's moment - the
+// trapezoid rule's moment of the same nodes, off by ( h^2 / 3 ) ( a_0 - a_31 ) - breaks it at F0 1, r 0 (P1: the rows
+// before 3a, off by 1.6e-4, read +50.2 % at grazing there; a floor max( 1 - Es-bar, 1e-3 ) made that a 10.7 % LOSS).
 // GUARDS: f( L, V ) = f( V, L ) exactly (Form B, today's diffuse, the shipped specular); kS 0 -> Form B = rho / pi exactly
 // (today's Disney ignores kS: an arm); Es <= 1 (a metal returns at most what it receives).
 // PRINTED, NOT GATED (the lead's rulings 3 and 4): an area light's coupling at its centre direction against the exact
@@ -54,6 +59,7 @@
 
 #include "lobe_energy.h"
 #include "enginetesthelpers.h"
+#include "ggx_albedo.h"
 
 using namespace lobeenergy;
 
@@ -66,6 +72,10 @@ static void check(bool ok, const char *what)
 
 namespace {
 const double kU = 1.0 / 16777216.0;   // 2^-24
+// L1's instrument: its tolerance here, and the reference's share of L1's bar - the instrument's measured move between
+// kRowTol and kRowTol / 100 must be under it (the row checks it first)
+const double kRowTol = 1e-7;
+const double kRefErr = 1e-6;
 
 struct Mat {
     const char *name;
@@ -148,23 +158,23 @@ int main()
     const double tn = todayAlbedo(1.0, 1.0) + es(plaster, 1.0, 1.0);
     std::printf("-- the shipped text, compiled: TODAY's total albedo at rho_d 1, F0 0.04, r 1: %.4f at mu 0, %.4f at mu 0.001, "
                 "%.4f head-on\n", t0, t1, tn);
-    check(std::fabs(t0 - 1.1155) < 5e-5 && std::fabs(t1 - 1.1138) < 5e-5 && std::fabs(tn - 0.698) < 5e-4,
-          "the compiled shipped text reproduces the ground read's python evaluation (1.1155 / 1.1138 / 0.698)");
+    // the shim's proof is the DIFFUSE closed form's: the ground read's totals 1.1155 / 1.1138 / 0.698 less the table before
+    // stage 3a's Es there (0.08402 / 0.08360 / 0.01231: its nodes ( 0, 31 ), the read at v 0.001, ( 31, 31 )), the
+    // totals' own rounding the bar
+    check(std::fabs(todayAlbedo(0.0, 1.0) - 1.03148) < 5e-5 && std::fabs(todayAlbedo(0.001, 1.0) - 1.03020) < 5e-5 &&
+              std::fabs(todayAlbedo(1.0, 1.0) - 0.68569) < 5e-4,
+          "the compiled shipped text reproduces the ground read's python evaluation of the diffuse closed form (1.03148 / "
+          "1.03020 / 0.68569: its totals less the pre-3a table's Es)");
 
-    // ---- P1: the hemispherical rows as the exact moment of the bilinear directional table
-    double moveA = 0.0, moveB = 0.0, moveEs = 0.0;
+    // ---- P1: the shipped hemispherical rows ARE the exact moment of the bilinear directional table (to one rounding)
+    double moveA = 0.0, moveB = 0.0;
     for (int j = 0; j < 32; ++j) {
-        const double dA = derived[kRows + 2 * j] - kTable[kRows + 2 * j], dB = derived[kRows + 2 * j + 1] - kTable[kRows + 2 * j + 1];
-        moveA = std::max(moveA, std::fabs(dA));
-        moveB = std::max(moveB, std::fabs(dB));
-        moveEs = std::max(moveEs, std::fabs(0.04 * dA + dB));
+        moveA = std::max(moveA, std::fabs(double(derived[kRows + 2 * j]) - kTable[kRows + 2 * j]) / std::fabs(kTable[kRows + 2 * j]));
+        moveB = std::max(moveB, std::fabs(double(derived[kRows + 2 * j + 1]) - kTable[kRows + 2 * j + 1]) / std::fabs(kTable[kRows + 2 * j + 1]));
     }
-    std::printf("-- P1: the 32 re-derived rows move by at most %.3g (A-bar), %.3g (B-bar), %.3g (Es-bar at F0 0.04)\n", moveA,
-                moveB, moveEs);
-    check(moveA < 2.2e-3 && moveB < 2.2e-3, "P1: every row moves inside the table's stated 0.22 % (the re-derivation is a "
-                                            "correction of the rows, not a new table)");
-
-    UseTable useDerived(derived.data());
+    std::snprintf(line, sizeof line, "P1: the 32 shipped hemispherical rows are the exact moment of the bilinear directional "
+                  "table (relative %.3g in A-bar, %.3g in B-bar; bar one float step, 2^-23)", moveA, moveB);
+    check(moveA <= 2.0 * kU && moveB <= 2.0 * kU, line);
 
     // ---- L2: FORM B meets the closed form on the whole grid
     Worst l2;
@@ -194,54 +204,41 @@ int main()
                   "%.3f)", std::fabs(conv.dev), conv.ratio);
     check(conv.ratio <= 1.0, line);
 
-    // ---- L1: the table against the independent quadrature of the lobe (mu >= 0.001: the reference's own floor)
+    // ---- L1: the table against the converged instrument, gated at the header's derived bounds (P7)
     {
-        std::printf("-- L1 PRINTED, GATED AT STAGE 3: the table's stated bound (PhotonSpecularAlbedo.h: 0.22 %% at v >= 0.2, "
-                    "0.07 %% x cos) is FALSE today; stage 3 rebuilds the table so a true bound holds by construction, then gates "
-                    "this. |Es_tab - Es_ref|, Es_ref = ggxSpecularAlbedo n 128:\n");
-        const double F0s[3] = { 0.02, 0.04, 1.0 };
-        double rel02[3] = {}, abs02[3] = {}, absMid[3] = {}, absCell0[3] = {}, absCos = 0.0;
-        double rRel[3] = {}, mRel[3] = {}, rC0[3] = {}, mC0[3] = {};
+        using Ogre::PhotonSpecularAlbedo::kErrA;
+        using Ogre::PhotonSpecularAlbedo::kErrB;
+        // THE INSTRUMENT FIRST: its move between kRowTol and kRowTol / 100 where it works hardest (grazing, polished, F0 1)
+        double refMove = 0.0;
+        for (double r : { 0.0, 0.05, 0.1, 0.25, 0.5, 1.0 })
+            for (double mu : { 0.0, 0.001, 1.0 / 64.0, 0.03125, 0.25, 0.5, 1.0 }) {
+                double e1 = 0.0, e2 = 0.0;
+                const ggxalbedo::AB x = ggxalbedo::directional(mu, r, kRowTol, e1), y = ggxalbedo::directional(mu, r, kRowTol / 100.0, e2);
+                refMove = std::max(refMove, std::max(std::fabs(x.A - y.A), std::fabs(x.B - y.B)));
+            }
+        std::snprintf(line, sizeof line, "L1: the instrument has converged - tolerance %.0e moves by %.3g against %.0e (bar kRefErr "
+                      "%.0e, the reference's share of L1's bar)", kRowTol, refMove, kRowTol / 100.0, kRefErr);
+        check(refMove <= kRefErr, line);
+        const char *bandName[3] = { "v < 1/31", "1/31 <= v < 0.2", "v >= 0.2" };
+        double worstA[3] = {}, worstB[3] = {}, ratio[3] = {}, at[3][2] = {};
         for (double r : rs)
             for (double mu : mus) {
-                if (mu < 0.001) continue;
-                double Ar, Br, At, Bt;
-                enginetest::ggxSpecularAlbedo(mu, r, Ar, Br, 128);
+                double e = 0.0, At, Bt;
+                const ggxalbedo::AB ref = ggxalbedo::directional(mu, r, kRowTol, e);
                 specAlbedo(mu, r, At, Bt);
-                for (int f = 0; f < 3; ++f) {
-                    const double er = F0s[f] * Ar + Br, d = std::fabs((F0s[f] * At + Bt) - er);
-                    if (mu >= 0.2) {
-                        if (d / er > rel02[f]) { rel02[f] = d / er; rRel[f] = r; mRel[f] = mu; }
-                        abs02[f] = std::max(abs02[f], d);
-                    } else if (mu >= 1.0 / 31.0) {
-                        absMid[f] = std::max(absMid[f], d);
-                    } else if (d > absCell0[f]) {
-                        absCell0[f] = d; rC0[f] = r; mC0[f] = mu;
-                    }
-                    absCos = std::max(absCos, d * mu);
-                }
+                const int b = mu < 1.0 / 31.0 ? 0 : (mu < 0.2 ? 1 : 2);
+                const double dA = std::fabs(At - ref.A), dB = std::fabs(Bt - ref.B);
+                worstA[b] = std::max(worstA[b], dA);
+                worstB[b] = std::max(worstB[b], dB);
+                const double q = std::max(dA / (kErrA[b] + kRefErr), dB / (kErrB[b] + kRefErr));
+                if (q > ratio[b]) { ratio[b] = q; at[b][0] = r; at[b][1] = mu; }
             }
-        for (int f = 0; f < 3; ++f)
-            std::printf("   F0 %.2f: v >= 0.2 worst %.3f %% relative (r %.2f, mu %.3f), %.2g absolute; 1/31 <= v < 0.2 %.2g "
-                        "absolute; THE FIRST v CELL (v < 1/31) %.4f absolute (r %.2f, mu %.4f)\n", F0s[f], 100.0 * rel02[f],
-                        rRel[f], mRel[f], abs02[f], absMid[f], absCell0[f], rC0[f], mC0[f]);
-        // THE REFERENCE's OWN CONVERGENCE, per F0 and band: its half-vector sampler converges about as 1 / sqrt( n ) at
-        // grazing views and, with F0 -> 1, slowly even at mu 0.25 (spikes/material-energy-1/stage1/
-        // l1_reference_convergence.txt) - where it moves, the number above is the reference's error, not the table's.
-        double conv[3][2] = {};
-        for (double r : { 0.0, 0.25, 0.5, 0.75, 1.0 })
-            for (double mu : { 0.001, 0.0156, 0.25, 0.5, 1.0 }) {
-                double A1, B1, A2, B2;
-                enginetest::ggxSpecularAlbedo(mu, r, A1, B1, 128);
-                enginetest::ggxSpecularAlbedo(mu, r, A2, B2, 256);
-                for (int f = 0; f < 3; ++f) {
-                    double &c = conv[f][mu >= 0.2 ? 0 : 1];
-                    c = std::max(c, std::fabs((F0s[f] * A1 + B1) - (F0s[f] * A2 + B2)));
-                }
-            }
-        std::printf("   worst |error| x mu %.2g; THE REFERENCE's own move, n 128 against 256 (v >= 0.2 | v < 0.2): F0 0.02 %.2g | %.2g, "
-                    "F0 0.04 %.2g | %.2g, F0 1 %.2g | %.2g\n", absCos, conv[0][0], conv[0][1], conv[1][0], conv[1][1], conv[2][0],
-                    conv[2][1]);
+        for (int b = 0; b < 3; ++b) {
+            std::snprintf(line, sizeof line, "L1 %-16s: the read within the table's derived bound - |dA| %.3g (bar %.3g), |dB| %.3g "
+                          "(bar %.3g); worst share of the bar %.3f at r %.2f, mu %.4f", bandName[b], worstA[b], kErrA[b] + kRefErr,
+                          worstB[b], kErrB[b] + kRefErr, ratio[b], at[b][0], at[b][1]);
+            check(ratio[b] <= 1.0, line);
+        }
     }
 
     // ---- TODAY's SHIPPED LOBE (the named negative arm): it BREAKS the law
@@ -304,23 +301,32 @@ int main()
                       "furnace is off by %.2f %%, r %.2f, mu %.4f)", none.ratio, 100.0 * std::fabs(none04.dev), none04.r, none04.mu);
         check(none.ratio > 1.0, line);
 
-        UseTable useShipped(kTable);
+        // rows that are the moment of the same nodes by the TRAPEZOID rule, not the bilinear read's: off by
+        // ( h^2 / 3 ) ( a_0 - a_31 ) (the per-cell difference ( h^2 / 3 )( a_i - a_( i+1 ) ) telescopes)
+        std::array<float, kFloats> trap{};
+        std::copy(kTable, kTable + kFloats, trap.begin());
+        const double h = 1.0 / 31.0;
+        for (int j = 0; j < 32; ++j)
+            for (int ch = 0; ch < 2; ++ch) {
+                double m = 0.0;
+                for (int i = 0; i <= 31; ++i) m += (i == 0 || i == 31 ? 0.5 : 1.0) * kTable[2 * (32 * j + i) + ch] * (i * h);
+                trap[kRows + 2 * j + ch] = float(2.0 * h * m);
+            }
+        UseTable useTrap(trap.data());
         const Channel mirror{ 1.0, 1.0, 1.0 };
-        const double nOld = formBNorm(mirror, 0.0);
-        const double aOld = totalFormB(mirror, 0.001, 0.0, nOld), aFloor = totalFormB(mirror, 0.001, 0.0, std::max(nOld, 1e-3));
-        Worst dielectric;
+        Worst tr;
         for (const auto &m : mats) {
-            if (m.c.rhoD <= 0.0 || m.c.F0 > 0.9) continue;
+            if (m.c.rhoD <= 0.0) continue;
             for (double r : rs)
-                for (double mu : mus) dielectric.seeAbs(totalFormB(m.c, mu, r, formBNorm(m.c, r)) - closedForm(m.c, mu, r), r, mu, m.name);
+                for (double mu : mus) tr.see(totalFormB(m.c, mu, r, formBNorm(m.c, r)) - closedForm(m.c, mu, r), eps2(m.c, mu, r), r, mu, m.name);
         }
-        std::snprintf(line, sizeof line, "negative control: Form B on the SHIPPED rows BREAKS the furnace at F0 1, kS 1, r 0, "
-                      "mu 0.001: A = %.3f (%+.1f %%; 1 - Es-bar %.2g there); a floor max(1 - Es-bar, 1e-3) makes it %.3f (%+.1f %%); "
-                      "to F0 0.9 the shipped rows are off by %.3g at most", aOld, 100.0 * (aOld - 1.0), nOld, aFloor,
-                      100.0 * (aFloor - 1.0), std::fabs(dielectric.dev));
-        check(aOld - 1.0 > 0.4 && aFloor - 1.0 < -0.05, line);
+        const double aTrap = totalFormB(mirror, 0.001, 0.0, formBNorm(mirror, 0.0));
+        std::snprintf(line, sizeof line, "negative control: Form B on rows that are not the bilinear table's moment (the trapezoid "
+                      "rule's) BREAKS L2 (dev/eps2 %.0f at %s, r %.2f, mu %.4f; at F0 1, kS 1, r 0, mu 0.001 the furnace reads %.4f)",
+                      tr.ratio, tr.mat, tr.r, tr.mu, aTrap);
+        check(tr.ratio > 1.0, line);
     }
-    {   // what a floor would cost on the derived rows (stage 3's choice): printed
+    {   // what a floor costs on the shipped rows (stage 3b's choice, P8 (b)): printed
         const Channel mirror{ 1.0, 1.0, 1.0 };
         double f3 = 0.0, f6 = 0.0;
         for (double r : rs) {
@@ -330,7 +336,7 @@ int main()
                 f6 = std::max(f6, std::fabs(totalFormB(mirror, mu, r, std::max(nb, 1e-6)) - 1.0));
             }
         }
-        std::printf("-- the floor on the derived rows (F0 1, kS 1; for stage 3): max(1 - Es-bar, 1e-3) costs the furnace %.3g, "
+        std::printf("-- the floor on the shipped rows (F0 1, kS 1; for stage 3b): max(1 - Es-bar, 1e-3) costs the furnace %.3g, "
                     "1e-6 costs %.3g; 1 - Es-bar is %.3g at its smallest (r 0)\n", f3, f6, formBNorm(mirror, 0.0));
     }
 

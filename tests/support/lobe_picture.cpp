@@ -1,6 +1,6 @@
 // lobe_picture (MATERIAL-ENERGY-1 stage 0) - THE OWNER'S BEFORE / AFTER: one PNG of spheres, today's shipped lobe beside
 // the corrected one (Form B), rendered on the CPU THROUGH engine.lobe_energy's own code path (tests/support/lobe_energy.h:
-// the shipped JahBrdf / JahDiffuseAlbedo / JahSpecularAlbedo text compiled, Form B as the row states it, P1's derived rows).
+// the shipped JahBrdf / JahDiffuseAlbedo / JahSpecularAlbedo text compiled, Form B as the row states it, the shipped table).
 // Not a row: a tool, run by hand -   lobe_picture <out.png>
 //
 // THE ROWS (orthographic spheres, the view along -z, roughness 0 / 0.25 / 0.5 / 0.75 / 1 in five columns):
@@ -217,8 +217,6 @@ int main(int argc, char **argv)
     }
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
-    const auto derived = exactMomentTable();
-    UseTable useDerived(derived.data());   // the corrected lobe's rows (P1); today's lobe reads no hemispherical row
 
     struct RowDef {
         Scene scene;

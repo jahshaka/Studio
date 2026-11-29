@@ -4,8 +4,9 @@
 //
 // THE SHIPPED TEXT: the fork's JahBrdf, JahDiffuseAlbedo and JahSpecularAlbedo pieces (irisgl/thirdparty/ogre-next/
 // Samples/Media/Hlms/Pbs/Any), compiled as C++ through tests/support/glsl_as_cpp.h (namespace jahglsl); the table they
-// read through JAH_SPEC_ALBEDO( k ) is irisgl's PhotonSpecularAlbedo.h - the shipped floats, or (P1) a copy whose 32
-// hemispherical rows are re-derived as the exact moment of its own bilinear directional table (exactMomentTable()).
+// read through JAH_SPEC_ALBEDO( k ) is irisgl's PhotonSpecularAlbedo.h - the shipped floats (whose 32 hemispherical rows
+// ARE the exact moment of the bilinear directional table since stage 3a: exactMomentTable() restates them, the row
+// checks it), or a copy a negative control points it at (UseTable).
 //
 // FORM B (the owner's ruling, ledger 4453; the spec's "After"): per channel, relative to kD = rho_d / pi as
 // jahDisneyDiffuse is,
@@ -86,7 +87,8 @@ inline double esBar(const Channel &c, double r)
 ///                       = 2 h^2 [ a_i ( i / 2 + 1 / 6 ) + a_( i+1 ) ( i / 2 + 1 / 3 ) ]
 /// summed over the 31 cells (a constant 1 gives 2 h^2 x 480.5 = 1). Along r the read lerps rows j and j + 1 with the same
 /// weight jahSpecularAlbedoHemi lerps the moments, and the moment is linear in the nodes: so Es-bar = M at EVERY r and,
-/// Es being linear in F0 and kS, for every F0 and kS. Computed in double, stored as the table's floats.
+/// Es being linear in F0 and kS, for every F0 and kS. Computed in double, stored as the table's floats - the arithmetic
+/// of tests/support/spec_albedo_table.cpp, which writes the shipped rows (engine.lobe_energy holds them equal).
 inline std::array<float, kFloats> exactMomentTable()
 {
     std::array<float, kFloats> t{};
