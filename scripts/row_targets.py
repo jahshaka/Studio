@@ -187,7 +187,10 @@ def own_targets(t, nj):
             unknown.append(v)
         out.add(v)
     undeclared = bool(cmd) and nj.target_of.get(os.path.realpath(cmd[0])) is None and not declared
-    if undeclared:
+    # A ROW WHOSE EXECUTABLE IS NOT BUILT YET has no command in ctest's listing (ctest drops the command of an add_test whose
+    # executable it cannot find): its target cannot be read, so it needs the default build, which makes it (a row registered
+    # and never built ran "Not Run" under a by-reach --code: engine.lobe_energy, 2026-11-29, spikes/m1b/tool-fault/).
+    if undeclared or not cmd:
         out.add("all")
     return out, undeclared, unknown
 

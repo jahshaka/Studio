@@ -178,6 +178,10 @@ def spawner(src):
         x, y = own("test_x"), own("test_y")
         want(x == {"test_x", "App"} and y == {"test_y"}, "an executable compiled with JAHSHAKA_BINARY=<the app> needs the app's "
              "target with its own; one without the define needs its own alone (%s %s)" % (sorted(x), sorted(y)))
+        # a row whose executable is not built: ctest's listing carries no command for it
+        nb, nbu, _ = row_targets.own_targets({"properties": []}, nj)
+        want(nb == {"all"} and not nbu, "a row ctest lists with no command (its executable not built yet) needs the default "
+             "build, `all`, and is not an undeclared script (%s, undeclared %s)" % (sorted(nb), nbu))
     finally:
         shutil.rmtree(w, ignore_errors=True)
 
