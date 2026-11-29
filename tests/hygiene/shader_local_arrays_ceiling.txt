@@ -7,4 +7,4 @@
 # media change listed 4 bounce modules fewer than the next (245, then 249 at one build): the list can miss what a boot
 # compiles. The count falls when a use is recorded only where a draw or a job first finds a recipe (the lead's ruling (a),
 # the shader lane's fix).
-modules 249
+modules 241
