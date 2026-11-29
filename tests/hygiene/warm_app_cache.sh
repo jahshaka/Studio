@@ -785,6 +785,19 @@ s1=$(snap "$T9"; snap "$SR")
     [ "$w9" = "$PA" ] && [ "$s0" = "$s1" ] && [ "$(head -1 "$T9/.shadercache-root" 2>/dev/null)" = "$SR" ] &&
     ok "R9: a --check writes nothing (the tests dir and the root byte-for-byte, inode and time) - the root named or UNSET (the tree's record read): warm; set but empty: the tree's own, cold; --where app.display names the warm-up's cache" ||
     no "R9 a read-only call: warm-up rc $r9 '$(echo "$o9" | tail -1)' / named rc $r0 '$c0' / unset rc $r1 '$c1' / empty rc $r2 '$c2' / where rc $r3 [$w9] [$PA] / record [$(head -1 "$T9/.shadercache-root" 2>/dev/null)] / moved: $(diff <(echo "$s0") <(echo "$s1") | grep '^[<>]' | head -4 | tr '\n' ' ')"
+# R10 THE LAB's WARM-UP IS HANDED THE BOX's CACHE (SHADER-SYSTEM-1 lab 0.5, the lead's ruling): scripts/lab/warm.sh on a toy build
+# (a fake jahlab that records its arguments; a private lock) passes `--shader-cache-from <--where engine.display>` when the box
+# root names one, and NOTHING when the root is set but empty (none: --where exit 3) - the control, the flag's absence read
+printf '#!/bin/sh\necho "$*" > %s/lab-argv\nexit 0\n' "$T" > "$PB/bin/jahlab"; chmod +x "$PB/bin/jahlab"
+wl() { DISPLAY=:99 JAH_CPUS=0 HOME="$T" JAH_GPU_LOCK="$T/gpuW.lock" JAHLAB="$PB/bin/jahlab" JAH_SHADER_CACHE_ROOT="$1" \
+       bash "$SRC/scripts/lab/warm.sh" --data-root "$T/wl$2" --env toy-env 2>&1; }
+oW=$(wl "$SR" a); rW=$?; aW=$(cat "$T/lab-argv" 2>/dev/null); rm -f "$T/lab-argv"
+oN=$(wl "" b); rN=$?; aN=$(cat "$T/lab-argv" 2>/dev/null)
+PD=$(where "$PB" engine.display "")
+[ $rW = 0 ] && [ $rN = 0 ] && [ -n "$PD" ] && case " $aW " in *" --shader-cache-from $PD "*) true ;; *) false ;; esac &&
+    case " $aN " in *--shader-cache-from*) false ;; *) true ;; esac &&
+    ok "R10: scripts/lab/warm.sh hands jahlab the box's engine cache for the warm-up's display state (--shader-cache-from $PD), and nothing with no box root" ||
+    no "R10 the lab's warm-up: rc $rW argv [$aW] where [$PD] '$(echo "$oW" | tail -1)' / no root rc $rN argv [$aN] '$(echo "$oN" | tail -1)'"
 fi
 # THE LAST LINE IS THE VERDICT (CODING_RULES § 4: `<name>: PASSED` or `<name>: FAILED (<n>)`, a non-zero exit on failure)
 echo "tooling.warm_app_cache ($PART): $([ $fail = 0 ] && echo PASSED || echo "FAILED ($fail)")"

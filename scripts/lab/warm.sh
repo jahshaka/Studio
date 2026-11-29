@@ -23,6 +23,9 @@
 # or a pin bump the cache is (partly) cold: the warm step is what is run, never a longer TIMEOUT.
 # THE DISPLAY: $DISPLAY when it names a rig (60-99), else the tree's rig (scripts/rig.sh up: reused, or started and brought
 # down at the end); the run pinned to our CPUs (rig.sh cpus). The binary: $JAHLAB, else <this tree>/build-linux/bin/jahlab.
+# THE BOX's CACHE (SHADER-SYSTEM-1 lab 0.5, the lead's ruling): jahlab is handed --shader-cache-from <the box root's engine
+# entry for the warm-up's display state> (`warm-app-cache.sh <the lab's build> --where engine.display`: the one formula) and
+# copies it into a data root whose cache holds nothing yet; with no box root (--where exit 3) nothing is handed.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 tree="$(cd "$here/../.." && pwd)"
@@ -113,12 +116,14 @@ fi
     echo "quit"
 } > "$work/warm.lab"
 subject=("$file"); [ -n "$env" ] && subject=(--env "$env")
+from=(); boxdir=$(bash "$tree/scripts/warm-app-cache.sh" "$(dirname "$(dirname "$lab")")" --where engine.display 2>/dev/null) &&
+    [ -n "$boxdir" ] && from=(--shader-cache-from "$boxdir")
 mkdir -p "$dataroot"
 "$tree/scripts/gpu-exclusive.sh" --wait-max 600 --run-timeout "$timeout" --label "warm.sh" env DISPLAY="$display" \
-    taskset -c "$cpus" nice -n 19 "$lab" --headless --no-stdin --size "$size" --data-root "$dataroot" "${subject[@]}" --script "$work/warm.lab" \
-    > "$work/warm.log" 2>&1
+    taskset -c "$cpus" nice -n 19 "$lab" --headless --no-stdin --size "$size" --data-root "$dataroot" "${subject[@]}" "${from[@]}" \
+    --script "$work/warm.lab" > "$work/warm.log" 2>&1
 rc=$?
-grep -E '^LAB (LOAD|FIRST FRAME|END|REFUSED|FAILED)' "$work/warm.log" | cut -c1-200 | sed 's/^/  warm: /'
+grep -E '^LAB (LOAD|FIRST FRAME|END|REFUSED|FAILED|SHADER CACHE)' "$work/warm.log" | cut -c1-200 | sed 's/^/  warm: /'
 if [ $rc -ne 0 ]; then echo "warm.sh: jahlab exited $rc - no stamp (the log's tail:)" >&2; tail -5 "$work/warm.log" >&2; exit $rc; fi
 # THE STAMP: this scene's line AT THIS TIER replaced by this run's cameras and this tree's key
 mkdir -p "$dataroot/shadercache"

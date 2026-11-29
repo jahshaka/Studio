@@ -350,7 +350,8 @@ if(Python3_Interpreter_FOUND)
     # bounds (the held card, the deadline, the logs); keys - the key's terms, no top-up, #126's nonce, the path-free stamps;
     # cold_share - THE COLD ROWS' PRIMES SHARED BY IDENTITY (WARM-SHARE-1 S3): published to the box's state by the tree that
     # primed them, taken by copy at the same identity (no run, no lock), a torn entry refused, the size cap; store - THE BOX's
-    # ONE CACHE PER KIND AND ITS MEMO (WARM-SHARE-1 S2): one warm per identity per box, a torn memo never read, unset = refused.
+    # ONE CACHE PER KIND AND ITS MEMO (WARM-SHARE-1 S2): one warm per identity per box, a torn memo never read, unset = refused,
+    # the lab's warm-up (scripts/lab/warm.sh) handed the engine entry by --shader-cache-from (SHADER-SYSTEM-1 lab 0.5).
     foreach(_wp IN ITEMS "warm_app_cache:boots" "warm_short:short" "warm_cold_rows:cold" "warm_cold_calls:coldcall" "warm_key:keys" "warm_cold_share:share"
                          "warm_store:store")
         string(REPLACE ":" ";" _wp "${_wp}")
