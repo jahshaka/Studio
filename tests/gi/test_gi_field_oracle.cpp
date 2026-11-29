@@ -514,13 +514,11 @@ int main(int argc, char **argv)
                             mx[2][0], mx[2][1], mx[3][0], mx[3][1]);
             }
         }
-        {   // THE SIDES' ROUTE (10-2b): the ray tier's gathers, the passes that waited for the structure (the voxel rays)
-            // and the route changes (each resumed its cascade whole) - the build, the step and the oracle's rebuild
+        {   // THE SIDES' GATHER (10-2b): the ray tier's dispatches and the passes that waited for the structure (each kept
+            // its store's last value)
             const GiStatus k2 = s2->published().gi;
-            std::printf("   (3) the sides' TLAS gather: %llu dispatches, %llu waits; the route changes (the cascades' own): the "
-                        "build %llu, after the step %llu, the oracle's rebuild %llu\n",
-                        k2.voxelSides.dispatches, k2.voxelSides.waits, k0.voxelSides.routeChanges,
-                        k1.voxelSides.routeChanges, k2.voxelSides.routeChanges);
+            std::printf("   (3) the sides' TLAS gather: %llu dispatches, %llu waits\n", k2.voxelSides.dispatches,
+                        k2.voxelSides.waits);
         }
         CHECK(rest3 >= 0 && rest4 >= 0 && rest5 >= 0 && q0 && q1 && q2 && inB > 0 && over3 == 0u && movedKept3 == 0u,
               "(3)(i) SAFETY: every probe the truth moved restarted, every probe within its oracle");

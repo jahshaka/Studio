@@ -601,9 +601,8 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
             std::fprintf(stderr, "engine-selftest: default scene's commit shader waits %llu (%s)\n",
                          (unsigned long long)gi.cascadeCommitShaderWaits, gi.cascadeCommitShaderWaits == 0 ? "PASS" : "FAIL");
             // THE SIDES' PASSES THAT WAITED ON THEIR RAY STRUCTURE (NO-RAY-CUT-1 stage 3): a count, read beside the hashes.
-            std::fprintf(stderr, "engine-selftest: default scene's voxel sides: %llu dispatches, %llu waits, %llu route changes\n",
-                         (unsigned long long)gi.voxelSideDispatches, (unsigned long long)gi.voxelSideWaits,
-                         (unsigned long long)gi.voxelSideRouteChanges);
+            std::fprintf(stderr, "engine-selftest: default scene's voxel sides: %llu dispatches, %llu waits\n",
+                         (unsigned long long)gi.voxelSideDispatches, (unsigned long long)gi.voxelSideWaits);
             if (gi.cascadeCommitShaderWaits != 0) return 1;
         }
         if (!isPicture(imgMotion) || hashMotion == hash2) {
@@ -793,18 +792,10 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
             const auto gi = window.viewport()->giStatus();
             std::fprintf(stderr, "engine-selftest: fixture B's commit shader waits %llu (%s)\n",
                          (unsigned long long)gi.cascadeCommitShaderWaits, gi.cascadeCommitShaderWaits == 0 ? "PASS" : "FAIL");
-            std::fprintf(stderr, "engine-selftest: fixture B's voxel sides: %llu dispatches, %llu waits, %llu route changes\n",
-                         (unsigned long long)gi.voxelSideDispatches, (unsigned long long)gi.voxelSideWaits,
-                         (unsigned long long)gi.voxelSideRouteChanges);
-            // A WAITING SIDE KEEPS ITS LAST VALUE (NO-RAY-CUT-1 stage 3): while a side waits on its ray build, the no-ray
-            // fallback dispatches NOTHING. The CONTROL: fixture B's sides DO wait (1080 times at 55e004f11), so a zero
-            // here is the carry's, never a run without a wait.
-            const bool carried = gi.voxelSideFallbacks == 0 && gi.voxelSideWaits > 0;
-            std::fprintf(stderr, "engine-selftest: fixture B's no-ray fallback dispatches %llu while its sides waited %llu "
-                                 "times (%s)\n",
-                         (unsigned long long)gi.voxelSideFallbacks, (unsigned long long)gi.voxelSideWaits,
-                         carried ? "PASS" : "FAIL");
-            if (gi.cascadeCommitShaderWaits != 0 || !carried) return 1;
+            // (a waiting side keeps its last value: no fallback exists to dispatch - source.no_ray_route v3 holds it)
+            std::fprintf(stderr, "engine-selftest: fixture B's voxel sides: %llu dispatches, %llu waits\n",
+                         (unsigned long long)gi.voxelSideDispatches, (unsigned long long)gi.voxelSideWaits);
+            if (gi.cascadeCommitShaderWaits != 0) return 1;
         }
     }
     // EVERY SHADER COMPILED (URGENT #83): the engine logs a program that fails to compile and survives it, so a

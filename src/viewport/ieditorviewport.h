@@ -885,10 +885,9 @@ public:
         /// Frames a scroll's commit waited for its shader from the background compiler (GiStatus): 0 in a scene that
         /// compiles in the frame (the selftest asserts it).
         quint64 cascadeCommitShaderWaits = 0;
-        /// THE VOXEL SIDES' PASSES (GiStatus::voxelSides): dispatched by TLAS rays, waited on their ray structure, and
-        /// on another route than their cascade's last (the selftest prints them beside its hashes).
-        quint64 voxelSideDispatches = 0, voxelSideWaits = 0, voxelSideRouteChanges = 0;
-        quint64 voxelSideFallbacks = 0;   ///< the no-ray fallback's dispatches (GiStatus::voxelSides.fallbacks)
+        /// THE VOXEL SIDES' PASSES (GiStatus::voxelSides): dispatched by TLAS rays and waited on their ray structure
+        /// (the selftest prints them beside its hashes).
+        quint64 voxelSideDispatches = 0, voxelSideWaits = 0;
         /// THE FEEDBACK'S RESTS (PHOTON-7 stage 4; GiStatus::feedbackRests): the frames the voxel bounces' feedback
         /// stopped owing work - the chain's radiance finished moving.
         double    feedbackRests = 0.0;

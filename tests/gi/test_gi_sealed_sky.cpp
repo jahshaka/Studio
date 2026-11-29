@@ -686,14 +686,14 @@ int main(int argc, char **argv)
             const GiStatus st = scene->published().gi;
             const CardCacheStatus::GatherCounts &gc = st.cards.gather;
             std::printf("   (6) the cards' TLAS gather: %llu dispatches, %llu rays - %llu cards, %llu cascades, %llu back "
-                        "faces, %llu no sample, %llu sky; %llu texels (%llu with no sample); by rays %d, %llu waits\n",
+                        "faces, %llu no sample, %llu sky; %llu texels (%llu with no sample); %llu waits\n",
                         gc.dispatches, gc.rays, gc.card, gc.voxel, gc.backFaces, gc.noSample, gc.sky, gc.texels,
-                        gc.emptyTexels, int(st.cards.gatherByRays), st.cards.gatherWaits);
+                        gc.emptyTexels, st.cards.gatherWaits);
             std::printf("   (6) inside: %u carded points (%u of their cards counted), %u whose card sent a ray to the sky, "
                         "the most %lld; the control: the outer +x wall's cards at %u of its points escape, the most %lld "
                         "rays\n", innerPoints, innerCounted, innerEscaped, innerE, outerGathered, outerE);
-            check(gc.dispatches > 0ull && gc.rays > 0ull && gc.sky > 0ull && st.cards.gatherByRays,
-                  "(6) the cards' TLAS gather ran and the relight read it (its counts read back)");
+            check(gc.dispatches > 0ull && gc.rays > 0ull && gc.sky > 0ull,
+                  "(6) the cards' TLAS gather ran (its counts read back)");
             check(outerGathered > 0u && outerE > 0, "(6) the control: the outer wall's rays escape to the sky");
             check(innerPoints > 0u && innerCounted == innerPoints && innerEscaped == 0u,
                   "(6) THE e = 0 COUNTER: no ray of a carded point inside the sealed room escapes");
