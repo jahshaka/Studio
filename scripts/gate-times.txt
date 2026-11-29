@@ -732,3 +732,4 @@ lab.cold_first_frame 1.93  solo 2026-11-29 at 55da49b4c (spec.sh reprice, run 20
 lab.warm_second_boot 4.92  solo 2026-11-29 at 106ec34b2 (spec.sh reprice, run 20261129T112302-106ec34b2-p2362476)
 engine.build_progress_rule 0.00  solo 2026-11-29 at f0dde271d (spec.sh reprice, run 20261129T120358-f0dde271d-p3013267)
 app.build_progress.fresh_home 0.48  solo 2026-11-29 at f0dde271d (spec.sh reprice, run 20261129T120524-f0dde271d-p3017487)
+app.build_progress 5.06  solo 2026-11-29 at b392d657b (spec.sh reprice, run 20261129T122341-b392d657b-p3349128)
