@@ -56,7 +56,7 @@ static unsigned remaining(const Batch &b)
 static bool done(const Batch &b) { return b.total > 0u && !b.intakeOpen && remaining(b) == 0u; }
 
 struct Watch {
-    Batch prev[4];
+    Batch prev[5];
     int fell = 0, zeroWithWork = 0, caseMet = 0, frames = 0;
     unsigned materialsClosedTotal = 0;   // the Materials batch's total at its intake's close
     bool materialsClosed = false;
@@ -65,7 +65,7 @@ struct Watch {
     {
         ++frames;
         const AsyncShaderStats s = e->published().shaders;
-        for (unsigned i = 0; i < 4u; ++i) {
+        for (unsigned i = 0; i < 5u; ++i) {
             const Batch &n = s.sets[i].batches[0], &o = s.sets[i].batches[1];
             // the newest batch is the one before unless a NEW one opened (a closed batch never reopens): then it is
             // batches[1]

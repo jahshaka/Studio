@@ -370,7 +370,6 @@ set(SRCS
     src/shell/shellheader.cpp
     src/shell/editorpage.cpp
     src/shell/editortoolbar.cpp
-    src/shell/streamingindicator.cpp
     src/shell/shellactions.cpp
     src/shell/shellservices.cpp
     src/services/projectrunner.cpp
@@ -583,6 +582,7 @@ set(SRCS
     src/ui/style/thememanager.cpp
     src/ui/controls/colorview.cpp
     src/ui/dialogs/toast.cpp
+    src/ui/dialogs/buildtoast.cpp
     src/ui/controls/tooltip.cpp
     # player
     src/player/playerwidget.cpp
@@ -689,7 +689,6 @@ set(HEADERS
     src/shell/shellheader.h
     src/shell/editorpage.h
     src/shell/editortoolbar.h
-    src/shell/streamingindicator.h
     src/shell/shellactions.h
     src/shell/shellservices.h
     src/services/projectrunner.h
@@ -893,6 +892,7 @@ set(HEADERS
     src/ui/style/themeroles.h
     src/ui/controls/colorview.h
     src/ui/dialogs/toast.h
+    src/ui/dialogs/buildtoast.h
     src/ui/controls/tooltip.h
 
     # player

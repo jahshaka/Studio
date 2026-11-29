@@ -1,7 +1,7 @@
 // shader.async_after_open (ASYNC-SHADERS-1) — after a project is open, nothing compiles on the
 // UI thread: a new material and a tier change are built by the engine's background compiler
 // while the view keeps drawing, the waiting objects show the grey placeholder, the pending
-// count ("Compiling shaders (N)") rises and falls back to 0, and the settled picture is the one
+// count (app.asyncShaders().pending) rises and falls back to 0, and the settled picture is the one
 // a warm launch draws. Two launches into one scratch home: COLD and WARM (the reference: everything
 // is already built, nothing may take the placeholder).
 //

@@ -484,6 +484,8 @@ private:
     /// "The 3D view could not be created" — the respecced Failed state
     /// (STATS_OVERLAY_SPEC.md §6.4), which used to be a ViewportCover state.
     class Toast *viewErrorToast = nullptr;
+    /// What builds in the background, top left (SHADER-SYSTEM-1 7.4b-2): held while the open's dialog is up.
+    class BuildToast *buildToast = nullptr;
     /// Why the last space switch was refused (lastSpaceRefusal).
     QString spaceRefusal;
     /// The Player page could not start: say why and go back (SMOKE-FIX-1).

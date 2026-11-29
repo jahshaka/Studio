@@ -103,6 +103,16 @@ opendialog::State ShellView::openDialog() const
     return mWindow->projectRunner()->openDialog();
 }
 
+long long ShellView::openBoundMs() const
+{
+    return mWindow->projectRunner()->openBoundMs();
+}
+
+void ShellView::setOpenBoundMs(long long ms)
+{
+    mWindow->projectRunner()->setOpenBoundMs(ms);
+}
+
 bool ShellView::startProjectExport(const QString &guid, const QString &zipPath, QString *why)
 {
     return mWindow->projectRunner()->startExport(guid, zipPath, why);

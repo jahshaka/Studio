@@ -42,11 +42,13 @@ public:
     Q_INVOKABLE QVariantMap watchdogStats();
     Q_INVOKABLE QVariantMap watchdog(int stallMs);
     Q_INVOKABLE bool blockUiThread(int ms);
+    Q_INVOKABLE QVariant openBound(const QVariant &ms = QVariant());
     Q_INVOKABLE QVariantMap tickStall(int ms, int everyMs = 0);
     Q_INVOKABLE QVariantMap shaderCache();
     Q_INVOKABLE bool clearShaderCache();
     Q_INVOKABLE QVariantMap asyncShaders();
     Q_INVOKABLE QVariantMap buildProgress(const QVariantMap &prev = QVariantMap());
+    Q_INVOKABLE QVariantMap buildToast();
     Q_INVOKABLE QVariantMap setAsyncShaders(bool on);
     Q_INVOKABLE QVariantMap waitForAsyncShaders();
     Q_INVOKABLE bool saveShaderCache();

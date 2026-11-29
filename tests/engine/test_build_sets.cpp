@@ -12,7 +12,8 @@
 //   (7) inFlight is carried as fed on every published batch, so the remaining a reader computes,
 //       max(total - landed, inFlight, 1 while inFlight), reads >= 1 on the publish where every request of the batch is
 //       landed while the class still holds work (the never-zero law's case, met here on purpose: the CONTROL);
-//   (8) done: the intake closed, landed == total, inFlight 0.
+//   (8) done: the intake closed, landed == total, inFlight 0;
+//   (9) a set fed from a LEVEL (BuildSets.h LevelTotals: Textures, "Lighting the world"): rises are requests, falls landings.
 #include "BuildSets.h"
 
 #include <algorithm>
@@ -99,6 +100,19 @@ int main()
     }
     CHECK(!fell, "(6) no batch's landed or total fell over the sequence");
     CHECK(caseMet && caseHeld, "(7) CONTROL: the case met (a batch whole with work in flight) and its remaining >= 1");
+    // (9) A SET FED FROM A LEVEL (LevelTotals: Textures, "Lighting the world"): the first lighting arm staged (4 stages),
+    // two run, then the rest, then a second arm staged and run whole - each rise is that many requests, each fall that
+    // many landings, so requests - landed is the level at every publish
+    jahshaka::engine::LevelTotals gi;
+    const unsigned levels[] = { 0, 4, 3, 2, 0, 4, 0 };
+    bool levelHeld = true;
+    for (unsigned l : levels) {
+        gi.feed(l);
+        levelHeld = levelHeld && gi.requests - gi.landed == gi.level && gi.level == l;
+    }
+    CHECK(levelHeld && gi.requests == 8u && gi.landed == 8u,
+          "(9) a level's sets: requests %llu, landed %llu (8 and 8), requests - landed the level at every publish",
+          gi.requests, gi.landed);
     if (gFailures) std::printf("\nengine.build_sets: FAILED (%d)\n", gFailures);
     else std::printf("\nengine.build_sets: PASSED\n");
     return gFailures ? 1 : 0;

@@ -1533,13 +1533,10 @@ public:
     /// "A world is about to be loaded into me": raises the open's BLACK cover
     /// (SHADER-SYSTEM-1 7.3: always, no title) and PRESENTS it before returning,
     /// so it is on screen before the load blocks the thread; it stays up until
-    /// endSceneLoad. `title` names the world (the indicator line's). A no-op for
-    /// viewports with no on-screen render target.
-    virtual void beginSceneLoad(const QString &title = QString()) { Q_UNUSED(title); }
-    /// WHAT THE WORLD STILL OWES while it streams in, and what the viewport is
-    /// therefore saying about it (SPECS/OPEN_COVER_SPEC.md §2.1/§4, lane
-    /// OPEN-COVER-2b). Read by `editor.viewportState()` and by the indicator
-    /// line the viewport draws in the HUD's bottom-left corner.
+    /// endSceneLoad. A no-op for viewports with no on-screen render target.
+    virtual void beginSceneLoad() {}
+    /// WHAT THE WORLD STILL OWES while it streams in (SPECS/OPEN_COVER_SPEC.md
+    /// §2.1/§4, lane OPEN-COVER-2b). Read by `editor.viewportState()`.
     ///
     /// `shaders` IS NOT A QUEUE, and cannot be: a pipeline state object is
     /// generated when a renderable is first DRAWN, so "how many are left" is
@@ -1573,17 +1570,6 @@ public:
     /// PRESENTS, not the raises, because a cover that was never presented was
     /// never on screen (that is the whole reason `presentCovered` exists).
     virtual qulonglong coversPresented() const { return 0; }
-    /// FRAMES WHOSE LINE NAMED MESHES STILL TO COME, since the current world
-    /// started loading (BISTRO-ENGINE-1): the frames that composed an indicator
-    /// line carrying the "meshes to come" term while the mirror owed meshes. A
-    /// count for the same reason as `coversPresented`: the stream is often over
-    /// before a caller outside the process gets a reading in.
-    virtual qulonglong indicatorMeshLines() const { return 0; }
-    /// THE INDICATOR LINE this viewport is drawing at the bottom of the frame
-    /// while a world streams in, or empty when it is drawing none. The same
-    /// argument as `coverState`: a line whose whole job is to be read needs a
-    /// reading, or its test has to photograph the screen.
-    virtual QString loadingIndicator() const { return QString(); }
     /// THE OTHER END OF beginSceneLoad (SPECS/OPEN_COVER_SPEC.md §2 A): THE
     /// REVEAL (SHADER-SYSTEM-1 7.3) - the black cover drops and the frames from
     /// here on are frames the user can see (the present count rebases here).

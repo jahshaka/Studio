@@ -24,6 +24,7 @@ For more information see the LICENSE file
 #include <QImage>
 #include "scripting/modules/moduleshared.h"
 
+#include "ui/dialogs/buildtoast.h"
 #include "ui/ishellview.h"
 #include "ui/style/panelmetrics.h"
 #include "ui/style/thememanager.h"
@@ -74,6 +75,7 @@ For more information see the LICENSE file
 #include <QDir>
 #include <QMenu>
 #include <QWidgetAction>
+#include <QWindow>
 #include <QProcess>
 #include <QFileInfo>
 #include <QStyle>
@@ -272,6 +274,14 @@ QVector<VerbInfo> AppApi::verbs() const
           "sleep. Development builds only: returns false and does nothing in a release build. The verb itself "
           "does not return until the freeze is over, which is the point.",
           Needs::Window },
+        { "openBound", "app.openBound(ms?) -> number",
+          "THE OPEN's BOUND (SHADER-SYSTEM-1 7.3): the milliseconds an interactive open's step may wait for the "
+          "world's materials before it reveals anyway and the top-left toast takes over what still builds - 5000 "
+          "unless set (the owner's number, his to tune). With no argument it reads the bound in force; with one it "
+          "sets it for the opens that follow (0: the step reveals on its first turn) and returns it. Setting it is "
+          "for development builds only: compiled into every build and REFUSED AT RUN TIME in a release build "
+          "(null, app.lastError), like app.blockUiThread.",
+          Needs::Window },
         { "tickStall", "app.tickStall(ms, everyMs) -> {armed, ms, everyMs, stalls}",
           "Arms a deliberate UI-THREAD STALL inside the render driver's tick: a `ms`-millisecond sleep in a "
           "beforeFrame slot, at most once every `everyMs` milliseconds of the wall clock (the stimulus of "
@@ -374,9 +384,10 @@ QVector<VerbInfo> AppApi::verbs() const
           "wait blocked on a ray pipeline build that was not finished (COLD-BOOT-1 stage 4: the startup gate waits on "
           "pending, never on a join, so it reads 0 after the gate and in every editor frame). rayBuildsLanded counts the "
           "ray pipeline builds that landed (a failure included). THE SETS' COUNTS, the notice's 'n of m' (SHADER-SYSTEM-1 "
-          "stage 7.4a; the engine publishes them once for every host): four sets in this order - Materials (the frame's "
-          "graphics permutations), Lighting (the frame's compute permutations), Ray tracing (the ray pipelines) and "
-          "Textures (materials awaiting a texture); the ahead class's jobs are in none. A batch takes in its set's "
+          "stage 7.4a; the engine publishes them once for every host): five sets in this order - Materials (the frame's "
+          "graphics permutations), Lighting (the frame's compute permutations), Ray tracing (the ray pipelines), "
+          "Textures (materials awaiting a texture) and Lighting the world (the stages of the world's first lighting arm "
+          "left); the ahead class's jobs are in none. A batch takes in its set's "
           "requests while intakeOpen; two publishes with no new request close it and fix its total; a later request "
           "opens the next batch (batches[0] the newest, batches[1] the one before). landed (a failure is one) and total "
           "never fall; inFlight is the set's work not landed yet (queued, running or awaiting its publish), so a "
@@ -393,6 +404,20 @@ QVector<VerbInfo> AppApi::verbs() const
           "absent - judged against prev, the caller's previous answer handed back (none: a done set is absent). "
           "Stateless: each caller keeps its own history.",
           Needs::Engine },
+        { "buildToast", "app.buildToast() -> {visible, held, x, y, width, height, rows[{name, batch, landed, total, "
+                        "remaining, intakeOpen}], bars[{name, text, value, maximum}], focusInToast, activeIsToast, "
+                        "declaresNoFocus, showsWithoutActivating}",
+          "THE TOP-LEFT TOAST of what builds in the background (SHADER-SYSTEM-1 7.4b-2), as it is right now: whether it "
+          "is on screen, whether the open's dialog holds it (held: the dialog shows the open's progress; the toast takes "
+          "over the turn the dialog closes), its rectangle in the main window's pixels, the rows of its last 4-Hz tick "
+          "(app.buildProgress's, handed the toast's own previous answer) and its bars as their widgets show them, one a "
+          "set: value its batches' landed, maximum their total, text the set's remaining or 'done'. It shows while a row "
+          "remains and hides at zero work. focusInToast / activeIsToast say whether the application's focus widget is "
+          "in it and whether it is the active window - it never takes focus; declaresNoFocus / showsWithoutActivating "
+          "are what its native window tells a window manager (the platform window's WindowDoesNotAcceptFocus flag and "
+          "its show-without-activating property: on X11 WM_HINTS input False and a zero user time), the guards a "
+          "display with no window manager never exercises. {} without a main window.",
+          Needs::Window },
         { "setAsyncShaders", "app.setAsyncShaders(on) -> app.asyncShaders()",
           "Turns the background compile policy on or off for this session (see app.asyncShaders). A "
           "scripted run starts with it off so every frame it draws is a complete picture; a test of "
@@ -1071,6 +1096,25 @@ QVariantMap AppApi::watchdog(int stallMs)
     return MainThreadWatchdog::stats();
 }
 
+QVariant AppApi::openBound(const QVariant &ms)
+{
+    if (!host.shell) { fail(QStringLiteral("app.openBound: no main window")); return jsNull(); }
+    if (ms.isValid() && !ms.isNull()) {
+        if (!MainThreadWatchdog::isSupported()) {
+            fail(QStringLiteral("app.openBound: development builds only"));
+            return jsNull();
+        }
+        bool ok = false;
+        const qlonglong v = ms.toLongLong(&ok);
+        if (!ok || v < 0) {
+            fail(QStringLiteral("app.openBound: a duration of 0 ms or more is required"));
+            return jsNull();
+        }
+        host.shell->setOpenBoundMs(v);
+    }
+    return QVariant::fromValue(qlonglong(host.shell->openBoundMs()));
+}
+
 bool AppApi::blockUiThread(int ms)
 {
     if (!MainThreadWatchdog::isSupported())
@@ -1261,6 +1305,41 @@ QVariantMap AppApi::buildProgress(const QVariantMap &prev)
                                      { QStringLiteral("intakeOpen"), r.intakeOpen },
                                      { QStringLiteral("building"), QString::fromStdString(r.building) } });
     return QVariantMap{ { QStringLiteral("sets"), sets } };
+}
+
+QVariantMap AppApi::buildToast()
+{
+    BuildToast *toast = nullptr;
+    for (QWidget *w : QApplication::topLevelWidgets())
+        if ((toast = qobject_cast<BuildToast *>(w))) break;
+    if (!toast) return QVariantMap();
+    QVariantList rows, bars;
+    for (const jahshaka::engine::BuildProgressRow &r : toast->rows())
+        rows.append(QVariantMap{ { QStringLiteral("name"), QString::fromStdString(r.name) },
+                                 { QStringLiteral("batch"), r.batch },
+                                 { QStringLiteral("landed"), r.landed },
+                                 { QStringLiteral("total"), r.total },
+                                 { QStringLiteral("remaining"), r.remaining },
+                                 { QStringLiteral("intakeOpen"), r.intakeOpen } });
+    for (const BuildToast::Shown &b : toast->shown())
+        bars.append(QVariantMap{ { QStringLiteral("name"), b.name }, { QStringLiteral("text"), b.text },
+                                 { QStringLiteral("value"), b.value }, { QStringLiteral("maximum"), b.maximum } });
+    const QRect g = toast->geometryInWindow();
+    QWidget *focus = QApplication::focusWidget();
+    // WHAT ITS NATIVE WINDOW TELLS A WINDOW MANAGER (the platform window's own flag and show property: xcb writes them as
+    // WM_HINTS input = False and _NET_WM_USER_TIME 0) - the guards a rig with no window manager cannot exercise
+    const QWindow *native = toast->windowHandle();
+    return QVariantMap{ { QStringLiteral("visible"), toast->isVisible() },
+                        { QStringLiteral("held"), toast->held() },
+                        { QStringLiteral("x"), g.x() }, { QStringLiteral("y"), g.y() },
+                        { QStringLiteral("width"), g.width() }, { QStringLiteral("height"), g.height() },
+                        { QStringLiteral("rows"), rows }, { QStringLiteral("bars"), bars },
+                        { QStringLiteral("focusInToast"), focus && (focus == toast || toast->isAncestorOf(focus)) },
+                        { QStringLiteral("activeIsToast"), QApplication::activeWindow() == toast },
+                        { QStringLiteral("declaresNoFocus"),
+                          native && native->flags().testFlag(Qt::WindowDoesNotAcceptFocus) },
+                        { QStringLiteral("showsWithoutActivating"),
+                          native && native->property("_q_showWithoutActivating").toBool() } };
 }
 
 QVariantMap AppApi::setAsyncShaders(bool on)

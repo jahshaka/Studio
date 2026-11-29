@@ -282,7 +282,6 @@ public:
     void stepFrames(int n, float dt) override;
     bool canRenderFrames() const override;
     void renderBoundaryFrame() override;
-    qulonglong indicatorMeshLines() const override { return mStream.meshLines; }
     MirrorStats mirrorStats() const override;
     RigStatsInfo rigStats() const override;
     QString dumpMaterial(const QString &nodeGuid) const override;
@@ -327,13 +326,12 @@ public:
     bool viewExposed() const override { return EngineViewWidget::topExposed(); }
     bool viewDrawing() const override { return EngineViewWidget::wantsToDraw(); }
     qulonglong rectChanges() const override { return EngineViewWidget::rectChanges(); }
-    void beginSceneLoad(const QString &title = QString()) override;
+    void beginSceneLoad() override;
     void endSceneLoad() override;
     void releaseLightingArm() override;
     StreamingPending streamingPending() const override;
     QString coverState() const override;
     qulonglong coversPresented() const override { return mCoversPresented; }
-    QString loadingIndicator() const override { return mStream.line; }
     void coverIfNotPresenting() override;
     void primeSceneSync() override;
     void primeSceneGeometry() override;
@@ -495,51 +493,18 @@ private:
     /// reset with the mirror, which is made with each world.
     struct StreamTally { quint64 frames = 0; bool landed = false; };
     StreamTally mStreamTally;
-    /// The indicator's readings, sampled once per driver tick (see
-    /// `sampleStreamingWork`). Mutable state, not a computation: two of the
-    /// three numbers are DIFFERENCES across frames and there is exactly one
-    /// place per frame where a difference is meaningful.
+    /// The owed work's readings (`streamingPending`), sampled before the frames
+    /// this viewport draws (see `sampleStreamingWork`): the shader term is a
+    /// DIFFERENCE across frames, so there is one place per frame to take it.
     struct StreamSample {
         unsigned shadersLastFrame = 0;   ///< built by the frame just drawn
         unsigned shadersAtSample = 0;    ///< the engine's total at the last sample
         unsigned shadersAtLoad = 0;      ///< ...and when this load began
         unsigned texturesPeak = 0;       ///< the most materials waited on at once
-        /// THE LINE ON SCREEN — composed once per drawn frame, so the HUD and
-        /// `editor.viewportState().indicator` read the same string.
-        QString  line;
-        /// Consecutive revealed DRIVER samples that found nothing owed.
-        int      quietSamples = 0;
-        /// THE LOAD HAS ARRIVED (BISTRO-ENGINE-1 stage 5, finding 11): latched
-        /// the moment `kArrivalSettleSamples` revealed driver samples in a row
-        /// owe nothing, cleared by `beginSceneLoad`. Once set the line is gone
-        /// for this load and cannot come back — a texture arriving behind an
-        /// asset drop later is not this world loading. True outside any load.
-        bool     arrived = true;
-        /// Frames whose line named owed meshes (indicatorMeshLines).
-        qulonglong meshLines = 0;
     };
-    /// THE SETTLE LAW, IN SAMPLES, NOT TIME (finding 11: the line used to live
-    /// for kStreamFramesAfterReveal driver frames whenever anything — a shader
-    /// compiled in the last frame — was owed, and at the Bistro's 4 fps 240
-    /// frames is a minute of a line that says "shaders 10" and never moves).
-    /// TWO, the least that is right: a sample describes the frame BEFORE it
-    /// (sampleStreamingWork runs ahead of the render), and the first revealed
-    /// frame is the one that stages the world's first GI arm — so the first
-    /// revealed sample reads a frame drawn while still loading and must not be
-    /// the one that ends the load.
-    static constexpr int kArrivalSettleSamples = 2;
     StreamSample mStream;
     /// Reads `Engine::streamingWork()` and banks this frame's differences.
-    /// Called before EVERY frame this viewport draws, so the line describes
-    /// what the previous frame left owed. `driverFrame` is the safety rule:
-    /// see the definition.
-    void sampleStreamingWork(bool driverFrame);
-    /// Composes the line from the CURRENT reading — the counts are the
-    /// engine's and the world's name is the host's. Called once per drawn
-    /// frame by `sampleStreamingWork`, never by the overlay (which reads the
-    /// held line, so what is on screen and what `editor.viewportState()
-    /// .indicator` reports are the same string).
-    QString composeIndicatorLine(bool driverFrame) const;
+    void sampleStreamingWork();
     /// A world is on its way and none of it is on screen yet: raised in
     /// beginSceneLoad, lowered at endSceneLoad (THE REVEAL, SHADER-SYSTEM-1 7.3),
     /// sticky across clearScene. The black cover's flag.
@@ -747,8 +712,6 @@ private:
     int mShotRadianceW = 0, mShotRadianceH = 0;
     /// Covers actually PRESENTED by this viewport, ever — `coversPresented()`.
     qulonglong mCoversPresented = 0;
-    /// The world's name — beginSceneLoad's argument (the indicator line's).
-    QString mLoadingTitle;
     /// View::framesPresented() at the moment the current world was bound
     /// (setScene/clearScene/beginSceneLoad) — the zero of presentsSinceBind.
     qulonglong mPresentBaseline = 0;

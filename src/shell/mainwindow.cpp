@@ -95,6 +95,7 @@ For more information see the LICENSE file
 
 
 #include "ui/pages/assetview.h"
+#include "ui/dialogs/buildtoast.h"
 #include "ui/dialogs/toast.h"
 #include "ui/controls/sceneissuebar.h"
 #include "services/sceneissues.h"
@@ -289,19 +290,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     toolbarDeps.toggleDocks = [this]() { docks->openToggleDialog(); };
     toolbarDeps.toast = [this](const QString &title, const QString &text) { showViewportToast(title, text); };
     toolbarDeps.editorActive = [this]() { return currentSpace == WindowSpaces::EDITOR; };
-    // THE STREAM-IN INDICATOR (ASYNC-SHADERS-1, BUGS-7): what the last published frame still owed — the background
-    // compiler's pending shaders, the materials drawing a fallback for a texture on its way, the first lighting arm's
-    // stages left.
-    toolbarDeps.streamingWork = []() -> StreamingIndicator::Work {
-        StreamingIndicator::Work w;
+    // WHAT BUILDS IN THE BACKGROUND (SHADER-SYSTEM-1 7.4b-2): the top-left toast, one bar per set, from the engine's
+    // one rule over its last published frame (app.buildProgress's) - the toolbar indicator and the HUD line it replaces
+    // are gone.
+    buildToast = new BuildToast(this, [](const BuildToast::Rows &prev) {
         auto eng = EngineHost::instance().engine();
-        if (!eng) return w;
-        const auto &f = eng->published();   // the last frame's (U3 stage 2)
-        w.shaders = f.shaders.pending;
-        w.textures = f.streaming.materialsAwaitingTexture;
-        w.gi = f.streaming.giStagesLeft;
-        return w;
-    };
+        return eng ? jahshaka::engine::buildProgressRows(eng->published().shaders, prev) : BuildToast::Rows();
+    });
     toolbar->build(toolbarDeps);
     toolBar = toolbar->bar();
     actionSaveScene = toolbar->saveAction();
@@ -1059,12 +1054,15 @@ void MainWindow::buildPanels(bool fresh)
 
 void MainWindow::showOpenProgress(int percent, const QString &text)
 {
+    if (buildToast) buildToast->setHeld(true);   // the open's dialog says what builds
     if (pmContainer) pmContainer->showOpenProgress(percent, text);
 }
 
 void MainWindow::hideOpenProgress()
 {
     if (pmContainer) pmContainer->hideOpenProgress();
+    // THE HAND-OVER (7.3's bound): the toast takes over in the same turn the dialog closes - no gap
+    if (buildToast) buildToast->setHeld(false);
 }
 
 void MainWindow::showOpenRefusal(const QString &text)

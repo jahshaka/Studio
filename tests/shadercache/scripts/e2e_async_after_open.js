@@ -1,6 +1,6 @@
 // shader.async_after_open (ASYNC-SHADERS-1): after a project is open, a new material and a
 // tier change compile in the BACKGROUND — no shader compiles on the UI thread, the objects
-// waiting for theirs draw the grey placeholder, the "Compiling shaders (N)" count rises and
+// waiting for theirs draw the grey placeholder, the pending count (app.asyncShaders) rises and
 // falls back to 0, and the settled picture is the warm run's. Driven twice by
 // test_async_after_open.cpp: a cold launch, then a warm one (the reference picture).
 // OUTDIR is prepended by the driver.

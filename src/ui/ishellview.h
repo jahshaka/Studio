@@ -103,6 +103,9 @@ public:
     virtual unsigned openSliceBoundaryFrames() const = 0;
     /// The open's blocking dialog as it last showed (SHADER-SYSTEM-1 7.3; app.openStats).
     virtual opendialog::State openDialog() const = 0;
+    /// The open's bound in force, ms, and its tuning (app.openBound: development builds only).
+    virtual long long openBoundMs() const = 0;
+    virtual void setOpenBoundMs(long long ms) = 0;
     /// The threaded export of project `guid` (the tile's Export, minus the dialog).
     virtual bool startProjectExport(const QString &guid, const QString &zipPath, QString *why) = 0;
     /// The interactive threaded import (the tray's batch + its progress UI).

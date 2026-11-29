@@ -232,10 +232,6 @@ void EditorToolbar::build(const Deps &deps)
     empty->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     toolBar->addWidget(empty);
 
-    // THE STREAM-IN INDICATOR (ASYNC-SHADERS-1's "Compiling shaders (N)"; BUGS-7: textures and the lighting arm too,
-    // in the theme's window text): what the world still owes the picture, visible only while something is owed.
-    new StreamingIndicator(toolBar, deps.streamingWork);
-
 	QAction *actionExport = new QAction(toolBar);
 	actionExport->setObjectName(QStringLiteral("actionExport"));
 	actionExport->setCheckable(false);

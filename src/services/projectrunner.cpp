@@ -83,7 +83,7 @@ void ProjectRunner::stageBegin()
 	// inside the editor (load in place) must not leave the previous world on
 	// screen while this one loads.
 	LoadTimeline::mark(QStringLiteral("cover+teardown"));
-	mViewport->beginSceneLoad(mProject ? mProject->getProjectName() : QString());
+	mViewport->beginSceneLoad();
 
 	mHost->teardownWorld();
 }
@@ -560,7 +560,7 @@ void ProjectRunner::startOpenRun(bool playMode)
 	// nothing has presented in between).
 	mOpenRefusal.clear();
 	resetDialog();
-	mViewport->beginSceneLoad(mProject ? mProject->getProjectName() : QString());
+	mViewport->beginSceneLoad();
 
 	// ---- the reads: the runner's workers, connections of their own ---------
 	// (OPEN-PATH-1 stage 2, services/openreads.h): the session set's Object

@@ -131,6 +131,9 @@ void Toast::reposition()
 	case Anchor::WindowCentre:
 		topLeft = QPoint(area.center().x() - mine.width() / 2, area.center().y() - mine.height() / 2);
 		break;
+	case Anchor::WindowTopLeft:
+		topLeft = area.topLeft() + QPoint(mMargin, mMargin);
+		break;
 	case Anchor::WindowBottom:
 	default:
 		// BOTTOM-CENTRE OF THE APP WINDOW — the owner's rule for every message

@@ -191,6 +191,7 @@ jah_gpu_row(project.open_dialog WARM_HOME "${_dialog_home}" CLASS app TIER low N
          FRAMES 140   # its BOUND: the fixture's create (~20 boundary frames) + 2, the open's ~15 + K_STEP 24, x2
          COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/open_dialog.sh $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
                  ${CMAKE_CURRENT_SOURCE_DIR}/e2e_open_dialog_fixture.js ${CMAKE_CURRENT_SOURCE_DIR}/e2e_open_dialog.js
+                 project.open_dialog
          WORKING_DIRECTORY ${_dialog_home}/run)
 set_tests_properties(project.open_dialog PROPERTIES
     ENVIRONMENT "HOME=${_dialog_home};JAHSHAKA_DATA_ROOT=${_dialog_home}/.local/share/Jahshaka"
@@ -199,4 +200,27 @@ jah_tsan_blocked(project.open_dialog)   # spawns the app: see jah_tsan_blocked
 if(TEST project.open_dialog)
     jah_fresh_home_fixture(project.open_dialog.fresh_home openDialogFreshHome "${_dialog_home}" WARM LABELS "openasync")
     set_property(TEST project.open_dialog APPEND PROPERTY FIXTURES_REQUIRED openDialogFreshHome)
+endif()
+
+# ui.build_toast — WHAT BUILDS IN THE BACKGROUND, TOP LEFT, ONE BAR PER SET (SHADER-SYSTEM-1 7.4b-2; the laws and the red
+# are e2e_build_toast.js's head): project.open_dialog's two launches and fixture world (its 12 permutations the open's
+# home never compiled), the open's bound tuned to 0 (app.openBound) so the step reveals by the bound with the 12 in
+# flight - the toast takes over with no poll where neither it nor the dialog is up, its bars are the verb's rows, they
+# fall to done, it hides, it never takes focus; CONTROL: no toast at rest. NEVER PROMOTED, as project.open_dialog.
+set(_toast_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-build-toast)
+file(MAKE_DIRECTORY ${_toast_home}/run)
+jah_gpu_row(ui.build_toast WARM_HOME "${_toast_home}" CLASS app TIER low NEEDS NONE TEST_WINDOW
+         NO_PROMOTE "its subject is the open's compile of 12 permutations no other row draws: a promoted run caches them"
+         FRAMES 700   # its BOUND: the fixture's create ~22, the rest's settle 30, the open's ~15, the toast's life kFrames 600
+         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/open_dialog.sh $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
+                 ${CMAKE_CURRENT_SOURCE_DIR}/e2e_open_dialog_fixture.js ${CMAKE_CURRENT_SOURCE_DIR}/e2e_build_toast.js
+                 ui.build_toast
+         WORKING_DIRECTORY ${_toast_home}/run)
+set_tests_properties(ui.build_toast PROPERTIES
+    ENVIRONMENT "HOME=${_toast_home};JAHSHAKA_DATA_ROOT=${_toast_home}/.local/share/Jahshaka"
+    TIMEOUT 60 LABELS "openasync")
+jah_tsan_blocked(ui.build_toast)   # spawns the app: see jah_tsan_blocked
+if(TEST ui.build_toast)
+    jah_fresh_home_fixture(ui.build_toast.fresh_home buildToastFreshHome "${_toast_home}" WARM LABELS "openasync")
+    set_property(TEST ui.build_toast APPEND PROPERTY FIXTURES_REQUIRED buildToastFreshHome)
 endif()

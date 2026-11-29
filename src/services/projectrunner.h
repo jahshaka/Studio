@@ -149,6 +149,9 @@ public:
     unsigned sliceBoundaryFrames() const { return mSliceBoundaryFrames; }
     /// The open's dialog as it last showed (SHADER-SYSTEM-1 7.3, app.openStats).
     opendialog::State openDialog() const { return mDialog; }
+    /// THE OPEN's BOUND in force, ms (opendialog::kBoundMs unless app.openBound set another: a development build's).
+    long long openBoundMs() const { return mOpenClock.boundMs; }
+    void setOpenBoundMs(long long ms) { mOpenClock.boundMs = ms; }
 
     // ---- the create ----------------------------------------------------------
     /// Creates the world of the project `guid` (a row createProjectShell has

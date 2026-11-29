@@ -42,6 +42,8 @@ public:
     unsigned openSliceBoundaries() const override;
     unsigned openSliceBoundaryFrames() const override;
     opendialog::State openDialog() const override;
+    long long openBoundMs() const override;
+    void setOpenBoundMs(long long ms) override;
     bool startProjectExport(const QString &guid, const QString &zipPath, QString *why) override;
     bool startInteractiveImport(const QStringList &files) override;
     ProjectManager * projectPage() const override;

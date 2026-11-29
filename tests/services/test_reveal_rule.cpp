@@ -42,6 +42,8 @@ int main()
 {
     const long long B = opendialog::kBoundMs;
     CHECK(B == 5000, "the bound is the owner's number, 5000 ms (%lld)", B);
+    // THE DEFAULT PINNED (the lead's ruling on app.openBound): a clock nobody tuned holds the owner's number
+    CHECK(opendialog::OpenClock{}.boundMs == 5000, "an untuned open's bound is 5000 ms (%lld)", opendialog::OpenClock{}.boundMs);
 
     // (1) NEVER LANDS: turns of 1 ms from 0; the bound's turn and not one before.
     const Outcome never = run(0, 1, -1, 2 * B);

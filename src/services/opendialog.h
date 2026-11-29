@@ -37,6 +37,8 @@ using Clock = long long (*)();
 struct OpenClock {
     Clock clock = nullptr;
     long long startMs = 0;
+    /// The bound in force (kBoundMs unless app.openBound, a development build's tuning, set another).
+    long long boundMs = kBoundMs;
     /// The step's start: the bound counts from here.
     void start() { startMs = clock(); }
     /// Once a turn, over the frame the turn just read: the predicate first (a set that lands on the bound's own turn
@@ -44,7 +46,7 @@ struct OpenClock {
     End decide(bool landed) const
     {
         if (landed) return End::Predicate;
-        return clock() - startMs >= kBoundMs ? End::Bound : End::None;
+        return clock() - startMs >= boundMs ? End::Bound : End::None;
     }
 };
 

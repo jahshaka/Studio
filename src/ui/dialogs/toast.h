@@ -27,6 +27,8 @@ For more information see the LICENSE file
 //                          readout: snap size, fly speed)
 //   Anchor::WindowCentre   the middle of the owner window (the blocking
 //                          "the 3D view is unavailable" message)
+//   Anchor::WindowTopLeft  the top-left corner of the owner window, inset (the
+//                          background builds' BuildToast, ui/dialogs/buildtoast.h)
 //
 // A Toast is a FRAMELESS TOP-LEVEL (Qt::Window) parented to a widget for
 // ownership only, so its geometry is in SCREEN coordinates — the anchor maths
@@ -44,7 +46,7 @@ class Toast : public QFrame
     Q_OBJECT
 
 public:
-    enum class Anchor { WindowBottom, WindowCentre, WidgetTop };
+    enum class Anchor { WindowBottom, WindowCentre, WidgetTop, WindowTopLeft };
 
     Toast(QWidget *parent = nullptr);
 
@@ -63,19 +65,20 @@ protected:
     void showEvent(QShowEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
-private:
     /// The one placement. Called on show, and on every move/resize of the
-    /// window the toast is anchored to.
+    /// window the toast is anchored to (and by a BuildToast whose rows changed).
     void reposition();
     QWidget *ownerWindow() const;
 
     QVBoxLayout *toastLayout;
+    QLabel *caption;
+    QLabel *info;
+
+private:
     /// ONE hold timer, restarted per message: a REUSED toast used to arm a new
     /// single-shot per call, so the previous message's timer hid the new one
     /// early (audit F-D6).
     QTimer mHold;
-    QLabel *caption;
-    QLabel *info;
     Anchor mAnchor = Anchor::WindowBottom;
     QPointer<QWidget> mAnchorWidget;
     /// Distance from the anchored edge, in pixels.

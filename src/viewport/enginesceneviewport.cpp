@@ -167,12 +167,9 @@ EngineSceneViewport::EngineSceneViewport(const std::shared_ptr<Engine> &engine,
             mBudgetedSync = true;
             syncFrame(-1.0f, recordable);
             mBudgetedSync = false;
-            // WHAT THE LAST FRAME LEFT OWED (OPEN_COVER_SPEC §2.1, lane
-            // OPEN-COVER-2b). Sampled HERE, once per driver tick and before the
-            // overlay is composed, because two of its three numbers are
-            // DIFFERENCES across frames: the indicator drawn this frame
-            // describes the state the previous frame ended in.
-            sampleStreamingWork(true);
+            // WHAT THE LAST FRAME LEFT OWED (OPEN_COVER_SPEC §2.1): sampled once
+            // per driver tick, because its shader term is a DIFFERENCE across frames.
+            sampleStreamingWork();
             // The cover comes down here, one frame BEHIND the present that
             // earned it: framesPresented counts frames already on screen.
             refreshOverlay();
@@ -3323,10 +3320,10 @@ void EngineSceneViewport::renderFrames(int n, float dt)
         const bool recordable = !offline || mTimelineFrames;
         if (offline && recordable) waitRecorderReady();
         syncFrame(dt, recordable);
-        // The indicator's reading is per FRAME THIS VIEWPORT DREW, whoever
+        // The owed work's reading is per FRAME THIS VIEWPORT DREW, whoever
         // drove it (OPEN_COVER_SPEC §2.1): the open runner's slice boundaries
         // come through here, and during a load they are most of the frames.
-        sampleStreamingWork(false);
+        sampleStreamingWork();
         ++mFrameEpoch;
         // A SCRIPTED frame is not a driver frame, and a capture taken while a
         // script runs must not read like the owner's own loop (§4.2's frame
@@ -4161,22 +4158,6 @@ jahshaka::engine::ViewOverlayDesc EngineSceneViewport::overlayDesc() const
         for (const QString &line : mStatsLines) d.lines.push_back(line.toStdString());
     }
 
-    // ---- the streaming indicator (OPEN_COVER_SPEC §2.1, lane OPEN-COVER-2b)
-    // ONE LINE, and it goes in the SAME text slot the stats readout uses —
-    // there is one caption in this HUD and one corner for it (the constraint is
-    // written down on ViewOverlayDesc). So: alone, it sits BOTTOM-LEFT, out of
-    // the way of everything; with the F3 readout or the piloting banner up it
-    // joins their block in the corner they chose, rather than fighting them for
-    // the caption. Empty while nothing is owed, which is nearly always.
-    const QString indicator = mStream.line;
-    if (!indicator.isEmpty()) {
-        if (!d.stats) {      // nothing else is using the caption
-            d.stats = true;
-            d.corner = jahshaka::engine::OverlayCorner::BottomLeft;
-        }
-        d.lines.push_back(indicator.toStdString());
-    }
-
     // A world is on its way: THE OPEN's BLACK COVER (SHADER-SYSTEM-1 7.3), from
     // beginSceneLoad to THE REVEAL (endSceneLoad), with no title - the open's one
     // blocking dialog says what is happening. Asked for explicitly by the host
@@ -4205,44 +4186,11 @@ jahshaka::engine::ViewOverlayDesc EngineSceneViewport::overlayDesc() const
 }
 
 // ---------------------------------------------------------------------------
-//  THE STREAMING INDICATOR (SPECS/OPEN_COVER_SPEC.md §2.1/§3, lane OPEN-COVER-2b)
-//
-//  With the cover OFF — the default since the owner's pick — a world appears at
-//  once and fills in over the frames that follow: shaders compile, textures
-//  swap in for their fallbacks, the lighting arm builds one stage per frame.
-//  That is visible, and without a word from the app it looks like a glitch. So
-//  one line says what is still coming, and goes when nothing is.
-//
-//  THREE COUNTS, TWO OF WHICH ARE EXACT. The lighting arm's stages and the
-//  materials waiting on a texture are read straight off the engine
-//  (`Engine::streamingWork`, which reads the same scenes the pace rule reads,
-//  so the line cannot claim work the renderer is not doing). The shader term is
-//  a RATE, not a queue, and the header says why: a pipeline state object is
-//  generated when a renderable is first drawn, so nothing in this process knows
-//  how many are left. What the line shows is a count — compiled since this
-//  load began, labelled as such — and it keeps nothing alive: the line ends
-//  when the exact queues (and the mirror's owed meshes) settle (finding 11,
-//  kArrivalSettleSamples).
-
-// `driverFrame` IS THE SAFETY RULE, AND IT COST A GATE (scripting.e2e.atom_lods,
-// this lane's first gate). THE OVERLAY IS GEOMETRY: its text quads go through
-// the same render queue as the scene, so every character of this line ADDS
-// DRAW CALLS AND TRIANGLES to `app.renderStats().submittedTriangles` — which is
-// the number the LOD suites measure a level switch with. The first cut spent
-// the streaming window on DRIVER ticks only (that is what `mStreamFramesLeft`
-// is for, and a `--script` run has no driver ticks at all), so in a scripted
-// run the window never drained and the line came back on any frame that
-// happened to compile a shader, hundreds of frames after the load: the suite
-// read 2,035 triangles for a pose that must read the authored count.
-//
-// So after the load the line is a DRIVER-LOOP thing and nothing else. During
-// the load itself any frame may draw it — the runner's slice boundaries are the
-// only frames there are — and the first deterministic frame after the load
-// clears it with no hold at all, so a scripted run cannot carry it into a
-// measurement. THE GENERAL RULE, beside "a scripted frame renders complete":
-// anything the host draws OVER the scene is part of the scene's numbers, so it
-// belongs to the driver's frames only.
-void EngineSceneViewport::sampleStreamingWork(bool driverFrame)
+//  WHAT THE WORLD STILL OWES (SPECS/OPEN_COVER_SPEC.md §2.1, editor.viewportState's `streaming`/`pending`): read
+//  straight off the engine (`Engine::streamingWork`, the same scenes the pace rule reads) and the mirror, with the
+//  shader term a RATE - what the last frame compiled - never a queue. What builds is SAID by the top-left toast
+//  (SHADER-SYSTEM-1 7.4b-2, app.buildProgress); the HUD's bottom-left line it replaced is gone.
+void EngineSceneViewport::sampleStreamingWork()
 {
     if (!mEngine) return;
     const jahshaka::engine::StreamingWork &w = mEngine->published().streaming;   // the last frame's (U3 stage 2)
@@ -4253,27 +4201,6 @@ void EngineSceneViewport::sampleStreamingWork(bool driverFrame)
     mStream.shadersAtSample = w.shadersCompiled;
     if (w.materialsAwaitingTexture > mStream.texturesPeak)
         mStream.texturesPeak = w.materialsAwaitingTexture;
-    // ...and the line. Composed here, once per drawn frame, so the string the
-    // HUD draws and the string `editor.viewportState().indicator` reports are
-    // the same object and cannot disagree about a reading taken a microsecond
-    // apart. NO HOLD any more: the hold stopped the line blinking while the
-    // shader RATE kept it alive frame by frame; the line now ends once, at the
-    // settle, and cannot come back for this load.
-    // THE LOAD'S OWN COMPLETION (finding 11): a revealed driver frame that owes
-    // nothing — no mesh the mirror's budget left for later, no texture still
-    // drawing a fallback, no stage of the first lighting arm left — counts
-    // towards the settle; anything owed restarts it.
-    // A compiled shader is not owed work (no queue of them exists: a PSO is
-    // built when a renderable is first drawn), so it no longer keeps the line.
-    if (driverFrame && !mWorldArriving && !mStream.arrived) {
-        const StreamingPending p = streamingPending();
-        mStream.quietSamples = (p.textures || p.gi || p.meshes) ? 0 : mStream.quietSamples + 1;
-        if (mStream.quietSamples >= kArrivalSettleSamples) mStream.arrived = true;
-    }
-    mStream.line = composeIndicatorLine(driverFrame);
-    if (!mStream.line.isEmpty() && mMirror && mMirror->attachesOwed() > 0 &&
-        mStream.line.contains(QLatin1String("meshes to come")))
-        ++mStream.meshLines;
 }
 
 IEditorViewport::StreamingPending EngineSceneViewport::streamingPending() const
@@ -4305,72 +4232,6 @@ QString EngineSceneViewport::coverState() const
     case Cover::None:    break;
     }
     return QStringLiteral("none");
-}
-
-QString EngineSceneViewport::composeIndicatorLine(bool driverFrame) const
-{
-    // WHEN THE LINE IS UP: after THE REVEAL, while the DRIVER's streaming window
-    // is open AND something is actually owed (see the note on sampleStreamingWork
-    // for why the driver's frames and nobody else's). Outside a load it never
-    // appears: a texture arriving behind an asset drop is not a world loading.
-    // UNDER THE OPEN's BLACK COVER THERE IS NO LINE (SHADER-SYSTEM-1 7.3: the
-    // cover has no title; the open's dialog says what is happening): the HUD
-    // draws the stats text OVER the cover fill by design (jahshaka/engine/
-    // Overlay.h on ViewOverlayDesc::lines). One test, before anything else.
-    // `mWorldArriving` is the host's own flag: raised in beginSceneLoad, lowered
-    // at endSceneLoad, sticky across clearScene on purpose.
-    if (mWorldArriving) return QString();
-    // AND NOTHING IS DRAWN WHERE NOTHING CAN BE SEEN. A load that runs with
-    // this viewport hidden — every create and every open from the Desktop
-    // page, which is most of them — still draws frames here (the open runner
-    // renders one at every slice boundary), and a line composed for those is
-    // pure cost AND pure risk: the overlay is geometry, so its quads land in
-    // the `submittedTriangles` of frames a suite may be measuring, which is
-    // the defect scripting.e2e.atom_lods caught once already. The owner loses
-    // nothing: the page switch at the reveal is what makes this viewport
-    // visible, and the line appears on the first frame he can actually see.
-    if (!isVisible()) return QString();
-
-    const StreamingPending p = streamingPending();
-    // AFTER THE REVEAL the line is a DRIVER-frame thing (see sampleStreamingWork)
-    // and lives until the load has ARRIVED — the settle law, counted in samples
-    // (kArrivalSettleSamples), never a window of frames that a slow frame
-    // stretches into minutes.
-    if (!driverFrame || mStream.arrived) return QString();
-
-    // ASCII ONLY, and it is not a style choice: the overlay font is Ogre's
-    // `DebugFont` (irisgl/engine/src/OgreOverlayHud.cpp), whose glyph range
-    // stops at the ASCII block — an em dash, a middle dot or an ellipsis in
-    // this line renders as a BLANK, silently, and the first cut of this lane
-    // photographed exactly that ("Loading Grand Showroom 2   shaders 15").
-    const QString name = mLoadingTitle.trimmed();
-    QString line = name.isEmpty() ? tr("Loading world") : tr("Loading %1").arg(name);
-    QStringList terms;
-    // Progress, not a queue (see the note above). Shown while this load has
-    // built any at all.
-    // NO DENOMINATOR (the Fable read, item 5). `shadersExpected` is the
-    // PREVIOUS SESSION's whole total — everything it compiled or read from the
-    // cache, boot included — so "12/45" invited the reader to see a load that
-    // is 27 % done when the 45 is not this load's number at all. A count that
-    // is only a count says what it is. A real denominator would have to come
-    // from something that knows THIS world's permutation set (the warm-up
-    // slice's own built count is the candidate); until one exists there is none.
-    // LABELLED FOR WHAT IT IS (finding 11): the shaders THIS load has compiled,
-    // a running count and never a queue — "shaders 10" read as ten owed.
-    if (p.shadersThisLoad == 1) terms << tr("1 shader compiled");
-    else if (p.shadersThisLoad) terms << tr("%1 shaders compiled").arg(p.shadersThisLoad);
-    // Only while something is STILL waiting: "textures 1/1" after the last one
-    // landed is a term that says nothing and never leaves.
-    if (p.textures) {
-        terms << tr("textures %1/%2")
-                     .arg(p.texturesThisLoad - p.textures)
-                     .arg(p.texturesThisLoad);
-    }
-    // EXACT: the mesh nodes the mirror's budget left for the next ticks.
-    if (p.meshes) terms << tr("meshes to come %1").arg(p.meshes);
-    if (p.gi) terms << tr("lighting...");
-    if (terms.isEmpty()) return line + QStringLiteral("...");
-    return line + QStringLiteral(" - ") + terms.join(QStringLiteral("  "));
 }
 
 void EngineSceneViewport::refreshOverlay()
@@ -4463,7 +4324,6 @@ void EngineSceneViewport::presentCovered(int frames)
     const bool wasEnabled = view()->pushedEnabled();
     view()->setEnabled(true);
     for (int i = 0; i < frames; ++i) {
-        sampleStreamingWork(false);
         ++mFrameEpoch;
         // NAMED (SHADER-SYSTEM-1 7a; shadercache.app.* count it, bar 0): a frame of the bound scene before the
         // mirror's first sync draws a world with nothing of the document in it.
@@ -4516,7 +4376,6 @@ void EngineSceneViewport::presentBackground()
     // presentCovered does.
     const bool wasEnabled = view()->pushedEnabled();
     view()->setEnabled(true);
-    sampleStreamingWork(false);
     ++mFrameEpoch;
     mEngine->renderOneFrame();
     devicelossend::checkAfterFrame(mEngine.get());
@@ -4526,12 +4385,11 @@ void EngineSceneViewport::presentBackground()
     view()->setEnabled(wasEnabled);
 }
 
-void EngineSceneViewport::beginSceneLoad(const QString &title)
+void EngineSceneViewport::beginSceneLoad()
 {
     // The world on screen (if any) is about to be replaced: nothing presented
     // from here on belongs to the old one.
     mPresentBaseline = presentedNow();
-    mLoadingTitle = title;
     mOpenStep.running = false;   // an abandoned open's step never ended: this open's step starts its own
     // THE OPEN's BLACK COVER IS ALWAYS UP from here to THE REVEAL (SHADER-SYSTEM-1
     // 7.3; the preference that switched it is removed): `mWorldArriving` below.
@@ -4583,12 +4441,11 @@ void EngineSceneViewport::beginSceneLoad(const QString &title)
     // that is not on screen. For that stretch the user sees the watermark, in
     // this build exactly as in the one before it. That is a Studio question
     // (why the panel rebuild hides the viewport), not an engine one.
-    // The indicator's baselines. `shadersAtLoad` is the engine's running
+    // The owed work's baselines. `shadersAtLoad` is the engine's running
     // compile total right now, so the progress pair counts THIS load's
     // compiles and not the boot's.
     {
         mStream = StreamSample();
-        mStream.arrived = false;   // this load has not arrived until it settles
         if (mEngine) {
             const jahshaka::engine::StreamingWork &w = mEngine->published().streaming;   // the last frame's (U3 stage 2)
             mStream.shadersAtLoad = mStream.shadersAtSample = w.shadersCompiled;
@@ -4879,7 +4736,6 @@ void EngineSceneViewport::clearScene()
     mScene.reset();
     mSelectedNode.reset();
     // No world bound: the cover says so (and the next bind starts from here).
-    mLoadingTitle.clear();
     // `mWorldArriving` is deliberately NOT cleared: an open raises it and then
     // calls this to tear the OLD world down, so clearing it here would hand the
     // world being installed a scene that builds its whole GI arm behind the
