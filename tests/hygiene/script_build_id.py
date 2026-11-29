@@ -20,7 +20,12 @@ at every command edit. jahengine/ is its own executable, outside the list by con
      arguments, its source list remapped onto a scratch copy of every input plus every script source: (a) the copy's ID
      equals the build's generated header (the build is current: this IS its computation); (b) a comment appended to the
      copy of src/script/commands_node.cpp leaves the ID unchanged; (c) THE CONTROL: a comment appended to the copy of
-     src/OgreEngine.cpp (an input) moves it.
+     src/OgreEngine.cpp (an input) moves it; (d) a comment appended to the copy of src/BuildSets.h, a PRIVATE header
+     (SHADER-SYSTEM-1 launch 8: 27 of them were in no list, an edit of one left the ID), moves it.
+  B4 EVERY FILE THE ENGINE's SOURCES INCLUDE IS AN INPUT (the same launch): each quoted #include of a listed file,
+     followed transitively (resolved against the including file's directory, irisgl/engine/src and irisgl/engine/include),
+     that names a file under irisgl/engine/ outside the script host's directories is in the list. An include no tree
+     file answers (a generated header: the SPIR-V, the id's own) is the build's. Its control: includes followed > 100.
 
 usage: script_build_id.py <source-root> <build dir> <cmake>
 Its self-test runs first, on synthetic text: each rule red on a violation, green on the allowed form.
@@ -100,6 +105,36 @@ def b2_bad(root):
     return bad, files, n
 
 
+QUOTED = re.compile(r'^\s*#\s*include\s*"([^"]+)"', re.MULTILINE)
+
+
+def b4_missing(sources, root):
+    """([tree-relative engine files the listed sources include, transitively, that are not listed], includes followed)."""
+    real = os.path.realpath(root)
+    rel = lambda p: os.path.relpath(os.path.realpath(p), real).replace(os.sep, "/")
+    listed = {rel(s) for s in sources}
+    bases = [os.path.join(real, "irisgl/engine/src"), os.path.join(real, "irisgl/engine/include")]
+    todo, seen, missing, followed = [os.path.realpath(s) for s in sources], set(), set(), 0
+    while todo:
+        f = todo.pop()
+        if f in seen or not os.path.isfile(f):
+            continue
+        seen.add(f)
+        for inc in QUOTED.findall(open(f, errors="replace").read()):
+            hit = next((os.path.realpath(os.path.join(b, inc)) for b in [os.path.dirname(f)] + bases
+                        if os.path.isfile(os.path.join(b, inc))), None)
+            if hit is None:
+                continue   # (a generated header: the build's)
+            followed += 1
+            r = rel(hit)
+            if not r.startswith("irisgl/engine/") or any(r.startswith(d + "/") for d in SCRIPT_DIRS):
+                continue
+            if r not in listed:
+                missing.add(r)
+            todo.append(hit)
+    return sorted(missing), followed
+
+
 def run_id(cmd, sources, out):
     """The ID EngineBuildId.cmake writes for `sources` (the build's other arguments as they are), or None."""
     args = [cmd["cmake"], "-DJAH_BUILD_ID_SOURCES=" + "|".join(sources)]
@@ -157,6 +192,20 @@ def self_test():
               "B2: the public headers, script/, the standard library, quickjs.h in js_*.cpp and an MCP header in "
               "jahengine/main.cpp pass; EnginePrivate.h, a public name that is no header, Ogre, the JS engine in a command "
               "file, Qt and an MCP header in a command file each FAIL (%s %s)" % (clean, dirty[0]))
+    with tempfile.TemporaryDirectory() as t:
+        write(t, "irisgl/engine/src/a.cpp", '#include "B.h"\n#include "rayquery/gen_spv.h"\n#include "script/commands.h"\n')
+        write(t, "irisgl/engine/src/B.h", '#include "atom/C.h"\n#include "jahshaka/engine/Engine.h"\n')
+        write(t, "irisgl/engine/src/atom/C.h", '#include "D.h"\n')
+        write(t, "irisgl/engine/src/atom/D.h", "")
+        write(t, "irisgl/engine/src/script/commands.h", "")
+        write(t, PUBLIC + "/Engine.h", "")
+        src = lambda *r: [os.path.join(t, "irisgl/engine", x) for x in r]
+        full = b4_missing(src("src/a.cpp", "src/B.h", "src/atom/C.h", "src/atom/D.h", "include/jahshaka/engine/Engine.h"), t)
+        short = b4_missing(src("src/a.cpp", "include/jahshaka/engine/Engine.h"), t)
+        check(full == ([], 5) and short[0] == ["irisgl/engine/src/B.h", "irisgl/engine/src/atom/C.h",
+                                               "irisgl/engine/src/atom/D.h"],
+              "B4 follows the includes transitively (by the file's own directory and the include roots) and names each "
+              "unlisted engine file; a generated header and a script header are not demanded (%s %s)" % (full, short))
     check(header_id('#pragma once\n#define JAHSHAKA_ENGINE_BUILD_ID "00ff"\n#define JAHSHAKA_SHADER_CACHE_CODE_ID "11"\n')
           == "00ff", "B3 reads the generated header's engine build id, not its other ids")
 
@@ -208,12 +257,24 @@ def main():
         with open(copy["irisgl/engine/src/OgreEngine.cpp"], "a") as f:
             f.write("// a comment: source.script_build_id's edit of an input (the control)\n")
         engine_edit = run_id(cmd, listed, out)
+        private = copy.get("irisgl/engine/src/BuildSets.h")
+        if private and private in listed:
+            with open(private, "a") as f:
+                f.write("// a comment: source.script_build_id's edit of a private header\n")
+        header_edit = run_id(cmd, listed, out)
     check(first is not None and first == built,
           "B3 (a) EngineBuildId.cmake on the copy gives the build's own ID (%s; the header: %s)" % (first, built))
     check(first is not None and script_edit == first,
           "B3 (b) an edit of src/script/commands_node.cpp leaves the ID (%s -> %s)" % (first, script_edit))
     check(first is not None and engine_edit is not None and engine_edit != first,
           "B3 (c) THE CONTROL: an edit of src/OgreEngine.cpp, an input, moves it (%s -> %s)" % (script_edit, engine_edit))
+    check(engine_edit is not None and header_edit is not None and header_edit != engine_edit,
+          "B3 (d) an edit of src/BuildSets.h, a private header, moves it (%s -> %s; in the list: %s)"
+          % (engine_edit, header_edit, bool(private and private in listed)))
+    missing, followed = b4_missing(sources, root)
+    check(not missing and followed > 100,
+          "B4 every engine file the %d inputs include (%d includes followed) is an input (%d not: %s)"
+          % (len(sources), followed, len(missing), missing[:30]))
     if FAILURES:
         print("source.script_build_id: FAILED (%d)" % len(FAILURES))
         return 1

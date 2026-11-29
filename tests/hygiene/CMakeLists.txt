@@ -929,7 +929,8 @@ jah_no_display(source.script_neutral)
 # build's own EngineBuildId.cmake inputs (build.ninja) name no file of irisgl/engine/src/script/ or jahengine/; those files
 # include only the public engine API, script/, the standard library and (js_*.cpp) the JS engine; and the ID, recomputed
 # by the build's own script on a scratch copy, is the build's, stays put when a command file is edited and moves when an
-# engine input is (script_build_id.py says the rules). Its self-test first.
+# engine input - a private header among them - is; and every engine file the inputs include is an input (B4, SHADER-SYSTEM-1
+# launch 8: 27 private headers were in no list) (script_build_id.py says the rules). Its self-test first.
 add_test(NAME source.script_build_id
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/script_build_id.py" "${CMAKE_SOURCE_DIR}"
                  "${CMAKE_BINARY_DIR}" "${CMAKE_COMMAND}")
