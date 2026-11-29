@@ -894,33 +894,6 @@ jah_gpu_row(gi.lobe_parity CLASS engine FRAMES 2 COMMAND test_gi_lobe_parity
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.lobe_parity PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 
-# gi.lobe_parity (MATERIAL-ENERGY-1 stage 4) - THE COUPLED DIFFUSE LOBE THE RAY JOBS COMPILE IS THE PIXEL'S: the fork's
-# JahBrdf / JahSpecularAlbedo as the build unwraps them for the ray jobs and the card's read (jah_card_view.glsl), on the
-# GPU through Engine::giLaw's test-only job, against the same fork text compiled as C++ (tests/support/lobe_energy.h) and
-# the card's store-and-read route against the pixel's lobe (test_gi_lobe_parity.cpp says the laws). An engine fixture: one
-# dispatch.
-include(${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake)
-add_executable(test_gi_lobe_parity test_gi_lobe_parity.cpp)
-set_target_properties(test_gi_lobe_parity PROPERTIES
-    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
-    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-    BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
-    INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
-target_compile_definitions(test_gi_lobe_parity PRIVATE
-    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
-    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
-target_include_directories(test_gi_lobe_parity PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
-jah_glsl_as_cpp(test_gi_lobe_parity OUT jah_lobe_pieces.h
-    PIECES "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahBrdf_piece_all.any"
-           "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahSpecularAlbedo_piece_all.any"
-    OUT_PARAMS 5 ARRAYS 0)
-target_link_libraries(test_gi_lobe_parity PRIVATE JahshakaEngine)
-add_dependencies(test_gi_lobe_parity JahshakaEngineMedia)
-jah_gpu_row(gi.lobe_parity CLASS engine FRAMES 2 COMMAND test_gi_lobe_parity
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(gi.lobe_parity PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
-
 # gi.leak_room (restored for PHOTON-7 stage 5, 5-3; held at 163d90223 in archive/tests/gi) — THE LEAK THROUGH A WALL,
 # the field's and THE CARDS': a sealed room with a lamp inside and a red one outside, the red that reaches the inside
 # is the leak (test_gi_leak_room.cpp says the laws). A fixture.
