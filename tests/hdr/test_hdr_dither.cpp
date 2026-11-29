@@ -44,7 +44,8 @@
 //   F  THE STAIRCASE IS GONE. The undithered picture's 9x9 local mean sits DEAD
 //      STILL for stretches of columns and then jumps — that is the band, on the
 //      picture the eye integrates. The dithered one must never sit still.
-//   G  ONE NOISE VALUE FOR ALL THREE CHANNELS: a grey world stays exactly grey.
+//   G  ONE NOISE VALUE FOR ALL THREE CHANNELS: a grey world stays grey but for the
+//      rare one-code splits the chain's float spread allows (the bar derived at G).
 //   H  THE ON-CODE IDENTITY, arithmetically (no picture can exhibit it).
 //   I  THE LDR BUFFER SMAA WORKS ON DOES NOT QUANTISE THE PICTURE A SECOND
 //      TIME — the lane's other defect, which has nothing to do with the dither
@@ -59,6 +60,7 @@
 #include "jahshaka/engine/EngineInspect.h"   // the engine\'s record of what the fixture pushed (U3 stage 2)
 #include "../support/enginetesthelpers.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -311,18 +313,34 @@ int main()
 
     // ---- G  ONE NOISE VALUE FOR ALL THREE CHANNELS -------------------------
     // The fixture is grey by construction — a white light on a grey albedo —
-    // so a picture that stays grey is the whole claim: the offset is one
-    // scalar, added to all three channels, which is what keeps the residual
-    // luminance noise instead of colour speckle.
+    // and the offset is one scalar, added to all three channels, which is what
+    // keeps the residual luminance noise instead of colour speckle.
+    // THE BAR, DERIVED (MATERIAL-ENERGY-1; the tool: spikes/m1c/b3fix/dither-G/derive_g.py). Before the floor a
+    // pixel's channels sit at x_r, x_g, x_b codes a float spread s apart: the quad's colour matrices (sRGB -> AP1 ->
+    // AP0 -> AP1 -> sRGB, their float32 rows; FinalToneMapping_ps.glsl:264, :98, :114, :276) and its per-channel
+    // pow / log / exp, each at the Vulkan spec's precision bound, to first order: s <= 0.00188 codes on every code
+    // 1..254 (the worst at code 188; the fixture's 235..247: 0.00159), the default grade (OgreChain.cpp:4137-4145).
+    // floor(x_c + 0.5 + n) with ONE n (JahDither.glsl) splits the channels only when a code boundary falls between
+    // them: n inside a window s wide of the noise's 0.996, so P(split) <= s / 0.996, and a split is ONE code
+    // (s < 1). Over the picture's N pixels the non-grey count's mean is at most N s / 0.996 (124 of 65536), the bar
+    // that plus four of its standard deviations (168): at ANY light level. A per-channel offset, the defect this
+    // guards, splits a pixel with probability 1/2 (three independent roundings): ~32768.
     {
+        constexpr double kSpread = 0.00188;    // codes: the chain's worst channel spread (above)
+        const double mu = double(gd.size()) * kSpread / 0.996;
+        const size_t bar = size_t(mu + 4.0 * std::sqrt(mu));
         size_t coloured = 0;
+        int split = 0;
         for (size_t i = 0; i < gd.size(); ++i) {
             const unsigned char *px = &dithered.rgba[i * 4];
-            if (px[0] != px[1] || px[1] != px[2]) ++coloured;
+            const int lo = std::min({ int(px[0]), int(px[1]), int(px[2]) });
+            const int hi = std::max({ int(px[0]), int(px[1]), int(px[2]) });
+            if (hi != lo) ++coloured;
+            split = std::max(split, hi - lo);
         }
-        CHECK(coloured == 0,
-              "G: the dithered picture of a grey world is still exactly grey on every pixel "
-              "(R == G == B; %zu pixels were not)", coloured);
+        CHECK(split <= 1 && coloured <= bar,
+              "G: the dithered picture of a grey world stays grey but for the float spread's one-code splits "
+              "(%zu pixels non-grey, bar %zu; the widest split %d code(s), bar 1)", coloured, bar, split);
     }
 
     // ---- H  THE ON-CODE IDENTITY -------------------------------------------
