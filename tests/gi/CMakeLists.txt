@@ -1742,23 +1742,23 @@ set_tests_properties(gi.async_arm_cold PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=o
 jah_gpu_row(gi.async_arm_warm CLASS engine FRAMES 900 COMMAND test_gi_async_arm_cold warm
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.async_arm_warm PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
-# gi.complete_joins (SHADER-SYSTEM-1 7a, R2 (c); re-derived at 7.1, BATCH 3) - A LATE COMPUTE PERMUTATION CHANGES WHEN AN
+# gi.async_same_picture (SHADER-SYSTEM-1 7a, R2 (c); re-derived at 7.1, BATCH 3) - A LATE COMPUTE PERMUTATION CHANGES WHEN AN
 # ASYNCHRONOUS SCENE's PICTURE ARRIVES, NEVER WHICH: an asynchronous scene with the background compiler held slow (the test
 # door shaders.serviceSlow) defers (it never joins), each frame that leaves work pending waits on the service (the
 # published state, an event), and it SETTLES on the picture a synchronous one settles on, within a code; its picture
-# before it is complete differs (the control). On the ray tier (NO-RAY-CUT-1 stage 0; test_gi_complete_joins.cpp).
-add_executable(test_gi_complete_joins test_gi_complete_joins.cpp)
-set_target_properties(test_gi_complete_joins PROPERTIES
+# before it is complete differs (the control). On the ray tier (NO-RAY-CUT-1 stage 0; test_gi_async_same_picture.cpp).
+add_executable(test_gi_async_same_picture test_gi_async_same_picture.cpp)
+set_target_properties(test_gi_async_same_picture PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
     CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
     INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
-target_compile_definitions(test_gi_complete_joins PRIVATE
+target_compile_definitions(test_gi_async_same_picture PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
-target_link_libraries(test_gi_complete_joins PRIVATE JahshakaEngine)
-add_dependencies(test_gi_complete_joins JahshakaEngineMedia)
-jah_gpu_row(gi.complete_joins CLASS engine FRAMES 110 COMMAND test_gi_complete_joins
+target_link_libraries(test_gi_async_same_picture PRIVATE JahshakaEngine)
+add_dependencies(test_gi_async_same_picture JahshakaEngineMedia)
+jah_gpu_row(gi.async_same_picture CLASS engine FRAMES 110 COMMAND test_gi_async_same_picture
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(gi.complete_joins PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
+set_tests_properties(gi.async_same_picture PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")

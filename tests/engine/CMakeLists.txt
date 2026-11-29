@@ -293,8 +293,8 @@ jah_gpu_row(sky.clones_share_pipelines CLASS engine FRAMES 8
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(sky.clones_share_pipelines PROPERTIES TIMEOUT 60 LABELS "engine")
 # sky.ibl_complete_joins (SHADER-SYSTEM-1 7a, R2 (b)) - A COMPLETE FRAME's CONVOLUTION BUILDS NO PIPELINE: an asynchronous
-# scene requests its convolution clones' pipelines as a set when they are made and a Complete frame joins them (counted);
-# a synchronous scene is the control (test_engine_ibl_complete_joins.cpp).
+# scene requests its convolution clones' pipelines on the service as a set when they are made and, never joining (7.1's one
+# async-shader rule), defers the dispatch until they land; a synchronous scene is the control (test_engine_ibl_complete_joins.cpp).
 add_executable(test_engine_ibl_complete_joins test_engine_ibl_complete_joins.cpp)
 set_target_properties(test_engine_ibl_complete_joins PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON

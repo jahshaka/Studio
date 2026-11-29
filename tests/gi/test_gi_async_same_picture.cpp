@@ -1,4 +1,4 @@
-// gi.complete_joins — A LATE COMPUTE PERMUTATION CHANGES WHEN AN ASYNCHRONOUS SCENE's PICTURE ARRIVES, NEVER WHICH PICTURE
+// gi.async_same_picture — A LATE COMPUTE PERMUTATION CHANGES WHEN AN ASYNCHRONOUS SCENE's PICTURE ARRIVES, NEVER WHICH PICTURE
 // (SHADER-SYSTEM-1 7a R2 (c); its laws re-derived at 7.1, BATCH 3). THE ONE ASYNC-SHADER RULE (the spec's domain rule): a
 // SYNCHRONOUS scene joins what is in flight; an ASYNCHRONOUS scene never joins and never drains - what is not ready is
 // deferred and marks a completeness term (term 64: a compute dispatch deferred), at ANY pace. The frame head says so in
@@ -170,7 +170,7 @@ static Run runOnce(bool slowAsync)
     // THE SITES THIS SCENE REACHES (declared, asserted on frame 1): the gather (a ray scene's every view), the store;
     // the voxel GI's arm and record, the atmosphere's tables and the convolution.
     enginetest::declareRoutes(view, scene, enginetest::Routes().gather().store(),
-                              slowAsync ? "gi.complete_joins S's view" : "gi.complete_joins R's view");
+                              slowAsync ? "gi.async_same_picture S's view" : "gi.async_same_picture R's view");
     if (slowAsync) e->setArm("shaders.serviceSlow", kServiceSlowMs);
     Image prev;
     int still = 0;
@@ -205,7 +205,7 @@ static Run runOnce(bool slowAsync)
 
 int main()
 {
-    std::printf("== gi.complete_joins: asynchronous building changes WHEN the picture arrives, never WHICH picture\n");
+    std::printf("== gi.async_same_picture: asynchronous building changes WHEN the picture arrives, never WHICH picture\n");
     const Run ref = runOnce(false);
     const Run slow = runOnce(true);
     CHECK(ref.ok && slow.ok, "both runs drew and read every frame");
@@ -223,7 +223,7 @@ int main()
                                           "pixels over one code; %d incomplete frames) - the comparison sees a late "
                                           "picture", earlyOver, slow.incompleteFrames);
     CHECK(over == 0, "(1) S's settled picture is R's settled picture within one code on every pixel (%d over)", over);
-    if (failures) std::printf("gi.complete_joins: FAIL (%d)\n", failures);
-    else std::printf("gi.complete_joins: PASS\n");
+    if (failures) std::printf("gi.async_same_picture: FAIL (%d)\n", failures);
+    else std::printf("gi.async_same_picture: PASS\n");
     return failures ? 1 : 0;
 }

@@ -5,9 +5,8 @@
 // are COMPLETE outside a load, where the one async-shader rule (OgreScene::compilesInBackground) makes the convolution
 // run in the frame - so the editor's first frames built IblSpecular/Integrate/3/mip0-7 inside a frame
 // (spikes/shader-system/ss7/gategap-red2). Now a scene that compiles in the background requests the clones' pipelines on
-// the service as a set when the workspace makes them (OgreScene::convolvePendingIbl), and a Complete frame's dispatch
-// JOINS that in-flight request (HlmsCompute::dispatch -> waitForAsyncPermutation) instead of building it: counted, as
-// AsyncShaderStats::computeJoins (stage 7 brings the frame thread's joins to 0).
+// the service as a set when the workspace makes them (OgreScene::convolvePendingIbl) and, never joining (7.1's one
+// async-shader rule: only a synchronous scene joins), defers the dispatch until that set has landed instead of building it.
 // THE SCRIPT: one engine on the rig's shared cache; every frame on the default COMPLETE pace (the editor's). Scene A (an
 // atmosphere sky) in an asynchronous offscreen view, frames until its environment has landed and nothing is pending;
 // then scene B, the same sky, in a second asynchronous view, until B has landed; then scene C, the same sky, in a
