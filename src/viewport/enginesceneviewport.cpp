@@ -3118,6 +3118,7 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     out.voxelSideDispatches = quint64(st.voxelSides.dispatches);
     out.voxelSideWaits = quint64(st.voxelSides.waits);
     out.voxelSideRouteChanges = quint64(st.voxelSides.routeChanges);
+    out.voxelSideFallbacks = quint64(st.voxelSides.fallbacks);
     out.feedbackRests        = double(st.feedbackRests);
     out.feedbackOwed         = st.feedbackOwed;
     out.chainInjectionRefusals   = double(st.chainInjectionRefusals);
