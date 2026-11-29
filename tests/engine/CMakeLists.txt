@@ -756,10 +756,11 @@ jah_gpu_row(script.reflector_attach_quiet CLASS engine FRAMES 10
 set_tests_properties(script.reflector_attach_quiet PROPERTIES TIMEOUT 60 LABELS "engine")
 
 # engine.shader_classes (SHADER-SYSTEM-1 7.E) — THE COUNTS BY CLASS, LIVE: an asynchronous view, two materials and the GI's
-# compute permutations requested on the slow service, drained by engine.shaders.wait - per class resolved == requests at
-# rest (no ahead request, no move), the control frame graphics >= 2 and frame compute >= 1. A script run by jahengine.
-# 4 frames.
-jah_gpu_row(engine.shader_classes CLASS engine FRAMES 4
+# compute permutations requested on the slow service; THE SETTLE waits on the published state (rounds of engine.shaders.wait
+# and one frame until a frame asks nothing new, bounded by the sky's chain depth: 7.1's asynchronous frame never joins) -
+# per class resolved == requests at rest (no ahead request, no move), the control frame graphics >= 2 and frame compute
+# >= 1. A script run by jahengine. 9 frames at most (3 + 6 rounds).
+jah_gpu_row(engine.shader_classes CLASS engine FRAMES 9
          COLD "the subject is the compiler's REQUESTS: a permutation a warm cache holds is never requested (jahengine with no cache dir)"
          COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_shader_classes.js" --test-doors --name engine.shader_classes
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")

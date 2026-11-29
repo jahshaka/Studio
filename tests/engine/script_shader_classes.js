@@ -5,12 +5,23 @@
 // THE LAW, AT REST: the background compiler counts a REQUEST as an entry into a class (frame graphics, frame compute,
 // ahead) and a resolve by the class the job is in when it is published (the fork's HlmsAsyncCompiler::getJahRequests /
 // getJahResolved, published as engine.published().shaders' six totals). This scene asks nothing AHEAD (no ray route owed,
-// no ahead pass) and moves nothing, so once engine.shaders.wait has drained the service, per class resolved == requests.
+// no ahead pass) and moves nothing, so AT REST (THE SETTLE, below) per class resolved == requests.
+// THE SETTLE (BATCH 3, 7.1's rule: an asynchronous-only frame never joins a compute request - irisgl OgreEngine.cpp's
+// frame head, _jahSetFrameOwesPicture): a deferred job lands on the service and its DEPENDENT is first requested on the
+// frame its site next runs - the atmosphere's chain stops at its first deferred table (OgreAtmosphere.cpp, update()), so
+// Transmittance, MultiScatter, SkyView and Aerial are asked one after another; the sky's capture is then convolved (its
+// set of mips asked together, OgreSky.cpp convolvePendingIbl) and a material's permutation follows the landed
+// environment. So the read waits on the PUBLISHED state: rounds of engine.shaders.wait (the service drained: an event)
+// and one frame, until a round's frame asks nothing new and nothing is pending. THE BOUND, kRounds: the chain's depth
+// after the first frames - MultiScatter, SkyView, Aerial, the convolution's set, the material that samples it (5,
+// measured frames only: spikes/shader-system-1/w2/batch3/measureA.txt, at rest at frame 825) - plus the quiet round: 6.
+// A settle not at rest by then FAILS the row. RED ONCE of the settle: one round (the batch 3 split run's own output,
+// kept: spikes/shader-system-1/w2/red-once/engine.shader_classes.settle.txt - frame compute 11/12, pending 1).
 // THE CONTROL: the asynchronous view's two materials (a PBR floor, an unlit box) are graphics requests and the scene's
 // atmosphere sky asks compute permutations (its tables, the IBL convolution; no ray tier): frameGraphicsRequests >= 2, frameComputeRequests >= 1 - above zero, so the
 // law is not an empty pass. The slow-service door (shaders.serviceSlow, 20 ms a job) keeps jobs pending across frames.
 // RED ONCE (kept: spikes/shader-system-1/w1/red-once/engine.shader_classes.txt): finish() counting every resolve as AHEAD.
-// 3 frames, the wait, 1 frame (the counters as the frame after the wait publishes them).
+// 3 frames, then the settle's rounds (a wait and 1 frame each: the counters as the frame after the wait publishes them).
 
 const view = engine.view.createOffscreen({name: "classes", width: 64, height: 64, background: [0, 0, 0, 1]});
 const scene = engine.scene.create("classes");
@@ -34,9 +45,20 @@ engine.light.set(scene, sun, {type: "directional", colour: [1, 1, 1, 1], intensi
 engine.view.lookAt(view, {eye: [5, 3, 5], target: [0, 0, 0]});
 host.check({ok: engine.scene.setSky(scene, {mode: "atmosphere"}), what: "an atmosphere sky (its tables and the IBL convolution: compute permutations)"});
 engine.frames(3);
-engine.shaders.wait();
-engine.frames(1);
-const s = engine.published({select: ["shaders"]}).shaders;
+const kRounds = 6;
+const asked = (t) => t.frameGraphicsRequests + t.frameComputeRequests + t.aheadRequests;
+let s = engine.published({select: ["shaders"]}).shaders;
+let rounds = 0, atRest = false;
+while (!atRest && rounds < kRounds) {
+    const before = asked(s);
+    engine.shaders.wait();
+    engine.frames(1);
+    ++rounds;
+    s = engine.published({select: ["shaders"]}).shaders;
+    atRest = asked(s) === before && s.pending === 0;
+}
+host.check({ok: atRest, what: "THE BOUND: at rest within " + kRounds + " rounds (" + rounds + " round(s); a round's frame " +
+                              "asked nothing new and nothing is pending)"});
 const line = "frame graphics " + s.frameGraphicsResolved + "/" + s.frameGraphicsRequests + ", frame compute " +
              s.frameComputeResolved + "/" + s.frameComputeRequests + ", ahead " + s.aheadResolved + "/" + s.aheadRequests +
              " (resolved/requests), pending " + s.pending;
