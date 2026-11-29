@@ -750,3 +750,4 @@ gi.feedback_facing_pair.fixed 9.31  solo 2026-11-29 at 443b6eb2e, BY HAND from s
 engine.cache_refused_device 0.74  solo 2026-11-29 at 99ca94773 (spec.sh reprice, run 20261129T184455-99ca94773-p1111862)
 lab.building_rows 0.00  solo 2026-11-29 at 5e443931f (spec.sh reprice, run 20261129T194337-5e443931f-p1778960)
 shadercache.replay_use 4.11  solo 2026-11-29 at 5624238f4 (spec.sh reprice, run 20261129T200215-5624238f4-p1944007)
+engine.compile_reasons 0.00  solo 2026-11-29 at 5535e23bb (spec.sh reprice, run 20261129T203536-5535e23bb-p2535682)
