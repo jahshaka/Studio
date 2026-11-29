@@ -17,7 +17,7 @@
 #   (3) the law is kJahRqStepLaw = 1024u and the bound kJahRqStepBound = 4u * kJahRqStepLaw, and the host's mirror
 #       (ScreenProbeGather.h kRayQueryStepLaw / kRayQueryStepBound) holds the same numbers;
 #   (4) A CUT RAY ANSWERS AS OCCLUDED (the lead's ruling (B)): JAH_RQ_LOOP_BEGIN_ raises its `cut` flag at the bound,
-#       JAH_RQ_PROCEED_TRANSMIT sets its T to 0 on it, and every call of JAH_RQ_PROCEED, _PANES and _OPAQUE names a
+#       JAH_RQ_PROCEED_TRANSMIT sets its T to 0 on it, and every call of JAH_RQ_PROCEED, _PANES, _OPAQUE and _CROSSINGS names a
 #       `cut` flag that its caller READS again within the next 12 code lines (the flag never left unread);
 #   (5) EVERY RAY's INPUTS ARE DEFINED (the lead's calls 2-3): `jahRqInit(` appears only in the seam's own #define and
 #       ONCE in jah_rq_alpha.glsl's #define JAH_RQ_INIT, which tests the ray by jahRqRayDefined (finite3 / finite1 - the
@@ -37,7 +37,7 @@
 #       named); inside its body every counter exit `it<name> >= <bound>` is one of its named exits (a new exit red);
 #       each bound is built from resolutions that come ONLY from jahVoxResAtLaw( (the one clamped form: finite3, then
 #       [1, kJahVoxResMax]), defined once.
-# The row prints the loops it found through the counted family (the four JAH_RQ_PROCEED forms' call sites).
+# The row prints the loops it found through the counted family (the five JAH_RQ_PROCEED forms' call sites).
 # A NEGATIVE CONTROL runs first: synthetic trees with a raw loop, a family head with no cut, a bound a door can raise
 # and a mirror that differs (each red), a raw loop inside a comment and the lawful shape (green).
 #
@@ -58,10 +58,10 @@ MIRROR = "src/ScreenProbeGather.h"
 SRC_EXTS = (".comp", ".glsl", ".vert", ".frag")
 MEDIA_EXTS = (".glsl", ".any")
 PROCEED = re.compile(r"\bjahRqProceed\s*\(")
-FAMILY = re.compile(r"\b(JAH_RQ_PROCEED(?:_TRANSMIT|_PANES|_OPAQUE)?)\s*\(")
+FAMILY = re.compile(r"\b(JAH_RQ_PROCEED(?:_TRANSMIT|_PANES|_OPAQUE|_CROSSINGS)?)\s*\(")
 INIT = re.compile(r"\bjahRqInit\s*\(")
 INIT_CALL = re.compile(r"\bJAH_RQ_INIT\s*\(")
-FLAGGED = re.compile(r"\bJAH_RQ_PROCEED(?:_PANES|_OPAQUE)?\s*\(([^()]*)\)")
+FLAGGED = re.compile(r"\bJAH_RQ_PROCEED(?:_PANES|_OPAQUE|_CROSSINGS)?\s*\(([^()]*)\)")
 LAW = 1024
 PENDING = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ray_count_loops_pending.txt")
 kPendingAtMost = 29   # (26 + the final re-read's three: jah_inject_visibility.glsl:311 maxSteps from p_chainRes (:286, float-steered: F1's kind), rq_probe_resume.comp:245 blocks = uint( r.blocks.w ), rq_hit_composite.comp:160 last <= capacity = uint( p.list.x ) - all three untested)

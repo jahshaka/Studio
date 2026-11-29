@@ -745,7 +745,7 @@ engine.ray_refusal 1.80  solo 2026-11-29 at 99ca94773 (spec.sh reprice, run 2026
 gi.reference_lambert_limit 3.47  solo 2026-11-29 at 99ca94773 (spec.sh reprice, run 20261129T184440-99ca94773-p1110315)
 gi.reference_separable 0.48  solo 2026-11-29 at 99ca94773 (spec.sh reprice, run 20261129T184445-99ca94773-p1110392)
 gi.reference_lookup 0.02  solo 2026-11-29 at 99ca94773 (spec.sh reprice, run 20261129T184444-99ca94773-p1110353)
-gi.feedback_closed_box.fixed 2.84  solo 2026-11-29 at 443b6eb2e, BY HAND from spec.sh reprice's solo run (spec-logs/reprice-2026-11-29T160433+0100): RED AS BUILT - the model's amount, GATHER-TRUTH-1 stage 0's acceptance (reprice refuses a red's price)
+gi.feedback_closed_box.fixed 4.03  by hand (spec.sh reprice, 2026-11-29)
 gi.feedback_facing_pair.fixed 9.31  solo 2026-11-29 at 443b6eb2e, BY HAND from spec.sh reprice's solo run (spec-logs/reprice-2026-11-29T160433+0100): RED AS BUILT - the model's amount, GATHER-TRUTH-1 stage 0's acceptance (reprice refuses a red's price)
 engine.cache_refused_device 0.74  solo 2026-11-29 at 99ca94773 (spec.sh reprice, run 20261129T184455-99ca94773-p1111862)
 lab.building_rows 0.00  solo 2026-11-29 at 5e443931f (spec.sh reprice, run 20261129T194337-5e443931f-p1778960)
@@ -760,3 +760,4 @@ shadercache.corrupt_layer.ceiling 2.05  solo 2026-11-29 at 92a68c211 (spec.sh re
 shadercache.corrupt_layer.clean 0.02  solo 2026-11-29 at 92a68c211 (spec.sh reprice, run 20261129T233824-92a68c211-p1192035)
 source.shader_local_arrays 2.34  solo 2026-11-29 at e8e248f55 (spec.sh reprice, run 20261129T173311-e8e248f55-p89101)
 gi.feedback_closed_box.open 2.62  by hand (spec.sh reprice, 2026-11-29)
+gi.feedback_closed_box.relight 7.79  by hand (spec.sh reprice, 2026-11-29)

@@ -744,6 +744,11 @@ set_tests_properties(gi.share_law PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscr
 #   (iv)  A HALF IS HIDDEN ONLY WHERE ITS START LIES INSIDE CLOSED GEOMETRY (row .open, GATHER-TRUTH-1 stage 1's control):
 #         the emitting floor slab under a one-sided open quad whose BACK it sees - every floor-top half under the quad keeps
 #         at least its emission (0 halves lost); red under a back-face rule ("any ray met a back face": 4096 of 4096 lost).
+#   (v)   A RELIGHT KEEPS THE MARK (row .relight, GATHER-TRUTH-1 stage 1): a lamp switched on in the sealed box at its first
+#         rest (a whole injection of both stores) - every half hidden before it holds nothing in either store on the first
+#         frame the relight lands (the light injection reads the mark; red without it: 8,101 halves back).
+#   (i')  THE MARK in .fixed: every inner-skin half holds its light; the slabs' hidden halves (above zero) hold nothing in
+#         either store.
 #   .scroll: gi.scroll_slab G's two-cascade chain at High, a pinned cascade-0 scroll bringing an emissive panel in - it comes
 #         to rest and (iii) holds after it.
 add_executable(test_gi_feedback_closed_box test_gi_feedback_closed_box.cpp)
@@ -762,6 +767,8 @@ add_dependencies(test_gi_feedback_closed_box JahshakaEngineMedia)
 jah_gpu_row(gi.feedback_closed_box.fixed CLASS engine FRAMES 202 COMMAND test_gi_feedback_closed_box box.fixed
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.open CLASS engine FRAMES 37 COMMAND test_gi_feedback_closed_box open
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_gpu_row(gi.feedback_closed_box.relight CLASS engine FRAMES 80 COMMAND test_gi_feedback_closed_box box.relight
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_facing_pair.fixed CLASS engine FRAMES 797 COMMAND test_gi_feedback_closed_box pair.fixed
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
@@ -790,6 +797,7 @@ jah_gpu_row(gi.feedback_closed_box.room_geom CLASS engine FRAMES 148
                  ${CMAKE_CURRENT_BINARY_DIR}/work/feedback_room_geom room geom
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.feedback_closed_box.fixed gi.feedback_facing_pair.fixed gi.feedback_closed_box.open
+                     gi.feedback_closed_box.relight
                      gi.feedback_closed_box.up gi.feedback_closed_box.down gi.feedback_facing_pair.up
                      gi.feedback_facing_pair.down gi.feedback_closed_box.lamp.up gi.feedback_closed_box.lamp.down
                      gi.feedback_closed_box.room gi.feedback_closed_box.room_geom

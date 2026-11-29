@@ -240,6 +240,51 @@ Reading read(Scene *s, bool spheres, bool strip = false)
     r.ok = !r.L.empty();
     return r;
 }
+/// THE HIDDEN HALVES as the two stores hold them (GATHER-TRUTH-1 stage 1): cascade 0's covered halves (coverage > 0)
+/// whose LIGHT is (0, 0, 0, 0) - the mark's form - each by its half-texel index; `directKept` those of them whose DIRECT
+/// term is not all zero (the mark's law: none); `covered` every covered half; `onSkin` those of them that are the box's
+/// INNER-SKIN halves (read()'s: the half facing into the room of a cell the reference keys - a surface the room sees)
+struct Hidden {
+    bool ok = false;
+    std::vector<size_t> halves;
+    size_t covered = 0, directKept = 0, onSkin = 0;
+    double directSum = 0.0;   // (every half's direct term, its third channel summed: a relight's sign)
+};
+Hidden hiddenHalves(Scene *s)
+{
+    Hidden h;
+    GiVoxelVolume v;
+    if (!s->giVoxelVolume(0, v) || !v.available || v.halfLight.empty() || v.halfDirect.size() != v.halfLight.size() ||
+        v.coverageP.empty() || v.coverageN.empty())
+        return h;
+    for (size_t i = 2; i < v.halfDirect.size(); i += 4) h.directSum += v.halfDirect[i];
+    for (int z = 0; z < v.depth; ++z)
+        for (int y = 0; y < v.height; ++y)
+            for (int x = 0; x < v.width; ++x) {
+                const size_t c = (size_t(z) * v.height + y) * v.width + x;
+                for (int b = 0; b < 6; ++b) {   // (block 2a the -a half, 2a + 1 the +a half)
+                    const int a = b / 2;
+                    const float k = (b & 1) ? v.coverageP[4 * c + a] : v.coverageN[4 * c + a];
+                    if (!(k > 0.0f)) continue;
+                    ++h.covered;
+                    const size_t t = (((size_t(z) * v.height + y) * 6u + size_t(b)) * v.width + x) * 4u;
+                    const float *L = &v.halfLight[t], *D = &v.halfDirect[t];
+                    if (L[0] != 0.0f || L[1] != 0.0f || L[2] != 0.0f || L[3] != 0.0f) continue;
+                    h.halves.push_back(t);
+                    if (D[0] != 0.0f || D[1] != 0.0f || D[2] != 0.0f || D[3] != 0.0f) ++h.directKept;
+                    const float p[3] = { v.origin[0] + v.cell[0] * (x + 0.5f), v.origin[1] + v.cell[1] * (y + 0.5f),
+                                         v.origin[2] + v.cell[2] * (z + 0.5f) };
+                    float in[3] = { 0.0f, 0.0f, 0.0f };
+                    if (refcells::innerSkin(p, v.cell[0], in)) {
+                        const int ia = std::fabs(in[0]) >= std::fabs(in[1]) && std::fabs(in[0]) >= std::fabs(in[2]) ? 0
+                                       : std::fabs(in[1]) >= std::fabs(in[2])                                       ? 1 : 2;
+                        if (b == 2 * ia + (in[ia] > 0.0f ? 1 : 0)) ++h.onSkin;
+                    }
+                }
+            }
+    h.ok = true;
+    return h;
+}
 }   // namespace
 
 int main(int argc, char **argv)
@@ -615,6 +660,17 @@ int main(int argc, char **argv)
                     missing, C);
         enginetest::lawLine((part + "_worst").c_str(), worst, "codes");
         CHECK(missing == 0 && n[0] > 0, "(i) every surface voxel has its reference cell (the reference's lattice)");
+        // (i') THE MARK (GATHER-TRUTH-1 stage 1): no surface half the room sees is hidden - every inner-skin half read
+        // holds its light (a hidden one would leave its slot NaN and the law above would skip it) - and the box's
+        // hidden halves, the faces inside the overlapping slabs (the control: above zero), hold nothing in EITHER store
+        const Hidden hid = hiddenHalves(s);
+        std::printf("   (i') the mark: %zu of %zu covered halves hidden (%zu of them inner-skin halves), %zu with a direct "
+                    "term\n", hid.halves.size(), hid.covered, hid.onSkin, hid.directKept);
+        if (!spheres) {
+            CHECK(hid.ok && hid.onSkin == 0, "(i') every inner-skin half the room sees holds its light (none hidden)");
+            CHECK(hid.ok && !hid.halves.empty() && hid.directKept == 0,
+                  "(i') THE HIDDEN HALVES (inside the slabs) hold nothing in either store - the light and the direct term");
+        }
         CHECK(over == 0, "(i) THE FIXED POINT IS THE OPERATOR's: every surface voxel within the reference's bound, a code and the "
                          "orbit floor of its reference");
     };
@@ -660,12 +716,77 @@ int main(int argc, char **argv)
                                      "least its emission");
     };
 
+    // (v) A RELIGHT KEEPS THE MARK (the relight part, GATHER-TRUTH-1 stage 1): a lamp switched on in the sealed box at
+    // its first rest is a whole injection of both stores - every half the mark hid before it holds nothing in EITHER
+    // store on the frames the relight writes (the light injection reads the mark: no hidden half's direct term comes
+    // back for the frames until the bounce's next pass of its brick - the dip of the edges a reader filters, shown red
+    // with the injection's read of the mark removed: spikes/m1d/red-once/gi.feedback_closed_box.relight.txt); the
+    // landing seen by its control, the relit voxels and the halves' direct terms rising.
+    const auto relightLaw = [&]() {
+        const Hidden before = hiddenHalves(s);
+        const double direct0 = before.directSum;
+        const NodeId l = s->createNode();
+        LightDesc d;
+        d.type = LightType::Point;
+        d.colour = Colour(1.0f, 1.0f, 1.0f);
+        d.intensity = 8.0f;
+        d.range = 12.0f;
+        s->setNodeTransform(l, Vec3(0.0f, 2.0f, 0.0f), Quat(), Vec3(1, 1, 1));
+        s->setLight(l, d);
+        // (the stores read whole: every hidden half's two texels, and the direct terms' sum - the relight's sign)
+        const auto readBack = [&](size_t &back, double &direct) {
+            GiVoxelVolume v;
+            back = 0;
+            direct = 0.0;
+            if (!s->giVoxelVolume(0, v) || v.halfDirect.size() != v.halfLight.size() ||
+                (!before.halves.empty() && before.halves.back() + 4u > v.halfLight.size())) {
+                back = before.halves.size() + 1u;
+                return;
+            }
+            for (size_t t : before.halves) {
+                const float *L = &v.halfLight[t], *D = &v.halfDirect[t];
+                if (L[3] != 0.0f || D[0] != 0.0f || D[1] != 0.0f || D[2] != 0.0f || D[3] != 0.0f) ++back;
+            }
+            for (size_t i = 2; i < v.halfDirect.size(); i += 4) direct += v.halfDirect[i];
+        };
+        const auto judge = [&](const char *when, size_t back, double direct) {
+            std::printf("   (v) %s: %zu of %zu halves hidden before the lamp hold light or a direct term; the direct terms' "
+                        "sum %.3f (before the lamp %.3f)\n", when, back, before.halves.size(), direct, direct0);
+            enginetest::lawLine((part + "_" + when + "_back").c_str(), double(back), "halves", "==", 0.0);
+            char m[200];
+            std::snprintf(m, sizeof m, "(v) %s: A RELIGHT KEEPS THE MARK - no hidden half's light or direct term back", when);
+            CHECK(back == 0, m);
+        };
+        CHECK(before.ok && !before.halves.empty(), "(v) the box's hidden halves found before the lamp (the control)");
+        // THE RELIGHT IS SPREAD over frames (GiQualityFacts::lightWorkFrames: a slab of the owed box a frame): read the
+        // stores on the FIRST frame cascade 0's relight shows in them (its relit voxels rose; bound 120 frames) - the
+        // frame a restored half would read before the bounce's next pass zeroes it again
+        const auto relit = [&]() { return s->published().gi.cascades[0].relightVoxels; };
+        const unsigned long long v0 = relit();
+        int g = 0;
+        for (; g < 120 && relit() == v0; ++g) run(1);
+        // (the stores hold it a frame or more after the status counts it: read each frame until its direct terms rose,
+        // bound 10 frames)
+        size_t back = 0;
+        double direct = direct0;
+        int h = 0;
+        for (; h < 10 && !(direct > direct0); ++h) {
+            run(1);
+            readBack(back, direct);
+        }
+        std::printf("   (v) the relight's first slab counted %d frames after the lamp, in the stores %d frames later\n", g, h);
+        CHECK(relit() > v0 && direct > direct0, "(v) the lamp relit the box (the control: its relit voxels and the direct "
+                                                "terms rose)");
+        judge("first", back, direct);
+    };
+
     const bool stepped = scene == "box" || scene == "pair" || scene == "lamp";
-    const bool fixedPart = ((scene == "box" || scene == "pair") && step == "fixed") || (scene == "open" && step.empty());
+    const bool fixedPart = ((scene == "box" || scene == "pair") && step == "fixed") || (scene == "open" && step.empty()) ||
+                           (scene == "box" && step == "relight");
     if ((stepped && step != "up" && step != "down" && !fixedPart) || (room && !step.empty() && step != "up") ||
         (scene == "scroll" && !step.empty()) || (!stepped && !room && scene != "scroll" && !fixedPart)) {
-        std::printf("FAIL: the part %s (box.fixed|box.up|box.down|pair.fixed|pair.up|pair.down|lamp.up|lamp.down|room|scroll|"
-                    "open)\n", part.c_str());
+        std::printf("FAIL: the part %s (box.fixed|box.relight|box.up|box.down|pair.fixed|pair.up|pair.down|lamp.up|lamp.down|"
+                    "room|scroll|open)\n", part.c_str());
         return 1;
     }
     // (the lamp and room parts: an interior lamp of 8 at the room's centre from the start - the first rest is the lamp's)
@@ -697,6 +818,8 @@ int main(int argc, char **argv)
     enginetest::requireRoutes(view, s, route, ("gi.feedback " + part + "'s view at the first rest").c_str());
     if (scene == "open") {
         openLaw();
+    } else if (step == "relight") {
+        relightLaw();
     } else if (fixedPart) {
         fixedPointLaw();
     } else if (scene == "box" || scene == "pair") {
