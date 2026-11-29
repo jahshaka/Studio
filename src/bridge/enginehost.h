@@ -63,6 +63,9 @@ public:
     RenderRoute renderRoute() const { return mRoute; }
     /// Why the last start() failed (its `error`), empty after a success or before any start.
     QString startError() const { return mStartError; }
+    /// The start was refused because the rendering device has no Vulkan ray query (startError() is the engine's
+    /// sentence, Engine::rayQueryWhy): main() shows it in one dialog and ends the run, opening no scene.
+    bool raysRefused() const { return mRaysRefused; }
     EngineRenderDriver *driver() const { return mDriver; }
 
     /// Stops the loop and drops the host's reference. Viewports that still hold
@@ -80,6 +83,7 @@ private:
     EngineRenderDriver *mDriver = nullptr;
     RenderRoute mRoute = RenderRoute::Refused;
     QString mStartError;
+    bool mRaysRefused = false;
     bool startEngine(QString &error);   // start()'s body: the route decided, the engine created
     class QTimer *mCacheWatchdog = nullptr;
     unsigned mShadersSeen = 0;    ///< compiled+cached at the last watchdog tick

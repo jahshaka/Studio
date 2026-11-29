@@ -346,8 +346,8 @@ int main(int argc, char **argv)
         red = measure(e, view, "SSR + rays", 24, &img);
         rq = s->published().rayQuery;
     }
-    std::printf("    rayQuery: available=%d enabled=%d reflect=%d rays=%d ms=%.3f instances=%d\n",
-                int(rq.available), int(rq.enabled), int(rq.reflect), rq.reflectRays, rq.reflectMs,
+    std::printf("    rayQuery: available=%d reflect=%d rays=%d ms=%.3f instances=%d\n",
+                int(rq.available), int(rq.reflect), rq.reflectRays, rq.reflectMs,
                 rq.instances);
 
     CHECK(rq.reflect, "the tier reports that this scene's views are tracing reflections");
@@ -1407,8 +1407,8 @@ static int lampMain(Engine *e, bool target)
     render(e, 64);
 
     const RayQueryStatus rq = s->published().rayQuery;
-    std::printf("   rayQuery: available=%d enabled=%d reflect=%d rays=%d instances=%d\n",
-                int(rq.available), int(rq.enabled), int(rq.reflect), rq.reflectRays, rq.instances);
+    std::printf("   rayQuery: available=%d reflect=%d rays=%d instances=%d\n",
+                int(rq.available), int(rq.reflect), rq.reflectRays, rq.instances);
     CHECK(rq.reflect, "the tier reports that this scene's views are tracing reflections");
 
     // WHAT THE VOXELS HOLD, which is where the clip used to happen. Printed for

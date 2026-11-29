@@ -1810,7 +1810,7 @@ static int tlasMain()
     });
     for (const MonitorRecord &r : moving) stage.push_back(stageMs(r, "engine.rayquery"));
     const RayQueryStatus rq = env.scene->published().rayQuery;
-    REQUIRE(rq.enabled, "the ray tier is enabled (instances %d, far %d)", rq.instances, rq.farInstances);
+    REQUIRE(rq.available, "the ray tier traces (instances %d, far %d)", rq.instances, rq.farInstances);
     REQUIRE(rq.tlasBuilds + rq.tlasRefits - builds0 >= 100, "the TLAS was re-made on (nearly) every moving frame (%llu of 128)",
             (unsigned long long)(rq.tlasBuilds + rq.tlasRefits - builds0));
     std::printf("W8 instances %d (+%d far) | instance write CPU ms med %.3f max %.3f | engine.rayquery moving med %.3f "

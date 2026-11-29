@@ -254,7 +254,7 @@ OGRE_SCENE_FUNCTIONS = {
                            "vrRayNodes", "setVrHandBoneNodes", "vrHandBoneNodes")},
     **{f: ["engine", "pieces", "perf"] for f in ("detachItem", "itemCount", "addObjectCounts")},
     "dropSkeletonFollowers": ["skeletal", "avatar"],
-    **{f: ["gi", "rtreflect", "shadow"] for f in ("rayTracingResolved", "rayTracingResolvedFor", "setRayTracing")},
+    "rayTracingResolved": ["gi", "rtreflect", "shadow"],
     **{f: ["gi"] for f in ("walkCardLights", "cardEligible", "cardColumnKey", "cardLightKey", "cardSceneFacts",
                            "foldCardEnvironment", "cardCandidates", "cardCandidateAt", "cardReaderOwed", "cardRequestCandidates", "readCardTexel", "readCardRadiance", "readCardFaceDemand", "readCardAt",
                            "dumpCardAtlas")},

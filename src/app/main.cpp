@@ -547,6 +547,18 @@ int main(int argc, char *argv[])
     MainWindow window;
     window.studioServices()->boot->indexGate = indexGate;
 
+    // A MACHINE WITHOUT VULKAN RAY QUERY IS TOLD SO, ONCE, AND OPENS NO SCENE (NO-RAY-CUT-1 stage 2, ruling e): the
+    // engine refused its first view's device (EngineHost::raysRefused), and there is no rays-off route to fall back on.
+    if (EngineHost::instance().raysRefused()) {
+        const QString why = EngineHost::instance().startError();
+        std::fprintf(stderr, "Jahshaka: %s\n", qUtf8Printable(why));
+        JahLog::write(JahLog::legacy, JahLog::Level::Warning, QStringLiteral("engine: REFUSED — %1").arg(why));
+        splash.close();   // the frameless stay-on-top splash would sit over the centred box
+        if (!FirstRun::isDrivenSession(cli))
+            QMessageBox::critical(nullptr, QObject::tr("Jahshaka"), why);
+        return processexit::takeFastExit(finalizeAppExit(5));   // the CLI paths' end (call site 1's form, below)
+    }
+
     // THE STARTUP SHADER BUILD RUNS HERE, behind the splash (owner decision,
     // 2026-09-04). MainWindow's constructor has started the engine, created the
     // views and registered the Hlms; what it has NOT done is render, and the

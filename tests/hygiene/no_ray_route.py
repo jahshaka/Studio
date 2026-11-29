@@ -11,16 +11,22 @@ reader, writer and exporter (src/io, src/export) neither read nor write `"rayTra
 that carries them loads with them ignored and saves without them (the reader reads by key, never refuses an unknown
 one; SceneReader links the library and is no CPU unit: tests/document/CMakeLists.txt records it).
 
-v0, the tests/ half (NO-RAY-CUT-1 stage 0: the tests first, the engine API still exists): no file under tests/ turns
-the rays off - `setRayTracing(` with any argument but a literal `true` or RayTracingMode::On / Auto (false, or an
-arm's variable), `RayTracingMode::Off`, the device latch `NO_RAY_QUERY` - or SKIPS for want of rays: a `return 77`
-(ctest's skip code) within kSkipWindow lines after a read of the ray answer (`rayQueryAvailable` / `rayTracing()`).
-A row that needs rays FAILS by name through enginetest::requireRays. Exempt: this file, and testing_rules.py, whose
-R16b and its fixtures match the same switch until the switch goes (stage 2).
+v0, the tests/ half (NO-RAY-CUT-1 stage 0; made whole at stage 2, the switch gone): no file under tests/ names the
+deleted switches - `setRayTracing(` (any argument), `RayTracingMode`, the engine's switch read `rayTracing()`,
+the device latch `NO_RAY_QUERY` - or SKIPS for want of rays: a `return 77` (ctest's skip code) within kSkipWindow
+lines after a read of the ray answer (`rayQueryAvailable`). A row that needs rays FAILS by name through
+enginetest::requireRays. Exempt: this file.
+
+v2, the engine half (NO-RAY-CUT-1 stage 2: the engine's switches): no file under irisgl/engine or irisgl/mirror names
+`setRayTracing`, `RayTracingMode`, `rayTracingResolvedFor`, `rayReflectionsWanted`, `JAHSHAKA_NO_RAY_QUERY` or the
+fork's `msRayQueryAllowed`, and none carries the compile-out (a preprocessor line testing `JAH_RAY_QUERY`: the
+configure refuses a build without the tier); the fork's Vulkan render system (irisgl/thirdparty/ogre-next/
+RenderSystems/Vulkan) names no `msRayQueryAllowed` (ruling d: deleted, no always-true flag left behind).
 
 A guard of a deletion: red on the stage's base, where every token had its readers. The control: the lint is fed
 one hit of each token first and must red on each (a lint that matches nothing passes everything), and must not red on
-the switch's no-ops (`setRayTracing(true)`, RayTracingMode::On) or on a skip that reads no ray answer.
+a skip that reads no ray answer, nor on the predicate that stays (`rayTracingResolved()`, `rayQueryAvailable()`) or a
+`JAH_RAY_QUERY_OK` configure variable.
 
 Run: no_ray_route.py <source-dir>
 """
@@ -31,13 +37,18 @@ import sys
 TOKENS = ["world.rayTracing", "iris::RayTracingMode", '"rayTracing"', "--no-ray-query", "sceneTracesRays",
           "skyLighting", "EnvironmentSource::Black"]
 PATTERN = re.compile("|".join(re.escape(t) for t in TOKENS))
-# v0 (tests/): the rays turned off, the device latch, a rays skip
-TEST_PATTERN = re.compile(r"\bsetRayTracing\s*\(\s*(?!true\s*\)|RayTracingMode::(?:On|Auto)\b)[^)\s]"
-                          r"|\bRayTracingMode::Off\b|NO_RAY_QUERY")
+# v0 (tests/): the deleted switches, the switch's read, the device latch, a rays skip
+TEST_PATTERN = re.compile(r"\bsetRayTracing\s*\(|\bRayTracingMode\b|(?:->|\b)rayTracing\s*\(\s*\)"
+                          r"|NO_RAY_QUERY")
 SKIP = re.compile(r"\breturn\s+77\b")
-RAY_READ = re.compile(r"\brayQueryAvailable\s*\(|\brayTracing\s*\(\s*\)")
+RAY_READ = re.compile(r"\brayQueryAvailable\s*\(")
 kSkipWindow = 8
-TEST_EXEMPT = {"tests/hygiene/no_ray_route.py", "tests/hygiene/testing_rules.py"}
+TEST_EXEMPT = {"tests/hygiene/no_ray_route.py"}
+# v2 (irisgl/engine, irisgl/mirror): the engine's switches, the fork's static, the compile-out
+ENGINE_PATTERN = re.compile(r"\bsetRayTracing\b|\bRayTracingMode\b|\brayTracingResolvedFor\b|\brayReflectionsWanted\b"
+                            r"|JAHSHAKA_NO_RAY_QUERY|\bmsRayQueryAllowed\b|^\s*#\s*(?:if|ifdef|ifndef|elif|else|endif)\b.*"
+                            r"\bJAH_RAY_QUERY\b(?!_)")
+FORK_PATTERN = re.compile(r"\bmsRayQueryAllowed\b")
 FAIL = []
 
 
@@ -73,6 +84,12 @@ def test_hits(files):
     return out
 
 
+def pattern_hits(files, pattern):
+    """[(path, line number, what)] of `pattern` on every line of `files` ({path: text})."""
+    return [(path, n, m.group(0).strip()) for path in sorted(files)
+            for n, line in enumerate(files[path].splitlines(), 1) for m in pattern.finditer(line)]
+
+
 def sources(root, top, exts):
     files = {}
     for d, _, names in os.walk(os.path.join(root, top)):
@@ -97,22 +114,53 @@ def main(root):
 
     tests = sources(root, "tests", (".cpp", ".h", ".hpp", ".js", ".in", ".txt", ".cmake", ".py", ".sh", ".lab"))
     check(len(tests) > 100, "premise: the tests/ tree is read (%d files)" % len(tests))
-    for fed_text, what in (("e->setRayTracing(false);", "setRayTracing(f"),
-                           ("e->setRayTracing(raysOn != 0);", "setRayTracing(r"),
-                           ("s->setRayTracing(RayTracingMode::Off);", "setRayTracing(R"),
-                           ("const RayTracingMode m = RayTracingMode::Off;", "RayTracingMode::Off"),
+    for fed_text, what in (("e->setRayTracing(true);", "setRayTracing("),
+                           ("const RayTracingMode m{};", "RayTracingMode"),
+                           ("if (e->rayTracing()) {}", "->rayTracing()"),
                            ('ENVIRONMENT "JAHSHAKA_NO_RAY_QUERY=1"', "NO_RAY_QUERY"),
                            ("if (!e->rayQueryAvailable()) {\n    std::printf(\"SKIP\\n\");\n    return 77;\n}",
                             "a rays return 77")):
         fed = test_hits({"tests/fed.cpp": fed_text + "\n"})
         check(len(fed) == 1 and fed[0][2] == what, "the tests/ lint is fed one '%s' and reds on it (%s)" % (what, fed))
-    quiet = test_hits({"tests/fed.cpp": "e->setRayTracing(true);\ns->setRayTracing(RayTracingMode::On);\n"
-                                        "s->setRayTracing(RayTracingMode::Auto);\nif (!monado) return 77;\n"})
-    check(not quiet, "the tests/ lint is quiet on the no-ops and on a skip that reads no ray answer (%s)" % quiet)
+    quiet = test_hits({"tests/fed.cpp": "if (!s->rayTracingResolved()) {}\nif (!monado) return 77;\n"
+                                        "if (!e->rayQueryAvailable()) return 1;\n"})
+    check(not quiet, "the tests/ lint is quiet on the predicate that stays and on a skip that reads no ray answer (%s)"
+          % quiet)
     found = test_hits(tests)
     for path, n, t in found[:60]:
         print("    %s:%d: %s" % (path, n, t), flush=True)
-    check(not found, "no tests/ file turns the rays off or skips for want of rays (%d hits)" % len(found))
+    check(not found, "no tests/ file names a deleted ray switch or skips for want of rays (%d hits)" % len(found))
+
+    engine = {}
+    for top in ("irisgl/engine", "irisgl/mirror"):
+        engine.update(sources(root, top, (".cpp", ".h", ".hpp", ".txt", ".cmake", ".any", ".glsl", ".comp", ".md")))
+    check(len(engine) > 100, "premise: irisgl/engine and irisgl/mirror are read (%d files)" % len(engine))
+    for fed_text, what in (("virtual void setRayTracing(bool) = 0;", "setRayTracing"),
+                           ("enum class RayTracingMode { Auto, Off, On };", "RayTracingMode"),
+                           ("bool rayTracingResolvedFor(int) const;", "rayTracingResolvedFor"),
+                           ("bool rayReflectionsWanted() const;", "rayReflectionsWanted"),
+                           ('getenv("JAHSHAKA_NO_RAY_QUERY")', "JAHSHAKA_NO_RAY_QUERY"),
+                           ("Ogre::VulkanDevice::msRayQueryAllowed = true;", "msRayQueryAllowed"),
+                           ("#if JAH_RAY_QUERY", "#if JAH_RAY_QUERY"),
+                           ("#else   // !JAH_RAY_QUERY", "#else   // !JAH_RAY_QUERY"),
+                           ("#ifdef JAH_RAY_QUERY", "#ifdef JAH_RAY_QUERY")):
+        fed = pattern_hits({"irisgl/engine/src/fed.cpp": fed_text + "\n"}, ENGINE_PATTERN)
+        check(len(fed) == 1 and fed[0][2] == what, "the engine lint is fed one '%s' and reds on it (%s)" % (what, fed))
+    quiet = pattern_hits({"irisgl/engine/src/fed.cpp": "bool rayTracingResolved() const override;\n"
+                                                       "if (e->rayQueryAvailable()) {}\nif(JAH_RAY_QUERY_OK)\n"
+                                                       "#if defined(__linux__)\n"}, ENGINE_PATTERN)
+    check(not quiet, "the engine lint is quiet on the predicate that stays and on the configure variable (%s)" % quiet)
+    found = pattern_hits(engine, ENGINE_PATTERN)
+    for path, n, t in found[:40]:
+        print("    %s:%d: %s" % (path, n, t), flush=True)
+    check(not found, "no irisgl/engine or irisgl/mirror file names a deleted ray switch or the compile-out (%d hits)"
+          % len(found))
+    fork = sources(root, "irisgl/thirdparty/ogre-next/RenderSystems/Vulkan", (".cpp", ".h"))
+    check(len(fork) > 20, "premise: the fork's Vulkan render system is read (%d files)" % len(fork))
+    found = pattern_hits(fork, FORK_PATTERN)
+    for path, n, t in found[:20]:
+        print("    %s:%d: %s" % (path, n, t), flush=True)
+    check(not found, "the fork's Vulkan render system names no msRayQueryAllowed (%d hits)" % len(found))
     print("source.no_ray_route: %s" % ("FAILED (%d)" % len(FAIL) if FAIL else "PASSED"), flush=True)
     return 1 if FAIL else 0
 

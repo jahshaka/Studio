@@ -378,9 +378,9 @@ inline int destroyView(Engine *e, View *v)
 /// `what`: what the row traces. The caller returns 1 on false.
 inline bool requireRays(Engine *e, const char *what)
 {
-    if (e->rayQueryAvailable() && e->rayTracing()) return true;
-    std::printf("FAIL: no ray-query device here (available=%d, tracing=%d) - %s; a device without Vulkan ray query is "
-                "not supported\n", int(e->rayQueryAvailable()), int(e->rayTracing()), what);
+    if (e->rayQueryAvailable()) return true;
+    std::printf("FAIL: no ray-query device here (%s) - %s; a device without Vulkan ray query is not supported\n",
+                e->rayQueryWhy().c_str(), what);
     return false;
 }
 

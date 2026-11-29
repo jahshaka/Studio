@@ -760,7 +760,7 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
     {
         bool raysLive = false;
         if (const auto eng = EngineHost::instance().engine())
-            raysLive = eng->rayTracing() && eng->rayQueryAvailable();
+            raysLive = eng->rayQueryAvailable();
         std::fprintf(stderr, "engine-selftest: rays live %s\n", raysLive ? "PASS" : "FAIL");
         if (!raysLive) return 1;
     }

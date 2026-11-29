@@ -196,10 +196,6 @@ EngineConfig EngineHost::resolveConfig()
     cfg.vr.enabled = vrLaunch().enabled;
     if (!vrLaunch().anyRuntime && !vrLaunch().headsetRuntime.isEmpty())
         cfg.vr.runtimes = { vrLaunch().headsetRuntime.toStdString() };
-    // OFF REACHES THE DEVICE through the config itself: the engine hands
-    // EngineConfig::rayTracing to the fork's VulkanDevice (msRayQueryAllowed)
-    // before the render system loads, so a no-rays launch creates the device a
-    // machine without ray tracing gets — no ray extension, no feature bit.
 
     // ---- Persistent shader cache (SHADER_CACHE_SPEC.md §4.1) ----
     // AppDataLocation/shadercache: the same root the library DB and the asset
@@ -296,6 +292,7 @@ bool EngineHost::clearShaderCacheOnDisk()
 bool EngineHost::start(QString &error)
 {
     if (mEngine) return true;
+    if (mRaysRefused) { error = mStartError; return false; }   // a refused device is refused for the run
     const bool ok = startEngine(error);
     if (!ok) mStartError = error;
     return ok;
@@ -398,8 +395,21 @@ bool EngineHost::startEngine(QString &error)
     // THE DEVICE BEFORE ITS ANSWERS: the device block below reads the adapter (and names Qt Multimedia's hardware
     // backend from it), and on a rendering boot no device exists until a render target does. Until ENGINE-UPGRADE-U2
     // the document's staging scene manager forced it here as a side effect; it is asked for by name now.
-    if (!mEngine->prepareDevice())
+    if (!mEngine->prepareDevice()) {
+        // A RENDERING DEVICE WITHOUT VULKAN RAY QUERY IS REFUSED (NO-RAY-CUT-1 stage 2, ruling e): there is no
+        // rays-off route. The engine's sentence is the start's error, no view is ever made, and main() shows it in
+        // the one start-up dialog (raysRefused) and ends the run.
+        if (!cfg.headless && !mEngine->rayQueryAvailable()) {
+            error = QString::fromStdString(mEngine->rayQueryWhy());
+            mRaysRefused = true;
+            delete mDriver;
+            mDriver = nullptr;
+            mEngine.reset();
+            mRoute = RenderRoute::Refused;
+            return false;
+        }
         qWarning("EngineHost: the backend could not prepare its device: %s", mEngine->lastError().c_str());
+    }
 
     // The DEVICE BLOCK — SESSION_LOG_SPEC §4's two NEW header rows. It is a
     // block of its own, emitted HERE rather than in the startup header, for a

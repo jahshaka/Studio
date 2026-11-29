@@ -45,7 +45,7 @@ void casesEngine(Fixture &f)
             {f.none.call("engine.publishShadowStatus", {Value(2.5)}), "frames must be an integer"},
             {f.none.call("engine.shaders.placeholdersOnly", {Value(true)}),
              "engine.shaders.placeholdersOnly: a test door: this host was not started with --test-doors"},
-            {f.none.call("engine.rayQueryAvailable", {Value(1)}), "engine.rayQueryAvailable"},
+            {f.none.call("engine.rayQuery", {Value(1)}), "engine.rayQuery"},
         };
         std::string missed;
         for (const auto &x : refused)
@@ -102,23 +102,29 @@ void casesEngine(Fixture &f)
     const Result period = h.call("engine.display.setPeriod", {Value(1.0 / 90.0)});
     const Result stats = h.call("engine.publishRenderStats", {Value(2)});
     const Result shadow = h.call("engine.publishShadowStatus", {Value(2)});
-    const Result rq = h.call("engine.rayQueryAvailable", {});
+    const Result rq = h.call("engine.rayQuery", {});
     const Result mem = h.call("engine.textureMemory", {});
     const Result val = h.call("engine.validation", {});
     std::printf("Q: the headless engine's engine-wide commands: wait %s, progress %s, saveCache %s, flushCache %s, rayQuery %s, "
                 "textureMemory %s (%zu), validation %s\n", wait.status == Status::Ok ? "ok" : wait.message.c_str(),
                 progress.status == Status::Ok ? "ok" : progress.message.c_str(), save.value == Value(true) ? "true" : "false",
-                flush.value == Value(true) ? "true" : "false", rq.value == Value(true) ? "true" : "false",
+                flush.value == Value(true) ? "true" : "false",
+                rq.status == Status::Ok ? ("{available " + std::string(rq.value["available"] == Value(true) ? "true" : "false") +
+                                           ", why '" + (rq.value["why"].kind() == Kind::String ? rq.value["why"].asString()
+                                                                                                : std::string("?")) + "'}").c_str()
+                                        : rq.message.c_str(),
                 mem.status == Status::Ok ? "ok" : mem.message.c_str(), mem.value.kind() == Kind::Array ? mem.value.asArray().size() : 0,
                 val.status == Status::Ok ? "ok" : val.message.c_str());
     check(wait.status == Status::Ok && progress.status == Status::Ok && progress.value["compiled"].kind() == Kind::Int &&
               progress.value["expected"].kind() == Kind::Int && save.status == Status::Ok && flush.value == Value(true) &&
               rays.status == Status::Ok && period.status == Status::Ok && stats.status == Status::Ok &&
-              shadow.status == Status::Ok && rq.value == Value(false) && val.value["requested"].kind() == Kind::Bool &&
+              shadow.status == Status::Ok && rq.value["available"] == Value(false) &&
+              rq.value["why"] == Value(std::string("headless")) && val.value["requested"].kind() == Kind::Bool &&
               val.value["active"] == Value(false),
           "the engine-wide commands act on the headless engine: the shaders' wait, progress {compiled, fromCache, expected}, "
           "save, an idle writer's flush (true), the ray pipelines (a no-op), the display period, both subscriptions; the "
-          "NULL render system traces no rays and runs no validation layer (both false)");
+          "NULL render system traces no rays - engine.rayQuery {available false, why \"headless\"}: never the rays-less "
+          "device's refusal - and runs no validation layer (false)");
     // THE SINK IS TAKEN AND CLEARED: drained first (whatever an earlier case left), then a refusal that WRITES it
     // (OgreDecals.cpp:418, "setDecal: unknown node"): the take answers exactly its words, a second take answers ""
     Scene *sc = f.engine->createScene("q-engine-sink");

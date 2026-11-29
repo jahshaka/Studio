@@ -949,12 +949,9 @@ public:
         /// GI's later stages are the first consumers of.
         ///
         /// `available` is the DEVICE's answer and nothing in the document can
-        /// move it; `enabled` is ours — false with `available` true is the
-        /// no-rays switch in force, which is how this machine renders the
-        /// picture a machine without ray tracing gets.
+        /// move it (there is no rays-off switch: NO-RAY-CUT-1).
         struct RayQueryInfo {
             bool    available = false;
-            bool    enabled = false;
             int     blasCount = 0;   ///< bottom-level structures = unique traced meshes
             int     instances = 0;   ///< the traced set: NOT the scene's Item count
             int     triangles = 0;   ///< unique geometry, not instanced

@@ -550,6 +550,17 @@ set_tests_properties(engine.chain_reflect_sources engine.reflect_chain_shape PRO
 jah_no_display(engine.chain_reflect_sources)
 jah_no_display(engine.reflect_chain_shape)
 
+# engine.ray_predicate — THE ONE RAY PREDICATE as a pure function (NO-RAY-CUT-1 stage 2; irisgl/engine/src/RayPredicate.h,
+# test_ray_predicate.cpp says the law): the device's answer alone - a device with ray query traces; the headless NULL
+# engine does not and is never refused; a rendering device without it is REFUSED with the one start-up sentence. The
+# header only: no device, no Ogre - a CPU code row.
+add_executable(test_ray_predicate test_ray_predicate.cpp)
+set_target_properties(test_ray_predicate PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_ray_predicate PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+add_test(NAME engine.ray_predicate COMMAND test_ray_predicate)
+set_tests_properties(engine.ray_predicate PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.ray_predicate)
+
 # engine.route_declarations.forget / .exit — THE ROUTE DECLARATIONS' LIFETIME (PHOTON-7-9A, the reader's audit of R7;
 # test_route_declarations.cpp says the laws): a destroyed view's pending declarations are dropped (no read after free),
 # each a FAIL by name; one still pending at the process's end exits 1 by name. The helper header only, no engine created:

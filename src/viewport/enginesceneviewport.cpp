@@ -3174,7 +3174,6 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     {
         const jahshaka::engine::RayQueryStatus &rq = view()->scene()->published().rayQuery;
         out.rayQuery.available    = rq.available;
-        out.rayQuery.enabled      = rq.enabled;
         out.rayQuery.blasCount    = rq.blasCount;
         out.rayQuery.instances    = rq.instances;
         out.rayQuery.triangles    = rq.triangles;
