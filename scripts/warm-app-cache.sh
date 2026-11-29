@@ -131,8 +131,8 @@
 #   refused at its start (enginetesthelpers.h), so this list cannot miss one of those.
 # THE CACHES:
 #   app     <tests-dir>/.shadercache (the app rows', fresh_home --warm): `Jahshaka --engine-selftest` - the app's own
-#           startup warm-up gate (the born World's set: Epic, every feature) PLUS the self-test's six poses (the default
-#           scene, fixture B with the rays on and off, the motion pose, the mover) - a superset of the warm-up path, and
+#           startup warm-up gate (the born World's set: Epic, every feature) PLUS the self-test's five poses (the default
+#           scene's two, the motion pose, fixture B on its rays, the mover) - a superset of the warm-up path, and
 #           the set of the row the cap broke first (app.engine_selftest_validation) - THEN, in the same home, one
 #           `--script tests/support/warm_tier.js` boot per test tier the rows declare (<build>/tests/test-boot-sets.txt,
 #           written at configure; tests/support/warm_app_boot.sh): a row's tier draws its own permutations of the born
