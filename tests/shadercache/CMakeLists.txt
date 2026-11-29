@@ -264,6 +264,17 @@ add_test(NAME shadercache.merge_refusals
 set_tests_properties(shadercache.merge_refusals PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_no_display(shadercache.merge_refusals)
 jah_builds(jahlab ROWS shadercache.merge_refusals)
+# shadercache.replay_use (SHADER-SYSTEM-1, the use defect) — A REPLAY IS NO USE; A DRAW's FIRST FIND IS (replay_use.py says
+# the laws): four jahengine boots - a Pbs floor and the voxel GI drawn, the same cache replayed with no frame, the same idle
+# boot on an empty cache (what the view alone uses), the draw again - read engine.shaderCacheStats().microcodeUsedThisRun:
+# the idle boot uses exactly what the empty-cache boot does, the second draw exactly what the first did.
+jah_gpu_row(shadercache.replay_use CLASS engine FRAMES 16
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/replay_use.py" $<TARGET_FILE:jahengine>
+                 "${CMAKE_CURRENT_SOURCE_DIR}/script_replay_use_draw.js"
+                 "${CMAKE_CURRENT_SOURCE_DIR}/script_replay_use_idle.js"
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(shadercache.replay_use PROPERTIES TIMEOUT 60 LABELS "shadercache")
+jah_builds(jahengine ROWS shadercache.replay_use)
 # shadercache.seed_boot.twin + shadercache.seed_boot — THE ACCEPTANCE at the app (test_shader_seed_boot.cpp's header): a
 # virgin data root and HOME on THE ONE WARM DRIVER CACHE the warm-up prepares (the lock's; never a cold one inside the cap:
 # the lead's ruling P4), the shader cache cold (the twin, whose saved cache make-seed.sh turns into the seed) and seeded
