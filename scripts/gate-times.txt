@@ -711,3 +711,5 @@ tooling.warm_cold_share 2.93  solo 2026-11-29 at 94973aabd (spec.sh reprice, run
 engine.compiler_class_counts 0.01  solo 2026-11-29 at 91cd9859c (spec.sh reprice, run 20261129T024956-91cd9859c-p2323003)
 engine.shader_classes 1.80  solo 2026-11-29 at 91cd9859c (spec.sh reprice, run 20261129T024958-91cd9859c-p2323827)
 engine.compute_key_live 1.07  solo 2026-11-29 at dbc954a41 (spec.sh reprice, run 20261129T033426-dbc954a41-p3119100)
+shadercache.merge 3.75  solo 2026-11-29 at 37d076ae9 (spec.sh reprice, run 20261129T041434-37d076ae9-p3662695)
+shadercache.merge_refusals 0.10  solo 2026-11-29 at 37d076ae9 (spec.sh reprice, run 20261129T041433-37d076ae9-p3661792)
