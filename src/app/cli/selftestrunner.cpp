@@ -109,8 +109,11 @@ bool reportShotSettle(MainWindow &window, const char *pose)
     const int frames = window.viewport()->lastScreenshotSettleFrames();
     if (frames < 0) return true;   // (no settle asked: the shot as it always was)
     const bool atRest = window.viewport()->lastScreenshotAtRest();
-    std::fprintf(stderr, "engine-selftest: %s shot settled %d frames, %s\n", pose, frames,
-                atRest ? "at rest" : "AT THE CAP (GI still moving)");
+    // (...and whether the readers held: the hold's bound reached is a published state of the shot, never a failure -
+    // HISTORY-1 stage 3, the lead's ruling (B))
+    const bool held = window.viewport()->lastScreenshotHeld();
+    std::fprintf(stderr, "engine-selftest: %s shot settled %d frames, %s, %s\n", pose, frames,
+                atRest ? "at rest" : "AT THE CAP (GI still moving)", held ? "held" : "the hold's bound reached (unheld)");
     if (!atRest)
         std::fprintf(stderr, "engine-selftest: %s's shot settled to its cap, not to rest (%d frames)\n", pose, frames);
     return atRest;
