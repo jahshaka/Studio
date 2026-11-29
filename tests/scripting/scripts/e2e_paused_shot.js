@@ -24,7 +24,6 @@ if (!anim.keyframe(lamp, "intensity", 0, 1.0) || !anim.keyframe(lamp, "intensity
     !anim.keyframe(lamp, "intensity", 2, 1.0))
     throw new Error("anim.keyframe(intensity) refused");
 anim.setLooping(lamp, true);
-if (world.rayTracing("auto") !== "auto") throw new Error("world.rayTracing(auto) refused");
 editor.setCamera({ position: { x: 0, y: 4, z: 9 }, lookAt: { x: 0, y: 1, z: 0 } });
 editor.frame(60);
 

@@ -39,18 +39,15 @@ set_tests_properties(sockets.e2e PROPERTIES
     TIMEOUT 60)
 endif()
 
-# pool.host_low — THE HEADLESS HOST, ONE PROCESS FOR TWO LOW / NO-NEEDS VERB ROWS (TEST-STREAMLINE-1 3a item 3): the arms
-# are scripting.e2e.lamps_unshadowed's and sockets.e2e's scripts, unchanged, on `--headless --render-offscreen`.
-# Each arm makes its own scene (lamps_unshadowed the boot's default Basic world through project.create - the lead's
-# ruling: no arm depends on being first), so any order runs the same scenes. Registered HERE, not in tests/scripting: the sockets
-# script is configured by this directory, which configures after it. ON since block B (JAH_HOST_POOLS: B2's clean-state law
-# held in both orders); the arms' seconds are block B's MEASURED arm walls in the pool (0.41 and 0.90 s, rounded up).
+# pool.host_low — THE HEADLESS HOST FOR A LOW / NO-NEEDS VERB ROW (TEST-STREAMLINE-1 3a item 3): the arm is
+# sockets.e2e's script, unchanged, on `--headless --render-offscreen`. Registered HERE: the sockets script is configured
+# by this directory. ON since block B (JAH_HOST_POOLS); the arm's second is block B's MEASURED arm wall in the pool
+# (0.90 s, rounded up).
 if("host_low" IN_LIST JAH_HOST_POOLS)
-    jah_pool_arm(host_low lamps_unshadowed ${CMAKE_SOURCE_DIR}/tests/scripting/scripts/e2e_lamps_unshadowed.js 1)
     jah_pool_arm(host_low sockets ${CMAKE_CURRENT_BINARY_DIR}/e2e_sockets.js 1)
-    jah_add_pool(host_low TIER low NEEDS NONE NEEDS_WHY "the lamp issue reads the view's shadow maps, GI is the script's own switch; socket verbs, camera.screenshot returns a shot (no picture claim)"
+    jah_add_pool(host_low TIER low NEEDS NONE NEEDS_WHY "socket verbs, camera.screenshot returns a shot (no picture claim)"
                  APP_ARGS ${JAH_HOST_ARGS} LABELS "scripting")
-    set_property(TEST pool.host_low PROPERTY JAHSHAKA_TEST_FRAMES 529)   # the two rows' measured 20 + 509
+    set_property(TEST pool.host_low PROPERTY JAHSHAKA_TEST_FRAMES 509)   # the row's measured 509
 endif()
 
 # FRESH HOMES (PROJECT-NAMES-1). A project name is unique in a library now (project.create

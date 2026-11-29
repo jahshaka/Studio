@@ -2,16 +2,16 @@
 #
 # app.engine_selftest_shapes.{alone,after_default} — FIXTURE B IS A FUNCTION OF ITS OWN SCENE, NEVER OF WHAT THE PROCESS
 # DREW BEFORE IT (URGENT #157). By physics a second scene renders exactly as if it were opened first: the self-test's
-# fixture half (pose pair B and the mover) must hash the same bytes whether it runs alone (JAHSHAKA_SELFTEST_POSES=
-# fixture) or after the default scene's three poses, their resizes and a teardown (the full six-pose run). It did not:
+# fixture half (pose B1 and the mover) must hash the same bytes whether it runs alone (JAHSHAKA_SELFTEST_POSES=
+# fixture) or after the default scene's three poses, their resizes and a teardown (the full five-pose run). It did not:
 # the mover was 122cb3a8 after the default half and 2d88c4ee alone, because the window's resize history left the editor
 # view 748 px wide in one and 733 in the other, and the editor view's frames are the scene's path (fixed by stating the
 # view's size: selftestrunner.cpp, "the view pinned"). Any state that outlives a scene and reaches a trace, an
 # allocation or a rest - an engine member, a cache, a layout - reds this pair.
 #
-#   alone          the fixture half alone: its B1 / B2 / mover pictures kept in <out>/selftest-shapes/alone (the setup
+#   alone          the fixture half alone: its B1 / mover pictures kept in <out>/selftest-shapes/alone (the setup
 #                  of the pair: FIXTURES_SETUP selftest_shapes)
-#   after_default  the full six-pose run; its B1 / B2 / mover must be BYTE-EQUAL to the alone run's
+#   after_default  the full five-pose run; its B1 / mover must be BYTE-EQUAL to the alone run's
 #                  (FIXTURES_REQUIRED selftest_shapes)
 #
 # Both without the validation layer (the same configuration on both sides; the layer's API guard is the
@@ -22,7 +22,7 @@ set -u
 BIN="$1"
 OUT="$2/selftest-shapes"
 ARM="${3:?alone|after_default}"
-POSES="B1 B2 mover"
+POSES="B1 mover"
 case "$ARM" in
     alone)         dir="$OUT/alone";  export JAHSHAKA_SELFTEST_POSES=fixture ;;
     after_default) dir="$OUT/after";  unset JAHSHAKA_SELFTEST_POSES ;;

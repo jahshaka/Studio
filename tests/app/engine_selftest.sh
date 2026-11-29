@@ -6,23 +6,19 @@
 #      sets). Fails on the process's exit code AND on any "Validation Error" in
 #      its output — the line that caught the stale depth buffer on resize — AND
 #      unless the runner's validation line says the layer is live (H4). It
-#      renders SIX POSES since TESTING-CLEANUP-2 H5 (four since lane FENCE-1,
-#      two since ENGINE-SMALL-B item 5) and prints a sha256 line for each; this
-#      arm requires all six lines and requires each PAIR to DIFFER, which is what
-#      says the second pose's camera move took and that the ray tier moved a
-#      pixel of a fixture built to show it. The VALUES are not asserted here —
+#      renders FIVE POSES and prints a sha256 line for each; this arm requires
+#      all five lines and requires each PAIR to DIFFER, which is what says the
+#      second pose's camera move took and the mover moved, and it requires the
+#      runner's "rays live PASS" (no rays-off route is supported). The VALUES are not asserted here —
 #      they are the hand-taken A/B of the hash law (docs/TESTING_GATE.md §7), and
 #      a suite that pinned them would red on every deliberate pixel change in the
 #      engine — but they are printed into the gate's log, so a gate run carries
-#      all four numbers.
+#      all five numbers.
 #
-#      POSE PAIR B is a purpose-built fixture built in the same process through
+#      POSE B1 is a purpose-built fixture built in the same process through
 #      the SCRIPTING VERBS (a glossy floor, a cascade crossing, an emissive above
 #      the voxel store's clip, a mirror pillar) at the VIEWPORT screenshot grade,
 #      which is the only grade that carries the SSR prepass the ray tier rides.
-#      B1 == B2 is LEGAL on a machine with no ray query — the runner says so and
-#      exits 0 — so this arm asserts the inequality only when the runner did not
-#      print that sentence.
 #   2. THE BROKEN-GROUND ARM (smoke L10 item 3). A default scene whose floor
 #      fails to load renders a groundless scene that still exits 0 on a pixel
 #      check alone ("the centre is not the clear colour" — the SKY satisfies it).
@@ -34,10 +30,10 @@
 #      arm costs one boot.
 #
 # ONE ROW PER PROOF (the lead's ruling, 2026-10-28: the combined row was a cap item at 54-60 s, the validation layer's
-# own cost on six poses): app.engine_selftest_validation.default runs the default scene's half (pose 1, pose 2, motion
-# - and the broken-ground arm), .fixture pose pair B and the mover (JAHSHAKA_SELFTEST_POSES, selftestrunner.cpp).
-# THE FOUR ARE FOUR (a default-scene pose never hashes as a fixture-B pose) is a property of the FULL SET: it lives
-# where all six run, the six-hash step (no half here can see it).
+# own cost on the poses): app.engine_selftest_validation.default runs the default scene's half (pose 1, pose 2, motion
+# - and the broken-ground arm), .fixture pose B1 and the mover (JAHSHAKA_SELFTEST_POSES, selftestrunner.cpp).
+# THE POSES ARE DISTINCT (a default-scene pose never hashes as a fixture-B pose) is a property of the FULL SET: it lives
+# where all five run, the five-hash step (no half here can see it).
 # usage: engine_selftest.sh <jahshaka-binary> <out-dir> default|fixture
 # cwd is the binary's directory (ctest sets it: media/ and the relative ogre
 # log resolve the way a developer's own launch resolves them).
@@ -106,29 +102,19 @@ fi
 echo "engine_selftest: pose motion       $motion"
 fi
 if [ "$HALF" = fixture ]; then
-# ---- POSE PAIR B (lane FENCE-1) -------------------------------------------
+# ---- POSE B1 (lane FENCE-1) ------------------------------------------------
 b1=$(sed -n 's/^engine-selftest: pose B1 (rays) sha256 \([0-9a-f]*\) .*/\1/p' "$LOG" | head -1)
-b2=$(sed -n 's/^engine-selftest: pose B2 (no rays) sha256 \([0-9a-f]*\) .*/\1/p' "$LOG" | head -1)
-if [ -z "$b1" ] || [ -z "$b2" ]; then
-    echo "engine_selftest: the self-test did not report pose pair B's hashes (B1='$b1' B2='$b2')"
+if [ -z "$b1" ]; then
+    echo "engine_selftest: the self-test did not report pose B1's hash"
     grep 'engine-selftest' "$LOG" | tail -10
     exit 1
 fi
 echo "engine_selftest: pose B1 (rays)    $b1"
-echo "engine_selftest: pose B2 (no rays) $b2"
-grep -m1 'the rays moved' "$LOG" || true
-if [ "$b1" = "$b2" ]; then
-    # The runner itself decides whether that is legal: it asks the ENGINE whether
-    # this machine has ray queries, which is the only authority (the process latch
-    # --no-ray-query keeps the extensions off the device entirely, so a run under
-    # it IS a machine without the hardware). A host-side guess here would be a
-    # second source of truth.
-    if grep -q 'this machine has no ray query' "$LOG"; then
-        echo "engine_selftest: B1 == B2 and this machine has no ray query — the correct answer"
-    else
-        echo "engine_selftest: pose B1 and B2 hash identically ($b1) on a machine WITH ray queries"
-        exit 1
-    fi
+# THE RAYS ARE LIVE OR THE SELF-TEST FAILS: the runner asks the ENGINE (the only authority) and prints its verdict.
+if ! grep -q '^engine-selftest: rays live PASS' "$LOG"; then
+    echo "engine_selftest: the self-test did not report the rays live"
+    grep 'engine-selftest' "$LOG" | tail -10
+    exit 1
 fi
 
 mover=$(sed -n 's/^engine-selftest: pose mover sha256 \([0-9a-f]*\) .*/\1/p' "$LOG" | head -1)
@@ -137,8 +123,8 @@ if [ -z "$mover" ]; then
     grep 'engine-selftest' "$LOG" | tail -10
     exit 1
 fi
-if [ "$mover" = "$b1" ] || [ "$mover" = "$b2" ]; then
-    echo "engine_selftest: the pose in motion hashes as a still one (mover=$mover B1=$b1 B2=$b2)"
+if [ "$mover" = "$b1" ]; then
+    echo "engine_selftest: the pose in motion hashes as the still one (mover=$mover B1=$b1)"
     exit 1
 fi
 echo "engine_selftest: pose mover        $mover"

@@ -375,8 +375,7 @@ void WorldSettingsWidget::configureViewport()
 	                    "Its height follows the camera's aspect ratio.");
 	StyleSheet::setStyle({ pipLabel, pipSizeLabel, pipCheckbox, pipSpin });
 	// Rows 5 and 6. The Hardware Ray Tracing row that used to sit on row 5 is
-	// GONE — ray tracing is a property of the PROJECT now (world.rayTracing,
-	// the World panel's row), not of this machine — and every row below it
+	// GONE (the renderer always traces) — and every row below it
 	// moved back up by one. Two widgets in one grid cell do not stack, they are
 	// DRAWN ON TOP OF EACH OTHER, which is what "Eardwra rBaeyTracing" looked
 	// like on the shipped page: re-pack the rows, never leave a hole and never

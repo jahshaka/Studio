@@ -310,26 +310,6 @@ set_tests_properties(scripting.e2e.tex_ref PROPERTIES
     LABELS "scripting"
     TIMEOUT 60)   # three processes, like clip_ref's two (98 s cold, 8 s warm)
 
-# scripting.e2e.lamps_unshadowed (PHOTON-7 10-4 fix round, F7) - A LAMP NOTHING SHADOWS IS NAMED: GI off, rays off, six
-# lamps over a shadow-map budget of two - one lamps.unshadowed scene issue per unmapped lamp; GI on, none
-# (e2e_lamps_unshadowed.js says the law).
-set(_luHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-lamps_unshadowed)
-file(MAKE_DIRECTORY ${_luHome}/run)
-# (a single row until its host pool is ON: pool.host_low, tests/sockets - TEST-STREAMLINE-1 3a item 3)
-jah_host_pooled(scripting.e2e.lamps_unshadowed _pooled)
-if(NOT _pooled)
-# (its home wiped and warmed before it boots: source.testing_rules R12 / R13)
-jah_fresh_home_fixture(scripting.e2e.lamps_unshadowed.fresh_home lamps_unshadowed_home "${_luHome}" WARM LABELS "scripting")
-jah_gpu_row(scripting.e2e.lamps_unshadowed WARM_HOME "${_luHome}" CLASS app TIER low NEEDS NONE NEEDS_WHY "the issue reads the view's shadow maps, GI is the script's own switch"
-         COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script
-                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_lamps_unshadowed.js
-         WORKING_DIRECTORY ${_luHome}/run)
-set_tests_properties(scripting.e2e.lamps_unshadowed PROPERTIES
-    ENVIRONMENT "HOME=${_luHome};JAHSHAKA_DATA_ROOT=${_luHome}/.local/share/Jahshaka"
-    FIXTURES_REQUIRED lamps_unshadowed_home
-    LABELS "scripting" TIMEOUT 60 JAHSHAKA_TEST_FRAMES 20)
-endif()
-
 # scripting.e2e.perf_capture_frames — THE CAPTURE WINDOW IS COUNTED IN FRAMES
 # (PERF-CAPTURE-SCRIPT-1, lane FENCE-1). Two halves like perf.capture_bundle (archived: archive/tests/perf):
 # the app records, the shell half reads frames.jsonl and machine.json, because
@@ -700,8 +680,8 @@ set_tests_properties(scripting.e2e.player_bounce PROPERTIES
 # as a document one, and the empty world has to be built by the same route.
 jah_pool_arm(editor new_scene ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_new_scene.js 16)
 
-# THE SKY's TWO AUTHOR TOOLS' VERBS (PHOTON-7 10-3 R5b): world.skyLighting and node.setSkyLightSource - defaults,
-# refusals, one undo step each (e2e_sky_sources.js.in says which). Their physics is sky.emits_what_it_shows (3) (4).
+# THE SKY LIGHT's SOURCE VERB (PHOTON-7 10-3 R5b): node.setSkyLightSource - its default, refusals, one undo step
+# (e2e_sky_sources.js.in says which). Its physics is sky.emits_what_it_shows (3).
 configure_file(scripts/e2e_sky_sources.js.in ${CMAKE_CURRENT_BINARY_DIR}/e2e_sky_sources.js @ONLY)
 jah_pool_arm(editor sky_sources ${CMAKE_CURRENT_BINARY_DIR}/e2e_sky_sources.js 3)
 
@@ -1154,8 +1134,13 @@ if("host_epic" IN_LIST JAH_HOST_POOLS)
     # (a photon-gathering scene: the shot's settle draws many frames); the next scripted frame moves them one step. A
     # host arm (editor.frame needs an engine). Its seconds an estimate until its first run (the card is the feature end's).
     jah_pool_arm(host_epic picture_advances_nothing ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_picture_still.js 4)
+    # THE GROUND PLANE WIDGET (NO-RAY-CUT-1 stage 1, the lead's ruling 2026-11-29; e2e_ground_plane.js says the law): one
+    # switch; ON it draws one backdrop node and never reaches the light (the shadow casters, the traced instances, the
+    # cards and the lit voxels equal on and off); no pick either way. Here because its readers need Photon at a ray tier
+    # with the cards: this pool's epic. Its seconds its measured ARM wall rounded up.
+    jah_pool_arm(host_epic ground_plane ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_ground_plane.js 2)
     jah_add_pool(host_epic TIER epic NEEDS photon APP_ARGS ${JAH_HOST_ARGS} LABELS "scripting")
-    set_property(TEST pool.host_epic PROPERTY JAHSHAKA_TEST_FRAMES 908)   # the two rows' measured 400 + 400, + frame_step's 47 (its 37 + 10 editor frames; its project's boundary frames uncounted), + picture_advances_nothing's 61 editor frames (its shot's settle frames counted at its first run: ONE-FRAME-1)
+    set_property(TEST pool.host_epic PROPERTY JAHSHAKA_TEST_FRAMES 1088)   # the two rows' measured 400 + 400, + frame_step's 47 (its 37 + 10 editor frames; its project's boundary frames uncounted), + picture_advances_nothing's 61 editor frames (its shot's settle frames counted at its first run: ONE-FRAME-1), + ground_plane's 3 x 60 editor frames
 endif()
 
 # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binary on its command line (jah_builds, tests/CMakeLists.txt): nothing.

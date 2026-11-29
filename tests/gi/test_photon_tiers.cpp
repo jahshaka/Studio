@@ -136,9 +136,8 @@ static void testSsrRow()
         // THE ENTRIES OFFERED (worldmodes::comboItems, what every panel and
         // world.modeTable list): where the scene traces, exactly "Off" (choosable)
         // and ONE disabled "Traced" standing for every non-zero value; where it
-        // cannot, the three march entries under their own labels.
-        const auto traced = worldmodes::comboItems(*ssr, s, true);
-        const auto plain  = worldmodes::comboItems(*ssr, s, false);
+        // does not, the three march entries under their own labels.
+        const auto traced = worldmodes::comboItems(*ssr, s);
         if (raysTier) {
             CHECK(traced.size() == 2 && traced[0].value == 0 && traced[0].label == QStringLiteral("Off") &&
                       !traced[0].followsTier && traced[1].label == QStringLiteral("Traced") &&
@@ -159,7 +158,7 @@ static void testSsrRow()
             CHECK(worldmodes::applyComboItem(s, *ssr, tracedItem),
                   qPrintable(QStringLiteral("%1: Traced can be chosen").arg(worldmodes::photonTierName(t))));
             const int after = worldmodes::resolved(s, *ssr);
-            CHECK(after > 0 && worldmodes::comboIndexOf(worldmodes::comboItems(*ssr, s, true), after) == 1 &&
+            CHECK(after > 0 && worldmodes::comboIndexOf(worldmodes::comboItems(*ssr, s), after) == 1 &&
                       (tierCol > 0 ? !s->worldOverrides.find("ssr") && after == tierCol
                                    : after == tracedItem.value),
                   qPrintable(QStringLiteral("%1: choosing Traced drops the pin and the row reads the tier's value "
@@ -176,20 +175,21 @@ static void testSsrRow()
                                      .arg(worldmodes::photonTierName(t)).arg(tracedItem.value)));
             }
         }
-        const auto &cannot = raysTier ? plain : traced;
+        CHECK(worldmodes::reflectionsTraced(s) == raysTier,
+              qPrintable(QStringLiteral("%1: reflectionsTraced agrees with the table")
+                             .arg(worldmodes::photonTierName(t))));
+        worldmodes::setPhoton(s, false, t);
+        CHECK(!worldmodes::reflectionsTraced(s),
+              "...and Photon OFF traces no reflections, whatever the quality");
+        // WHERE NOTHING IS TRACED (a tier that traces no reflections; Photon off at any tier): the three march
+        // entries under their own labels.
+        const auto cannot = raysTier ? worldmodes::comboItems(*ssr, s) : traced;
         bool own = cannot.size() == ssr->options.size();
         for (int k = 0; own && k < cannot.size(); ++k)
             own = cannot[k].label == ssr->options[k].label && cannot[k].value == ssr->options[k].value &&
                   !cannot[k].followsTier;
-        CHECK(own && (raysTier || plain.size() == ssr->options.size()),
-              qPrintable(QStringLiteral("%1: where nothing is traced, the three march entries under their own labels")
-                             .arg(worldmodes::photonTierName(t))));
-        CHECK(worldmodes::reflectionsTraced(s, true) == raysTier,
-              qPrintable(QStringLiteral("%1: reflectionsTraced agrees with the table")
-                             .arg(worldmodes::photonTierName(t))));
-        worldmodes::setPhoton(s, false, t);
-        CHECK(!worldmodes::reflectionsTraced(s, true),
-              "...and Photon OFF traces no reflections, whatever the quality");
+        CHECK(own, qPrintable(QStringLiteral("%1: where nothing is traced, the three march entries under their own labels")
+                                  .arg(worldmodes::photonTierName(t))));
     }
 }
 

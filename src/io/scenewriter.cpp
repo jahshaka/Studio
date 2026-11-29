@@ -115,13 +115,8 @@ void SceneWriter::writeScene(QJsonObject& projectObj, iris::ScenePtr scene)
     // THE SUN PIN: which directional light is the sun; empty = automatic.
     sceneObj["sunLight"] = QString::fromStdString(scene->sunLightGuid);
     sceneObj["sunDiscVisible"] = scene->sunDiscVisible;
-    // THE WORLD SKY's LIGHTING (R5b): written only for a backdrop - an absent key is the default, the sky lights.
-    if (!scene->skyLighting) sceneObj["skyLighting"] = false;
     sceneObj["sunDiscInProbes"] = scene->sunDiscInProbes;
     sceneObj["sunDiscSize"] = scene->sunDiscSize;
-    // HARDWARE RAY TRACING (ledger §425), as the stable string the enum's ints
-    // must stay free of — "off" / "auto" / "on".
-    sceneObj["rayTracing"] = QString::fromLatin1(iris::rayTracingModeName(scene->rayTracing));
     // THE PROJECT'S VR SETTINGS (lane VR-WORLD-1) — how a wearer moves in THIS
     // world, adopted by every session this project opens. GENERATED FROM THE
     // TABLE (services/vrworld.h), so a setting is saved the day it is declared

@@ -233,9 +233,7 @@ LightPropertyWidget::LightPropertyWidget(QWidget* parent):
 
     shadowType = this->addComboBox("Shadow Type");
     // THE SHADOW'S FILTER - every light casts one (PHOTON-7 10-4 R9; L9: a light is blocked by geometry on every
-    // path). "Off (fill light)" is DELETED: the engine traces every lamp the shadow maps do not hold (a ray at the ray
-    // tier, the voxels' march where the GI is on) - with GI off and no ray tracing, the lamps beyond the shadow maps are
-    // unshadowed, and the scene issue `lamps.unshadowed` names them.
+    // path). "Off (fill light)" is DELETED: the engine traces every lamp the shadow maps do not hold (a ray).
     shadowType->addItem("Hard");
 	shadowType->addItem("Soft");
 	shadowType->addItem("Very Soft");

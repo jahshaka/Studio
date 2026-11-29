@@ -68,7 +68,6 @@ function buildFixtureB() {
     var ssr = world.override({ id: "ssr", value: "hq" });
     if (world.settings().ssr.valueId !== "hq")
         throw new Error("world.override(ssr=hq) did not take: " + JSON.stringify(ssr));
-    if (world.rayTracing("auto") !== "auto") throw new Error("world.rayTracing(auto) refused");
     editor.setCamera({ position: { x: 0, y: 5, z: 14 }, lookAt: { x: 0, y: 1, z: 0 } });
 
     // SETTLE IN FRAMES, on the fixed clock, and generously: the cascade scheduler

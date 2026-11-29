@@ -53,11 +53,6 @@ void WorldModesPropertyWidget::setScene(std::shared_ptr<iris::Scene> scene)
     }
 }
 
-bool WorldModesPropertyWidget::sceneTracesRays() const
-{
-    return sceneView && sceneView->isInitialized() && sceneView->sceneTracesRays();
-}
-
 void WorldModesPropertyWidget::setSceneView(IEditorViewport *sceneView)
 {
     this->sceneView = sceneView;
@@ -92,7 +87,6 @@ void WorldModesPropertyWidget::build()
             this, &WorldModesPropertyWidget::onModeChanged);
 
     // One control per registry row, in registry order (which groups them).
-    const bool rays = sceneTracesRays();
     for (int i = 0; i < rows.size(); ++i) {
         const worldmodes::Row &r = rows[i];
 
@@ -111,7 +105,7 @@ void WorldModesPropertyWidget::build()
             // tier table is honest about what a mode WILL mean, disabled so it
             // cannot be set to something the renderer would ignore.
             auto *lbl = this->addLabel(QString::fromStdString(r.label), QStringLiteral("not available yet"));
-            if (lbl) lbl->setToolTip(QString::fromStdString(worldmodes::rowCost(r, rays)));
+            if (lbl) lbl->setToolTip(QString::fromStdString(r.cost));
             identifyRow(lbl, r);
             rowControls.append(nullptr);
             continue;
@@ -119,7 +113,7 @@ void WorldModesPropertyWidget::build()
 
         if (r.type == worldmodes::RowType::Bool) {
             auto *box = this->addCheckBox(QString::fromStdString(r.label), false);
-            box->setToolTip(QString::fromStdString(worldmodes::rowCost(r, rays)));
+            box->setToolTip(QString::fromStdString(r.cost));
             identifyRow(box, r);
             const int index = i;
             connect(box, &CheckBoxWidget::valueChanged, this, [this, index](bool on) {
@@ -137,7 +131,7 @@ void WorldModesPropertyWidget::build()
         // small budget (0..8 planes), and a combo makes the tier values legible.
         auto *combo = this->addComboBox(QString::fromStdString(r.label));
         if (r.type == worldmodes::RowType::Enum) {
-            const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(r, scene, rays);
+            const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(r, scene);
             for (int i = 0; i < items.size(); ++i) {
                 combo->addItem(QString::fromStdString(items[i].label), items[i].value);
             }
@@ -145,7 +139,7 @@ void WorldModesPropertyWidget::build()
             for (int v = r.minValue; v <= r.maxValue; ++v)
                 combo->addItem(QString::number(v), v);
         }
-        combo->setToolTip(QString::fromStdString(worldmodes::rowCost(r, rays)));
+        combo->setToolTip(QString::fromStdString(r.cost));
         identifyRow(combo, r);
         connect(combo, QOverload<int>::of(&ComboBoxWidget::currentIndexChanged),
                 this, &WorldModesPropertyWidget::onRowChanged);
@@ -218,14 +212,10 @@ void WorldModesPropertyWidget::refreshRows()
     }
 
     const auto &rows = worldmodes::rows();
-    // The texts follow the machine too: the scene's Ray Tracing row can move
-    // after the blade was built (worldmodes::rowCost).
-    const bool rays = sceneTracesRays();
     for (int i = 0; i < rows.size() && i < rowControls.size(); ++i) {
         const worldmodes::Row &r = rows[i];
         QWidget *control = rowControls[i];
         if (!control) continue;
-        control->setToolTip(QString::fromStdString(worldmodes::rowCost(r, rays)));
         const int value = worldmodes::resolved(scene, r);
         const bool pinned = worldmodes::source(scene, r) == QLatin1String("override");
         // A pinned row says so in its label: without the marker "why did Epic
@@ -242,7 +232,7 @@ void WorldModesPropertyWidget::refreshRows()
                 // The OFFERED entries follow the scene on this machine (the SSR
                 // row at a ray tier: "Off" and a disabled "Traced"), so they are
                 // re-listed, not re-labelled.
-                const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(r, scene, rays);
+                const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(r, scene);
                 combo->clear();
                 for (int i = 0; i < items.size(); ++i) {
                     combo->addItem(QString::fromStdString(items[i].label), items[i].value);
@@ -324,7 +314,7 @@ void WorldModesPropertyWidget::onRowChanged(int)
         // THE ENTRY CHOSEN — the combo lists comboItems in order, so its index
         // is the entry's — through the one path the verbs take
         // (worldmodes::applyComboItem): the SSR row's Traced drops its pin.
-        const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(r, scene, sceneTracesRays());
+        const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(r, scene);
         const int at = box->currentIndex();
         if (at < 0 || at >= items.size() || items[at].value != box->currentData().toInt()) return;
         const worldmodes::ComboItem item = items[at];

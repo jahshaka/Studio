@@ -696,6 +696,14 @@ add_test(NAME source.selftest_shapes
 set_tests_properties(source.selftest_shapes PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.selftest_shapes)
 
+# source.no_ray_route — NO RAYS-OFF ROUTE IS REACHABLE FROM THE STUDIO (NO-RAY-CUT-1 stage 1, v1: src/): no src/ file names
+# the project's ray row, its verb, the --no-ray-query latch, the viewport's rays predicate or the unlit backdrop. Its
+# control feeds each token first. See the script.
+add_test(NAME source.no_ray_route
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/no_ray_route.py" "${CMAKE_SOURCE_DIR}")
+set_tests_properties(source.no_ray_route PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.no_ray_route)
+
 # source.presented_predicate — ONE PREDICATE OF "PRESENTED" (TEST-STREAMLINE-1 3a item 2b): the headless host's editor
 # view (OffscreenContract::PresentedStandIn) takes the window's route at every presented-vs-offscreen branch -
 # View::presentsAsWindow read at each named site, no isOffscreen() left in the engine but the target's fact, the
@@ -978,7 +986,7 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.rough_lobe_transport source.gate_pace source.test_arms_unreachable source.webgpu_census source.ray_seam
     source.display_guard_toy source.on_demand_rows source.on_demand_toy source.no_box_paths source.brick_list_bounded
     source.scene_time_one_meaning source.ray_views_cached source.card_report_layout source.ray_loops_bounded
-    source.view_ray_origin source.engine_headers source.script_names)
+    source.view_ray_origin source.engine_headers source.script_names source.no_ray_route)
 # the warm-up's key of this build (scripts/warm-app-cache.sh --key: the app's printed shader identity; the cold key: it and the staged media; the toys' header copy: the engine's build id):
 jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS tooling.warm_app_cache tooling.warm_short tooling.warm_cold_rows
     tooling.warm_cold_calls tooling.warm_key tooling.warm_cold_share tooling.warm_store source.display_guard)

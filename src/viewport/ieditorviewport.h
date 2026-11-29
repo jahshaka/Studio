@@ -1155,12 +1155,9 @@ public:
     /// read of what world.sunContact().live reports (the same two engine
     /// calls: Scene::rayTracingResolved and Scene::sunContactStatus), for a
     /// panel that includes no engine header. `available` false = no engine
-    /// scene to ask (headless, or before the first frame). `rays` is the
-    /// DOCUMENT's Ray Tracing row against this machine — current the moment
-    /// the row is written, not a frame later when the mirror pushes it.
+    /// scene to ask (headless, or before the first frame).
     struct SunContactInfo {
         bool available = false;
-        bool rays = false;       ///< this scene traces on this machine
         bool on = false;         ///< enabled AND rays
         bool running = false;    ///< a view dispatched it on its last frame
         int  width = 0, height = 0;
@@ -1169,14 +1166,6 @@ public:
         QString reason;          ///< why it is not running while `on`
     };
     virtual SunContactInfo sunContactInfo() const { return {}; }
-
-    /// THIS SCENE TRACES ON THIS MACHINE: the DOCUMENT's Ray Tracing row met
-    /// with the process latch and the device — Scene::rayTracingResolved's
-    /// three terms, current the moment the row is written rather than a frame
-    /// later when the mirror pushes it. False with no engine. Read by the probe
-    /// grid's ray-tier rule (worldmodes::probeGridByRays: world.gi's refusal and
-    /// the World panel's greyed probe rows) and by sunContactInfo.
-    virtual bool sceneTracesRays() const { return false; }
 
     /// Whether the renderer ACCEPTED this node as a planar-reflection plane.
     /// The plane, its size and its normal are derived from the mesh's own

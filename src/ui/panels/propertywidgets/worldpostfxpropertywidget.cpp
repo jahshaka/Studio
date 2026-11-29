@@ -47,11 +47,6 @@ void WorldPostFxPropertyWidget::setScene(std::shared_ptr<iris::Scene> scene)
     }
 }
 
-bool WorldPostFxPropertyWidget::sceneTracesRays() const
-{
-    return sceneView && sceneView->isInitialized() && sceneView->sceneTracesRays();
-}
-
 void WorldPostFxPropertyWidget::setSceneView(IEditorViewport *sceneView)
 {
     this->sceneView = sceneView;
@@ -97,7 +92,6 @@ void WorldPostFxPropertyWidget::build()
 {
     if (!effectRows.isEmpty() || !scene) return;
 
-    const bool rays = sceneTracesRays();
     for (const std::string &rowIdStd : worldmodes::postFxRowIds()) {
         const QString rowId = QString::fromStdString(rowIdStd);
         const worldmodes::Row *r = worldmodes::row(rowIdStd);
@@ -111,11 +105,11 @@ void WorldPostFxPropertyWidget::build()
             // the section is a complete account of the chain, disabled so it
             // cannot be set to something the renderer would ignore.
             row.unavailable = this->addLabel(QString::fromStdString(r->label), QStringLiteral("not available yet"));
-            if (row.unavailable) row.unavailable->setToolTip(QString::fromStdString(worldmodes::rowCost(*r, rays)));
+            if (row.unavailable) row.unavailable->setToolTip(QString::fromStdString(r->cost));
             identifyRow(row.unavailable, *r);
         } else if (r->type == worldmodes::RowType::Bool) {
             row.box = this->addCheckBox(QString::fromStdString(r->label), false);
-            row.box->setToolTip(QString::fromStdString(worldmodes::rowCost(*r, rays)));
+            row.box->setToolTip(QString::fromStdString(r->cost));
             identifyRow(row.box, *r);
             const QString id = QString::fromStdString(r->id);
             const QString label = QString::fromStdString(r->label);
@@ -127,9 +121,9 @@ void WorldPostFxPropertyWidget::build()
             });
         } else {
             row.combo = this->addComboBox(QString::fromStdString(r->label));
-            const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(*r, scene, rays);
+            const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(*r, scene);
             for (const worldmodes::ComboItem &item : items) row.combo->addItem(QString::fromStdString(item.label), item.value);
-            row.combo->setToolTip(QString::fromStdString(worldmodes::rowCost(*r, rays)));
+            row.combo->setToolTip(QString::fromStdString(r->cost));
             identifyRow(row.combo, *r);
             const QString id = QString::fromStdString(r->id);
             const QString label = QString::fromStdString(r->label);
@@ -144,7 +138,7 @@ void WorldPostFxPropertyWidget::build()
                         const worldmodes::Row *r = worldmodes::row(id.toStdString());
                         if (!r) return;
                         const std::vector<worldmodes::ComboItem> items =
-                            worldmodes::comboItems(*r, scene, sceneTracesRays());
+                            worldmodes::comboItems(*r, scene);
                         if (index >= int(items.size()) || items[index].value != combo->getItemData(index).toInt())
                             return;
                         const worldmodes::ComboItem chosen = items[index];
@@ -217,16 +211,9 @@ void WorldPostFxPropertyWidget::refreshRows()
     if (!scene) return;
     loading = true;
 
-    const bool rays = sceneTracesRays();
     for (const EffectRow &row : effectRows) {
         const worldmodes::Row *r = worldmodes::row(row.id.toStdString());
         if (!r) continue;
-        // The texts follow the machine (worldmodes::rowCost): the scene's Ray
-        // Tracing row can move after the section was built.
-        const QString tip = QString::fromStdString(worldmodes::rowCost(*r, rays));
-        if (row.box) row.box->setToolTip(tip);
-        if (row.combo) row.combo->setToolTip(tip);
-        if (row.unavailable) row.unavailable->setToolTip(tip);
         const bool pinned = worldmodes::source(scene, *r) == QLatin1String("override");
         // The World Mode section marks a pinned row with a star and this section
         // writes through the same setRowValue, so it marks them the same way —
@@ -240,9 +227,9 @@ void WorldPostFxPropertyWidget::refreshRows()
         } else if (row.combo) {
             row.combo->setLabel(label);
             const QSignalBlocker quiet(row.combo->getWidget());
-            // Re-listed, not re-labelled: the OFFERED entries follow the scene on
-            // this machine (worldmodes::comboItems — the SSR row at a ray tier).
-            const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(*r, scene, rays);
+            // Re-listed, not re-labelled: the OFFERED entries follow the scene
+            // (worldmodes::comboItems — the SSR row at a ray tier).
+            const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(*r, scene);
             row.combo->clear();
             for (const worldmodes::ComboItem &item : items) row.combo->addItem(QString::fromStdString(item.label), item.value);
             const int index = worldmodes::comboIndexOf(items, value);

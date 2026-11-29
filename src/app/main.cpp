@@ -310,13 +310,7 @@ int main(int argc, char *argv[])
         // write(2) into the log but may never CALL into it.
         crashHandlerSetSessionLog(qPrintable(JahLog::sessionFilePath()), JahLog::rawFd());
     }
-    // THE --no-ray-query OVERRIDE (SPECS/PHOTON_SPEC.md §7 R1), before any
-    // engine exists. It sets the ENGINE CONFIG for this run through a process
-    // latch EngineHost::resolveConfig reads — not the persisted preference,
-    // which is the user's and which a test run must not rewrite (the engine
-    // carries the config to the device itself).
-    if (cli.noRayQuery) setCliNoRayQuery(true);
-    // THE HEADLESS HOST's LATCH (TEST-STREAMLINE-1 stage 3a), like the ray latch: the one render-route decision reads it.
+    // THE HEADLESS HOST's LATCH (TEST-STREAMLINE-1 stage 3a): the one render-route decision reads it.
     if (cli.renderOffscreen) setCliRenderOffscreen(true);
     // THE VR LAUNCH LATCH (SPECS/VR_SPEC.md §4.1, VR-START-1), before any engine
     // exists, like the ray latch above. THE ONE PRECEDENCE: --vr / --no-vr, then

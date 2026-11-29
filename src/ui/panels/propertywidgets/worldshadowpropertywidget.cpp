@@ -146,8 +146,8 @@ void WorldShadowPropertyWidget::build()
     contactEnabled = this->addCheckBox("Sun Contact", false);
     contactEnabled->setToolTip(QStringLiteral(
         "Hard contact shadows traced from the sun: one hardware ray per pixel closes the gap of "
-        "light a shadow map leaves where an object meets the ground. Off by default; it needs "
-        "ray tracing (World > Ray Tracing, and a GPU that has it) and is never drawn in VR."));
+        "light a shadow map leaves where an object meets the ground. Off by default, and never "
+        "drawn in VR."));
     rowundo::bind(contactEnabled, contactRows(QStringLiteral("sunContact"), tr("Sun Contact"),
         [this](const QVariant &v) {
             return withContact([&v](iris::SunContact &c) { c.enabled = v.toBool(); });
@@ -224,20 +224,9 @@ void WorldShadowPropertyWidget::refreshSunContact()
     // document's, live, and there is nothing to report.
     IEditorViewport::SunContactInfo st;
     if (sceneView && sceneView->isInitialized()) st = sceneView->sunContactInfo();
-    const bool rays = st.available ? st.rays : true;
-    // THE ROWS THAT CANNOT ACT ARE GREYED. Without rays the range and the
-    // resolution mean nothing; the switch stays live while it is ON so a scene
-    // authored elsewhere can always be turned off here.
-    contactRange->setEnabled(rays);
-    contactResolution->setEnabled(rays);
-    contactEnabled->setEnabled(rays || c.enabled);
 
     QString status;
-    if (st.available && !rays) {
-        status = QStringLiteral("Needs rays: this scene is not ray traced here (World > Ray "
-                                "Tracing is Off, or this machine has no ray-tracing GPU). The "
-                                "shadow map answers alone.");
-    } else if (st.available && c.enabled && st.on && !st.running) {
+    if (st.available && c.enabled && st.on && !st.running) {
         status = QStringLiteral("Not running: %1.").arg(st.reason);
     } else if (st.available && c.enabled && st.running) {
         status = QStringLiteral("Tracing %1 x %2 (%3), out to %4 m")

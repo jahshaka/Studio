@@ -274,7 +274,6 @@ public:
     GiVoxelStatsInfo giVoxelStats(int cascade) override;
     ShadowStatusInfo shadowStatus() const override;
     SunContactInfo sunContactInfo() const override;
-    bool sceneTracesRays() const override;
     bool planarReflectorAccepted(iris::SceneNodePtr node) const override;
     void afterApplied(QObject *owner, std::function<void()> done) override;
     void renderFrames(int n) override;

@@ -88,10 +88,6 @@ const std::vector<VerbDoc> &verbs()
         { "measure", "measure D [file.tsv]", 1, 2,
           "an environment's stop D: the camera, settle, the probe, and each predicted quantity beside the measured one "
           "(a TSV row each: env, seed, tier, stop, quantity, predicted, measured)" },
-        { "rays", "rays auto|on|off", 1, 1,
-          "the document's Ray Tracing (iris::RayTracingMode, the mirror pushes it with the next frame): off = the no-ray "
-          "route at any tier - the voxel chain's reflection and the no-ray area visibility (PHOTON-7: its march priced "
-          "by `monitor`)" },
         { "monitor", "monitor <frames> <file> [x,y,z,tx,ty,tz]", 2, 3,
           "THE GPU MONITOR: render N frames on the fixed 1/60 s grid (still, or walking from the current pose to the one "
           "given, linearly, the last frame at it) with the engine's frame monitor on; each frame appends ONE line to "

@@ -19,11 +19,10 @@
 // intensity-1 arm's, each within one code (plus the half code the 8-bit read rounds).
 // MEASURED (2026-10-27): the sky 0.0471 0.1569 0.5765 with no node and at 1, 0.0235 0.0784 0.2902 at 0.5; the ground
 // 0.0078 0.0310 0.1152 and 0.0039 0.0157 0.0577 (the VCT tier's: 0.1151 and 0.0576).
-// THE TWO AUTHOR TOOLS (PHOTON-7 10-3 R5b; the one-radiance law above stays the default): (3) A DOME - a white Sky Light
+// THE AUTHOR TOOL (PHOTON-7 10-3 R5b; the one-radiance law above stays the default): (3) A DOME - a white Sky Light
 // of 1 whose source is six orange cubemap faces, under the blue World sky - lights the ground exactly as an orange World
-// sky with no Sky Light does, each channel within a code, while the camera's sky pixel stays the blue sky as drawn;
-// (4) A BACKDROP - the World sky's lighting off, no Sky Light - draws the blue sky as it is and lights the ground 0.
-// MEASURED (2026-10-27): the orange reference's ground 0.1423 0.0371 0.0039 and the dome's the same; the backdrop's 0.
+// sky with no Sky Light does, each channel within a code, while the camera's sky pixel stays the blue sky as drawn.
+// MEASURED (2026-10-27): the orange reference's ground 0.1423 0.0371 0.0039 and the dome's the same.
 // A fixture (the engine and the mirror, one 96 x 96 offscreen view; 10 s budget). Counted in frames.
 #include <QDir>
 #include "app/qtstdgui.h"
@@ -196,7 +195,7 @@ int main(int argc, char **argv) {
                       tier);
         CHECK(l2, msg);
     }
-    // ---- THE TWO AUTHOR TOOLS (R5b): a DOME and a BACKDROP ------------------------------------------------------
+    // ---- THE AUTHOR TOOL (R5b): a DOME ----------------------------------------------------------------------------
     {
         doc->giMode = iris::GiMode::OFF;
         // the reference: no Sky Light under a uniform ORANGE World sky - what an orange dome must light the ground as
@@ -223,27 +222,19 @@ int main(int argc, char **argv) {
         doc->getRootNode()->addChild(skyLight);
         Reading dome;
         const bool s4 = settle(dome);
-        // the backdrop: no Sky Light, the World sky's lighting off
         doc->getRootNode()->removeChild(skyLight);
-        doc->skyLighting = false;
-        Reading backdrop;
-        const bool s5 = settle(backdrop);
-        doc->skyLighting = true;
         for (const auto &[name, r] : { std::pair<const char *, const Reading &>{ "an orange World sky, no Sky Light", orange },
-                                       { "a blue World sky, an orange dome Sky Light", dome },
-                                       { "a blue World sky, a backdrop", backdrop } })
+                                       { "a blue World sky, an orange dome Sky Light", dome } })
             std::printf("   GI off, %s: the sky %.4f %.4f %.4f, the ground %.4f %.4f %.4f\n", name, r.sky[0], r.sky[1],
                         r.sky[2], r.ground[0], r.ground[1], r.ground[2]);
-        CHECK(s3 && s4 && s5, "premise: the dome's and the backdrop's arms settle");
-        bool l3 = orange.ground[0] > 4.0 * code, l4 = true;
+        CHECK(s3 && s4, "premise: the dome's arms settle");
+        bool l3 = orange.ground[0] > 4.0 * code;
         for (int c = 0; c < 3; ++c) {
             const double w = c == 0 ? want.r : c == 1 ? want.g : want.b;
             l3 = l3 && std::fabs(dome.ground[c] - orange.ground[c]) <= code && std::fabs(dome.sky[c] - w) <= code;
-            l4 = l4 && backdrop.ground[c] == 0.0 && std::fabs(backdrop.sky[c] - w) <= code;
         }
         CHECK(l3, "(3) a DOME Sky Light lights the ground as its cubemap would as the World sky, while the camera sees "
                   "the World sky as drawn");
-        CHECK(l4, "(4) a BACKDROP World sky is drawn as it is and lights nothing: the ground 0");
         // (5) A DOME UNDER NO WORLD SKY, THEN HIDDEN (the 10-3 read's F1): the dome alone lights the scene (R5b's
         // headline case, a product lit by an HDRI against black) - the ground a white METAL at roughness 0.3, so the
         // REFLECTION cube is what it shows; hiding the Sky Light removes the dome, and with no sky there is nothing
@@ -268,10 +259,10 @@ int main(int argc, char **argv) {
         CHECK(hidden.ground[0] == 0.0 && hidden.ground[1] == 0.0 && hidden.ground[2] == 0.0,
               "(5) a dome hidden under no World sky takes its reflection with it: the metal ground 0");
         doc->getRootNode()->removeChild(skyLight);
-        // (6) A DRAG, THEN A BACKDROP (the 10-3 read's F2): a Sky Light's intensity dragged frame by frame takes its
-        // captures ASYNC (the SH read back frames later), and a backdrop set on the frame after the drag photographs
-        // nothing - the SH read still in flight must die with it, or it lands the dragged sky's ambient under the
-        // backdrop. The ground (the matte one again) must be 0 and stay 0.
+        // (6) A DRAG, THEN NO SKY (the 10-3 read's F2): a Sky Light's intensity dragged frame by frame takes its
+        // captures ASYNC (the SH read back frames later), and the World sky set to none on the frame after the drag
+        // photographs nothing - the SH read still in flight must die with it, or it lands the dragged sky's ambient
+        // under no sky. The ground (the matte one again) must be 0 and stay 0.
         doc->skyType = iris::SkyType::SINGLE_COLOR;
         groundMat->setBaseColor(iris::SrgbColor(128, 128, 128));
         groundMat->setMetallicFactor(0.0f);
@@ -286,15 +277,14 @@ int main(int argc, char **argv) {
             skyLight->intensity = 1.0f - 0.08f * float(k);
             frame();
         }
-        doc->skyLighting = false;
+        doc->skyType = iris::SkyType::NONE;
         const bool s9 = settle(dragged);
-        doc->skyLighting = true;
-        std::printf("   GI off, a drag then a backdrop: the ground %.4f %.4f %.4f (before the drag %.4f %.4f %.4f)\n",
+        std::printf("   GI off, a drag then no sky: the ground %.4f %.4f %.4f (before the drag %.4f %.4f %.4f)\n",
                     dragged.ground[0], dragged.ground[1], dragged.ground[2], before.ground[0], before.ground[1],
                     before.ground[2]);
         CHECK(s8 && s9 && before.ground[2] > 4.0 * code, "premise: the drag's arms settle, the sky lighting the ground");
         CHECK(dragged.ground[0] == 0.0 && dragged.ground[1] == 0.0 && dragged.ground[2] == 0.0,
-              "(6) a backdrop set right after a drag lights nothing: no SH read in flight lands the dragged sky's ambient");
+              "(6) no sky set right after a drag lights nothing: no SH read in flight lands the dragged sky's ambient");
         doc->getRootNode()->removeChild(skyLight);
         QDir(dir).removeRecursively();
     }

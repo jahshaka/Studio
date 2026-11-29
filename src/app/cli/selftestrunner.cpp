@@ -158,10 +158,6 @@ void settleShotIfGathering(MainWindow &window)
 //     pillars and the sky, the mirror pillar holds a reflection, the emissive
 //     lights the floor.
 //
-// TWO HASHES, because the ray tier is half the renderer: B1 with rays, then
-// `world.rayTracing("off")` and B2. On a machine with no ray query B1 == B2 is
-// LEGAL and said so; otherwise identical hashes mean the rays did nothing.
-//
 // BUILT THROUGH THE SCRIPTING VERBS, in this process, API-first: the fixture is
 // a sequence of verbs the editor itself offers, so it cannot drift from what the
 // application can express, and every verb it needs already existed.
@@ -219,13 +215,12 @@ if (!ph || ph.enabled !== true || ph.tier !== "high")
 // SCREEN-SPACE REFLECTIONS ON, EXPLICITLY. The row being ON is what B1 needs: an
 // SSR row that is off is honoured at every tier — no trace, no march — and the
 // `ssr` row's tier column is the WORLD MODE's, not Photon's, so a Photon tier
-// does not set it. Its VALUE shapes only B2: at High with rays the trace runs at
+// does not set it. Its VALUE shapes nothing at High: the trace runs at
 // the tier's own resolution whatever lq/hq says (GiQualityFacts::reflectTrace,
-// D4-PHOTON-TIERS), and with the rays off B2 is the screen march at hq.
+// D4-PHOTON-TIERS).
 var ssr = world.override({ id: "ssr", value: "hq" });
 if (world.settings().ssr.valueId !== "hq")
     throw new Error("world.override(ssr=hq) did not take: " + JSON.stringify(ssr));
-if (world.rayTracing("auto") !== "auto") throw new Error("world.rayTracing(auto) refused");
 editor.setCamera({ position: { x: 0, y: 5, z: 14 }, lookAt: { x: 0, y: 1, z: 0 } });
 
 // SETTLE IN FRAMES, on the fixed clock, and generously: the cascade scheduler
@@ -236,9 +231,7 @@ editor.frame(300);
 "ok"
 )JS";
 
-/// Part two: the rays come off and the picture settles again. A separate
-/// evaluation because the screenshot between them is the RUNNER's.
-/// THE MOVER (TESTING-CLEANUP-2 H5): after B2, the rays back on and settled, then a glossy
+/// THE MOVER (TESTING-CLEANUP-2 H5): after B1, settled again, then a glossy
 /// sphere moved 0.1 m a frame for 30 frames on the fixed clock. The moving paths (the march's object motion, the
 /// trace's mover branches, a history reprojected by velocity) run in the EDITOR view's 30 frames, which nothing hashes;
 /// the hashed shot is the scene AT REST after that motion (the picture service settles a gathering scene to rest:
@@ -246,7 +239,6 @@ editor.frame(300);
 /// DECLARED Movable (ENGINE-UPGRADE-1 U0 3c): a mover by declaration — the engine no longer guesses a drag from motion,
 /// and a script moving an undeclared still object is an edit each frame.
 const char *const kFixtureMoverScript = R"JS(
-if (world.rayTracing("auto") !== "auto") throw new Error("world.rayTracing(auto) refused");
 editor.frame(120);
 var mover = scene.addPrimitive("sphere", { position: { x: -3, y: 0.6, z: 3 } });
 if (!mover) throw new Error("the mover sphere was not added");
@@ -259,12 +251,6 @@ for (var i = 1; i <= 30; ++i) {
     node.transform(mover, { position: { x: -3 + 0.1 * i, y: 0.6, z: 3 } });
     editor.frame(1);
 }
-"ok"
-)JS";
-
-const char *const kFixtureBNoRaysScript = R"JS(
-if (world.rayTracing("off") !== "off") throw new Error("world.rayTracing(off) refused");
-editor.frame(300);
 "ok"
 )JS";
 
@@ -683,8 +669,8 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
             return 1;
         }
 
-        // The arm's row, set before the fixture's 300 settling frames so B1/B2 are
-        // taken after the same frame count as the shipped pair.
+        // The arm's row, set before the fixture's 300 settling frames so B1 is
+        // taken after the same frame count as the shipped one.
         QByteArray fixtureB(kFixtureBScript);
         if (shortRun) fixtureB.replace("editor.frame(300);", "editor.frame(75);");
         if (sunContactArm)
@@ -714,7 +700,7 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
         // structurally cannot see the half of this renderer PHOTON's P3 and P5
         // exist to change.
         //
-        // So B1/B2 are the VIEWPORT grade: the scene's whole chain — SSAO, SSR, the
+        // So B1 and the mover are the VIEWPORT grade: the scene's whole chain — SSAO, SSR, the
         // ray tier, bloom, SMAA, the looks stack, HDR and the tonemap — with the
         // exposure RE-SEEDED from the description rather than carried over from the
         // on-screen view. `Scene` would have been the other candidate and is the
@@ -734,33 +720,18 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
         const QString hashB1 = fileSha256(b1Png);
         std::fprintf(stderr, "engine-selftest: pose B1 (rays) sha256 %s (%s)\n",
                      qPrintable(hashB1), qPrintable(b1Png));
-
-        QByteArray fixtureB2(kFixtureBNoRaysScript);
-        if (shortRun) fixtureB2.replace("editor.frame(300);", "editor.frame(75);");
-        if (!runFixtureStep(fixtureB2.constData(), "rays off + settle")) return 1;
-        app.processEvents();
-
-        const QString b2Png = taggedPath(outPng, QStringLiteral("B2"));
-        settleShotIfGathering(window);
-        QImage imgB2 = window.viewport()->takeScreenshot(256, 256,
-                                                         IEditorViewport::ScreenshotGrade::Viewport);
-        if (imgB2.isNull() || !imgB2.save(b2Png, "PNG")) {
-            std::fprintf(stderr, "engine-selftest: could not take or save pose B2 (%s)\n",
-                         qPrintable(b2Png));
+        if (!isPicture(imgB1)) {
+            std::fprintf(stderr, "engine-selftest: fixture B rendered the CLEAR COLOUR — the fixture "
+                                 "did not reach the screen\n");
             return 1;
         }
-        if (!reportShotSettle(window, "pose B2")) return 1;
-        const QString hashB2 = fileSha256(b2Png);
-        std::fprintf(stderr, "engine-selftest: pose B2 (no rays) sha256 %s (%s)\n",
-                     qPrintable(hashB2), qPrintable(b2Png));
-
         // ---- THE MOVER POSE (TESTING-CLEANUP-2 H5) ------------------------------
-        // B1/B2 are a still fixture: the moving-object paths (the march's object motion, the trace's
-        // mover branches, the velocity a history reprojects by) never run in either. Rays back on and
-        // settled on the fixed clock, then a glossy sphere crosses the floor 0.1 m per frame for 30
+        // B1 is a still fixture: the moving-object paths (the march's object motion, the trace's
+        // mover branches, the velocity a history reprojects by) never run in it. Settled on the fixed
+        // clock, then a glossy sphere crosses the floor 0.1 m per frame for 30
         // editor frames (the moving paths run there), and the VIEWPORT-grade shot is the scene AT REST
         // after the motion: the picture service settles a gathering scene (EngineSceneViewport::
-        // takeScreenshot), and the settle is reported and must end at rest, as B1's and B2's.
+        // takeScreenshot), and the settle is reported and must end at rest, as B1's.
         QByteArray fixtureMover(kFixtureMoverScript);
         if (shortRun) fixtureMover.replace("editor.frame(120);", "editor.frame(30);");
         if (!runFixtureStep(fixtureMover.constData(), "mover")) return 1;
@@ -782,55 +753,16 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
                          !isPicture(imgMover) ? "the CLEAR COLOUR" : "B1's picture — the sphere did not reach it");
             return 1;
         }
-
-        // HOW MUCH THE RAYS MOVED, in pixels and codes. The hashes say "different";
-        // this says whether the difference is a reflection or a rounding, which is
-        // what a reviewer needs from a fence they cannot look at.
-        int movedPixels = 0, worstCode = 0;
-        if (imgB1.size() == imgB2.size()) {
-            for (int y = 0; y < imgB1.height(); ++y)
-                for (int x = 0; x < imgB1.width(); ++x) {
-                    const QColor a = imgB1.pixelColor(x, y), b = imgB2.pixelColor(x, y);
-                    const int d = qMax(qMax(qAbs(a.red() - b.red()), qAbs(a.green() - b.green())),
-                                       qAbs(a.blue() - b.blue()));
-                    if (d > 0) ++movedPixels;
-                    worstCode = qMax(worstCode, d);
-                }
-        }
-        const QColor centreB1 = imgB1.pixelColor(imgB1.width() / 2, imgB1.height() / 2);
-        const QColor centreB2 = imgB2.pixelColor(imgB2.width() / 2, imgB2.height() / 2);
-        std::fprintf(stderr, "engine-selftest: pose B (glossy floor, cascade crossing, emissive 3.0, "
-                             "mirror pillar; %d frames each): centre B1 (%d,%d,%d), B2 (%d,%d,%d); "
-                             "the rays moved %d of %d pixels, worst %d/255\n", shortRun ? 75 : 300,
-                     centreB1.red(), centreB1.green(), centreB1.blue(),
-                     centreB2.red(), centreB2.green(), centreB2.blue(),
-                     movedPixels, imgB1.width() * imgB1.height(), worstCode);
-        if (!isPicture(imgB1) || !isPicture(imgB2)) {
-            std::fprintf(stderr, "engine-selftest: fixture B rendered the CLEAR COLOUR — the fixture "
-                                 "did not reach the screen\n");
-            return 1;
-        }
-        // IDENTICAL B1/B2 MEANS THE RAYS DID NOTHING — unless this machine has none,
-        // in which case it is the correct answer and is said so rather than asserted
-        // away. The engine is the authority on whether the tier is live: a host-side
-        // guess would be a second source of truth.
-        // THE ENGINE IS THE AUTHORITY, read the same way the `machine.rayTracing`
-        // scene issue reads it (src/services/sceneissues.cpp): the process latch
-        // (`--no-ray-query` / JAHSHAKA_NO_RAY_QUERY) keeps the extensions off the
-        // device entirely, so a run under it IS a machine without the hardware.
+    }
+    // THE RAYS ARE LIVE OR THE SELF-TEST FAILS (the minimum GPU has Vulkan ray query, CODING_RULES § 1): every
+    // pose above is the ray tier's picture, and a run without it hashes something else. The engine is the
+    // authority: a host-side guess would be a second source of truth.
+    {
         bool raysLive = false;
         if (const auto eng = EngineHost::instance().engine())
             raysLive = eng->rayTracing() && eng->rayQueryAvailable();
-        if (!hashB1.isEmpty() && hashB1 == hashB2) {
-            if (raysLive) {
-                std::fprintf(stderr, "engine-selftest: pose B1 and B2 hash IDENTICALLY while this "
-                                     "machine HAS ray queries — the ray tier moved no pixel of a "
-                                     "fixture built to show it\n");
-                return 1;
-            }
-            std::fprintf(stderr, "engine-selftest: pose B1 == B2, and this machine has no ray query — "
-                                 "that is the correct answer, not a failure\n");
-        }
+        std::fprintf(stderr, "engine-selftest: rays live %s\n", raysLive ? "PASS" : "FAIL");
+        if (!raysLive) return 1;
     }
     // THE PICTURES ARE COMPLETE (ASYNC-SHADERS-1): no frame of the selftest drew the background
     // compiler's placeholder or skipped a draw for a shader still building. Its views compile
@@ -845,7 +777,7 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
         if (ph != 0 || skips != 0) return 1;
         // THE PICTURES ARE WHOLE FRAMES TOO (COLD-BOOT-1): every frame of the selftest ran on the Complete pace. The pace is
         // in force until set again (Engine::setFramePace), so a caller that held Streaming and never gave Complete back -
-        // the startup gate did, and B2's lighting arm then built a stage a frame - shows here, whoever it is.
+        // the startup gate did, and a later arm then built a stage a frame - shows here, whoever it is.
         const unsigned long long streaming = eng->published().streamingFrames - streamingAtStart;
         std::fprintf(stderr, "engine-selftest: frames on the Streaming pace %llu (%s)\n", streaming,
                      streaming == 0 ? "PASS" : "FAIL");

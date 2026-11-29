@@ -1413,15 +1413,6 @@ bool Session::exec(const Command &c)
             r->set(mDoc, std::atoi(c.args[1].c_str()));
             std::printf("LAB ROW %s = %s\n", c.args[0].c_str(), c.args[1].c_str());
         }
-    } else if (c.verb == "rays") {
-        iris::RayTracingMode m;
-        if (!iris::rayTracingModeFromName(a0, m)) {
-            ok = false;
-            labFail("LAB REFUSED rays '%s' (auto|on|off)\n", a0.c_str());
-        } else {
-            mDoc->rayTracing = m;
-            std::printf("LAB RAYS %s\n", iris::rayTracingModeName(m));
-        }
     } else if (c.verb == "monitor") {
         ok = monitor(c);
     } else if (c.verb == "move") {

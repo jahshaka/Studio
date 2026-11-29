@@ -104,7 +104,6 @@ QString CliOptions::usageText()
         "  --mcp-port <n>              serve MCP on 127.0.0.1:<n> (0 = an ephemeral port)\n"
         "  --test-tier <mode>          put every scene on a World Mode (low, medium, high, epic)\n"
         "  --clear-shader-cache        delete the shader cache before the engine starts\n"
-        "  --no-ray-query              boot with the hardware ray-query tier off\n"
         "  --vr                        VR with any OpenXR runtime, the headset checked at startup\n"
         "  --no-vr                     no VR (no OpenXR call) in this run\n"
         "                              (JAHSHAKA_VR=1 / JAHSHAKA_VR=0 are the same two switches)\n"
@@ -178,7 +177,6 @@ CliOptions CliOptions::parse(int argc, char *argv[])
         else if (qstrcmp(argv[i], "--log-dir") == 0) {
             if (hasNext) o.logDir = QString::fromLocal8Bit(argv[++i]); else needsValue(argv[i]); }
         else if (qstrcmp(argv[i], "--no-log") == 0) o.noLog = true;
-        else if (qstrcmp(argv[i], "--no-ray-query") == 0) o.noRayQuery = true;
         else if (qstrcmp(argv[i], "--vr") == 0) o.vr = true;
         else if (qstrcmp(argv[i], "--no-vr") == 0) o.noVr = true;
         else if (qstrncmp(argv[i], "--test-tier=", 12) == 0) o.testTier = QString::fromLocal8Bit(argv[i] + 12);

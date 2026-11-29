@@ -52,7 +52,6 @@ For more information see the LICENSE file
 #include "irisgl/irisglfwd.h"
 #include "ui/panels/propertywidgets/panelundo.h"
 
-class IEditorViewport;
 
 class CameraPostFxPropertyWidget : public AccordianBladeWidget
 {
@@ -61,8 +60,6 @@ class CameraPostFxPropertyWidget : public AccordianBladeWidget
 public:
     CameraPostFxPropertyWidget();
     void setSceneNode(std::shared_ptr<iris::SceneNode> node);
-    /// The live viewport, so an edit is visible immediately. Nullable.
-    void setSceneView(IEditorViewport *sceneView);
     /// The undo stack (debt L6). Every row here is a reflected camera property
     /// — the exposure fields, and "postFx.<key>" for the tri-state overrides
     /// (a null value CLEARS one) — so each gesture is one
@@ -83,10 +80,6 @@ private:
     QString inheritedText(const QString &key) const;
 
     std::shared_ptr<iris::CameraNode> camera;
-    IEditorViewport *sceneView = nullptr;
-    /// Whether the scene traces rays on this machine — the fact a row's text
-    /// and the technique's name are computed from (worldmodes::rowCost).
-    bool sceneTracesRays() const;
     StudioServices *services = nullptr;
     /// Populating the rows (the panel rebuilds itself, and the controls emit
     /// from their setters) — see rowundo::Binding::guard.

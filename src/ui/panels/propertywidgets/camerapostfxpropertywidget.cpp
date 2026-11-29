@@ -22,7 +22,6 @@ For more information see the LICENSE file
 #include "ui/controls/comboboxwidget.h"
 #include "ui/controls/dragvaluewidgets.h"
 #include "ui/controls/labelwidget.h"
-#include "viewport/ieditorviewport.h"
 #include "commands/setnodepropertycommand.h"
 #include "services/services.h"
 #include "services/undoservice.h"
@@ -61,10 +60,10 @@ QString labelFor(const QString &key)
     return key;
 }
 
-QString tooltipFor(const QString &key, bool sceneTracesRays)
+QString tooltipFor(const QString &key)
 {
     if (const worldmodes::ParamRow *p = worldmodes::postFxParam(key.toStdString())) return QString::fromStdString(p->doc);
-    if (const worldmodes::Row *r = worldmodes::row(key.toStdString())) return QString::fromStdString(worldmodes::rowCost(*r, sceneTracesRays));
+    if (const worldmodes::Row *r = worldmodes::row(key.toStdString())) return QString::fromStdString(r->cost);
     return QString();
 }
 
@@ -95,16 +94,6 @@ rowundo::Binding CameraPostFxPropertyWidget::row(const QString &key,
     return rows(key, std::move(toDocument));
 }
 
-bool CameraPostFxPropertyWidget::sceneTracesRays() const
-{
-    return sceneView && sceneView->isInitialized() && sceneView->sceneTracesRays();
-}
-
-void CameraPostFxPropertyWidget::setSceneView(IEditorViewport *sceneView)
-{
-    this->sceneView = sceneView;
-}
-
 QString CameraPostFxPropertyWidget::inheritedText(const QString &key) const
 {
     const iris::ScenePtr scene = sceneOf(camera);
@@ -114,7 +103,7 @@ QString CameraPostFxPropertyWidget::inheritedText(const QString &key) const
     if (const worldmodes::Row *r = worldmodes::row(key.toStdString())) {
         const int v = worldmodes::resolved(scene, *r);
         if (r->type == worldmodes::RowType::Bool) return v ? QStringLiteral("on") : QStringLiteral("off");
-        const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(*r, scene, sceneTracesRays());
+        const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(*r, scene);
         const int i = worldmodes::comboIndexOf(items, v);
         if (i >= 0) return QString::fromStdString(items[i].label);
         return QString::number(v);
@@ -225,7 +214,7 @@ void CameraPostFxPropertyWidget::rebuild()
             // so it cannot be pinned to something the renderer would ignore —
             // the same choice the World section makes.
             auto *lbl = this->addLabel(label, QStringLiteral("not available yet"));
-            if (lbl) lbl->setToolTip(tooltipFor(key, sceneTracesRays()));
+            if (lbl) lbl->setToolTip(tooltipFor(key));
             continue;
         }
 
@@ -315,7 +304,7 @@ void CameraPostFxPropertyWidget::rebuild()
             auto *box = this->addCheckBox(QStringLiteral("Override %1").arg(label),
                                           own.isValid());
             box->setValue(own.isValid());
-            box->setToolTip(tooltipFor(key, sceneTracesRays()));
+            box->setToolTip(tooltipFor(key));
             {
                 // The tri-state, through the reflected door: an INVALID value
                 // clears the override, a number pins it. Turning an override on
@@ -345,7 +334,7 @@ void CameraPostFxPropertyWidget::rebuild()
                                      : ((p && p->get && scene) ? p->get(scene) : 0.0);
             auto *field = this->addDragFloat(label, shown, minV, maxV, step, decimals);
             field->setEnabled(own.isValid());
-            field->setToolTip(tooltipFor(key, sceneTracesRays()));
+            field->setToolTip(tooltipFor(key));
             connect(field, &DragFloatWidget::valueChanged, this, [this, key, minV, maxV](double v) {
                 if (!camera) return;
                 camera->setPostOverride(key.toStdString(), iris::Value(qBound(minV, v, maxV)));   // a Number: the key's kind
@@ -378,7 +367,7 @@ void CameraPostFxPropertyWidget::rebuild()
             int current = 0;
             if (r) {
                 const std::vector<worldmodes::ComboItem> items =
-                    worldmodes::comboItems(*r, sceneOf(camera), sceneTracesRays());
+                    worldmodes::comboItems(*r, sceneOf(camera));
                 for (const worldmodes::ComboItem &item : items) combo->addItem(QString::fromStdString(item.label), item.value);
                 if (own.isValid()) {
                     const int i = worldmodes::comboIndexOf(items, own.toInt());
@@ -387,7 +376,7 @@ void CameraPostFxPropertyWidget::rebuild()
             }
             combo->setCurrentIndex(current);
         }
-        if (combo->toolTip().isEmpty()) combo->setToolTip(tooltipFor(key, sceneTracesRays()));
+        if (combo->toolTip().isEmpty()) combo->setToolTip(tooltipFor(key));
         {
             rowundo::Binding b = row(QStringLiteral("postFx.") + key,
                                      [combo](const QVariant &r) { return combo->getItemData(r.toInt()); });

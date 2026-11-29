@@ -7,7 +7,7 @@ SAME in both shapes - its scripts, their substitutions and its frame counts a fu
 sunContactArm), never of which shape it is. The law on the source (src/app/cli/selftestrunner.cpp):
   S1 the fixture half's block (`if (runFixture) {` to its brace) reads neither `runDefault` nor `posesSel`;
   S2 every substitution of a fixture script there (`.replace(`) is guarded by shortRun / sunContactArm alone;
-  S3 its scripts are the file's constants (kFixtureBScript, kFixtureBNoRaysScript, kFixtureMoverScript), not texts built
+  S3 its scripts are the file's constants (kFixtureBScript, kFixtureMoverScript), not texts built
      from the shape.
 A guard of an existing property (green at the base), fed a violation first. The picture's proof is block B.
 
@@ -53,15 +53,15 @@ def laws(text):
     out.append((guards and not bad, "S2 every fixture-script substitution is guarded by shortRun / sunContactArm alone (%d; "
                 "other: %s)" % (len(guards), bad)))
     srcs = re.findall(r"QByteArray \w+\((\w+)\);", b)
-    out.append((sorted(set(srcs)) == ["kFixtureBNoRaysScript", "kFixtureBScript", "kFixtureMoverScript"],
-                "S3 its scripts are the file's three constants (%s)" % sorted(set(srcs))))
+    out.append((sorted(set(srcs)) == ["kFixtureBScript", "kFixtureMoverScript"],
+                "S3 its scripts are the file's two constants (%s)" % sorted(set(srcs))))
     return out
 
 
 def main(src):
     text = open(src + "/src/app/cli/selftestrunner.cpp", errors="replace").read()
     muts = [("S1", "if (shortRun) fixtureMover.replace(", "if (shortRun || !runDefault) fixtureMover.replace("),
-            ("S3", "QByteArray fixtureB2(kFixtureBNoRaysScript);", "QByteArray fixtureB2(runDefault ? kFixtureBNoRaysScript : kX);")]
+            ("S3", "QByteArray fixtureMover(kFixtureMoverScript);", "QByteArray fixtureMover(runDefault ? kFixtureMoverScript : kX);")]
     for law, a, b in muts:
         red = [w for ok, w in laws(text.replace(a, b, 1)) if not ok and w.startswith(law)]
         check(bool(red) and a in text, "the lint is fed a violation of %s and reds" % law)

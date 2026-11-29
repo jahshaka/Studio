@@ -174,21 +174,9 @@ SceneNodePropertiesWidget::SceneNodePropertiesWidget(QWidget *parent) : QWidget(
 	// re-reads the section that shows the key — once per event-loop turn, or
 	// at once when the column is asked (flushPendingMount). A row's own live
 	// write is never external, so nothing re-reads under the user's cursor.
-	// And one DEPENDENCY across sections, for every writer: the Shadows
-	// section's Sun Contact rows grey on World > Ray Tracing.
 	sceneprops::observeWrites(this, [this](const iris::ScenePtr &written, const QString &key,
 	                                       bool external) {
 		if (written != worldBoundScene) return;   // not the scene this column shows
-		// ...and every section whose TEXTS or technique NAME follow whether the
-		// scene traces rays (worldmodes::rowCost / optionLabel, STUDIO-CRUD-1):
-		// the World Modes rows, the Photon section and the Post Process rows
-		// re-read on the same write, so the two technique combos never disagree.
-		if (key == QLatin1String("rayTracing")) {
-			if (worldShadowPropView) worldShadowPropView->setScene(written);
-			if (worldModesPropView)  worldModesPropView->setScene(written);
-			if (worldGiPropView)     worldGiPropView->setScene(written);
-			if (worldPostFxPropView) worldPostFxPropView->setScene(written);
-		}
 		if (!external) return;
 		// A TIER WRITE moves the registry rows several sections show — the
 		// same set the World Mode section's worldSettingsChanged re-reads.
@@ -611,7 +599,7 @@ bool SceneNodePropertiesWidget::eventFilter(QObject *watched, QEvent *event)
 }
 
 // THE SECTION THAT SHOWS A sceneprops KEY. Enumerated from the rows each
-// section binds: World (ambience volume, gravity, play mode, ray tracing, the
+// section binds: World (ambience volume, gravity, play mode, the
 // three sun-disc rows), Fog (the fog* rows),
 // Clouds (clouds), Height Fog (heightFog), Sky (sky — only while the section shows the SCENE's sky, not
 // a library asset), Photon (the gi* rows), Post Process (postFx.* and looks),
@@ -621,9 +609,9 @@ QWidget *SceneNodePropertiesWidget::worldSectionForKey(const QString &key) const
 {
     static const QStringList kWorld = {
         QStringLiteral("ambientMusicVolume"), QStringLiteral("gravity"),
-        QStringLiteral("playMode"), QStringLiteral("rayTracing"),
+        QStringLiteral("playMode"),
         QStringLiteral("sunDiscVisible"), QStringLiteral("sunDiscInProbes"),
-        QStringLiteral("sunDiscSize"), QStringLiteral("skyLighting") };
+        QStringLiteral("sunDiscSize") };
     if (kWorld.contains(key)) return worldPropView;
     if (key.startsWith(QLatin1String("fog")))
         return fogPropView;
@@ -1115,7 +1103,6 @@ void SceneNodePropertiesWidget::mountSelectionBlades()
             }
 
             case iris::SceneNodeType::Camera: {
-                cameraPostFxPropView->setSceneView(sceneView);
                 cameraPostFxPropView->setSceneNode(sceneNode);
                 mount(cameraPostFxPropView);
                 break;

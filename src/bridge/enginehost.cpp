@@ -26,12 +26,9 @@
 #include "jahshaka/engine/Ids.h"
 
 namespace {
-bool gCliNoRayQuery = false;
 bool gCliRenderOffscreen = false;
 VrLaunch gVrLaunch;
 }
-void setCliNoRayQuery(bool on) { gCliNoRayQuery = on; }
-bool cliNoRayQuery() { return gCliNoRayQuery; }
 void setCliRenderOffscreen(bool on) { gCliRenderOffscreen = on; }
 bool cliRenderOffscreen() { return gCliRenderOffscreen; }
 void setVrLaunch(const VrLaunch &launch) { gVrLaunch = launch; }
@@ -192,18 +189,6 @@ EngineConfig EngineHost::resolveConfig()
     cfg.optimizeShadowMeshes =
         SettingsManager::getDefaultManager()->get(settingkeys::shadowMeshOptimization);
 
-    // HARDWARE RAY TRACING (owner, 2026-09-15; ledger §425). There is NO
-    // application preference any more — the state is a property of the PROJECT
-    // (world.rayTracing, the World panel's row), pushed per scene by
-    // SceneMirror, and the renderer resolves it against what the machine can
-    // do. One switch, never two layers that can disagree.
-    //
-    // What survives here is the DIAGNOSTIC LATCH: `--no-ray-query` (and
-    // JAHSHAKA_NO_RAY_QUERY for a runner that cannot pass an argument) boots
-    // this process with no ray tier at all, so a ray-capable box renders the
-    // picture a machine without the hardware renders and every fallback is
-    // proved on each push instead of assumed.
-    cfg.rayTracing = !cliNoRayQuery();
     // OPENXR, PER RUN (SPECS/VR_SPEC.md §4.1, VR-START-1): the policy only —
     // the boot is the same either way. With a headset runtime named, a session
     // whose active runtime is anything else is refused before the loader is

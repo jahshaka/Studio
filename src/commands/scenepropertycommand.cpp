@@ -93,9 +93,6 @@ QVector<sceneprops::Field> buildFields()
     // THE SUN PIN and THE SUN DISC — scene-level rows the World panel writes.
     add("sunLight", [](const ScenePtr &s) { return QVariant(QString::fromStdString(s->sunLightGuid)); },
         [](const ScenePtr &s, const QVariant &v) { s->sunLightGuid = v.toString().toStdString(); });
-    // THE WORLD SKY's LIGHTING (PHOTON-7 10-3 R5b): false = an unlit backdrop (drawn, lighting nothing).
-    add("skyLighting", [](const ScenePtr &s) { return QVariant(s->skyLighting); },
-        [](const ScenePtr &s, const QVariant &v) { s->skyLighting = v.toBool(); });
     add("sunDiscVisible", [](const ScenePtr &s) { return QVariant(s->sunDiscVisible); },
         [](const ScenePtr &s, const QVariant &v) { s->sunDiscVisible = v.toBool(); });
     add("sunDiscInProbes", [](const ScenePtr &s) { return QVariant(s->sunDiscInProbes); },
@@ -131,17 +128,6 @@ QVector<sceneprops::Field> buildFields()
     add("heightFog", [](const ScenePtr &s) { return QVariant(qtstd::toVariantMap(s->heightFog.toJson())); },
         [](const ScenePtr &s, const QVariant &v) {
             s->heightFog = iris::HeightFog::fromJson(qtstd::fromVariant(QVariant(v.toMap())));
-        });
-    // HARDWARE RAY TRACING (ledger §425) — the project's own state, as the
-    // enum's int. Auto is 0, so a blob that lost the value restores the
-    // documented default rather than the most restrictive state; anything
-    // outside the three known states reads as Auto for the same reason.
-    add("rayTracing", [](const ScenePtr &s) { return QVariant(int(s->rayTracing)); },
-        [](const ScenePtr &s, const QVariant &v) {
-            const int i = v.toInt();
-            s->rayTracing = (i == int(iris::RayTracingMode::Off))  ? iris::RayTracingMode::Off
-                          : (i == int(iris::RayTracingMode::On))   ? iris::RayTracingMode::On
-                                                                   : iris::RayTracingMode::Auto;
         });
     // HARD SUN CONTACT SHADOWS (PHOTON-RAYS-1), whole — one value, so one
     // world.sunContact call is one undo step.

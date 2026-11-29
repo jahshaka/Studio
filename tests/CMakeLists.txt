@@ -1015,7 +1015,7 @@ set(JAH_HOST_ROWS gi.one_writer perf.offscreen_isolation scene.reopen_fidelity.h
 set(JAH_HOST_POOLS host_low host_epic)
 set(JAH_HOST_ARGS --headless --render-offscreen)
 set(JAH_HOST_POOL_host_epic scripting.e2e.change_then_shot scripting.e2e.paused_shot)
-set(JAH_HOST_POOL_host_low scripting.e2e.lamps_unshadowed sockets.e2e)
+set(JAH_HOST_POOL_host_low sockets.e2e)
 # jah_host_args(<row> <var>): <var> = JAH_HOST_ARGS when <row> runs on the host, else empty (its command unchanged).
 function(jah_host_args row var)
     if(row IN_LIST JAH_HOST_ROWS)

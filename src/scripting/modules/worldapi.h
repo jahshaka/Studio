@@ -96,7 +96,6 @@ public:
     Q_INVOKABLE QVariantMap skyLight();
     /// THE SUN DISC, a scene-level switch pair (§3, owner picks 2 and 4).
     Q_INVOKABLE QVariantMap sunDisc(const QVariantMap &params = QVariantMap());
-    Q_INVOKABLE QString skyLighting(const QString &mode = QString());
     Q_INVOKABLE QVariantMap ambience(const QVariantMap &params = QVariantMap());
     /// THE 2D CLOUD LAYER (CLOUDS-2D-1; iris::CloudLayer). Reads with no
     /// argument; every key is validated before anything is written.
@@ -107,9 +106,6 @@ public:
     /// HARD SUN CONTACT SHADOWS (PHOTON-RAYS-1; iris::SunContact). Reads with no
     /// argument; every key is validated before anything is written.
     Q_INVOKABLE QVariantMap sunContact(const QVariantMap &params = QVariantMap());
-    /// HARDWARE RAY TRACING, a property of the PROJECT (ledger §425). Reads
-    /// with no argument; refuses anything but "off", "auto" and "on".
-    Q_INVOKABLE QString rayTracing(const QString &mode = QString());
     Q_INVOKABLE QString ssrMarch(const QString &rule = QString());
     Q_INVOKABLE QVariantMap reflections(const QVariantMap &params = QVariantMap());
     /// THE PROJECT'S VR SETTINGS (lane VR-WORLD-1) — how a wearer moves in this

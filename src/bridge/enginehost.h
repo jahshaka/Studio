@@ -87,15 +87,6 @@ private:
     int      mQuietTicks = 0;
 };
 
-/// THE --no-ray-query LATCH (SPECS/PHOTON_SPEC.md §7 R1). main() sets it from
-/// the command line before any engine exists, and EngineHost::resolveConfig
-/// turns it into EngineConfig::rayTracing. There is no preference beside it any
-/// more (ledger §425): what a project asks for is world.rayTracing, saved with
-/// the scene, and this is the one-run diagnostic that overrides it downward
-/// without touching the document.
-void setCliNoRayQuery(bool on);
-bool cliNoRayQuery();
-
 /// THE --render-offscreen LATCH (TEST-STREAMLINE-1 stage 3a, the scriptable headless host). main() sets it from the
 /// command line before any engine exists; EngineHost::start hands it to the one render-route decision
 /// (bridge/renderroute.h): with the offscreen platform it boots Vulkan with no window instead of NULL.

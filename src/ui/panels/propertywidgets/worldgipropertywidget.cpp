@@ -274,15 +274,14 @@ void WorldGiPropertyWidget::rebuild()
     // ONE TEXT SOURCE (STUDIO-CRUD-1 item 6): the names are the giMode row's
     // own (worldmodes::optionLabel — the same call the World Modes section and
     // world.modeTable make: "VCT + rays" wherever probeGridByRays holds for
-    // THIS scene on THIS machine), the tooltips the registry rows' own texts.
-    const bool tracesRays = sceneView && sceneView->isInitialized() && sceneView->sceneTracesRays();
+    // THIS scene), the tooltips the registry rows' own texts.
     if (const worldmodes::Row *modeRow = worldmodes::row((QStringLiteral("giMode")).toStdString()))
         for (const worldmodes::EnumOption &o : modeRow->options)
-            modeSelector->addItem(QString::fromStdString(worldmodes::optionLabel(*modeRow, o, scene, tracesRays)));
+            modeSelector->addItem(QString::fromStdString(worldmodes::optionLabel(*modeRow, o, scene)));
     modeSelector->setCurrentIndex(giRowFor(scene->giMode));
-    auto rowTip = [tracesRays](const char *id) {
+    auto rowTip = [](const char *id) {
         const worldmodes::Row *r = worldmodes::row(QString::fromLatin1(id).toStdString());
-        return r ? QString::fromStdString(worldmodes::rowCost(*r, tracesRays)) : QString();
+        return r ? QString::fromStdString(r->cost) : QString();
     };
     modeSelector->setToolTip(rowTip("giMode"));
     connect(modeSelector, QOverload<int>::of(&ComboBoxWidget::currentIndexChanged),
@@ -327,8 +326,7 @@ void WorldGiPropertyWidget::rebuild()
             // rows are GREYED with the reason — the same rule and the same
             // sentence world.gi refuses the keys with (API-first: the verb's
             // refusal came first, these rows follow it).
-            const bool byRays = worldmodes::probeGridByRays(
-                scene, sceneView && sceneView->isInitialized() && sceneView->sceneTracesRays());
+            const bool byRays = worldmodes::probeGridByRays(scene);
             const QString byRaysTip =
                 tr("Greyed: %1").arg(worldmodes::probeGridByRaysReason());
             this->addLabel(tr("Reflection Probes"),

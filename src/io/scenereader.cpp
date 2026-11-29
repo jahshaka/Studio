@@ -321,22 +321,11 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
 	// named constant the field's initialiser uses, so the two cannot drift
 	// apart (the reader-defaults trap this file's header records).
 	scene->sunDiscVisible = sceneObj.value("sunDiscVisible").toBool(scene->sunDiscVisible);
-	scene->skyLighting = sceneObj.value("skyLighting").toBool(scene->skyLighting);   // (R5b: absent = the sky lights)
 	scene->sunDiscInProbes = sceneObj.value("sunDiscInProbes").toBool(scene->sunDiscInProbes);
 	scene->sunDiscSize = float(qBound(double(iris::kMinSunDiscSize),
 	                                  sceneObj.value("sunDiscSize")
 	                                      .toDouble(double(scene->sunDiscSize)),
 	                                  double(iris::kMaxSunDiscSize)));
-	// HARDWARE RAY TRACING (ledger §425). Tolerant, like the play mode: a key
-	// that is absent (every scene written before the row existed) or that names
-	// a state this build does not know leaves the CONSTRUCTOR's default — which
-	// is Auto, spelled exactly once, in the field's initialiser (the
-	// reader-defaults trap this file's header records).
-	{
-		iris::RayTracingMode rt = iris::RayTracingMode::Auto;
-		if (iris::rayTracingModeFromName((sceneObj.value("rayTracing").toString()).toStdString(), rt))
-			scene->rayTracing = rt;
-	}
 	// THE PROJECT'S VR SETTINGS (lane VR-WORLD-1), GENERATED FROM THE TABLE
 	// (services/vrworld.h) like the writer: one list of keys, one set of
 	// clamps, and the reader-defaults law inside that one function — an absent

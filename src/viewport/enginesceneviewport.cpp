@@ -3382,21 +3382,12 @@ void EngineSceneViewport::renderFrames(int n, float dt)
     refreshOverlay();
 }
 
-bool EngineSceneViewport::sceneTracesRays() const
-{
-    // Scene::rayTracingResolved's own three terms, with the ROW read from the
-    // document rather than from the engine scene the mirror updates next frame.
-    return mEngine && mEngine->rayTracing() && mEngine->rayQueryAvailable() && mScene &&
-           mScene->rayTracing != iris::RayTracingMode::Off;
-}
-
 IEditorViewport::SunContactInfo EngineSceneViewport::sunContactInfo() const
 {
     SunContactInfo out;
     const jahshaka::engine::Scene *es = mEngineScene;
     if (!es || !mEngine) return out;          // available stays false
     out.available = true;
-    out.rays = sceneTracesRays();
     const jahshaka::engine::SunContactStatus &st = es->published().sunContact;   // the last frame's (U3 stage 2)
     out.on = st.on;
     out.running = st.running;

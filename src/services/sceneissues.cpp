@@ -47,34 +47,6 @@ namespace {
 
 qint64 nowMs() { return QDateTime::currentMSecsSinceEpoch(); }
 
-/// WHAT THIS MACHINE CAN DO ABOUT RAYS: 1 yes, 0 no, -1 we do not know yet.
-///
-/// The document half of the ray-tracing row is the project's business; this is
-/// the other half, and it is the RENDERER's answer — the device either
-/// advertises Vulkan ray queries or it does not, and nothing in the editor can
-/// move that. Asked at scan time rather than cached, because the answer only
-/// becomes meaningful once a Vulkan device exists (Ogre creates it with the
-/// first render target, not with Root) and this scanner runs on a 1 Hz timer
-/// from before that.
-///
-/// UNKNOWN IS THE SAFE ANSWER and it is why this is a tri-state: a headless
-/// process, a document-only session and the moments before the device exists
-/// must raise NOTHING. An issue that says "this machine has no ray tracing" on
-/// a machine that has it would be worse than saying nothing at all.
-int machineRayTracing()
-{
-    const auto engine = EngineHost::instance().engine();
-    if (!engine) return -1;
-    // No capabilities object = no device yet (OgreLogBridge.cpp deviceInfo).
-    if (engine->deviceInfo().deviceName.empty()) return -1;
-    // The process latch (--no-ray-query / JAHSHAKA_NO_RAY_QUERY) is a genuine
-    // "this run has no ray tracing": fork d014b064f (was 0038) keeps the extensions off the
-    // device entirely, so this run IS a machine without the hardware, and the
-    // row's promise to say so applies to it.
-    if (!engine->rayTracing()) return 0;
-    return engine->rayQueryAvailable() ? 1 : 0;
-}
-
 /// A texture slot's name as the material panel's rows say it ("u_baseColorMap"
 /// is "Base Color"); an unknown slot keeps its own name without the prefix.
 QString textureSlotName(const QString &slot)
@@ -630,62 +602,9 @@ int SceneIssues::scan(const iris::ScenePtr &scene)
         }
     }
 
-    // ---- lamps.unshadowed: a lamp nothing shadows (PHOTON-7 10-4 fix round, the one read's F7) ----------
-    // A point or spot light the shadow maps do not hold is shadowed by a TRACE: a ray at the ray tier, the GI voxels'
-    // march where the GI is on. With GI off and no ray tracing (the machine has none, or the World's Ray Tracing row
-    // is Off) nothing traces it, and its light reaches through every wall - the one place the renderer still lets a
-    // light through geometry, and a scene the user can fix in one action. One issue per such lamp, naming it.
-    {
-        const bool traces = machineRayTracing() == 1 && scene->rayTracing != iris::RayTracingMode::Off;
-        if (!traces && scene->giMode == iris::GiMode::OFF && mUnmappedLamps) {
-            const QStringList unmapped = mUnmappedLamps();
-            for (const auto &[lightKey, light] : scene->lights) {
-                if (!light || !unmapped.contains(light->getGUID())) continue;
-                SceneIssue issue;
-                issue.kind = QStringLiteral("lamps.unshadowed");
-                issue.node = QString::fromStdString(light->getGUID());
-                issue.nodeName = QString::fromStdString(light->getName());
-                issue.message = tr("\"%1\" has no shadow map (the scene has more lamps than shadow maps), and with "
-                                   "Global Illumination off and no ray tracing nothing else shadows it: its light "
-                                   "passes through walls.").arg(light->getName());
-                issue.action = tr("Turn Global Illumination on (its voxels shadow every lamp), or use ray "
-                                  "tracing where the machine has it, or remove lamps this view does not need.");
-                issue.id = issue.kind + QLatin1Char(':') + issue.node;
-                raise(issue);
-                live.insert(issue.id);
-            }
-        }
-    }
-
-    // ---- rays.absent: the project asked for rays this machine has not -----
-    // The one issue here that is not about an OBJECT: it is about the project,
-    // so it names no node and the bar shows it as a line with nothing to
-    // select. That is exactly what the "On" state was added for (ledger §425) —
-    // On and Auto render the identical picture, and the whole difference
-    // between them is this sentence. Auto never raises it (falling back
-    // silently is what Auto MEANS) and Off never raises it (a scene that asked
-    // not to trace is not disappointed by a machine that cannot).
-    {
-        const int machine = machineRayTracing();
-        if (scene->rayTracing == iris::RayTracingMode::On && machine == 0) {
-            SceneIssue issue;
-            issue.kind = QStringLiteral("rays.absent");
-            issue.message = tr("This project expects hardware ray tracing; this machine has "
-                               "none. It is rendering the fallback picture.");
-            issue.action = tr("Nothing is broken — the scene renders without rays. Open it on a "
-                              "machine with a ray-tracing GPU to see what it was authored for, "
-                              "or set World > Ray Tracing to Auto if this project "
-                              "should simply use rays wherever they exist.");
-            issue.id = issue.kind;
-            raise(issue);
-            live.insert(issue.id);
-        }
-    }
-
     // ---- vr.colour: the runtime is encoding the picture a second time -----
     //
-    // The other issue that is not about an object, and it belongs here for the
-    // same reason `rays.absent` does: it is a property of the MACHINE (the
+    // The issue that is not about an object: it is a property of the MACHINE (the
     // OpenXR runtime) that changes what the user is looking at, and nothing in
     // the scene can put it right. The engine hands display-encoded bytes to the
     // runtime and asks for an _SRGB swapchain, which is the format that says
@@ -731,8 +650,6 @@ int SceneIssues::scan(const iris::ScenePtr &scene)
     // producer is not ours to forget.
     static const QStringList kScanned{ QStringLiteral("sun.tie"),
                                        QStringLiteral("sky.duplicate"),
-                                       QStringLiteral("rays.absent"),
-                                       QStringLiteral("lamps.unshadowed"),
                                        QStringLiteral("vr.colour"),
                                        QStringLiteral("texture.missing") };
     bool removed = false;
