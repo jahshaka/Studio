@@ -2,8 +2,9 @@
 """source.debug_hot_loops - THE VENDORED HOT LOOPS ARE OPTIMISED IN DEBUG (TEST-STREAMLINE-1 5c; irisgl/CMakeLists.txt).
 
 Debug is the daily driver, so the vendored libraries whose loops ARE the work take -O2 in a Debug build, set from our
-CMake (never the vendored tree's): Bullet's four targets (the physics step), meshoptimizer (the bake's simplifier) and the
-zip library (a share file's deflate). A target that silently loses its option costs seconds in every Debug export, bake
+CMake (never the vendored tree's): Bullet's four targets (the physics step), meshoptimizer (the bake's simplifier), the
+zip library (a share file's deflate) and zstd (the shader cache's layers, compressed on the writer thread and decompressed
+at every boot's load: SHADER-SYSTEM-1 7.10). A target that silently loses its option costs seconds in every Debug export, bake
 and physics row and no test would say why. This reads the build's compile_commands.json: in a Debug build every compile
 command of each family's sources carries -O2 (and each family has sources); in another configuration it says so and
 passes. Fed a violation of each law first.
@@ -17,6 +18,7 @@ import sys
 FAMILIES = {
     "irisgl/thirdparty/zip/": "zip",
     "irisgl/thirdparty/meshoptimizer/src/": "meshoptimizer",
+    "irisgl/thirdparty/zstd/lib/": "zstd",
     "irisgl/thirdparty/bullet3/src/BulletDynamics/": "BulletDynamics",
     "irisgl/thirdparty/bullet3/src/BulletCollision/": "BulletCollision",
     "irisgl/thirdparty/bullet3/src/LinearMath/": "LinearMath",
@@ -54,7 +56,8 @@ def bad(entries, source):
 def self_test():
     src = "/s"
     cc = lambda f, flags: {"directory": "/b", "file": src + "/" + f, "command": "cc " + flags + " -c " + src + "/" + f}
-    good = [cc("irisgl/thirdparty/zip/src/zip.c", "-g -O2"), cc("irisgl/thirdparty/meshoptimizer/src/a.cpp", "-O2 -g")]
+    good = [cc("irisgl/thirdparty/zip/src/zip.c", "-g -O2"), cc("irisgl/thirdparty/meshoptimizer/src/a.cpp", "-O2 -g"),
+            cc("irisgl/thirdparty/zstd/lib/compress/zstd_compress.c", "-g -O2")]
     good += [cc("irisgl/thirdparty/bullet3/src/%s/x.cpp" % d, "-O2") for d in
              ("BulletDynamics", "BulletCollision", "LinearMath", "Bullet3Common")]
     m, s = bad(good, src)
@@ -79,7 +82,7 @@ def main(source, build):
     else:
         missing, seen = bad(json.load(open(cc_path)), source)
         check(all(seen.values()), "every family has sources in this build (%s)" % seen)
-        check(not missing, "every source of zip, meshoptimizer and Bullet's four targets compiles at -O2 in Debug "
+        check(not missing, "every source of zip, meshoptimizer, zstd and Bullet's four targets compiles at -O2 in Debug "
               "(%d without: %s)" % (sum(map(len, missing.values())),
                                     {f: v[:3] for f, v in missing.items()}))
     print("source.debug_hot_loops: " + ("PASSED" if not FAILS else "FAILED (%d)" % len(FAILS)))

@@ -493,6 +493,7 @@ if(JAHSHAKA_ASAN)
         PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src ${JAHSHAKA_ENGINE_BUILD_ID_DIR})
     # IrisCore as the real library links it (NOQT-CORE-1): the caches' file I/O and core/threadbudget.h's include root.
     target_link_libraries(JahshakaEngineAsan PRIVATE OgreNext ${X11_LIBRARIES} PUBLIC IrisCore)   # (qjs is the script host's: JahshakaScript); IrisCore PUBLIC: Ids.h's node ids are IrisCore's (NOQT-DOCUMENT-1 stage 6)
+    target_link_libraries(JahshakaEngineAsan PRIVATE libzstd_static)   # the shader cache's stored layers, as the real library
     # Same shader-cache fingerprint terms as the real library (irisgl/engine/
     # CMakeLists.txt) — OgreShaderCache.cpp will not compile without them. The
     # engine BUILD ID now arrives as a generated header on the include path

@@ -81,6 +81,15 @@
       "file": "LICENSE"
     },
     {
+      "id": "zstd",
+      "name": "Zstandard (zstd)",
+      "role": "Compresses the engine's shader cache files on disk, and decompresses them when the app starts.",
+      "homepage": "https://github.com/facebook/zstd",
+      "licence": "BSD-3-Clause",
+      "path": "irisgl/thirdparty/zstd",
+      "file": "LICENSE"
+    },
+    {
       "id": "zip",
       "name": "zip",
       "role": "Reads and writes the .zip containers projects are exported and imported as.",
