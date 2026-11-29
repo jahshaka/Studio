@@ -730,3 +730,5 @@ source.one_lighting_model 2.20  solo 2026-11-29 at c1ab5b4e1 (spec.sh reprice, r
 gi.lobe_parity 1.28  solo 2026-11-29 at c1ab5b4e1 (spec.sh reprice, run 20261129T120643-c1ab5b4e1-p3023828)
 lab.cold_first_frame 1.93  solo 2026-11-29 at 55da49b4c (spec.sh reprice, run 20261129T105921-55da49b4c-p1887342)
 lab.warm_second_boot 4.92  solo 2026-11-29 at 106ec34b2 (spec.sh reprice, run 20261129T112302-106ec34b2-p2362476)
+engine.build_progress_rule 0.00  solo 2026-11-29 at f0dde271d (spec.sh reprice, run 20261129T120358-f0dde271d-p3013267)
+app.build_progress.fresh_home 0.48  solo 2026-11-29 at f0dde271d (spec.sh reprice, run 20261129T120524-f0dde271d-p3017487)
