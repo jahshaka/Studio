@@ -95,3 +95,17 @@ target_include_directories(test_open_set PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME project.set_landed_rule COMMAND test_open_set)
 set_tests_properties(project.set_landed_rule PROPERTIES TIMEOUT 60 LABELS "services")
 jah_no_display(project.set_landed_rule)
+
+# project.reveal_rule and project.open_bar_rule (SHADER-SYSTEM-1 7.3) - THE OPEN's ONE BLOCKING DIALOG, its two pure
+# rules (services/opendialog.h): the reveal (the set landed OR the 5-s bound over an INJECTED clock) and the bar (never
+# back, held while preparing, under 100 while work remains). Header-only: no Qt, no engine, no display.
+add_executable(test_reveal_rule test_reveal_rule.cpp)
+target_include_directories(test_reveal_rule PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME project.reveal_rule COMMAND test_reveal_rule)
+set_tests_properties(project.reveal_rule PROPERTIES TIMEOUT 60 LABELS "services")
+jah_no_display(project.reveal_rule)
+add_executable(test_open_bar_rule test_open_bar_rule.cpp)
+target_include_directories(test_open_bar_rule PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME project.open_bar_rule COMMAND test_open_bar_rule)
+set_tests_properties(project.open_bar_rule PROPERTIES TIMEOUT 60 LABELS "services")
+jah_no_display(project.open_bar_rule)
