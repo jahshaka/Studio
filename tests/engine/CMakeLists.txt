@@ -598,6 +598,25 @@ target_include_directories(test_ray_predicate PRIVATE ${CMAKE_SOURCE_DIR}/irisgl
 add_test(NAME engine.ray_predicate COMMAND test_ray_predicate)
 set_tests_properties(engine.ray_predicate PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.ray_predicate)
+# engine.ray_refusal — A RENDERING DEVICE WITHOUT RAY QUERY IS REFUSED ON EVERY PATH THAT MAKES IT (NO-RAY-CUT-1 stage 3,
+# R1; test_engine_ray_refusal.cpp says the laws): createView, createOffscreenView, createScene before a view and vrConnect
+# (by vrProbe) each refuse with the one sentence under the stage-2 fault injection (JAHSHAKA_RAY_DENY_STORAGE_FORMAT, set
+# by the fixture itself); the control, a forked child without the deny, makes the view, the offscreen view and the scene.
+# A window on the rig's display (frame.streaming_picture's Xlib unit). No frame is drawn.
+add_executable(test_engine_ray_refusal test_engine_ray_refusal.cpp streaming_picture_x11.cpp)
+set_target_properties(test_engine_ray_refusal PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_ray_refusal PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_include_directories(test_engine_ray_refusal PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src ${X11_INCLUDE_DIR})
+target_link_libraries(test_engine_ray_refusal PRIVATE JahshakaEngine ${X11_LIBRARIES})
+add_dependencies(test_engine_ray_refusal JahshakaEngineMedia)
+jah_gpu_row(engine.ray_refusal CLASS engine FRAMES 0 COMMAND test_engine_ray_refusal
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.ray_refusal PROPERTIES TIMEOUT 60 LABELS "engine")
 
 # engine.route_declarations.forget / .exit — THE ROUTE DECLARATIONS' LIFETIME (PHOTON-7-9A, the reader's audit of R7;
 # test_route_declarations.cpp says the laws): a destroyed view's pending declarations are dropped (no read after free),

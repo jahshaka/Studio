@@ -36,3 +36,5 @@ View::setBackground the lab's (stage 3, the lab batch): wrapped or declared ther
 View::setHelpersVisible the lab's (stage 3, the lab batch): wrapped or declared there
 View::setOverlay the lab's (stage 3, the lab batch): wrapped or declared there
 Engine::setVrLoadCover the host's open owns it (SHADER-SYSTEM-1 7.6: on at the open's step start, off at the reveal); a script has no open
+Engine::vrProbe reaches the OpenXR runtime (connect, ask, disconnect): VR is off for every script host and rig run; engine.ray_refusal calls it only on a refused device, where it returns before any OpenXR call
+Engine::vrInfo the VR connection's answer, read beside vrProbe (engine.ray_refusal): VR is off for every script host

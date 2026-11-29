@@ -600,6 +600,10 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
             // the frame, so a scroll's commit lands on a frame count, never on how fast a background compile ran.
             std::fprintf(stderr, "engine-selftest: default scene's commit shader waits %llu (%s)\n",
                          (unsigned long long)gi.cascadeCommitShaderWaits, gi.cascadeCommitShaderWaits == 0 ? "PASS" : "FAIL");
+            // THE SIDES' PASSES THAT WAITED ON THEIR RAY STRUCTURE (NO-RAY-CUT-1 stage 3): a count, read beside the hashes.
+            std::fprintf(stderr, "engine-selftest: default scene's voxel sides: %llu dispatches, %llu waits, %llu route changes\n",
+                         (unsigned long long)gi.voxelSideDispatches, (unsigned long long)gi.voxelSideWaits,
+                         (unsigned long long)gi.voxelSideRouteChanges);
             if (gi.cascadeCommitShaderWaits != 0) return 1;
         }
         if (!isPicture(imgMotion) || hashMotion == hash2) {
@@ -789,6 +793,9 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
             const auto gi = window.viewport()->giStatus();
             std::fprintf(stderr, "engine-selftest: fixture B's commit shader waits %llu (%s)\n",
                          (unsigned long long)gi.cascadeCommitShaderWaits, gi.cascadeCommitShaderWaits == 0 ? "PASS" : "FAIL");
+            std::fprintf(stderr, "engine-selftest: fixture B's voxel sides: %llu dispatches, %llu waits, %llu route changes\n",
+                         (unsigned long long)gi.voxelSideDispatches, (unsigned long long)gi.voxelSideWaits,
+                         (unsigned long long)gi.voxelSideRouteChanges);
             if (gi.cascadeCommitShaderWaits != 0) return 1;
         }
     }

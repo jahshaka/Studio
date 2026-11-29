@@ -3115,6 +3115,9 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     out.cascadeDeferrals    = quint64(st.cascadeDeferrals);
     out.cascadeDirtyMajority = quint64(st.cascadeDirtyMajority);
     out.cascadeCommitShaderWaits = quint64(st.cascadeCommitShaderWaits);
+    out.voxelSideDispatches = quint64(st.voxelSides.dispatches);
+    out.voxelSideWaits = quint64(st.voxelSides.waits);
+    out.voxelSideRouteChanges = quint64(st.voxelSides.routeChanges);
     out.feedbackRests        = double(st.feedbackRests);
     out.feedbackOwed         = st.feedbackOwed;
     out.chainInjectionRefusals   = double(st.chainInjectionRefusals);
