@@ -78,7 +78,6 @@ int main()
     auto engine = Engine::create(cfg, err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(true);   // the cards exist where the rays run
     int frames = 1;
     const auto run = [&](int n) { enginetest::frames(e, n); frames += n; };
     View *view = e->createOffscreenView("card_oracle", 256, 256, Colour(0, 0, 0), OffscreenContract::StillPicture);

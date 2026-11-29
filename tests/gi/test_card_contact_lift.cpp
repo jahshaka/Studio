@@ -60,16 +60,12 @@ int main(int, char **) {
     auto engine = Engine::create(enginetest::testEngineConfig("test-card-contact-lift-ogre.log"), err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(true);
     int frames = 1;
     View *view = e->createOffscreenView("contact_lift", 128, 128, Colour(0, 0, 0), OffscreenContract::StillPicture);
     Scene *s = e->createScene("contact_lift");
     if (!view || !s) { std::printf("FAIL: view/scene\n"); return 1; }
     view->setScene(s);
-    if (!e->rayQueryAvailable() || !e->rayTracing()) {
-        std::printf("SKIP: no ray-query device here - the cards' sun term is traced\n");
-        return 77;
-    }
+    if (!enginetest::requireRays(e, "the cards' sun term is traced")) return 1;
     {
         PostFxDesc fx;
         fx.allowOffscreen = true;

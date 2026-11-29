@@ -60,9 +60,9 @@
 //      the process's life, and a recycled OgreScene address inherited a dead
 //      scene's structures (round 2, finding 2).
 //
-// SKIPPED, NOT FAILED, without ray-query hardware: a device that does not
-// advertise VK_KHR_ray_query is a supported platform (every Mac is one), and a
-// suite that went red there would be asserting the driver, not the code.
+// FAILED, NEVER SKIPPED, without ray-query hardware: the minimum GPU has Vulkan
+// ray query (CODING_RULES § 1), so a device that does not advertise
+// VK_KHR_ray_query is not a supported platform (enginetest::requireRays).
 //
 // Its own binary like every GI suite: an engine per process (Ogre::Root is a
 // singleton).
@@ -157,8 +157,7 @@ static MeshData gridMesh(unsigned n)
 int main(int argc, char **argv)
 {
     std::string err;
-    // A LOG PER BINARY (JAH_RQ_LOG_TAG: the sanitised twin's own name). (The no-rays run under JAHSHAKA_NO_RAY_QUERY -
-    // the device built without ray queries - archived by NO-RAY-CUT-1, 2026-10-30: the minimum GPU traces.)
+    // A LOG PER BINARY (JAH_RQ_LOG_TAG: the sanitised twin's own name).
     const auto cfg = enginetest::testEngineConfig("test-gi-rayquery-" JAH_RQ_LOG_TAG "-ogre.log");
     auto engine = Engine::create(cfg, err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
@@ -200,14 +199,7 @@ int main(int argc, char **argv)
     view->setCamera(enginetest::testCameraDescLookAt(Vec3(5.0f, 3.0f, 6.0f), Vec3(0.0f, 1.0f, 0.0f)));
     render(e, 6);
 
-    if (!e->rayQueryAvailable()) {
-        // NOT A FAILURE. macOS, a pre-RTX GPU and a software rasteriser without
-        // the extension are all supported platforms; the fallback picture is
-        // the product, not a degraded build.
-        std::printf("SKIP: this device does not advertise VK_KHR_ray_query — "
-                    "the no-rays path is the supported picture here\n");
-        return 0;
-    }
+    if (!enginetest::requireRays(e, "the tier's structures are the subject")) return 1;
     std::printf("device advertises hardware ray queries\n");
 
     // =====================================================================

@@ -92,10 +92,7 @@ int main()
     Arm walk;
     if (!makeArm(e, "walk", walk)) { std::printf("FAIL: the walk's view/scene: %s\n", e->lastError().c_str()); return 1; }
     // (the device exists once a view does)
-    if (!(e->rayQueryAvailable() && e->rayTracing())) {
-        std::printf("SKIP: no ray-query device here: nothing traces (the law is the ray tier's)\n");
-        return 77;
-    }
+    if (!enginetest::requireRays(e, "nothing traces (the law is the ray tier's)")) return 1;
     enginetest::testCameraLookAt(walk.view, start, target);
     enginetest::frames(e, 24);
     std::vector<int> before;

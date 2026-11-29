@@ -29,18 +29,13 @@ endfunction()
 
 jahshaka_ssr_test(test_ssr)
 target_link_libraries(test_ssr PRIVATE JahshakaEngine)
-# THE SCREEN-ONLY CONTRACT, AND IT STAYS THAT (lead ruling, PHOTON R5 round B).
-# This suite was written to measure the SCREEN-SPACE technique — fork 16d8e29d4 (was 0036)'s
-# composite, the roughness cutoff, the firefly clamp, the ortho branch — on
-# fixtures whose floors are mirrors. With the ray-query tier live those same
-# fixtures show TRACED reflections as well, and the measurements stop being
-# about the march. So the suite runs in the picture it was written for; not one
-# of its bars is re-anchored. The COMBINED picture (march + rays, and the
-# fallback beside it) is `gi.rt_reflect` (archived: archive/tests/gi) / `gi.rt_reflect_norays` (archived: archive/tests/gi).
+# ON THE RAY TIER (NO-RAY-CUT-1 stage 0, the lead's ruling (c)): the reflection is the hybrid - the screen trace
+# first, then the rays - and this suite measures its SCREEN half and the chain around it (the prepass, the composite,
+# the ortho branch) in the product's one picture; the device without ray queries it once ran under is not supported.
+# test_ssr.cpp's header says which law moved and which went.
 jah_gpu_row(ssr.engine SHIP CLASS engine COMMAND test_ssr
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(ssr.engine PROPERTIES TIMEOUT 60 LABELS "engine"
-                     ENVIRONMENT "JAHSHAKA_NO_RAY_QUERY=1")
+set_tests_properties(ssr.engine PROPERTIES TIMEOUT 60 LABELS "engine")
 set_tests_properties(ssr.engine PROPERTIES JAHSHAKA_TEST_FRAMES 676)
 
 if(JAHSHAKA_ASAN)
@@ -58,7 +53,7 @@ if(JAHSHAKA_ASAN)
     # one argv, one environment but the sanitizer's options (source.testing_rules R17). Label `long`: FAST drops it (the engine
     # library's two asan halves guard memory there); a feature's end runs it whenever its diff reaches it, and LONG runs it.
     set_tests_properties(ssr.engine_asan PROPERTIES TIMEOUT 60 LABELS "engine;long"
-                         ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS};JAHSHAKA_NO_RAY_QUERY=1")
+                         ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}")
     set_tests_properties(ssr.engine_asan PROPERTIES JAHSHAKA_TEST_FRAMES 676)
 endif()
 

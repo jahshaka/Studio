@@ -80,10 +80,7 @@ int main()
     Scene *s = e->createScene("tiltednormal");
     if (!view || !s) { std::printf("FAIL: view/scene: %s\n", e->lastError().c_str()); return 1; }
     view->setScene(s);
-    if (!e->rayQueryAvailable() || !e->rayTracing()) {
-        std::printf("SKIP: no ray-query device here - the reflection's origin is the ray tier's\n");
-        return 77;
-    }
+    if (!enginetest::requireRays(e, "the reflection's origin is the ray tier's")) return 1;
     s->setAmbient(Colour(0.10f, 0.10f, 0.12f), Colour(0.05f, 0.05f, 0.05f));
     PbrParams fp;
     fp.albedo = Colour(0.95f, 0.95f, 0.95f);

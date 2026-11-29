@@ -65,7 +65,6 @@ int main()
     auto engine = Engine::create(cfg, err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(true);
     int frames = 1;
     const auto run = [&](int n) { enginetest::frames(e, n); frames += n; };
 

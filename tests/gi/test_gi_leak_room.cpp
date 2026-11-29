@@ -427,7 +427,6 @@ int main(int argc, char **argv)
     // ---- THE CARDS' ARM ----------------------------------------------------------------------------------------------
     if (part == "cards") {
     std::printf("\n== the cards: the leak on a carded wall, card against the store ==\n");
-        e->setRayTracing(true);
         View *cv = e->createOffscreenView("leak_cards", 256, 256, Colour(0, 0, 0), OffscreenContract::StillPicture);
         Scene *s = e->createScene("leak_cards");
         cv->setScene(s);

@@ -147,7 +147,6 @@ int main()
     auto engine = Engine::create(cfg, err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(true);   // the product's ray tier: the cards (the Card producer) and the skin pass
     int frames = 1;
     const auto run = [&](int n) { enginetest::frames(e, n); frames += n; };
     View *view = e->createOffscreenView("regions", 64, 64, Colour(0, 0, 0), jahshaka::engine::OffscreenContract::Live);

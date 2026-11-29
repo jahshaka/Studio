@@ -1,6 +1,6 @@
 // shadow.second_directional (PHOTON-7 10-4, item R8 (3); L9: A LIGHT IS BLOCKED BY GEOMETRY ON EVERY PATH) — A SECOND
 // DIRECTIONAL LIGHT CASTS ITS SHADOW, AND THE SUN KEEPS THE CASCADES. A post (0.5 x 2 x 0.5 m, albedo 0.5) on a ground
-// slab (10 x 10 m, albedo 0.5) in a black world (no sky, no ambient, no GI, no rays: the direct light and the shadow
+// slab (10 x 10 m, albedo 0.5) in a black world (no sky, no ambient, GI off, ssr 0: the direct light and the shadow
 // maps alone), under two directionals 45 degrees up: the SUN A (the primary, travelling towards -x) and B (a secondary,
 // travelling towards -z), B CREATED FIRST, so the light id - creation order - would hand B the PSSM slot.
 //
@@ -109,9 +109,9 @@ int main()
         PostFxDesc fx;
         fx.allowOffscreen = true;
         fx.hdrReadback = true;
+        fx.ssr = 0;   // no reflection term (with GI off, GiParams' default: no gather) - on the ray tier, the only one
         view->setPostFx(fx);
     }
-    scene->setRayTracing(RayTracingMode::Off);
     PbrParams matte;
     matte.albedo = Colour(0.5f, 0.5f, 0.5f);
     matte.roughness = 1.0f;

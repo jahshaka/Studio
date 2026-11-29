@@ -372,6 +372,18 @@ inline int destroyView(Engine *e, View *v)
     return dropped;
 }
 
+/// THE RAY TIER IS THE PRODUCT (NO-RAY-CUT-1 stage 0; CODING_RULES § 1: the minimum GPU has Vulkan ray query, no rays-off
+/// route is supported). A row asks once its first view exists (the device comes up with the first view: asked before,
+/// a ray machine answers no). No ray-query device is a FAIL by name, never a skip: a row that measured nothing is red.
+/// `what`: what the row traces. The caller returns 1 on false.
+inline bool requireRays(Engine *e, const char *what)
+{
+    if (e->rayQueryAvailable() && e->rayTracing()) return true;
+    std::printf("FAIL: no ray-query device here (available=%d, tracing=%d) - %s; a device without Vulkan ray query is "
+                "not supported\n", int(e->rayQueryAvailable()), int(e->rayTracing()), what);
+    return false;
+}
+
 /// THE RAY'S OWN ANSWER (PHOTON-7-9A, the lead's ruling R7): the reflection is the hybrid - the screen first, then the rays
 /// (ChainDesc::screenSources) - so a row whose law is the reflection RAY's (a hit's record, a far copy, a pane's light, a
 /// dispatch's shape, the hit's specular) sets the test arm reflect.screenOff: the screen half answers no texel, the hits

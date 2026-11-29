@@ -78,10 +78,7 @@ int main()
     Engine *e = engine.get();
     View *view = e->createOffscreenView("emitters", kWidth, kHeight, Colour(0.45f, 0.55f, 0.70f),
                                         jahshaka::engine::OffscreenContract::Live);
-    if (!(e->rayQueryAvailable() && e->rayTracing())) {
-        std::printf("SKIP: no ray-query device here - the row is about the ray tier\n");
-        return 77;   // ctest's SKIP_RETURN_CODE: never a green that measured nothing (its declaration comes after)
-    }
+    if (!enginetest::requireRays(e, "the row is about the ray tier")) return 1;
     Scene *s = e->createScene("emitters");
     view->setScene(s);
     s->setAmbient(Colour(0.45f, 0.55f, 0.70f), Colour(0.30f, 0.30f, 0.32f));

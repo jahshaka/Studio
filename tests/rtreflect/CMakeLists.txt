@@ -5,10 +5,8 @@
 # links JahshakaEngine only. Same runtime requirements as tests/ssr and
 # tests/gi: a reachable DISPLAY and a Vulkan driver.
 #
-# TWO ENTRIES, ONE BINARY, and that is the point: `gi.rt_reflect` (archived: archive/tests/gi) is the traced
-# picture and `gi.rt_reflect_norays` (archived: archive/tests/gi) is the picture a machine WITHOUT ray
-# queries draws, proved on the same GPU through the tier's own switch. A machine
-# that has no ray queries at all skips the first cleanly.
+# The traced picture (`gi.rt_reflect_asan`, the sanitised entry). No rays-off picture is supported (CODING_RULES § 1):
+# a machine without ray queries FAILS every row here by name (enginetest::requireRays), never skips.
 function(jahshaka_rt_reflect_test target)
     add_executable(${target} test_rt_reflect.cpp)
     set_target_properties(${target} PROPERTIES
@@ -38,7 +36,7 @@ if(JAHSHAKA_ASAN)
     jah_gpu_row(gi.rt_reflect_asan CLASS engine COMMAND test_rt_reflect_asan
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
     set_tests_properties(gi.rt_reflect_asan PROPERTIES
-                         TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77
+                         TIMEOUT 60 LABELS "engine"
                          ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}")
     set_tests_properties(gi.rt_reflect_asan PROPERTIES JAHSHAKA_TEST_FRAMES 951)
 endif()
@@ -64,7 +62,7 @@ add_dependencies(test_rtreflect_history_detectors JahshakaEngineMedia)
 jah_gpu_row(rtreflect.history_detectors CLASS engine COMMAND test_rtreflect_history_detectors
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(rtreflect.history_detectors PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(rtreflect.history_detectors PROPERTIES JAHSHAKA_TEST_FRAMES 578)
 jah_ship_row(rtreflect.history_detectors)   # THE SHIP SET: PHOTON-5's end-to-end row (the lead's promotion at the merge)
 
@@ -87,7 +85,7 @@ add_dependencies(test_rtreflect_emitters JahshakaEngineMedia)
 jah_gpu_row(rtreflect.emitters CLASS engine COMMAND test_rtreflect_emitters
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(rtreflect.emitters PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(rtreflect.emitters PROPERTIES JAHSHAKA_TEST_FRAMES 57)
 
 # rtreflect.sphere_glint — A LAMP HAS A SIZE (PHOTON-7 stage 11, the sphere-light glint): a polished metal floor under one
@@ -141,7 +139,7 @@ add_dependencies(test_far_record JahshakaEngineMedia)
 jah_gpu_row(rtreflect.far_record CLASS engine COMMAND test_far_record
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(rtreflect.far_record PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(rtreflect.far_record PROPERTIES JAHSHAKA_TEST_FRAMES 66)
 
 # rtreflect.pane_record (PHOTON-7 10-4 fix round, the one read's F6) — A REFLECTION'S RECORD SEEN THROUGH GLASS IS SHADED
@@ -162,7 +160,7 @@ add_dependencies(test_pane_record JahshakaEngineMedia)
 jah_gpu_row(rtreflect.pane_record CLASS engine COMMAND test_pane_record
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(rtreflect.pane_record PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(rtreflect.pane_record PROPERTIES JAHSHAKA_TEST_FRAMES 121)
 
 # rtreflect.tilted_normal (PHOTON-7 stage 6, READ_B finding 6) — A SHADING NORMAL FAR FROM THE SURFACE NEVER VOIDS THE
@@ -184,7 +182,7 @@ add_dependencies(test_tilted_normal JahshakaEngineMedia)
 jah_gpu_row(rtreflect.tilted_normal CLASS engine COMMAND test_tilted_normal
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(rtreflect.tilted_normal PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(rtreflect.tilted_normal PROPERTIES JAHSHAKA_TEST_FRAMES 61)
 
 # rtreflect.hit_area_shadow (PHOTON-7, 7-H at the photon-7r merge; L9) — AN AREA LIGHT SEEN IN A REFLECTION IS SHADOWED BY
@@ -207,7 +205,7 @@ add_dependencies(test_hit_area_shadow JahshakaEngineMedia)
 jah_gpu_row(rtreflect.hit_area_shadow CLASS engine COMMAND test_hit_area_shadow
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(rtreflect.hit_area_shadow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(rtreflect.hit_area_shadow PROPERTIES JAHSHAKA_TEST_FRAMES 160)
 
 # rtreflect.odd_size (PHOTON-7 stage 6 commit 7; an ENGINE SCRIPT since SCRIPT-IN-ENGINE-1) — EVERY PIXEL OF THE REFLECTION IS

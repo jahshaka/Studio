@@ -73,10 +73,7 @@ int main()
     Scene *s = e->createScene("panerecord");
     if (!view || !s) { std::printf("FAIL: view/scene: %s\n", e->lastError().c_str()); return 1; }
     view->setScene(s);
-    if (!e->rayQueryAvailable() || !e->rayTracing()) {
-        std::printf("SKIP: no ray-query device here - the reflection's records are the ray tier's\n");
-        return 77;
-    }
+    if (!enginetest::requireRays(e, "the reflection's records are the ray tier's")) return 1;
     s->setAmbient(Colour(0.30f, 0.40f, 0.55f), Colour(0.02f, 0.02f, 0.02f));
     enginetest::addDirectionalLight(s, Vec3(-1.0f, -0.15f, 0.6f), 3.0f);   // from +X, onto the block's face the mirror sees
     const MeshId cube = s->createMesh(enginetest::unitCubeMesh());

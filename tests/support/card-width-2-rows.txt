@@ -60,7 +60,6 @@ gi.probe_court
 gi.rayquery_asan
 gi.relight_credit
 gi.rough_lobe_quadrature
-gi.screen_bind
 gi.scroll_lag
 gi.sealed_hall
 gi.sealed_sky

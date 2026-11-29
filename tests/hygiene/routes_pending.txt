@@ -43,7 +43,6 @@ gi.rest_oracle_lamp                      gather  # the lab's view: StillPicture 
 gi.rest_oracle_mover                     gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
 gi.rough_lobe_quadrature                 gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
 gi.rough_reference                       gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
-gi.screen_bind                           integrate store ; gather reflection store (screen_bind_live_rays)  # tests/gi/test_gi_screen_bind.cpp: StillPicture with RayTracingMode::Off (no rays: no gather, no ray reflection); Live screen_bind_live_rays rays on, ssr 1
 gi.sealed_hall                           gather reflection field store paused  # tests/gi/test_gi_sealed_hall.cpp: Live 0 / StillPicture 1 views, GiMode::Vct 1, updateBudget=0 1 (other 0), ddgi on 1 / off 0, rays off 0, post chain 1, ssr 1
 gi.sealed_sky                            gather reflection field store paused  # tests/gi/test_gi_sealed_sky.cpp: Live 0 / StillPicture 1 views, GiMode::Vct 1, updateBudget=0 1 (other 0), ddgi on 1 / off 0, rays off 0, post chain 1, ssr 1
 gi.sealed_sky_epic                       gather reflection field store paused  # tests/gi/test_gi_sealed_sky.cpp: Live 0 / StillPicture 1 views, GiMode::Vct 1, updateBudget=0 1 (other 0), ddgi on 1 / off 0, rays off 0, post chain 1, ssr 1

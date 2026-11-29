@@ -71,7 +71,6 @@ int main(int argc, char **argv)
     auto engine = Engine::create(enginetest::testEngineConfig("test-gi-sealed-hall-ogre.log"), err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(true);
     int frames = 1;
     const auto run = [&](int n) { enginetest::frames(e, n); frames += n; };
     View *view = e->createOffscreenView("sealed_hall", 192, 192, Colour(0, 0, 0), OffscreenContract::StillPicture);

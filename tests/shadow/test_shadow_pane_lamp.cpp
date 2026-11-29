@@ -1,6 +1,6 @@
 // shadow.pane_lamp (PHOTON-7 10-4, item R8 (2); L9: A TRANSPARENT SURFACE TRANSMITS A LIGHT'S RAY, ATTENUATED BY ITS
 // MATERIAL) — A LAMP'S SHADOW THROUGH A PANE IS THE PANE'S TRANSMITTANCE. A floor slab (6 x 6 m, albedo 0.5) in a black
-// world (no sky, no ambient, no GI, no rays: the direct light and the shadow maps alone), a lamp 2.5 m above it and a
+// world (no sky, no ambient, GI off, ssr 0: the direct light and the shadow maps alone), a lamp 2.5 m above it and a
 // horizontal pane (1.2 x 1.2 m, 2 cm, albedo 0.3) 1 m above the floor between them; the eye low at the side, under the
 // pane's height, so it sees the floor beneath the pane without looking through it.
 //
@@ -100,9 +100,9 @@ int main()
         PostFxDesc fx;
         fx.allowOffscreen = true;
         fx.hdrReadback = true;
+        fx.ssr = 0;   // no reflection term (with GI off, GiParams' default: no gather) - on the ray tier, the only one
         view->setPostFx(fx);
     }
-    scene->setRayTracing(RayTracingMode::Off);
     PbrParams matte;
     matte.albedo = Colour(0.5f, 0.5f, 0.5f);
     matte.roughness = 1.0f;

@@ -180,13 +180,10 @@ int main()
         Scene *ps = e->createScene("spec_probe");
         View *pv = e->createOffscreenView("spec_probe", 16, 16, Colour(0, 0, 0), OffscreenContract::StillPicture);
         if (ps && pv) pv->setScene(ps);
-        const bool rq = e->rayQueryAvailable() && e->rayTracing();
+        const bool rq = enginetest::requireRays(e, "the reflection's hits are the ray tier's");
         if (pv) { pv->setScene(nullptr); e->destroyView(pv); }
         if (ps) e->destroyScene(ps);
-        if (!rq) {
-            std::printf("SKIP: no ray-query device here - the reflection's hits are the ray tier's\n");
-            return 77;
-        }
+        if (!rq) return 1;
     }
     PbrParams lacquer;
     lacquer.albedo = Colour(0.12f, 0.03f, 0.03f);

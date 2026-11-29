@@ -371,10 +371,7 @@ int main()
     Engine *e = engine.get();
     // THE DEVICE ONLY EXISTS ONCE A VIEW DOES (the startup-order law).
     View *view = e->createOffscreenView("historydetectors", kWidth, kHeight, Colour(0.45f, 0.55f, 0.70f), jahshaka::engine::OffscreenContract::Live);
-    if (!(e->rayQueryAvailable() && e->rayTracing())) {
-        std::printf("SKIP: no ray-query device here - the row is about the ray tier\n");
-        return 77;   // ctest's SKIP_RETURN_CODE: never a green that measured nothing
-    }
+    if (!enginetest::requireRays(e, "the row is about the ray tier")) return 1;
 
     const LampStepArrivals a = lampStep(e, view);
     // THE LAW (the header; PHOTON-7 stage 5, the lead's ruling, restated; the bar derived in 10-3 R12): the reflection

@@ -112,10 +112,7 @@ int main()
     Scene *s = e->createScene("sunacne");
     if (!view || !s) { std::printf("FAIL: view/scene: %s\n", e->lastError().c_str()); return 1; }
     view->setScene(s);
-    if (!e->rayQueryAvailable() || !e->rayTracing()) {
-        std::printf("SKIP: no ray-query device here - the contact job is a ray job\n");
-        return 77;
-    }
+    if (!enginetest::requireRays(e, "the contact job is a ray job")) return 1;
     view->setShadows(true);
     PostFxDesc fx;
     fx.allowOffscreen = true;

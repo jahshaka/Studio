@@ -364,7 +364,6 @@ int main(int argc, char **argv)
                 enginetest::testEngineConfig(olog, enginetest::EngineOverrides().shaderCacheOff().realDestroy()), err);
             if (!engine) { std::printf("FAIL: engine: %s\n", err.c_str()); return o; }
             Engine *e = engine.get();
-            e->setRayTracing(true);
             // every frame of this run on the Streaming pace; given back (Complete) before the engine goes, below
             std::optional<enginetest::StreamingPace> streaming(std::in_place, e);
             e->setArm("rays.buildHold", kHoldForever);
@@ -434,7 +433,6 @@ int main(int argc, char **argv)
                                  err);
     if (!engine) { std::printf("FAIL: engine: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(true);
     // every frame of the row on the Streaming pace (the engine holds a pace until set again); .complete gives it back
     std::optional<enginetest::StreamingPace> streaming(std::in_place, e);
     int frames = 0;

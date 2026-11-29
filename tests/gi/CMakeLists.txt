@@ -226,7 +226,7 @@ add_dependencies(test_ray_level_fixed JahshakaEngineMedia)
 jah_gpu_row(gi.ray_level_fixed CLASS engine COMMAND test_ray_level_fixed
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.ray_level_fixed PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(gi.ray_level_fixed PROPERTIES JAHSHAKA_TEST_FRAMES 105)
 
 # gi.card_sun_lift — A CARD'S SUN RAY STARTS OUTSIDE THE LEVEL IT TRACES (PHOTON-7 stage 6, READ_A finding 3): a
@@ -253,7 +253,7 @@ add_dependencies(test_card_sun_lift JahshakaEngineMedia)
 jah_gpu_row(gi.card_sun_lift CLASS engine COMMAND test_card_sun_lift
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.card_sun_lift PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(gi.card_sun_lift PROPERTIES JAHSHAKA_TEST_FRAMES 49)
 # gi.card_contact_lift — A CARD'S SUN RAY STARTS ON ITS SURFACE (PHOTON-7 stage 10-3, R10 / B1): a 10-cm slab on a
 # carded 16 m floor under a 12-degree sun - its whole analytic contact shadow on the floor's card, nothing past its
@@ -274,7 +274,7 @@ add_dependencies(test_card_contact_lift JahshakaEngineMedia)
 jah_gpu_row(gi.card_contact_lift CLASS engine COMMAND test_card_contact_lift
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.card_contact_lift PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(gi.card_contact_lift PROPERTIES JAHSHAKA_TEST_FRAMES 108)
 # gi.card_truth — THE TWO WORLD CACHES AGAINST THE ANALYTIC DIRECT AND A BRUTE-FORCE HEMISPHERE (PHOTON-7 stage 10-3,
 # R12): a lamp-lit wall read by a small patch - each cache's answer to a gather ray against the wall's closed-form
@@ -295,7 +295,7 @@ add_dependencies(test_gi_card_truth JahshakaEngineMedia)
 jah_gpu_row(gi.card_truth CLASS engine COMMAND test_gi_card_truth
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.card_truth PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(gi.card_truth PROPERTIES JAHSHAKA_TEST_FRAMES 261)
 # gi.card_closed_form — THE CARDS CONVERGE TO THE SERIES' LIMIT INSIDE A SEALED ROOM, AND NOTHING REACHES THE OUTSIDE
 # (PHOTON-7 stage 10-3, R12): bounce_series' emitting room with the cards on at the ray tier - the inner faces' area mean
@@ -316,7 +316,7 @@ add_dependencies(test_gi_card_closed_form JahshakaEngineMedia)
 jah_gpu_row(gi.card_closed_form CLASS engine COMMAND test_gi_card_closed_form
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.card_closed_form PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(gi.card_closed_form PROPERTIES JAHSHAKA_TEST_FRAMES 219)
 # gi.mirror_closed_form — A MIRROR WALL CONSERVES ENERGY IN THE STORE (PHOTON-7 11-2 (7)): card_closed_form's emitting
 # room twice, all matte and with one wall a near-mirror; the matte faces' mean ratio within q of a seeded path-traced
@@ -338,7 +338,7 @@ add_dependencies(test_gi_mirror_closed_form JahshakaEngineMedia)
 jah_gpu_row(gi.mirror_closed_form CLASS engine COMMAND test_gi_mirror_closed_form
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.mirror_closed_form PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(gi.mirror_closed_form PROPERTIES JAHSHAKA_TEST_FRAMES 196)
 add_executable(test_sun_contact_acne test_sun_contact_acne.cpp)
 set_target_properties(test_sun_contact_acne PROPERTIES
@@ -355,7 +355,7 @@ add_dependencies(test_sun_contact_acne JahshakaEngineMedia)
 jah_gpu_row(gi.sun_contact_acne CLASS engine COMMAND test_sun_contact_acne
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.sun_contact_acne PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(gi.sun_contact_acne PROPERTIES JAHSHAKA_TEST_FRAMES 65)
 
 # gi.probe_court — A PROBE THAT PHOTOGRAPHED A FLOOR AND A WALL IS KEPT (PHOTON-5 stage 1; an ENGINE SCRIPT since
@@ -873,26 +873,6 @@ add_dependencies(test_gi_opaque_bindings JahshakaEngineMedia)
 jah_gpu_row(gi.opaque_bindings CLASS engine FRAMES 249 COMMAND test_gi_opaque_bindings
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.opaque_bindings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
-
-# gi.screen_bind (PHOTON-7 stage 7, the lead's two risk fixes) — THE NO-RAY SCREEN PASSES' SHARED JOBS BIND NOTHING
-# STALE (the door gi.screenBindMissing: a pass without its inputs writes nothing, every slot its own stand-in; three
-# views, one destroyed), AND A SCREENSHOT LEAVES THE LIVE VIEW'S AREA HISTORY ALONE (a frame capture and a still at
-# another size, the live view against a twin scene's in one process; test_gi_screen_bind.cpp says the laws). A fixture.
-add_executable(test_gi_screen_bind test_gi_screen_bind.cpp)
-set_target_properties(test_gi_screen_bind PROPERTIES
-    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
-    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-    BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
-    INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
-target_compile_definitions(test_gi_screen_bind PRIVATE
-    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
-    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
-target_link_libraries(test_gi_screen_bind PRIVATE JahshakaEngine)
-add_dependencies(test_gi_screen_bind JahshakaEngineMedia)
-jah_gpu_row(gi.screen_bind CLASS engine FRAMES 600 COMMAND test_gi_screen_bind
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(gi.screen_bind PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 
 # gi.emitter_energy (PHOTON-7 stage 10-3, R2; energy is conserved) - AN EMITTER OVER THE OLD MERGE CAP KEEPS ITS LIGHT:
 # bounce_series' sealed room with every slab emitting E = 100 and 1000 (High); the emissive stores hold E and the
@@ -1704,7 +1684,7 @@ add_dependencies(test_gi_hit_specular_mobility JahshakaEngineMedia)
 jah_gpu_row(gi.hit_specular_mobility CLASS engine COMMAND test_gi_hit_specular_mobility
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.hit_specular_mobility PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     TIMEOUT 60 LABELS "engine" SKIP_RETURN_CODE 77)
+                     TIMEOUT 60 LABELS "engine")
 set_tests_properties(gi.hit_specular_mobility PROPERTIES JAHSHAKA_TEST_FRAMES 895)
 
 # WHAT A SCRIPT ROW HERE NEEDS BUILT beyond its command line (jah_builds, tests/CMakeLists.txt): the walk's law part checks
@@ -1737,7 +1717,8 @@ jah_gpu_row(gi.async_arm_warm CLASS engine FRAMES 900 COMMAND test_gi_async_arm_
 set_tests_properties(gi.async_arm_warm PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 # gi.complete_joins (SHADER-SYSTEM-1 7a, R2 (c)) - A COMPLETE FRAME's LIGHTING ARM IS A FUNCTION OF THE FRAMES, NEVER OF THE
 # SERVICE's WALL TIME: an asynchronous scene with the background compiler held slow (the test door shaders.serviceSlow)
-# draws on Complete frames exactly what a synchronous one does, deferring nothing (test_gi_complete_joins.cpp).
+# defers nothing on Complete frames and SETTLES on the picture a synchronous one settles on, within a code: asynchronous
+# building changes when the picture arrives, never which (on the ray tier: NO-RAY-CUT-1 stage 0; test_gi_complete_joins.cpp).
 add_executable(test_gi_complete_joins test_gi_complete_joins.cpp)
 set_target_properties(test_gi_complete_joins PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -1750,6 +1731,6 @@ target_compile_definitions(test_gi_complete_joins PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_complete_joins PRIVATE JahshakaEngine)
 add_dependencies(test_gi_complete_joins JahshakaEngineMedia)
-jah_gpu_row(gi.complete_joins CLASS engine FRAMES 16 COMMAND test_gi_complete_joins
+jah_gpu_row(gi.complete_joins CLASS engine FRAMES 108 COMMAND test_gi_complete_joins
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.complete_joins PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")

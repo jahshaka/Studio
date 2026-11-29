@@ -194,7 +194,7 @@ static int composeIdentityArm()
     fx.allowOffscreen = true;
     fx.ssr = 2;
     view->setPostFx(fx);
-    const bool rays = e->rayQueryAvailable() && e->rayTracing();
+    if (!enginetest::requireRays(e, "the ray feed's digest is folded on the ray tier")) return 1;
     MeshData chained = enginetest::unitCubeMesh();
     chained.lodIndices.push_back(chained.indices);
     chained.lodBounds.push_back(0.3f);
@@ -328,17 +328,13 @@ static int composeIdentityArm()
                   shares[f]);
     // THE RAY FEED IN THE DIGEST (RAY-FEED-OBSERVER-1): live, lane-split, its lane halves answering the movers and its
     // ordered half replaying the slots whose facts moved (the chained slot's far hand-over width).
-    if (rays) {
-        CHECK(raysLive, "the ray tier is live: its change feed is a registered observer with a lane half ('rays')");
-        for (int f = 0; f < 10; ++f) {
-            std::printf("   frame %d: the ray feed handed %llu composed slots, owed %llu\n", f, raysTold[f], raysOwed[f]);
-            if (pattern[f] || throwAt[f]) continue;   // a serial frame tells every slot whole; a throw's redo varies
-            CHECK(raysTold[f] >= 512u && raysOwed[f] >= 1u && raysOwed[f] * 10u <= raysTold[f],
-                  "frame %d: the ray feed's lane halves answered the movers (%llu of %llu owed the ordered body: the "
-                  "chained slot's moved hand-over width, never the transform-only movers)", f, raysOwed[f], raysTold[f]);
-        }
-    } else {
-        std::printf("ok:   no ray-query device here: the ray feed is not a registered observer (its digest is not folded)\n");
+    CHECK(raysLive, "the ray tier is live: its change feed is a registered observer with a lane half ('rays')");
+    for (int f = 0; f < 10; ++f) {
+        std::printf("   frame %d: the ray feed handed %llu composed slots, owed %llu\n", f, raysTold[f], raysOwed[f]);
+        if (pattern[f] || throwAt[f]) continue;   // a serial frame tells every slot whole; a throw's redo varies
+        CHECK(raysTold[f] >= 512u && raysOwed[f] >= 1u && raysOwed[f] * 10u <= raysTold[f],
+              "frame %d: the ray feed's lane halves answered the movers (%llu of %llu owed the ordered body: the "
+              "chained slot's moved hand-over width, never the transform-only movers)", f, raysOwed[f], raysTold[f]);
     }
     for (int f = 2; f < 10; ++f)
         CHECK(digest[f] == digest[f % 2], "frame %d (%s) folds what frame %d (serial) folded: the same rows, tails and "

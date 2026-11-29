@@ -79,7 +79,6 @@ int main(int argc, char **argv)
     auto engine = Engine::create(enginetest::testEngineConfig("test-gi-lamps-outside-ogre.log"), err);
     if (!engine) { std::printf("FAIL: engine: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(true);
     e->setShadowMapBudget(2u);
     int frames = 1;
     const auto run = [&](int n) { enginetest::frames(e, n); frames += n; };

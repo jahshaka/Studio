@@ -75,7 +75,6 @@ int main(int, char **)
     auto engine = Engine::create(enginetest::testEngineConfig("test-gi-card-closed-form-ogre.log"), err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(true);
     int frames = 1;
     const auto run = [&](int n) { enginetest::frames(e, n); frames += n; };
     // THE LIMIT, by direct integration
@@ -92,10 +91,7 @@ int main(int, char **)
         Scene *s = e->createScene("closed_form");
         if (!in || !s) { std::printf("FAIL: view/scene\n"); return 1; }
         in->setScene(s);
-        if (!e->rayQueryAvailable() || !e->rayTracing()) {
-            std::printf("SKIP: no ray-query device here - the cards' gather is traced\n");
-            return 77;
-        }
+        if (!enginetest::requireRays(e, "the cards' gather is traced")) return 1;
         {
             PostFxDesc fx;
             fx.allowOffscreen = true;

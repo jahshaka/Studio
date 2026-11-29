@@ -230,7 +230,6 @@ int main(int, char **)
     auto engine = Engine::create(enginetest::testEngineConfig("test-gi-card-truth-ogre.log"), err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(true);
     int frames = 1;
     const auto run = [&](int n) { enginetest::frames(e, n); frames += n; };
     bool premise = true, t1Cascades = true, t1Card = true, t2Cascades = true, t2Card = true;
@@ -246,10 +245,7 @@ int main(int, char **)
         Scene *s = e->createScene(card ? "card_truth_card" : "card_truth_cascades");
         if (!view || !s) { std::printf("FAIL: view/scene\n"); return 1; }
         view->setScene(s);
-        if (!e->rayQueryAvailable() || !e->rayTracing()) {
-            std::printf("SKIP: no ray-query device here - the gather and the cards' gather are traced\n");
-            return 77;
-        }
+        if (!enginetest::requireRays(e, "the gather and the cards' gather are traced")) return 1;
         {
             PostFxDesc fx;
             fx.allowOffscreen = true;

@@ -103,10 +103,6 @@ endif()
 # lets the device come up and every ASan engine suite passes WITH the tier live,
 # which is what gives the ray TU its sanitizer coverage.
 #
-# The alternative — booting these suites with JAHSHAKA_NO_RAY_QUERY=1 — was what
-# this lane shipped first, and it is strictly worse: it buys the same green by
-# making sure the new code is the one thing the sanitizer never sees.
-#
 # The cost is a real but narrow loss of coverage: ASan no longer traps a wild
 # pointer that happens to land in the shadow gap. Every other check is unchanged.
 set(JAH_ASAN_ENGINE_OPTIONS "ASAN_OPTIONS=detect_leaks=0:protect_shadow_gap=0")
@@ -817,7 +813,7 @@ endfunction()
 # THE RULE FOR A NEW TEST (docs/TESTING_GATE.md §8): a lane adds an ARM to its family's pool —
 # a script and one jah_pool_arm line. A ROW of its own only for a new fixture or a process
 # switch: a fresh home as the claim, an environment variable or flag the process latches at boot
-# (--vr, --script-live, JAHSHAKA_NO_RAY_QUERY, JAHSHAKA_TEST_NO_EDITOR_BOOT…), a GPU-lock timing,
+# (--vr, --script-live, JAHSHAKA_TEST_NO_EDITOR_BOOT…), a GPU-lock timing,
 # a private display, or a crash-class churn.
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(JAH_RUN_POOL "${CMAKE_SOURCE_DIR}/tests/support/run_pool.py")

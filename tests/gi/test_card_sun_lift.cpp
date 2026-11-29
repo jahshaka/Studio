@@ -98,10 +98,7 @@ int main()
     Scene *s = e->createScene("cardsun");
     if (!view || !s) { std::printf("FAIL: view/scene: %s\n", e->lastError().c_str()); return 1; }
     view->setScene(s);
-    if (!e->rayQueryAvailable() || !e->rayTracing()) {
-        std::printf("SKIP: no ray-query device here - the cards' sun term is traced\n");
-        return 77;
-    }
+    if (!enginetest::requireRays(e, "the cards' sun term is traced")) return 1;
     s->setAmbient(Colour(0.2f, 0.2f, 0.2f), Colour(0.15f, 0.15f, 0.15f));
     {
         const NodeId sun = enginetest::addDirectionalLight(s, Vec3(0.04f, -1.0f, 0.03f), 2.0f);

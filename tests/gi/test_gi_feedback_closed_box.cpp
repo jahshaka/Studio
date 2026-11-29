@@ -259,7 +259,6 @@ int main(int argc, char **argv)
     auto engine = Engine::create(cfg, err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(true);
     int rendered = 0;   // (the row's FRAMES: every frame it renders, counted)
     const auto run = [&](int n) { enginetest::frames(e, n); rendered += n; };
     // (the room part: hold_after_stop's 960 x 540 picture - the gather's probes are the picture's, so its size is an

@@ -696,9 +696,10 @@ add_test(NAME source.selftest_shapes
 set_tests_properties(source.selftest_shapes PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.selftest_shapes)
 
-# source.no_ray_route — NO RAYS-OFF ROUTE IS REACHABLE FROM THE STUDIO (NO-RAY-CUT-1 stage 1, v1: src/): no src/ file names
-# the project's ray row, its verb, the --no-ray-query latch, the viewport's rays predicate or the unlit backdrop. Its
-# control feeds each token first. See the script.
+# source.no_ray_route — NO RAYS-OFF ROUTE IS REACHABLE FROM THE STUDIO OR ITS TESTS (NO-RAY-CUT-1 stage 1, v1: src/; stage 0,
+# v0: tests/): no src/ file names the project's ray row, its verb, the --no-ray-query latch, the viewport's rays predicate
+# or the unlit backdrop; no tests/ file turns the rays off or skips for want of rays. Its control feeds each token first.
+# See the script.
 add_test(NAME source.no_ray_route
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/no_ray_route.py" "${CMAKE_SOURCE_DIR}")
 set_tests_properties(source.no_ray_route PROPERTIES TIMEOUT 60 LABELS "hygiene")

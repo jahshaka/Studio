@@ -112,10 +112,7 @@ int main()
     View *v = e->createOffscreenView("hit_area_shadow", kWidth, kHeight, Colour(0, 0, 0), OffscreenContract::StillPicture);
     if (!s || !v) { std::printf("FAIL: the scene / view\n"); return 1; }
     v->setScene(s);
-    if (!e->rayQueryAvailable() || !e->rayTracing()) {
-        std::printf("SKIP: no ray-query device here - the hit's direct light is the ray tier's\n");
-        return 77;
-    }
+    if (!enginetest::requireRays(e, "the hit's direct light is the ray tier's")) return 1;
     {
         PostFxDesc fx;
         fx.allowOffscreen = true;

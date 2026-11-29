@@ -85,7 +85,6 @@ int main()
     auto engine = Engine::create(enginetest::testEngineConfig("test-gi-voxel-ray-ogre.log"), err);
     if (!engine) { std::printf("FAIL: engine: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
-    e->setRayTracing(true);
     View *view = e->createOffscreenView("voxel_ray", 256, 256, Colour(0, 0, 0), jahshaka::engine::OffscreenContract::Live);
     Scene *scene = e->createScene("voxel_ray");
     view->setScene(scene);

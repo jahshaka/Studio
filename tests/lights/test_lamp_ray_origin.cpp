@@ -17,10 +17,11 @@
 //   (1) the ray tier on, an 80 m plane, the Atom draw path - 0 specks (the base: 24)
 //   (2) the ray tier on, a 200 m plane (the Basic template's floor is 100 m) - 0 specks
 //   (3) the ray tier on, the STOCK draw path (the Atom door off), the 80 m and the 200 m plane - 0 specks
-//   (4) NEGATIVE CONTROL: the ray tier off (no lamp ray) - 0 specks, and every footprint pixel lit (the footprint is
-//       the light's: a 0 there is a speck, never the scene's own dark)
+//   (4) (the ray tier off as the lit control: deleted by NO-RAY-CUT-1 stage 0 - no rays-off route is supported; its
+//       "every footprint pixel lit" moved onto (5))
 //   (5) NEGATIVE CONTROL: the 80 m plane cut into 8 x 8 quads of 10 m (the same picture by physics; the test's rounding
-//       at a 10 m triangle's scale) - 0 specks
+//       at a 10 m triangle's scale) - 0 specks, and every footprint pixel lit (the footprint is the light's: a 0 there
+//       is a speck, never the scene's own dark)
 //   (6) THE CONTROL THAT READS NON-ZERO (the final read's item 4): the measuring arm rays.originCut 0 (the drawn bound off,
 //       the float bound alone: the base's lift) at the 200 m plane, Atom - the specks COME BACK (> 0; the base read 1,306):
 //       a lamp ray that silently stopped tracing would read 0 here and fail.
@@ -157,7 +158,7 @@ int main()
     };
     const auto remesh = [&](MeshId m) { return s->detachMesh(plane) && s->attachMesh(plane, m, mat); };
 
-    Footprint a1, a2, a3, a3b, a4, a5, a6;
+    Footprint a1, a2, a3, a3b, a5, a6;
     if (!shoot("(1) rays on, 80 m plane, Atom", a1)) return 1;
     const bool traced = s->rayTracingResolved();
     if (!remesh(plane200) || !shoot("(2) rays on, 200 m plane, Atom", a2)) return 1;
@@ -168,16 +169,12 @@ int main()
     if (!shoot("(3) rays on, 200 m plane, stock", a3b)) return 1;
     if (!remesh(plane80) || !shoot("(3) rays on, 80 m plane, stock", a3)) return 1;
     s->setAtomDrawEnabled(true);
-    s->setRayTracing(RayTracingMode::Off);
-    if (!shoot("(4) rays off, 80 m plane", a4)) return 1;
-    s->setRayTracing(RayTracingMode::Auto);
     if (!remesh(quads80) || !shoot("(5) rays on, 80 m plane in 10 m quads", a5)) return 1;
 
     CHECK(traced, "the route: the scene traces on this machine (rayTracingResolved) - the lamp ray runs");
-    CHECK(a4.specks == 0 && a4.darkest >= 64,
-          "(4) control, rays off: the footprint is lit (darkest %d >= 64) and holds no exactly-0 pixel (%d)", a4.darkest,
-          a4.specks);
-    CHECK(a5.specks == 0, "(5) control, 10 m quads: no exactly-0 pixel (%d)", a5.specks);
+    CHECK(a5.specks == 0 && a5.darkest >= 64,
+          "(5) control, 10 m quads: the footprint is lit (darkest %d >= 64) and holds no exactly-0 pixel (%d)", a5.darkest,
+          a5.specks);
     CHECK(a6.specks > 0, "(6) control, the drawn bound off (rays.originCut 0) at 200 m: the specks come back (%d > 0; "
           "the base 1,306) - the lamp ray traces", a6.specks);
     CHECK(a1.specks == 0, "(1) THE LAW, 80 m plane, Atom: no lamp ray hits the plane it starts on - %d specks", a1.specks);
