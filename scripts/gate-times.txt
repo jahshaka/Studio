@@ -751,3 +751,4 @@ engine.cache_refused_device 0.74  solo 2026-11-29 at 99ca94773 (spec.sh reprice,
 lab.building_rows 0.00  solo 2026-11-29 at 5e443931f (spec.sh reprice, run 20261129T194337-5e443931f-p1778960)
 shadercache.replay_use 4.11  solo 2026-11-29 at 5624238f4 (spec.sh reprice, run 20261129T200215-5624238f4-p1944007)
 engine.compile_reasons 0.00  solo 2026-11-29 at 5535e23bb (spec.sh reprice, run 20261129T203536-5535e23bb-p2535682)
+engine.creation_feedback 2.43  solo 2026-11-29 at d840371e9 (spec.sh reprice, run 20261129T205030-d840371e9-p2719071)
