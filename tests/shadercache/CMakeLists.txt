@@ -188,6 +188,33 @@ jah_gpu_row(shadercache.seed CLASS engine FRAMES 18
          COLD "the seed and the cache are the subject — the suite states its own directories and attacks them"
          COMMAND test_shader_seed WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.seed PROPERTIES TIMEOUT 60 LABELS "shadercache")
+# shadercache.merge (WARM-SHARE-1 call 7, SHADER-SYSTEM-1 H2's case) - THE PROMOTION MERGES, live (test_shader_cache_merge.cpp
+# says the law): each engine its own process - two warm disjoint sets on copies of one base cache, `jahlab
+# --merge-shader-cache` joins them, a third boot of both sets on the merge compiles 0 in its frames; the control (the same
+# boot on the unmerged cache) reads above zero. COLD: the caches are the subject.
+add_executable(test_shader_cache_merge test_shader_cache_merge.cpp)
+set_target_properties(test_shader_cache_merge PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_shader_cache_merge PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_shader_cache_merge PRIVATE JahshakaEngine)
+add_dependencies(test_shader_cache_merge JahshakaEngineMedia jahlab)
+jah_gpu_row(shadercache.merge CLASS engine FRAMES 15
+         COLD "the caches are the subject - two warm disjoint sets, the merge, a third boot and its control on their own"
+         COMMAND test_shader_cache_merge $<TARGET_FILE:jahlab> WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(shadercache.merge PROPERTIES TIMEOUT 60 LABELS "shadercache")
+# shadercache.merge_refusals (CPU: no card, no display) - the merge's union at the CLI and its REFUSALS: a corrupt input, a
+# foreign identity, no cache, a layer that does not parse whole, the target's writer lock held - each leaving the target
+# byte-identical (merge_refusals.py says the laws).
+add_test(NAME shadercache.merge_refusals
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/merge_refusals.py" "$<TARGET_FILE:jahlab>"
+                 "${CMAKE_SOURCE_DIR}/tests/support")
+set_tests_properties(shadercache.merge_refusals PROPERTIES TIMEOUT 60 LABELS "shadercache")
+jah_no_display(shadercache.merge_refusals)
+jah_builds(jahlab ROWS shadercache.merge_refusals)
 # shadercache.seed_boot.twin + shadercache.seed_boot — THE ACCEPTANCE at the app (test_shader_seed_boot.cpp's header): a
 # virgin data root and HOME on THE ONE WARM DRIVER CACHE the warm-up prepares (the lock's; never a cold one inside the cap:
 # the lead's ruling P4), the shader cache cold (the twin, whose saved cache make-seed.sh turns into the seed) and seeded

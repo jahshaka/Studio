@@ -380,6 +380,8 @@ std::string helpText()
          "  --tier low|medium|high|epic   the World Mode at the start (default epic, a new scene's)\n"
          "  --size WxH          the window / offscreen size (default 1920x1080)\n"
          "  --print-shader-identity   the engine's shader identity for this binary's media/ (no window, no GPU); exits\n"
+         "  --merge-shader-cache <into> <from>   <from>'s shader cache entries joined into <into> (no window, no GPU);\n"
+         "                      exits 0 merged, 1 REFUSED (a corrupt or foreign-identity input: <into> untouched)\n"
          "  --help              this text\n\n"
          "keys (each runs the command line beside it, through the same parser):\n";
     for (const auto &k : keyTable()) o << "  " << k.first << std::string(k.first.size() < 8 ? 8 - k.first.size() : 1, ' ') << k.second << "\n";

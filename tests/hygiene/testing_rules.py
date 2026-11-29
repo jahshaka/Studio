@@ -1127,7 +1127,8 @@ def fresh_home_behaves(source):
     """THE WIPE AFTER, RUN (fix round item 7): tests/support/fresh_home.sh on a toy build tree — green: the home gone, its
     cache promoted as the tree's one shared cache by THE THREE RULES (urgent #36: size decides nothing) - (1) a layer's
     key differs: replaced; (2) equal keys and the shared cache still the generation the home was seeded from: replaced;
-    (3) equal keys and another home promoted since the seed: skipped and logged, the next run warm for both; red: the
+    (3) equal keys and another home promoted since the seed: MERGED (the toy build's jahlab), the next run warm for
+    both; a merge refused promotes nothing, said; red: the
     home moved to the evidence; TWELVE concurrent --warm runs linking and promoting: every run exits 0, no
     .shadercache-next.* is left, the shared cache is whole (one of the runs' caches, complete). A toy run writes its
     cache as the engine does - each file and the manifest by RENAME (a linked file is never written through)."""
@@ -1142,6 +1143,20 @@ def fresh_home_behaves(source):
         b = os.path.join(t, "deep", "build")
         os.makedirs(os.path.join(b, "tests", "x"))
         open(os.path.join(b, "CMakeCache.txt"), "w").close()
+        # THE TOY's jahlab (rule 3's merge is the engine's: `jahlab --merge-shader-cache <into> <from>`, beside tests/): every
+        # file <from>'s manifest names joins <into> by rename, the manifest names both; a <from> whose manifest holds a
+        # `refuse` line is REFUSED (exit 1), <into> untouched
+        os.makedirs(os.path.join(b, "bin"))
+        with open(os.path.join(b, "bin", "jahlab"), "w") as f:
+            f.write("#!/bin/sh\n[ \"$1\" = --merge-shader-cache ] || exit 2\n"
+                    "grep -q '^refuse' \"$3/cache-manifest.txt\" && { echo \"jahlab: --merge-shader-cache REFUSED: $3: CORRUPT "
+                    "(the toy's)\" >&2; exit 1; }\n"
+                    "grep '^file ' \"$3/cache-manifest.txt\" | while read -r _ n _; do mkdir -p \"$(dirname \"$2/$n\")\" && "
+                    "cp \"$3/$n\" \"$2/$n.tmp\" && mv \"$2/$n.tmp\" \"$2/$n\"; done\n"
+                    "{ printf 'jahshaka-shader-cache 2\\nsaved 99\\n'; cat \"$2/cache-manifest.txt\" \"$3/cache-manifest.txt\" | "
+                    "grep '^file ' | sort -u; } > \"$2/m.tmp\" && mv \"$2/m.tmp\" \"$2/cache-manifest.txt\"\n"
+                    "echo \"jahlab: merged $3 into $2 (the toy's)\"\n")
+        os.chmod(os.path.join(b, "bin", "jahlab"), 0o755)
         td = os.path.join(b, "tests")
         cache = ".local/share/Jahshaka/shadercache"
         home = os.path.join(td, "x", "home-a")
@@ -1359,7 +1374,7 @@ def fresh_home_behaves(source):
               "fresh_home: rule (1) - a layer's key differs: the smaller fresh cache REPLACES the stale union (logged), "
               "and the next home is warm on it (%d %d %s)" % (r.returncode, r2.returncode, r.stderr[-120:]))
         # RULE (3), A PARALLEL PAIR: both seeded from one generation; the first promotes, the second (its run ending
-        # after the first's promotion) is SKIPPED and logged; the next run links the first's and adds the second's
+        # after the first's promotion) is MERGED into it (logged, the merge's own line said); the next run links both
         p1, p2 = os.path.join(td, "x", "home-p1"), os.path.join(td, "x", "home-p2")
         go = os.path.join(td, "go")
         pa = subprocess.Popen(["sh", fh, "--warm", p1, "--", "sh", "-c", "while [ ! -e %s ]; do sleep 0.05; done; %s"
@@ -1377,14 +1392,29 @@ def fresh_home_behaves(source):
         open(go, "w").close()
         ea, eb = pa.communicate(timeout=60)[1], pb.communicate(timeout=60)[1]
         p3 = os.path.join(td, "x", "home-p3")
-        r3 = subprocess.run(["sh", fh, "--warm", p3, "--", "sh", "-c", "test -f %s/%s/p1.bin && %s"
-                             % (p3, cache, put(p3, [("p2.bin", "K2")], keep=[("a.bin", "K2"), ("b.bin", "K2"), ("p1.bin", "K2")]))],
+        r3 = subprocess.run(["sh", fh, "--warm", p3, "--", "sh", "-c", "test -f %s/%s/p1.bin && test -f %s/%s/p2.bin"
+                             % (p3, cache, p3, cache)], capture_output=True, text=True)
+        check(pa.returncode == 0 and pb.returncode == 0 and "the shared cache MERGED with this home's" in eb
+              and "jahlab: merged" in eb and "MERGED" not in ea and r3.returncode == 0
+              and sc("a.bin", "b.bin", "p1.bin", "p2.bin") and ck.check(os.path.join(td, ".shadercache"))[0] == 0,
+              "fresh_home: rule (3) - a parallel pair: the second MERGED into the first's promotion (logged with the "
+              "merge's line), the shared cache one generation holding both, and the next run links both (%d %d %d %s)"
+              % (pa.returncode, pb.returncode, r3.returncode, eb[-160:]))
+        # ...A MERGE REFUSED PROMOTES NOTHING: a home whose run ends after another's promotion (a nested run, in its
+        # command) and whose cache the merge refuses - green, the shared cache the other's generation, the reason said
+        pr, pq = os.path.join(td, "x", "home-r"), os.path.join(td, "x", "home-q")
+        with open(os.path.join(t, "inner.sh"), "w") as f:
+            f.write(put(pq, [("q.bin", "K2")], keep=[("a.bin", "K2"), ("b.bin", "K2")]) + "\n")
+        rr = subprocess.run(["sh", fh, "--warm", pr, "--", "sh", "-c", "sh %s --warm %s -- sh %s && %s && echo refuse >> "
+                             "%s/%s/cache-manifest.txt" % (fh, pq, os.path.join(t, "inner.sh"),
+                                                           put(pr, [("r.bin", "K2")], keep=[("a.bin", "K2"), ("b.bin", "K2")]),
+                                                           pr, cache)],
                             capture_output=True, text=True)
-        check(pa.returncode == 0 and pb.returncode == 0 and "NOT replaced" in eb and "NOT replaced" not in ea
-              and r3.returncode == 0 and sc("a.bin", "b.bin", "p1.bin", "p2.bin"),
-              "fresh_home: rule (3) - a parallel pair: the second promotion SKIPPED and logged (the first's variants "
-              "stay), and the next run warm on the first's adds the second's (%d %d %d %s)"
-              % (pa.returncode, pb.returncode, r3.returncode, eb[-120:]))
+        check(rr.returncode == 0 and "the shared cache NOT merged - jahlab: --merge-shader-cache REFUSED" in rr.stderr
+              and sc("q.bin") and not sc("r.bin") and ck.check(os.path.join(td, ".shadercache"))[0] == 0
+              and not [n for n in os.listdir(td) if n.startswith(".shadercache-next")],
+              "fresh_home: rule (3) - a merge the engine REFUSES promotes nothing: the run green, the shared cache the "
+              "other home's generation, the refusal said, no copy left (%d %s)" % (rr.returncode, rr.stderr[-200:]))
         procs = []
         for k in range(12):
             h = os.path.join(td, "x", "home-c%d" % k)

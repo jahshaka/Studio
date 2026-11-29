@@ -25,8 +25,9 @@
 #                   shared one (a rename, under the shared cache's lock) when (1) a layer both hold carries ANOTHER KEY
 #                   (the shared one is stale: an engine rebuild, a media edit), or (2) the keys are equal and the shared
 #                   cache is still the generation this home was seeded from (the home's cache is that union plus what
-#                   this run compiled); (3) equal keys and ANOTHER home promoted since the seed: SKIPPED and logged (its
-#                   variants stay; this home's new ones compile once on a later run - a cost, never a wrong cache).
+#                   this run compiled); (3) equal keys and ANOTHER home promoted since the seed: MERGED - the engine's
+#                   union of the two (`jahlab --merge-shader-cache`, beside the build's tests/: WARM-SHARE-1 call 7) on a
+#                   linked copy, swapped in as (1) and (2) are; a merge the engine refuses promotes nothing, and says why.
 #                   SIZE DECIDES NOTHING (urgent #36: a replace-by-size kept a stale 70 MB union for a day - after a key
 #                   change no single fixture's fresh cache outgrew it, and every engine row compiled cold). A cache that
 #                   fails its own manifest (a file missing, short, or of other bytes: the engine's load check) is NEVER
@@ -200,26 +201,39 @@ promote_cache() {
         for o in "$shared"-next.*; do [ -e "$o" ] && rm -rf "$o"; done
         mine=$(generation "$home/$cache_rel"); theirs=$(generation "$shared")
         [ "$mine" = "$theirs" ] && exit 0   # the run saved nothing: the home holds the shared cache as linked
-        why=""
+        why=""; merge=0
         if [ "$theirs" = none ]; then
             why="there was no shared cache"
         elif keys_differ "$home/$cache_rel" "$shared"; then
             why="a layer's key differs (the shared cache was stale)"
         elif [ "$theirs" != "$seed" ]; then
-            echo "fresh_home.sh: the shared cache NOT replaced - another home promoted since this one was seeded" \
-                 "(its variants stay; this run's new ones compile once on a later run)" >&2
-            exit 0
+            merge=1
         fi
         nxt="$shared-next.$$"
-        if [ "$how" = link ]; then
+        if [ "$merge" = 1 ]; then
+            # RULE (3), THE MERGE (WARM-SHARE-1 call 7): the engine's union, written into a LINKED copy of the shared cache
+            # (the merge replaces a file by rename: the shared cache's own files are never written), swapped in below;
+            # a refusal (a corrupt or foreign-identity input) promotes nothing and says the engine's reason
+            lab="$(dirname "$tests_dir")/bin/jahlab"; said=""
+            if ! { [ -x "$lab" ] && cp -al "$shared" "$nxt" && rm -f "$nxt/cache.lock" &&
+                   said=$("$lab" --merge-shader-cache "$nxt" "$home/$cache_rel" 2>&1) && rm -f "$nxt/cache.lock"; }; then
+                echo "fresh_home.sh: the shared cache NOT merged - ${said:-no jahlab at $lab (it builds with the tree)}" >&2
+                rm -rf "$nxt"
+                exit 0
+            fi
+        elif [ "$how" = link ]; then
             cp -al "$home/$cache_rel" "$nxt" && rm -f "$nxt/cache.lock"
         else
             mv "$home/$cache_rel" "$nxt"
         fi \
             && { [ ! -d "$shared" ] || mv "$shared" "$nxt.old"; } \
             && mv "$nxt" "$shared" && rm -rf "$nxt.old"
-        [ -z "$why" ] && [ "$how" = move ] ||
+        if [ "$merge" = 1 ]; then
+            echo "fresh_home.sh: the shared cache MERGED with this home's (another home promoted since this one was seeded):" \
+                 "$said" >&2
+        elif [ -n "$why" ] || [ "$how" != move ]; then
             echo "fresh_home.sh: the shared cache REPLACED by this home's - ${why:-this run's additions (the seed's generation)}" >&2
+        fi
         exit 0
     ) 9>"$shared.lock" || true
 }

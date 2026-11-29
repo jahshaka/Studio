@@ -3,7 +3,8 @@
 // sky — and ONE command surface (labcommands.h) that the keys, --script and stdin share. Links the engine (its script
 // host too: `--js` and the `js` verb run the engine's scripts, as jahengine does), irisgl's document / import / mirror and
 // Qt Core/Gui; nothing of Studio's src/ (no services, no UI, no Studio scripting, no QCoreApplication, no widgets).
-#include "jahshaka/engine/Engine.h"   // shaderIdentityText / mediaDigest: --print-shader-identity
+#include "jahshaka/engine/Engine.h"   // shaderIdentityText / mediaDigest / mergeShaderCache: the two cache flags
+#include "jahshaka/engine/Shaders.h"  // ShaderCacheMerge
 #include "jahshaka/engine/ProcessExit.h"
 #include "labcommands.h"
 #include "labsession.h"
@@ -113,6 +114,20 @@ int main(int argc, char **argv)
         else if (a == "--print-shader-identity") {
             const std::string media = jahshaka::engine::mediaDigest(opt.binDir.toStdString() + "/media");
             std::fputs(jahshaka::engine::shaderIdentityText(media).c_str(), stdout);
+            return 0;
+        }
+        // THE CACHE MERGE (WARM-SHARE-1 call 7; mergeShaderCache, Engine.h, says the law): nothing booted, no window, no
+        // GPU - fresh_home.sh's promotion runs it; a refusal is exit 1, the target untouched
+        else if (a == "--merge-shader-cache") {
+            if (i + 2 >= argc) return usage("--merge-shader-cache needs <into> <from>");
+            const std::string into = argv[i + 1], from = argv[i + 2];
+            const jahshaka::engine::ShaderCacheMerge m = jahshaka::engine::mergeShaderCache(into, from);
+            if (!m.merged) {
+                std::fprintf(stderr, "jahlab: --merge-shader-cache REFUSED: %s\n", m.refusal.c_str());
+                return 1;
+            }
+            std::printf("jahlab: merged %s into %s: microcode %u (+%u), recipes %u (+%u), compute %u (+%u)\n", from.c_str(),
+                        into.c_str(), m.microcode, m.microcodeAdded, m.recipes, m.recipesAdded, m.compute, m.computeAdded);
             return 0;
         }
         else if (a == "--headless") opt.headless = true;

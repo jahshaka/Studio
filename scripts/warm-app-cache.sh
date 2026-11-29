@@ -83,9 +83,9 @@
 # EXITS: 0 warm, or every boot asked for passed; 1 a boot failed (its log named); 2 an unbuilt tree; 3 cold under --check,
 # or an `-on` boot asked for without its `-off` boot's cache warm (nothing booted); 64 a bad flag; 75 the card stayed held
 # or the budget ran out (call again).
-# THE STAMP IS WRITTEN ONLY WHEN THE BOOT'S CACHE IS THE SHARED ONE: promoted (fresh_home.sh: "REPLACED", or its rule (2)
-# silently), or nothing to promote (the boot compiled nothing the shared cache lacked). A promotion fresh_home SKIPPED -
-# its rule (3), "NOT replaced" (another home promoted since this one was seeded), or its lock not had ("no promotion") -
+# THE STAMP IS WRITTEN ONLY WHEN THE SHARED CACHE HOLDS THE BOOT's: promoted (fresh_home.sh: "REPLACED", or its rule (2)
+# silently), merged (its rule (3): "MERGED"), or nothing to promote (the boot compiled nothing the shared cache lacked). A
+# promotion fresh_home did not make - its rule (3)'s merge refused ("NOT merged"), or its lock not had ("no promotion") -
 # leaves the stamp unwritten: the cache stays cold at the key and the next call warms again (exit 0: the boot passed).
 # THE TWO-BOOT LAW (URGENT #100 + #102b, 2026-10-28; each boot its own call since #106): a cache is warmed by TWO boots of
 # the SAME exe, in order, each only where it is cold:
@@ -747,7 +747,7 @@ boot() {
         echo "warm-app-cache: the $name boot passed but no shared cache was promoted ($shared) - not warm"
         return 1
     fi
-    skipped=$(grep -m1 -E 'fresh_home.sh: the shared cache NOT replaced|fresh_home.sh: .*no promotion' "$log")
+    skipped=$(grep -m1 -E 'fresh_home.sh: the shared cache NOT merged|fresh_home.sh: .*no promotion' "$log")
     if [ -n "$skipped" ]; then
         echo "warm-app-cache: the $name boot passed in ${wall} s (the card's wait ${waited} s) but its cache was NOT promoted (${skipped#fresh_home.sh: }) -" \
              "not stamped: the cache stays cold at $KEY and the next call warms again"
