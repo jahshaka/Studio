@@ -112,4 +112,27 @@ private:
     unsigned long long mFrameDeferred = 0, mFramePlaceholders = 0, mFrameSkips = 0;
 };
 
+/// A CORE STEP's BOUND (SHADER-SYSTEM-1 7.2). The step's predicate (services/openset.h) is a law in FRAMES only while
+/// the background compiler is idle: an intake closes two publishes after its last request, the core world's attaches
+/// stream in a few frames. While permutations are on the compiler the step waits on WALL work, which no frame count can
+/// bound (the header's STALLED): on a cold driver the editor helpers' 59 compiles took 6.3 s, 596 of the step's first
+/// 600 frames with permutations on the compiler (spikes/shader-system-1/w1/g6/repro-gate-step4), and a bound in all
+/// frames ended the step with its draws still waiting - a FAIL on every first launch on a new machine or driver. So
+/// the bound counts the IDLE frames (nothing on the background compiler), and the wall work is bounded where every
+/// other wait of the gate is: the settle's stall and ceiling.
+class StepBound {
+public:
+    explicit StepBound(int idleFrames) : mBound(idleFrames) {}
+    /// After each of the step's frames, `settle` fed with that frame: true once the step is past its bound.
+    bool feed(const Settle &settle)
+    {
+        if (settle.last().hlmsOutstanding == 0) ++mIdle;
+        return mIdle >= mBound || settle.stalled() || settle.pastCeiling();
+    }
+    int idleFrames() const { return mIdle; }
+
+private:
+    int mBound = 0, mIdle = 0;
+};
+
 }  // namespace gatesettle

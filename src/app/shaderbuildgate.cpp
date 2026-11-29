@@ -94,7 +94,9 @@ void applyBornWorld(const iris::ScenePtr &doc)
 /// (drain: destroying a compute job cancels its request on the background compiler, fork HlmsCompute::destroyComputeJob).
 enum CoreStep { kStepWindow, kStepSky, kStepPlaceholders, kStepHelpers, kStepRecorder, kCoreSteps };
 constexpr const char *kCoreStepNames[kCoreSteps] = { "window", "sky", "placeholders", "editor helpers", "recorder" };
-/// A step's bound: the open's (EngineSceneViewport::kOpenStepFrames), past which the gate goes on with a FAIL line.
+/// A step's bound: kPhaseFrames frames with NOTHING on the background compiler (the open's number,
+/// EngineSceneViewport::kOpenStepFrames), or the settle's stall or ceiling while permutations are on it
+/// (gatesettle::StepBound says why), past which the gate goes on with a FAIL line.
 constexpr int kPhaseFrames = 600;
 
 /// The warm-up view. Small on purpose: nothing about which SHADERS get built
@@ -139,6 +141,7 @@ struct GateScope {
 struct CoreSteps {
     Engine &engine;
     livecompiles::State::GateEnd &record;
+    const gatesettle::Settle &settle;   ///< the gate's settle, fed by the poll after every frame
     int current = -1;          ///< the step being run (the bar's index); -1 before the first
     int frames = 0;            ///< its frames (the poll counts every gate frame)
     unsigned compiledAt = 0;   ///< the shaders compiled when it began
@@ -165,6 +168,8 @@ struct CoreSteps {
         current = step;
         frames = 0;
         hitBound = false;
+        held = openset::Frame();
+        bound = gatesettle::StepBound(kPhaseFrames);
         wall.start();
         unsigned c = 0, f = 0, e = 0;
         engine.shaderBuildProgress(c, f, e);
@@ -174,7 +179,8 @@ struct CoreSteps {
         work.begin(sets);
     }
     /// `oneFrame` (one gate frame, then the poll) until the open's predicate over `scene` and its `mirror` (null: the
-    /// step draws no scene, or none through a mirror) or the step's bound. `heldTerms`: the completeness terms that hold
+    /// step draws no scene, or none through a mirror) or the step's bound (gatesettle::StepBound: kPhaseFrames frames
+    /// with nothing on the background compiler, or the settle's stall or ceiling). `heldTerms`: the completeness terms that hold
     /// it - the placeholders step draws its placeholders BY DESIGN (the compiler's placeholders-only mode), so only a
     /// skipped draw (the placeholder itself still building) holds it there. The predicate is read on TWO frames in a row:
     /// a change pushed in the first (a tier, an armed recorder) may ask for its permutations only in the frame after,
@@ -183,7 +189,7 @@ struct CoreSteps {
                      unsigned heldTerms = openset::kHoldingTerms)
     {
         int inARow = 0;
-        while (frames < kPhaseFrames) {
+        for (;;) {
             oneFrame();
             const AsyncShaderStats as = engine.published().shaders;
             openset::Frame f;
@@ -195,12 +201,16 @@ struct CoreSteps {
                 f.terms = sp.completeness.terms & heldTerms;
                 f.environmentPending = sp.environmentPending;
             }
+            held = f;
             inARow = openset::landed(f) ? inARow + 1 : 0;
             if (inARow >= 2) return true;
+            if (bound.feed(settle)) break;
         }
         hitBound = true;
         return false;
     }
+    openset::Frame held;                                  ///< the step's last frame as the predicate read it
+    gatesettle::StepBound bound{ kPhaseFrames };          ///< the step's bound (begin() restarts it)
     void end()
     {
         unsigned c = 0, f = 0, e = 0;
@@ -208,8 +218,14 @@ struct CoreSteps {
         const char *name = kCoreStepNames[current];
         record.phases.push_back({ name, hitBound ? "bound" : "predicate", frames, c - compiledAt, wall.elapsed() });
         if (hitBound)
-            qWarning("FAIL: shader build gate: core step %d of %d (%s) reached its bound (%d frames) before its set "
-                     "landed - the gate goes on, the rest streams", current + 1, int(kCoreSteps), name, kPhaseFrames);
+            qWarning("FAIL: shader build gate: core step %d of %d (%s) reached its bound (%d of %d frames with nothing on "
+                     "the background compiler%s) before its set landed - attaches owed %u, materials intake %s, lighting "
+                     "intake %s, terms %u, environment %s - the gate goes on, the rest streams",
+                     current + 1, int(kCoreSteps), name, bound.idleFrames(), kPhaseFrames,
+                     settle.pastCeiling() ? "; past the gate's ceiling" : settle.stalled() ? "; nothing landed for the stall" : "",
+                     held.attachesOwed, held.materialsIntakeOpen ? "open" : "closed",
+                     held.lightingIntakeOpen ? "open" : "closed", held.terms,
+                     held.environmentPending ? "pending" : "landed");
         qInfo("startup shader build: core step %d of %d (%s) ended on its %s: %d frames, %lld ms, %u shader(s) compiled",
               current + 1, int(kCoreSteps), name, hitBound ? "bound" : "predicate", frames,
               static_cast<long long>(wall.elapsed()), c - compiledAt);
@@ -446,7 +462,7 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
     // they did, each value the splash received kept in the record), and the window's events pumped - every frame, so
     // the window answers throughout (COLD-BOOT-1 stage 4). User input stays out: a click on a QSplashScreen hides it.
     gatesettle::Settle settle;
-    CoreSteps steps{ *engine, record };
+    CoreSteps steps{ *engine, record, settle };
     int shownStep = -1, shownBar = -1;
     unsigned shownLanded = 0, shownRequested = 0;
     auto poll = [&]() {

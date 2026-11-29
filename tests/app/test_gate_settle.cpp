@@ -12,7 +12,9 @@
 //   (5) a ray build STARTING (the in-flight count rising) is no landing;
 //   (6) the ceiling: a gate that lands something every frame and never settles still ends, at kCeilingMs;
 //   (7) the placeholders' step draws placeholders by design: they never hold its settle (RED on 7.2's first cut: its
-//       drain ended at kStallMs, 120 s of every cold gate); a deferral or a skip still does.
+//       drain ended at kStallMs, 120 s of every cold gate); a deferral or a skip still does;
+//   (8) a core step's bound (StepBound) counts only its frames with nothing on the background compiler: compiles landing
+//       over thousands of frames never reach it, its idle frames do, and a compiler that lands nothing is the stall's.
 #include "app/gatesettle.h"
 
 #include <cstdio>
@@ -141,6 +143,42 @@ int main()
         g.feed(ph, 40);
         ph.placeholderDraws += 6;
         CHECK(!g.feed(ph, 50), "(7) the mode off again: a placeholder draw holds the settle (law (1))");
+    }
+    {
+        // (8) A CORE STEP's BOUND COUNTS ITS IDLE FRAMES (SHADER-SYSTEM-1 7.2; gatesettle::StepBound): the cold driver's
+        // step 4 - 2,185 frames of ~3 ms, its permutations on the compiler in 596 of the first 600, a compile landing
+        // every ~100 ms - is not bounded while they land (RED on 7.2's cut, which counted every frame: the step ended on its
+        // bound with its draws still waiting, spikes/shader-system-1/w1/g6/repro-gate-step4); 600 idle frames bound it; and
+        // with permutations on the compiler and nothing landing, the settle's stall does.
+        Settle g;
+        gatesettle::StepBound bound(600);
+        Sample cold = s; cold.hlmsOutstanding = 2;
+        long long t = 0;
+        int frames = 0;
+        bool reached = false;
+        for (; frames < 2185 && !reached; ++frames) {
+            t += 3;
+            if (frames % 33 == 0) ++cold.completed;   // a compile lands every ~100 ms
+            g.feed(cold, t);
+            reached = bound.feed(g);
+        }
+        CHECK(!reached, "(8) 2,185 frames with permutations on the compiler, landing: not bounded (%d frames)", frames);
+        Sample idle = cold; idle.hlmsOutstanding = 0;
+        int idleFrames = 0;
+        for (reached = false; !reached && idleFrames < 100000; ++idleFrames) {
+            t += 3;
+            g.feed(idle, t);
+            reached = bound.feed(g);
+        }
+        CHECK(reached && idleFrames == 600 && bound.idleFrames() == 600,
+              "(8) ...then nothing on the compiler: bounded at its 600th idle frame (%d)", idleFrames);
+        Settle h;
+        gatesettle::StepBound stuck(600);
+        Sample hung = s; hung.hlmsOutstanding = 1;
+        h.feed(hung, 0);
+        CHECK(!stuck.feed(h), "(8) a job on the compiler, nothing landed yet: not bounded");
+        h.feed(hung, gatesettle::kStallMs);
+        CHECK(stuck.feed(h) && stuck.idleFrames() == 0, "(8) nothing landing for kStallMs: bounded by the stall, 0 idle frames");
     }
     std::printf(gFailures ? "RESULT: %d FAILURE(S)\n" : "RESULT: PASS\n", gFailures);
     return gFailures ? 1 : 0;
