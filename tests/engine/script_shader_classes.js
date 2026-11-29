@@ -3,9 +3,10 @@
 // (a permutation the cache holds is never requested), so it boots on no shared engine cache.
 //
 // THE LAW, AT REST: the background compiler counts a REQUEST as an entry into a class (frame graphics, frame compute,
-// ahead) and a resolve by the class the job is in when it is published (the fork's HlmsAsyncCompiler::getJahRequests /
-// getJahResolved, published as engine.published().shaders' six totals). This scene asks nothing AHEAD (no ray route owed,
-// no ahead pass) and moves nothing, so AT REST (THE SETTLE, below) per class resolved == requests.
+// ahead, replay) and a resolve by the class the job is in when it is published (the fork's
+// HlmsAsyncCompiler::getJahRequests / getJahResolved, published as engine.published().shaders' eight totals). This scene
+// asks nothing AHEAD (no ray route owed, no ahead pass), replays nothing (the row is COLD: no compute record; 7.5) and
+// moves nothing, so AT REST (THE SETTLE, below) per class resolved == requests.
 // THE SETTLE (BATCH 3, 7.1's rule: an asynchronous-only frame never joins a compute request - irisgl OgreEngine.cpp's
 // frame head, _jahSetFrameOwesPicture): a deferred job lands on the service and its DEPENDENT is first requested on the
 // frame its site next runs - the atmosphere's chain stops at its first deferred table (OgreAtmosphere.cpp, update()), so
@@ -46,7 +47,7 @@ engine.view.lookAt(view, {eye: [5, 3, 5], target: [0, 0, 0]});
 host.check({ok: engine.scene.setSky(scene, {mode: "atmosphere"}), what: "an atmosphere sky (its tables and the IBL convolution: compute permutations)"});
 engine.frames(3);
 const kRounds = 6;
-const asked = (t) => t.frameGraphicsRequests + t.frameComputeRequests + t.aheadRequests;
+const asked = (t) => t.frameGraphicsRequests + t.frameComputeRequests + t.aheadRequests + t.replayRequests;
 let s = engine.published({select: ["shaders"]}).shaders;
 let rounds = 0, atRest = false;
 while (!atRest && rounds < kRounds) {
@@ -61,9 +62,9 @@ host.check({ok: atRest, what: "THE BOUND: at rest within " + kRounds + " rounds 
                               "asked nothing new and nothing is pending)"});
 const line = "frame graphics " + s.frameGraphicsResolved + "/" + s.frameGraphicsRequests + ", frame compute " +
              s.frameComputeResolved + "/" + s.frameComputeRequests + ", ahead " + s.aheadResolved + "/" + s.aheadRequests +
-             " (resolved/requests), pending " + s.pending;
+             ", replay " + s.replayResolved + "/" + s.replayRequests + " (resolved/requests), pending " + s.pending;
 host.check({ok: s.frameGraphicsRequests >= 2 && s.frameComputeRequests >= 1,
             what: "THE CONTROL: the materials and the sky asked the service - frame graphics >= 2, frame compute >= 1 (" + line + ")"});
 host.check({ok: s.frameGraphicsResolved === s.frameGraphicsRequests && s.frameComputeResolved === s.frameComputeRequests &&
-                s.aheadResolved === s.aheadRequests && s.pending === 0,
+                s.aheadResolved === s.aheadRequests && s.replayResolved === s.replayRequests && s.pending === 0,
             what: "THE LAW at rest: per class, resolved == requests, nothing pending (" + line + ")"});

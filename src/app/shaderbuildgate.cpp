@@ -471,6 +471,7 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
         gatesettle::Sample smp;
         smp.rayBuildsInFlight = as.rayBuildsInFlight;
         smp.hlmsOutstanding = as.pending - std::min(as.pending, as.rayBuildsInFlight);
+        smp.replayOutstanding = unsigned(as.replayRequests - std::min(as.replayRequests, as.replayResolved + as.boosted));
         smp.computeDeferred = as.computeDeferred;
         smp.placeholderDraws = as.placeholderDraws;
         smp.pendingSkips = as.pendingSkips;

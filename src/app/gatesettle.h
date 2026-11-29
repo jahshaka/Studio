@@ -10,9 +10,12 @@
 // builders, started at the gate's first frame: Engine::prepareRayPipelines, never waited for - SHADER-SYSTEM-1 7.2) and a
 // frame is cheap. A core step ends on the open's predicate (services/openset.h); before a scene goes, the gate's drain
 // waits here for its requests to land (destroying a compute job cancels its request):
-//   SETTLED (a frame's work is all there) - nothing on the background compiler (hlmsOutstanding 0), and since the frame
-//            before: no compute dispatch deferred, no draw with a placeholder (but in the placeholders' step, which
-//            draws them by design: placeholdersByDesign), no pending skip.
+//   SETTLED (a frame's work is all there) - nothing of the frame's own on the background compiler (hlmsOutstanding
+//            less replayOutstanding: 0), and since the frame before: no compute dispatch deferred, no draw with a
+//            placeholder (but in the placeholders' step, which draws them by design: placeholdersByDesign), no pending
+//            skip. THE REPLAY IS NOT WAITED FOR (SHADER-SYSTEM-1 7.5): a warm boot's recorded compute programs replay
+//            in the REPLAY class, last and one at a time, and a frame that needs one BOOSTS it into its own class -
+//            so a replay job still queued is no frame's work, and a frame's need of it shows as a deferral.
 //   STALLED  (the hang guard, never a settle) - NOTHING HAS LANDED for kStallMs of the WALL: no compile finished
 //            (completed), no shader counted built (compiled), no ray pipeline build finished (rayBuildsInFlight fell). A
 //            deferral, a placeholder draw or a skipped draw is NOT movement: those counters rise on every frame of a gate
@@ -25,6 +28,7 @@
 // Either way the window answers throughout (the events are pumped): the editor opens with the work still landing in
 // the background - never a freeze, never a splash that does not end.
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -33,6 +37,7 @@ namespace gatesettle {
 /// One frame's published reading (from Engine::published().shaders, after the frame).
 struct Sample {
     unsigned hlmsOutstanding = 0;            ///< pending minus the ray builds: the background compiler's queue
+    unsigned replayOutstanding = 0;          ///< of those, the REPLAY class's (requests - resolved - boosted): never waited for
     unsigned rayBuildsInFlight = 0;          ///< the ray pipeline builds started and not joined
     unsigned long long computeDeferred = 0;  ///< running total
     unsigned long long placeholderDraws = 0; ///< running total
@@ -83,18 +88,24 @@ public:
     /// what the last frame deferred, drew with a placeholder or skipped; with the ms since anything landed.
     std::string describe() const
     {
-        char b[256];
+        char b[384];
         std::snprintf(b, sizeof b,
-                      "%u on the background compiler, %u ray pipeline build(s) in flight; the last frame deferred %llu "
-                      "compute dispatch(es), drew %llu placeholder(s), skipped %llu draw(s); nothing landed for %lld ms",
-                      mLast.hlmsOutstanding, mLast.rayBuildsInFlight, mFrameDeferred, mFramePlaceholders, mFrameSkips,
-                      mNow - mLastMoveMs);
+                      "%u on the background compiler (%u of them replay jobs, not waited for), %u ray pipeline build(s) "
+                      "in flight; the last frame deferred %llu compute dispatch(es), drew %llu placeholder(s), skipped "
+                      "%llu draw(s); nothing landed for %lld ms",
+                      mLast.hlmsOutstanding, mLast.replayOutstanding, mLast.rayBuildsInFlight, mFrameDeferred,
+                      mFramePlaceholders, mFrameSkips, mNow - mLastMoveMs);
         return b;
     }
     /// The last frame's work is all there (the header's SETTLED).
     bool settled() const
     {
-        return mHave && mQuietFrame && (mPlaceholdersByDesign || mFramePlaceholders == 0) && mLast.hlmsOutstanding == 0;
+        return mHave && mQuietFrame && (mPlaceholdersByDesign || mFramePlaceholders == 0) && framesOwn() == 0;
+    }
+    /// The background compiler's jobs that are a frame's own: its queue less the REPLAY class's (the header's SETTLED).
+    unsigned framesOwn() const
+    {
+        return mLast.hlmsOutstanding - std::min(mLast.hlmsOutstanding, mLast.replayOutstanding);
     }
     /// THE PLACEHOLDERS' STEP DRAWS PLACEHOLDERS BY DESIGN (the compiler's placeholders-only mode: every draw takes the
     /// placeholder for its pass and nothing else), so while it is on a placeholder draw is no unfinished work and that
@@ -126,7 +137,7 @@ public:
     /// After each of the step's frames, `settle` fed with that frame: true once the step is past its bound.
     bool feed(const Settle &settle)
     {
-        if (settle.last().hlmsOutstanding == 0) ++mIdle;
+        if (settle.framesOwn() == 0) ++mIdle;
         return mIdle >= mBound || settle.stalled() || settle.pastCeiling();
     }
     int idleFrames() const { return mIdle; }

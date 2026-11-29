@@ -14,7 +14,8 @@
 //   (7) the placeholders' step draws placeholders by design: they never hold its settle (RED on 7.2's first cut: its
 //       drain ended at kStallMs, 120 s of every cold gate); a deferral or a skip still does;
 //   (8) a core step's bound (StepBound) counts only its frames with nothing on the background compiler: compiles landing
-//       over thousands of frames never reach it, its idle frames do, and a compiler that lands nothing is the stall's.
+//       over thousands of frames never reach it, its idle frames do, and a compiler that lands nothing is the stall's;
+//   (9) the REPLAY class's jobs (SHADER-SYSTEM-1 7.5) hold neither the settle nor a step's bound: no frame's work.
 #include "app/gatesettle.h"
 
 #include <cstdio>
@@ -179,6 +180,21 @@ int main()
         CHECK(!stuck.feed(h), "(8) a job on the compiler, nothing landed yet: not bounded");
         h.feed(hung, gatesettle::kStallMs);
         CHECK(stuck.feed(h) && stuck.idleFrames() == 0, "(8) nothing landing for kStallMs: bounded by the stall, 0 idle frames");
+    }
+    {
+        // (9) THE REPLAY IS NOT WAITED FOR (SHADER-SYSTEM-1 7.5): a warm boot's replay jobs still queued on the compiler
+        // hold neither the settle nor a step's idle count; a frame's own job beside them still does, and describe() names
+        // them. RED ONCE: settled() and StepBound on hlmsOutstanding alone.
+        Settle g;
+        gatesettle::StepBound bound(1);
+        Sample replay = s; replay.hlmsOutstanding = 40; replay.replayOutstanding = 40;
+        g.feed(replay, 0);
+        CHECK(g.feed(replay, 10) && bound.feed(g),
+              "(9) 40 replay jobs on the compiler and nothing of the frame's own: settled, an idle frame of the step");
+        Sample own = replay; own.hlmsOutstanding = 41;
+        CHECK(!g.feed(own, 20), "(9) ...one of the frame's own beside them: not settled");
+        CHECK(g.describe().find("41 on the background compiler (40 of them replay jobs") != std::string::npos,
+              "(9) describe() names the replay jobs (%s)", g.describe().c_str());
     }
     std::printf(gFailures ? "RESULT: %d FAILURE(S)\n" : "RESULT: PASS\n", gFailures);
     return gFailures ? 1 : 0;

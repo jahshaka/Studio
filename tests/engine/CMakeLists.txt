@@ -938,8 +938,9 @@ target_include_directories(test_build_progress_rule PRIVATE ${CMAKE_SOURCE_DIR}/
 add_test(NAME engine.build_progress_rule COMMAND test_build_progress_rule)
 set_tests_properties(engine.build_progress_rule PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.build_progress_rule)
-# engine.compiler_class_counts — THE COUNTS BY CLASS's TWO MOVE PATHS (SHADER-SYSTEM-1 7.E; the fork's HlmsAsyncCompiler): an
-# ahead job promoted and one waited for, each re-tagged FRAME and counted; requests - moves = submits, the resolves by class.
+# engine.compiler_class_counts — THE COUNTS BY CLASS's MOVE PATHS (SHADER-SYSTEM-1 7.E, 7.5; the fork's HlmsAsyncCompiler): an
+# ahead job promoted and one waited for, a REPLAY job boosted, each re-tagged FRAME and counted; requests - moves = submits,
+# the resolves by class; the take order (the other REPLAY job last) and the replay's budget.
 # A bare Root (its log) and the test's own compiler, one service thread held by a blocker. CPU code row.
 add_executable(test_compiler_class_counts test_compiler_class_counts.cpp)
 set_target_properties(test_compiler_class_counts PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -1295,3 +1296,13 @@ target_link_libraries(lobe_picture PRIVATE IrisGL Qt6::Gui)
 add_executable(spec_albedo_table ${CMAKE_SOURCE_DIR}/tests/support/spec_albedo_table.cpp)
 set_target_properties(spec_albedo_table PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_compile_options(spec_albedo_table PRIVATE -O2)
+
+# engine.service_priority (SHADER-SYSTEM-1 7.5) — THE SERVICE TAKES IN PRIORITY ORDER; THE REPLAY UNDER A COUNTED BUDGET, LIVE
+# (script_service_priority.js says the laws): on the shared warm engine cache the scene's records replay as the REPLAY
+# class under the test door shaders.replayHold (armed before the scene exists); the atmosphere sky's dispatches find their
+# records queued and BOOST them (boosted >= 1); the frame's jobs land with replay jobs still unrun (the order); at most
+# one REPLAY job ever runs at once (the budget); the control replayRequests >= 10. A script run by jahengine.
+jah_gpu_row(engine.service_priority CLASS engine FRAMES 120
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_service_priority.js" --test-doors --name engine.service_priority
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.service_priority PROPERTIES TIMEOUT 60 LABELS "engine")
