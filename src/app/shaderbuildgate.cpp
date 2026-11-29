@@ -594,6 +594,7 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
         // the window's format and samples (offscreen views draw an overlay only when they opt in: allowOffscreen).
         steps.begin(kStepWindow);
         {
+            warmView->setSampleCount(target.samples);   // the window's samples before its first frame (a view is born at 1)
             ViewOverlayDesc cover;
             cover.cover = ViewOverlayDesc::Cover::Loading;
             cover.coverTitle = "Loading world";
@@ -615,7 +616,6 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
         if (Scene *skyScene = engine->createScene("startup-warmup", sceneworkers::count(sceneworkers::Tier::Primary))) {
             warmView->setScene(skyScene);
             warmView->setShadows(SceneMirror::windowPass(*born).shadows);
-            warmView->setSampleCount(target.samples);
             skyScene->setAmbient(Colour(0.3f, 0.3f, 0.35f), Colour(0.1f, 0.1f, 0.12f));
             // A light points down its node's -Y (the engine's convention): the identity orientation aims it straight down.
             if (const NodeId sun = skyScene->createNode()) {

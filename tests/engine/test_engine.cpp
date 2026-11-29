@@ -4710,6 +4710,43 @@ void a_scene_less_view_clears_and_still_draws_its_panel() {
               now.r, now.g, now.b, was.r, was.g, was.b);
 }
 
+/// A PRESENTED VIEW NEVER BOUND PRESENTS ITS CLEAR AND ITS COVER (SHADER-SYSTEM-1 7.2; the lead's ruling (A)): a window
+/// or a presented stand-in is BORN on its clear-only chain. RED on the code before it: a view never bound had no
+/// workspace at all (only a bind or a detach attached one) and drew nothing - the startup gate's first step drew no
+/// cover and compiled 0, and the editor's window built the cover's HUD pair (Jahshaka/OverlayFill, Fonts/DebugFont)
+/// after the gate (shadercache.app.cold). The laws: its frames are counted blank frames presented, its pixels are its
+/// background, and the cover's fill and captions are drawn - the HUD pair. CONTROL: a Live view (not presented) never
+/// bound, in the same frames, presents nothing - the birth is the presented view's alone.
+void a_never_bound_presented_view_draws_its_clear_and_cover() {
+    Fixture fx;
+    View *v = fx.e->createOffscreenView("born-blank", 192, 128, kBlue,
+                                        jahshaka::engine::OffscreenContract::PresentedStandIn);
+    REQUIRE(v);
+    fx.views.push_back(v);
+    View *live = fx.view("born-live", 32, 32, kBlue); REQUIRE(live);
+    render(fx.e, 2); Image bare; REQUIRE(v->readPixels(bare));
+    CHECK_MSG(v->published().blank > 0, "a never-bound presented view presents blank frames: %llu",
+              v->published().blank);
+    CHECK_MSG(near(centre(bare), kBlue, 4), "...its background: %d %d %d", centre(bare).r, centre(bare).g,
+              centre(bare).b);
+    ViewOverlayDesc cover;
+    cover.cover = ViewOverlayDesc::Cover::NoScene;
+    cover.coverTitle = "Loading world";
+    cover.coverSubtitle = "startup";
+    cover.coverFill = Colour(1.0f, 0.0f, 1.0f, 1.0f);
+    v->setOverlay(cover);
+    render(fx.e, 2); Image covered; REQUIRE(v->readPixels(covered));
+    CHECK_MSG(near(centre(covered), cover.coverFill, 6), "...and its cover's fill: %d %d %d", centre(covered).r,
+              centre(covered).g, centre(covered).b);
+    size_t captionPixels = 0;
+    for (unsigned y = covered.height / 2 - 14; y < covered.height / 2 + 14; ++y)
+        for (unsigned x = 0; x < covered.width; ++x)
+            if (!near(px(covered, x, y), cover.coverFill, 24)) ++captionPixels;
+    CHECK_MSG(captionPixels > 40, "...and its captions (the font): %zu px", captionPixels);
+    CHECK_MSG(live->published().blank == 0, "CONTROL: a Live view never bound presents nothing: %llu",
+              live->published().blank);
+}
+
 /// Showing and hiding the overlay is element state, never a chain edit — or
 /// every F3 press and every world open would cost a workspace rebuild
 /// (STATS_OVERLAY_SPEC §6.6 test 3). Only the offscreen ENTITLEMENT changes the
@@ -6668,6 +6705,8 @@ int main(int argc, char **argv) {
         { "hud_overlay_draws_where_it_says_when_allowed", hud_overlay_draws_where_it_says_when_allowed },
         { "a_scene_less_view_clears_and_still_draws_its_panel",
           a_scene_less_view_clears_and_still_draws_its_panel },
+        { "a_never_bound_presented_view_draws_its_clear_and_cover",
+          a_never_bound_presented_view_draws_its_clear_and_cover },
         { "hud_overlay_toggle_does_not_rebuild_the_workspace", hud_overlay_toggle_does_not_rebuild_the_workspace },
         { "render_stats_are_live_and_lazily_recorded", render_stats_are_live_and_lazily_recorded },
         { "object_counts_track_lifetimes",          object_counts_track_lifetimes },
