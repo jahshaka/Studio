@@ -151,6 +151,24 @@ def run(b, *args, env=None):
     return p.returncode, p.stdout + p.stderr, labels, recs
 
 
+def judge_fed(widths, wall=None, peak=None, total=16376.0):
+    """THE VERDICT ON A FED CLOCK (REDS-C; CODING_RULES § 6, a toy never reads the live box: tooling.width_pair.judge read
+    'ADOPT WIDTH 2' at NOQT-CORE-1 90839b40b, load 10.3, its clean toy's rows inflated by the box). A real run's walls are the
+    box's, so a verdict that rests on walls is judged here: the tool's own judge() on records whose walls are FED - every
+    toy row 0.20 s at every width, ctest's total per width from `wall` (default 6 rows of 0.2 s over the width), the VRAM
+    peak per width from `peak` (default 500 + 1000 per row at once). -> (the adopted width, the judge's lines)."""
+    import importlib.util
+    spm = importlib.util.spec_from_file_location("width_pair_fed", WP)
+    wp = importlib.util.module_from_spec(spm)
+    spm.loader.exec_module(wp)
+    rows = {f"toy.{c}": ("PASS", 0.2) for c in "abcdef"}
+    recs = [{"tag": f"w{w}-p1", "width": w, "part": 1, "held": True, "rows": dict(rows), "asked": sorted(rows),
+             "ctest_wall_s": (wall or {}).get(w, round(1.2 / w + 0.05, 2)), "vram_peak_mb": (peak or {}).get(w, 500.0 + 1000 * w),
+             "vram_total_mb": total, "oom": [], "xid": []} for w in widths]
+    adopt, lines, _ = wp.judge(recs, {n: 0.3 for n in rows}, wp.ROW_CAP_S, budget={n: 10.0 for n in rows})
+    return adopt, lines
+
+
 b1 = toy("clean", [], plain=6)
 if PART == "plan":
     # 1. THE PLAN: the row set and every exclusion with its reason; nothing run, no hold
@@ -195,7 +213,10 @@ if PART == "plan":
 elif PART == "judge":
     # 3. A CLEAN SET: the default order 1,2,3,2,1, one hold per run, W rows at once at width W, every verdict equal -> the widest width
     rc, out, labels, recs = run(b1, "--display", ":71")
-    check(rc == 0 and "ADOPT WIDTH 3" in out, f"clean: ADOPT WIDTH 3 (rc {rc}) {out.splitlines()[-1:]}")
+    # (the run ends in a verdict; WHICH width rests on the box's walls - judged on a fed clock below)
+    check(rc == 0 and re.search(r"ADOPT WIDTH [123]\b", out), f"clean: the run ends in an adopted width (rc {rc}) {out.splitlines()[-1:]}")
+    adopt, lines = judge_fed([1, 2, 3, 2, 1])
+    check(adopt == 3 and not lines, f"clean, fed walls: every verdict equal, every bar held -> ADOPT WIDTH 3 ({adopt}; {lines})")
     check(labels == ["width-w1-p1", "width-w2-p1", "width-w3-p1", "width-w2-p1", "width-w1-p1"],
           f"clean: five holds in the default order 1,2,3,2,1, each labelled ({labels})")
     peaks = {r["width"]: r["vram_peak_mb"] for r in recs}
@@ -283,18 +304,22 @@ elif PART == "bars":
 
 elif PART == "gain":
     # 11. THE WALL GAIN: 4 rows at width 3 take two rounds, as at width 2 - width 3 refused for no gain -> width 2
+    #     ON A FED CLOCK (judge_fed: a real run's totals are the box's): width 3's total equal to width 2's
     bg = toy("nogain", [])
-    rc, out, labels, recs = run(bg, "--display", ":71", "--order", "1,2,3")
-    check(rc == 0 and "ADOPT WIDTH 2" in out and "WIDTH 3 REFUSED: total wall" in out and "the bar: 15 % under" in out,
-          f"nogain: width 3 no faster than width 2 is refused, ADOPT WIDTH 2 (rc {rc}) "
-          f"{[ln for ln in out.splitlines() if 'REFUSED' in ln or 'ADOPT' in ln]}")
+    adopt, lines = judge_fed([1, 2, 3], wall={1: 1.25, 2: 0.65, 3: 0.65})
+    check(adopt == 2 and any(ln.startswith("WIDTH 3 REFUSED: total wall") and "the bar: 15 % under" in ln for ln in lines),
+          f"nogain, fed walls: width 3 no faster than width 2 is refused, ADOPT WIDTH 2 ({adopt}; {lines})")
 
-    # 12. THE VRAM HEADROOM: a 3500-MB card - width 3's peak (500 + 3 x 1000) past 90 % of it, width 2's (2500) under
+    # 12. THE VRAM HEADROOM: a 3500-MB card - width 3's peak (500 + 3 x 1000) past 90 % of it, width 2's (2500) under. The
+    #     real run reads the fake card's peak and total (its refusal line); the adopted width rests on walls: fed
     bv = toy("headroom", [], plain=6)      # (never "vram": the fake card's directory)
     rc, out, labels, recs = run(bv, "--display", ":71", "--order", "1,2,3", env={"SMITOTAL": "3500"})
-    check(rc == 0 and "ADOPT WIDTH 2" in out and "WIDTH 3 REFUSED: VRAM peak 3500 MB, past 90 % of the card's 3500 MB" in out,
-          f"vram: width 3's peak past 90 % of memory.total refuses it, ADOPT WIDTH 2 (rc {rc}) "
+    check(rc == 0 and "WIDTH 3 REFUSED: VRAM peak 3500 MB, past 90 % of the card's 3500 MB" in out,
+          f"vram: width 3's peak past 90 % of the read memory.total refuses it (rc {rc}) "
           f"{[ln for ln in out.splitlines() if 'REFUSED' in ln or 'ADOPT' in ln]}")
+    adopt, lines = judge_fed([1, 2, 3], total=3500.0)
+    check(adopt == 2 and lines == ["WIDTH 3 REFUSED: VRAM peak 3500 MB, past 90 % of the card's 3500 MB"],
+          f"vram, fed walls: width 3 alone refused on its peak, ADOPT WIDTH 2 ({adopt}; {lines})")
 
     # 12b. THE SAMPLER COUNTS FROM THE HOLD's START (the final CPU audit's LOW: the gate had no toy): another holder keeps 3 rows'
     #      'VRAM' while the call waits for the lock - width 1's peak is its own one row (1500 MB), never the other holder's 3500
