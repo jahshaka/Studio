@@ -120,19 +120,25 @@ struct GatePhaseRow
 /// false 0); each name is the column's.
 struct EngineFacts
 {
-    std::optional<std::string> gpuVendor, gpuDevice, gpuDriver, vkApi;   ///< product strings, each cut to kProductBytes
-    std::optional<double> vramMib, endRssMib, endGpuPoolMib, maxGpuPoolMib;
-    std::optional<std::int64_t> reportFeedback, reportDropped, asyncCompleted, asyncFailed;
-    std::optional<std::int64_t> cacheBytes, cacheFiles, pipelineReason, seedState, computeRejected, computeStale;
-    std::optional<double> indexGateMs;
-    std::optional<std::int64_t> indexBuilt, gatePassRan;
-    std::optional<double> gateMs, firstPresentMs;
-    std::optional<std::int64_t> framesRendered, slowFrames;
-    std::optional<double> worstFrameMs;
-    std::optional<std::int64_t> engineErrors, engineErrorsSuppressed, framesWithError, messagesRefused, deviceLost, gpuFault,
-        validationActive, uiStalls, vrAvailable;
-    std::optional<std::string> vrRuntime, vrSystem;   ///< product strings, each cut to kProductBytes
-    std::optional<double> vrRefreshHz;
+    using Text = std::optional<std::string>;   ///< a product string, cut to kProductBytes
+    using Real = std::optional<double>;
+    using Int = std::optional<std::int64_t>;
+    Text gpuVendor = std::nullopt, gpuDevice = std::nullopt, gpuDriver = std::nullopt, vkApi = std::nullopt;
+    Real vramMib = std::nullopt, endRssMib = std::nullopt, endGpuPoolMib = std::nullopt, maxGpuPoolMib = std::nullopt;
+    Int reportFeedback = std::nullopt, reportDropped = std::nullopt, asyncCompleted = std::nullopt,
+        asyncFailed = std::nullopt;
+    Int cacheBytes = std::nullopt, cacheFiles = std::nullopt, pipelineReason = std::nullopt, seedState = std::nullopt,
+        computeRejected = std::nullopt, computeStale = std::nullopt;
+    Real indexGateMs = std::nullopt;
+    Int indexBuilt = std::nullopt, gatePassRan = std::nullopt;
+    Real gateMs = std::nullopt, firstPresentMs = std::nullopt;
+    Int framesRendered = std::nullopt, slowFrames = std::nullopt;
+    Real worstFrameMs = std::nullopt;
+    Int engineErrors = std::nullopt, engineErrorsSuppressed = std::nullopt, framesWithError = std::nullopt,
+        messagesRefused = std::nullopt, deviceLost = std::nullopt, gpuFault = std::nullopt,
+        validationActive = std::nullopt, uiStalls = std::nullopt, vrAvailable = std::nullopt;
+    Text vrRuntime = std::nullopt, vrSystem = std::nullopt;
+    Real vrRefreshHz = std::nullopt;
     std::vector<CompileRow> compile;
     std::vector<CompileMissRow> compileMiss;
     std::vector<CacheLayerRow> cacheLayers;

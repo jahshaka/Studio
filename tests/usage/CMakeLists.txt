@@ -91,9 +91,9 @@ if(_usage_records)
     set_tests_properties(usage.session_rows.clean PROPERTIES TIMEOUT 60 LABELS "usage" FIXTURES_CLEANUP usageSessionRowsHome)
     jah_no_display(usage.session_rows.clean)
 
-    # usage.session_live — ONE MCP boot ON THE CARD (stage 2): the world template created and closed, app.quit; the
-    # store's engine facts read back (its laws in its header). A warm fresh home (the fixture seeds it warm, the row's
-    # green run promotes what it compiled).
+    # usage.session_live — ONE MCP boot ON THE CARD (stage 2): its script (the session's verbs, run as one run_script:
+    # the row's subject) creates and closes the world template, then app.quit; the store's engine facts read back (its
+    # laws in the driver's header). A warm fresh home (the fixture seeds it warm, the row's green run promotes).
     set(_home ${CMAKE_CURRENT_BINARY_DIR}/home-usage-session-live)
     file(MAKE_DIRECTORY ${_home}/run)
     add_executable(test_usage_session_live test_usage_session_live.cpp)
@@ -102,8 +102,9 @@ if(_usage_records)
     target_compile_definitions(test_usage_session_live PRIVATE JAHSHAKA_BINARY="$<TARGET_FILE:${CMAKE_PROJECT_NAME}>")
     jah_fresh_home_fixture(usage.session_live.fresh_home usageSessionLiveHome "${_home}" WARM LABELS "usage")
     jah_no_display(usage.session_live.fresh_home)
-    jah_gpu_row(usage.session_live WARM_HOME "${_home}" CLASS app TIER low NEEDS NONE
-             COMMAND $<TARGET_FILE:test_usage_session_live>
+    # FRAMES 63: the session's own frames_rendered over one warm run (the driver prints it).
+    jah_gpu_row(usage.session_live WARM_HOME "${_home}" CLASS app TIER low NEEDS NONE FRAMES 63
+             COMMAND $<TARGET_FILE:test_usage_session_live> ${CMAKE_CURRENT_SOURCE_DIR}/scripts/usage_session_live.js
              WORKING_DIRECTORY ${_home}/run)
     set_tests_properties(usage.session_live PROPERTIES
         ENVIRONMENT "HOME=${_home};JAHSHAKA_DATA_ROOT=${_home}/.local/share/Jahshaka"
