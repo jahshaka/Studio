@@ -891,6 +891,27 @@ int main(int argc, char **argv)
     } else {
         restLaw(lit ? "the lamp at rest (the first rest)" : "the first rest", 900);
     }
+    // THE PUBLISHED BAND (MATERIAL-SWAP-1 stage 4; GiStatus::CascadeStatus::bandCodes): the engine's B at its own r - the
+    // largest operator bound a' the passes met (LightVctBounceInject's args [17]), the inner cascade's at the first rest.
+    // ITS LAW IS ENERGY CONSERVATION: no voxel re-emits more than the largest lobe of its surfaces, so the engine's a' is
+    // at most the scene's largest lobe a' (box: the walls' 0.9; pair: the inner sphere's 0.9 over the outer's 0.7) and
+    // its B at most bandCodes(a' + d) (B rises with r). d, derived: the voxel's albedo rounds DOWN onto the merge's grid
+    // (Voxelizer_piece_cs.any, THE LOBES ROUND DOWN), then the RGBA16_UNORM store rounds to nearest, up by at most
+    // 0.5 / 65535 = 7.63e-6, re-emitted x (1 - Es-bar) <= 7.63e-6; the shader's Es-bar is the table's
+    // (PhotonSpecularAlbedo.h, r = 1: 0.0190222) against the fixture's quadrature (0.0190136), above it by 8.61e-6, which
+    // moves a' by that x (1 - rho) = 8.6e-7: d = 8.5e-6 (~9e-4 codes of B at 0.902, dB/dr ~ 0.1 / (1 - r)^3 ~ 104). B's own
+    // float rounding (a' a 32-bit float: ~1e-4 codes) is inside it. ITS CONTROL: a published band reads above B(0) - a
+    // voxel that re-emits anything published its a' (the red-once arm deletes the publication: 0).
+    if (scene == "box" || scene == "pair") {
+        const double published = s->published().gi.cascades.empty() ? 0.0 : s->published().gi.cascades[0].bandCodes;
+        const double bandAt = jahshaka::engine::detail::restlaw::bandCodes(aMax + 8.5e-6);
+        const double bandNone = jahshaka::engine::detail::restlaw::bandCodes(0.0);
+        std::printf("   THE PUBLISHED BAND: cascade 0 B = %.5f q, at most %.5f q (the scene's largest lobe a' %.5f), above %.5f q\n",
+                    published, bandAt, aMax, bandNone);
+        enginetest::lawLine("published_band", published, "codes", "<=", bandAt);
+        CHECK(published <= bandAt, "THE PUBLISHED BAND: no voxel re-emits more than the largest lobe of its surfaces");
+        CHECK(published > bandNone, "THE PUBLISHED BAND's control: the band is published (above B at a' 0)");
+    }
     // (the down and same parts end at the first rest's inputs by another history: its half store, kept for 2B)
     std::vector<std::uint16_t> firstRest;
     if (step == "down" || step == "same") s->giHalfStoreWords(0, firstRest);

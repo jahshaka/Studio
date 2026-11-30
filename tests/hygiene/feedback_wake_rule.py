@@ -11,8 +11,9 @@
 #       (FB_RAN: no listing since cleared word 5 unanswered - a waited pass writes none; FB_CLEARED: it has had a pass
 #       since its store was written whole; FB_R_MEASURED: no real move was measured);
 #   (2) a direct change still starts it: start = direct || ( met && !cannotMove ), direct the mask's word 0;
-#   (3) the refused wakes are a door, args [16]: CLEAR clears 17 argument words and the host's buffer and read-back are
-#       kFbArgWords = 17 (PhotonVoxelLighting.h), the reading takes w[16].
+#   (3) the refused wakes are a door, args [16]: CLEAR clears the feedback's 17 argument words and the host's buffer and
+#       read-back are kFbArgWords = 18 (PhotonVoxelLighting.h: [17] the bounce's band, MATERIAL-SWAP-1 stage 4, which CLEAR
+#       leaves), the reading takes w[16].
 # A NEGATIVE CONTROL runs first: the base's PRE (every met brick started) must be refused, the rule's must pass.
 import os, re, sys
 
@@ -67,8 +68,8 @@ def check_pre(path, text):
 
 def check_host(header, host):
     bad = []
-    if not re.search(r'kFbArgWords\s*=\s*17u\s*;', strip_comments(header)):
-        bad.append('%s: kFbArgWords is not 17 (the shader\'s args [0] .. [16])' % HEADER)
+    if not re.search(r'kFbArgWords\s*=\s*18u\s*;', strip_comments(header)):
+        bad.append('%s: kFbArgWords is not 18 (the feedback\'s args [0] .. [16], the band\'s [17])' % HEADER)
     h = strip_comments(host)
     if not re.search(r'createUavBuffer\(\s*kFbArgWords\b', h) or not re.search(r'readRequest\(\s*0u\s*,\s*kFbArgWords\b', h):
         bad.append('%s: the arguments\' buffer or its read-back is not kFbArgWords words' % HOST)
