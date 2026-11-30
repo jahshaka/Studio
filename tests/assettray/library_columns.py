@@ -7,7 +7,7 @@
 import sqlite3, sys, json
 ref = sqlite3.connect(sys.argv[1]); gen = sqlite3.connect(sys.argv[2])
 pairs = [p.split("=") for p in sys.argv[3:]]   # kind=refguid:genguid
-DISCRETE = {"type", "collection", "times_used", "view_filter", "origin", "listed", "desktop", "role", "ext",
+DISCRETE = {"type", "collection", "view_filter", "origin", "listed", "desktop", "role", "ext",
             "depender_type", "dependee_type", "refcount", "version"}
 def klass(col, v):
     if v is None: return "NULL"

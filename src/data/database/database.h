@@ -687,8 +687,8 @@ public:
     /// last, and when its project is deleted (deleteProject).
     bool isProjectOwned(const AssetRecord &row);
 
-    // THE ONE TIMESTAMP FORMAT of the projects table's `last_written` and
-    // `last_accessed`: SQLite `datetime()`'s own UTC `YYYY-MM-DD HH:MM:SS`,
+    // THE ONE TIMESTAMP FORMAT of the projects table's `last_written`:
+    // SQLite `datetime()`'s own UTC `YYYY-MM-DD HH:MM:SS`,
     // written by `datetime()` in SQL on every write — create, save AND an
     // archive import (which stamps the import moment and reads no stamp from
     // the archive). The Desktop orders by the column as TEXT.
@@ -928,7 +928,7 @@ public:
         /// A read that FAILED, by its statement's name (said in the log by it): the archive is then not written,
         /// never written short of rows. Empty when every read ran.
         QString failure;
-        QString name, version, lastWritten, lastAccessed, guid;
+        QString name, version, lastWritten, guid;
         QByteArray scene, thumbnail;
         QVector<AssetRecord> assets;    ///< the project's rows + its pinned library rows
         QVector<DependencyRecord> dependencies;

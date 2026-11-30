@@ -65,7 +65,6 @@ struct AssetRecord
 	int			type = 0;
 	QString     name;
 	int			collection = 0;
-	int			timesUsed = 0;
     QString     projectGuid;
     QDateTime   dateCreated;
     QDateTime   lastUpdated;

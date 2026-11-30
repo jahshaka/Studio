@@ -339,8 +339,8 @@ RebuildReport rebuildCatalog(const QString &dbPath, const QString &storeRoot,
             : QByteArray();
         db::Statement insertAsset(conn, "INSERT OR IGNORE INTO assets (guid, name, type, view_filter, project_guid, "
                             "origin, parent, asset, hash, collection, author, license, properties, tags, "
-                            "listed, date_created, last_updated, times_used) "
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime(), ?)");
+                            "listed, date_created, last_updated) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime())");
         dbqt::bindText(insertAsset, 1, guid);
         dbqt::bindText(insertAsset, 2, sidecar.value("name").toString());
         insertAsset.bindInt(3, sidecar.value("type").toInt());
@@ -361,7 +361,6 @@ RebuildReport rebuildCatalog(const QString &dbPath, const QString &storeRoot,
             : QByteArray());
         insertAsset.bindInt(15, sidecar.value("listed").toBool(true) ? 1 : 0);
         dbqt::bindText(insertAsset, 16, sidecar.value("dateCreated").toString());
-        insertAsset.bindInt(17, sidecar.value("timesUsed").toInt());
         db::Error e;
         if (!insertAsset.run(&e)) { failed(guid, e); continue; }   // its files, pins and edges name nothing
         if (conn.changes() > 0) ++report.assets;

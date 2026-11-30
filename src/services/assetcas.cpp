@@ -561,7 +561,7 @@ bool writeSidecar(db::Connection &conn, const QString &root, const QString &guid
     QJsonObject sidecar;
     {   // its last column read: no statement left active
     db::Statement assetQuery(conn, "SELECT name, type, view_filter, collection, author, license, properties, tags, listed, "
-                                   "parent, asset, project_guid, origin, date_created, times_used "
+                                   "parent, asset, project_guid, origin, date_created "
                                    "FROM assets WHERE guid = ?");
     dbqt::bindText(assetQuery, 1, guid);
     db::Error e;
@@ -579,7 +579,7 @@ bool writeSidecar(db::Connection &conn, const QString &root, const QString &guid
     // keys below absent, which is exactly what it meant before.
     //
     // FORMAT 3 (ASSETS-HOME-1): the row's HOME and ORIGIN by name, and its
-    // creation time and use count — what a format bump needs to rebuild the
+    // creation time — what a format bump needs to rebuild the
     // user's storages exactly (services/librarygeneration.h). The home replaces
     // the old bare `viewFilter` number.
     sidecar["formatVersion"] = 3;
@@ -593,7 +593,6 @@ bool writeSidecar(db::Connection &conn, const QString &root, const QString &guid
         if (home.isProject()) sidecar["projectGuid"] = home.projectGuid;
         sidecar["origin"] = dbqt::text(assetQuery, 12);
         sidecar["dateCreated"] = dbqt::text(assetQuery, 13);
-        sidecar["timesUsed"] = int(assetQuery.int64(14));
     }
     sidecar["collection"] = int(assetQuery.int64(3));
     sidecar["author"] = dbqt::text(assetQuery, 4);
