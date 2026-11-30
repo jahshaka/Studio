@@ -375,12 +375,19 @@ if(TARGET jahlab)
     # and the FLAT level-0 mirror beside it the seam, no dark pixel where the floors reflect the panel, no dark line
     # along a crease (its HELD picture: the shot at the rest, every reader held); at EACH distance rays.originCut 0
     # green on both level-0 floors (the float-only control) and rays.originPoint 0 red on the chained floor at 2.4 m
-    # (contact.sh). 1920x1080; two jahlab sessions, eight shots of 50 frames and the crease's rest (315) - 715 frames.
-    jah_gpu_row(rtreflect.contact CLASS engine FRAMES 715
+    # (contact.sh). ONE ROW PER PROOF (the lead's ruling on GATHER-TRUTH-1 launch 42): .seam laws (a)-(c), 1920x1080,
+    # two jahlab sessions, eight shots of 50 frames - 400 frames; .crease law (d), its own session, the rest from a
+    # fresh boot, every reader held (LAB REST after 379 frames).
+    jah_gpu_row(rtreflect.contact.seam CLASS engine FRAMES 400
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/contact.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/contact
+                ${CMAKE_CURRENT_BINARY_DIR}/work/contact_seam seam
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.contact PROPERTIES TIMEOUT 60 LABELS "engine")
+    set_tests_properties(rtreflect.contact.seam PROPERTIES TIMEOUT 60 LABELS "engine")
+    jah_gpu_row(rtreflect.contact.crease CLASS engine FRAMES 380
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/contact.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/contact_crease crease
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.contact.crease PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.mirror_blend (PHOTON-7 stage 6, READ_B F2; RESTORED by PHOTON-7-9A - the hybrid's own blend) - THE MIRROR
     # TAKES THE COIN'S EXPECTATION: on photon-glass's mirror, seen from 3 m up at three poses of a slow pan (where the
     # camera-reversal fade crosses one half inside it), the screen's share of the hybrid picture (B - R, R the ray's own
