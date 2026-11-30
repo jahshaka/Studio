@@ -409,6 +409,14 @@ if(Python3_Interpreter_FOUND)
              COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/gpu_lock_mark.sh" "${CMAKE_SOURCE_DIR}/scripts/gpu-exclusive.sh")
     set_tests_properties(tooling.gpu_lock_mark PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(tooling.gpu_lock_mark)
+    # tooling.gpu_lock_yield — A LONG HOLD OF MANY ROWS PASSES THE CARD AT ITS ROW BOUNDARIES (URGENT #262): scripts/rig_rows.py
+    # (rig.sh run's chunks) and gpu-exclusive.sh's yield door on private locks (a toy CTestTestfile, event-bound, no GPU): a
+    # waiting short within the credits runs between two rows and the hold takes the card back before a later long; with no
+    # allowance no yield; a fixture's rows one chunk (gpu_lock_yield.sh).
+    add_test(NAME tooling.gpu_lock_yield
+             COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/gpu_lock_yield.sh" "${CMAKE_SOURCE_DIR}/scripts/gpu-exclusive.sh")
+    set_tests_properties(tooling.gpu_lock_yield PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
+    jah_no_display(tooling.gpu_lock_yield)
     # tooling.evidence_cap — THE EVIDENCE IS WHAT EXPLAINS A RED, AND IT IS CAPPED (TEST-STREAMLINE-1 1f): fresh_home.sh's red
     # home without its shader cache (unless the cache is the row's subject), gate_runlog.py's cap on tests/.evidence (an older
     # home's cache shed, output/ to its newest 40 runs and each row's newest red log) - on a toy build dir (evidence_cap.py).
@@ -1017,7 +1025,7 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.assimp_import_only source.one_material_resolve source.photon_never_pinned source.material_page_identity
     source.no_live_read_at_write source.db_error_looks source.sqlite_one_door source.no_raw_sheets source.shader_cache_key source.bake_key_versioned
     source.gpu_table_strides source.code_rows gate.serve_red source.row_budget source.timeout_cap
-    tooling.gpu_lock_fifo tooling.row_lock_env tooling.gpu_lock_sweep tooling.gpu_lock_holds tooling.gpu_lock_mark
+    tooling.gpu_lock_fifo tooling.row_lock_env tooling.gpu_lock_sweep tooling.gpu_lock_holds tooling.gpu_lock_mark tooling.gpu_lock_yield
     tooling.evidence_cap source.debug_hot_loops tooling.width_pair.plan tooling.width_pair.judge tooling.width_pair.refuse
     tooling.width_pair.bars tooling.width_pair.gain tooling.width_pair.reds tooling.width_pair.log tooling.width_pair.budget
     tooling.width_pair.perrow tooling.owner_home_guard tooling.coverage_map tooling.row_env tooling.one_spelling

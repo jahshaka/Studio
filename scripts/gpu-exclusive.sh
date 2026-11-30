@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gpu-exclusive.sh [--run-timeout <s>] [--wait-max <s>] [--label <text>] [--short <s>] <command> [args...] — run <command> holding
+# gpu-exclusive.sh [--run-timeout <s>] [--wait-max <s>] [--label <text>] [--short <s>] <command> [args...] | --yield [--dry] — run <command> holding
 # THE CARD: the one
 # lock on the GPU (DOCS/PROCESS.md; TESTING-SIMPLE). An exclusive flock on /tmp/jah-gpu.lock (JAH_GPU_LOCK overrides),
 # waited for with one `gpu-lock: waiting …` line and one `gpu-lock: waited <s> s` line; the command runs with
@@ -85,7 +85,8 @@
 # short at its grant charges its declared time to each long ticket it passed, corrected to its actual time at its release; the
 # long caller its held time) - the flock itself serialises them, and a short that wins the flock reads the head again under it.
 # A long call BETWEEN ITS ROWS (util.CardLock in spec.sh's gate, at a batch boundary) passes the card to a waiting short within
-# credit and keeps its place: it re-enters as <its n>.y<k> (after n, before n+1). A running row is never cut. OVERRUN: a short
+# credit and keeps its place: it re-enters as <its n>.y<k> (after n, before n+1); a hold of THIS script likewise, from inside its
+# command through the yield door (`--yield`, below; rig.sh run's rows, URGENT #262). A running row is never cut. OVERRUN: a short
 # hold held past its declared time writes an OVERRUN line, says so, and its CALLER (JAH_GPU_CALLER, else the parent pid; rig.sh
 # passes its own caller, warm-app-cache.sh its own pid) loses the class: its next --short holds long (<lock>.q/.lost/). Never
 # killed. Under a holder (JAH_GPU_LOCK_HELD) --short means nothing: the call goes at once. With no short ticket in the queue the
@@ -107,7 +108,7 @@
 # agent's shell, and a row's fresh HOME has no driver cache, so every run redid the driver's work; the driver appends GLCache/
 # itself, so the path is the PARENT - the login user's passwd home, never a spelled one, BOX-LOCAL-1 - and the rows share the
 # box's own cache, #97) - and what it PASSES of its own variables is the list on the next line:
-# A HOLD's COMMAND SEES: JAH_GPU_LOCK_HELD JAH_GPU_HOLD JAH_GPU_LOCK JAH_GPU_HOLD_LOG JAH_GPU_RESERVE_S JAH_GPU_PLACE_S JAH_GPU_MEM_MAX JAH_GPU_SWAP_MAX JAH_GPU_NO_SCOPE JAH_GPU_SWEEP_GRACE
+# A HOLD's COMMAND SEES: JAH_GPU_LOCK_HELD JAH_GPU_HOLD JAH_GPU_LOCK JAH_GPU_HOLD_LOG JAH_GPU_RESERVE_S JAH_GPU_PLACE_S JAH_GPU_MEM_MAX JAH_GPU_SWAP_MAX JAH_GPU_NO_SCOPE JAH_GPU_SWEEP_GRACE JAH_GPU_YIELD
 export JAHSHAKA_VR="${JAHSHAKA_VR-0}"
 # NO OUTSIDE CALL FROM A HOLD (2026-11-23): the box's login shells name a debuginfod server (/etc/profile.d/debuginfod.sh);
 # a profiler under the card fetched symbol files through it. No hold's command reaches it.
@@ -279,6 +280,119 @@ if op:
         print(f"  {day(h['start'])}  {side(h):<4} pid {h['pid']:<8} {h['label']}  [{h['how']}]")
 PY
 fi
+# THE QUEUE's LAW (the ticket protocol above; used by the yield door below and by a waiter further down)
+starttime() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f20; }   # /proc/<pid>/stat field 22
+alive() {   # a ticket's pid and start time: the same live process (a recycled pid is another start time: dead)
+    [ -n "$1" ] && [ -n "$2" ] && [ "$(starttime "$1")" = "$2" ]
+}
+# THE FAIRNESS LAW (CODING_RULES § 7; util.py PASS_ALLOW_S / PASS_SHARE hold the same two numbers - lock_test holds them equal):
+# a long ticket is passed by shorts while passed + s <= 90 s + 15 % of its owner's own held seconds
+# THE CREDIT IS THE CALL's (CARD-QUEUE-1 M2, the second engineer's review: keyed by the ticket's process, each warm-up boot of a
+# feature end got a fresh 90 s and the call's end line read 0 - lock_test 14d): a hold that is part of a call writes its ticket
+# "<pid> <start> place:<pid>-<start> <label>", and its credit is the PLACE's <pid>-<start> - one credit for every hold of the call
+# (its boots here, its util.CardLock holds and yields); a hold with no place keys by its own <pid>-<start>
+key_of() { case "$3" in place:*-*) echo "${3#place:}" ;; *) echo "$1-$2" ;; esac; }   # <pid> <start> <the ticket's 3rd word>
+PASS_ALLOW_S=${JAH_GPU_PASS_ALLOW_S:-90} PASS_SHARE_PCT=15   # (JAH_GPU_PASS_ALLOW_S: the suites' toy allowance, never set by a tool)
+short_of() { case "${1##*/}" in *.s[0-9]*) echo "${1##*.s}" ;; esac; }   # a short ticket's declared seconds; empty: a long one
+credit_ok() {   # <key> <s>: may the call (or the lone hold) of this long ticket be passed by <s> more seconds of shorts
+    local held=0 passed=0
+    { read -r held passed _ < "$q/.credit/$1"; } 2> /dev/null   # (braced: a missing file's error is the redirect's own, N)
+    [ $(( 100 * (${passed:-0} + $2) )) -le $(( 100 * PASS_ALLOW_S + PASS_SHARE_PCT * ${held:-0} )) ]
+}
+head_ticket() {   # THE HEAD: the lowest ticket whose pid is alive - unless it is LONG and the first waiting SHORT ticket has credit
+                  # on every long ticket below it (then that short); the dead ones removed; a reservation is passed over (an
+                  # absent caller never idles the card) and kept until it expires. With no short ticket: the lowest live, as ever.
+    local f pid exp k first="" longs=() s l ok
+    for f in "$q"/[0-9]*; do
+        case "$f" in *.tmp.*) continue ;; esac
+        [ -e "$f" ] || continue
+        { read -r pid exp k _ < "$f"; } 2>/dev/null || pid=""
+        if [ "$pid" = R ]; then   # (passed over; removed once expired - a call's place at once when its caller died: ONE PLACE)
+            case "$k" in place:*-*) k=${k#place:}; alive "${k%-*}" "${k##*-}" || exp=0 ;; esac
+            [ "${exp:-0}" -gt "$(date +%s)" ] || rm -f "$f"; continue
+        fi
+        alive "$pid" "$exp" || { rm -f "$f"; continue; }
+        s=$(short_of "$f")
+        if [ -z "$s" ]; then [ -n "$first" ] || first=$f; longs+=("$(key_of "$pid" "$exp" "$k")"); continue; fi
+        [ -n "$first" ] || { echo "$f"; return; }                 # a short at the front: first come, first served
+        ok=1; for l in "${longs[@]}"; do credit_ok "$l" "$s" || { ok=""; break; }; done
+        [ -n "$ok" ] && { echo "$f"; return; }
+        break                                                     # the FIRST waiting short only: shorts keep their order
+    done
+    echo "$first"
+}
+# THE YIELD DOOR (URGENT #262, ruled by the lead 2026-11-30: a `rig.sh run` of many rows held the card for its whole run and no
+# short hold could pass it between rows, while util.CardLock's call passes them at its batch boundaries). `gpu-exclusive.sh
+# --yield`, run INSIDE a ticketed hold of this script (JAH_GPU_YIELD, set for its command: "<ticket> <holder pid> <its start>
+# <the hold's start, epoch s> <place:<pid>-<start> | -> <label>"), at a ROW BOUNDARY of the command (scripts/rig_rows.py: between
+# its ctest chunks) - never cutting a running row. THE SAME LAW AS util.CardLock (the lead repo's scripts/lead/lib/util.py):
+#   short_waiting (util.py:1032-1053): the FIRST live short ticket, granted only when this hold's own credit - its passed seconds
+#     plus the short's declared s within 90 s + 15 % of (its credit's held + this segment's held so far) - and every OTHER live
+#     long ticket's credit allow it; else nothing: the call goes on, exit 0, silent;
+#   yield_place (util.py:1055-1065): the hold re-queued as <its number>.y<k> - after its own number, before the next - written
+#     BEFORE the release, so no later long ticket is ever ahead of it; then this segment's held seconds added to the credit (as
+#     util's release), its DONE line, `flock -u 9` (the command inherits the hold's fd 9: one open file description, so the
+#     unlock is the hold's), the wait as a waiter's (the head law, `flock -n`, re-read under the flock), the card taken back,
+#     the holder line and a HOLD line for <n>.y<k> written, and <lock>.q/.yield/<holder pid>-<start> naming the new segment
+#     (the holder's DONE pairs with it, its held counted from it). The holder gone while the door waits: exit 70, nothing
+#     taken back. `--yield --dry`: only the answer - the short ticket it would yield to, or nothing (lock_test holds the two
+#     languages' answers equal on one queue). A hold that is not this script's ticketed long hold (util.CardLock's: its own gate
+#     yields; a nested or a short hold): exit 0, nothing done. Outside any hold: 64.
+if [ "${1:-}" = --yield ]; then
+    [ "${JAH_GPU_LOCK_HELD:-}" = 1 ] || { echo "gpu-exclusive.sh --yield: only inside a hold (JAH_GPU_LOCK_HELD=1)" >&2; exit 64; }
+    dry=""; [ "${2:-}" = --dry ] && dry=1
+    read -r ytno ypid ypst ystart ykw ylabel <<< "${JAH_GPU_YIELD:-}"
+    [ -n "${ylabel:-}" ] || exit 0
+    case "$ytno" in *.s[0-9]*) exit 0 ;; esac
+    lock="${JAH_GPU_LOCK:-$card_lock}"; q="$lock.q"
+    key=$(key_of "$ypid" "$ypst" "$ykw"); seg="$q/.yield/$ypid-$ypst"; yk=0
+    { read -r ytno ystart yk < "$seg"; } 2> /dev/null
+    now=$(date +%s) sw="" longs=()
+    for f in "$q"/[0-9]*; do   # short_waiting
+        case "$f" in *.tmp.*) continue ;; esac
+        [ -e "$f" ] || continue
+        { read -r pid exp k _ < "$f"; } 2> /dev/null || continue
+        [ "$pid" != R ] && alive "$pid" "$exp" || continue
+        s=$(short_of "$f")
+        if [ -z "$s" ]; then k=$(key_of "$pid" "$exp" "$k"); [ "$k" = "$key" ] || longs+=("$k"); continue; fi
+        held=0 passed=0; { read -r held passed _ < "$q/.credit/$key"; } 2> /dev/null
+        if [ $(( 100 * (${passed:-0} + s) )) -le $(( 100 * PASS_ALLOW_S + PASS_SHARE_PCT * (${held:-0} + now - ystart) )) ]; then
+            sw=$f; for l in "${longs[@]}"; do credit_ok "$l" "$s" || { sw=""; break; }; done
+        fi
+        break
+    done
+    if [ -n "$dry" ]; then [ -z "$sw" ] || basename "$sw"; exit 0; fi
+    [ -n "$sw" ] || exit 0
+    [ "$(stat -L -c %d:%i /proc/self/fd/9 2> /dev/null)" = "$(stat -c %d:%i "$lock" 2> /dev/null)" ] \
+        || { echo "gpu-lock: --yield: fd 9 is not the hold's lock (the command closed it) - the card kept, no yield"; exit 0; }
+    yk=$(( ${yk:-0} + 1 )); yt="$q/${ytno%%.*}.y$yk"   # yield_place
+    pw=""; [ "$ykw" = - ] || pw="$ykw "   # (the call's place word: the credit stays the call's, M2)
+    echo "$ypid $ypst $pw$ylabel" > "$yt.tmp.$$" && mv -f "$yt.tmp.$$" "$yt"
+    mkdir -p "$q/.credit" "$q/.yield"; held=$(( now - ystart )) h=0 pa=0 n=0
+    { read -r h pa n < "$q/.credit/$key"; } 2> /dev/null
+    echo "$(( ${h:-0} + held )) ${pa:-0} ${n:-0}" > "$q/.credit/$key.tmp.$$" && mv -f "$q/.credit/$key.tmp.$$" "$q/.credit/$key"
+    holds=$(holds_log); mkdir -p "$(dirname "$holds")" 2> /dev/null
+    printf 'DONE\t%s\t%s\t%s\t-\t%s\n' "$ytno" "$ypid" "$(date '+%FT%T%z')" "$held" >> "$holds" 2> /dev/null || true
+    echo "gpu-lock: a short hold waits ($(basename "$sw")): the card passed to it at this row boundary, the place kept ($(basename "$yt"))"
+    flock -u 9
+    t0f=$(date +%s.%N)
+    while :; do
+        alive "$ypid" "$ypst" || { rm -f "$yt"; echo "gpu-lock: --yield: the hold's holder (pid $ypid) is gone - the card not taken back"; exit 70; }
+        h=$(head_ticket)
+        if [ "$h" = "$yt" ] && flock -n 9; then
+            [ "$(head_ticket)" = "$yt" ] && break
+            flock -u 9
+        fi
+        if [ "$h" = "$yt" ]; then sleep 0.2; else sleep 0.5; fi
+    done
+    rm -f "$yt"
+    waited=$(awk -v a="$t0f" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}') start=$(date +%s)
+    echo "pid $ypid $ylabel since $(date '+%F %T') ticketed" > "$lock.holder"
+    printf 'HOLD\t%s\t%s\t%s\t%s\t%s\tlong\n' "${yt##*/}" "$ypid" "$(date -d "@$start" '+%FT%T%z')" "$waited" "$ylabel" >> "$holds" 2> /dev/null || true
+    echo "${yt##*/} $start $yk" > "$seg.tmp.$$" && mv -f "$seg.tmp.$$" "$seg"
+    echo "gpu-lock: the card taken back after $waited s"
+    exit 0
+fi
 rt="" label="" short=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -367,10 +481,10 @@ hold_run() {
     if [ -z "${JAH_GPU_NO_SCOPE:-}" ] && command -v systemd-run > /dev/null 2>&1 \
        && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus" ]; then
         hold_how=scope
-        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit systemd-run --user --scope --quiet --collect --expand-environment=no --unit="$unit" -p MemoryMax="${JAH_GPU_MEM_MAX:-16G}" -p MemorySwapMax="${JAH_GPU_SWAP_MAX:-4G}" -- "${xrp[@]}" "$@"
+        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit JAH_GPU_YIELD="${yield_id:-}" systemd-run --user --scope --quiet --collect --expand-environment=no --unit="$unit" -p MemoryMax="${JAH_GPU_MEM_MAX:-16G}" -p MemorySwapMax="${JAH_GPU_SWAP_MAX:-4G}" -- "${xrp[@]}" "$@"
     else
         hold_how=mark
-        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit "${xrp[@]}" "$@"
+        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit JAH_GPU_YIELD="${yield_id:-}" "${xrp[@]}" "$@"
     fi
     local rc=$?
     hold_sweep "$unit"
@@ -426,7 +540,6 @@ mkdir -p "$q"
 exec 8>>"$q/.counter.lock"
 flock 8
 me="${label:-$1}"
-starttime() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f20; }   # /proc/<pid>/stat field 22
 # THE CLASS LOST (the header's SHORT HOLDS PASS): a caller one of whose short holds overran its declared time holds long from then on
 caller=${caller_env:-$PPID}; lostf="$q/.lost/$caller-$(starttime "$caller")"
 if [ -n "$short" ] && [ -e "$lostf" ]; then
@@ -463,45 +576,6 @@ keep_place() {   # the call's place kept at its number for the call's next hold:
     echo "R $(( $(date +%s) + ${JAH_GPU_PLACE_S:-600} )) $place" > "$pt.tmp.$$" && mv -f "$pt.tmp.$$" "$pt"
 }
 trap 'rm -f "$ticket"; [ -z "$place" ] || keep_place; mark_release' EXIT   # (no TERM/INT trap: bash would defer it past a blocking flock; a killed waiter's ticket is a dead pid's)
-alive() {   # a ticket's pid and start time: the same live process (a recycled pid is another start time: dead)
-    [ -n "$1" ] && [ -n "$2" ] && [ "$(starttime "$1")" = "$2" ]
-}
-# THE FAIRNESS LAW (CODING_RULES § 7; util.py PASS_ALLOW_S / PASS_SHARE hold the same two numbers - lock_test holds them equal):
-# a long ticket is passed by shorts while passed + s <= 90 s + 15 % of its owner's own held seconds
-# THE CREDIT IS THE CALL's (CARD-QUEUE-1 M2, the second engineer's review: keyed by the ticket's process, each warm-up boot of a
-# feature end got a fresh 90 s and the call's end line read 0 - lock_test 14d): a hold that is part of a call writes its ticket
-# "<pid> <start> place:<pid>-<start> <label>", and its credit is the PLACE's <pid>-<start> - one credit for every hold of the call
-# (its boots here, its util.CardLock holds and yields); a hold with no place keys by its own <pid>-<start>
-key_of() { case "$3" in place:*-*) echo "${3#place:}" ;; *) echo "$1-$2" ;; esac; }   # <pid> <start> <the ticket's 3rd word>
-PASS_ALLOW_S=${JAH_GPU_PASS_ALLOW_S:-90} PASS_SHARE_PCT=15   # (JAH_GPU_PASS_ALLOW_S: the suites' toy allowance, never set by a tool)
-short_of() { case "${1##*/}" in *.s[0-9]*) echo "${1##*.s}" ;; esac; }   # a short ticket's declared seconds; empty: a long one
-credit_ok() {   # <key> <s>: may the call (or the lone hold) of this long ticket be passed by <s> more seconds of shorts
-    local held=0 passed=0
-    { read -r held passed _ < "$q/.credit/$1"; } 2> /dev/null   # (braced: a missing file's error is the redirect's own, N)
-    [ $(( 100 * (${passed:-0} + $2) )) -le $(( 100 * PASS_ALLOW_S + PASS_SHARE_PCT * ${held:-0} )) ]
-}
-head_ticket() {   # THE HEAD: the lowest ticket whose pid is alive - unless it is LONG and the first waiting SHORT ticket has credit
-                  # on every long ticket below it (then that short); the dead ones removed; a reservation is passed over (an
-                  # absent caller never idles the card) and kept until it expires. With no short ticket: the lowest live, as ever.
-    local f pid exp k first="" longs=() s l ok
-    for f in "$q"/[0-9]*; do
-        case "$f" in *.tmp.*) continue ;; esac
-        [ -e "$f" ] || continue
-        { read -r pid exp k _ < "$f"; } 2>/dev/null || pid=""
-        if [ "$pid" = R ]; then   # (passed over; removed once expired - a call's place at once when its caller died: ONE PLACE)
-            case "$k" in place:*-*) k=${k#place:}; alive "${k%-*}" "${k##*-}" || exp=0 ;; esac
-            [ "${exp:-0}" -gt "$(date +%s)" ] || rm -f "$f"; continue
-        fi
-        alive "$pid" "$exp" || { rm -f "$f"; continue; }
-        s=$(short_of "$f")
-        if [ -z "$s" ]; then [ -n "$first" ] || first=$f; longs+=("$(key_of "$pid" "$exp" "$k")"); continue; fi
-        [ -n "$first" ] || { echo "$f"; return; }                 # a short at the front: first come, first served
-        ok=1; for l in "${longs[@]}"; do credit_ok "$l" "$s" || { ok=""; break; }; done
-        [ -n "$ok" ] && { echo "$f"; return; }
-        break                                                     # the FIRST waiting short only: shorts keep their order
-    done
-    echo "$first"
-}
 charge() {   # <seconds, may be negative>: added to `passed` of every long ticket this short hold passed (charged[]) - written
              # only by the card's holder (this hold), by rename: the flock itself serialises every credit write
     local k held passed n
@@ -557,7 +631,7 @@ if [ -n "$short" ]; then   # A SHORT HOLD's GRANT: it passes every live long tic
         { read -r pid exp k _ < "$f"; } 2> /dev/null; [ "$pid" != R ] && alive "$pid" "$exp" && charged+=("$(key_of "$pid" "$exp" "$k")")
     done
     charge "$short" 1
-    for f in "$q/.credit"/* "$q/.lost"/*; do   # the credit and the lost mark of a process gone: removed by the card's holder
+    for f in "$q/.credit"/* "$q/.lost"/* "$q/.yield"/*; do   # the credit, the lost mark and the yield segment of a process gone: removed by the card's holder
         [ -e "$f" ] || continue; case "$f" in *.tmp.*) continue ;; esac
         k=${f##*/}; alive "${k%-*}" "${k##*-}" || rm -f "$f"
     done
@@ -570,9 +644,13 @@ start=$(date +%s)
 holds=$(holds_log); mkdir -p "$(dirname "$holds")" 2> /dev/null; tno=$(basename "$ticket")
 printf 'HOLD\t%s\t%s\t%s\t%s\t%s\t%s\n' "$tno" "$$" "$(date -d "@$start" '+%FT%T%z')" "$waited" "$me" \
     "$([ -n "$short" ] && echo "short:$short" || echo long)" >> "$holds" 2> /dev/null || true
+# (the yield door's identity of this hold, its header: a long hold's command may pass the card at its row boundaries)
+yield_id="$tno $$ $(starttime $$) $start ${place:--} $me"
 hold_run "jahgpu-${tno//./_}-$$" "${bound[@]}" "$@"   # (#144: the hold's cgroup, swept before the release)
 rc=$?
 mark_release
+seg="$q/.yield/$$-$(starttime $$)"   # (the door yielded: the hold's last segment - its ticket and start - is the one that ends)
+if { read -r ytno ystart _ < "$seg"; } 2> /dev/null; then tno=$ytno start=$ystart; rm -f "$seg"; fi
 held=$(( $(date +%s) - start ))
 if [ -n "$short" ]; then   # (still under the flock) the passed longs charged the hold's ACTUAL time; an overrun is its caller's fault
     charge $(( held - short )) 0

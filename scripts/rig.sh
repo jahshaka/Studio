@@ -14,7 +14,10 @@
 #                            <cmd> on the tree's rig, holding the card: this tree's scripts/gpu-exclusive.sh --label <label>
 #                            (the ticket queue, the hold log, the hold's cgroup). --short S (1-90) DECLARES the hold short - one
 #                            row (`ctest -R '^<row>$'`), one trial: it passes a waiting long call at its row boundary (CODING_RULES
-#                            § 7); held past S it is logged an OVERRUN and this caller's later --short holds long. Then `taskset -c <our CPUs> nice -n 10` with
+#                            § 7); held past S it is logged an OVERRUN and this caller's later --short holds long. A LONG run
+#                            of a `ctest` selecting many rows passes the card in turn: its rows run in chunks (ctest's -j rows,
+#                            a fixture's rows together) and between two a waiting short within the credits takes the card, the
+#                            run keeping its place (scripts/rig_rows.py, the lock's --yield door; URGENT #262). Then `taskset -c <our CPUs> nice -n 10` with
 #                            DISPLAY=:NN, HOME=<data root>/home, JAHSHAKA_VR=0 (VR runs go through tests/vr/run_vr_app.sh),
 #                            JAH_CPUS and JAH_RIG_DATA - and, from the lock, a PRIVATE XDG_RUNTIME_DIR whose Monado is the
 #                            hold's own (gpu-exclusive.sh --xr-private: never the user's runtime, URGENT #236); a Jahshaka or jahlab binary given no --data-root gets
@@ -208,6 +211,10 @@ cmd_run() {
     taskset -c "$c" python3 "$here/row_targets.py" --ensure -- "${cmd[@]}" \
         || die "REFUSED: the targets of what it runs did not build (above) - nothing run, the card not asked for"
     mkdir -p "$data/home"
+    # A ctest OF MANY ROWS PASSES THE CARD AT ITS ROW BOUNDARIES (URGENT #262): run in chunks by scripts/rig_rows.py inside
+    # the hold, a waiting short within the credits taking the card between two (the hold's yield door); one row: as given
+    local run=("${cmd[@]}")
+    [ "$(basename -- "${cmd[0]}")" = ctest ] && run=(python3 "$here/rig_rows.py" -- "${cmd[@]}")
     # THE RUN IS A USER of the rig for its own life (W1): a starter's down meanwhile keeps the rig; its end releases it
     local rc; ( exec 7> "$data/.rig.lock"; flock -x 7; JAH_RIG_USER=$$ enroll )
     # (DISPLAY is the rig's for the LOCK too, URGENT #195's guard: with the caller's inherited :0 the lock said "unset" on
@@ -215,7 +222,7 @@ cmd_run() {
     # (the CALLER a short hold's overrun is charged to: rig.sh's own caller - a loop of runs loses the class together)
     DISPLAY="$rdisp" JAH_GPU_CALLER="${JAH_GPU_CALLER:-$PPID}" "$here/gpu-exclusive.sh" "${lockopts[@]}" --label "$label" \
         env -u DEBUGINFOD_URLS DISPLAY="$rdisp" HOME="$data/home" JAHSHAKA_VR=0 JAH_CPUS="$c" JAH_RIG_DATA="$data" \
-        taskset -c "$c" nice -n 10 "${cmd[@]}"
+        taskset -c "$c" nice -n 10 "${run[@]}"
     rc=$?
     JAH_RIG_USER=$$ cmd_down release > /dev/null
     return $rc
