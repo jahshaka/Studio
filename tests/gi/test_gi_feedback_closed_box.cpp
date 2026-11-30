@@ -468,7 +468,8 @@ int main(int argc, char **argv)
     gi.ddgi = (scene == "lamp" || room) ? GiToggle::On : GiToggle::Off;
     // (the room part: the cards on - photon-room's pipeline; the gather is on at every ray chain)
     gi.cards = room;
-    gi.bounces = true;
+    // (box.first: the bounce off - the chain's own owed light is then all its published rest can owe)
+    gi.bounces = part != "box.first";
     // (THE GI STATE: live, the shipped default updateBudget 1 - a row measures what the user runs; no law here needs GI
     // paused. Paused, the field's owed restarts converge inline and its dispatch counter reads 0 whatever happened, so the
     // picture would be measured on a path no user runs. A material swap arms no Settle either way: setNodeMaterial's
@@ -478,6 +479,53 @@ int main(int argc, char **argv)
     const unsigned lwf = giQualityFacts(gi.quality).lightWorkFrames;
     const int window = int(2u * lwf + 2u);
     const auto owes = [&]() { const GiStatus g = s->published().gi; return g.cascades.empty() || g.chainOwed || g.feedbackOwed; };
+    // THE FIRST BUILD's REST, READ WITH NO GRACE (gi.feedback_closed_box.first; GATHER-TRUTH-1 stage 7, the B5 train's
+    // chainOwed finding): a cascade's first injection cannot judge its halves (the side tracer needs the cascade built:
+    // PhotonComponent::injectCascade's judge block), so its cells go in unjudged, OWED (VctCascade::markOwed), and their
+    // light lands the next frame (relightAndFeedback's (2')). The law: from the build's first frame, the first frame the
+    // published status says the chain owes nothing (GiStatus::chainOwed 0, the cascades published) IS a rest - every
+    // cascade's half store word for word the same over the window after it. A landing after that frame moves the words
+    // of the cascade it lands in. (No grace frame: before the build publishes its cascades the predicate owes by
+    // `cascades.empty()`, so the read never meets the status a frame late.)
+    if (part == "box.first") {
+        int f = 0;
+        for (; f < 300; ++f) {
+            run(1);
+            const GiStatus g = s->published().gi;
+            if (!g.cascades.empty() && !g.chainOwed) break;
+        }
+        const size_t nc = s->published().gi.cascades.size();
+        std::printf("   the first build: the chain published at rest on frame %d (%zu cascades)\n", f + 1, nc);
+        CHECK(f < 300 && nc > 0u, "the first build: the chain says rest within 300 frames");
+        std::vector<std::vector<std::uint16_t>> w0(nc), w1(nc);
+        bool read = nc > 0u;
+        for (size_t c = 0; c < nc; ++c) read = read && s->giHalfStoreWords(int(c), w0[c]) && !w0[c].empty();
+        run(window);
+        for (size_t c = 0; c < nc; ++c) read = read && s->giHalfStoreWords(int(c), w1[c]) && w1[c].size() == w0[c].size();
+        CHECK(read, "the first build: every cascade's half store read word for word, both ends of the window");
+        size_t moved = 0, total = 0;
+        for (size_t c = 0; c < nc && read; ++c) {
+            size_t m = 0;
+            for (size_t i = 0; i < w0[c].size(); ++i) m += w0[c][i] != w1[c][i] ? 1u : 0u;
+            std::printf("   cascade %zu: %zu of %zu words moved over the %d-frame window\n", c, m, w0[c].size(), window);
+            moved += m;
+            total += w0[c].size();
+        }
+        // (the control: the store holds the box's light at the window's end - a non-zero word in every cascade)
+        size_t litCascades = 0;
+        for (size_t c = 0; c < nc && read; ++c) {
+            bool lit = false;
+            for (std::uint16_t v : w1[c]) lit = lit || v != 0u;
+            litCascades += lit ? 1u : 0u;
+        }
+        std::printf("   the control: %zu of %zu cascades hold light at the window's end\n", litCascades, nc);
+        enginetest::lawLine("box.first_moved_words", double(moved), "words", "==", 0.0);
+        CHECK(read && litCascades == nc, "the control: every cascade's store holds the box's light");
+        CHECK(read && moved == 0u, "THE FIRST REST IS A REST: no cascade's light lands after the chain said it owed nothing");
+        std::printf("   %d frames rendered\n", rendered);
+        std::printf("gi.feedback_%s: %s\n", part.c_str(), failures ? "FAIL" : "PASS");
+        return failures ? 1 : 0;
+    }
     const auto counters = [&](unsigned long long &resumes, unsigned long long &passes) {
         resumes = passes = 0;
         for (const auto &c : s->published().gi.cascades) { resumes += c.feedbackResumes; passes += c.feedbackPasses; }

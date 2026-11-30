@@ -768,6 +768,11 @@ jah_gpu_row(gi.feedback_closed_box.fixed CLASS engine FRAMES 202 COMMAND test_gi
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.open CLASS engine FRAMES 37 COMMAND test_gi_feedback_closed_box open
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+# gi.feedback_closed_box.first (GATHER-TRUTH-1 stage 7, the B5 train's chainOwed finding): the box's FIRST build with the
+# bounce off, its rest read from the first frame with no grace - the first frame GiStatus::chainOwed reads 0 is a rest,
+# every cascade's half store word for word the same over the window after it (a cascade's owed light landing after it is red)
+jah_gpu_row(gi.feedback_closed_box.first CLASS engine FRAMES 40 COMMAND test_gi_feedback_closed_box box.first
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.relight CLASS engine FRAMES 80 COMMAND test_gi_feedback_closed_box box.relight
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_facing_pair.fixed CLASS engine FRAMES 797 COMMAND test_gi_feedback_closed_box pair.fixed
@@ -803,7 +808,7 @@ jah_gpu_row(gi.feedback_closed_box.room_geom CLASS engine FRAMES 148
                  ${CMAKE_CURRENT_BINARY_DIR}/work/feedback_room_geom room geom
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.feedback_closed_box.fixed gi.feedback_facing_pair.fixed gi.feedback_facing_pair.small gi.feedback_closed_box.open
-                     gi.feedback_closed_box.relight
+                     gi.feedback_closed_box.relight gi.feedback_closed_box.first
                      gi.feedback_closed_box.up gi.feedback_closed_box.down gi.feedback_closed_box.same gi.feedback_facing_pair.up
                      gi.feedback_facing_pair.down gi.feedback_closed_box.lamp.up gi.feedback_closed_box.lamp.down
                      gi.feedback_closed_box.room gi.feedback_closed_box.room_geom
