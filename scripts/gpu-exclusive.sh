@@ -476,12 +476,18 @@ mark_release() {
 }
 # THE HOLD's CGROUP (URGENT #144, the header): hold_run <unit> <command...> - the command in its scope (or marked), its rc
 # kept, every process it left swept before it returns
+# THE USER MANAGER IS THE USER's, INSIDE A HOLD TOO (REDS-C; B5-TRAIN's card check: tooling.gpu_lock_sweep (1),(5) red only
+# inside a hold): a call under a hold's door has the door's PRIVATE XDG_RUNTIME_DIR (JAH_XR_DIR), with no bus, so the lock
+# reaches the user manager at logind's /run/user/<uid> (systemd-run and systemctl only: the user path rides in no variable of
+# the command, tooling.row_lock_env (5a)), and the command gets its own XDG_RUNTIME_DIR back inside the scope.
+if [ -n "${JAH_XR_DIR:-}" ] && [ "${XDG_RUNTIME_DIR:-}" = "$JAH_XR_DIR" ]; then user_rt=/run/user/$(id -u)
+else user_rt=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}; fi
+own_rt=(); [ -n "${XDG_RUNTIME_DIR:-}" ] && own_rt=(env XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR")
 hold_run() {
     local unit=$1; shift
-    if [ -z "${JAH_GPU_NO_SCOPE:-}" ] && command -v systemd-run > /dev/null 2>&1 \
-       && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus" ]; then
+    if [ -z "${JAH_GPU_NO_SCOPE:-}" ] && command -v systemd-run > /dev/null 2>&1 && [ -S "$user_rt/bus" ]; then
         hold_how=scope
-        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit JAH_GPU_YIELD="${yield_id:-}" systemd-run --user --scope --quiet --collect --expand-environment=no --unit="$unit" -p MemoryMax="${JAH_GPU_MEM_MAX:-16G}" -p MemorySwapMax="${JAH_GPU_SWAP_MAX:-4G}" -- "${xrp[@]}" "$@"
+        JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit JAH_GPU_YIELD="${yield_id:-}" XDG_RUNTIME_DIR="$user_rt" systemd-run --user --scope --quiet --collect --expand-environment=no --unit="$unit" -p MemoryMax="${JAH_GPU_MEM_MAX:-16G}" -p MemorySwapMax="${JAH_GPU_SWAP_MAX:-4G}" -- "${own_rt[@]}" "${xrp[@]}" "$@"
     else
         hold_how=mark
         JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=$unit JAH_GPU_YIELD="${yield_id:-}" "${xrp[@]}" "$@"
@@ -493,7 +499,7 @@ hold_run() {
 hold_cg=""
 hold_pids() {   # the live pids of the hold <unit>: its scope's cgroup.procs, or the processes carrying its mark
     if [ "$hold_how" = scope ]; then
-        [ -n "$hold_cg" ] || hold_cg=$(systemctl --user show -p ControlGroup --value "$1.scope" 2> /dev/null)
+        [ -n "$hold_cg" ] || hold_cg=$(XDG_RUNTIME_DIR="$user_rt" systemctl --user show -p ControlGroup --value "$1.scope" 2> /dev/null)
         [ -n "$hold_cg" ] && cat "/sys/fs/cgroup$hold_cg/cgroup.procs" 2> /dev/null
     else
         grep -lsza "^JAH_GPU_HOLD=$1\$" /proc/[0-9]*/environ 2> /dev/null | cut -d/ -f3
@@ -501,7 +507,7 @@ hold_pids() {   # the live pids of the hold <unit>: its scope's cgroup.procs, or
     return 0
 }
 hold_signal() {   # <unit> <TERM|KILL> <pids>
-    if [ "$hold_how" = scope ]; then systemctl --user kill --signal="$2" "$1.scope" 2> /dev/null
+    if [ "$hold_how" = scope ]; then XDG_RUNTIME_DIR="$user_rt" systemctl --user kill --signal="$2" "$1.scope" 2> /dev/null
     else local sig=$2; shift 2; [ "$#" -gt 0 ] && kill -"$sig" "$@" 2> /dev/null; fi
     return 0
 }

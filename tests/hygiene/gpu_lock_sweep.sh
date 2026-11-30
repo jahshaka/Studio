@@ -9,6 +9,7 @@
 #   (4) no user manager (JAH_GPU_NO_SCOPE=1): the hold's mark (JAH_GPU_HOLD in /proc/<pid>/environ) finds and sweeps it;
 #   (5) a nested call under a holder (JAH_GPU_LOCK_HELD=1: util.CardLock) sweeps its own scope before it returns; one
 #       already inside a hold (JAH_GPU_HOLD set: a row's lock call inside ctest) runs as before and leaves it to its hold;
+#   (8) the same scope inside a hold as outside it: a call under a hold's private XDG_RUNTIME_DIR reaches the user manager;
 #   (7) the command's arguments arrive verbatim through the scope (`$$`, `${HOME}`: systemd-run expands them unless told not);
 #   (6) a clean hold is unchanged - it prints nothing - and the scope's added cost (systemd-run --scope + one
 #       systemctl show) is under 0.2 s.
@@ -69,6 +70,11 @@ JAH_GPU_LOCK_HELD=1 JAH_GPU_HOLD=outer "$LOCKSH" sh -c "$(esc 6) sleep 0.2" > "$
 for _ in $(seq 20); do [ -s "$T/6.pid" ] && break; sleep 0.1; done
 want "$(alive "$T/6.pid" && [ ! -s "$T/H6.out" ] && echo 1)" "(5) a call inside a hold runs as before: its child left to the hold's sweep"
 kill -9 "$(cat "$T/6.pid")" 2> /dev/null
+# (8) INSIDE A HOLD AS OUTSIDE IT (REDS-C; B5-TRAIN's card check read (1) and (5) red only inside a hold): a call under a
+#     hold's door (--xr-private: a PRIVATE XDG_RUNTIME_DIR, no bus in it) still takes its scope and sweeps it
+"$LOCKSH" --xr-private "$LOCKSH" --label H8 sh -c "$(esc 8) sleep 0.3" > "$T/H8.out" 2>&1
+want "$(gone "$T/8.pid" && grep -q 'jahgpu-' "$T/8.cg" && [ "$(cat "$T/8.cg")" != "$OWN_CG" ] && grep -q swept "$T/H8.out" && echo 1)" \
+     "(8) a hold under a hold's private runtime dir took its own scope ($(sed 's|.*/||' "$T/8.cg")) and swept it ($(tail -1 "$T/H8.out"))"
 # (7) the arguments verbatim
 "$LOCKSH" --label V sh -c 'printf "%s\n" "$1"' sh 'a$$b ${HOME} $X' > "$T/V.out" 2>&1
 want "$([ "$(cat "$T/V.out")" = 'a$$b ${HOME} $X' ] && echo 1)" "(7) the command's arguments arrive verbatim through the scope ($(cat "$T/V.out"))"
