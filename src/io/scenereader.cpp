@@ -863,6 +863,9 @@ iris::SceneNodePtr SceneReader::readSceneNode(QJsonObject& nodeObj)
     sceneNode->setAttached(nodeObj["attached"].toBool(sceneNode->isAttached()));
     sceneNode->setPickable(nodeObj["pickable"].toBool(sceneNode->isPickable()));
     sceneNode->setScaleLock(nodeObj["scaleLock"].toBool(sceneNode->getScaleLock()));
+    // ONE read for EVERY node type (the writer writes `visible` for every node):
+    // a per-type read left the empty and the camera always visible after a reopen.
+    sceneNode->setVisible(nodeObj.value("visible").toBool(sceneNode->isVisible()));
     // Absent = the ctor's false: the writer only emits the key when the flag is on.
     sceneNode->setPlanarReflector(
         nodeObj["planarReflector"].toBool(sceneNode->getPlanarReflector()));
@@ -1246,7 +1249,6 @@ iris::MeshNodePtr SceneReader::createMesh(QJsonObject& nodeObj)
         }
 
         meshNode->setGUID(meshGUID.toStdString());
-		meshNode->setVisible(nodeObj["visible"].toBool(meshNode->isVisible()));
         meshNode->meshIndex = meshIndex;
     }
 
@@ -1376,7 +1378,6 @@ iris::LightNodePtr SceneReader::createLight(QJsonObject& nodeObj)
             qtstd::toQJsonObject(lightNode->skyCubeFaces), [this](const QString &guid) { return resolveAssetPath(guid); });
     }
     lightNode->color = qtstd::colorFromJson(nodeObj["color"].toObject());
-	lightNode->setVisible(nodeObj["visible"].toBool(lightNode->isVisible()));
 
 	// (`shadowAlpha`, `shadowColor` and `shadowBias` were READ here into three
 	// document fields the renderer never consumed — two panel rows hidden, one
@@ -1442,7 +1443,6 @@ iris::DecalNodePtr SceneReader::createDecal(QJsonObject& nodeObj)
     decalNode->roughness = (float) nodeObj["roughness"].toDouble(decalNode->roughness);
     decalNode->ignoreAlphaDiffuse =
         nodeObj["ignoreAlphaDiffuse"].toBool(decalNode->ignoreAlphaDiffuse);
-    decalNode->setVisible(nodeObj["visible"].toBool(decalNode->isVisible()));
 
     // Bytes: pin-first through the CAS, exactly like material maps. A guid that
     // no longer resolves leaves the path empty — the node still loads, draws its
@@ -1679,7 +1679,6 @@ iris::ParticleSystemNodePtr SceneReader::createParticleSystem(QJsonObject& nodeO
                                                        : iris::Texture2D::load(texturePath.toStdString()),
                                  textureGuid.toStdString());
     }
-	particleNode->setVisible(nodeObj["visible"].toBool(particleNode->isVisible()));
 
     return particleNode;
 }
