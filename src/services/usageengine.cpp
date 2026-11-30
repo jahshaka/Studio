@@ -134,6 +134,9 @@ usage::EngineFacts usageengine::read(const BootReport *boot, const iris::ScenePt
         const jahshaka::engine::GiStatus &gi = scene->published().gi;
         row->giPushes = std::int64_t(gi.schedulerPushes);
         row->giResolves = std::int64_t(gi.schedulerResolves);
+        row->giSettles = std::int64_t(gi.settles);
+        row->giSettleFramesTotal = std::int64_t(gi.settleFramesTotal);
+        row->giSettleFramesMax = std::int64_t(gi.settleFramesMax);
     }
     return f;
 }

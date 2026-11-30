@@ -636,6 +636,22 @@ jah_gpu_row(engine.device_vram CLASS engine FRAMES 0 COMMAND test_engine_device_
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.device_vram PROPERTIES TIMEOUT 60 LABELS "engine")
 
+# gi.settle_frames — THE SETTLE (USAGE-STATS-1 stage 3, CALL 11; test_gi_settle_frames.cpp says the laws): one lamp
+# step, a second step before the rest, a drag then a stop, each counted frame by frame against GiStatus' settle counts.
+add_executable(test_gi_settle_frames test_gi_settle_frames.cpp)
+set_target_properties(test_gi_settle_frames PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_gi_settle_frames PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_gi_settle_frames PRIVATE JahshakaEngine)
+add_dependencies(test_gi_settle_frames JahshakaEngineMedia)
+jah_gpu_row(gi.settle_frames CLASS engine FRAMES 936 COMMAND test_gi_settle_frames
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.settle_frames PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
+
 # engine.route_declarations.forget / .exit — THE ROUTE DECLARATIONS' LIFETIME (PHOTON-7-9A, the reader's audit of R7;
 # test_route_declarations.cpp says the laws): a destroyed view's pending declarations are dropped (no read after free),
 # each a FAIL by name; one still pending at the process's end exits 1 by name. The helper header only, no engine created:
