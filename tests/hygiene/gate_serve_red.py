@@ -75,6 +75,17 @@ want("a FAIL at this tree of a row out of the inventory: runs", C(rec("FAIL"), R
 want("a PASS at this tree serves as before", C(rec("PASS"), Reach(True)), "served")
 want("a PASS at an ancestor the range does not reach serves as before", C(rec("PASS"), Reach(False)), "served")
 want("a PASS at an ancestor the range reaches runs", C(rec("PASS"), Reach(False, reaches={"gi.row"})), "run", "reaches")
+# A LINT READS THE WHOLE TREE, GREEN OR RED (URGENT #245: gate.selection's red at 7b08423ff was SERVED after e74af8680 changed the
+# CMake registrations it reads - the reach names the row's own files, never the registrations; only the green side had the lint
+# rule): a hygiene row's or a source.* row's red at an ancestor whose reach misses it RUNS; at this very tree it stays served-red
+LINT = dict(FACT, labels=["hygiene", "tooling"])
+L = lambda r, reach, row: cgc.classify(dict(r, suite=row), LINT if row.startswith("gate.") else FACT, row, reach, "fk", "fk", CFG,
+                                       None, ENV)
+want("a hygiene row's FAIL at an ANCESTOR whose reach misses it RUNS (a lint reads the whole tree: #245)",
+     L(rec("FAIL"), Reach(False), "gate.selection"), "run", "lint reads the whole tree")
+want("a source.* row's FAIL at an ANCESTOR whose reach misses it RUNS (#245)", L(rec("FAIL"), Reach(False), "source.lint_row"),
+     "run", "lint reads the whole tree")
+want("a hygiene row's FAIL at THIS tree: SERVED-RED", L(rec("FAIL"), Reach(True), "gate.selection"), "red")
 # THE ENVIRONMENT IS AN INPUT (5.3; #167's driver one field): a card row's record answers only at an equal whole fingerprint, the
 # field that moved named; a CPU row's (the label `code`) at an equal compiler and Qt (RED ON BASE: the kernel and the compiler unread)
 CPU = dict(FACT, labels=["code"])

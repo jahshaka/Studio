@@ -269,14 +269,22 @@ def env_differs(rec, fact, now):
             + ("; ".join(moved) if have else "the record has no environment fingerprint"))
 
 
+def reads_whole_tree(row, fact):
+    """A lint (a `source.*` row, label lint or hygiene) reads the whole tree - its registrations, its inventory, every file - so
+    the build graph's reach says nothing of its input: only a record of THIS very tree answers it, GREEN OR RED (URGENT #245:
+    gate.selection's red at 7b08423ff was served after e74af8680 changed the CMake registrations it reads - the green side had
+    this rule, the red side had not)."""
+    labels = (fact or {}).get("labels") or ()
+    return row.startswith("source.") or "lint" in labels or "hygiene" in labels
+
+
 def why_not(rec, fact, row, reach, a_fork, tip_fork, cfg=None, env=None):
     """Why record `rec` at A cannot stand for the row at C (None when it can); `cfg`: the build's configuration."""
     if rec.get("verdict") != "PASS":
         return f"its newest record is {rec.get('verdict')} ({(rec.get('failLine') or '')[:120]})"
     if fact is None:
         return "the row is not in the build's ctest inventory"
-    if (row.startswith("source.") or "lint" in (fact.get("labels") or ()) or "hygiene" in (fact.get("labels") or ())) \
-            and not reach.same_tree(rec["tip"]["studio"]):
+    if reads_whole_tree(row, fact) and not reach.same_tree(rec["tip"]["studio"]):
         # a lint reads the whole tree, so only a record of THIS tree answers it (2026-10-14: seven unpriced rows passed R2 by a
         # served record of an older tree); at the same tree it is the same answer (URGENT FIX LIST #20)
         return "a lint reads the whole tree: served only by a record of this very tree"
@@ -317,6 +325,8 @@ def red_stands(rec, fact, reach, cfg, env=None):
         return f"NO VERDICT ({rec['no_verdict']}): it runs again, warm"
     if fact is None:
         return "the row is not in the build's ctest inventory"
+    if reads_whole_tree(rec.get("suite") or "", fact) and not reach.same_tree(rec["tip"]["studio"]):
+        return "a red of an ancestor's tree, and a lint reads the whole tree: its red stands only at this very tree"
     if not reach.same_tree(rec["tip"]["studio"]):
         # AN ANCESTOR's RED STANDS WHERE THE DIFF SINCE DOES NOT REACH THE ROW (TEST-STREAMLINE-1, the stage-1 audit's finding 2;
         # the lead's ruling: a red at an UNCHANGED input is served red - re-running it is a retry for green, CODING_RULES §1).
