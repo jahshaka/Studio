@@ -515,7 +515,7 @@
        "measure"
       ]
      ],
-     "rtreflect.contact": [
+     "rtreflect.contact.crease": [
       [
        "irisgl/engine/src/OgreRayQuery.cpp",
        "measure"
@@ -525,7 +525,7 @@
    },
    "must": [
     "gi.area_follow",
-    "rtreflect.contact",
+    "rtreflect.contact.crease",
     "gi.bounce_series.epic",
     "rtreflect.emitters",
     "shadow.pane_lamp"
