@@ -272,11 +272,15 @@ def speed_cases(source, build):
               "25. an edit inside OgreView::updateParticles -> the particles rows only (%d rows)" % len(S.selected))
     tail_ = va + "\nstatic int tsaUnnamedThing() { return 0x5a; }\n"
     S = sel([vp], revs=fake({vp: (va, tail_)}))
-    apps = [n for n in S.selected if inv0[n]["app"] and not inv0[n].get("picture") and not inv0[n].get("picture_arms")]
+    # (the rows whose law reads every Vulkan call - JAH_WHOLE_ENGINE, the validation pair - ride every engine code change)
+    apps = [n for n in S.selected if inv0[n]["app"] and not inv0[n].get("picture") and not inv0[n].get("picture_arms")
+            and not inv0[n].get("whole_engine")]
     pics = [n for n, t in inv0.items() if t.get("picture")]
-    check(all(p in S.selected for p in pics) and set(S.engine_fixture_rows()) <= set(S.selected) and not apps,
-          "25. an UNNAMED function of OgreView.cpp -> every engine fixture + the picture set (%d rows), no other app row "
-          "(%s)" % (len(S.selected), apps[:4]))
+    whole = [n for n, t in inv0.items() if t.get("whole_engine")]
+    check(all(p in S.selected for p in pics) and set(S.engine_fixture_rows()) <= set(S.selected) and not apps
+          and whole and set(whole) <= set(S.selected),
+          "25. an UNNAMED function of OgreView.cpp -> every engine fixture + the picture set + the whole-engine rows %s "
+          "(%d rows), no other app row (%s)" % (whole, len(S.selected), apps[:4]))
     # round 15: a function the map does not name is read by its NAME's keyword first (reflect-fix-1's readSsrHistoryHdr)
     S = sel([vp], revs=fake({vp: (va, va + "\nstatic int readSsrTsaHistory() { return 0x5a; }\n")}))
     fams_ = {n.split(".")[0] for n in S.selected}
