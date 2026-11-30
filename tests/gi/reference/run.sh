@@ -1,7 +1,8 @@
 #!/bin/bash
 # GATHER-TRUTH-1 stage 0: build the lobe-true reference generator and write the scenes' data files (run by hand, never a
 # row; the lobe Form B: lobe.h on src/lab/ggx_albedo.h; the dense solves linalg.h, no third-party).
-#   run.sh [outdir]          the data files (CPUs 10-19): pair_feedback.ref, box_feedback.ref, room_bounce_series.ref, mirror_room.ref
+#   run.sh [outdir]          the data files (CPUs 10-19): pair_feedback.ref, pair_small_feedback.ref, box_feedback.ref,
+#                            room_bounce_series.ref, mirror_room.ref
 #   run.sh check [outdir]    + the convergence's check level, the angular check, the unfolded solve, the separable
 #                            lobe and the Monte Carlo cross-checks (their paths read Es from lobe.h's cosine table,
 #                            its error printed beside their sigma)
@@ -32,6 +33,8 @@ LA="--p 6 --grade 5 --ng 10 --first 0.5 --mmax 12 --tol 1e-5"
 
 # THE PAIR
 $cpu "$bin" pair --out "$out"/pair_feedback.ref --sha "$sha" $([ $check = 1 ] && echo mc 200000000) >> "$log" 2>&1
+# THE SMALL PAIR (GATHER-TRUTH-1 stage 4: a small bright inner, the gather's NEE row): r1 0.1 m, E1 10
+$cpu "$bin" pair --r1 0.1 --E1 10 --row gi.feedback_facing_pair.small --out "$out"/pair_small_feedback.ref --sha "$sha" >> "$log" 2>&1
 # THE BOXES: the closed box (E 0.1, rho 0.9; Epic's cell) and bounce_series' room (E 1, rho 0.5; High/Epic's and Low/Medium's)
 box() {
     local name=$1 scene=$2; shift 2

@@ -58,13 +58,19 @@ static void pairMonteCarlo(const pair::Scene &sc, long long paths, double &M1, d
 
 static int runPair(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
     const double aRow1 = quad::rowLobe(0.9), aRow2 = quad::rowLobe(0.98);
     pair::Scene sc;
     sc.m1.rho = 0.9;
     sc.m2.rho = 0.98;
-    const double q2 = 1.0 / 9.0;
+    // the scene's inner: --r1 <m> --E1 <radiance> (GATHER-TRUTH-1 stage 4: the small pair r1 0.1, E1 10); --row its row
+    std::string row = "gi.feedback_facing_pair";
+    for (int i = 1; i + 1 < argc; ++i) {
+        if (std::string(argv[i]) == "--r1") sc.r1 = std::atof(argv[i + 1]);
+        if (std::string(argv[i]) == "--E1") sc.E1 = std::atof(argv[i + 1]);
+        if (std::string(argv[i]) == "--row") row = argv[i + 1];
+    }
+    // the inner's view factor from the outer, F21 = (r1 / r2)^2 (the Lambertian check's)
+    const double q2 = (sc.r1 / sc.r2) * (sc.r1 / sc.r2);
     const double L2c = aRow2 * q2 * sc.E1 / (1.0 - aRow2 * (1.0 - q2) - aRow1 * aRow2 * q2), L1c = sc.E1 + aRow1 * L2c;
     std::printf("the row's a': a1 %.7f a2 %.7f; the Lambertian closed form L1 %.7f L2 %.7f\n", aRow1, aRow2, L1c, L2c);
     // the exact a' of the lobe (by Gauss)
@@ -112,7 +118,7 @@ static int runPair(int argc, char **argv)
         const pair::Result r = pair::solve(sc, 96, 512), c = pair::solve(sc, 24, 256);
         const double b1 = std::fabs(r.M1 - c.M1), b2 = std::fabs(r.M2 - c.M2);
         FILE *fp = std::fopen(outPath.c_str(), "w");
-        std::fprintf(fp, "# GATHER-TRUTH-1 stage 0: THE LOBE-TRUE REFERENCE - gi.feedback_closed_box part pair (gi.feedback_facing_pair)\n");
+        std::fprintf(fp, "# GATHER-TRUTH-1 stage 0: THE LOBE-TRUE REFERENCE - gi.feedback_closed_box part pair (%s)\n", row.c_str());
         std::fprintf(fp, "# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), sources sha256 %s; "
                          "run.sh writes this file\n", sha.c_str());
         std::fprintf(fp, "# scene: concentric spheres, the inner r1 %.3f m (faces outward) E1 %.4f albedo %.3f, the outer r2 %.3f m (faces "
@@ -120,7 +126,7 @@ static int runPair(int argc, char **argv)
                          "96 x 48 meshes are not modelled)\n", sc.r1, sc.E1, sc.m1.rho, sc.r2, sc.E2, sc.m2.rho);
         std::fprintf(fp, "# THE LOBE: HlmsPbs BRDF_Default (lobe.h). THE QUANTITY: M = the exitance / pi of each sphere, uniform on it by "
                          "the symmetry. THE METHOD: Lo(mu) on each sphere by Nystrom in the exit cosine (pair.h), n 96, 512 azimuths.\n");
-        std::fprintf(fp, "# the bound: |M(n 96, 512) - M(n 24, 256)| (the solve is converged to 1e-9; an independent Monte Carlo of 2e8 "
+        std::fprintf(fp, "# the bound: |M(n 96, 512) - M(n 24, 256)| (the solve is converged to 1e-9; for the base pair an independent Monte Carlo of 2e8 "
                          "paths agrees within 1.4 sigma, sigma 1.1e-5 / 8e-5 relative)\n");
         std::fprintf(fp, "# the row's a' %.8f / %.8f; the Lambertian closed form L1 %.8f L2 %.8f; the reference %+.4f %% / %+.4f %% of it\n",
                      aRow1, aRow2, L1c, L2c, 100 * (r.M1 / L1c - 1), 100 * (r.M2 / L2c - 1));

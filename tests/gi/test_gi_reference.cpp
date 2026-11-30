@@ -14,7 +14,8 @@
 //   lookup: EVERY FIXTURE VOXEL MAPS TO A DATA FILE's CELL - every inner-skin cell (refcells::innerSkin, the fixtures'
 //     own predicate) of a voxel lattice whose centres sit at (k + 0.5) C, at each data file's cell size, has its row
 //     (box_feedback.ref, room_bounce_series.ref by refcells::boxKey; mirror_room.ref by mirrorKey, the mirror's face
-//     excluded; pair_feedback.ref's two surfaces, mirror_room.ref's two grid means), and every data file's header carries
+//     excluded; pair_feedback.ref's and pair_small_feedback.ref's two surfaces, mirror_room.ref's two grid means), and
+//     every data file's header carries
 //     the sources' sha as run.sh hashes them (sha256 of the concatenated sources, its first 16 hex digits): a source
 //     edited since the files were written is a red here.
 #include "reference/box.h"
@@ -191,7 +192,8 @@ int lookup(const std::string &root)
     const File files[] = { { "box_feedback.ref", { 0.078125 }, false, {} },
                            { "room_bounce_series.ref", { 0.078125, 0.15625 }, false, {} },
                            { "mirror_room.ref", { 0.078125 }, true, { "G0", "G1" } },
-                           { "pair_feedback.ref", {}, false, { "0", "1" } } };
+                           { "pair_feedback.ref", {}, false, { "0", "1" } },
+                           { "pair_small_feedback.ref", {}, false, { "0", "1" } } };
     for (const File &f : files) {
         refcells::Table t;
         std::string err;

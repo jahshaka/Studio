@@ -1,7 +1,7 @@
 # GATHER-TRUTH-1 stage 0: THE LOBE-TRUE REFERENCE - gi.feedback_closed_box part box: the sealed 8 x 4 x 8 m box, every inner face E 0.1, albedo 0.9, roughness 1, no sky
-# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), sources sha256 945b3c9443a1e300; run.sh writes this file
+# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), sources sha256 47e8f4480dc74fe9; run.sh writes this file
 # THE LOBE: HlmsPbs BRDF_Default at metalness 0 - (rho/pi) g, the coupled diffuse (Form B) + GGX D x height-correlated Smith Vis x Schlick F (F0 0.04, kS 1, no diffuse Fresnel); anchors in lobe.h
-# THE QUANTITY: M = the EXITANCE / pi of the visible surface in the cell, (1/pi) INT Lo cos dw = E + (1/pi) INT Lin A(mu_i) cos dw, averaged over the cell's face (2 x 2 Gauss) - what a half holds: S = E + a' <Lin>_cos, re-read toward a viewer by w(mu) = A_s(mu) / a'
+# THE QUANTITY: M = the EXITANCE / pi of the visible surface in the cell, (1/pi) INT Lo cos dw = E + (1/pi) INT Lin A(mu_i) cos dw, averaged over the cell's face (2 x 2 Gauss) - what a half holds: S = E + a' <Lin>_cos, re-read toward a viewer by w(mu) = A(mu) / a', A the WHOLE lobe's directional albedo rho (1 - Es(mu)) + Es(mu) (GATHER-TRUTH-1 stage 3)
 # THE METHOD: the transport Lo(z, w) = E + INT f Lin cos solved for every wall point and direction - the lobe in separable Fourier-eigen terms, Nystrom on graded Gauss panels, wall-by-wall area quadrature graded about the foot, the box's symmetry folded, GMRES to 1e-11 (box.h)
 #   lobe_reference box: E 0.100000 rho 0.900000 roughness 1.000 F0 0.040 lambert 0
 #   resolution p 6 grade 5 ng 10 first 0.5000 mMax 8 tol 1.00e-04 fold 1; nodes 2592, coefficients 53

@@ -39,7 +39,7 @@ with open(out, 'w') as f:
             'Schlick F (F0 0.04, kS 1, no diffuse Fresnel); anchors in lobe.h\n')
     f.write('# THE QUANTITY: M = the EXITANCE / pi of the visible surface in the cell, (1/pi) INT Lo cos dw = E + (1/pi) INT Lin '
             'A(mu_i) cos dw, averaged over the cell\'s face (2 x 2 Gauss) - what a half holds: S = E + a\' <Lin>_cos, re-read '
-            'toward a viewer by w(mu) = A_s(mu) / a\'\n')
+            'toward a viewer by w(mu) = A(mu) / a\', A the WHOLE lobe\'s directional albedo rho (1 - Es(mu)) + Es(mu) (GATHER-TRUTH-1 stage 3)\n')
     f.write('# THE METHOD: the transport Lo(z, w) = E + INT f Lin cos solved for every wall point and direction - the lobe in '
             'separable Fourier-eigen terms, Nystrom on graded Gauss panels, wall-by-wall area quadrature graded about the '
             'foot, the box\'s symmetry folded, GMRES to 1e-11 (box.h)\n')
