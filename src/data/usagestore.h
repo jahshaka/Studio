@@ -58,9 +58,9 @@ struct Session
     std::string appVersion;
     Machine machine;
     /// The session end's ONE getrusage(RUSAGE_SELF): absent from a scene close's write.
-    std::optional<double> cpuUserS;
-    std::optional<double> cpuSysS;
-    std::optional<double> peakRssMib;
+    std::optional<double> cpuUserS = std::nullopt;
+    std::optional<double> cpuSysS = std::nullopt;
+    std::optional<double> peakRssMib = std::nullopt;
 };
 
 /// One count: (kind, key) -> n; kind is UsageTally::Kind's int.
