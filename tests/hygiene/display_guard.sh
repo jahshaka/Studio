@@ -133,6 +133,28 @@ want "$(grep -q "the card: no live holder - its holder line is STALE: pid $dead 
         && [ "$g2" = removed ] && grep -q "holder line was STALE" <<< "$d2" \
         && grep -q "the card: HELD by pid $si dg8 since" <<< "$s3" && [ "$g3" = kept ] && echo 1)" \
      "(8) rig.sh status: a gone pid and a reused one STALE, a live holder HELD; down removes only the STALE line ($s1 | $s2 | $g2 | $s3 | $g3)"
+# (9) THE TARGETS OF WHAT rig.sh run RUNS, BUILT FIRST (URGENT #248: M2 ran a GPU fixture's row twice on a STALE binary): a
+# toy ninja build (one executable, toyx, printing its source's version) with one ctest row; its source moves to v2 after the
+# build - `rig.sh run -- ctest -R '^toy.row$'` and `rig.sh run -- sh <script> <toyx>` (an artefact handed to a script) each
+# run v2, the rebuild said; a source that does not compile is REFUSED (exit 2), nothing run, no hold logged
+B9=$T/b9; mkdir -p "$B9"
+printf 'int main(void){ return puts("toyx v1") < 0; }\n' | sed 's/^/#include <stdio.h>\n/' > "$B9/toy.c"
+printf 'rule C_COMPILER__toy\n  command = cc -c $in -o $out\nrule C_EXECUTABLE_LINKER__toy\n  command = cc $in -o $out\nbuild toy.o: C_COMPILER__toy %s/toy.c\nbuild toyx: C_EXECUTABLE_LINKER__toy toy.o\nbuild all: phony toyx\ndefault all\n' "$B9" > "$B9/build.ninja"
+printf 'add_test(toy.row "%s/toyx")\n' "$B9" > "$B9/CTestTestfile.cmake"
+ninja -C "$B9" > /dev/null 2>&1
+sed -i 's/toyx v1/toyx v2/' "$B9/toy.c"; touch -d '+2 seconds' "$B9/toy.c"
+printf '"$1"\n' > "$T/run9.sh"
+"${JR[@]}" bash "$T/rt/scripts/rig.sh" up > /dev/null 2>&1
+o9a=$(cd "$B9" && "${JR[@]}" bash "$T/rt/scripts/rig.sh" run dg9 -- ctest -R '^toy.row$' -V 2>&1)
+sed -i 's/toyx v2/toyx v3/' "$B9/toy.c"; touch -d '+4 seconds' "$B9/toy.c"
+o9b=$("${JR[@]}" bash "$T/rt/scripts/rig.sh" run dg9 -- sh "$T/run9.sh" "$B9/toyx" 2>&1)
+echo 'int main(void){ return nope; }' > "$B9/toy.c"; touch -d '+6 seconds' "$B9/toy.c"
+o9c=$("${JR[@]}" bash "$T/rt/scripts/rig.sh" run dg9c -- sh "$T/run9.sh" "$B9/toyx" 2>&1); r9c=$?
+"${JR[@]}" bash "$T/rt/scripts/rig.sh" down > /dev/null 2>&1
+want "$(grep -q 'toyx v2' <<< "$o9a" && grep -q 'built first: REBUILT' <<< "$o9a" && grep -q 'toyx v3' <<< "$o9b" \
+        && [ $r9c = 2 ] && grep -q 'REFUSED: the targets of what it runs did not build' <<< "$o9c" && ! grep -q 'toyx v' <<< "$o9c" \
+        && ! grep -q 'dg9c' "$T/lock7.holds" 2>/dev/null && echo 1)" \
+     "(9) rig.sh run builds the targets of what it runs first: the ctest row ran v2, the script's artefact v3, a broken source refused (exit $r9c) ($(grep -m1 'toyx v\|REFUSED' <<< "$o9a$o9b" | cut -c1-80))"
 # (5) fresh_home.sh: a home four deep, no build above it (no shared cache)
 H="$T/h/o/m/e"; mkdir -p "$H"
 DISPLAY=:0 sh "$SRC/tests/support/fresh_home.sh" "$H" -- sh -c "touch '$T/ran0'" > "$T/f.out" 2>&1; rc=$?
