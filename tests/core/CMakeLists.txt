@@ -40,8 +40,15 @@ add_test(NAME core.json_qt_parity
          COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/json_qt_parity.py $<TARGET_FILE:test_core_json_qt_parity>
                  ${CMAKE_BINARY_DIR}/tests/.seedhome/data/JahLibrary.db
          WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run)
-# its binary is on its command line; the seeded library it reads is the warm-up's (tests/support/seed_home.sh), no build target
+# its binary is on its command line; the seeded library it reads is made by its FIXTURE (URGENT #249: on a tree never warmed
+# both read a missing tests/.seedhome and failed falsely, B5-TRAIN): core.seed_library runs tests/support/seed_home.sh make -
+# the warm-up's own step: at the build's seed key already, nothing (said); else ONE NULL headless boot, no display, no card
 jah_builds(none ROWS core.guid core.json_qt_parity)
-set_tests_properties(core.text core.files core.guid core.signal core.bound core.json core.json_qt_parity core.log PROPERTIES
-                     TIMEOUT 60 LABELS "core")
-jah_no_display(core.text core.files core.guid core.signal core.bound core.json core.json_qt_parity core.log)
+add_test(NAME core.seed_library
+         COMMAND sh ${CMAKE_SOURCE_DIR}/tests/support/seed_home.sh make $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${CMAKE_BINARY_DIR}/tests)
+set_tests_properties(core.seed_library PROPERTIES FIXTURES_SETUP core_seed_library)
+jah_builds(none ROWS core.seed_library)   # (the app is on its command line, as app.seed_home_template's)
+set_tests_properties(core.guid core.json_qt_parity PROPERTIES FIXTURES_REQUIRED core_seed_library)
+set_tests_properties(core.text core.files core.guid core.signal core.bound core.json core.json_qt_parity core.log
+                     core.seed_library PROPERTIES TIMEOUT 60 LABELS "core")
+jah_no_display(core.text core.files core.guid core.signal core.bound core.json core.json_qt_parity core.log core.seed_library)
