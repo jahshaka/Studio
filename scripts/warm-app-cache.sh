@@ -392,32 +392,9 @@ coldrows_why() {   # the cold rows: empty when every one is primed at this key a
     [ -n "$l" ] || return 0
     echo "$(printf '%s\n' "$l" | grep -c .) of $(grep -c . "$COLDROWS") to prime: $(printf '%s\n' "$l" | sed 's/\t/ (/; s/$/)/' | tr '\n' ';' | sed 's/;$//; s/;/; /g')"
 }
-# THE STARTUP PASS's RECORD (TE-WARM-WHY (D), the lead's ruling 2026-11-22; spikes/validation-slow/TABLE.md + repro-fixture/): the
-# app's startup gate re-runs its global pass in every boot whose cache's record (<cache>/warm-pass.key, src/app/shaderbuildgate.cpp)
-# names another pass id than this build's JAH_STARTUP_PASS_CODE_ID (cmake/startup_pass_id.py: the pass's dependency closure and
-# the engine's FULL build id) - ~10 s off the layer, ~20 s under it - and a run under Vulkan layers never promotes the record it
-# wrote (fresh_home.sh), so the two validation rows paid it in every check (31-60 s against 12-17 s, 2026-11-22). The KEY does
-# not hold that id (an engine or a Studio edit keeps it): the app cache is warm only when its record names this build's id too,
-# else ONE app-off boot over the warm cache (fresh_home --warm, never --drop-hlms: the union is kept) runs the pass and its
-# promotion carries the record. A box cache carries the record of the last boot it promoted and is judged the same. A build
-# with no generated id (a toy's) is not judged.
-pass_why() {   # <shared>: empty when its startup-pass record names this build's pass id
-    local id rec
-    id=$(sed -n 's/^#define JAH_STARTUP_PASS_CODE_ID "\([0-9a-f]*\)"$/\1/p' "$BUILD/generated/jah_startup_pass_id.h" 2>/dev/null)
-    [ -n "$id" ] || return 0
-    rec=$(sed -n 's/^pass=\([0-9a-f]*\)|.*/\1/p' "$1/warm-pass.key" 2>/dev/null)
-    [ "$rec" = "$id" ] && return 0
-    if [ -n "$rec" ]; then echo "the startup pass's record is another build's (pass ${rec:0:8}, this build's ${id:0:8}) - its global pass re-runs in every app boot until one promotes it"
-    else echo "no startup pass's record - its global pass runs in every app boot until one promotes it"; fi
-}
-rec_moved() {   # <old record line> <new record file>: the record's terms whose values differ, or "none"
-    local n k m=""
-    n=$(cat "$2" 2>/dev/null)
-    for k in pass media cache; do
-        [ "$(printf '%s' "$1" | tr '|' '\n' | sed -n "s/^$k=//p")" = "$(printf '%s' "$n" | tr '|' '\n' | sed -n "s/^$k=//p")" ] || m="$m${m:+, }$k"
-    done
-    echo "${m:-none}"
-}
+# THE STARTUP PASS's RECORD IS NO TERM OF A CACHE's WARMTH (SHADER-REDS 0d750ac4f, the lead's ruling 2026-11-30): the app's startup
+# gate runs its global pass on EVERY launch (a pipeline object is the process's own; src/app/shaderbuildgate.cpp) and never
+# reads <cache>/warm-pass.key, so no boot here refreshes it, judges it or promotes for it.
 exe_id() {   # <exe>: the name the driver keys its per-exe cache on - its file name (measured below)
     basename "$1"
 }
@@ -434,9 +411,8 @@ cache_why() {   # <-off boot>: its cache warm at the key (what an -on boot boots
     esac
 }
 why_of() {   # <boot>: empty when warm
-    local w
     case "$1" in
-        app-off) w=$(cache_why app-off); if [ -n "$w" ]; then echo "$w"; else pass_why "$APP_SHARED"; fi ;;
+        app-off) cache_why app-off ;;
         app-on) driver_why "$APP_DSTAMP" "$APPX" ;;
         engine-off) cold_why "$ENG_SHARED" "$ENG_STAMP" ;;
         engine-on) driver_why "$ENG_DSTAMP" "$LABX" ;;
@@ -595,13 +571,11 @@ fi
 echo "cold at $KEY: $why"
 FIRST_WHY=$why
 [ "$CHECK" = 1 ] && exit 3
-# THE BOX IS READ ONLY FOR A BOOT COLD BY ITS CACHE (TE-WARM-WHY's final read, the lead's ruling 2026-11-22): a cache warm at the
-# key whose ONLY why is the startup pass's record boots on what it holds; the cold rows are never the box's
+# THE BOX IS READ FOR A COLD BOOT (TE-WARM-WHY's final read, the lead's ruling 2026-11-22); the cold rows are never the box's
 box_needed() {
     local b
     for b in $RUN; do
         case "$b" in
-            app-off) [ -n "$(cache_why app-off)" ] && return 0 ;;
             cold-on) ;;
             *) return 0 ;;
         esac
@@ -684,11 +658,6 @@ est_of() {
     w=$(awk -v b="$1" '$1 == b { w = $2 } END { print w }' "$WALLS" 2>/dev/null)
     [ -n "$w" ] && { echo "$w"; return; }
     case "$1" in app-off) echo 400 ;; engine-off) echo 340 ;; app-on) echo 120 ;; engine-on) echo 60 ;; cold-on) echo 330 ;; esac   # cold-on: 306 s measured, three rows, loaded (#122)
-    # app-off-nothing: an app-off boot PREDICTED to build nothing (TE-WARM-WHY (B): its cache warm at the key, only the startup
-    # pass's record stale) - this tree's own nothing-built walls, never the cold boot's; before the first, the box's price as the
-    # caller gives it (JAH_WARM_NOTHING_S: the lead tools, from the box's own warm-up history - this repo knows no box, CODING_RULES
-    # § 7); none given: no estimate (the boot holds long, as before)
-    [ "$1" = app-off-nothing ] && echo "${JAH_WARM_NOTHING_S:-}"
 }
 # A BOOT's OWN WALL IN TENTHS (tooling.warm_app_cache's red under -j4, 2026-11-03): the wall was whole seconds of `date +%s`
 # and the wait the lock's tenths FLOORED, so "own = wall - wait" carried up to ~2 s of quantisation - a 1.7-s wait and a
@@ -717,16 +686,6 @@ room() {
     # + 10 s within 90 s - an engine-on boot (~1 s) or a warm app-on (~20 s); never a cold one. An overrun is logged by the lock and
     # this warm-up (JAH_GPU_CALLER, its pid) holds long from then on.
     SHORT=(); [ $(( 2 * est + 10 )) -le 90 ] && SHORT=(--short $(( 2 * est + 10 )))
-    # A PREDICTED NOTHING-BUILT BOOT IS A SHORT HOLD (TE-WARM-WHY (B), the lead's ruling 2026-11-22): its own measured
-    # nothing-built wall + 50 % (never 2 x est + 10 from a cold wall); an overrun is the lock's to log, and a call with a place
-    # (JAH_GPU_PLACE) holds long at its place (gpu-exclusive.sh)
-    if [ "${PREDICT:-}" = nothing ]; then
-        local ne; ne=$(est_of "$1-nothing"); SHORT=()
-        case "$ne" in ""|*[!0-9]*) ;; *)   # (no nothing-built price: long, its wait from the plain estimate)
-            est=$ne; WAIT=$(( left - est ))
-            [ $(( (3 * est + 1) / 2 )) -le 90 ] && SHORT=(--short $(( (3 * est + 1) / 2 ))) ;;
-        esac
-    fi
     if [ "$RAN" = 0 ]; then
         [ "$WAIT" -ge "$FLOOR" ] || WAIT=$FLOOR
     elif [ "$WAIT" -lt $(( FLOOR / 2 )) ]; then
@@ -749,7 +708,7 @@ boot() {
     room "$name" "$rest"
     echo "warm-app-cache: booting $(what_of "$name") ($name): $(basename "$EXE") on $DISPLAY (home $home;" \
          "the card's wait at most ${WAIT} s)"
-    local t0 rc wall skipped waited w n0=""
+    local t0 rc wall skipped waited n0=""
     [ -f "$shared/cache-manifest.txt" ] && n0=$(shaders_of "$shared")   # (the memo's proof: the engine's own count, after)
     t0=$(now_ns)
     rm -f "$stamp.used.new" "$stamp.used.new.modules"   # THE BOOT's OWN LIST AND MODULES (fresh_home --used): this boot's or none
@@ -773,25 +732,7 @@ boot() {
         return 1
     fi
     waited=$(waited_of "$log"); wall=$(( wall - waited )); [ "$wall" -ge 0 ] || wall=0   # THE BOOT's OWN WALL (block A), tenths
-    # THE PREDICTION PROVED (TE-WARM-WHY (B); the final read's leftovers, ruled): a boot predicted to build nothing is judged by
-    # the ENGINE's own count - the shared cache manifest's `shaders` line before and after the boot (every process: the gate, the
-    # self-test's poses, each tier scene), never one log line. Built anything: said, its wall the plain boot's, never a
-    # nothing-built price - an engine edit that adds permutations at the same key is expected, not a fault. A FAULT is kept for
-    # what no key saw: the record's media= or cache= term moved (the warm key holds neither whole)
-    local wname=$name nn moved
-    if [ "${PREDICT:-}" = nothing ]; then
-        nn=$(sed -n 's/^shaders //p' "$shared/cache-manifest.txt" 2>/dev/null)
-        if [ -n "$OLDN" ] && [ -n "$nn" ] && [ "$nn" != "$OLDN" ]; then
-            echo "warm-app-cache: the app-off boot was predicted to build nothing; its cache holds $OLDN -> $nn shaders: the price not kept - its log $log"
-        else
-            wname=$name-nothing
-        fi
-        moved=$(rec_moved "$OLDREC" "$shared/warm-pass.key")
-        case ", $moved," in *", media,"*|*", cache,"*)
-            echo "warm-app-cache: FAULT: the startup pass's record moved in a term no key saw ($moved) - its log $log" ;;
-        esac
-    fi
-    note_wall "$wname" "$(( (wall + 5) / 10 ))"; waited=$(fmt_tenths "$waited"); wall=$(fmt_tenths "$wall")
+    note_wall "$name" "$(( (wall + 5) / 10 ))"; waited=$(fmt_tenths "$waited"); wall=$(fmt_tenths "$wall")
     if [ ! -f "$shared/cache-manifest.txt" ]; then
         echo "warm-app-cache: the $name boot passed but no shared cache was promoted ($shared) - not warm"
         return 1
@@ -823,11 +764,6 @@ boot() {
          "($(sed -n 's/^shaders //p' "$shared/cache-manifest.txt") shaders)"
     # THE MEMO ONLY FROM A BOOT THAT COMPILED NOTHING (ruling 4): the box cache was whole for this identity before it ran
     [ -n "$n0" ] && [ "$n0" = "$(shaders_of "$shared")" ] && memo_write "$name" "$stamp" "the boot compiled nothing"
-    # THE PASS's RECORD AFTER THE BOOT (TE-WARM-WHY (D)): a promoted app-off boot leaves the record at this build's pass id; one
-    # that does not (the pass never completed: src/app/shaderbuildgate.cpp writes the record only then) is said, never re-booted
-    # in a loop - the next call judges it again
-    [ "$name" = app-off ] && w=$(pass_why "$shared") && [ -n "$w" ] &&
-        echo "warm-app-cache: FAULT: the app-off boot was promoted but $w - its log $log"
     return 0
 }
 # driver_boot <name> <dstamp> <exe> <home> <log> <boots left> <command...>: the -on boot (the driver's cache on, the
@@ -931,7 +867,7 @@ cov_env() {   # <boot>: the GCOV_PREFIX assignments for env, or nothing
 LABSCRIPT="$TESTS/warm-engine-cache.lab"
 left="$RUN"
 for b in $RUN; do
-    left=${left#"$b"}; left=${left# }; PREDICT=""
+    left=${left#"$b"}; left=${left# }
     # an -on boot after its -off boot in this call: only on the cache that boot promoted
     case "$b" in *-on) off="${b%-on}-off"
         if [ -n "$(cache_why "$off")" ]; then
@@ -944,8 +880,6 @@ for b in $RUN; do
             [ -x "$APPX" ] || { echo "warm-app-cache: no app at $APPX" >&2; exit 2; }
             H="$TESTS/warm-app-cache-home"; FH_ARGS="--warm"; EXE="$APPX"
             if [ "$b" = app-off ]; then
-                PREDICT=""; [ -z "$(cache_why app-off)" ] && PREDICT=nothing
-                OLDREC=$(cat "$APP_SHARED/warm-pass.key" 2>/dev/null); OLDN=$(sed -n 's/^shaders //p' "$APP_SHARED/cache-manifest.txt" 2>/dev/null)
                 # (the GLSL dump this boot once wrote for source.shaders_spirv_valid is gone, 2026-11-21: the row reads the
                 # engine's own bytes in the microcode caches - NONDET-1 F3; its tier boots' logs go to this call's logs)
                 boot app-off "$APP_SHARED" "$APP_STAMP" "$H" "$LOGS/app-off.log" "$left" \

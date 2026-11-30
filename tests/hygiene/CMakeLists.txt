@@ -355,8 +355,7 @@ if(Python3_Interpreter_FOUND)
     # dir and toy trees, never the tree's shared cache (warm_app_cache.sh <part>; ONE SCRIPT, SEVEN ROWS split by proof,
     # TEST-STREAMLINE-1: the whole ran 35.8 s quiet against a CPU row's 10 s): boots - warm at the build's key it answers at
     # once and boots nothing, no stamp / a moved key / a replaced or missing cache read cold, the fake boots, the budget and
-    # the bounded wait (URGENT #52, #106); short - a predicted nothing-built boot's short hold proved by the engine's count, the
-    # boot's own printed wall, the hold's label (split from boots by proof, TE-WARM-C: 13.5 s); cold - the cold-on runner's rows (#119, #155, the seeds); coldcall - a call's own
+    # the bounded wait (URGENT #52, #106); short - the boot's own printed wall, the hold's label (split from boots by proof, TE-WARM-C: 13.5 s); cold - the cold-on runner's rows (#119, #155, the seeds); coldcall - a call's own
     # bounds (the held card, the deadline, the logs); keys - the key's terms, no top-up, #126's nonce, the path-free stamps;
     # cold_share - THE COLD ROWS' PRIMES SHARED BY IDENTITY (WARM-SHARE-1 S3): published to the box's state by the tree that
     # primed them, taken by copy at the same identity (no run, no lock), a torn entry refused, the size cap; store - THE BOX's

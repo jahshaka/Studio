@@ -6,8 +6,8 @@
 # the tree's shared cache; the boot itself is the script's own (not a test: once, uncapped, when the key moved).
 # SEVEN ROWS, ONE SCRIPT (TEST-STREAMLINE-1: the whole ran 35.8 s quiet at 8a8503057 against a CPU row's 10-s budget and a
 # 6.48-s price line - split by proof): <part> = boots (tooling.warm_app_cache: the four boots' answers, the stamps, the
-# fake boots, the budget and the bounded wait), short (tooling.warm_short: a predicted nothing-built boot's short hold and its
-# proof by the engine's count, the boot's own printed wall, the hold's label - split from boots by proof, TE-WARM-C), cold (tooling.warm_cold_rows: the cold-on runner's rows - one at a time, the
+# fake boots, the budget and the bounded wait), short (tooling.warm_short: the boot's own printed wall, the hold's label - split from
+# boots by proof, TE-WARM-C), cold (tooling.warm_cold_rows: the cold-on runner's rows - one at a time, the
 # crashed prime, the seeds), coldcall (tooling.warm_cold_calls: a call's own bounds - the held card, the deadline, the logs)
 # keys (tooling.warm_key: the key's terms, no top-up, the path-free stamps) or share (tooling.warm_cold_share: the cold rows'
 # primes shared by identity in the box's state) or store (tooling.warm_store: the box's warm store); none = all seven, a hand run.
@@ -29,14 +29,10 @@ toy_cache() {
     printf 'jahshaka-shader-cache 2\nsaved %s\nshaders %s\nfile hlms.1.bin 10 %s k1\nfile pipeline.cache 20 %s k2\nfile compute.bin 8 %s k1\n' "$2" "$3" \
         "$(python3 -I "$CK" --hash "$1/hlms.1.bin")" "$(python3 -I "$CK" --hash "$1/pipeline.cache")" \
         "$(python3 -I "$CK" --hash "$1/compute.bin")" > "$1/cache-manifest.txt"
-    # (warm in EVERY term: the startup pass's record at the real build's pass id - the cases that drive the script on the real
-    # build judge it; a toy build with no generated id judges none; P1-P3 and S9 write their own)
-    [ -z "$RPASS" ] || printf 'pass=%s|media=m|cache=c\n' "$RPASS" > "$1/warm-pass.key"
 }
 # THE FORK's SOURCE, as the real build names it (CMakeCache OGRE_NEXT_SOURCE): the cold key hashes its Hlms implementation
 # (TE-WARM-C), so every toy build the key is computed on carries the line
 OGRE_LINE=$(grep -m1 '^OGRE_NEXT_SOURCE:PATH=' "$BUILD/CMakeCache.txt")
-RPASS=$(sed -n 's/^#define JAH_STARTUP_PASS_CODE_ID "\([0-9a-f]*\)"$/\1/p' "$BUILD/generated/jah_startup_pass_id.h" 2>/dev/null)
 toy_cache "$T/.shadercache" 1 2
 toy_cache "$T/.shadercache-engine" 1 2
 # THE KEY IS THE APP's PRINTED IDENTITY (WARM-SHARE-1 S2): a toy build's bin/Jahshaka prints the real build's identity lines
@@ -72,18 +68,10 @@ cat > "$T/fake-app" <<'APP'
 # (the file lines kept as seeded: the linked files are the shared cache's, one generation)
 c="$HOME/.local/share/Jahshaka/shadercache"
 mkdir -p "$c"; files=$(grep '^file ' "$c/cache-manifest.txt"); rm -f "$c/cache-manifest.txt"
-printf 'jahshaka-shader-cache 2\nsaved 2\nshaders %s\n%s\n' "${FAKE_SHADERS:-3}" "$files" > "$c/cache-manifest.txt"   # (FAKE_SHADERS: (B)'s count)
+printf 'jahshaka-shader-cache 2\nsaved 2\nshaders %s\n%s\n' "${FAKE_SHADERS:-3}" "$files" > "$c/cache-manifest.txt"   # (FAKE_SHADERS: the boot's shader count)
 if [ -n "${FAKE_RACE:-}" ]; then
     rm -f "$FAKE_RACE/cache-manifest.txt"
     printf 'jahshaka-shader-cache 2\nsaved 9\nshaders 4\n%s\n' "$files" > "$FAKE_RACE/cache-manifest.txt"
-fi
-# with FAKE_PASS_LOG set, the startup gate's global pass as the app decides it: a record in the cache = skipped; none = the
-# pass runs and writes its record (a new file - the seeded one is a hard link of the shared one). With FAKE_PASS_ID set too,
-# the app's own rule (src/app/shaderbuildgate.cpp keyMoved): skipped only when the record names THIS build's pass id
-if [ -n "${FAKE_PASS_LOG:-}" ]; then
-    if [ -n "${FAKE_PASS_ID:-}" ] && grep -q "^pass=$FAKE_PASS_ID|" "$c/warm-pass.key" 2>/dev/null; then echo skipped >> "$FAKE_PASS_LOG"
-    elif [ -z "${FAKE_PASS_ID:-}" ] && [ -f "$c/warm-pass.key" ]; then echo skipped >> "$FAKE_PASS_LOG"
-    else echo ran >> "$FAKE_PASS_LOG"; rm -f "$c/warm-pass.key"; printf 'pass=%s|media=m|cache=c\n' "${FAKE_PASS_ID:-this-boot}" > "$c/warm-pass.key"; fi
 fi
 # THE PROCESS's COMPILE REPORT on its stdout (SHADER-SYSTEM-1 stage 8), the lab's through its console's prefix
 case " $* " in *" --headless "*) p="LAB JS LOG: " ;; *) p="" ;; esac
@@ -108,15 +96,15 @@ printf 'x.cold\t%s\tJAH_TIER_X=epic photon\x1f-JAH_GONE_X\t%s\targ1\n' "$T/cwd" 
 C=(--app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$CR")
 printf '#!/bin/sh\necho "start $(basename "$PWD") $(date +%%s%%N)" >> "%s/order"; sleep 0.3; echo "end $(basename "$PWD") $(date +%%s%%N)" >> "%s/order"\nexit 0\n' "$T" "$T" > "$T/seqfx"
 chmod +x "$T/seqfx"; mkdir -p "$T/y" "$T/z"
-# THE STALE-RECORD TOY (the boots part's P1-P3 and the short part's B1-B4): a toy build warm at its key whose app cache's
-# startup-pass record names pass aaaa.. while the build's pass id is bbbb.. (sets B4, k4, i4)
+# THE OTHER BUILD's RECORD TOY (the boots part's P): a toy build warm at its key whose app cache's startup-pass record names
+# pass aaaa.. while the build's pass id is bbbb.. (sets B4, k4, i4)
 b4_toy() {
     B4="$T/b4"; rm -rf "$B4"; mkdir -p "$B4/tests" "$B4/engine/generated" "$B4/generated" "$B4/bin/media"; echo "$OGRE_LINE" > "$B4/CMakeCache.txt"; toy_cache "$B4/tests/.shadercache" 1 2; fake_print "$B4"
     cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$B4/engine/generated/"; cp -r "$BUILD/bin/media/Hlms" "$BUILD/bin/media/Photon" "$B4/bin/media/" 2>/dev/null
     printf '#define JAH_STARTUP_PASS_CODE_ID "%s"\n' bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb > "$B4/generated/jah_startup_pass_id.h"
     printf 'pass=%s|media=m|cache=c\n' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > "$B4/tests/.shadercache/warm-pass.key"
     k4=$("$W" "$B4" --key); printf '%s\n%s\n%s\n' "$k4" "k1 k2 " "sets none" > "$B4/tests/.shadercache.warm-key"; used_by_hand "$B4/tests/.shadercache.warm-key"
-    i4=$(stat -c %i "$B4/tests/.shadercache/hlms.1.bin"); : > "$T/b4.pass"
+    i4=$(stat -c %i "$B4/tests/.shadercache/hlms.1.bin")
 }
 if want boots; then
 used_by_hand "$T/.shadercache.warm-key"; used_by_hand "$T/.shadercache-engine.warm-key"
@@ -301,27 +289,17 @@ o2=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B2" --tests-dir "$B2/tests" "${F[@]}
     [ "$(stat -c %i "$B2/tests/.shadercache/hlms.1.bin")" = "$i2" ] && [ "$o2" = "warm at $k2b" ] &&
     ok "NO TOP-UP: the engine's code moved alone (the print's engine line) - the key moves, ONE app-off boot on the union, its hlms and compute layers kept (the same inode), then warm" ||
     no "no top-up: rc $rc '$out' then '$o2' $(tr '\n' ';' < "$B2/tests/.shadercache/cache-manifest.txt")"
-# THE STARTUP PASS's RECORD (TE-WARM-WHY (D); spikes/validation-slow/): a cache warm at the key whose record names ANOTHER
-# build's pass id (an engine or a Studio edit kept the key; a copy taken from the store) is COLD for app-off - ONE boot over the
-# warm cache (no --drop-hlms: the hlms and compute layers kept, the same inodes) runs the pass, its promotion carries the record;
-# the next call is warm and boots nothing; an equal record boots nothing (the control). The fake app runs the pass unless the
-# record names FAKE_PASS_ID. (red on the script before (D): "warm at", nothing booted - the record stays stale, every row pays)
+# THE STARTUP PASS's RECORD IS NO TERM OF WARMTH (SHADER-REDS 0d750ac4f: the app's gate runs its global pass on EVERY launch and
+# never reads <cache>/warm-pass.key): a cache warm at the key whose record names ANOTHER build's pass id is WARM - --check answers
+# "warm at" and the call boots nothing, the cache untouched (the same inode). (red on the script before: --check exit 3, "the
+# startup pass's record is another build's", and one app-off boot to refresh a record no launch reads)
 b4_toy
-P4() { FAKE_PASS_ID=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb FAKE_PASS_LOG="$T/b4.pass" DISPLAY=:99 JAH_GPU_LOCK_HELD=1 \
-       "$W" "$B4" --tests-dir "$B4/tests" "${F[@]}" --only app-off "$@"; }
-out=$(P4 --check); rc=$?
-[ $rc = 3 ] && echo "$out" | grep -q "the startup pass's record is another build's (pass aaaaaaaa, this build's bbbbbbbb)" &&
-    ok "P1: a record of another build's pass id reads COLD under --check, naming both ids" || no "P1 --check: rc $rc '$out'"
-out=$(P4); rc=$?
-[ $rc = 0 ] && [ "$(cat "$T/b4.pass")" = ran ] && grep -q '^pass=bbbbbbbb' "$B4/tests/.shadercache/warm-pass.key" &&
-    grep -q '^file hlms\.1\.bin' "$B4/tests/.shadercache/cache-manifest.txt" && grep -q '^file compute\.bin' "$B4/tests/.shadercache/cache-manifest.txt" &&
-    [ "$(stat -c %i "$B4/tests/.shadercache/hlms.1.bin")" = "$i4" ] &&
-    ok "P2: ONE app-off boot ran the pass and its promotion carried the record (pass bbbbbbbb), the hlms and compute layers kept (the same inode)" ||
-    no "P2 the refresh: rc $rc pass [$(tr '\n' ' ' < "$T/b4.pass")] record [$(cut -c1-13 "$B4/tests/.shadercache/warm-pass.key")] '$(echo "$out" | tail -3)'"
-out=$(P4); rc=$?
-[ $rc = 0 ] && [ "$out" = "warm at $k4" ] && [ "$(cat "$T/b4.pass")" = ran ] &&
-    ok "P3: the next call is warm at the key and boots nothing (the control: an equal record)" ||
-    no "P3 after the refresh: rc $rc '$out' pass [$(tr '\n' ' ' < "$T/b4.pass")]"
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B4" --tests-dir "$B4/tests" "${F[@]}" --only app-off --check); rc=$?
+out2=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B4" --tests-dir "$B4/tests" "${F[@]}" --only app-off); rc2=$?
+[ $rc = 0 ] && [ "$out" = "warm at $k4" ] && [ $rc2 = 0 ] && [ "$out2" = "warm at $k4" ] &&
+    [ "$(stat -c %i "$B4/tests/.shadercache/hlms.1.bin")" = "$i4" ] && grep -q '^pass=aaaaaaaa' "$B4/tests/.shadercache/warm-pass.key" &&
+    ok "P: a record of another build's pass id is no term of warmth - warm at the key, nothing booted, the cache untouched" ||
+    no "P the record: --check rc $rc '$out'; the call rc $rc2 '$(echo "$out2" | tail -2)'"
 # A COVERAGE BUILD's BOOT WRITES ITS PROFILE UNDER coverage/boots/<boot> (the 2a audit's finding 1; red before: nothing set it)
 B3="$T/b3"; mkdir -p "$B3/tests"; printf 'JAH_COVERAGE:BOOL=ON\n%s\n' "$OGRE_LINE" > "$B3/CMakeCache.txt"; toy_cache "$B3/tests/.shadercache" 1 2; fake_print "$B3"
 printf '#!/bin/sh\necho "$GCOV_PREFIX" > %s/b3.prefix\nexit 0\n' "$T" > "$T/covapp"; chmod +x "$T/covapp"
@@ -334,55 +312,9 @@ DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B3" --tests-dir "$B3/tests" --app "$T/cov
     ok "a JAH_COVERAGE build's boot writes its profile under coverage/boots/<boot>" || no "the boot's GCOV_PREFIX: '$(cat "$T/b3.prefix" 2>/dev/null)'"
 fi
 if want short; then
-# THE SHORT HOLDS AND THE BOOT's OWN WALL (split from boots by proof, TE-WARM-C: the boots part ran 13.5 s against a CPU row's
-# 10-s budget, its 8.38-s price older than TE-WARM-WHY's B1-B4): what a warm-up's hold DECLARES - a predicted nothing-built boot's
-# short ticket (B1), the prediction proved by the engine's own count (B2-B4) - and what its line PRINTS (the boot's own wall, the
-# card's wait apart; the hold's label carries the key)
-b4_toy
-# A PREDICTED NOTHING-BUILT BOOT IS A SHORT HOLD (TE-WARM-WHY (B)): the app-off boot whose cache is warm at the key and whose
-# only why is the pass record declares its OWN nothing-built wall + 50 % - the tree's measured "app-off-nothing 40" -> --short
-# 60, whatever the cold boot's "app-off 400" says (2 x 400 + 10 would be long); with none measured, the box's price as the CALLER
-# gives it (JAH_WARM_NOTHING_S=50 -> .s75) - and with none given, LONG (the script names no box price: CODING_RULES § 7). The
-# card held: exit 75, the ticket kept as the reservation. (red before (B): long tickets; before the final read's fix: .s75 with
-# nothing given)
-PB4() {   # <walls line>...: the stale-record toy B4 again, the card held by this shell, a 5-s budget; prints the ticket's suffix
-    printf 'pass=%s|media=m|cache=c\n' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > "$B4/tests/.shadercache/warm-pass.key"
-    printf '%s\n' "$@" > "$B4/tests/.warm-walls"; rm -rf "$T/gpuP.lock.q"
-    exec 8>"$T/gpuP.lock"; flock 8
-    # (--budget 5: the first boot's least wait is a tenth of the budget in whole seconds - 0 here, so the held card answers at
-    # once instead of 1 s a call; the law read is the TICKET's suffix, which no budget enters)
-    env -u JAH_GPU_LOCK_HELD DISPLAY=:99 JAH_GPU_LOCK="$T/gpuP.lock" "$W" "$B4" --tests-dir "$B4/tests" "${F[@]}" --only app-off --budget 5 > /dev/null 2>&1
-    echo "rc $? $(ls "$T/gpuP.lock.q" 2> /dev/null | grep -E '^[0-9]{12}' | tr '\n' ' ')"
-    exec 8>&-
-}
-unset JAH_WARM_NOTHING_S   # (the box's price arrives only as the caller's variable: none here unless a case sets it)
-r1=$(PB4 "app-off 400" "app-off-nothing 40"); r2=$(JAH_WARM_NOTHING_S=50 PB4 "app-off 400"); r3=$(PB4 "app-off 400")
-case "$r1" in "rc 75 "[0-9]*.s60" ") true ;; *) false ;; esac && case "$r2" in "rc 75 "[0-9]*.s75" ") true ;; *) false ;; esac &&
-    case "$r3" in "rc 75 "[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]" ") true ;; *) false ;; esac &&
-    ok "B1: a predicted nothing-built app-off declares its own wall + 50 %: 40 s -> .s60 beside a cold 400 s; none measured: the caller's JAH_WARM_NOTHING_S=50 -> .s75; none given -> LONG" ||
-    no "B1 the nothing-built short hold: [$r1] [$r2] [$r3]"
-# ...AND THE PREDICTION IS PROVED BY THE ENGINE's OWN COUNT (B2-B4): the shared manifest's `shaders` before and after. B2: the boot
-# grew it (2 -> 3: an engine edit's new permutations at the same key) - said, "the price not kept", the nothing-built wall stays
-# 40, NO FAULT; B3 (the control): it grew nothing - the wall IS kept as the nothing-built price; B4: the record's media= term moved
-# (a term no key holds whole) - a FAULT naming it. (red before the final read's fix: B2 printed FAULT from one log line, B3/B4 absent)
-B4P() { printf 'pass=%s|media=%s|cache=c\n' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "$1" > "$B4/tests/.shadercache/warm-pass.key"
-        echo "app-off-nothing 40" > "$B4/tests/.warm-walls"; shift
-        env "$@" FAKE_PASS_ID=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb FAKE_PASS_LOG="$T/b4.pass" DISPLAY=:99 JAH_GPU_LOCK_HELD=1 \
-            "$W" "$B4" --tests-dir "$B4/tests" "${F[@]}" --only app-off; }
-wall_of() { awk '$1 == "app-off-nothing" { print $2 }' "$B4/tests/.warm-walls"; }
-sed -i 's/^shaders .*/shaders 2/' "$B4/tests/.shadercache/cache-manifest.txt"
-out=$(B4P m FAKE_SHADERS=3); rc=$?
-[ $rc = 0 ] && echo "$out" | grep -q "predicted to build nothing; its cache holds 2 -> 3 shaders: the price not kept" &&
-    ! echo "$out" | grep -q FAULT && [ "$(wall_of)" = 40 ] &&
-    ok "B2: a predicted-nothing boot that grew the cache (2 -> 3 shaders) is said, the price not kept, no FAULT" ||
-    no "B2 the prediction missed: rc $rc '$(echo "$out" | grep -E "predicted|FAULT|warm at" | head -2)' walls [$(tr '\n' ' ' < "$B4/tests/.warm-walls")]"
-out=$(B4P m FAKE_SHADERS=3); rc=$?   # (the cache holds 3 now: the same count after)
-[ $rc = 0 ] && ! echo "$out" | grep -qE "predicted|FAULT" && [ "$(wall_of)" != 40 ] &&
-    ok "B3: a predicted-nothing boot that grew nothing - its wall kept as the nothing-built price ($(wall_of) s)" ||
-    no "B3 the control: rc $rc '$(echo "$out" | grep -E "predicted|FAULT|warm at" | head -2)' walls [$(tr '\n' ' ' < "$B4/tests/.warm-walls")]"
-out=$(B4P old-media FAKE_SHADERS=3); rc=$?
-[ $rc = 0 ] && echo "$out" | grep -q "FAULT: the startup pass's record moved in a term no key saw (pass, media)" &&
-    ok "B4: the record's media= term moved unseen by any key - a FAULT naming it" || no "B4 the unseen term: rc $rc '$(echo "$out" | grep -E "FAULT|warm at" | head -2)'"
+# THE BOOT's OWN WALL AND THE HOLD's LABEL (split from boots by proof, TE-WARM-C: the boots part ran 13.5 s against a CPU row's
+# 10-s budget): what a warm-up's line PRINTS (the boot's own wall, the card's wait apart; the hold's label carries the key). (The
+# predicted nothing-built boot's short hold, TE-WARM-WHY (B), went with the pass record's judgement: SHADER-REDS 0d750ac4f)
 # THE BOOT's OWN WALL (block A, 2026-11-03: "the boot 75 s" was 27.5 s of the card's wait + 47.5 s of boot): another holder keeps
 # the card 2 s past the call's ticket, the toy boot takes ~0 s - the line prints the boot's own wall and the wait beside it (red
 # before: "the boot 3 s")

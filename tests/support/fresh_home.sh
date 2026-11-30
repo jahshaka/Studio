@@ -149,13 +149,12 @@ if [ -n "$tests_dir" ] && { [ -z "$key" ] || [ "$key" = engine ]; }; then
     fi
 fi
 [ -n "$tests_dir" ] && [ -z "$shared" ] && shared="$tests_dir/.shadercache${key:+-$key}"
-# A CACHE'S GENERATION: the hash of its manifest (every save rewrites it: `saved <ms>`) and of the startup gate's
-# global-pass record beside it (warm-pass.key, src/app/shaderbuildgate.cpp, URGENT #104: a run whose pass completed
-# over a warm cache saves no layer but writes the record - that run must promote it, or every row re-runs the pass),
-# `none` without a manifest
+# A CACHE'S GENERATION: the hash of its manifest (every save rewrites it: `saved <ms>`), `none` without a manifest. The
+# startup gate's record beside it (warm-pass.key) is no term: the gate runs its global pass on every launch and never
+# reads it (SHADER-REDS 0d750ac4f), so a run that only rewrote the record has nothing to promote
 generation() {
     if [ -f "$1/cache-manifest.txt" ]; then
-        cat "$1/cache-manifest.txt" "$1/warm-pass.key" 2>/dev/null | sha256sum | cut -c1-64
+        sha256sum < "$1/cache-manifest.txt" | cut -c1-64
     else
         echo none
     fi
