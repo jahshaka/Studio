@@ -3,7 +3,7 @@
 # a display of the tree's own, its REAL pid recorded, the data root beside the tree, the card's lock, nice, our CPUs, VR off.
 #
 #   rig.sh up [NN] [--env]   an Xvfb at 1920x1080x24 on a free display in 60-99 (NN: that one, refused if taken; a lock file
-#                            /tmp/.X<NN>-lock or a socket /tmp/.X11-unix/X<NN> = taken). The REAL Xvfb pid is the one the
+#                            /tmp/.X<NN>-lock, a socket /tmp/.X11-unix/X<NN> or its abstract twin = taken). The REAL Xvfb pid is the one the
 #                            server writes in its own lock file - never `$!` of a wrapper (GATE_AND_RIG "Xvfb ... $!") -
 #                            checked to be an Xvfb process, and recorded with its start time and display in the tree's
 #                            gitignored rig-xvfb.pid. The data root <tree>.data (the SIBLING, never inside the tree) and its
@@ -60,6 +60,11 @@ pidf="$tree/rig-xvfb.pid"
 users="$pidf.users"   # "<pid> <start time>" a line: the rig's live users (W1)
 data="$tree.data"
 xdir=${JAH_RIG_XDIR:-/tmp}   # where X servers keep their lock files and sockets (a suite's fake server: its own)
+# A LIVE SERVER WITH NO FILES IS STILL A SERVER (SUGGESTIONS R16): Xvfb also listens on the ABSTRACT socket @/tmp/.X11-unix/X<n>,
+# which no clean of /tmp removes - the kernel's unix-socket table names it. A fake X world (JAH_RIG_XDIR) has its own table,
+# <xdir>/.net-unix (absent: no abstract socket), so a toy never reads the box's
+xnet=/proc/net/unix; [ -n "${JAH_RIG_XDIR:-}" ] && xnet=$xdir/.net-unix
+taken() { [ -e "$xdir/.X$1-lock" ] || [ -e "$xdir/.X11-unix/X$1" ] || grep -q " @/tmp/.X11-unix/X$1\$" "$xnet" 2> /dev/null; }
 die() { echo "rig.sh: $*" >&2; exit 2; }
 usage() { sed -n '4,/^# exit:/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 64; }
 
@@ -124,8 +129,8 @@ cmd_up() {
     fi
     [ -f "$pidf" ] && stale_note >&2
     for n in ${want:-$(seq 60 99)}; do
-        if [ -e "$xdir/.X$n-lock" ] || [ -e "$xdir/.X11-unix/X$n" ]; then
-            [ -n "$want" ] && die "display :$n is taken ($xdir/.X$n-lock or its socket exists)"
+        if taken "$n"; then
+            [ -n "$want" ] && die "display :$n is taken ($xdir/.X$n-lock, its socket, or its abstract socket in $xnet exists)"
             continue
         fi
         log="$data/xvfb-$n.log"
