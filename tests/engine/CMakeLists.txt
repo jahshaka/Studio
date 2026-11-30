@@ -314,6 +314,33 @@ jah_gpu_row(engine.card_relight_asked CLASS engine FRAMES 9
          COMMAND test_engine_card_relight_asked
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.card_relight_asked PROPERTIES TIMEOUT 60 LABELS "engine")
+# engine.compute_switch_cached / engine.compute_inframe_marked (SHADER-REDS (5) and (6), the in-frame compile class) - A
+# COMPUTE JOB's KEY NEVER DEPENDS ON ITS SWITCHES' HISTORY: two engines on the fixture's own cache (emptied at its
+# start), a floor, a block and a sun under the VCT cascades; engine 1 in the background (its cascades inject after the
+# delta's 1), engine 2 blocking (no 1 first); engine 2 parsed no compute template in a frame, engine 1 built the
+# injection (the control). A COMPUTE BUILD A FRAME WAITED ON IS MARKED: one blocking engine on its own empty cache; every compute
+# pipeline built on the frame's thread is marked in-frame, at least one was (the control)
+# (test_engine_compute_cached.cpp).
+add_executable(test_engine_compute_cached test_engine_compute_cached.cpp)
+set_target_properties(test_engine_compute_cached PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_compute_cached PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_engine_compute_cached PRIVATE JahshakaEngine)
+add_dependencies(test_engine_compute_cached JahshakaEngineMedia)
+jah_gpu_row(engine.compute_switch_cached CLASS engine FRAMES 771
+         COLD "its subject is a compute key recorded by one engine and met by the next: the fixture's own cache, emptied at its start"
+         COMMAND test_engine_compute_cached switch
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.compute_switch_cached PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.compute_inframe_marked CLASS engine FRAMES 24
+         COLD "its subject is a compute build in a frame: the fixture's own cache, emptied at its start"
+         COMMAND test_engine_compute_cached mark
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.compute_inframe_marked PROPERTIES TIMEOUT 60 LABELS "engine")
 # sky.clones_share_pipelines (SHADER-SYSTEM-1 7a, R1) - A SECOND SCENE's SKY BUILDS NO LOW-LEVEL PIPELINE: the per-scene
 # clones of the sky, sun disc and height fog materials share one pipeline (the low-level key is the content), with
 # scene A's builds as the control (test_engine_sky_clones_share.cpp).
