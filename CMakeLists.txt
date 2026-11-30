@@ -246,6 +246,7 @@ set(SRCS
     src/data/project.cpp 
     src/data/settingsmanager.cpp
     src/data/settingsstore.cpp
+    src/data/usagestore.cpp
     src/viewport/editorcameracontroller.cpp 
     src/viewport/engineviewwidget.cpp
     irisgl/mirror/scenemirror.cpp
@@ -276,6 +277,7 @@ set(SRCS
     src/scripting/modules/logapi.cpp
     src/scripting/modules/textureapi.cpp
     src/scripting/modules/previewsapi.cpp
+    src/scripting/modules/usageapi.cpp
     src/scripting/modules/videoapi.cpp
     src/scripting/modules/clipboardapi.cpp
     src/scripting/modules/perfapi.cpp
@@ -347,6 +349,9 @@ set(SRCS
     src/services/scenestats.cpp
     src/services/sessionmarkers.cpp
     src/services/perfsampler.cpp
+    src/services/usagetally.cpp
+    src/services/usageservice.cpp
+    src/services/machinefacts.cpp
     src/services/framemonitor.cpp
     src/services/sessionheader.cpp
     src/services/loadtimeline.cpp

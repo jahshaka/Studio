@@ -12,8 +12,10 @@ For more information see the LICENSE file
 #include "shell/shellservices.h"
 
 
+#include "app/firstrun.h"
 #include "data/database/database.h"
 #include "data/project.h"
+#include "services/apppaths.h"
 #include "services/jahlog.h"
 #include "services/ambienceservice.h"
 #include "services/assetcas.h"
@@ -37,6 +39,7 @@ For more information see the LICENSE file
 #include "services/sessionmarkers.h"
 #include "services/subscriber.h"
 #include "services/undoservice.h"
+#include "services/usageservice.h"
 #include "ui/controls/tilecache.h"
 
 ShellServices::ShellServices(const Deps &deps, QObject *parent) : QObject(parent)
@@ -156,6 +159,11 @@ ShellServices::ShellServices(const Deps &deps, QObject *parent) : QObject(parent
     mPerf = new PerfSampler(this);
     mAggregate->perfSampler = mPerf;
     mPerf->startFromSettings();
+
+    // THE ENGINEERING USAGE TALLY (USAGE-STATS-1): a person's Debug session records from boot, a driven one only
+    // through usage.setEnabled; its store under the data root (a forced root's own, in a driven session).
+    mUsage = new UsageService(FirstRun::isDrivenSession(), AppPaths::inDataRoot(QStringLiteral("usage")), scene, this);
+    mAggregate->usage = mUsage;
 
     // Commands raise their refreshes through the aggregate (stamped at push);
     // the viewport's gizmos push through the same aggregate.

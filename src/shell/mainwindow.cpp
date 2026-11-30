@@ -137,6 +137,7 @@ For more information see the LICENSE file
 #include "viewport/snapsettings.h"
 #include "viewport/cameraspeed.h"
 #include "services/undoservice.h"
+#include "services/usageservice.h"
 #include "services/selectionservice.h"
 #include "services/playbackservice.h"
 #include "services/projectservice.h"
@@ -1240,6 +1241,9 @@ bool MainWindow::closeWorld(bool reopenInPlace, CloseUnsaved unsaved, QString *w
     if (!scene) return true;
     if (!settleUnsaved(unsaved, whyOut)) return false;
     if (!scene) return true;   // ...and the settle pumped events: whatever closed it meanwhile, nothing is left (W2)
+    // A CLOSE THAT HAPPENS (past the settle; a refused close is not one), the world still whole: the usage tally's
+    // scene row and its write (USAGE-STATS-1).
+    if (services && services->usage) services->usage->sceneClosing();
     {
         scene->getPhysicsEnvironment()->stopPhysics();
         scene->getPhysicsEnvironment()->stopSimulation();

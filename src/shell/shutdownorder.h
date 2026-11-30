@@ -50,12 +50,14 @@ namespace ShutdownOrder {
 /// asserts the numbers.
 enum Step {
     CloseEvent        = 1,  ///< ShellLifecycle::closeRequested — settle an in-flight open,
-                            ///  autosave / unsaved-changes prompt, donate dialog,
+                            ///  autosave / unsaved-changes prompt, the usage tally's
+                            ///  final snapshot (its write queued on the global pool),
                             ///  geometry+state to settings
     BackgroundWork    = 2,  ///< ShellLifecycle::stopBackgroundWork — the bounded
                             ///  teardown of every worker: 20 s force-exit thread,
                             ///  open runner, import batches, ARCHIVE runners, MCP,
-                            ///  Claude chat, thumbnails, the global pool, the
+                            ///  Claude chat, thumbnails, the global pool (whose
+                            ///  drain joins the usage store's write), the
                             ///  main-thread watchdog. Idempotent (closeEvent AND
                             ///  aboutToQuit both land here)
     Modules           = 3,  ///< ShellLifecycle -> ModuleHub::shutdownModules — StudioModule::
