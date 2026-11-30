@@ -20,7 +20,8 @@
 // on the frame's thread). THE LAW: (1) every compute pipeline built on the frame's thread is marked in-frame in the
 // compile report (the fork's compileShader opens the scope Hlms::createShaderCacheEntry opens). THE CONTROL: (2) at
 // least one compute pipeline was built on the frame's thread - else (1) proves nothing.
-// The compile report and computeParsedInFrame are the ENGINE's (measured: engine 2 began at 0 entries and 0 parses).
+// computeParsedInFrame is the ENGINE's (engine 2 begins at 0 parses); the compile report is the PROCESS's (the fork's
+// RenderSystem keeps one from the library's load, never reset), so each engine reads only the entries after its create.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiParams.h"
 #include "jahshaka/engine/Materials.h"
@@ -40,9 +41,8 @@ static int failures = 0;
 
 /// The frames each engine draws at least: a blocking engine's cascades all inject in the first 8 (measured).
 static constexpr int kFrames = 24;
-/// A background engine's settle: its pending count and its finished builds unmoved this many frames in a row.
-static constexpr int kStillFrames = 120;
-static constexpr int kRunCap = 3000;
+/// A background engine's hang guard (frames), never a bar: it draws until its published pending count reads 0.
+static constexpr int kRunCap = 20000;
 /// The injection's pooled job (PhotonVoxelLighting: "VCT/LightInjection").
 static const char *kInjection = "LightInjection";
 /// A blocking engine's report entries naming the injection: its two permutations, each in the four cascades (measured).
@@ -66,6 +66,9 @@ static Run runEngine(const char *name, const std::string &cacheDir, bool backgro
     auto engine = Engine::create(cfg, err);
     if (!engine) { std::printf("FAIL: %s: engine (%s)\n", name, err.c_str()); return r; }
     Engine *e = engine.get();
+    // THE REPORT IS THE PROCESS's (the fork's RenderSystem keeps one since the library's load, never reset:
+    // OgreRenderSystem.cpp sJahReport): this engine's entries are those after its create
+    const size_t reportBase = e->compileReport().entries.size();
     View *view = e->createOffscreenView("compute", 128, 128, Colour(0, 0, 0), OffscreenContract::Live);
     Scene *s = e->createScene("compute");
     if (!view || !s) { std::printf("FAIL: %s: view/scene (%s)\n", name, e->lastError().c_str()); return r; }
@@ -93,19 +96,26 @@ static Run runEngine(const char *name, const std::string &cacheDir, bool backgro
                        s->setGlobalIllumination(gi);
     if (!built) { std::printf("FAIL: %s: the scene (%s)\n", name, e->lastError().c_str()); return r; }
     enginetest::testCameraLookAt(view, Vec3(0.0f, 6.0f, 6.0f), Vec3(0.0f, 0.0f, 0.0f));
-    // A background engine draws on until its builds landed: nothing pending, or the pending count and the finished
-    // builds unmoved for kStillFrames frames in a row (the hang guard kRunCap: never a bar)
-    int frames = 0, still = 0;
-    AsyncShaderStats last = e->published().shaders;
-    for (; frames < kFrames || (background && frames < kRunCap && last.pending != 0u && still < kStillFrames); ++frames) {
+    // A background engine draws on until its builds landed: its published pending count at 0 (the hang guard kRunCap:
+    // never a bar). NOT "unmoved for N frames": a background compile is wall-clock work - measured, two service
+    // threads inside one spirv-opt pass each while 120 frames went by (spikes/shader-reds/arm6/trap.txt), and the
+    // engine torn down then saved a cache without them
+    int frames = 0;
+    for (; frames < kFrames || (background && frames < kRunCap && e->published().shaders.pending != 0u); ++frames)
         enginetest::frames(e, 1);
-        const AsyncShaderStats now = e->published().shaders;
-        still = (now.pending == last.pending && now.completed == last.completed) ? still + 1 : 0;
-        last = now;
+    if (background && frames >= kRunCap) {
+        std::printf("FAIL: %s: still building at %d frames (pending %u)\n", name, kRunCap, e->published().shaders.pending);
+        return r;
     }
-    if (background && frames >= kRunCap) { std::printf("FAIL: %s: still building at %d frames\n", name, kRunCap); return r; }
     r.parsedInFrame = e->published().shaders.computeParsedInFrame;
-    for (const CompileEntry &c : e->compileReport().entries) {
+    const CompileReport report = e->compileReport();
+    if (report.dropped) {   // past the report's cap an entry is not kept: a count of 0 would prove nothing
+        std::printf("FAIL: %s: the compile report dropped %llu entries (its cap %u)\n", name,
+                    (unsigned long long)report.dropped, report.cap);
+        return r;
+    }
+    for (size_t i = reportBase; i < report.entries.size(); ++i) {
+        const CompileEntry &c = report.entries[i];
         if (c.kind != "compute") continue;
         if (c.name.find(kInjection) != std::string::npos) ++r.injection;
         if (c.outcome == "miss" && c.thread == "render") {
