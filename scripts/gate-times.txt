@@ -780,3 +780,4 @@ engine.card_relight_asked 0.98  solo 2026-11-30 at b432fb7db (spec.sh reprice, r
 shadercache.app.warm_saved 4.73  by hand 2026-11-30: median of ten solo runs at 0d750ac4f's code (4.48-5.26 s, load ~2/28; the tool's solo refused at load 4.86)
 tooling.gpu_lock_yield 1.59  by hand (spec.sh reprice, 2026-11-30)
 app.seed_library 0.09  solo 2026-11-30 at 4c8260f9b (spec.sh reprice, run 20261130T085144-4c8260f9b-p1727848, load 2.15/28; registered core.seed_library then, the same command)
+tooling.rig_warm 0.31  solo 2026-11-30 at dbc23a54a (spec.sh reprice, run 20261130T144734-dbc23a54a-p1931347, load 1.2/28)
