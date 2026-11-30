@@ -2,7 +2,7 @@
 # rtreflect.contact (PHOTON-7 stage 6, AB E15 / ONE_PICTURE C3; READ_A findings 1 and 2) — THE CONTACT MEETS ITS
 # REFLECTION, AND NO RAY HITS ITS OWN SURFACE. jahlab, 1920x1080 (the 45-degree view the projection below assumes), 50
 # frames a shot (the mirror is the lobe's centre ray: exact on its first frame; 50 clears the reflection's first
-# samples and the GI's first frames). Two sessions:
+# samples and the GI's first frames) - the crease's shot at the rest, every reader held ((d) below). Two sessions:
 #   photon-ramp: the 0.00 strip's post on its 10 cm matte black FOOT (0.02-0.12 m), an emitter above it, from 2.4 m
 #     (envcam 2) and 1 m (envcam 3) - THE HYBRID, the one shape (PHOTON-7-9A, the owner's ruling: the screen trace first
 #     where the previous picture vouches for the hit, the ray from the lifted origin elsewhere; no mode).
@@ -49,18 +49,21 @@
 #       the third, plus the encode's 2 codes - a ray whose lift went SIDEWAYS (the depth's nearer neighbour across the
 #       crease: the side pick before the fix) keeps the drawn plane under level 0 and hits its own floor: a one-row line
 #       along the crease (measured with the old pick: 132 of 747 columns; with the fix 0).
-#       DECLARED RED - THE BLOCK'S LOWEST CARD TEXEL ROW (the cards' cache, not the reflection's): the first floor row's
-#       reflection ray lands on the block's lowest texels and a CARD answers it (green under `photon hits`; the rows below
-#       are the screen's), so that row steps: 241 of 747 columns at GATHER-TRUTH-1 stage 6 (285 before). MEASURED there
-#       (spikes/gt1/s6/walk1/): that texel row's point is ON the block's face 3 mm above the floor (not under it), the
-#       floor's card answers up to the base (0: the metal's diffuse; its mirror is C2's), and a brute-force hemisphere
-#       with the mirror continued reads the same irradiance at every height - but the row's stored INDIRECT is 20 % under
-#       the row above it from x 1.05 to 1.70 (3 % from 1.9 to 2.7), its direct equal: the card gather's at that row, its
-#       cause not yet read. Every ray hit answered by its instance's constant (reflect.flatHits) reads 0 columns - the
-#       trace and its lift are right. (Its old cause (1), a Photon term view's screen source, was fixed by 23e5d5b0.)
+#       A LAW OF THE HELD PICTURE (the lead's ruling on GATHER-TRUTH-1 launch 41): the crease is shot AT REST, every
+#       reader held (`rest 400 held`). Before the rest a mirror pixel's ONE frame of memory (jah_reflect_draw.glsl:171-172,
+#       :178-183) shows its hit's C2 lobe draw unaveraged - one secondary ray a pixel a frame (rq_reflect.comp:1089-1092) -
+#       and the first floor row (the ray's: the screen does not vouch at the crease) steps on 3-10 of 748 columns by 2-5
+#       codes (16 at frame 50; spikes/gt1/GT1-LAUNCH41.md section 2); at the rest 0. That transient is DECLARED at 1.9
+#       (OPEN_REDS: REFLECT-ESTIMATOR-1, the C2 draw against the memory), never this law's. THE HELD LINE THIS LAW CAUGHT
+#       LAST: the block's lowest CARD texel row answering the first floor row's ray (241 of 747 columns at GATHER-TRUTH-1
+#       stage 6) - the cards' open test and buried test missing the block's base (stage 8 (f), irisgl 138d65fc / 5e593165
+#       / cab2d75c); its red AT REST with those three reverted: spikes/m1d/red-once/rtreflect.contact.txt. Every ray hit
+#       answered by its instance's constant (reflect.flatHits) reads 0 columns - the trace and its lift are right. (Its
+#       old cause (1), a Photon term view's screen source, was fixed by 23e5d5b0.)
 # THE BASE (photon-2 round 5, the 1/2-cell bias + tMin, Both): at 1 m the reflected foot ENTIRELY missing (SEAM 99.3
 # rows, the top edge 84.9 rows off); at 2.4 m SEAM 7.4 rows, the edge 5.7 off.
-# 9 shots x 50 = 450 frames; two jahlab sessions.
+# 8 shots x 50 + the crease's rest (315 frames measured at m1a f6d55b946, every reader held) = 715 frames; two jahlab
+# sessions.
 # usage: contact.sh <jahlab> <work dir>
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}
@@ -86,7 +89,7 @@ frames 50
 shot chained-1m
 photon reflections
 envcam 3
-frames 50
+rest 400 held
 shot crease-3p4
 photon off
 arm rays.originCut 0

@@ -373,10 +373,10 @@ if(TARGET jahlab)
     # lies where the mirror puts it (the lifted mirror), within 1 px, from
     # 2.4 m and 1 m on photon-ramp; on photon-contact's CHAINED, CORRUGATED floor (parts of Atom's cut lie below level 0)
     # and the FLAT level-0 mirror beside it the seam, no dark pixel where the floors reflect the panel, no dark line
-    # along a crease; at EACH distance rays.originCut 0 green on both level-0 floors (the float-only control) and
-    # rays.originPoint 0 red on the chained floor at 2.4 m (contact.sh). 1920x1080; two jahlab sessions, nine
-    # shots of 50 frames - 450 frames.
-    jah_gpu_row(rtreflect.contact CLASS engine FRAMES 450
+    # along a crease (its HELD picture: the shot at the rest, every reader held); at EACH distance rays.originCut 0
+    # green on both level-0 floors (the float-only control) and rays.originPoint 0 red on the chained floor at 2.4 m
+    # (contact.sh). 1920x1080; two jahlab sessions, eight shots of 50 frames and the crease's rest (315) - 715 frames.
+    jah_gpu_row(rtreflect.contact CLASS engine FRAMES 715
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/contact.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/contact
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
