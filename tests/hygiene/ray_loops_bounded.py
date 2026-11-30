@@ -81,6 +81,10 @@ CLAMPED = (
      "the cards' gather's rays, bit-tested, to 4096"),
     ("src/rayquery/rq_voxel_sides.comp", r"const\s+int\s+rays\s*=\s*finite1\s*\(\s*p\.knobs\.x\s*\)\s*\?\s*clamp\s*\(\s*int\s*\(\s*min\s*\(\s*p\.knobs\.x\s*,\s*4096\.0\s*\)\s*\)\s*,\s*1\s*,\s*4096\s*\)", 1,
      "the voxel sides' rays, bit-tested, to 4096"),
+    ("src/rayquery/include/jah_gather_trip.glsl", r"return\s+W\s*>\s*0\.0\s*&&\s*W\s*<\s*3\.0e38\s*\?\s*kJahGatherNeeDraws\s*:\s*0\s*;", 1,
+     "both gathers' NEE draws (their loops run rays + M): the fixed count where the walk's W is finite and > 0, else none"),
+    ("src/rayquery/include/jah_gather_nee.glsl", r"const\s+int\s+kJahGatherNeeDraws\s*=\s*[0-9]+\s*;", 1,
+     "the gathers' NEE draws' count: a literal, never a value the host or the data writes"),
     ("src/rayquery/include/jah_voxel_ray.glsl", r"return\s+finite3\s*\(\s*res\s*\)\s*\?\s*clamp\s*\(\s*ivec3\s*\(\s*min\s*\(\s*res\s*,\s*vec3\s*\(\s*kJahVoxResMax\s*\)", 1,
      "jahVoxResAtLaw: a cascade's resolution, bit-tested, to kJahVoxResMax (it steers maxSteps and maxK: law (7))"),
     ("src/rayquery/rq_probe_integrate.comp", r"youngReach\s*=\s*finite1\s*\(\s*p\.young\.y\s*\)\s*\?\s*clamp\s*\(\s*p\.young\.y\s*,\s*1\.0\s*,\s*64\.0\s*\)", 1,
@@ -395,6 +399,8 @@ LAWFUL_CLAMPED = {
     "src/rayquery/rq_card_movers.comp": "for( uint i = 0u; i < min( lampCount.x, uint( lamps.length() ) ); ++i )",
     "src/rayquery/rq_card_gather.comp": "const int n = finite1( p.knobs.x ) ? clamp( int( min( p.knobs.x, 4096.0 ) ), 1, 4096 ) : 1;",
     "src/rayquery/rq_voxel_sides.comp": "const int rays = finite1( p.knobs.x ) ? clamp( int( min( p.knobs.x, 4096.0 ) ), 1, 4096 ) : 1;",
+    "src/rayquery/include/jah_gather_trip.glsl": "return W > 0.0 && W < 3.0e38 ? kJahGatherNeeDraws : 0;",
+    "src/rayquery/include/jah_gather_nee.glsl": "const int kJahGatherNeeDraws = 8;",
     "src/rayquery/include/jah_voxel_ray.glsl": "ivec3 jahVoxResAtLaw( vec3 res )\n{\n\treturn finite3( res ) ? clamp( ivec3( min( "
     "res, vec3( kJahVoxResMax ) ) + 0.5 ), ivec3( 1 ), ivec3( kJahVoxResMax ) ) : ivec3( 1 );\n}\n"
     "const ivec3 resI = jahVoxResAtLaw( res );\nconst int maxSteps = resI.x + resI.y + resI.z + 3;\n"
@@ -427,7 +433,10 @@ def self_test_counts():
         newexit[vox] = LAWFUL_CLAMPED[vox].replace("\tlost = itSub >= maxK;", "\tlost = itSub >= maxK || itFar >= farK;")
         newloop = dict(LAWFUL_CLAMPED)   # a fifth march, an unbounded form nobody named
         newloop["src/rayquery/rq_card_gather.comp"] += "\nwhile( true ) { if( itX >= n ) break; }"
+        neeraw = dict(LAWFUL_CLAMPED)   # the gathers' draws from a float the host writes
+        neeraw["src/rayquery/include/jah_gather_trip.glsl"] = "return int( p.knobs.z );"
         cases = [("a clamp removed (the card movers' lamps)", unclamped, one, True),
+                 ("the gathers' NEE draws from a host float", neeraw, one, True),
                  ("law (7): a finer segment's resolution raw (F1)", rawsub, one, True),
                  ("law (7): an unnamed exit in the unbounded march", newexit, one, True),
                  ("law (7): a new unbounded loop form", newloop, one, True),

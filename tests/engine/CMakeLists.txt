@@ -1468,6 +1468,20 @@ add_test(NAME engine.bounce_toward COMMAND test_bounce_toward)
 set_tests_properties(engine.bounce_toward PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.bounce_toward)
 
+# engine.gather_nee_uniform (GATHER-TRUTH-1 stage 4) — THE GATHER's NEE: the self-normalised combination returns a uniform
+# field exactly and a small emitter the cosine set never meets at its share, within the derived bound: the shipped
+# jah_gather_nee.glsl (the fixed draws, the balance weight, the cone's draw) and jah_ray_set.glsl (the cosine set) compiled
+# as C++; the laws in test_gather_nee_uniform.cpp. CPU only.
+add_executable(test_gather_nee_uniform test_gather_nee_uniform.cpp)
+set_target_properties(test_gather_nee_uniform PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+jah_glsl_as_cpp(test_gather_nee_uniform OUT jah_gather_nee_texts.h
+    PIECES "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_ray_set.glsl"
+           "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_gather_nee.glsl"
+    OUT_PARAMS 0 ARRAYS 0)
+add_test(NAME engine.gather_nee_uniform COMMAND test_gather_nee_uniform)
+set_tests_properties(engine.gather_nee_uniform PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.gather_nee_uniform)
+
 # lobe_picture (MATERIAL-ENERGY-1 stage 0; a TOOL, no row) — the owner's before/after PNG of the lobe, rendered through
 # engine.lobe_energy's own code path (tests/support/lobe_energy.h) and the viewport's display chain (thumbnailgrade.h).
 # Run by hand: lobe_picture <out.png>
