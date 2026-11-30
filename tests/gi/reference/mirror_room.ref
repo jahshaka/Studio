@@ -1,5 +1,5 @@
 # GATHER-TRUTH-1 stage 0: THE LOBE-TRUE REFERENCE - gi.mirror_closed_form's room: the sealed 8 x 4 x 8 m box, every inner face E 1; the matte walls albedo 0.5 roughness 1 F0 0.04, the -z wall a near-mirror (metal F0 0.95, roughness 0) still emitting; no sky
-# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), sources sha256 47e8f4480dc74fe9; run.sh writes this file
+# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), sources sha256 336fd1ae125475ab; run.sh writes this file
 # THE LOBE: the matte walls HlmsPbs BRDF_Default at metalness 0 (lobe.h: the coupled diffuse, Form B, + GGX), the mirror R(mu) = F0 A(mu, 0) + B(mu, 0) along the mirror direction (alpha 1e-3); Es and R from the cosine tables, their largest errors 9.05e-06 / 1.88e-05
 # THE QUANTITY: M = the exitance / pi of a matte point, E + (1/pi) INT Lin A(mu) cos dw - what a card texel and a half hold. THE METHOD: a seeded path trace on the exact lobe (lobe_reference.cpp runMirror); bound = the standard error
 # GRID rows 'G<room> M bound': the mean over the five matte faces' 0.5 m grid (refcells::mirrorGrid, 896 points x 32768 paths), room 0 all matte, 1 the mirror room; their ratio 1.0652156

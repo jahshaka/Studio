@@ -33,8 +33,9 @@ LA="--p 6 --grade 5 --ng 10 --first 0.5 --mmax 12 --tol 1e-5"
 
 # THE PAIR
 $cpu "$bin" pair --out "$out"/pair_feedback.ref --sha "$sha" $([ $check = 1 ] && echo mc 200000000) >> "$log" 2>&1
-# THE SMALL PAIR (GATHER-TRUTH-1 stage 4: a small bright inner, the gather's NEE row): r1 0.1 m, E1 10
-$cpu "$bin" pair --r1 0.1 --E1 10 --row gi.feedback_facing_pair.small --out "$out"/pair_small_feedback.ref --sha "$sha" >> "$log" 2>&1
+# THE SMALL PAIR (GATHER-TRUTH-1 stage 4: a small bright inner, the gather's NEE row): r1 0.1 m, E1 10, the outer's
+# albedo 0.9 (the row's door passes: N 67 at the operator's radius 0.902, against 348 at the base outer's 0.98)
+$cpu "$bin" pair --r1 0.1 --E1 10 --rho2 0.9 --row gi.feedback_facing_pair.small --out "$out"/pair_small_feedback.ref --sha "$sha" >> "$log" 2>&1
 # THE BOXES: the closed box (E 0.1, rho 0.9; Epic's cell) and bounce_series' room (E 1, rho 0.5; High/Epic's and Low/Medium's)
 box() {
     local name=$1 scene=$2; shift 2

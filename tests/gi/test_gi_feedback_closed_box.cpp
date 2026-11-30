@@ -33,7 +33,8 @@
 // THE OPEN PLANE (part open, (iv) alone): the box's emitting floor slab under a ONE-SIDED open quad whose back it sees -
 // the control of GATHER-TRUTH-1 stage 1's mark (a half hidden only where its start lies inside closed geometry).
 // THE PARTS: box.fixed / pair.fixed ((i) alone), pair.small ((i) alone on the OUTER of a 0.1 m inner at E1 10, its own
-// pair_small_feedback.ref: the gather's small bright emitter, GATHER-TRUTH-1 stage 4), open ((iv) alone), box.up / box.down (the emission stepped up; the down row steps it up to
+// pair_small_feedback.ref: the gather's small bright emitter, GATHER-TRUTH-1 stage 4; its outer's albedo 0.9, the
+// inner's: the operator's radius 0.902, so (i)'s truncation needs N 67 door passes, not the 0.98 outer's 348), open ((iv) alone), box.up / box.down (the emission stepped up; the down row steps it up to
 // its rest and back), pair.up / pair.down (the same, the spheres), scroll (gi.scroll_slab
 // G's ingredients: a two-cascade 64-cell chain at High - 5 m / 20 m - the roof open to a sun of 5 and a sky of 0.05, an
 // emissive panel in the slab a pinned cascade-0 scroll brings in), lamp.up / lamp.down (an interior lamp 8 -> 12 and,
@@ -317,7 +318,7 @@ int main(int argc, char **argv)
     const std::string step = part.find('.') == std::string::npos ? std::string() : part.substr(part.find('.') + 1);
     const bool spheres = scene == "pair";
     // THE SMALL PAIR (pair.small, GATHER-TRUTH-1 stage 4): the inner a SMALL BRIGHT emitter, r1 0.1 m at E1 10 (the
-    // base inner's power r1^2 E1 = 0.1, in a hundredth of its area), the outer the base's; its cone from the outer a
+    // base inner's power r1^2 E1 = 0.1, in a hundredth of its area), the outer the base's radius at albedo 0.9; its cone from the outer a
     // share (r1 / r2)^2 = 1/900, which the 16 cosine rays never meet (the innermost holds u 1/32)
     const bool small = spheres && step == "small";
     const float r1 = small ? 0.1f : kR1, e1 = small ? 10.0f : kE;
@@ -358,8 +359,10 @@ int main(int argc, char **argv)
     s->setAmbientSh(sh);   // no sky
     std::vector<NodeId> emitters;
     double radius = 0.0;   // (the operator's spectral radius: (i)'s truncation and its orbit floor)
-    // (the pair's outer albedo: the stepped parts' by their frames, THE STEPPED PARTS' OUTER ALBEDO above)
-    const float rhoOuter = (step == "up" || step == "down") ? kRhoOuterStepped : kRhoOuter;
+    // (the pair's outer albedo: the stepped parts' by their frames, THE STEPPED PARTS' OUTER ALBEDO above; the small
+    // pair's outer at the inner's albedo: its law is the small cone's light on the outer, and the fewest door passes that
+    // law needs are the operator's radius's - ln 1e-3 / ln 0.902, 67, against 348 at the 0.98 outer)
+    const float rhoOuter = (step == "up" || step == "down") ? kRhoOuterStepped : small ? kRho : kRhoOuter;
     const double a1 = lobe(kRho), a2 = lobe(rhoOuter);
     if (spheres) {
         const NodeId in = s->createNode();

@@ -772,7 +772,7 @@ jah_gpu_row(gi.feedback_closed_box.relight CLASS engine FRAMES 80 COMMAND test_g
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_facing_pair.fixed CLASS engine FRAMES 797 COMMAND test_gi_feedback_closed_box pair.fixed
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-jah_gpu_row(gi.feedback_facing_pair.small CLASS engine FRAMES 803 COMMAND test_gi_feedback_closed_box pair.small
+jah_gpu_row(gi.feedback_facing_pair.small CLASS engine FRAMES 196 COMMAND test_gi_feedback_closed_box pair.small
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.up CLASS engine FRAMES 203 COMMAND test_gi_feedback_closed_box box.up
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")

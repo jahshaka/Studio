@@ -58,17 +58,19 @@ static void pairMonteCarlo(const pair::Scene &sc, long long paths, double &M1, d
 
 static int runPair(int argc, char **argv)
 {
-    const double aRow1 = quad::rowLobe(0.9), aRow2 = quad::rowLobe(0.98);
     pair::Scene sc;
     sc.m1.rho = 0.9;
     sc.m2.rho = 0.98;
-    // the scene's inner: --r1 <m> --E1 <radiance> (GATHER-TRUTH-1 stage 4: the small pair r1 0.1, E1 10); --row its row
+    // the scene's inner: --r1 <m> --E1 <radiance> (GATHER-TRUTH-1 stage 4: the small pair r1 0.1, E1 10); the outer's
+    // albedo --rho2 (the small pair's 0.9: its operator's radius 0.902, the fewest door passes its law needs); --row its row
     std::string row = "gi.feedback_facing_pair";
     for (int i = 1; i + 1 < argc; ++i) {
         if (std::string(argv[i]) == "--r1") sc.r1 = std::atof(argv[i + 1]);
         if (std::string(argv[i]) == "--E1") sc.E1 = std::atof(argv[i + 1]);
+        if (std::string(argv[i]) == "--rho2") sc.m2.rho = std::atof(argv[i + 1]);
         if (std::string(argv[i]) == "--row") row = argv[i + 1];
     }
+    const double aRow1 = quad::rowLobe(sc.m1.rho), aRow2 = quad::rowLobe(sc.m2.rho);
     // the inner's view factor from the outer, F21 = (r1 / r2)^2 (the Lambertian check's)
     const double q2 = (sc.r1 / sc.r2) * (sc.r1 / sc.r2);
     const double L2c = aRow2 * q2 * sc.E1 / (1.0 - aRow2 * (1.0 - q2) - aRow1 * aRow2 * q2), L1c = sc.E1 + aRow1 * L2c;

@@ -1,9 +1,9 @@
 # GATHER-TRUTH-1 stage 0: THE LOBE-TRUE REFERENCE - gi.feedback_closed_box part pair (gi.feedback_facing_pair.small)
-# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), sources sha256 47e8f4480dc74fe9; run.sh writes this file
-# scene: concentric spheres, the inner r1 0.100 m (faces outward) E1 10.0000 albedo 0.900, the outer r2 3.000 m (faces inward) E2 0.0000 albedo 0.980; roughness 1, F0 0.04, metalness 0; nothing else (ideal spheres: the row's 96 x 48 meshes are not modelled)
+# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), sources sha256 336fd1ae125475ab; run.sh writes this file
+# scene: concentric spheres, the inner r1 0.100 m (faces outward) E1 10.0000 albedo 0.900, the outer r2 3.000 m (faces inward) E2 0.0000 albedo 0.900; roughness 1, F0 0.04, metalness 0; nothing else (ideal spheres: the row's 96 x 48 meshes are not modelled)
 # THE LOBE: HlmsPbs BRDF_Default (lobe.h). THE QUANTITY: M = the exitance / pi of each sphere, uniform on it by the symmetry. THE METHOD: Lo(mu) on each sphere by Nystrom in the exit cosine (pair.h), n 96, 512 azimuths.
 # the bound: |M(n 96, 512) - M(n 24, 256)| (the solve is converged to 1e-9; for the base pair an independent Monte Carlo of 2e8 paths agrees within 1.4 sigma, sigma 1.1e-5 / 8e-5 relative)
-# the row's a' 0.90190136 / 0.98038027; the Lambertian closed form L1 10.49803414 L2 0.55220467; the reference -0.0009 % / -0.0139 % of it
+# the row's a' 0.90190136 / 0.90190136; the Lambertian closed form L1 10.09204021 L2 0.10205130; the reference -0.0009 % / -0.0743 % of it
 # columns: surface (0 the inner, 1 the outer: the row's Reading::surface) M bound
-0 10.497940768 1.44e-08
-1 0.552127865 1.56e-08
+0 10.091947705 5.24e-10
+1 0.101975447 5.12e-10

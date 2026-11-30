@@ -768,4 +768,4 @@ source.feedback_wake_rule 0.01  solo 2026-11-29 at b96814286 (spec.sh reprice, r
 source.feedback_pending_carry 0.01  solo 2026-11-29 at 8e9ceec3e (spec.sh reprice, run 20261129T235710-8e9ceec3e-p1636913)
 engine.feedback_budget_law 0.00  solo 2026-11-30 at 93ddb6152 (spec.sh reprice, run 20261130T023254-93ddb6152-p3245489)
 engine.bounce_toward 7.47  solo 2026-11-30 at 2b5d29a0b (spec.sh reprice, run 20261130T020356-2b5d29a0b-p2699778)
-gi.feedback_facing_pair.small 10.97  solo 2026-11-30 at 69d2b22c2, BY HAND from spec.sh reprice's solo run (spec-logs/reprice-2026-11-30T024930+0100): RED ON THE BASE by design - the gather's NEE turns it (GATHER-TRUTH-1 stage 4 walk 2; reprice refuses a red's price); OVER the 10-s engine class (the lead's)
+gi.feedback_facing_pair.small 4.96  solo 2026-11-30 at d2e612c8b + the rebuild (the outer at albedo 0.9: N 67 door passes, 196 frames), BY HAND from its own solo ctest run on the rig (load 4.3 on 28 CPUs; spikes/m1d/red-once/gi.feedback_facing_pair.small.txt): RED ON THE BASE by design - the gather's NEE turns it (GATHER-TRUTH-1 stage 4 walk 2; reprice refuses a red's price)
