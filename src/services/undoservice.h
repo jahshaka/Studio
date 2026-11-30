@@ -26,6 +26,7 @@ For more information see the LICENSE file
 //
 class QUndoStack;
 class QUndoCommand;
+class UsageTally;
 struct StudioServices;
 
 class UndoService
@@ -68,6 +69,9 @@ public:
     /// Qt Sql and the data layer into the suites that compile it. Optional;
     /// unset in headless hosts, which have no library to scrub.
     void setDeferredFlushHook(std::function<void()> hook) { mDeferredFlush = std::move(hook); }
+    /// THE USAGE TALLY (USAGE-STATS-1 stage 4): every push past the edit gate notes one edit there (a script run's:
+    /// `scriptEdit`), keyed by the command's class. Null = nothing noted (headless hosts and tests).
+    void setUsage(UsageTally *usage) { mUsage = usage; }
 
     /// Clears the stack — unless a script run is in progress (the guard that
     /// used to be UiManager::scriptMacroOpen + clearUndoStack).
@@ -173,6 +177,7 @@ private:
     std::function<void()> mPrePush;
     std::function<void()> mStackMoved;
     std::function<void()> mDeferredFlush;
+    UsageTally *mUsage = nullptr;
 };
 
 #endif // UNDOSERVICE_H

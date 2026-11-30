@@ -27,6 +27,8 @@ For more information see the LICENSE file
 #include "scripting/apiregistry.h"
 #include "scripting/scripthost.h"
 #include "services/editgate.h"
+#include "services/services.h"
+#include "services/usageservice.h"
 
 namespace {
 
@@ -327,6 +329,16 @@ VerbOutcome VerbDispatcher::dispatch(const QString &moduleName, const QString &v
         out.error = mHost.pendingError;
         mHost.pendingError.clear();
         return out;
+    }
+    // ONE VERB (USAGE-STATS-1 stage 4, the signing ruling: verbs are how tests, the console and AI control drive the
+    // platform). Counted once it RAN without a fail(), at the tally's state then: usage.setEnabled(true) counts itself;
+    // an unknown, refused-at-the-door or failed verb counts nothing. While recording is off: one null test, one bool.
+    if (UsageService *usage = mHost.services ? mHost.services->usage : nullptr; usage && usage->enabled()) {
+        const auto method = std::make_pair(mo, chosen.methodIndex());
+        auto key = mUsageKeys.find(method);
+        if (key == mUsageKeys.end())
+            key = mUsageKeys.emplace(method, (moduleName + QLatin1Char('.') + verb).toStdString()).first;
+        usage->tally().note(UsageTally::Kind::Verb, key->second.c_str());
     }
     out.value = returned;
     return out;

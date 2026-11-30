@@ -118,6 +118,7 @@ void UsageService::start()
     mDay = QDateTime::currentDateTimeUtc().date().toString(Qt::ISODate).toStdString();
     mAppVersion = QCoreApplication::applicationVersion().toStdString();
     ++mEpoch;
+    mSpace = nullptr;
     mScenes.clear();
     mMaxGpuPoolMib.reset();
     mFacts = QtConcurrent::run(&machinefacts::read);
@@ -132,6 +133,28 @@ bool UsageService::setEnabled(bool on)
         mScenes.clear();
     }
     return enabled();
+}
+
+void UsageService::noteSpace(const char *from, const char *to)
+{
+    if (!enabled()) return;
+    const auto now = std::chrono::steady_clock::now();
+    mTally.note(UsageTally::Kind::SpaceMs, from,
+                std::chrono::duration_cast<std::chrono::milliseconds>(now - (mSpace ? mSpaceAt : mStart)).count());
+    mTally.note(UsageTally::Kind::SpaceEnter, to);
+    mSpace = to;
+    mSpaceAt = now;
+}
+
+UsageTally::Snapshot UsageService::snapshot() const
+{
+    UsageTally::Snapshot out = mTally.snapshot();
+    // The space on screen: its time so far, its start unmoved (counts() merges it with the space's banked ms).
+    if (mSpace) {
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - mSpaceAt);
+        out.counts[std::size_t(UsageTally::Kind::SpaceMs)].emplace_back(mSpace, std::int64_t(ms.count()));
+    }
+    return out;
 }
 
 void UsageService::sceneClosing()
@@ -172,7 +195,7 @@ void UsageService::queueWrite(bool ended, std::optional<usage::EngineFacts> engi
     Writer::Pending p;
     p.epoch = mEpoch;
     p.facts = mFacts;
-    p.tally = mTally.snapshot();
+    p.tally = snapshot();
     p.session.day = mDay;
     p.session.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - mStart).count();
     p.session.ended = ended;
@@ -227,7 +250,7 @@ QVariantMap UsageService::summary() const
         out.insert(QStringLiteral("machine"), QVariantMap{{QStringLiteral("pending"), true}});
     }
 
-    const UsageTally::Snapshot snapshot = mTally.snapshot();
+    const UsageTally::Snapshot snapshot = this->snapshot();
     QVariantMap kinds;
     for (int kind = 0; kind < UsageTally::kKinds; ++kind) kinds.insert(QString::fromLatin1(UsageTally::kindName(kind)), QVariantMap());
     for (const usage::Count &count : UsageTally::counts(snapshot)) {

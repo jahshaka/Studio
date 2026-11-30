@@ -175,6 +175,8 @@ ShellServices::ShellServices(const Deps &deps, QObject *parent) : QObject(parent
                               },
                               this);
     mAggregate->usage = mUsage;
+    // EVERY EDIT (stage 4): the undo spine notes each push (UndoService dies in destroyPlain, before this service).
+    mUndo->setUsage(&mUsage->tally());
     // THE OPENS (stage 3): LoadTimeline::end hands each run to the tally (a test build only: a Release build installs
     // no sink, so an open copies nothing); unset in ~ShellServices, before the service (a child) dies.
     if constexpr (UsageTally::kRecords) {

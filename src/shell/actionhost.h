@@ -42,6 +42,8 @@ For more information see the LICENSE file
 #include <QVector>
 
 #include <functional>
+#include <string>
+#include <unordered_map>
 
 #include "modules/studiomodule.h"
 
@@ -50,6 +52,7 @@ class QToolBar;
 class QToolButton;
 class QWidget;
 class ShortcutRegistry;
+class UsageTally;
 
 class ActionHost : public QObject
 {
@@ -81,6 +84,9 @@ public:
     /// every-space one. False when no handler ran.
     bool trigger(const QString &id);
     bool hasRow(const QString &id) const;
+    /// THE USAGE TALLY (USAGE-STATS-1 stage 4): a trigger whose handler runs notes one `action` there, keyed by the
+    /// row's id. Null = nothing noted.
+    void setUsage(UsageTally *usage) { mUsage = usage; }
 
     /// A named insertion point at the CURRENT end of `bar`.
     void addToolbarSlot(QToolBar *bar, const QString &slot);
@@ -114,6 +120,13 @@ private:
     std::function<QString()> mCurrentSpace;
     QVector<Row> mRows;
     QHash<QString, QVector<Handler>> mHandlers;
+    /// The tally's keys: each handled row's id as text, interned at handle(). NODE-STABLE (a std::unordered_map
+    /// filled by try_emplace, never assigned): the tally keeps the c_str() pointers and the usage writer reads them
+    /// off the UI thread; a Qt 6 QHash moves its values on rehash and would leave them dangling. They live as long
+    /// as this host, which dies with the window, after shutdown step 2's pool drain joined the writer
+    /// (shell/shelllifecycle.cpp; a drain past its 3 s is a forced exit with no teardown).
+    std::unordered_map<QString, std::string> mUsageKeys;
+    UsageTally *mUsage = nullptr;
     bool mCommitted = false;
     struct Slot { QPointer<QToolBar> bar; QPointer<QAction> marker; };
     QHash<QString, Slot> mSlots;

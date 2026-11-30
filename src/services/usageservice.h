@@ -64,6 +64,10 @@ public:
 
     /// The boundaries' tally (null-free; its notes do nothing while off).
     UsageTally &tally() { return mTally; }
+    /// A space switch (MainWindow::switchSpace; the keys are literals that live for the process): the ms spent in
+    /// `from` since it was entered (since recording started, for the first switch) and one entry to `to`. A
+    /// snapshot adds the space on screen's time so far without moving its start.
+    void noteSpace(const char *from, const char *to);
 
     /// A world closes (past its settle, the scene still whole): its scene row and the engine's facts (the ONE
     /// request), then a write.
@@ -79,6 +83,8 @@ public:
 
 private:
     void start();
+    /// The tally's snapshot with the space on screen's time so far.
+    UsageTally::Snapshot snapshot() const;
     /// A boundary's scene row (a close's, or the open world's at the end) and the engine's facts, then the write.
     void sceneRowAndWrite(bool ended);
     void queueWrite(bool ended, std::optional<usage::EngineFacts> engine = std::nullopt);
@@ -90,6 +96,8 @@ private:
     std::optional<double> mMaxGpuPoolMib = std::nullopt;   ///< the largest GPU pool of the session's boundary reads
     UsageTally mTally;
     std::chrono::steady_clock::time_point mStart;
+    const char *mSpace = nullptr;   ///< the space on screen since the last switch (none before the first)
+    std::chrono::steady_clock::time_point mSpaceAt;
     std::string mDay;
     std::string mAppVersion;
     std::uint64_t mEpoch = 0;   ///< one per recording start: a new epoch is a new session row
