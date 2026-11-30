@@ -22,7 +22,7 @@
 //       cascades are not forced - they resume only where cascade 0, read by their short rays, moves, and are back at
 //       their rest with it - so both answers are fixed points of one operator), every voxel within 1 % of the
 //       Jacobi's radiance - the stop law's own bound (a brick stops once the tail of its series is under a code); the
-//       door is seen to run (every brick of cascade 0 a frame, no outer cascade forced);
+//       door is seen to run (every brick of cascade 0 that can move a frame, no outer cascade forced);
 //   (2) THE SERIES' LIMIT WITH NO ESCAPE (PHOTON-7 10-3 R12: physics, not a picked 3 % around a measured e): a sealed
 //       room escapes nothing, so the reference is the room's LOBE-TRUE fixed point (GATHER-TRUTH-1 stage 0:
 //       tests/gi/reference/room_bounce_series.ref, the transport on the exact lobe per cell of the store's grid, -0.136 ..
@@ -392,12 +392,23 @@ int main(int argc, char **argv)
         // outer cascades holding their state - the feedback's rest, so cascade 0's two answers are fixed points of one
         // operator.
         e->setArm("gi.bounceJacobi", 1.0);
-        run(64);   // the arm latches at the frame's top: its first frame restarts from the direct term, then a pass a frame
+        run(56);   // the arm latches at the frame's top: its first frame restarts from the direct term, then a pass a frame
+        const GiStatus doorLate = m.scene->published().gi;   // (the door's last 8 frames: their books, below)
+        run(8);
+        const GiStatus doorEnd = m.scene->published().gi;
         j64 = read(m.scene);
         e->setArm("gi.bounceJacobi", 0.0);
         run(2);
-        // THE DOOR RAN (the arm can fail): cascade 0 ran EVERY brick a frame through the window (its books land a few
-        // frames late: 56 of the 64 at least), and the cascades outside it were NOT FORCED - the door forces the innermost
+        // THE DOOR RAN (the arm can fail): cascade 0 ran EVERY BRICK THAT CAN MOVE a frame through the window (its books
+        // land a few frames late: 56 of the 64 at least), and the cascades outside it were NOT FORCED. THE MOVABLE BRICKS
+        // (derived from the door's PRE, PhotonBrickFeedback_cs.glsl mode 1): the door meets every brick of cascade 0 each
+        // pass (act.all); a met brick starts unless it is stopped and CANNOT MOVE (its last pass found no voxel re-emitting:
+        // word 5, the sensitivity, 0, no pass pending - its pass would write its direct term alone, which its injection
+        // already wrote), and such a brick is counted refused (args [16]: GiStatus feedbackRefused, per reading). So every
+        // door pass splits cascade 0 into the bricks active (each passed: the door lifts the budget) and the refused ones:
+        // movable = bricks - refused a pass. The refused a pass is read from the door's OWN books over its last 8 frames
+        // (every reading landed there is a door pass's: the books lag under 8 frames), divided by the readings that landed
+        // (feedbackReadings) - so the door's run is jRan >= 56 x movable, its floor as before. The door forces the innermost
         // N alone (PhotonGi.cpp runFeedback: act.all = forceAll && i < forceInner). An outer cascade still RESUMES by its own
         // rule when what its gather sees moves: its voxel sides' TLAS rays read the store by their footprint (the mip whose
         // texel is that wide: jah_rq_hit_radiance.glsl, THE CURRENCY IS THE FOOTPRINT), so a short ray of cascade 1 reads
@@ -408,11 +419,23 @@ int main(int argc, char **argv)
         const unsigned long long outerRan =
             afterJ.cascades.size() > 1 ? afterJ.cascades[1].feedbackBricksRan - atRest.cascades[1].feedbackBricksRan : 0ull;
         const unsigned bricks1 = atRest.cascades.size() > 1 ? atRest.cascades[1].bricks : 0u;
-        std::printf("   the Jacobi's window: cascade 0 ran %llu brick-passes (%.1f a brick), cascade 1 %llu (%.2f a brick)\n",
-                    jRan, bricks0 ? double(jRan) / bricks0 : 0.0, outerRan, bricks1 ? double(outerRan) / bricks1 : 0.0);
+        const unsigned long long lateReadings =
+            doorEnd.cascades[0].feedbackReadings - doorLate.cascades[0].feedbackReadings;
+        const double refusedPass = lateReadings ? double(doorEnd.cascades[0].feedbackRefused -
+                                                         doorLate.cascades[0].feedbackRefused) / double(lateReadings)
+                                                : 0.0;
+        const double ranPass = lateReadings ? double(doorEnd.cascades[0].feedbackBricksRan -
+                                                     doorLate.cascades[0].feedbackBricksRan) / double(lateReadings)
+                                            : 0.0;
+        const double movable0 = double(bricks0) - refusedPass;
+        std::printf("   the door's last 8 frames: %llu readings, %.1f bricks refused a pass (cannot move), %.1f ran a pass: "
+                    "%.1f movable of cascade 0's %u bricks\n", lateReadings, refusedPass, ranPass, movable0, bricks0);
+        std::printf("   the Jacobi's window: cascade 0 ran %llu brick-passes (%.1f a movable brick), cascade 1 %llu (%.2f a "
+                    "brick)\n", jRan, movable0 > 0.0 ? double(jRan) / movable0 : 0.0, outerRan,
+                    bricks1 ? double(outerRan) / bricks1 : 0.0);
         if (doSeries)
-            CHECK(jRan >= 56ull * bricks0 && outerRan < 56ull * bricks1,
-                  "the Jacobi door ran every brick of cascade 0 a frame and forced no outer cascade");
+            CHECK(lateReadings > 0ull && movable0 > 0.0 && double(jRan) >= 56.0 * movable0 && outerRan < 56ull * bricks1,
+                  "the Jacobi door ran every movable brick of cascade 0 a frame and forced no outer cascade");
         }
         // (4) THE RESUME ARM: a lamp over the floor's centre, the room at its rest (the Jacobi's tail stopped first, so
         // every brick the lamp's sphere does not activate is STOPPED) - at the ray tiers' chain only (High, Epic: 128^3, a
