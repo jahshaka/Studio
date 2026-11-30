@@ -119,42 +119,41 @@ CACHES = (("app", ".shadercache", "app-off"), ("engine", ".shadercache-engine", 
 
 def warm_modules(src, build):
     """THE MODULES THIS BUILD's WARM-UP MADE, the set a row of the SPIR-V reads (source.shaders_spirv_valid, the local-array
-    census): of each of the two warm microcode caches - where the warm-up put it (the box root's directory, `warm-app-cache.sh
-    --where <kind>.display`, the root the tree recorded when the environment names none), else <build>/tests/<own> - the
-    entries its -off boot's list names (<build>/tests/<own>.warm-key.used), every listed key present; and THE RAY TIER's
-    built-in SPIR-V (<build>/engine/generated/rayquery/*_spv.h: compiled from the tree at build time, one form by
-    construction). -> ({spirv sha256: [stage, [(source, hash)], spv]}, the built-ins' count); raises ValueError naming what
-    is not warm, not listed or not readable."""
+    census): of each of the two -off boots, THE TREE's OWN COPY of the modules its list names (<build>/tests/<own>.warm-key.used
+    and .used.modules, written from the boot's own home by `shadercache_entries.py used`) - never the box's SHARED cache, which
+    another tree's promotion may replace mid-call (URGENT #254: B5-TRAIN's census rows read "replaced at another key" twice a
+    call) - the stamp at THIS build's key (`warm-app-cache.sh --key`), every listed key present; and THE RAY TIER's built-in
+    SPIR-V (<build>/engine/generated/rayquery/*_spv.h: compiled from the tree at build time, one form by construction).
+    -> ({spirv sha256: [stage, [(source, hash)], spv]}, the built-ins' count); raises ValueError naming what is not warm, not
+    listed or not readable."""
     import hashlib, glob, re, subprocess
     warm = os.path.join(src, "scripts", "warm-app-cache.sh")
     tests = os.path.join(build, "tests")
+    k = subprocess.run(["bash", warm, build, "--key"], capture_output=True, text=True)
+    key = k.stdout.strip().splitlines()[-1] if k.returncode == 0 and k.stdout.strip() else None
+    if not key:
+        raise ValueError("warm-app-cache.sh %s --key answered rc %d (%s): build the tree" % (build, k.returncode,
+                                                                                          k.stderr.strip()[:200]))
     modules = {}
     for name, own, boot in CACHES:
-        r = subprocess.run(["bash", warm, build, "--check", "--only", boot], capture_output=True, text=True)
-        if r.returncode != 0:
-            raise ValueError("the %s cache is not warm at this build's key (%s): run scripts/warm-app-cache.sh %s --only %s - "
-                             "its boot fills the cache and writes its list" % (
-                                 name, (r.stdout.strip() or r.stderr.strip())[:300], build, boot))
-        w = subprocess.run(["bash", warm, build, "--where", name + ".display"], capture_output=True, text=True)
-        if w.returncode not in (0, 3) or (w.returncode == 0 and not w.stdout.strip()):
-            raise ValueError("warm-app-cache.sh --where %s.display answered rc %d (%s)" % (
-                name, w.returncode, w.stderr.strip()[:200]))
-        path = os.path.join(w.stdout.strip() if w.returncode == 0 else os.path.join(tests, own), "microcode.cache")
-        if not os.path.isfile(path):
-            raise ValueError("no %s microcode cache at %s although its warm-up says warm" % (name, path))
-        lst = os.path.join(tests, own + ".warm-key.used")
+        stamp = os.path.join(tests, own + ".warm-key")
+        try:
+            at = open(stamp).readline().strip()
+        except OSError:
+            at = None
+        if at != key:
+            raise ValueError("the %s warm-up is not at this build's key %s (%s): run scripts/warm-app-cache.sh %s --only %s - "
+                             "its boot writes its list and its modules" % (
+                                 name, key, "no stamp" if at is None else "stamped at " + at, build, boot))
+        lst = stamp + ".used"
         keys = read_list(lst)
         if not keys:
-            raise ValueError("no list of the %s warm-up's own modules at %s although it says warm" % (name, lst))
-        try:
-            entries = [(h, spv) for h, spv in read_cache(path) if h in keys]
-        except ValueError as e:
-            raise ValueError("the %s cache cannot be read: %s" % (name, e))
+            raise ValueError("no list of the %s warm-up's own modules at %s although it is stamped at the key" % (name, lst))
+        entries = [(h, spv) for h, spv in read_modules(lst + ".modules") if h in keys]
         gone = keys - {h for h, _ in entries}
         if gone:
-            raise ValueError("%d of the %s warm-up's %d listed modules are no longer in %s (the engine's size cap evicted them "
-                             "since): delete %s and run scripts/warm-app-cache.sh %s --only %s" % (
-                                 len(gone), name, len(keys), path, lst, build, boot))
+            raise ValueError("%d of the %s warm-up's %d listed modules are not in its own copy %s.modules: delete %s and run "
+                             "scripts/warm-app-cache.sh %s --only %s" % (len(gone), name, len(keys), lst, stamp, build, boot))
         for h, spv in entries:
             modules.setdefault(hashlib.sha256(spv).hexdigest(), [stage_of(spv), [], spv])[1].append((name, h[:16]))
     rq = sorted(glob.glob(os.path.join(build, "engine", "generated", "rayquery", "*_spv.h")))
@@ -168,6 +167,43 @@ def warm_modules(src, build):
     return modules, len(rq)
 
 
+MODS_MAGIC = b"JAHMODS1"
+
+
+def write_modules(path, entries):
+    """THE BOOT's OWN MODULES, KEPT BESIDE ITS LIST (URGENT #254): `entries` [(hash hex, spirv)] as "JAHMODS1", uint32 count, per
+    module the 16-byte hash, a uint32 length and the SPIR-V - by temp then rename."""
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(MODS_MAGIC + struct.pack("<I", len(entries)))
+        for h, spv in entries:
+            f.write(bytes.fromhex(h) + struct.pack("<I", len(spv)) + spv)
+    os.replace(tmp, path)
+
+
+def read_modules(path):
+    """[(hash hex, spirv)] of a file write_modules wrote; raises ValueError naming what it cannot read."""
+    try:
+        data = open(path, "rb").read()
+    except OSError as e:
+        raise ValueError("no copy of the warm-up's own modules at %s (%s)" % (path, e.strerror))
+    if data[:8] != MODS_MAGIC or len(data) < 12:
+        raise ValueError("%s is not a JAHMODS1 file" % path)
+    n, off, out = struct.unpack_from("<I", data, 8)[0], 12, []
+    for i in range(n):
+        if off + 20 > len(data):
+            raise ValueError("%s: module %d of %d starts past the end" % (path, i, n))
+        h, ln = data[off:off + 16].hex(), struct.unpack_from("<I", data, off + 16)[0]
+        spv = data[off + 20:off + 20 + ln]
+        if len(spv) != ln:
+            raise ValueError("%s: module %d (%s) declares %d bytes, %d left" % (path, i, h[:16], ln, len(spv)))
+        out.append((h, spv))
+        off += 20 + ln
+    if off != len(data):
+        raise ValueError("%s: %d trailing bytes after %d modules" % (path, len(data) - off, n))
+    return out
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 4 or sys.argv[1] != "used":
         sys.exit("usage: shadercache_entries.py used <cache dir> <out>")
@@ -175,6 +211,16 @@ if __name__ == "__main__":
     if not keys:
         print("shadercache_entries: no readable entry-uses.bin naming this launch's modules in %s - no list" % sys.argv[2])
         sys.exit(1)
+    # THE MODULES THEMSELVES, FROM THE BOOT's OWN HOME (URGENT #254: the census rows read them from the box's SHARED cache, which
+    # another tree's promotion replaced mid-call - B5-TRAIN, both calls): <out>.modules, every listed module the home's cache holds
+    # (a home with no microcode cache holds none of them: an empty copy, and the census names every listed key missing)
+    mc = os.path.join(sys.argv[2], "microcode.cache")
+    try:
+        mods = [(h, spv) for h, spv in read_cache(mc) if h in keys] if os.path.exists(mc) else []
+    except (OSError, ValueError) as e:
+        print("shadercache_entries: the boot's microcode cache in %s cannot be read (%s) - no list" % (sys.argv[2], e))
+        sys.exit(1)
+    write_modules(sys.argv[3] + ".modules", mods)
     tmp = sys.argv[3] + ".tmp"
     with open(tmp, "w") as f:
         f.write("".join(k + "\n" for k in sorted(keys)))

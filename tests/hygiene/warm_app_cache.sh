@@ -49,7 +49,7 @@ fake_print() {   # <toy build>
 }
 fail=0
 # an -off stamp written by hand carries its boot's list as the warm-up writes it (<stamp>.used: the boot's own microcode keys)
-used_by_hand() { printf '%s\n' 01000000000000000200000000000000 > "$1.used"; }
+used_by_hand() { printf '%s\n' 01000000000000000200000000000000 > "$1.used"; printf 'JAHMODS1\000\000\000\000' > "$1.used.modules"; }
 ok() { echo "  ok: $1"; }
 no() { echo "  FAIL: $1"; fail=$((fail + 1)); }
 # the exes the -on stamps name (the driver's per-exe key is the exe's name): two fakes, the same in every call below
@@ -842,6 +842,36 @@ PD=$(where "$PB" engine.display "")
     case " $aN " in *--shader-cache-from*) false ;; *) true ;; esac &&
     ok "R10: scripts/lab/warm.sh hands jahlab the box's engine cache for the warm-up's display state (--shader-cache-from $PD), and nothing with no box root" ||
     no "R10 the lab's warm-up: rc $rW argv [$aW] where [$PD] '$(echo "$oW" | tail -1)' / no root rc $rN argv [$aN] '$(echo "$oN" | tail -1)'"
+# R11 THE CENSUS READS THE TREE's OWN COPY (URGENT #254: B5-TRAIN's census rows read the box's SHARED cache, which another tree's
+# promotion replaced mid-call - "the shared cache was replaced at another key since", twice a call): a toy tree warm at its key
+# (its two -off stamps, each list and its .used.modules copy of two modules; one ray built-in), the box's shared caches then
+# REPLACED by another key's promotion (their manifests' layer keys moved) - shadercache_entries.warm_modules still answers the
+# tree's own four modules and the built-in; the stamp at another key is refused, named (red on the old reader: the shared
+# cache read through --check, "replaced at another key")
+toy_tree "$T/sC"; CB="$T/sC/build"; ck=$("$W" "$CB" --key)
+CA=$(where "$CB" app.display); CE=$(where "$CB" engine.display); toy_cache "$CA" 1 2; toy_cache "$CE" 1 2
+mkdir -p "$CB/engine/generated/rayquery"; printf 'static const unsigned x[] = { 0x07230203, 0x00010000, 0x00000001 };\n' > "$CB/engine/generated/rayquery/x_spv.h"
+python3 -I - "$SRC/tests/support" "$CB/tests" "$ck" <<'P'
+import os, sys
+sys.path.insert(0, sys.argv[1]); import shadercache_entries as s
+t, key = sys.argv[2], sys.argv[3]
+for own, base in ((".shadercache", 1), (".shadercache-engine", 3)):
+    st = os.path.join(t, own + ".warm-key")
+    open(st, "w").write("%s\nk1 k2 \nsets none\n" % key)
+    keys = ["%02d%030d" % (base + i, 0) for i in range(2)]
+    open(st + ".used", "w").write("".join(k + "\n" for k in keys))
+    s.write_modules(st + ".used.modules", [(k, b"\x03\x02\x23\x07" + k.encode()) for k in keys])
+P
+for d in "$CA" "$CE"; do sed -i 's/ k[12]$/ k9/' "$d/cache-manifest.txt"; done   # another key's promotion replaced them
+wm() { JAH_SHADER_CACHE_ROOT="$SR" python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1] + "/tests/support"); import shadercache_entries as s
+try:
+    m, n = s.warm_modules(sys.argv[1], sys.argv[2]); print("modules %d built-ins %d" % (len(m), n))
+except ValueError as e:
+    print("REFUSED %s" % e)' "$SRC" "$CB" 2>&1; }
+o11=$(wm); sed -i "1s/.*/0000000000000000/" "$CB/tests/.shadercache.warm-key"; o11b=$(wm)
+[ "$o11" = "modules 5 built-ins 1" ] && case "$o11b" in "REFUSED the app warm-up is not at this build's key $ck (stamped at 0000000000000000)"*) true ;; *) false ;; esac &&
+    ok "R11: the census reads the tree's OWN copy of its warm-up's modules - the box's shared caches replaced by another key's promotion change nothing ($o11); a stamp at another key is refused, named" ||
+    no "R11 the census's own copy: [$o11] [$(echo "$o11b" | cut -c1-160)]"
 fi
 # THE LAST LINE IS THE VERDICT (CODING_RULES § 4: `<name>: PASSED` or `<name>: FAILED (<n>)`, a non-zero exit on failure)
 echo "tooling.warm_app_cache ($PART): $([ $fail = 0 ] && echo PASSED || echo "FAILED ($fail)")"

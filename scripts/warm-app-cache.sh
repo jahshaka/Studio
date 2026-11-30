@@ -306,6 +306,8 @@ cold_why() {   # <shared> <stamp> [<sets digest>]: empty when warm at the key, e
     elif [ $# -ge 3 ] && [ "$(sed -n 3p "$2")" != "$3" ]; then echo "the rows' test tiers changed since (test-boot-sets.txt)"
     elif [ ! -s "$2.used" ]; then echo "no list of the warm-up's own modules beside its stamp (the shared cache is a union: a" \
         "row that reads it reads only that list, NONDET-1 stage 4)"
+    elif [ ! -s "$2.used.modules" ]; then echo "no copy of the warm-up's own modules beside its stamp (the census rows read the" \
+        "tree's own copy, never the shared cache another tree's promotion replaces: URGENT #254)"
     fi
 }
 # THE ROWS' TEST TIERS (tests/CMakeLists.txt writes them at configure): the app-off boot boots each once after the self-test
@@ -565,8 +567,10 @@ memo_take() {   # the cold boots this call asked for, from <root>/memo
         esac
         [ -f "$MEMO.$b" ] && [ -n "$(why_of "$b")" ] || continue
         [ -z "$x" ] || [ "$(sed -n 2p "$MEMO.$b")" = "$(exe_id "$x")" ] || continue
-        if [ -z "$x" ]; then   # an -off memo carries the boot's own list (cold_why), or is not taken
-            [ -s "$MEMO.$b.used" ] && cp "$MEMO.$b.used" "$st.used.$$" && mv -f "$st.used.$$" "$st.used" || continue
+        if [ -z "$x" ]; then   # an -off memo carries the boot's own list and modules (cold_why), or is not taken
+            [ -s "$MEMO.$b.used" ] && [ -s "$MEMO.$b.used.modules" ] || continue
+            cp "$MEMO.$b.used.modules" "$st.used.modules.$$" && mv -f "$st.used.modules.$$" "$st.used.modules" || continue
+            cp "$MEMO.$b.used" "$st.used.$$" && mv -f "$st.used.$$" "$st.used" || continue
         fi
         cp "$MEMO.$b" "$st.$$" && mv -f "$st.$$" "$st" && stamp_inputs "$st" && got="$got $b"
     done
@@ -575,6 +579,7 @@ memo_take() {   # the cold boots this call asked for, from <root>/memo
 }
 memo_write() {   # <boot> <stamp> <why>: the box's record at this key, by temp then rename (a half-written memo is never read)
     [ -n "$MEMO" ] || return 0
+    if [ -f "$2.used.modules" ]; then cp "$2.used.modules" "$MEMO.$1.used.modules.$$" && mv -f "$MEMO.$1.used.modules.$$" "$MEMO.$1.used.modules" || return 0; fi
     if [ -f "$2.used" ]; then cp "$2.used" "$MEMO.$1.used.$$" && mv -f "$MEMO.$1.used.$$" "$MEMO.$1.used" || return 0; fi
     cp "$2" "$MEMO.$1.$$" && mv -f "$MEMO.$1.$$" "$MEMO.$1" && echo "warm-app-cache: the box's memo written at $KEY ($1: $3)"
 }
@@ -743,7 +748,7 @@ boot() {
     local t0 rc wall skipped waited w n0=""
     [ -f "$shared/cache-manifest.txt" ] && n0=$(shaders_of "$shared")   # (the memo's proof: the engine's own count, after)
     t0=$(now_ns)
-    rm -f "$stamp.used.new"   # THE BOOT's OWN LIST (fresh_home --used): written by this boot or not at all
+    rm -f "$stamp.used.new" "$stamp.used.new.modules"   # THE BOOT's OWN LIST AND MODULES (fresh_home --used): this boot's or none
     # THE HOLD's LABEL NAMES THE KEY IT WARMS (WARM-SHARE-1 S2): a miss is a hold "warm-app-cache (<boot>) at <key>" in the hold
     # log, a hit is none - the saving MEASURED, never predicted
     # THE DRIVER's CACHE OFF for this boot (URGENT #100): every pipeline is compiled into the engine's VkPipelineCache,
@@ -796,12 +801,14 @@ boot() {
     # THE STAMP CARRIES THE BOOT's OWN LIST (NONDET-1 stage 4, the lead's ruling 2026-11-29): the shared cache is a union of
     # every tree's forms at this cache id, so a row that reads it (source.shaders_spirv_valid, source.shader_local_arrays)
     # reads only the microcode keys this boot used - no list, no stamp
-    if [ ! -s "$stamp.used.new" ]; then
-        echo "warm-app-cache: the $name boot passed but wrote no list of its own modules (fresh_home --used: no readable" \
-             "entry-uses.bin in its home) - not stamped: its log $log"
+    # ...AND ITS OWN MODULES (URGENT #254: those rows read the shared cache, which another tree's promotion replaced mid-call;
+    # they read the tree's own copy now, <stamp>.used.modules - fresh_home --used writes it from the boot's home)
+    if [ ! -s "$stamp.used.new" ] || [ ! -s "$stamp.used.new.modules" ]; then
+        echo "warm-app-cache: the $name boot passed but wrote no list of its own modules or no copy of them (fresh_home --used:" \
+             "no readable entry-uses.bin or microcode cache in its home) - not stamped: its log $log"
         return 0
     fi
-    mv -f "$stamp.used.new" "$stamp.used"
+    mv -f "$stamp.used.new.modules" "$stamp.used.modules" && mv -f "$stamp.used.new" "$stamp.used"
     if [ "$name" = app-off ]; then
         printf '%s\n%s\n%s\n' "$KEY" "$(layer_keys "$shared")" "$SETS_DIGEST" > "$stamp"
     else
