@@ -1,17 +1,20 @@
 #!/bin/bash
-# rtreflect.contact (PHOTON-7 stage 6, AB E15 / ONE_PICTURE C3; READ_A findings 1 and 2) — THE CONTACT MEETS ITS
-# REFLECTION, AND NO RAY HITS ITS OWN SURFACE. jahlab, 1920x1080 (the 45-degree view the projection below assumes), 50
-# frames a shot (the mirror is the lobe's centre ray: exact on its first frame; 50 clears the reflection's first
-# samples and the GI's first frames) - the crease's shot at the rest, every reader held ((d) below). Two sessions:
-#   photon-ramp: the 0.00 strip's post on its 10 cm matte black FOOT (0.02-0.12 m), an emitter above it, from 2.4 m
-#     (envcam 2) and 1 m (envcam 3) - THE HYBRID, the one shape (PHOTON-7-9A, the owner's ruling: the screen trace first
-#     where the previous picture vouches for the hit, the ray from the lifted origin elsewhere; no mode).
-#   photon-contact: the same mark on a CHAINED, CORRUGATED mirror floor (a welded grid each of whose vertices sits 0.2 mm
-#     above or below the plane by a hashed sign: Atom's cut draws coarse clusters, parts of which lie BELOW level 0,
-#     while every ray traces level 0) beside a FLAT LEVEL-0 mirror (x < -2.2: a box), from 2.4 m and 1 m (envcams 1,
-#     2); the CREASE, a bright matte block standing on the chained floor, from 3.4 m (envcam 3, the Photon view's
-#     reflections alone); and the CONTROLS at envcams 1 and 2: rays.originCut 0 (the origin's drawn term off), then
-#     rays.originPoint 0 as well (the depth-rebuilt point's term off: the float bound alone).
+# rtreflect.contact.seam / rtreflect.contact.crease (PHOTON-7 stage 6, AB E15 / ONE_PICTURE C3; READ_A findings 1 and
+# 2) — THE CONTACT MEETS ITS REFLECTION, AND NO RAY HITS ITS OWN SURFACE. TWO ROWS, ONE PER PROOF (CODING_RULES § 5; the
+# lead's ruling on GATHER-TRUTH-1 launch 42): the part argument picks the sessions and the laws - `seam` laws (a)-(c),
+# `crease` law (d). jahlab, 1920x1080 (the 45-degree view the projection below assumes), 50 frames a shot (the mirror is
+# the lobe's centre ray: exact on its first frame; 50 clears the reflection's first samples and the GI's first frames) -
+# the crease's shot at the rest, every reader held ((d) below). The sessions:
+#   seam, photon-ramp: the 0.00 strip's post on its 10 cm matte black FOOT (0.02-0.12 m), an emitter above it, from
+#     2.4 m (envcam 2) and 1 m (envcam 3) - THE HYBRID, the one shape (PHOTON-7-9A, the owner's ruling: the screen trace
+#     first where the previous picture vouches for the hit, the ray from the lifted origin elsewhere; no mode).
+#   seam, photon-contact: the same mark on a CHAINED, CORRUGATED mirror floor (a welded grid each of whose vertices sits
+#     0.2 mm above or below the plane by a hashed sign: Atom's cut draws coarse clusters, parts of which lie BELOW level
+#     0, while every ray traces level 0) beside a FLAT LEVEL-0 mirror (x < -2.2: a box), from 2.4 m and 1 m (envcams 1,
+#     2); and the CONTROLS there: rays.originCut 0 (the origin's drawn term off), then rays.originPoint 0 as well (the
+#     depth-rebuilt point's term off: the float bound alone).
+#   crease, photon-contact: the CREASE, a bright matte block standing on the chained floor, from 3.4 m (envcam 3, the
+#     Photon view's reflections alone), its own session.
 # THE LAWS (the mirror's geometry and the origin law, exact):
 #   (a) THE SEAM AT THE CONTACT - the rows between the foot's contact line (y 0.02) and its reflection's first dark row -
 #       <= 1 px, every arm (measured down the foot's column, c3.py's method, spikes/photon-2/round5/ramp).
@@ -51,23 +54,29 @@
 #       crease: the side pick before the fix) keeps the drawn plane under level 0 and hits its own floor: a one-row line
 #       along the crease (measured with the old pick: 132 of 747 columns; with the fix 0).
 #       A LAW OF THE HELD PICTURE (the lead's ruling on GATHER-TRUTH-1 launch 41): the crease is shot AT REST, every
-#       reader held (`rest 400 held`). Before the rest a mirror pixel's ONE frame of memory (jah_reflect_draw.glsl:171-172,
+#       reader held (`rest 500 held`, its own session). Before the rest a mirror pixel's ONE frame of memory (jah_reflect_draw.glsl:171-172,
 #       :178-183) shows its hit's C2 lobe draw unaveraged - one secondary ray a pixel a frame (rq_reflect.comp:1089-1092) -
 #       and the first floor row (the ray's: the screen does not vouch at the crease) steps on 3-10 of 748 columns by 2-5
 #       codes (16 at frame 50; spikes/gt1/GT1-LAUNCH41.md section 2); at the rest 0. That transient is DECLARED at 1.9
 #       (OPEN_REDS: REFLECT-ESTIMATOR-1, the C2 draw against the memory), never this law's. THE HELD LINE THIS LAW CAUGHT
 #       LAST: the block's lowest CARD texel row answering the first floor row's ray (241 of 747 columns at GATHER-TRUTH-1
 #       stage 6) - the cards' open test and buried test missing the block's base (stage 8 (f), irisgl 138d65fc / 5e593165
-#       / cab2d75c); its red AT REST with those three reverted: spikes/m1d/red-once/rtreflect.contact.txt. Every ray hit
+#       / cab2d75c); its red AT REST with the open test's part reverted: spikes/m1d/red-once/rtreflect.contact.crease.txt
+#       (194 of 747; the seam's red once with the lift terms off: rtreflect.contact.seam.txt). Every ray hit
 #       answered by its instance's constant (reflect.flatHits) reads 0 columns - the trace and its lift are right. (Its
 #       old cause (1), a Photon term view's screen source, was fixed by 23e5d5b0.)
 # THE BASE (photon-2 round 5, the 1/2-cell bias + tMin, Both): at 1 m the reflected foot ENTIRELY missing (SEAM 99.3
 # rows, the top edge 84.9 rows off); at 2.4 m SEAM 7.4 rows, the edge 5.7 off.
-# 8 shots x 50 + the crease's rest (315 frames measured at m1a f6d55b946, every reader held) = 715 frames; two jahlab
-# sessions.
-# usage: contact.sh <jahlab> <work dir>
+# seam: 8 shots x 50 = 400 frames, two jahlab sessions; crease: the rest from a fresh boot, one session (LAB REST after
+# 379 frames at m1a 3f58e2fcf, every reader held; the settle's bound 500).
+# usage: contact.sh <jahlab> <work dir> seam|crease
 set -u
-LAB=${1:?jahlab}; WD=${2:?work dir}
+LAB=${1:?jahlab}; WD=${2:?work dir}; PART=${3:?part: seam or crease}
+case "$PART" in
+    seam) RUNS="ramp:photon-ramp chained:photon-contact" ;;
+    crease) RUNS="crease:photon-contact" ;;
+    *) echo "FAIL: part '$PART' (seam or crease)"; exit 1 ;;
+esac
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
 rm -rf "$WD"; mkdir -p "$WD"
 cat > "$WD/ramp.lab" <<S
@@ -88,11 +97,6 @@ shot chained-2p4
 envcam 2
 frames 50
 shot chained-1m
-photon reflections
-envcam 3
-rest 400 held
-shot crease-3p4
-photon off
 arm rays.originCut 0
 envcam 1
 frames 50
@@ -109,18 +113,26 @@ frames 50
 shot nopoint-1m
 quit
 S
-for run in ramp:photon-ramp chained:photon-contact; do
+cat > "$WD/crease.lab" <<S
+routes gather reflection store
+photon reflections
+envcam 3
+rest 500 held
+shot crease-3p4
+quit
+S
+for run in $RUNS; do
     name=${run%%:*}; env=${run#*:}
     "$LAB" --headless --no-stdin --size 1920x1080 --data-root "$WD/data" --env "$env" --script "$WD/$name.lab" \
         > "$WD/$name.log" 2>&1
     rc=$?
     [ $rc -eq 0 ] || { echo "FAIL: jahlab ($name) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR' "$WD/$name.log" | head; tail -5 "$WD/$name.log"; exit 1; }
 done
-python3 -I - "$WD/data/shots" <<'PY'
+python3 -I - "$WD/data/shots" "$PART" <<'PY'
 import math, os, sys
 import numpy as np
 from PIL import Image
-shots = sys.argv[1]
+shots = sys.argv[1]; part = sys.argv[2]
 fails = []
 TY = math.tan(math.radians(22.5))
 DRIFT = 2.0   # Mesh.h kLevelDriftOverBound (the bake's ship law atom2.one_step_drift_bound)
@@ -265,8 +277,9 @@ def crease(name):
           (name, cols, lineCols, (' ' + str(worst)) if worst else ''))
     if cols < 200: fails.append('%s: the crease spans %d columns (< 200): the fixture moved' % (name, cols))
     if lineCols: fails.append('%s: %d columns of the crease hit their own floor (a line along it)' % (name, lineCols))
-for name, eye, gate in (('hybrid-2p4', (-1.88, 1.02, -0.8), 'hybrid'), ('hybrid-1m', (-1.88, 0.62, -2.2), 'hybrid'),
-                        ('chained-2p4', (-1.88, 1.02, -0.8), ''), ('chained-1m', (-1.88, 0.62, -2.2), '')):
+SEAMS = (('hybrid-2p4', (-1.88, 1.02, -0.8), 'hybrid'), ('hybrid-1m', (-1.88, 0.62, -2.2), 'hybrid'),
+         ('chained-2p4', (-1.88, 1.02, -0.8), ''), ('chained-1m', (-1.88, 0.62, -2.2), ''))
+for name, eye, gate in (SEAMS if part == 'seam' else ()):
     seam(name, eye, gate)
 # (c) EVERY ARM AT EVERY DISTANCE, each gated on its own (the lead's round-7 ruling - no one-of-two acceptance):
 #   the law: neither floor's band holds a ray that hit its own floor;
@@ -277,7 +290,7 @@ for name, eye, gate in (('hybrid-2p4', (-1.88, 1.02, -0.8), 'hybrid'), ('hybrid-
 #     sub-pixel snap are real there (measured 24,326 px); at 1 m it is printed, not gated: there the errors (~2 um) are
 #     under the float bound's own 4 ulps of the world coordinates (~1.7 um), so its green is the physics, not a blind arm.
 DIST = (('2p4', (-1.88, 1.02, -0.8)), ('1m', (-1.88, 0.62, -2.2)))
-for d, eye in DIST:
+for d, eye in (DIST if part == 'seam' else ()):
     law = selfHits('chained-' + d, eye) or {}
     for floor in ('chained', 'flat'):
         n = law.get(floor)
@@ -290,9 +303,10 @@ for d, eye in DIST:
     bare = selfHits('nopoint-' + d, eye) or {}
     if d == '2p4' and bare.get('chained') == 0:
         fails.append('nopoint-2p4: THE POINT TERM\'S CONTROL IS GREEN - the float bound alone clears the chained floor')
-crease('crease-3p4')
+if part == 'crease':
+    crease('crease-3p4')
 for f in fails: print('FAIL: ' + f)
-print('rtreflect.contact: %s' % ('FAIL' if fails else 'PASS'))
+print('rtreflect.contact.%s: %s' % (part, 'FAIL' if fails else 'PASS'))
 sys.exit(1 if fails else 0)
 PY
 exit $?

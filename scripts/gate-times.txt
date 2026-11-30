@@ -240,7 +240,6 @@ pool.editor::tier 0.92  quiet n=44
 pool.editor::undo_macro 1.63  quiet n=45
 preview.lifecycle 1.19  solo 2026-11-23 at 3c36d2053 (spec.sh reprice, run 20261123T211231-3c36d2053-p3548533)
 rigperf.smoke 1.16  solo 2026-11-23 at 3c36d2053 (spec.sh reprice, run 20261123T211233-3c36d2053-p3549516)
-rtreflect.contact 52.71  solo 2026-11-30 at 8ef1e0f6e (spec.sh reprice, run 20261130T143244-8ef1e0f6e-p1667156, load 1.77/28)
 rtreflect.lamp_step_held.ref 17.56  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T050619-e4427ba87, 1-min load 2.5; V2 plan 0.2)
 rtreflect.lamp_step_held.step 37.10  loaded (70-90 % CPU-idle, three lanes on the card), the card lock held, :77, warm (HARNESS-3 (f), 2026-10-29, at photon-7 188268ffc: rtreflect.lamp_step_held split by proof - `rest 1200` (234) + the step + its 1,200-frame window (held at 522) + (e); 1,437 frames)
 rtreflect.still_after_stop.hold 14.56  solo 2026-11-20 at c36f9c492 on the RTX 5060 Ti box, a full run (its law red), the card lock held (spec.sh reprice by hand)
@@ -777,3 +776,5 @@ gi.photon_window_wall 6.16  solo 2026-11-30 at 5a4646153 (spec.sh reprice, run 2
 gi.voxel_casters.object 2.61  solo 2026-11-30 at ea1b5eabb (spec.sh reprice, run 20261130T090041-ea1b5eabb-p1830003)
 gi.voxel_casters.light 2.82  solo 2026-11-30 at 5a2f5b1b8 BY HAND (spec.sh reprice's solo run 20261130T093655-5a2f5b1b8-p2963510, junit 2.81879 s; refused as no price at a 1-minute load 2.85 over the quiet bar 2.4: an upper bound)
 engine.gather_nee_uniform 0.00  solo 2026-11-30 at fca863665 (spec.sh reprice, run 20261130T140656-fca863665-p925527, load 1.99/28)
+rtreflect.contact.seam 42.02  by hand (spec.sh reprice, 2026-11-30): solo, alone in its own ctest call under rig.sh run, at m1a 3f58e2fcf + the split, load 3.76/28
+rtreflect.contact.crease 18.68  by hand (spec.sh reprice, 2026-11-30): solo, alone in its own ctest call under rig.sh run, at m1a 3f58e2fcf + the split, load 2.31/28
