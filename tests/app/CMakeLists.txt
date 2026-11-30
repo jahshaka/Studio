@@ -61,6 +61,9 @@ foreach(_half default fixture)
     set_tests_properties(app.engine_selftest_validation.${_half} PROPERTIES
         ENVIRONMENT "${JAH_SELFTEST_ENV}VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation;JAHSHAKA_SELFTEST_SHORT=1"
         TIMEOUT 60 LABELS "app")  # the 60 s cap (URGENT #48); the short run (PHOTON-7 stage 10: the fixed frames a quarter)
+    # ITS LAW READS EVERY VULKAN CALL (REDS-C): every engine or fork change that is code reaches it (gate-scope *whole-engine),
+    # so no record of it is served across one
+    set_property(TEST app.engine_selftest_validation.${_half} PROPERTY JAH_WHOLE_ENGINE TRUE)
 endforeach()
 
 # app.engine_selftest_shapes.{alone,after_default} — FIXTURE B IS A FUNCTION OF ITS OWN SCENE (URGENT #157; the law and

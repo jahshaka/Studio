@@ -40,7 +40,9 @@ ROOT = os.environ.get("JAH_SCOPE_ROOT") or os.path.dirname(os.path.dirname(os.pa
 # is a name prefix: `engine.atom_`); special tokens: *engine-fixtures (every compiled row linking the engine archive),
 # *picture (THE PICTURE SET: hdr ssr looks mirror and every app row / pool arm whose script takes a screenshot),
 # *screenshots (the picture set's script part alone), *engine-scripts (every row whose COMMAND runs jahengine: the
-# engine's script rows, by their command line - never a list of names). The shared headers go through header_symbols; OgreEngine.cpp,
+# engine's script rows, by their command line - never a list of names), *whole-engine (every row registered with
+# JAH_WHOLE_ENGINE: its law reads every Vulkan call - the validation pair; every engine code or medium and every fork file a
+# component line reaches adds it). The shared headers go through header_symbols; OgreEngine.cpp,
 # OgreScene.cpp and OgreView.cpp through the function maps below. The whole-engine guard at every merge is the six hashes.
 ENGINE_SUBSYSTEMS = [
     # THE ENGINE's SCRIPT HOST (SCRIPT-IN-ENGINE-1): the value and the registry, the host, the language bindings, the
@@ -933,6 +935,7 @@ def load_inventory(build):
             "sites": sites,
             "serial": bool(props.get("RUN_SERIAL")),
             "env": list(props.get("ENVIRONMENT", []) or []),
+            "whole_engine": bool(props.get("JAH_WHOLE_ENGINE")),   # its law reads every Vulkan call (*whole-engine)
             # A HOME WIPE vs A RUN FIXTURE (TESTING-CLEANUP-2B fix round 3 F3): `fixture_setup` means a fixture's
             # WIPE (fresh_home.sh, samples' freshhome.cmake, an `sh -c "rm -rf …"`) — ~10 ms, never a gating row; a
             # real run that ALSO sets up a fixture (threading.newproject_stall for its inspector, material_tabs for
@@ -1247,6 +1250,14 @@ class Selection:
                 continue
             if d == "*engine-fixtures":
                 self.add(sorted(self.engine_fixture_rows()), f"{why} [every engine fixture]")
+                continue
+            if d == "*whole-engine":
+                # THE ROWS WHOSE LAW READS EVERY VULKAN CALL (REDS-C; B7-TRAIN's close: the validation pair was SERVED RED
+                # from ce7e5e6b0 past irisgl 834828f3, its fix in OgreRayQuery.cpp, whose table line names gi, rtreflect and
+                # shadow only): a row registered with JAH_WHOLE_ENGINE (tests/app/CMakeLists.txt) is reached by every
+                # engine or fork change that is code, green side and red side alike (ci_gate_check's Reach)
+                self.add(sorted(n for n, t in self.inv.items() if t.get("whole_engine")),
+                         f"{why} [every row whose law reads every Vulkan call: JAH_WHOLE_ENGINE]")
                 continue
             if d == "*engine-scripts":
                 self.add(sorted(n for n, t in self.inv.items()
@@ -1619,6 +1630,8 @@ class Selection:
                     self._moved.discard(p)
                     self.rationale.append((p, "comments/whitespace only → nothing reached"))
                     return
+            if depth == 0 and re.match(r"^irisgl/engine/(src|include|media)/", p) and not p.endswith(".md"):
+                self.expand(["*whole-engine"], [], f"{tag}: engine code")
             self.engine_path(p, tag, depth, notes)
             if depth == 0: self.rationale.append((p, "; ".join(notes)))
             return
@@ -1766,7 +1779,7 @@ class Selection:
                 key = "none" if toks == "none" else " ".join(toks)
                 hits[key] += 1
                 if toks != "none":
-                    self.expand(toks, [], f"{tag}: fork {f} (component {pat[:48]})")
+                    self.expand(list(toks) + ["*whole-engine"], [], f"{tag}: fork {f} (component {pat[:48]})")
         if depth == 0:
             self.rationale.append((p, f"fork pin {(old or '?')[:9]} -> {(new or '?')[:9]}: {len(files)} fork file(s) "
                                       f"by component {dict(hits)} (+ the six hash lines at the merge)"))
