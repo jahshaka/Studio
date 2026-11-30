@@ -27,6 +27,9 @@
 //       skipped (upstream's checksum) - differs from it.
 //   (7) A RE-PARSE IS SAVED (SHADER-SYSTEM-1 7a, R5): after a template edit, the launch that re-parsed the recipes saves
 //       the layer with the live checksum (the header read back), so the next launch loads in date.
+// The microcode row holds one more:
+//   (8) A RECOMPILE IS NOT A USE (SHADER-REDS): an entry a replay compiled and nothing used is not stamped with the
+//       launch (only what a draw or dispatch used is); it is kept, older than this launch's uses.
 // engine.shader_cache_temps (NOQT-CORE-1 stage 1, the engine link; --temps) - A KILLED WRITE's TEMP IS SWEPT AT THE NEXT
 // OPEN, A LIVE WRITER's NEVER: every cache write stages "<name>.tmp-<pid>-<serial>" (iris::files) and a write killed before
 // its rename used to leave it in the directory for ever, outside the manifest and the cap (OgreShaderCache.cpp load):
@@ -266,6 +269,14 @@ struct MicrocodeToy final : Toy {
         std::memcpy(m->getPtr(), name, std::strlen(name));
         gpm().addMicrocodeToCache(source, m);                         // built = used
     }
+    /// An entry MADE with no use: a replay's compile (HlmsDiskCache's replay of a recipe whose microcode is not in the map).
+    void replayMake(const char *name) {
+        Ogre::GpuProgramManager::JahReplayScope replay;
+        Ogre::GpuProgramManager::Microcode m = gpm().createMicrocode(16u);
+        std::memset(m->getPtr(), 0, 16u);
+        std::memcpy(m->getPtr(), name, std::strlen(name));
+        gpm().addMicrocodeToCache(std::string("source of ") + name, m);
+    }
     void end() override { cache->saveWhole(boot.root.get()); cache->flushWrites(30000u); cache->finishWrites(); cache.reset(); }
 };
 
@@ -469,6 +480,27 @@ static int run(const std::string &mode) {
     if (mode == "--microcode") {
         std::printf("\n== the microcode layer ==\n");
         runLaws(dir, [](const std::string &c) { return std::unique_ptr<Toy>(new MicrocodeToy(c)); });
+        {   // (8) A RECOMPILE IS NOT A USE (SHADER-REDS): a launch that uses A and whose replay compiles R stamps A with
+            // itself and R with an older launch - the warm-up's used list (tests/support/shadercache_entries.py
+            // launch_keys: stamp == launch) holds what a draw used, never what a replay recompiled. RED before: a new
+            // entry was stamped with the launch (EntryUses.h), 2 entries "used". CONTROL: R is in the saved table.
+            const std::string c = dir + "/replay";
+            mkdirs(c);
+            MicrocodeToy t(c);
+            t.begin(kRoomy); t.use("A"); t.end();                       // launch 1 makes A (no sidecar yet: untrusted)
+            t.begin(kRoomy); t.use("A"); t.replayMake("R"); t.end();    // launch 2: A used, R recompiled by a replay
+            const std::string bytes = readFile(c + "/entry-uses.bin");
+            UseTable table;
+            std::uint32_t launch = 0;
+            const bool read = readUseTable(bytes.data(), bytes.size(), table, launch);
+            unsigned held = 0, now = 0;
+            for (const auto &e : table)
+                if (e.first.layer == kUsesMicrocode) { ++held; now += e.second == launch ? 1u : 0u; }
+            CHECK(read && held == 2u, "(8) CONTROL: the saved table holds both microcode entries, A and the replay's R (%u)",
+                  held);
+            CHECK(read && now == 1u, "(8) the launch that used A and recompiled R stamped %u entr%s with itself (bar 1: A "
+                                     "alone - a recompile is not a use)", now, now == 1u ? "y" : "ies");
+        }
     } else if (mode == "--hlms") {
         std::printf("\n== the hlms layer ==\n");
         mkdirs(dir + "/unlit");

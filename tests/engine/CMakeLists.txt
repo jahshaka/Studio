@@ -275,6 +275,26 @@ jah_gpu_row(engine.smaa_preset_picture CLASS engine FRAMES 32
          COMMAND test_engine_smaa_up_front picture
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.smaa_preset_picture PROPERTIES TIMEOUT 60 LABELS "engine")
+# engine.custom_piece_cached (SHADER-REDS, the in-frame compile class) - A GRAPH MATERIAL's PERMUTATIONS COME BACK FROM
+# THE SHADER CACHE: two engines on the fixture's own cache (emptied at its start), a lit cube, then a custom piece set on
+# its material; the second engine's frames compile 0 of the piece's permutations (the entries its load kept aside come
+# back when the piece registers: fork Hlms::jahRestoreDeferredEntries), the first's compile them (the control)
+# (test_engine_custom_piece_cached.cpp).
+add_executable(test_engine_custom_piece_cached test_engine_custom_piece_cached.cpp)
+set_target_properties(test_engine_custom_piece_cached PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_custom_piece_cached PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_engine_custom_piece_cached PRIVATE JahshakaEngine)
+add_dependencies(test_engine_custom_piece_cached JahshakaEngineMedia)
+jah_gpu_row(engine.custom_piece_cached CLASS engine FRAMES 16
+         COLD "its subject is a piece's permutations compiling once and coming back from the cache: the fixture's own cache, emptied at its start"
+         COMMAND test_engine_custom_piece_cached
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.custom_piece_cached PROPERTIES TIMEOUT 60 LABELS "engine")
 # sky.clones_share_pipelines (SHADER-SYSTEM-1 7a, R1) - A SECOND SCENE's SKY BUILDS NO LOW-LEVEL PIPELINE: the per-scene
 # clones of the sky, sun disc and height fog materials share one pipeline (the low-level key is the content), with
 # scene A's builds as the control (test_engine_sky_clones_share.cpp).
