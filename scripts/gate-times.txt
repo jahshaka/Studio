@@ -814,3 +814,4 @@ document.scene_tree 0.08  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 202
 document.world_stored 0.35  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T200002-1807c689d-p2896708, load 0.81/28)
 project.reopen_as_saved 5.80  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T200003-1807c689d-p2896757, load 0.79/28)
 project.reopen_as_saved.fresh_home 0.20  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T200003-1807c689d-p2896757, load 0.81/28)
+engine.own_time_law 0.00  solo 2026-11-30 at da1ef96f9 (spec.sh reprice, run 20261130T213241-da1ef96f9-p3649375, load 2.22/28)
