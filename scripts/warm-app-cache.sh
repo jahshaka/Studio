@@ -219,6 +219,16 @@ identity_inputs() {   # the build's own app prints them (never --app: a guard ro
     printf '%s\n' "$p" | grep -v '^shader-identity '
     gpu_line
 }
+# THE BINARIES IT KEYS ON AND BOOTS, BUILT FIRST (URGENT #248, GT-1 launch 21: a `--code` relinked the app but not jahlab, and
+# the engine-off boot - jahlab's - stamped the box store warm at the app's identity with the OLD ray SPIR-V): the app (whose
+# identity is the key), the app and jahlab it boots - each only when it is an artefact of this build (a guard row's fake is
+# not) - by scripts/row_targets.py --ensure (a current target is ninja's no-op). A read-only call builds nothing, and nor does
+# a TOY's call (any of --tests-dir/--app/--lab/--cold-rows: it boots its fakes, and its build dir may be a real tree's)
+if [ "$RO" = 0 ] && [ -z "$FAKED" ]; then
+    python3 "$SRC/scripts/row_targets.py" --ensure -- "$BUILD/bin/Jahshaka" "${APP:-$BUILD/bin/Jahshaka}" "${LAB:-$BUILD/bin/jahlab}" \
+        | sed 's/^row_targets: /warm-app-cache: /' >&2
+    [ "${PIPESTATUS[0]}" = 0 ] || { echo "warm-app-cache: REFUSED (exit 2): the binaries it boots did not build - nothing booted" >&2; exit 2; }
+fi
 INPUTS=$(identity_inputs) || exit 2
 KEY=$(printf '%s\n' "$INPUTS" | sha256sum | cut -c1-16)
 # THE BOX ROOT (the header): refused to a toy's shape unless the toy says the root is its own scratch (URGENT #193's class: a toy

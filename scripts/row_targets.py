@@ -17,7 +17,9 @@ targets are not all covered is never its tip's (gate_runlog.py `built.uncovered`
 the rows they run (util.build_rows, `spec.sh test --code`).
 
 usage: row_targets.py <build dir> < rows (one a line)   -> JSON {"targets": [...], "rows": {row: [...]}, "undeclared": [...],
-       "unknown": [...]} on stdout; exit 0, 2 when the build cannot be read."""
+       "unknown": [...]} on stdout; exit 0, 2 when the build cannot be read.
+       row_targets.py --ensure [--] <command...>        THE TARGETS OF WHAT THE COMMAND RUNS BUILT FIRST (ensure(): rig.sh
+       run and warm-app-cache.sh call it before they take the card); exit 0 built or nothing to build, 2 a build failed."""
 import json
 import os
 import pickle
@@ -227,7 +229,103 @@ def uncovered(stamp_targets, needs, nj):
     return sorted(t for t in needs if t not in have and not ("all" in have and (t == "all" or t in nj.default)))
 
 
+CTEST_SELECT = {"-R", "--tests-regex", "-E", "--exclude-regex", "-L", "--label-regex", "-LE", "--label-exclude", "-I",
+                "--tests-information", "--test-dir", "-FA", "--fixture-exclude-any", "-FS", "--fixture-exclude-setup",
+                "-FC", "--fixture-exclude-cleanup"}
+
+
+def _build_dir_of(path):
+    """The build dir an artefact sits in: the nearest directory above it holding build.ninja, or None."""
+    d = os.path.dirname(os.path.realpath(path))
+    while d and d != "/":
+        if os.path.isfile(os.path.join(d, "build.ninja")):
+            return d
+        d = os.path.dirname(d)
+    return None
+
+
+def _ctest_rows(bd, args):
+    """The rows a ctest command line selects in build dir `bd` (its selection options only, read by `ctest -N`)."""
+    sel, i = [], 0
+    while i < len(args):
+        a = args[i]
+        if a in CTEST_SELECT and i + 1 < len(args):
+            sel += [a, args[i + 1]]
+            i += 2
+            continue
+        if "=" in a and a.split("=", 1)[0] in CTEST_SELECT:
+            sel.append(a)
+        i += 1
+    p = subprocess.run(["ctest", "-N", *sel], cwd=bd, capture_output=True, text=True, errors="replace")
+    return re.findall(r"^\s*Test\s+#\d+: (\S+)", p.stdout, re.M) if p.returncode == 0 else []
+
+
+def ensure(cmd, cwd, out=sys.stdout):
+    """THE TARGETS OF WHAT A COMMAND RUNS, BUILT BEFORE IT RUNS (URGENT #248: a GPU fixture's row ran twice on a STALE
+    test_gi_feedback_closed_box after `spec.sh test --code` - which builds the code rows' targets only - and a warm-up's
+    jahlab was stale the same way): the rows a `ctest` in `cmd` selects (their targets, as row_targets) and every word of
+    `cmd` that is an artefact of a build (an executable, or one handed to a script: its target, and the app it launches),
+    built by `ninja` in their build dir (a current target costs ninja's no-op, ~0.1 s). (ok, lines); never refused for a
+    command that runs nothing a build makes."""
+    want = {}   # build dir -> set of targets
+    words = [str(w) for w in cmd]
+    for k, w in enumerate(words):
+        if os.path.basename(w) == "ctest":
+            args = words[k + 1:]
+            bd = cwd
+            for j, a in enumerate(args):
+                if a == "--test-dir" and j + 1 < len(args):
+                    bd = os.path.join(cwd, args[j + 1])
+                elif a.startswith("--test-dir="):
+                    bd = os.path.join(cwd, a.split("=", 1)[1])
+            if os.path.isfile(os.path.join(bd, "build.ninja")):
+                rows = _ctest_rows(bd, args)
+                if rows:
+                    want.setdefault(os.path.realpath(bd), set()).update(row_targets(bd, rows)["targets"])
+            break
+    for w in words:
+        w = w.split("=", 1)[1] if w.startswith("-") and "=" in w else w
+        if not os.path.isabs(w) or not os.path.exists(w):
+            continue
+        bd = _build_dir_of(w)
+        nj = Ninja.load(bd) if bd else None
+        tg = nj.target_of.get(os.path.realpath(w)) if nj else None
+        if tg:
+            want.setdefault(os.path.realpath(bd), set()).add(tg)
+            if os.path.realpath(w) in nj.drives:
+                want[os.path.realpath(bd)].add(nj.drives[os.path.realpath(w)])
+    lines, ok = [], True
+    for bd, tg in sorted(want.items()):
+        tg = sorted(tg)
+        # (a pass that re-ran CMake may end with steps left - GATE_AND_RIG "A Debug build can stop silently after a CMake
+        # re-run": another pass, three at most, as the lead tools' build does)
+        worked = False
+        for _ in range(3):
+            p = subprocess.run(["nice", "-n", "19", "ionice", "-c", "3", "ninja", "-C", bd, *tg], capture_output=True,
+                               text=True, errors="replace")
+            worked = worked or "ninja: no work to do." not in p.stdout
+            if p.returncode or not re.search(r"^\[\d+/\d+\] Re-running CMake", p.stdout, re.M):
+                break
+        tail = [l for l in p.stdout.splitlines() if l.strip()][-6:]
+        if p.returncode:
+            ok = False
+            lines.append(f"REFUSED (exit 2): the targets of what it runs did not build in {bd} ({', '.join(tg[:12])}): rc "
+                         f"{p.returncode}" + "".join("\n  | " + l[:200] for l in tail))
+        else:
+            did = "REBUILT (they were stale)" if worked else "current"
+            lines.append(f"the targets of what it runs ({len(tg)}: {', '.join(tg[:12])}{' ...' if len(tg) > 12 else ''}) "
+                         f"built first: {did}")
+    return ok, lines
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "--ensure":
+        a = sys.argv[2:]
+        a = a[1:] if a[:1] == ["--"] else a
+        ok, lines = ensure(a, os.getcwd())
+        for l in lines:
+            print(f"row_targets: {l}")
+        sys.exit(0 if ok else 2)
     if len(sys.argv) != 2:
         print(__doc__)
         sys.exit(2)

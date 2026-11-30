@@ -19,6 +19,9 @@
 #                            JAH_CPUS and JAH_RIG_DATA - and, from the lock, a PRIVATE XDG_RUNTIME_DIR whose Monado is the
 #                            hold's own (gpu-exclusive.sh --xr-private: never the user's runtime, URGENT #236); a Jahshaka or jahlab binary given no --data-root gets
 #                            `--data-root <data root>`. Refused (2) with no live rig of the tree - :0 is never used.
+#                            BEFORE the card is asked for, the targets of what <cmd> runs are BUILT (scripts/row_targets.py
+#                            --ensure: the rows a `ctest` in it selects, every build artefact it names; URGENT #248) - a
+#                            failed build refuses (2), nothing run.
 #   rig.sh down              THE STARTER's end: kills EXACTLY the recorded pid, once /proc/<pid>/comm is Xvfb and its start time
 #                            is the recorded one (a reused number or pid is another process: never killed), then removes the pid
 #                            file - ONLY WHEN NO OTHER LIVE USER is recorded; else it is KEPT ("down requested") and the last
@@ -199,6 +202,11 @@ cmd_run() {
         Jahshaka|jahlab) for a in "$@"; do case "$a" in --data-root|--data-root=*) dr=1 ;; esac; done
                          [ -n "$dr" ] || cmd+=(--data-root "$data") ;;
     esac
+    # THE TARGETS OF WHAT IT RUNS, BUILT FIRST - before the card is asked for (URGENT #248: M2 ran a GPU fixture's row twice
+    # on a STALE binary after a `--code` that builds the code rows' targets only): the rows a ctest in the command selects
+    # and every build artefact it names (row_targets.py --ensure; a current target is ninja's no-op). A failed build: refused.
+    taskset -c "$c" python3 "$here/row_targets.py" --ensure -- "${cmd[@]}" \
+        || die "REFUSED: the targets of what it runs did not build (above) - nothing run, the card not asked for"
     mkdir -p "$data/home"
     # THE RUN IS A USER of the rig for its own life (W1): a starter's down meanwhile keeps the rig; its end releases it
     local rc; ( exec 7> "$data/.rig.lock"; flock -x 7; JAH_RIG_USER=$$ enroll )
