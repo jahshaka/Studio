@@ -2,14 +2,15 @@
 """source.no_ray_route - NO RAYS-OFF ROUTE IS REACHABLE FROM THE STUDIO (NO-RAY-CUT-1 stage 1; CODING_RULES § 1: the
 minimum GPU has Vulkan ray query, no rays-off route is supported).
 
-v1, the src/ half: no file under src/ names the deleted switches - the project's ray-tracing row and its verb
+v1, the src/ half: no file under src/ or irisgl/document names the deleted switches - the project's ray-tracing row and its verb
 (`world.rayTracing`, `iris::RayTracingMode`, its file / command / world.get key `"rayTracing"`), the command-line latch (`--no-ray-query`), the viewport's machine-and-row
 predicate (`sceneTracesRays`) - or the unlit backdrop (`skyLighting`, `EnvironmentSource::Black`), each removed
 whole by the stage, so a hit is a way back to a second lighting method. Code, comments and strings alike: a stale text
-pointing a user or a reader at a switch that is gone is the same defect. THE FILE's TWO KEYS (forward-only): the scene
-reader, writer and exporter (src/io, src/export) neither read nor write `"rayTracing"` or `skyLighting`, so a scene
-that carries them loads with them ignored and saves without them (the reader reads by key, never refuses an unknown
-one; SceneReader links the library and is no CPU unit: tests/document/CMakeLists.txt records it).
+pointing a user or a reader at a switch that is gone is the same defect. THE FILE's TWO KEYS (forward-only): the
+scene's codec (irisgl/document/format, a CPU unit since SAVED-SCENE-FORMAT-1 stage 2: its round trip is
+document.scene_roundtrip), the reader, writer and exporter (src/io, src/export) neither read nor write `"rayTracing"`
+or `skyLighting`, so a scene that carries them loads with them ignored and saves without them (the codec reads by key,
+never refuses an unknown one).
 
 v0, the tests/ half (NO-RAY-CUT-1 stage 0; made whole at stage 2, the switch gone): no file under tests/ names the
 deleted switches - `setRayTracing(` (any argument), `RayTracingMode`, the engine's switch read `rayTracing()`,
@@ -123,16 +124,29 @@ def sources(root, top, exts):
     return files
 
 
+# v1's trees: the Studio's and the document's, where the scene's codec lives (SAVED-SCENE-FORMAT-1 stage 2)
+V1_TOPS = ("src", "irisgl/document")
+
+
+def v1_hits(files):
+    """hits() over the files of `files` ({path: text}) that lie under V1_TOPS."""
+    return hits({p: t for p, t in files.items() if any(p.startswith(top + "/") for top in V1_TOPS)})
+
+
 def main(root):
-    files = sources(root, "src", (".cpp", ".h", ".hpp", ".js", ".ui", ".in", ".txt", ".md"))
-    check(len(files) > 100, "premise: the src/ tree is read (%d files)" % len(files))
+    files = {}
+    for top in V1_TOPS:
+        tree = sources(root, top, (".cpp", ".h", ".hpp", ".js", ".ui", ".in", ".txt", ".md"))
+        check(len(tree) > (100 if top == "src" else 20), "premise: the %s/ tree is read (%d files)" % (top, len(tree)))
+        files.update(tree)
     for t in TOKENS:
-        fed = hits({"src/fed.cpp": "int a;\n// %s\n" % t})
-        check(fed == [("src/fed.cpp", 2, t)], "the lint is fed one '%s' and reds on it" % t)
-    found = hits(files)
+        for fed_path in ("src/fed.cpp", "irisgl/document/format/fed.cpp"):
+            fed = v1_hits({fed_path: "int a;\n// %s\n" % t})
+            check(fed == [(fed_path, 2, t)], "the lint is fed one '%s' in %s and reds on it" % (t, fed_path))
+    found = v1_hits(files)
     for path, n, t in found[:40]:
         print("    %s:%d: %s" % (path, n, t), flush=True)
-    check(not found, "no src/ file names a rays-off switch or the backdrop (%d hits)" % len(found))
+    check(not found, "no src/ or irisgl/document file names a rays-off switch or the backdrop (%d hits)" % len(found))
 
     tests = sources(root, "tests", (".cpp", ".h", ".hpp", ".js", ".in", ".txt", ".cmake", ".py", ".sh", ".lab"))
     check(len(tests) > 100, "premise: the tests/ tree is read (%d files)" % len(tests))

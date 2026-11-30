@@ -182,27 +182,9 @@ jah_lsan_lane(document.characterisation)
 # touch. It caught thirteen emitter setters and the whole camera lens surface.
 find_package(Python3 COMPONENTS Interpreter QUIET)
 
-# document.reader_defaults (archived: archive/tests/document) — THE READER-DEFAULTS LAW, as a command (render audit
-# I-5, lane READER-DEFAULTS-1), shaped like document.no_silent_setters (archived: archive/tests/document) and
-# source.no_raw_sheets (tests/hygiene): a lint over the source, because the class it guards
-# against is a LITERAL somebody types, not a value somebody can assert.
-#
-# `src/io/scenereader.cpp` default-constructs the document object and overwrites
-# only the keys the file carries, so every stated fallback must be the object's
-# own value — `node->x`, never `1.0`. Two definitions of one default drift, and
-# when they drift "never saved" and "saved without the key" become two different
-# scenes: the shadow type (SUN1), `exposure` (which shipped five samples at half
-# brightness), a light's radius, a light's shadow resolution, the explorer
-# camera's far clip and six particle fields have all been that bug. The script
-# carries the documented exceptions — a quaternion identity, a retired key on its
-# way to the bin, a node type, a sentinel — each with its reason, and FAILS both
-# on a new literal and on an exception that no longer matches anything.
-#
-# (Why not a write/strip/read round trip: nothing in this tree links SceneReader
-# — it needs the library database, the asset store, the material helper, the bake
-# store and the load timeline. tests/mirror and tests/defaults record the same
-# constraint. The runtime half is scene.reopen_fidelity, which opens real archives
-# with keys missing.)
+# (document.reader_defaults, archived, is SUPERSEDED - SAVED-SCENE-FORMAT-1 stage 2: the reader-defaults law is now a
+# runtime round trip on the codec below the editor, document.scene_roundtrip's ABSENT = CONSTRUCTOR: every key of the
+# default document removed one at a time, the trip gives the document back.)
 
 # (document.mesh_cache is DELETED — ATOM P2, 2026-09-22. It tested the parse
 # cache behind `Mesh::loadMesh`, and both are gone: nothing outside an import
