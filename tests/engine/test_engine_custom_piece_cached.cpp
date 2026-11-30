@@ -42,7 +42,10 @@ static const char *kPiece =
 
 struct Phase { unsigned long long compiled = 0; int frames = 0; bool quiet = false; };
 
-static Phase runPhase(Engine *e)
+/// THE BASELINE IS THE PROCESS's LAST READING (`total`): graphicsCompiledInFrame is a process total, and an engine
+/// publishes nothing before its first frame (a default 0) - the second engine's phase A read the first engine's 4
+/// compiles as its own (spikes/shader-reds/custom_piece_cached.green.log:1979).
+static Phase runPhase(Engine *e, unsigned long long &total)
 {
     const AsyncShaderStats before = e->published().shaders;
     Phase p;
@@ -55,12 +58,15 @@ static Phase runPhase(Engine *e)
         lastPsos = now.graphicsPsos;
         if (p.frames >= kQuietFrames && quiet >= kQuietFrames) { p.quiet = true; ++p.frames; break; }
     }
-    p.compiled = e->published().shaders.graphicsCompiledInFrame - before.graphicsCompiledInFrame;
+    const unsigned long long now = e->published().shaders.graphicsCompiledInFrame;
+    p.compiled = now - total;
+    total = now;
     return p;
 }
 
 /// One engine's run: phase A without the piece, phase B with it. Returns phase B's compiles, or -1.
-static long long boot(const char *name, const std::string &cacheDir, const std::string &piecePath)
+static long long boot(const char *name, const std::string &cacheDir, const std::string &piecePath,
+                      unsigned long long &total)
 {
     EngineConfig cfg = enginetest::testEngineConfig("test-engine-custom-piece-cached-ogre.log",
                                                     enginetest::EngineOverrides().shaderCacheDir(cacheDir).realDestroy());
@@ -83,9 +89,9 @@ static long long boot(const char *name, const std::string &cacheDir, const std::
                        enginetest::addDirectionalLight(scene, Vec3(0.3f, -1.0f, 0.2f), 2.0f) != 0;
     if (!built) { std::printf("FAIL: %s: the scene (%s)\n", name, e->lastError().c_str()); return -1; }
     enginetest::poseRegistry()[scene][node] = enginetest::NodePose{};
-    const Phase a = runPhase(e);
+    const Phase a = runPhase(e, total);
     const bool set = scene->setMaterialCustomPiece(mat, piecePath, CustomPieceStage::PixelPreLights);
-    const Phase b = runPhase(e);
+    const Phase b = runPhase(e, total);
     std::printf("    %s: phase A %d frames (quiet %d), %llu compiled in frames; the piece set %d (%s); phase B %d frames "
                 "(quiet %d), %llu compiled in frames\n", name, a.frames, a.quiet ? 1 : 0, a.compiled, set ? 1 : 0,
                 set ? "" : e->lastError().c_str(), b.frames, b.quiet ? 1 : 0, b.compiled);
@@ -109,8 +115,9 @@ int main()
         std::ofstream f(piecePath, std::ios::binary);
         f << kPiece;
     }
-    const long long first = boot("engine 1 (empty cache)", cacheDir, piecePath);
-    const long long second = boot("engine 2 (engine 1's cache)", cacheDir, piecePath);
+    unsigned long long total = 0ull;   // the process's counter: 0 before its first engine
+    const long long first = boot("engine 1 (empty cache)", cacheDir, piecePath, total);
+    const long long second = boot("engine 2 (engine 1's cache)", cacheDir, piecePath, total);
     CHECK(first >= 0 && second >= 0, "both engines drew the cube with and without the piece, each phase settled");
     if (first >= 0 && second >= 0) {
         CHECK(first > 0, "(2) THE CONTROL: on the empty cache the piece's permutations compiled in the frames (%lld)",
