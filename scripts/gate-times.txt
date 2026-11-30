@@ -240,7 +240,7 @@ pool.editor::tier 0.92  quiet n=44
 pool.editor::undo_macro 1.63  quiet n=45
 preview.lifecycle 1.19  solo 2026-11-23 at 3c36d2053 (spec.sh reprice, run 20261123T211231-3c36d2053-p3548533)
 rigperf.smoke 1.16  solo 2026-11-23 at 3c36d2053 (spec.sh reprice, run 20261123T211233-3c36d2053-p3549516)
-rtreflect.contact 44.90  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: a FAIL run's wall, a lower bound of its cost - reprice solo when green (run 20261121T035051-e4427ba87, 1-min load 0.8; V2 plan 0.2)
+rtreflect.contact 52.71  solo 2026-11-30 at 8ef1e0f6e (spec.sh reprice, run 20261130T143244-8ef1e0f6e-p1667156, load 1.77/28)
 rtreflect.lamp_step_held.ref 17.56  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T050619-e4427ba87, 1-min load 2.5; V2 plan 0.2)
 rtreflect.lamp_step_held.step 37.10  loaded (70-90 % CPU-idle, three lanes on the card), the card lock held, :77, warm (HARNESS-3 (f), 2026-10-29, at photon-7 188268ffc: rtreflect.lamp_step_held split by proof - `rest 1200` (234) + the step + its 1,200-frame window (held at 522) + (e); 1,437 frames)
 rtreflect.still_after_stop.hold 14.56  solo 2026-11-20 at c36f9c492 on the RTX 5060 Ti box, a full run (its law red), the card lock held (spec.sh reprice by hand)
