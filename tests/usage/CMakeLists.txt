@@ -16,6 +16,16 @@ add_test(NAME usage.store COMMAND test_usage_store WORKING_DIRECTORY ${CMAKE_CUR
 set_tests_properties(usage.store PROPERTIES TIMEOUT 60 LABELS "usage")
 jah_no_display(usage.store)
 
+# usage.engine_fold — the engine fold alone on hand-built structs (the totals exact, the misses by reason, the closed
+# sets, the layers, the gate) and its facts written to a scratch store that holds no path or name. CPU.
+add_executable(test_usage_fold test_usage_fold.cpp ${CMAKE_SOURCE_DIR}/src/services/usagefold.cpp
+               ${CMAKE_SOURCE_DIR}/src/data/usagestore.cpp)
+target_include_directories(test_usage_fold PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/irisgl/engine/include)
+target_link_libraries(test_usage_fold PRIVATE jahshaka_db IrisCore)   # Ids.h's core/ids.h is IrisCore's
+add_test(NAME usage.engine_fold COMMAND test_usage_fold WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(usage.engine_fold PROPERTIES TIMEOUT 60 LABELS "usage")
+jah_no_display(usage.engine_fold)
+
 # usage.release_records_nothing / usage.debug_twin — ONE body (test_usage_release.cpp), two targets that compile the
 # usage sources THEMSELVES (never a Debug copy linked into the Release one: the notes are inline): the Release target
 # with NDEBUG defined whatever the tree's configuration (the release-config compile the owner's ruling 3 asks for), its
@@ -81,6 +91,28 @@ if(_usage_records)
     set_tests_properties(usage.session_rows.clean PROPERTIES TIMEOUT 60 LABELS "usage" FIXTURES_CLEANUP usageSessionRowsHome)
     jah_no_display(usage.session_rows.clean)
 
+    # usage.session_live — ONE MCP boot ON THE CARD (stage 2): the world template created and closed, app.quit; the
+    # store's engine facts read back (its laws in its header). A warm fresh home (the fixture seeds it warm, the row's
+    # green run promotes what it compiled).
+    set(_home ${CMAKE_CURRENT_BINARY_DIR}/home-usage-session-live)
+    file(MAKE_DIRECTORY ${_home}/run)
+    add_executable(test_usage_session_live test_usage_session_live.cpp)
+    target_include_directories(test_usage_session_live PRIVATE ${CMAKE_SOURCE_DIR})
+    target_link_libraries(test_usage_session_live PRIVATE jahshaka_db Qt6::Core Qt6::Network)
+    target_compile_definitions(test_usage_session_live PRIVATE JAHSHAKA_BINARY="$<TARGET_FILE:${CMAKE_PROJECT_NAME}>")
+    jah_fresh_home_fixture(usage.session_live.fresh_home usageSessionLiveHome "${_home}" WARM LABELS "usage")
+    jah_no_display(usage.session_live.fresh_home)
+    jah_gpu_row(usage.session_live WARM_HOME "${_home}" CLASS app TIER low NEEDS NONE
+             COMMAND $<TARGET_FILE:test_usage_session_live>
+             WORKING_DIRECTORY ${_home}/run)
+    set_tests_properties(usage.session_live PROPERTIES
+        ENVIRONMENT "HOME=${_home};JAHSHAKA_DATA_ROOT=${_home}/.local/share/Jahshaka"
+        FIXTURES_REQUIRED usageSessionLiveHome
+        LABELS "usage;scripting" TIMEOUT 60)
+    add_test(NAME usage.session_live.clean COMMAND sh ${JAH_FRESH_HOME} ${_home})
+    set_tests_properties(usage.session_live.clean PROPERTIES TIMEOUT 60 LABELS "usage" FIXTURES_CLEANUP usageSessionLiveHome)
+    jah_no_display(usage.session_live.clean)
+
     # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binaries on its command line (jah_builds, tests/CMakeLists.txt): nothing.
-    jah_builds(none ROWS usage.verbs usage.session_rows.clean)
+    jah_builds(none ROWS usage.verbs usage.session_rows.clean usage.session_live.clean)
 endif()

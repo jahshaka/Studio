@@ -21,6 +21,8 @@ For more information see the LICENSE file
 namespace machinefacts {
 
 usage::Machine read();
+/// A product string cut to usage::kProductBytes, never inside a UTF-8 sequence (the GPU's and the VR runtime's too).
+std::string cut(std::string s);
 
 }   // namespace machinefacts
 

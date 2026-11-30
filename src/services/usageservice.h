@@ -36,6 +36,7 @@ For more information see the LICENSE file
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -48,9 +49,10 @@ class UsageService : public QObject
     Q_OBJECT
 public:
     /// `driven`: FirstRun::isDrivenSession(); `storeDir`: the store's folder (AppPaths::inDataRoot("usage")); `scene`:
-    /// the window's open scene (a quit with a scene open takes its row).
+    /// the window's open scene (a quit with a scene open takes its row); `engineFacts`: the engine's facts at the
+    /// session's end (services/usageengine.h; empty = none, a test's service).
     UsageService(bool driven, const QString &storeDir, std::function<iris::ScenePtr()> scene,
-                 QObject *parent = nullptr);
+                 std::function<usage::EngineFacts()> engineFacts = {}, QObject *parent = nullptr);
     ~UsageService() override;
 
     bool enabled() const { return mTally.on(); }
@@ -64,7 +66,7 @@ public:
     /// A world closes (past its settle, the scene still whole): its scene row, then a write.
     void sceneClosing();
     /// The session ends (shutdown step 1): the open scene's row when one is open, the session's CPU and peak RSS
-    /// (one getrusage), then the final write (`ended` = 1).
+    /// (one getrusage), the engine's facts (the ONE request), then the final write (`ended` = 1).
     void sessionEnded();
 
     /// usage.summary(): OFF -> {enabled: false, records, driven}; ON -> also session, machine, counts, opens, stored.
@@ -74,11 +76,13 @@ public:
 
 private:
     void start();
-    void queueWrite(bool ended);
+    void queueWrite(bool ended, std::optional<usage::EngineFacts> engine = std::nullopt);
 
     const bool mDriven;
     const std::string mStorePath;
     const std::function<iris::ScenePtr()> mScene;
+    const std::function<usage::EngineFacts()> mEngineFacts;
+    std::optional<double> mMaxGpuPoolMib = std::nullopt;   ///< the largest GPU pool of the session's boundary reads
     UsageTally mTally;
     std::chrono::steady_clock::time_point mStart;
     std::string mDay;

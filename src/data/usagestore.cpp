@@ -178,6 +178,98 @@ bool putScenes(db::Connection &conn, std::int64_t id, const std::vector<Scene> &
     return true;
 }
 
+// THE ENGINE's COLUMNS, each named once (the session row's stage-2 columns, EngineFacts' members).
+template <typename T>
+struct Column
+{
+    const char *name = nullptr;
+    std::optional<T> EngineFacts::*member = nullptr;
+};
+const Column<std::string> kTextColumns[] = {
+    {"gpu_vendor", &EngineFacts::gpuVendor}, {"gpu_device", &EngineFacts::gpuDevice},
+    {"gpu_driver", &EngineFacts::gpuDriver}, {"vk_api", &EngineFacts::vkApi},
+    {"vr_runtime", &EngineFacts::vrRuntime}, {"vr_system", &EngineFacts::vrSystem}};
+const Column<double> kRealColumns[] = {
+    {"vram_mib", &EngineFacts::vramMib}, {"end_rss_mib", &EngineFacts::endRssMib},
+    {"end_gpu_pool_mib", &EngineFacts::endGpuPoolMib}, {"max_gpu_pool_mib", &EngineFacts::maxGpuPoolMib},
+    {"index_gate_ms", &EngineFacts::indexGateMs}, {"gate_ms", &EngineFacts::gateMs},
+    {"first_present_ms", &EngineFacts::firstPresentMs}, {"worst_frame_ms", &EngineFacts::worstFrameMs},
+    {"vr_refresh_hz", &EngineFacts::vrRefreshHz}};
+const Column<std::int64_t> kIntColumns[] = {
+    {"report_feedback", &EngineFacts::reportFeedback}, {"report_dropped", &EngineFacts::reportDropped},
+    {"async_completed", &EngineFacts::asyncCompleted}, {"async_failed", &EngineFacts::asyncFailed},
+    {"cache_bytes", &EngineFacts::cacheBytes}, {"cache_files", &EngineFacts::cacheFiles},
+    {"pipeline_reason", &EngineFacts::pipelineReason}, {"seed_state", &EngineFacts::seedState},
+    {"compute_rejected", &EngineFacts::computeRejected}, {"compute_stale", &EngineFacts::computeStale},
+    {"index_built", &EngineFacts::indexBuilt}, {"gate_pass_ran", &EngineFacts::gatePassRan},
+    {"frames_rendered", &EngineFacts::framesRendered}, {"slow_frames", &EngineFacts::slowFrames},
+    {"engine_errors", &EngineFacts::engineErrors}, {"engine_errors_suppressed", &EngineFacts::engineErrorsSuppressed},
+    {"frames_with_error", &EngineFacts::framesWithError}, {"messages_refused", &EngineFacts::messagesRefused},
+    {"device_lost", &EngineFacts::deviceLost}, {"gpu_fault", &EngineFacts::gpuFault},
+    {"validation_active", &EngineFacts::validationActive}, {"ui_stalls", &EngineFacts::uiStalls},
+    {"vr_available", &EngineFacts::vrAvailable}};
+
+/// The session row's engine columns (every one of them: an unmeasured one is written NULL), then its four child tables
+/// replaced: the facts are ABSOLUTE, the newest read of the whole session.
+bool putEngine(db::Connection &conn, std::int64_t id, const EngineFacts &f, db::Error *e)
+{
+    std::string sql = "UPDATE session SET ";
+    const auto set = [&sql](const char *name) { sql += std::string(sql.back() == ' ' ? "" : ", ") + name + " = :" + name; };
+    for (const auto &c : kTextColumns) set(c.name);
+    for (const auto &c : kRealColumns) set(c.name);
+    for (const auto &c : kIntColumns) set(c.name);
+    sql += " WHERE id = :id";
+    {
+        db::Statement update(conn, sql);
+        const auto key = [](const char *name) { return std::string(":") + name; };
+        for (const auto &c : kTextColumns) {
+            if (const auto &v = f.*c.member) update.bindText(key(c.name), *v);
+            else update.bindNull(key(c.name));
+        }
+        for (const auto &c : kRealColumns) bindOptional(update, key(c.name), f.*c.member);
+        for (const auto &c : kIntColumns) {
+            if (const auto &v = f.*c.member) update.bindInt(key(c.name), *v);
+            else update.bindNull(key(c.name));
+        }
+        update.bindInt(":id", id);
+        if (!update.run(e)) return false;
+    }
+    for (const char *table : {"compile", "compile_miss", "cache_layer", "gate_phase"}) {
+        db::Statement clear(conn, std::string("DELETE FROM ") + table + " WHERE session = ?1");
+        clear.bindInt(1, id);
+        if (!clear.run(e)) return false;
+    }
+    db::Statement compile(conn, "INSERT INTO compile(session, kind, outcome, n, ms, host_ms) VALUES(?1, ?2, ?3, ?4, ?5, ?6)");
+    for (const CompileRow &r : f.compile) {
+        compile.reset();
+        compile.bindInt(1, id).bindInt(2, r.kind).bindInt(3, r.outcome).bindInt(4, r.n).bindReal(5, r.ms).bindReal(6, r.hostMs);
+        if (!compile.run(e)) return false;
+    }
+    db::Statement miss(conn, "INSERT INTO compile_miss(session, kind, reason, n, ms) VALUES(?1, ?2, ?3, ?4, ?5)");
+    for (const CompileMissRow &r : f.compileMiss) {
+        miss.reset();
+        miss.bindInt(1, id).bindInt(2, r.kind).bindInt(3, r.reason).bindInt(4, r.n).bindReal(5, r.ms);
+        if (!miss.run(e)) return false;
+    }
+    db::Statement layer(conn, "INSERT INTO cache_layer(session, layer, bytes, read_ms, load_ms, loaded) "
+                              "VALUES(?1, ?2, ?3, ?4, ?5, ?6)");
+    for (const CacheLayerRow &r : f.cacheLayers) {
+        layer.reset();
+        layer.bindInt(1, id).bindInt(2, r.layer).bindInt(3, r.bytes).bindReal(4, r.readMs).bindReal(5, r.loadMs)
+            .bindInt(6, r.loaded ? 1 : 0);
+        if (!layer.run(e)) return false;
+    }
+    db::Statement phase(conn, "INSERT INTO gate_phase(session, ordinal, name, ended, frames, compiled, ms) "
+                              "VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)");
+    for (const GatePhaseRow &r : f.gatePhases) {
+        phase.reset();
+        phase.bindInt(1, id).bindInt(2, r.ordinal).bindInt(3, r.name).bindInt(4, r.ended).bindInt(5, r.frames)
+            .bindInt(6, r.compiled).bindReal(7, r.ms);
+        if (!phase.run(e)) return false;
+    }
+    return true;
+}
+
 /// THE PRUNE: every session older than the newest kSessionsKept goes, with every child row.
 bool prune(db::Connection &conn, db::Error *e)
 {
@@ -227,6 +319,7 @@ bool write(const std::string &path, const Record &record, std::int64_t *sessionI
         if (!putSession(conn, record.session, &id, &e)) return failed(e, error);
         if (!putCounts(conn, id, record.counts, &e)) return failed(e, error);
         if (!putScenes(conn, id, record.scenes, &e)) return failed(e, error);
+        if (record.engine && !putEngine(conn, id, *record.engine, &e)) return failed(e, error);
         if (!prune(conn, &e)) return failed(e, error);
         if (!tx.commit(&e)) return failed(e, error);
     }

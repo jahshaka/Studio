@@ -39,6 +39,7 @@ For more information see the LICENSE file
 #include "services/sessionmarkers.h"
 #include "services/subscriber.h"
 #include "services/undoservice.h"
+#include "services/usageengine.h"
 #include "services/usageservice.h"
 #include "ui/controls/tilecache.h"
 
@@ -161,8 +162,11 @@ ShellServices::ShellServices(const Deps &deps, QObject *parent) : QObject(parent
     mPerf->startFromSettings();
 
     // THE ENGINEERING USAGE TALLY (USAGE-STATS-1): a person's Debug session records from boot, a driven one only
-    // through usage.setEnabled; its store under the data root (a forced root's own, in a driven session).
-    mUsage = new UsageService(FirstRun::isDrivenSession(), AppPaths::inDataRoot(QStringLiteral("usage")), scene, this);
+    // through usage.setEnabled; its store under the data root (a forced root's own, in a driven session). The engine's
+    // facts at the session's end: the boot report is the lifecycle's, set on the aggregate later (read at the call).
+    StudioServices *aggregate = mAggregate;
+    mUsage = new UsageService(FirstRun::isDrivenSession(), AppPaths::inDataRoot(QStringLiteral("usage")), scene,
+                              [aggregate] { return usageengine::read(aggregate->boot); }, this);
     mAggregate->usage = mUsage;
 
     // Commands raise their refreshes through the aggregate (stamped at push);
