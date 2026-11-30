@@ -800,3 +800,4 @@ usage.no_strings.fresh_home 0.17  solo 2026-11-30 at c3a5b7db6 (spec.sh reprice,
 usage.no_strings.clean 0.17  solo 2026-11-30 at c3a5b7db6 (spec.sh reprice, run 20261130T084230-c3a5b7db6-p1547845)
 usage.per_boundary 6.52  solo 2026-11-30 at 3307334f8 (spec.sh reprice, run 20261130T092930-3307334f8-p2751480, load 1.73/28)
 gi.settle_frames 3.14  solo 2026-11-30 at c3a5b7db6 (spec.sh reprice, run 20261130T090044-c3a5b7db6-p1831924)
+usage.boundaries_unit 0.01  by hand (spec.sh reprice, 2026-11-30)
