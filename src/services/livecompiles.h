@@ -56,8 +56,8 @@ struct State
         /// editor shows its view AT ONCE).
         std::chrono::steady_clock::time_point at{};
         bool noted = false;
-        /// THE CORE SET's RECORD (SHADER-SYSTEM-1 stage 7.2): the global pass ran (its key moved, the cache was cold
-        /// or not whole - the warm-pass skip otherwise), and each core step in its order: its frames, the shaders it
+        /// THE CORE SET's RECORD (SHADER-SYSTEM-1 stage 7.2): the global pass ran (every launch with a library: the
+        /// gate's `db`), and each core step in its order: its frames, the shaders it
         /// compiled, its wall ms (reported, never a law) and how it ENDED - "predicate" (the open's rule,
         /// services/openset.h), "bound" (its kPhaseFrames, LOUD) or "skipped" (the pass did not run).
         bool passRan = false;

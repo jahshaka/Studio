@@ -15,7 +15,10 @@
 //                 (its app.shaderCache() object, cold-run.json in the home) - FIXTURES_SETUP;
 // shadercache.app.warm (`--warm`) — run 2 alone on the home run 1 left (it refuses a home with no cache
 //                 or no cold-run.json): its laws read run 1's numbers from that file - FIXTURES_SETUP for
-// shadercache.app.cleared (`--cleared`) — run 3 alone, on the home run 2 left warm (it refuses a home
+// shadercache.app.warm_saved (`--warm-saved`) — run 2b alone, on the home run 2 saved (it refuses a home with no
+//                 global-pass record): a warm launch whose record holds its key - the user's every launch from the
+//                 second - laws: the gate's pass ran and drew what the editor draws - FIXTURES_SETUP for
+// shadercache.app.cleared (`--cleared`) — run 3 alone, on the home run 2b left warm (it refuses a home
 //                 with no cache to clear);
 // shadercache.app.cold_gate_gap / .warm_gate_gap (`--gap cold|warm`, no launch) — THE GATE's GAP LAW read from run 1's /
 //                 run 2's kept numbers (cold-run.json / warm-run.json, written before any law of the run): its own row, so
@@ -396,14 +399,15 @@ int main(int argc, char **argv)
     const QString mode = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QString();
     const bool clearedRow = mode == QStringLiteral("--cleared");
     const bool coldRow = mode == QStringLiteral("--cold"), warmRow = mode == QStringLiteral("--warm");
+    const bool warmSavedRow = mode == QStringLiteral("--warm-saved");
     const bool killedRow = mode == QStringLiteral("--killed");
     const bool gapRow = mode == QStringLiteral("--gap") && argc > 2 &&
                         (QString::fromLocal8Bit(argv[2]) == QStringLiteral("cold") ||
                          QString::fromLocal8Bit(argv[2]) == QStringLiteral("warm"));
     const bool gateCoreRow = mode == QStringLiteral("--gate-core");
-    if (!churnRow && !clearedRow && !coldRow && !warmRow && !killedRow && !gapRow && !gateCoreRow &&
+    if (!churnRow && !clearedRow && !coldRow && !warmRow && !warmSavedRow && !killedRow && !gapRow && !gateCoreRow &&
         mode != QStringLiteral("--clean")) {
-        std::printf("usage: test_shader_cache_app --cold | --warm | --cleared | --gap cold|warm | --gate-core | --clean | "
+        std::printf("usage: test_shader_cache_app --cold | --warm | --warm-saved | --cleared | --gap cold|warm | --gate-core | --clean | "
                     "--killed | --churn (one row a launch, URGENT #136; --gap and --gate-core launch nothing)\n");
         return 64;
     }
@@ -649,6 +653,34 @@ int main(int argc, char **argv)
         const QJsonObject cold = QJsonDocument::fromJson(f.readAll()).object();
         CHECK(cold.value("compiledThisRun").toInt() > 0, "the home holds run 1's cache and its numbers (cold-run.json)");
         return warmLaws(home, scripts, cold);
+    }
+
+    if (warmSavedRow) {
+        // ---- run 2b: a warm launch on a home a WARM launch saved (shadercache.app.warm_saved) --------------------------
+        // THE USER's EVERY LAUNCH FROM THE SECOND (SHADER-REDS, OPEN_REDS 0.9): run 1 clears its own cache, so run 2 meets
+        // no global-pass record and runs the pass for its key; its pass writes the record (warm-pass.key) this launch
+        // reads EQUAL. A pipeline object is the process's own (no disk layer holds one): the gate's core world is what
+        // makes the window-shaped post chain's and the editor's routes' pipelines before the window, so it runs on
+        // EVERY launch. Red before (the gate skipped its pass on a held key, shaderbuildgate.cpp): SMAA's blend and the
+        // post chain built in the editor's first frames, no route drawn by the gate (spikes/shader-reds/warm10/warm02.txt).
+        const QString record = home + QStringLiteral("/.local/share/Jahshaka/shadercache/warm-pass.key");
+        if (!QFileInfo::exists(record)) {
+            std::printf("FAIL: no global-pass record in %s - run shadercache.app.warm first (the row's fixture chain "
+                        "does)\n", qPrintable(home));
+            return 1;
+        }
+        CHECK(true, "the home holds the record run 2's pass wrote (warm-pass.key)");
+        const QJsonObject saved = runApp(home, scripts + "e2e_shader_cache_warm.js", {}, &rc);
+        CHECK(rc == 0, "run 2b exited cleanly");
+        std::printf("   run 2b: compiled %d, loaded %d\n", saved.value("compiledThisRun").toInt(),
+                    saved.value("loadedThisRun").toInt());
+        CHECK(saved.value("compiledThisRun").toInt() == 0, "run 2b compiled NOTHING AT ALL");
+        const QJsonObject after = saved.value("asyncAfterFrames").toObject();
+        CHECK(after.value("atGate").toObject().value("passRan").toBool(),
+              "the gate's global pass ran on a home whose record held its key (app.asyncShaders().atGate.passRan)");
+        gateDrawsWhatTheEditorDraws("run 2b (warm, saved by a warm launch)", after);
+        std::printf(failures ? "RESULT: %d FAILURE(S)\n" : "RESULT: PASS\n", failures);
+        return finish(failures ? 1 : 0);
     }
 
     // ---- run 1: cold (shadercache.app.cold) -------------------------------

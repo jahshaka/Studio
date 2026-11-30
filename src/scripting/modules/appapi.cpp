@@ -385,7 +385,7 @@ QVector<VerbInfo> AppApi::verbs() const
           "first draws them): after the startup gate the editor's frames move none of the three - atGate holds the five in-a-frame "
           "totals as the startup gate returned (graphicsBuiltInFrame, graphicsCompiledInFrame, lowLevelBuiltInFrame, "
           "computeParsedInFrame, computePsoInFrame; empty when no gate ran), the base the editor's frames are read against, "
-          "and the gate's CORE SET (SHADER-SYSTEM-1 7.2): passRan (the global pass ran: its key moved or the cache was cold), "
+          "and the gate's CORE SET (SHADER-SYSTEM-1 7.2): passRan (the global pass ran: every launch with a library), "
           "phases[{name, ended, frames, compiled, ms}] - the five core steps in order (window, sky, placeholders, editor "
           "helpers, recorder), each ended on 'predicate' (the open's rule), 'bound' (600 frames, logged) or 'skipped' - and "
           "progress[{value, remaining}], the splash bar's values (of 1000) in order, each with the step's work remaining. "

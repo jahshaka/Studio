@@ -28,6 +28,8 @@
 #                          launch IS the steady state since WARMUPSET-2; its laws read run 1's numbers: a fraction of its
 #                          compiles, the same fingerprint; it refuses a home with no cold run) - its home left WARM,
 #                          FIXTURES_SETUP shadercacheAppWarm;
+#   shadercache.app.warm_saved `--warm-saved`: run 2b on the home run 2 saved (its pass's record holds the key) -
+#                          FIXTURES_SETUP shadercacheAppWarmSaved;
 #   shadercache.app.cleared   `--cleared`: one launch with --clear-shader-cache on that warm home (it refuses a home with no
 #                          cache) - cold again, no layer loaded;
 #   shadercache.app.clean     `--clean`: the FIXTURES_CLEANUP of both fixtures, the home removed after every part that ran
@@ -68,11 +70,19 @@ jah_gpu_row(shadercache.app.warm SHIP CLASS app TIER document
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.app.warm PROPERTIES TIMEOUT 60 LABELS "shadercache"
     FIXTURES_REQUIRED shadercacheAppCold FIXTURES_SETUP shadercacheAppWarm)
+# shadercache.app.warm_saved `--warm-saved` (SHADER-REDS, OPEN_REDS 0.9): run 2b on the home run 2 SAVED - its pass's
+# record holds the key, the user's every launch from the second - the gate's pass ran and drew what the editor draws.
+# FIXTURES_SETUP shadercacheAppWarmSaved: .cleared requires it, so it runs before the clear (no DEPENDS chain).
+jah_gpu_row(shadercache.app.warm_saved CLASS app TIER document
+         COMMAND env __GL_SHADER_DISK_CACHE_PATH=${_scdriver} $<TARGET_FILE:test_shader_cache_app> --warm-saved
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(shadercache.app.warm_saved PROPERTIES TIMEOUT 60 LABELS "shadercache"
+    FIXTURES_REQUIRED "shadercacheAppCold;shadercacheAppWarm" FIXTURES_SETUP shadercacheAppWarmSaved)
 jah_gpu_row(shadercache.app.cleared SHIP CLASS app TIER document
          COMMAND env __GL_SHADER_DISK_CACHE_PATH=${_scdriver} $<TARGET_FILE:test_shader_cache_app> --cleared
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.app.cleared PROPERTIES TIMEOUT 60 LABELS "shadercache"
-    FIXTURES_REQUIRED "shadercacheAppCold;shadercacheAppWarm")
+    FIXTURES_REQUIRED "shadercacheAppCold;shadercacheAppWarm;shadercacheAppWarmSaved")
 # shadercache.app.cold_gate_gap / .warm_gate_gap (SHADER-SYSTEM-1 7.0, the lead's ruling 2026-11-23: one row per proof) -
 # THE GATE DRAWS WHAT THE EDITOR DRAWS, read from run 1's / run 2's kept numbers (cold-run.json / warm-run.json, each written
 # before any law of its run): the editor's frames since the gate built no graphics permutation and no low-level pipeline
@@ -97,7 +107,7 @@ set_tests_properties(app.gate_core PROPERTIES TIMEOUT 60 LABELS "shadercache"
 jah_no_display(app.gate_core)
 add_test(NAME shadercache.app.clean COMMAND test_shader_cache_app --clean WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.app.clean PROPERTIES TIMEOUT 60 LABELS "shadercache"
-    FIXTURES_CLEANUP "shadercacheAppCold;shadercacheAppWarm")
+    FIXTURES_CLEANUP "shadercacheAppCold;shadercacheAppWarm;shadercacheAppWarmSaved")
 jah_no_display(shadercache.app.clean)
 jah_no_display(shadercache.app.cold_gate_gap)
 jah_no_display(shadercache.app.warm_gate_gap)
@@ -362,6 +372,7 @@ foreach(_row_frames
         "shader.async_after_open.seed=463"
         "shadercache.app.cold=581"
         "shadercache.app.warm=562"
+        "shadercache.app.warm_saved=562"   # (SHADER-REDS) .warm's launch: the same script on a warm home, the same gate - its pass runs at both
         "shadercache.app.cleared=581"
         )
     string(REPLACE "=" ";" _rf "${_row_frames}")

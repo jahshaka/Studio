@@ -48,8 +48,8 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
 /// THE STARTUP PASS's KEY, NO DEVICE (SHADER-SYSTEM-1 stage 6a): the pass's code id (JAH_STARTUP_PASS_CODE_ID: its
 /// sources, the engine's build id and its ray SPIR-V's id), the staged media by content (jahshaka::engine::mediaDigest) and
 /// the shader cache's build terms (jahshaka::engine::shaderIdentity().fingerprint) - CONTENT only. The pass writes it
-/// into warm-pass.key; a driver or a card is no term of it (the cache drops the layers those move, and the pass runs on
-/// ShaderCacheStats::layersNotLoaded).
+/// into warm-pass.key once it completes (the gate never reads it: the pass runs on every launch); a driver or a card is
+/// no term of it (the cache drops the layers those move).
 QString startupPassKey(const QString &mediaDigest);
 
 /// `Jahshaka --print-shader-identity`: prints, one `<name> <value>` line each, the engine's identity lines

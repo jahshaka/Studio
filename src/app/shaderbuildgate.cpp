@@ -397,21 +397,14 @@ void coreWorld(Engine &engine, View *view, Database *db, const std::function<voi
 // it) with the tree's shared cache linked in, so the record never survived: every app row ran the whole pass over a
 // warm cache, 25-31 s under the validation layer (a control on the same exe skipped it in 1.1 s). Here it is a file
 // in the shader cache directory: linked and promoted with the cache (fresh_home's generation names it), deleted with
-// it (a wipe at a fingerprint change, app.clearShaderCache, the preference's clear), absent when the cache is off -
-// a missing record runs the pass. Written by temp + rename, never synced: derived data on the UI thread
-// (SHADER-WARM-2), and a lost record costs one pass.
+// it (a wipe at a fingerprint change, app.clearShaderCache, the preference's clear), absent when the cache is off.
+// Written by temp + rename, never synced: derived data on the UI thread (SHADER-WARM-2). Since SHADER-REDS the pass runs
+// on every launch and the gate never reads it: it names what the last completed pass compiled, for the harness's seeds.
 QString warmPassRecordPath()
 {
     if (!EngineHost::shaderCacheEnabled()) return QString();
     const QString dir = EngineHost::shaderCacheDirectory();
     return dir.isEmpty() ? QString() : QDir(dir).filePath(QStringLiteral("warm-pass.key"));
-}
-
-QString readWarmPassRecord()
-{
-    QFile f(warmPassRecordPath());
-    if (f.fileName().isEmpty() || !f.open(QIODevice::ReadOnly)) return QString();
-    return QString::fromUtf8(f.readAll()).trimmed();
 }
 
 void writeWarmPassRecord(const QString &key)
@@ -657,36 +650,19 @@ unsigned holdSplashForShaderBuild(QApplication &app, VersionSplashScreen &splash
             engine->destroyScene(skyScene);
         }
         steps.end();
-        engine->shaderBuildProgress(compiled, cached, expected);
-        // THE GLOBAL PASS RUNS WHEN ITS KEY MOVED, not only when Ogre's cache was cold
-        // (the merge read): the cache key never names the Studio code, so a Studio-only
-        // change to a preset, a template or a helper shader left Ogre's cache warm and the
-        // pass skipped — and the change compiled LIVE. The key of the last COMPLETED pass is
-        // WHAT DECIDES ITS BYTES (TEST-STREAMLINE-1 point 3; it named the Studio COMMIT, so every
-        // commit re-ran it): this pass's own sources and the engine's full build id
-        // (JAH_STARTUP_PASS_CODE_ID), the staged media by content and the cache fingerprint
-        // (app/startuppasskey.h, the one definition the test seeds read too); a cold cache runs it as well.
-        // ...AND WHEN THE CACHE IT FILLS IS NOT WHOLE (SHADER-SYSTEM-1 stage 6a): the key is CONTENT (startupPassKey: no
-        // device term, so `--print-shader-identity` prints it with no GPU), and a driver or a card change is seen where the
-        // cache sees it - the layers whose key holds the GPU are dropped at the load (layersNotLoaded). The compile count
-        // does not see it: the dropped recipes regenerate from a whole microcode layer and compile nothing.
+        // STEPS 3-5, THE GLOBAL PASS, ON EVERY LAUNCH (SHADER-REDS, the lead's ruling 2026-11-30: no hitches): the core
+        // world (coreWorld) is the only draw before the window of the editor's world in the window's shape - its post
+        // chain (bloom, the tonemap, SMAA in the window's format and samples), its routes, its helpers and the recorder.
+        // A PIPELINE OBJECT IS THE PROCESS's OWN: the disk layers make its creation cheap, none holds it, so a launch that
+        // skips these draws makes those pipelines in the editor's first frames. It was skipped while the key of the last
+        // completed pass held (warm-pass.key): from a user's second launch the editor's frames built 20 low-level, 10
+        // graphics and 124 compute pipelines the gate builds when it runs (spikes/shader-reds/warm10/warm01-02.txt); the
+        // price of the pass over a warm cache is the gate's +340 ms WALL behind the splash (70 -> 410 ms, the same files).
+        // THE RECORD IS STILL WRITTEN once the pass has COMPLETED: the key of what the pass compiled (startupPassKey: its
+        // own sources and the engine's build id, the staged media by content, the cache fingerprint), the one definition
+        // `--print-shader-identity` prints and the harness's seeds read (app/startuppasskey.h); the gate never reads it.
         const QString passKey = startupPassKey(QString::fromStdString(mediaDigest.get()));
-        std::vector<std::string> notLoaded;
-        engine->request([&](jahshaka::engine::Engine &e) { notLoaded = e.shaderCacheStats().layersNotLoaded; });   // a REQUEST (U3 stage 3)
-        const bool keyMoved = readWarmPassRecord() != passKey;   // the record in the cache it describes (URGENT #104)
-        const bool runPass = compiled > 0 || keyMoved || !notLoaded.empty();
-        if (keyMoved && compiled == 0)
-            qInfo("startup shader build: the global pass's key moved (what it compiles changed: its code, "
-                  "the engine, the media or the cache) — running it over a warm cache");
-        if (!notLoaded.empty()) {
-            std::string names;
-            for (const std::string &n : notLoaded) names += (names.empty() ? "" : ", ") + n;
-            qInfo("startup shader build: the cache's load left %zu layer(s) empty (%s) - running the global pass",
-                  notLoaded.size(), names.c_str());
-        }
-        // STEPS 3-5, THE GLOBAL PASS: the core world (coreWorld), recorded only once the pass has COMPLETED - a launch
-        // killed half way runs it again.
-        record.passRan = runPass && db;
+        record.passRan = db != nullptr;
         if (record.passRan) {
             coreWorld(*engine, warmView, db, poll, steps, drain);
             writeWarmPassRecord(passKey);
