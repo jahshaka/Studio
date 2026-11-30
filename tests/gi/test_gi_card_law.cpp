@@ -16,7 +16,14 @@
 //         never below half a half-float step of the flat term (the one rounding of F; 2^-24 among the denormals);
 //   (ii)  ANY FINITE LAST-REPORTED VALUE IS A REFERENCE: no move of 3e38 from a valid one, negatives included - the move is
 //         |S - ref| and the report its code test;
-//   (iii) A RE-MARCH OF AN UNCHANGED TEXEL REPORTS NOTHING - the texel itself, and a receiver whose gather read it.
+//   (iii) A RE-MARCH OF AN UNCHANGED TEXEL REPORTS NOTHING - the texel itself, and a receiver whose gather read it;
+//   (iv)  A READER THAT DOES NOT TRACE THE LOBE READS THE WHOLE LOBE's RETURN (GATHER-TRUTH-1 stage 3): a texel marched in a
+//         uniform field irr, read toward V at mu = N.V, returns o ( E + kD D ( 1 - Es( mu ) ) / ( 1 - Es-bar ) +
+//         irr ( pi kD ( 1 - Es( mu ) ) + Es( mu ) ) ) within its layers' roundings (the derivation of the law and the bar:
+//         rq_card_law.comp mode 2) - an isotropic field returns toward V the whole lobe's directional albedo, the specular
+//         lobe's own Es( mu ) where the store's share was sent "as it is" (Es-bar) before. THE CONTROL: the old line's move
+//         over the same bar is above 1 somewhere on the grid (the law can tell the two lines apart). RED ONCE on the old
+//         line: spikes/m1d/red-once/gi.card_law.txt.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiCards.h"
 #include "../support/enginetesthelpers.h"
@@ -74,6 +81,17 @@ int main()
                 q.u[0] = 1u;
                 qs.push_back(q);
             }
+    // ---- (iv): THE NON-TRACED READ (mode 0's texels, every fourth open fraction) -------------------------------------
+    const size_t firstView = qs.size();
+    std::vector<Texel> viewTexels;
+    for (const Texel &t : texels) {
+        if (int(t.open * 64.0f + 0.5f) % 4 != 0) continue;
+        viewTexels.push_back(t);
+        GiLawQuestion q;
+        q.q[0] = t.irr; q.q[1] = t.open; q.q[2] = t.rough; q.q[3] = t.E;
+        q.u[0] = 2u; q.u[1] = t.mat; q.u[2] = t.direct;
+        qs.push_back(q);
+    }
     std::vector<GiLawAnswer> as;
     if (!e->giLaw(GiLaw::Card, qs, as) || as.size() != qs.size()) {
         std::printf("FAIL: giLaw(Card): %s\n", e->takeLastError().c_str());
@@ -131,6 +149,26 @@ int main()
                     "|S - ref|, %zu reports not its code test - bars 0 / 0 / 0\n", okII ? "ok:" : "FAIL:", refs.size(), sentinel,
                     first ? first->S : 0.0f, first ? first->ref : 0.0f, wrongMove, wrongReport);
         fails += !okII;
+    }
+    {
+        size_t out = 0, at = 0;
+        double worst = 0.0, lever = 0.0;
+        for (size_t j = 0; j < viewTexels.size(); ++j) {
+            const GiLawAnswer &a = as[firstView + j];
+            if (!(a.a[0] <= 1.0f)) ++out;   // (a NaN counts out)
+            if (!(a.a[0] <= worst)) { worst = a.a[0]; at = j; }
+            lever = std::max(lever, double(a.b[0]));
+        }
+        const Texel &t = viewTexels[at];
+        const GiLawAnswer &w = as[firstView + at];
+        const bool okIV = out == 0 && lever > 1.0;
+        std::printf("%s (iv) THE NON-TRACED READ IS THE WHOLE LOBE's RETURN, o ( E + kD D ( 1 - Es( mu ) ) / ( 1 - Es-bar ) + "
+                    "irr ( pi kD ( 1 - Es( mu ) ) + Es( mu ) ) ): %zu texels x 3 directions, %zu past the layers' roundings "
+                    "(the worst %.3f of its bar %.3g: read %.6g, law %.6g, at %s, irradiance %.3g, open %.4f, roughness %.2f, "
+                    "emissive %.0e, %s) - bar 0; THE CONTROL, the old line's move over the same bar: %.3g - bar > 1\n",
+                    okIV ? "ok:" : "FAIL:", viewTexels.size(), out, worst, w.b[1], w.a[2], w.a[3], kMat[t.mat], t.irr, t.open,
+                    t.rough, t.E, t.direct ? "a direct half" : "in shade", lever);
+        fails += !okIV;
     }
     std::printf("gi.card_law: %s\n", fails ? "FAIL" : "PASS");
     return fails ? 1 : 0;

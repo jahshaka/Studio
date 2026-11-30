@@ -32,13 +32,23 @@ struct vec3 {
     vec3(float a, float b, float c) : x(a), y(b), z(c) {}
 };
 struct vec4 {
-    float x, y, z, w;
+    // (the swizzle .xyz the texts read - jah_hit_bounce.glsl's metal.xyz - as the union's other view of the first three
+    // floats: vec3 is three floats, standard layout; GCC and Clang define the read of the other member)
+    union {
+        struct { float x, y, z, w; };
+        vec3 xyz;
+    };
     vec4() : x(0.0f), y(0.0f), z(0.0f), w(0.0f) {}
     explicit vec4(float s) : x(s), y(s), z(s), w(s) {}
     vec4(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
 };
+struct bvec3 {
+    bool x, y, z;
+};
 
 inline vec3 operator+(vec3 a, vec3 b) { return vec3(a.x + b.x, a.y + b.y, a.z + b.z); }
+inline vec3 operator+(vec3 a, float s) { return vec3(a.x + s, a.y + s, a.z + s); }   // (GLSL: the scalar to every component)
+inline vec3 operator+(float s, vec3 a) { return a + s; }
 inline vec3 operator-(vec3 a, vec3 b) { return vec3(a.x - b.x, a.y - b.y, a.z - b.z); }
 inline vec3 operator-(vec3 a) { return vec3(-a.x, -a.y, -a.z); }
 inline vec3 operator*(vec3 a, vec3 b) { return vec3(a.x * b.x, a.y * b.y, a.z * b.z); }
@@ -62,5 +72,7 @@ inline vec3 max(vec3 a, vec3 b) { return vec3(max(a.x, b.x), max(a.y, b.y), max(
 inline float clamp(float x, float lo, float hi) { return min(max(x, lo), hi); }
 inline float mix(float a, float b, float t) { return a + (b - a) * t; }
 inline vec3 mix(vec3 a, vec3 b, float t) { return a + (b - a) * t; }
+inline bvec3 greaterThan(vec3 a, vec3 b) { return { a.x > b.x, a.y > b.y, a.z > b.z }; }
+inline vec3 mix(vec3 a, vec3 b, bvec3 t) { return vec3(t.x ? b.x : a.x, t.y ? b.y : a.y, t.z ? b.z : a.z); }   // (GLSL: a selection)
 
 }   // namespace jahglsl

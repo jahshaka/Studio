@@ -1344,6 +1344,19 @@ add_test(NAME engine.lobe_energy COMMAND test_lobe_energy)
 set_tests_properties(engine.lobe_energy PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.lobe_energy)
 
+# engine.bounce_toward (GATHER-TRUTH-1 stage 3) — THE STORE's BOUNCE PART GOES TOWARD ITS VIEWER AS AN ISOTROPIC FIELD RETURNS:
+# the shipped jah_hit_bounce.glsl (the voxel answer's view factor) compiled as C++ on engine.lobe_energy's pieces, against
+# the whole lobe's directional albedo integrated by src/lab/ggx_albedo.h; the laws in test_bounce_toward.cpp. CPU only.
+add_executable(test_bounce_toward test_bounce_toward.cpp)
+set_target_properties(test_bounce_toward PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_bounce_toward PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+jah_glsl_as_cpp(test_bounce_toward OUT jah_lobe_pieces.h
+    PIECES ${JAH_LOBE_PIECES} "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_hit_bounce.glsl"
+    OUT_PARAMS 12 ARRAYS 0)
+add_test(NAME engine.bounce_toward COMMAND test_bounce_toward)
+set_tests_properties(engine.bounce_toward PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.bounce_toward)
+
 # lobe_picture (MATERIAL-ENERGY-1 stage 0; a TOOL, no row) — the owner's before/after PNG of the lobe, rendered through
 # engine.lobe_energy's own code path (tests/support/lobe_energy.h) and the viewport's display chain (thumbnailgrade.h).
 # Run by hand: lobe_picture <out.png>
