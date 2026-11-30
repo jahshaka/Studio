@@ -10,10 +10,17 @@
 # It is the proof of the bound cube's open-share sites (spikes/photon-7-9a/cube-fallback/CUBE_LERP_SITES.txt (1) the
 # roughness cutoff, (7) the blended passes): the cube may light only what the world's rays let through.
 # TWO LAWS, TWO PARTS (one row per proof):
-#   first  frames k1..k8 of a NEW scene's first frames (the voxels building from nothing): exact codes at each k - a red
-#          here and a green hold is the engine's finding "an unbuilt cell is unknown, not open" (the lead declares it);
-#          WITH ITS CONTROL: the same two skies in photon-glass (its 1 m opening lets the sky in) must DIFFER at k8 - the
-#          lever reaches the picture, or the law proves nothing.
+#   first  frames k1..k8 of a NEW scene's GI BUILD (the voxels building from nothing), COUNTED FROM EACH SESSION's BUILD:
+#          k1 = the frame its declared products (the store, the field, the cards) are first live - the frame its LAB
+#          ROUTES result names. WHY (GT-1 stage 7): the first GI arm waits for its sky's environment (a capture, an IBL
+#          convolution or an SH ticket in flight: PhotonGi.cpp:3567-3576, bounded by kGiEnvWaitFrames 8,
+#          PhotonComponent.h:1086; caller PhotonGi.cpp:4736), and the second sky's verbs re-queue it, so its build starts
+#          later (frame 5 against frame 1, measured): WHEN the build starts is the environment's schedule, and the physics
+#          is about WHAT the build shows at the same build age - frames before a session's build hold no cache and are
+#          not compared. At each build age: exact codes - a red here and a green hold is the engine's finding "an
+#          unbuilt cell is unknown, not open" (the lead declares it); WITH ITS CONTROL: the same two skies in photon-glass
+#          (its 1 m opening lets the sky in) must DIFFER at the build's k8 - the lever reaches the picture, or the law
+#          proves nothing.
 #   hold   at the hold (`rest 1200 held`, the engine's own predicate: every reader held): WITHIN THE STORE's BAND (HISTORY-1
 #          stage 4, the owner's word on ruling 1: the band law stands, no canonical rest). The two skies give every inside
 #          surface the same inputs, but the voxel store reaches its rest by two histories (the outside faces see the sky):
@@ -41,7 +48,8 @@ session() {   # <name> <env> <sky lines or ''> <body>
     [ $rc -eq 0 ] || { echo "FAIL: jahlab ($1) exited $rc"; tail -5 "$WD/$1.log"; exit 1; }
 }
 if [ "$PART" = first ]; then
-    K=""; for k in 1 2 3 4 5 6 7 8; do K="$K"$'frames 1\n'"shot k$k"$'\n'; done
+    # 16 shots a session: the build's k1..k8 at a build that starts by the environment wait's bound (8 frames) + 1
+    K=""; for k in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do K="$K"$'frames 1\n'"shot k$k"$'\n'; done
     session sealed1 photon-sealed "" "$K"
     session sealed2 photon-sealed "$SKY2" "$K"
     session glass1 photon-glass "" "$K"
@@ -52,7 +60,7 @@ else
     session sealed2 photon-sealed "$SKY2" "$H"
 fi
 python3 -I - "$WD" "$PART" "$(cd "$(dirname "$0")" && pwd)/../support" <<'PY'
-import math, os, sys
+import math, os, re, sys
 wd, part = sys.argv[1], sys.argv[2]
 sys.path.insert(0, sys.argv[3])
 import store_band
@@ -70,6 +78,11 @@ if part == "hold":
         bar = int(math.floor(zg)) + 1
         print("(hold) the store's band B %.5f q (the larger session's, over its cascades): the display term 2 x B x 0.01 x "
               "%.1f = %.2f codes, the bar floor(zg) + 1 = %d codes" % (max(bands), store_band.G_MAX, zg, bar))
+def built(s):
+    """the session's build frame: its routes verb's result (LAB ROUTES ... (frame N after the declaration) - ok)"""
+    with open(os.path.join(wd, s + ".log"), errors="replace") as f:
+        m = re.search(r"^LAB ROUTES .*\(frame (\d+) after the declaration\) - ok$", f.read(), re.M)
+    return int(m.group(1)) if m else None
 try:
     from PIL import Image
 except ImportError:
@@ -80,21 +93,30 @@ def img(s, n):
 def diff(a, b):
     d = [max(abs(a[i] - b[i]), abs(a[i + 1] - b[i + 1]), abs(a[i + 2] - b[i + 2])) for i in range(0, len(a), 3)]
     return sum(1 for v in d if v), max(d), len(d)
-shots = ["k%d" % k for k in range(1, 9)] if part == "first" else ["hold"]
-for n in shots:
-    a, b = img("sealed1", n), img("sealed2", n)
+def pairs(s1, s2, ks):
+    """[(the build's k, s1's shot, s2's shot)]: each session's shots counted from its own build (part first), or the hold"""
+    if part != "first":
+        return [("hold", "hold", "hold")]
+    r1, r2 = built(s1), built(s2)
+    if r1 is None or r2 is None:
+        fails.append("%s / %s: no routes result names the build's frame" % (s1, s2)); return []
+    print("(%s) the build: %s at frame %d, %s at frame %d" % (part, s1, r1, s2, r2))
+    return [("k%d" % k, "k%d" % (r1 + k - 1), "k%d" % (r2 + k - 1)) for k in ks]
+for k, n1, n2 in pairs("sealed1", "sealed2", range(1, 9)):
+    a, b = img("sealed1", n1), img("sealed2", n2)
     if a is None or b is None or len(a) != len(b):
-        fails.append("the sealed room's %s shots are missing or differ in size" % n); continue
+        fails.append("the sealed room's %s shots (%s, %s) are missing or differ in size" % (k, n1, n2)); continue
     px, mx, tot = diff(a, b)
-    print("(%s) the sealed room, two skies, %s: %d of %d px differ, max %d codes (the law: %s)"
-          % (part, n, px, tot, mx, "0" if part == "first" else "max <= %d; %d inside it" % (bar, bar - mx)))
+    print("(%s) the sealed room, two skies, %s (shots %s / %s): %d of %d px differ, max %d codes (the law: %s)"
+          % (part, k, n1, n2, px, tot, mx, "0" if part == "first" else "max <= %d; %d inside it" % (bar, bar - mx)))
     if part == "first" and px:
-        fails.append("(%s) a sealed room is the same under any sky: %s differs on %d px, max %d" % (part, n, px, mx))
+        fails.append("(%s) a sealed room is the same under any sky: %s differs on %d px, max %d" % (part, k, px, mx))
     if part == "hold" and mx > bar:
         fails.append("(hold) a sealed room's held picture under any sky is within the store's band: %s max %d codes > %d"
-                     % (n, mx, bar))
+                     % (k, mx, bar))
 if part == "first":
-    a, b = img("glass1", "k8"), img("glass2", "k8")
+    c = pairs("glass1", "glass2", [8])
+    a, b = (img("glass1", c[0][1]), img("glass2", c[0][2])) if c else (None, None)
     if a is None or b is None or len(a) != len(b):
         fails.append("the control's k8 shots are missing")
     else:
