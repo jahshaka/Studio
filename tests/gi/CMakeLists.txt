@@ -1282,10 +1282,12 @@ endforeach()
 set_tests_properties(gi.photon_window PROPERTIES JAHSHAKA_TEST_FRAMES 368)
 set_tests_properties(gi.photon_window_sky PROPERTIES JAHSHAKA_TEST_FRAMES 329)
 
-# gi.voxel_casters.object (GATHER-TRUTH-1 stage 7, the lead's ruling (b)) — WHAT CASTS IN THE RASTER SUN CASTS IN THE VOXELS'
-# DIRECT: a castShadows=false slab leaves the floor under it at the open floor's direct (>= 0.98), a casting one shadows it
-# (<= 0.02; the control) - the light injection's shadow ray (jah_voxel_ray.glsl under JAH_VOX_RAY_CASTERS) reads the caster
-# share (test_gi_voxel_casters.cpp says the law). A fixture.
+# gi.voxel_casters.object / .light (GATHER-TRUTH-1 stage 7, the lead's ruling (b) and the owner's word 2026-11-30) — WHAT
+# CASTS IN THE RASTER SUN CASTS IN THE VOXELS' DIRECT: "object": a castShadows=false slab leaves the floor under it at the
+# open floor's direct (>= 0.98), a casting one shadows it (<= 0.02; the control) - the light injection's shadow ray
+# (jah_voxel_ray.glsl under JAH_VOX_RAY_CASTERS) reads the caster share; "light": a sun whose castShadows is off leaves
+# both floors unshadowed (>= 0.98) - the injection takes no shadow ray for it (test_gi_voxel_casters.cpp says the law).
+# A fixture.
 add_executable(test_gi_voxel_casters test_gi_voxel_casters.cpp)
 set_target_properties(test_gi_voxel_casters PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -1298,7 +1300,7 @@ target_compile_definitions(test_gi_voxel_casters PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_voxel_casters PRIVATE JahshakaEngine)
 add_dependencies(test_gi_voxel_casters JahshakaEngineMedia)
-foreach(_arm object)
+foreach(_arm object light)
     jah_gpu_row(gi.voxel_casters.${_arm} CLASS engine COMMAND test_gi_voxel_casters ${_arm}
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
     set_tests_properties(gi.voxel_casters.${_arm} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
