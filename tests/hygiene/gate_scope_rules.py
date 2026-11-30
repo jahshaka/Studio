@@ -482,6 +482,31 @@ def through_library_case(source):
         shutil.rmtree(w, ignore_errors=True)
 
 
+def wrapper_case(source):
+    """29. A WRAPPER IS NEVER THE ROW's SUBJECT (URGENT #258, USAGE-STATS-1 stage 1: `sh fresh_home.sh <home> -- <MCP driver>`
+    was read with fresh_home.sh as its script, so the driver's verbs were never read and testing_rules R5 said "no subject"):
+    the lock's and the fresh home's argv - either inside the other, with their own options - peel to the command after them;
+    a fresh_home.sh with no `--` (a fixture's wipe) stays the row's own command."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("gate_scope_w", os.path.join(source, "scripts", "gate-scope.py"))
+    gs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gs)
+    fh = "/t/tests/support/fresh_home.sh"
+    cases = [
+        (["/usr/bin/sh", fh, "/b/homes/r", "--", "/b/bin/test_usage_mcp", "x"], ["/b/bin/test_usage_mcp", "x"]),
+        (["sh", fh, "--warm", "--cache", "engine", "/b/homes/r", "--", "env", "A=1", "/b/bin/jahengine"],
+         ["env", "A=1", "/b/bin/jahengine"]),
+        (["/t/scripts/gpu-exclusive.sh", "--label", "l", "/bin/bash", fh, "/h", "--", "bash", "/t/tests/x/run.sh", "/b/bin/Jahshaka"],
+         ["bash", "/t/tests/x/run.sh", "/b/bin/Jahshaka"]),
+        ([fh, "/h", "--", "/t/scripts/gpu-exclusive.sh", "--run-timeout", "9", "/b/bin/test_x"], ["/b/bin/test_x"]),
+        (["sh", fh, "--reset", "/h"], ["sh", fh, "--reset", "/h"]),
+    ]
+    got = [(c, getattr(gs, "row_subject", lambda x: None)(c)) for c, _ in cases]
+    bad = [(c, g, w) for (c, g), (_, w) in zip(got, cases) if g != w]
+    check(not bad, "29. a row's wrappers (gpu-exclusive.sh, fresh_home.sh ... --) peel to its subject; a wipe stays itself%s"
+          % ("" if not bad else " - " + "; ".join("%s -> %s (want %s)" % (" ".join(c)[:60], g, w) for c, g, w in bad[:3])))
+
+
 def main(source, build):
     tool = os.path.join(source, "scripts", "gate-scope.py")
     if not os.path.isfile(os.path.join(build, "CTestTestfile.cmake")):
@@ -519,6 +544,7 @@ def main(source, build):
     speed_cases(source, build)
     never_compiled_case(source)
     through_library_case(source)
+    wrapper_case(source)
     if FAILURES:
         print("source.gate_scope_rules: FAILED (%d)" % len(FAILURES))
         return 1

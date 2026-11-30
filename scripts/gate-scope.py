@@ -806,6 +806,27 @@ def _rel_to_root(path):
         r = os.path.relpath(os.path.realpath(path), os.path.realpath(ROOT))
     return r
 
+def row_subject(cmd):
+    """The part of a row's command that is its SUBJECT - the wrappers peeled off, either inside the other: the lock's
+    (`gpu-exclusive.sh [--label <l>] [--run-timeout <s>] ...`) and the fresh home's (`[sh|bash] fresh_home.sh [...] <home> --
+    ...`: URGENT #258 - a `sh fresh_home.sh <home> -- <MCP driver>` row was read with fresh_home.sh as its script, so the
+    driver's verbs were never read and testing_rules R5 said "no subject"). A fresh_home.sh with no `--` (a fixture's wipe)
+    is the row's own command, kept."""
+    run = list(cmd)
+    while run:
+        if os.path.basename(str(run[0])) == "gpu-exclusive.sh":
+            run = run[1:]
+            while run and run[0] in ("--run-timeout", "--label"):
+                run = run[2:]
+            continue
+        sh = len(run) > 1 and os.path.basename(str(run[0])) in ("sh", "bash") and str(run[1]).endswith("fresh_home.sh")
+        at = 1 if sh else 0 if str(run[0]).endswith("fresh_home.sh") else None
+        if at is not None and "--" in run[at + 1:]:
+            run = run[run.index("--", at + 1) + 1:]
+            continue
+        return run
+    return run
+
 def load_inventory(build):
     # listed from a copy of the CTestTestfile tree: a listing in the build dir itself truncates
     # the LastTest.log of a gate running there (gate_graph.ctest_inventory)
@@ -864,24 +885,29 @@ def load_inventory(build):
         # source tree or a configured script (a .js the build dir generated from a .js.in, a
         # wrapper .sh, a lint .py). The audit (§7): wrapper-run app rows never got module
         # selection because only cmd[1] of a bash row was read.
-        # THE LOCK'S WRAPPER IS NOT THE ROW'S SUBJECT: scripts/gpu-exclusive.sh [--label <l>] is peeled off
-        # before the row's script and argv files are read; `cmd` itself keeps it.
-        run = list(cmd)
-        if run and os.path.basename(run[0]) == "gpu-exclusive.sh":
-            run = run[1:]
-            while run and run[0] in ("--run-timeout", "--label"):
-                run = run[2:]
+        # THE WRAPPERS ARE NOT THE ROW'S SUBJECT: the lock's and the fresh home's are peeled off (row_subject) before
+        # the row's script and argv files are read; `cmd` itself keeps them.
+        # (every file the row's argv names stays its own - fresh_home.sh too: the shared harness's rule reads them; the
+        # SUBJECT, its script, is read from the peeled command alone)
+        run = row_subject(cmd)
+        lockless = list(cmd)
+        if lockless and os.path.basename(lockless[0]) == "gpu-exclusive.sh":
+            lockless = lockless[1:]
+            while lockless and lockless[0] in ("--run-timeout", "--label"):
+                lockless = lockless[2:]
+        argfiles = lambda ws: [os.path.normpath(c) for c in ws
+                               if c.endswith((".js", ".sh", ".py", ".js.in", ".cmake")) and os.path.isfile(c)]
+        files_in_argv = argfiles(lockless[1:])
+        subject_files = argfiles(run[1:])
         script = None
         m = re.search(r"--script\s+(\S+)", " ".join(run))
         if m: script = m.group(1)
-        files_in_argv = [os.path.normpath(c) for c in run[1:]
-                         if c.endswith((".js", ".sh", ".py", ".js.in", ".cmake")) and os.path.isfile(c)]
         if not script:
             # a wrapper's own .js.in template counts too (`bash run.sh <app> <x.js.in> ...`): its
             # verbs are what the row tests, and a shell wrapper's text is not JS (LIVE-PERSIST-1)
-            script = next((f for f in files_in_argv if f.endswith((".js", ".js.in"))), None)
-        if not script and run and run[0].endswith(("bash", "/sh", "sh")) and files_in_argv:
-            script = files_in_argv[0]
+            script = next((f for f in subject_files if f.endswith((".js", ".js.in"))), None)
+        if not script and run and run[0].endswith(("bash", "/sh", "sh")) and subject_files:
+            script = subject_files[0]
         # A POOL row (SUITE-POOL-1: `run_pool.py --pool <p> --arm <arm> <script> <budget> ...`):
         # its arms and their scripts, read from the command line the pool's CMake built — the
         # selector's unit for an app family (TESTING_V2 T2/T3). No name is hard-wired.
