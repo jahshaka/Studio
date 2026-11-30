@@ -11,7 +11,11 @@
 // THE LAW, per reader, per arm, at the ray tier (argv[1] "ray", High; the no-ray tier's rows gi.photon_window_noray and
 // gi.photon_window_sky_noray archived by NO-RAY-CUT-1, 2026-10-30: the minimum GPU traces):
 // (argv[2]: "sky" the sky alone - the transmission of the sky's light into the room, R7's; "sun" the sky and the sun -
-// the sun patch too, the shadow maps' and the traced sun's, R8's)
+// the sun patch too, the shadow maps' and the traced sun's, R8's; "wall" the sky alone through the same opening and pane
+// turned into the +z WALL, the roof closed - the pane's faces look along z, the axis whose face read the voxel ray's
+// local-array form dropped (GT-1 stage 7: jahVoxelRayFront and its twin jahVoxelPaneCross read cov[h][b] with b = 2 as 0;
+// NONDET-1's driver class, DOCS/traps/engine/vulkan-and-gpu-resources.md), so a dropped z face passes the voxels' and the
+// field's rays through the pane whole: ratio 1, never T; the HOLE and the GLASS arm alone, the engine fixture's 10-s class)
 // the arm's reading equals T times the hole's, |G - T H| <= 2 SE + one code, where SE is the standard error of the mean of
 // the reader's PAIRED differences (sample by sample, G_i - T H_i: the hole's own noise and the arm's, measured, not
 // picked) and one code is the display's 8-bit sRGB step at T H (the encoding's own quantum at the reading's level, what a
@@ -106,10 +110,14 @@ int main(int argc, char **argv)
     const std::string mode = argc > 1 ? argv[1] : "ray";
     if (mode != "ray") { std::printf("FAIL: the mode is ray, not '%s'\n", mode.c_str()); return 2; }
     // THE LIGHT (argv[2]): "sky" the sky alone (the transmission of the sky's light, every cache's, R7), "sun" the sky
-    // and the sun (the sun patch too: the shadow maps and the traced sun, R8)
+    // and the sun (the sun patch too: the shadow maps and the traced sun, R8), "wall" the sky alone through the window
+    // in the +z wall (the pane's faces along z)
     const std::string light = argc > 2 ? argv[2] : "sun";
-    if (light != "sky" && light != "sun") { std::printf("FAIL: the light is sky or sun, not '%s'\n", light.c_str()); return 2; }
-    const bool sun = light == "sun";
+    if (light != "sky" && light != "sun" && light != "wall") {
+        std::printf("FAIL: the light is sky, sun or wall, not '%s'\n", light.c_str());
+        return 2;
+    }
+    const bool sun = light == "sun", zWall = light == "wall";
     std::string err;
     auto engine = Engine::create(enginetest::testEngineConfig("test-gi-photon-window-ogre.log"), err);
     if (!engine) { std::printf("FAIL: engine: %s\n", err.c_str()); return 1; }
@@ -140,21 +148,31 @@ int main(int argc, char **argv)
     box(scene, Vec3(-2.2f, 1.5f, 0.0f), Vec3(0.4f, 3.0f, 4.0f), wall);
     box(scene, Vec3(2.2f, 1.5f, 0.0f), Vec3(0.4f, 3.0f, 4.0f), wall);
     box(scene, Vec3(0.0f, 1.5f, -2.2f), Vec3(4.8f, 3.0f, 0.4f), wall);
-    box(scene, Vec3(0.0f, 1.5f, 2.2f), Vec3(4.8f, 3.0f, 0.4f), wall);
     box(scene, Vec3(0.0f, -0.6f, 0.0f), Vec3(20.0f, 0.4f, 20.0f), wall);
-    // the roof (y 3.0 .. 3.4) around the 2 x 2 m opening at x [-0.6, 1.4], z [-1.4, 0.6] (2 m: sized when the no-ray
-    // tier's coarse cells - 0.31 m where its rays met the roof - held a 1 m opening's rim with the roof)
-    const float ox0 = -0.6f, ox1 = 1.4f, oz0 = -1.4f, oz1 = 0.6f;
-    slab(scene, -2.4f, 3.0f, -2.4f, ox0, 3.4f, 2.4f, wall);
-    slab(scene, ox1, 3.0f, -2.4f, 2.4f, 3.4f, 2.4f, wall);
-    slab(scene, ox0, 3.0f, -2.4f, ox1, 3.4f, oz0, wall);
-    slab(scene, ox0, 3.0f, oz1, ox1, 3.4f, 2.4f, wall);
+    // the 2 x 2 m opening (2 m: sized when the no-ray tier's coarse cells - 0.31 m where its rays met the roof - held a
+    // 1 m opening's rim with the roof): in the roof (y 3.0 .. 3.4) at x [-0.6, 1.4], z [-1.4, 0.6], the +z wall whole;
+    // or ("wall") in the +z wall (z 2.0 .. 2.4) at x [-0.6, 1.4], y [0.6, 2.6], the roof whole
+    const float ox0 = -0.6f, ox1 = 1.4f, oz0 = -1.4f, oz1 = 0.6f, oy0 = 0.6f, oy1 = 2.6f;
+    if (zWall) {
+        slab(scene, -2.4f, 0.0f, 2.0f, ox0, 3.0f, 2.4f, wall);
+        slab(scene, ox1, 0.0f, 2.0f, 2.4f, 3.0f, 2.4f, wall);
+        slab(scene, ox0, 0.0f, 2.0f, ox1, oy0, 2.4f, wall);
+        slab(scene, ox0, oy1, 2.0f, ox1, 3.0f, 2.4f, wall);
+        slab(scene, -2.4f, 3.0f, -2.4f, 2.4f, 3.4f, 2.4f, wall);
+    } else {
+        box(scene, Vec3(0.0f, 1.5f, 2.2f), Vec3(4.8f, 3.0f, 0.4f), wall);
+        slab(scene, -2.4f, 3.0f, -2.4f, ox0, 3.4f, 2.4f, wall);
+        slab(scene, ox1, 3.0f, -2.4f, 2.4f, 3.4f, 2.4f, wall);
+        slab(scene, ox0, 3.0f, -2.4f, ox1, 3.4f, oz0, wall);
+        slab(scene, ox0, 3.0f, oz1, ox1, 3.4f, 2.4f, wall);
+    }
     // the pane, 2 cm thick in the middle of the opening; its material is the arm's
     PbrParams paneP;
     paneP.albedo = Colour(0.8f, 0.8f, 0.8f);
     paneP.roughness = 0.1f;
     const MaterialId paneMat = scene->createPbrMaterial(paneP);
-    const NodeId pane = slab(scene, ox0, 3.19f, oz0, ox1, 3.21f, oz1, paneMat);
+    const NodeId pane = zWall ? slab(scene, ox0, oy0, 2.19f, ox1, oy1, 2.21f, paneMat)
+                              : slab(scene, ox0, 3.19f, oz0, ox1, 3.21f, oz1, paneMat);
     // the mirror on the floor where the eye's reflected ray meets the opening's centre
     const Vec3 eye(1.6f, 2.2f, 1.8f);
     const Vec3 mirrorAt(1.09f, 0.0f, 0.87f);
@@ -184,6 +202,11 @@ int main(int argc, char **argv)
     gi.bounces = true;
     gi.updateBudget = 0;
     if (!scene->setGlobalIllumination(gi)) { std::printf("FAIL: the GI builds\n"); return 1; }
+    // THE ROUTES MEASURED (URGENT #146): both views gather and reflect by rays; the field, the cards and the store are
+    // read; the GI paused
+    const enginetest::Routes measured = enginetest::Routes().gather().reflection().field().cards().store().paused();
+    enginetest::declareRoutes(viewA, scene, measured, "view A (the floor)");
+    enginetest::declareRoutes(viewB, scene, measured, "view B (the mirror)");
     const Vec3 atA(-1.25f, 0.0f, 0.45f);
     enginetest::testCameraLookAt(viewA, eye, atA);
     enginetest::testCameraLookAt(viewB, eye, mirrorAt);
@@ -320,7 +343,8 @@ int main(int argc, char **argv)
         return v.empty() ? 0.0 : s / double(v.size());
     };
 
-    std::printf("== %s, High, the %s\n", mode.c_str(), sun ? "sky and the sun" : "sky alone");
+    std::printf("== %s, High, the %s\n", mode.c_str(),
+                sun ? "sky and the sun" : (zWall ? "sky alone through the +z wall's window" : "sky alone"));
     // THE HOLE
     scene->setNodeVisible(pane, false);
     const int restHole = settle();
@@ -340,7 +364,11 @@ int main(int argc, char **argv)
     const Arm arms[3] = { { PbrAlphaMode::Glass, "GLASS" }, { PbrAlphaMode::Blend, "BLEND" },
                           { PbrAlphaMode::Refractive, "REFRACTIVE" } };
     const double alpha = 0.1, T = 1.0 - alpha;
-    for (const Arm &a : arms) {
+    // "wall" runs the GLASS arm alone: its law is the voxel ray's pane cross along z, which every arm reads the same
+    // way (the pane's faces, not its blend), so one arm proves it inside the engine fixture's 10-s class
+    const int armCount = zWall ? 1 : 3;
+    for (int ai = 0; ai < armCount; ++ai) {
+        const Arm &a = arms[ai];
         PbrParams p = paneP;
         p.alphaMode = a.m;
         p.alpha = float(alpha);
