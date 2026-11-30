@@ -774,3 +774,4 @@ gi.feedback_closed_box.first 3.93  solo 2026-11-30 at c77c6a977 (spec.sh reprice
 gi.feedback_closed_box.wake 5.67  by hand (spec.sh reprice, 2026-11-30)
 gi.feedback_closed_box.wake_ambient 5.77  by hand (spec.sh reprice, 2026-11-30)
 gi.photon_window_wall 6.16  solo 2026-11-30 at 5a4646153 (spec.sh reprice, run 20261130T071325-5a4646153-p3279874)
+gi.voxel_casters.object 2.61  solo 2026-11-30 at ea1b5eabb (spec.sh reprice, run 20261130T090041-ea1b5eabb-p1830003)
