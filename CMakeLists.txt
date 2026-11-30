@@ -351,6 +351,8 @@ set(SRCS
     src/services/perfsampler.cpp
     src/services/usagetally.cpp
     src/services/usageservice.cpp
+    src/services/usagefold.cpp
+    src/services/usageengine.cpp
     src/services/machinefacts.cpp
     src/services/framemonitor.cpp
     src/services/sessionheader.cpp

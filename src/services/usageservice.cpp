@@ -37,6 +37,7 @@ struct UsageService::Writer
         UsageTally::Snapshot tally;
         usage::Session session;
         std::vector<usage::Scene> scenes;
+        std::optional<usage::EngineFacts> engine = std::nullopt;
     };
 
     std::mutex mutex;
@@ -77,6 +78,7 @@ void runWriter(UsageService::Writer &w)
         record.session.machine = p.facts.result();
         record.counts = UsageTally::counts(p.tally);
         record.scenes = std::move(p.scenes);
+        record.engine = std::move(p.engine);
         usage::Stored stored;
         std::string error;
         if (!usage::write(w.path, record, &id, &stored, &error)) {
@@ -93,9 +95,9 @@ void runWriter(UsageService::Writer &w)
 }   // namespace
 
 UsageService::UsageService(bool driven, const QString &storeDir, std::function<iris::ScenePtr()> scene,
-                           QObject *parent)
+                           std::function<usage::EngineFacts()> engineFacts, QObject *parent)
     : QObject(parent), mDriven(driven), mStorePath(QFile::encodeName(storeDir + QStringLiteral("/usage.db")).toStdString()),
-      mScene(std::move(scene)), mWriter(std::make_shared<Writer>())
+      mScene(std::move(scene)), mEngineFacts(std::move(engineFacts)), mWriter(std::make_shared<Writer>())
 {
     mWriter->path = mStorePath;
     if constexpr (UsageTally::kRecords) {
@@ -113,6 +115,7 @@ void UsageService::start()
     mAppVersion = QCoreApplication::applicationVersion().toStdString();
     ++mEpoch;
     mScenes.clear();
+    mMaxGpuPoolMib.reset();
     mFacts = QtConcurrent::run(&machinefacts::read);
 }
 
@@ -140,10 +143,19 @@ void UsageService::sessionEnded()
     // A quit with a world open is the usual end of a session, and that path never reaches closeWorld (C4).
     if (mScene && mScene() && int(mScenes.size()) < usage::kScenesPerSession)
         mScenes.push_back({int(mScenes.size())});
-    queueWrite(true);
+    // THE ENGINE's FACTS: the ONE request (shutdown step 1 still has the render thread: it stops in step 4's engine
+    // release) and the free reads. The VRAM peak is the largest GPU pool of the session's boundary reads.
+    std::optional<usage::EngineFacts> engine = std::nullopt;
+    if (mEngineFacts) {
+        engine = mEngineFacts();
+        if (engine->endGpuPoolMib && (!mMaxGpuPoolMib || *engine->endGpuPoolMib > *mMaxGpuPoolMib))
+            mMaxGpuPoolMib = engine->endGpuPoolMib;
+        engine->maxGpuPoolMib = mMaxGpuPoolMib;
+    }
+    queueWrite(true, std::move(engine));
 }
 
-void UsageService::queueWrite(bool ended)
+void UsageService::queueWrite(bool ended, std::optional<usage::EngineFacts> engine)
 {
     Writer::Pending p;
     p.epoch = mEpoch;
@@ -168,6 +180,7 @@ void UsageService::queueWrite(bool ended)
     }
 #endif
     p.scenes = mScenes;
+    p.engine = std::move(engine);
 
     std::shared_ptr<Writer> writer = mWriter;
     bool startJob = false;

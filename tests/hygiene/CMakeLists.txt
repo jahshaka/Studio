@@ -866,6 +866,15 @@ jah_no_display(source.webgpu_census)
 # held at a ceiling (engine_headers_ceilings.txt), the laws both ways; and the house spelling of an
 # irisgl include in the Studio tree, "irisgl/<dir>/..." (the lead's, a finding of NOQT-CORE-1's final read). Its self-test first:
 # one synthetic violation per law on a toy tree. Sources only (no build).
+# source.usage_boundaries — USAGE-STATS-1 stage 2 (R8, C14): the usage tally is fed only at boundaries that exist -
+# every file naming it on the list, none under irisgl/ or src/bridge/, every hook call inside a listed function
+# (brace-matched). See the script's header.
+add_test(NAME source.usage_boundaries
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/usage_boundaries.py" "${CMAKE_SOURCE_DIR}")
+set_tests_properties(source.usage_boundaries PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.usage_boundaries)
+jah_builds(none ROWS source.usage_boundaries)   # it reads the source tree only
+
 add_test(NAME source.engine_headers
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/engine_headers.py" "${CMAKE_SOURCE_DIR}")
 set_tests_properties(source.engine_headers PROPERTIES TIMEOUT 60 LABELS "hygiene")

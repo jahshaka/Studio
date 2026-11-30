@@ -27,10 +27,7 @@ For more information see the LICENSE file
 #include <unistd.h>
 #endif
 
-namespace {
-
-/// A product string cut to kProductBytes, never inside a UTF-8 sequence.
-std::string cut(std::string s)
+std::string machinefacts::cut(std::string s)
 {
     if (s.size() <= usage::kProductBytes) return s;
     std::size_t end = usage::kProductBytes;
@@ -38,6 +35,8 @@ std::string cut(std::string s)
     s.resize(end);
     return s;
 }
+
+namespace {
 
 std::string cpuModel()
 {

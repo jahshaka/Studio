@@ -77,12 +77,76 @@ struct Scene
     int ordinal = 0;
 };
 
+/// THE ENGINE's FACTS (stage 2): every closed-set field is an ORDINAL of the fold's fixed list (services/usagefold.h),
+/// its last value "other" - never the engine's text.
+/// One `compile` row: the compile report's exact total of a (kind, outcome).
+struct CompileRow
+{
+    int kind = 0;
+    int outcome = 0;
+    std::int64_t n = 0;
+    double ms = 0.0;
+    double hostMs = 0.0;
+};
+/// One `compile_miss` row: the report's entries that missed, by (kind, reason) - exact while report_dropped = 0.
+struct CompileMissRow
+{
+    int kind = 0;
+    int reason = 0;
+    std::int64_t n = 0;
+    double ms = 0.0;   ///< the entries' ms that are known (a pipeline without the driver's feedback adds none)
+};
+/// One `cache_layer` row: a cache layer's read at boot.
+struct CacheLayerRow
+{
+    int layer = 0;
+    std::int64_t bytes = 0;
+    double readMs = 0.0;
+    double loadMs = 0.0;
+    bool loaded = false;
+};
+/// One `gate_phase` row: a core step of the startup gate, in its order.
+struct GatePhaseRow
+{
+    int ordinal = 0;
+    int name = 0;
+    int ended = 0;
+    int frames = 0;
+    std::int64_t compiled = 0;
+    double ms = 0.0;
+};
+
+/// The session row's stage-2 columns and its child rows. std::nullopt = NOT MEASURED (the column stays NULL, never a
+/// false 0); each name is the column's.
+struct EngineFacts
+{
+    std::optional<std::string> gpuVendor, gpuDevice, gpuDriver, vkApi;   ///< product strings, each cut to kProductBytes
+    std::optional<double> vramMib, endRssMib, endGpuPoolMib, maxGpuPoolMib;
+    std::optional<std::int64_t> reportFeedback, reportDropped, asyncCompleted, asyncFailed;
+    std::optional<std::int64_t> cacheBytes, cacheFiles, pipelineReason, seedState, computeRejected, computeStale;
+    std::optional<double> indexGateMs;
+    std::optional<std::int64_t> indexBuilt, gatePassRan;
+    std::optional<double> gateMs, firstPresentMs;
+    std::optional<std::int64_t> framesRendered, slowFrames;
+    std::optional<double> worstFrameMs;
+    std::optional<std::int64_t> engineErrors, engineErrorsSuppressed, framesWithError, messagesRefused, deviceLost, gpuFault,
+        validationActive, uiStalls, vrAvailable;
+    std::optional<std::string> vrRuntime, vrSystem;   ///< product strings, each cut to kProductBytes
+    std::optional<double> vrRefreshHz;
+    std::vector<CompileRow> compile;
+    std::vector<CompileMissRow> compileMiss;
+    std::vector<CacheLayerRow> cacheLayers;
+    std::vector<GatePhaseRow> gatePhases;
+};
+
 /// One write: ABSOLUTE values of the whole session so far (never deltas), so a replaced pending write loses nothing.
 struct Record
 {
     Session session;
     std::vector<Count> counts;
     std::vector<Scene> scenes;
+    /// The engine's facts (the session end's ONE request and its free reads): absent = the write leaves them as stored.
+    std::optional<EngineFacts> engine = std::nullopt;
 };
 
 /// What the store holds after a write (usage.summary's `stored`).
