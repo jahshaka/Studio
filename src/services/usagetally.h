@@ -84,7 +84,7 @@ public:
         if (ms > mOpenMsMax) mOpenMsMax = ms;
         if (int(mOpenList.size()) >= usage::kOpensPerSession) return;
         if (int(entries.size()) > usage::kEntriesPerOpen) {
-            usage::OpenEntry other{"counter:other", 0.0, std::int64_t(0)};
+            usage::OpenEntry other = {"counter:other", 0.0, std::int64_t(0)};
             for (std::size_t i = usage::kEntriesPerOpen - 1; i < entries.size(); ++i) {
                 other.ms += entries[i].ms;
                 *other.items += entries[i].items.value_or(0);
