@@ -112,6 +112,27 @@ want "$([ $r7b1 = 2 ] && [ $r7b2 = 2 ] && [ ! -e "$T/w7/ran" ] && grep -q 'a war
 "${JR[@]}" bash "$T/rt/scripts/rig.sh" down > /dev/null 2>&1
 want "$(grep -qE '^ran on :(6[0-9]|[7-9][0-9])$' <<< "$r7" && ! grep -q 'gpu-lock: DISPLAY=' <<< "$r7" && echo 1)" \
      "(7) rig.sh run under DISPLAY=:0: the command on the rig's display, the lock silent ($(tr '\n' ' ' <<< "$r7" | cut -c1-120))"
+# (8) THE CARD's HOLDER, CHECKED (URGENT #244: status named a DEAD pid as the holder - the lock never removes its holder line):
+# a private lock's holder line naming a gone pid, then a live stand-in whose start is AFTER the line's since (a reused pid):
+# both STALE, never HELD; the stand-in under a line written after it started: HELD; `rig.sh down` removes a STALE line and
+# keeps a LIVE one. The stand-in is killed by its recorded pid.
+L8=$T/lock8; dead=$(sh -c 'echo $$')
+r8() { "${JR[@]}" JAH_GPU_LOCK="$L8" bash "$T/rt/scripts/rig.sh" "$@" 2>&1; }
+echo "pid $dead m2-pair-down since $(date '+%F %T') ticketed" > "$L8.holder"
+s1=$(r8 status | grep '^the card:')
+sleep infinity & si=$!
+echo "pid $si reused since 2000-01-01 00:00:00 ticketed" > "$L8.holder"
+s2=$(r8 status | grep '^the card:')
+d2=$(r8 down); g2=$([ -e "$L8.holder" ] && echo kept || echo removed)
+echo "pid $si dg8 since $(date '+%F %T') ticketed" > "$L8.holder"
+s3=$(r8 status | grep '^the card:')
+r8 down > /dev/null; g3=$([ -e "$L8.holder" ] && echo kept || echo removed)
+kill "$si" 2> /dev/null; wait "$si" 2> /dev/null
+want "$(grep -q "the card: no live holder - its holder line is STALE: pid $dead is gone" <<< "$s1" \
+        && grep -q "the card: no live holder - its holder line is STALE: pid $si is now 'sleep', started after the hold's since" <<< "$s2" \
+        && [ "$g2" = removed ] && grep -q "holder line was STALE" <<< "$d2" \
+        && grep -q "the card: HELD by pid $si dg8 since" <<< "$s3" && [ "$g3" = kept ] && echo 1)" \
+     "(8) rig.sh status: a gone pid and a reused one STALE, a live holder HELD; down removes only the STALE line ($s1 | $s2 | $g2 | $s3 | $g3)"
 # (5) fresh_home.sh: a home four deep, no build above it (no shared cache)
 H="$T/h/o/m/e"; mkdir -p "$H"
 DISPLAY=:0 sh "$SRC/tests/support/fresh_home.sh" "$H" -- sh -c "touch '$T/ran0'" > "$T/f.out" 2>&1; rc=$?
