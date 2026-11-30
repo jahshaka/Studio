@@ -19,7 +19,8 @@ void casesNode(Fixture &f)
     Scene *raw = f.headless.registry().object<Scene>(scene.asInt());
     const std::int64_t noneScene = f.none.registry().hold<Scene>(kScene, std::shared_ptr<Scene>(raw, [](Scene *) {}));
     const Value noneNode(f.none.registry().name(kNode, Call::idOf(node)));
-    const char *const kFlags[] = {"engine.node.setVisible", "engine.node.setMovable", "engine.node.setHelper"};
+    const char *const kFlags[] = {"engine.node.setVisible", "engine.node.setMovable", "engine.node.setHelper",
+                                  "engine.node.setCastShadow"};
 
     // 1. THE DECLARED DOMAIN on the null engine: a flag that is no bool, a face cull no name of the four, a missing
     //    argument - each FAILS by name; THE CONTROL: a flag in its domain passes them (the node's existence, asked of no engine, then FAILS)

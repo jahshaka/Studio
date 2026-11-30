@@ -1282,6 +1282,29 @@ endforeach()
 set_tests_properties(gi.photon_window PROPERTIES JAHSHAKA_TEST_FRAMES 368)
 set_tests_properties(gi.photon_window_sky PROPERTIES JAHSHAKA_TEST_FRAMES 329)
 
+# gi.voxel_casters.object (GATHER-TRUTH-1 stage 7, the lead's ruling (b)) — WHAT CASTS IN THE RASTER SUN CASTS IN THE VOXELS'
+# DIRECT: a castShadows=false slab leaves the floor under it at the open floor's direct (>= 0.98), a casting one shadows it
+# (<= 0.02; the control) - the light injection's shadow ray (jah_voxel_ray.glsl under JAH_VOX_RAY_CASTERS) reads the caster
+# share (test_gi_voxel_casters.cpp says the law). A fixture.
+add_executable(test_gi_voxel_casters test_gi_voxel_casters.cpp)
+set_target_properties(test_gi_voxel_casters PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
+    INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_gi_voxel_casters PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_gi_voxel_casters PRIVATE JahshakaEngine)
+add_dependencies(test_gi_voxel_casters JahshakaEngineMedia)
+foreach(_arm object)
+    jah_gpu_row(gi.voxel_casters.${_arm} CLASS engine COMMAND test_gi_voxel_casters ${_arm}
+             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(gi.voxel_casters.${_arm} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                         TIMEOUT 60 LABELS "engine")
+endforeach()
+
 # gi.pane_stack (PHOTON-7 10-4 fix round, the one read's F4; L9) — A RAY THROUGH MORE PANES THAN A LIST HOLDS IS NEVER
 # BLOCKED BY THEIR COUNT: twelve glass slabs over a floor, a Forward+ lamp above them - the floor reads T^12 of the hole
 # (test_gi_pane_stack.cpp says the laws; red on the base: the ninth pane was confirmed opaque, the floor read 0); the GI on,
