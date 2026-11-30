@@ -3,7 +3,8 @@
 // LAW: own = span - |the UNION of the children's intervals| (siblings timed TOP_OF_PIPE..BOTTOM_OF_PIPE overlap, so their
 // SUM may pass the span while the union never does); a child outside its parent beyond the rounding is a BREACH, read as
 // minus the time outside - never clamped, never hidden by the union. A span is { begin, duration }: a leaf owns its
-// whole duration EXACTLY at any begin, an epoch-scale device clock included (REDS-C's final read).
+// whole duration EXACTLY at any begin, an epoch-scale device clock included (REDS-C's final read). An AGGREGATE row
+// (it records nothing of its own) also counts the stretch before its first child as covered: the earlier work's drain.
 #include <cmath>
 #include <cstdio>
 #include "OwnTimeLaw.h"
@@ -41,6 +42,15 @@ int main()
     check(ownTimeMs({ epoch, leaf }, {}, eps) == leaf, "a leaf at an epoch-sized begin: its own time is its duration, bit for bit");
     check(near(ownTimeMs({ epoch, 1.0 }, { { epoch + 0.25, 0.5 } }, eps), 0.5),
           "a child 0.25 ms into a 1.0-ms row at an epoch-sized begin: own 0.5");
+    // 8. AN AGGREGATE's LEADING STRETCH (OwnTimeLaw.h; REDS-C: cards.light's 0.29 ms before its first child was the earlier
+    //    work's drain under its TOP_OF_PIPE begin): a 1.0-ms aggregate whose children cover [0.3, 0.8] owns only the
+    //    0.2 ms after them; the same row NOT an aggregate (it may record before its first child) owns 0.3 + 0.2
+    check(near(ownTimeMs({ 0.0, 1.0 }, { { 0.5, 0.3 }, { 0.3, 0.3 } }, eps, true), 0.2),
+          "an aggregate: its stretch before its first child (0.3 ms) is not its own, its tail (0.2 ms) is");
+    check(near(ownTimeMs({ 0.0, 1.0 }, { { 0.5, 0.3 }, { 0.3, 0.3 } }, eps, false), 0.5),
+          "control: a row that is not an aggregate keeps its leading gap (own 0.5)");
+    check(near(ownTimeMs({ 0.0, 0.25 }, {}, eps, true), 0.25), "a childless aggregate owns its whole span");
+    check(near(ownTimeMs({ 0.0, 1.0 }, { { 0.2, 0.81 } }, eps, true), -0.01), "an aggregate's breach stays a breach (-0.01)");
     // NEGATIVE CONTROL: the old rule (span - SUM) reads case 1 as an overrun, the red lab.monitor showed on every frame
     const double sumRule = 1.0 - (0.6 + 0.5);
     check(sumRule < -eps, "negative control: span - sum reads case 1 as an overrun of 0.1 ms");
