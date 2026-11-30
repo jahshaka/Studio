@@ -54,17 +54,21 @@
 #   (d) walk vs teleport at EQUAL placements, BOTH HELD (the final read's HEAD 4, the lead's ruling: ONE law, the one
 #       rtreflect.lamp_step_held derives - lamp_step_held.sh's header has the derivation in full): the door compares the
 #       two windows' last pictures (window frame WINP); each window's hold (the view held: every reader, the reflection
-#       included - StillnessWindow::holdFrame) must come BEFORE it, so two HELD pictures are judged. THE TERMS: (i) the
-#       GI's held state differs by the path inside its relative rest zone z = 2^-10 / (1 - 0.9) = 0.98 %, at most
-#       z max g = 0.0098 x 58.6 = 0.57 display codes for every F and L (g the film-and-sRGB curve's log slope,
-#       spikes/photon-7-9a/r5/slope.txt); (ii) THE STOP: the two holds' per-texel counts may differ (the stop and the
+#       included - StillnessWindow::holdFrame) must come BEFORE it, so two HELD pictures are judged. THE TERMS: (i) THE
+#       STORE (HISTORY-1 stage 4, the owner's word on ruling 1: the band law stands, no canonical rest): the voxel store's
+#       held state at rest is within B store codes of its inputs' fixed point (FeedbackRestLaw.h, a code 1 % of the
+#       value), so the two paths' stores differ by at most 2B per half; the pixel's radiance moves by at most that
+#       relative share, 2 B x 0.01, and through the display curve by at most zg = 2 B x 0.01 x g codes, g = 58.6 the
+#       film-and-sRGB curve's largest log slope (spikes/photon-7-9a/r5/slope.txt) - B the largest band the engine
+#       PUBLISHES over its cascades (the lab's status "band", read after the windows: tests/support/store_band.py says
+#       the derivation once; ~8.3 codes at B 7.07); (ii) THE STOP: the two holds' per-texel counts may differ (the stop and the
 #       tail's rate are decided by the samples), and two means of one sequence at counts v1 < v2 differ with SD <= SE
 #       sqrt(1 - v1 / v2) <= the stop's SE, under one display code: s = 1 code, a STANDARD ERROR; (iii) one 8-bit
-#       rounding, + 1. LAW 1 (every glossy pixel, family-wise over the N compared): the max <= floor(0.57 + sqrt(2 ln N)
-#       s) + 1. LAW 2 (the tail): the glossy pixels over floor(0.57 + 3 s) + 1 = 4 codes <= 0.27 % of N (the two-sided
-#       3-sigma tail). (The old "every glossy pixel within 1 code" dropped term (ii) - deleted; the parent's "mean <= 0.5,
-#       p99 <= 2" were picked numbers.) The measured max 18 at (663,415), equal to the pixel on both boxes, is
-#       deterministic and fails LAW 1: the red is genuine, declared at 1.10 (HISTORY-1).
+#       rounding, + 1. LAW 1 (every glossy pixel, family-wise over the N compared): the max <= floor(zg + sqrt(2 ln N)
+#       s) + 1. LAW 2 (the tail): the glossy pixels over floor(zg + 3 s) + 1 codes <= 0.27 % of N (the two-sided
+#       3-sigma tail). The measured path difference is PRINTED beside LAW 1's bound. The (663,415) pixel (18-20 codes) is the reflection's SCREEN
+#       half, not the store (spikes/history-1/ATTRIBUTION.md: byte-identical with the store re-solved equal on both
+#       paths): OPEN_REDS' screen-share finding, homed at 1.9.
 #       (The MIRROR's half is stage 5's, R2: printed, not judged.)
 #   (e) the held small lamp step is rtreflect.lamp_step_held's (lamp_step_held.sh).
 #   (g) THE REST's COST (re-derived, HARNESS-3 (c)): a rest frame never outweighs a tile frame - read as THE TRACE's
@@ -107,6 +111,7 @@ if [ "$PART" = path ]; then
 cat > "$WD/run.lab" <<S
 routes gather reflection store
 stillness teleport:0.3,1.8,3.4,0.3,0.5,-3/hold:200/walk:$POSE:30 $WINP path trail=1 out=still
+status
 quit
 S
 else
@@ -126,8 +131,10 @@ done
 grep '^LAB STILLNESS' "$WD/run.log" | cut -c1-400
 HERE=$(cd "$(dirname "$0")" && pwd)
 if [ "$PART" = path ]; then
-python3 -I - "$WD" "$WINP" <<'PY'
+python3 -I - "$WD" "$WINP" "$HERE/../support" <<'PY'
 import math, os, re, sys
+sys.path.insert(0, sys.argv[3])
+import store_band
 log = open(os.path.join(sys.argv[1], "run.log")).read()
 fails = []
 m = re.search(r"path walk-vs-teleport \(at equal placements\) \| picture mean/p99/max codes, pixels >= 1: (.*?) \|", log)
@@ -146,8 +153,14 @@ else:
     if not (0 <= hw < win and 0 <= ht < win):
         fails.append("(d) both windows must hold before the compared frame %d (walk %d, teleport %d): two held pictures "
                      "are the law's subject" % (win, hw, ht))
-    # THE TWO LAWS (the header's derivation; lamp_step_held.sh's)
-    zg, s = 2.0 ** -10 / (1.0 - 0.9) * 58.6, 1.0
+    # THE TWO LAWS (the header's derivation; lamp_step_held.sh's): (i) the store's term from its PUBLISHED band
+    band = store_band.published_band(log)
+    zg, s = (store_band.display_term(band) if band is not None else 0.0), 1.0
+    if band is None:
+        fails.append("(d) the engine published no band (the lab's status \"band\"): the law cannot be judged")
+    else:
+        print("(d) (i) the store's band B %.5f q (the largest over the cascades): two histories within 2B, the display "
+              "term 2 x B x 0.01 x %.1f = %.2f codes" % (band, store_band.G_MAX, zg))
     g, gt = cls.get("glossy"), tail.get("glossy")
     if g is None or gt is None or gt[0] <= 1:
         fails.append("(d) the door's line has no glossy class (or no pixels)")
@@ -159,6 +172,8 @@ else:
         print("(d) walk vs teleport, held: glossy mean %.3f p99 %d max %d (mean, p99 printed); LAW 1: N = %d, the max <= "
               "floor(%.2f + sqrt(2 ln N) %.2f x s %.0f) + 1 = %d; LAW 2: %d px (%.4f %%) over %d codes, bar 0.27 %%"
               % (g[0], g[1], g[2], n, zg, math.sqrt(2.0 * math.log(n)), s, maxBound, over, 100.0 * over / n, tailCode))
+        print("(d) the measured path difference: max %d codes against LAW 1's %d (%d inside the law)"
+              % (g[2], maxBound, maxBound - g[2]))
         if g[2] > maxBound:
             fails.append("(d) LAW 1, every glossy pixel within %d codes (N = %d): max %d" % (maxBound, n, g[2]))
         if over < 0 or over > 0.0027 * n:

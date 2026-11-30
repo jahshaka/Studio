@@ -806,7 +806,7 @@ std::string Session::statusJson()
           << ",\"fbActive\":" << cs.feedbackActive << ",\"fbCarried\":" << cs.feedbackCarried
           << ",\"relightCarried\":" << cs.relightCarried << ",\"lagLast\":"
           << cs.lagLast << ",\"lagMax\":" << cs.lagMax << ",\"lightsInRangeMax\":" << cs.lightsInRangeMax
-          << ",\"injectionsOverSlots\":" << cs.injectionsOverSlots << "}";
+          << ",\"injectionsOverSlots\":" << cs.injectionsOverSlots << ",\"band\":" << cs.bandCodes << "}";
     }
     o << "],\"feedbackRests\":" << gi.feedbackRests << "}";
     // ...and THE HIT LIST (PHOTON-2 stage 2's tail): its demand-sized capacity, the records the traces appended and the

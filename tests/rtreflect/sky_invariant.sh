@@ -4,8 +4,8 @@
 # CLOSED shell: roomShell without its opening, the lamp inside; src/lab/envs/photon_room.cpp), 960x540, the walk's view.
 # THE LAW (physics, CODING_RULES §1 L9: what blocks blocks): no light path joins the sky - nor the sun, which the walls
 # block as well, and which the second sky's rayleigh dial recolours - to any inside surface but through 0.3 m of matte
-# wall, so every inside pixel is a function of the room and the lamp alone: TWO SKIES GIVE EXACT EQUAL CODES (a law in
-# codes compares exact codes, CODING_RULES §6). The second sky: `sky brightness 4` (the sky's light x 4: its pixels, the
+# wall, so every inside pixel's INPUTS are the room and the lamp alone: two skies give equal codes where no history
+# holds a state (`first`: exact codes, CODING_RULES §6), and within the store's band at its rest (`hold`). The second sky: `sky brightness 4` (the sky's light x 4: its pixels, the
 # Sky Light, reflections, the in-scatter) and `sky rayleigh 3` (its colour, and the sun's): any leak scales with either.
 # It is the proof of the bound cube's open-share sites (spikes/photon-7-9a/cube-fallback/CUBE_LERP_SITES.txt (1) the
 # roughness cutoff, (7) the blended passes): the cube may light only what the world's rays let through.
@@ -14,7 +14,15 @@
 #          here and a green hold is the engine's finding "an unbuilt cell is unknown, not open" (the lead declares it);
 #          WITH ITS CONTROL: the same two skies in photon-glass (its 1 m opening lets the sky in) must DIFFER at k8 - the
 #          lever reaches the picture, or the law proves nothing.
-#   hold   at the hold (`rest 1200 held`, the engine's own predicate: every reader held): exact codes.
+#   hold   at the hold (`rest 1200 held`, the engine's own predicate: every reader held): WITHIN THE STORE's BAND (HISTORY-1
+#          stage 4, the owner's word on ruling 1: the band law stands, no canonical rest). The two skies give every inside
+#          surface the same inputs, but the voxel store reaches its rest by two histories (the outside faces see the sky):
+#          at rest each half is within B store codes of its inputs' fixed point (FeedbackRestLaw.h, a code 1 % of the
+#          value), so the two stores differ by at most 2B per half, a relative 2 B x 0.01; a pixel's radiance moves by at
+#          most that share and its code by at most zg = 2 B x 0.01 x g (g = 58.6, the film-and-sRGB curve's largest log
+#          slope, spikes/photon-7-9a/r5/slope.txt), + 1 for the two 8-bit roundings: THE BAR max <= floor(zg) + 1, B the
+#          larger session's published band over its cascades (the lab's status "band": tests/support/store_band.py; ~8.3
+#          codes at B 7.07). The measured max is PRINTED beside the bar.
 # Each session declares its route (`routes gather reflection store`: the lab's view is StillPicture, GI on).
 # usage: sky_invariant.sh <jahlab> <work dir> first|hold
 set -u
@@ -39,14 +47,29 @@ if [ "$PART" = first ]; then
     session glass1 photon-glass "" "$K"
     session glass2 photon-glass "$SKY2" "$K"
 else
-    H=$'rest 1200 held\nframes 2\nshot hold'
+    H=$'rest 1200 held\nframes 2\nshot hold\nstatus'
     session sealed1 photon-sealed "" "$H"
     session sealed2 photon-sealed "$SKY2" "$H"
 fi
-python3 -I - "$WD" "$PART" <<'PY'
-import os, sys
+python3 -I - "$WD" "$PART" "$(cd "$(dirname "$0")" && pwd)/../support" <<'PY'
+import math, os, sys
 wd, part = sys.argv[1], sys.argv[2]
+sys.path.insert(0, sys.argv[3])
+import store_band
 fails = []
+# THE HOLD's BAR (the header's derivation): floor(zg) + 1, zg the store's display term from the band the two sessions publish
+bar = 0
+if part == "hold":
+    bands = [store_band.published_band(open(os.path.join(wd, s + ".log")).read()) for s in ("sealed1", "sealed2")]
+    bands = [b for b in bands if b is not None]
+    if len(bands) != 2:
+        fails.append("(hold) the engine published no band in %d of the two sessions (the lab's status \"band\"): the law "
+                     "cannot be judged" % (2 - len(bands)))
+    else:
+        zg = store_band.display_term(max(bands))
+        bar = int(math.floor(zg)) + 1
+        print("(hold) the store's band B %.5f q (the larger session's, over its cascades): the display term 2 x B x 0.01 x "
+              "%.1f = %.2f codes, the bar floor(zg) + 1 = %d codes" % (max(bands), store_band.G_MAX, zg, bar))
 try:
     from PIL import Image
 except ImportError:
@@ -63,8 +86,13 @@ for n in shots:
     if a is None or b is None or len(a) != len(b):
         fails.append("the sealed room's %s shots are missing or differ in size" % n); continue
     px, mx, tot = diff(a, b)
-    print("(%s) the sealed room, two skies, %s: %d of %d px differ, max %d codes (the law: 0)" % (part, n, px, tot, mx))
-    if px: fails.append("(%s) a sealed room is the same under any sky: %s differs on %d px, max %d" % (part, n, px, mx))
+    print("(%s) the sealed room, two skies, %s: %d of %d px differ, max %d codes (the law: %s)"
+          % (part, n, px, tot, mx, "0" if part == "first" else "max <= %d; %d inside it" % (bar, bar - mx)))
+    if part == "first" and px:
+        fails.append("(%s) a sealed room is the same under any sky: %s differs on %d px, max %d" % (part, n, px, mx))
+    if part == "hold" and mx > bar:
+        fails.append("(hold) a sealed room's held picture under any sky is within the store's band: %s max %d codes > %d"
+                     % (n, mx, bar))
 if part == "first":
     a, b = img("glass1", "k8"), img("glass2", "k8")
     if a is None or b is None or len(a) != len(b):

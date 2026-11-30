@@ -12,19 +12,20 @@
 #       pixels' differences are correlated, not independent, and no bound on their mean follows):
 #       THE TERMS. (i) the GI: both holds draw their rest samples index for index (a texel's k-th rest sample is a
 #       function of its seed pixel and k; the step's GI change at the hits restarts the rest, rise_law.settle_start), so
-#       they differ by what the hits read - the GI's held state, path-dependent inside its RELATIVE rest zone z =
-#       2^-10 / (1 - lambda) = 0.98 % at lambda = 0.9 (DOCS/traps/ENGINE.md "AN fp16 CONTRACTION ORBITS"); a reflection
-#       F L moves by F dL <= z (F L), at most z max g = 0.0098 x 58.6 = 0.57 codes for every F and L (g(u) = u c'(u), the
-#       film-and-sRGB curve's log slope, its maximum at code 176: spikes/photon-7-9a/r5/slope.cpp, slope.txt - the plain
-#       "F c'(F L) <= c'(L)" FAILS in the shoulder, ratio 11.05). (ii) the stop: the sessions' counts may differ where
+#       they differ by what the hits read - the voxel store's held state, two histories at equal inputs, within 2B
+#       store codes per half by the store's rest law (A) (FeedbackRestLaw.h; the owner's word on ruling 1: the band law
+#       stands), a RELATIVE 2 B x 0.01; a reflection F L moves by F dL <= 2 B x 0.01 (F L), at most zg = 2 B x 0.01 x g
+#       codes for every F and L (g = max u c'(u) = 58.6, the film-and-sRGB curve's log slope, its maximum at code 176:
+#       spikes/photon-7-9a/r5/slope.cpp, slope.txt - the plain "F c'(F L) <= c'(L)" FAILS in the shoulder, ratio 11.05),
+#       B the largest band the engine PUBLISHES over its cascades in either session (the lab's status "band":
+#       tests/support/store_band.py; ~8.3 codes at B 7.07). (ii) the stop: the sessions' counts may differ where
 #       their hits differ, and two means of one sequence at counts v1 < v2 differ with SD <= SE sqrt(1 - v1 / v2) <= the
 #       stop's SE, under one display code at the strictest reader: s = 1 code, a STANDARD ERROR - a statistical term,
 #       never a hard bound. (iii) one 8-bit rounding: + 1.
-#       LAW 1 (every pixel, family-wise over the row's N judged pixels): |step - ref| <= floor(0.57 + sqrt(2 ln N) s) + 1
+#       LAW 1 (every pixel, family-wise over the row's N judged pixels): |step - ref| <= floor(zg + sqrt(2 ln N) s) + 1
 #       - the expected maximum of N Gaussian deviations of SD s is under s sqrt(2 ln N); N computed and printed.
-#       LAW 2 (the tail): the share of pixels over floor(0.57 + 3 s) + 1 = 4 codes is <= 0.27 %, the two-sided 3-sigma
-#       tail. WITHDRAWN: the earlier "every pixel <= 3 codes" (it treated the SE as a bound). Measured at irisgl a18a3c5f's
-#       build: mean 0.016, 20 px over 1 code, max 3 - green under both (a fact, not the bar's reason);
+#       LAW 2 (the tail): the share of pixels over floor(zg + 3 s) + 1 codes is <= 0.27 %, the two-sided 3-sigma
+#       tail. The measured max is PRINTED beside LAW 1's bound (how far inside the law it sits);
 #       each session's hold inside its window with NO CAPPED TEXEL (the
 #       door's refl_rest_capped 0: every live texel's displayed standard error under a code) and 0 codes after it, and
 #       NO RISE over the rest's own settle (16 frames past the rest's last start - the GI relights first, and its rows
@@ -50,9 +51,9 @@ POSE=1.5,1.8,3.4,1.5,0.5,-3
 WIN=1200
 # the step and its reference, each through the door at the stop's pose (a teleport to the pose it stands at: no move;
 # the reference's 20 frames give the gather the history the door's mask counts)
-printf 'routes gather reflection store\ncamera %s\nrest 1200\nlamp lamp intensity 8.16\nstillness teleport:%s/hold:1 %s out=estep\nshot e-step\nquit\n' \
+printf 'routes gather reflection store\ncamera %s\nrest 1200\nlamp lamp intensity 8.16\nstillness teleport:%s/hold:1 %s out=estep\nshot e-step\nstatus\nquit\n' \
     "$POSE" "$POSE" "$WIN" > "$WD/step.lab"
-printf 'routes gather reflection store\ncamera %s\nlamp lamp intensity 8.16\nstillness teleport:%s/hold:20 %s out=eref\nshot e-ref\nquit\n' \
+printf 'routes gather reflection store\ncamera %s\nlamp lamp intensity 8.16\nstillness teleport:%s/hold:20 %s out=eref\nshot e-ref\nstatus\nquit\n' \
     "$POSE" "$POSE" "$WIN" > "$WD/ref.lab"
 for run in $PART; do
     "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-glass --script "$WD/$run.lab" \
@@ -121,9 +122,20 @@ elif all(os.path.exists(os.path.join(wd, "data", "shots", n + ".png")) for n in 
     d = [max(abs(a[i] - b[i]), abs(a[i + 1] - b[i + 1]), abs(a[i + 2] - b[i + 2])) for i in range(0, len(a), 3)]
     import math
     n = len(d)
-    zg, s = 2.0 ** -10 / (1.0 - 0.9) * 58.6, 1.0   # the GI zone's display term (0.57) and the stop's SD bound (1 code)
+    # (i) the store's display term from its PUBLISHED band (the larger of the two sessions' - tests/support/store_band.py)
+    import store_band
+    bands = [store_band.published_band(open(os.path.join(wd, l + ".log")).read()) for l in ("ref", "step")
+             if os.path.exists(os.path.join(wd, l + ".log"))]
+    bands = [b for b in bands if b is not None]
+    band = max(bands) if bands else None
+    if band is None:
+        fails.append("(e) the engine published no band (the lab's status \"band\"): the law cannot be judged")
+    zg, s = (store_band.display_term(band) if band is not None else 0.0), 1.0   # and the stop's SD bound (1 code)
+    if band is not None:
+        print("(e) (i) the store's band B %.5f q (the largest over the cascades and the two sessions): the display term "
+              "2 x B x 0.01 x %.1f = %.2f codes" % (band, store_band.G_MAX, zg))
     maxBound = int(math.floor(zg + math.sqrt(2.0 * math.log(n)) * s)) + 1   # LAW 1, family-wise over n pixels
-    tailCode = int(math.floor(zg + 3.0 * s)) + 1                            # LAW 2's threshold: 4 codes
+    tailCode = int(math.floor(zg + 3.0 * s)) + 1                            # LAW 2's threshold
     tail = sum(1 for v in d if v > tailCode)
     mean, over = sum(d) / n, sum(1 for v in d if v > 1)
     print("(e) the held small lamp step vs the converged new light: mean %.4f (printed, no bar), %d px > 1 code, max %d"
@@ -131,6 +143,8 @@ elif all(os.path.exists(os.path.join(wd, "data", "shots", n + ".png")) for n in 
     print("(e) LAW 1: N = %d judged pixels, the max <= floor(%.2f + sqrt(2 ln N) %.2f x s %.0f) + 1 = %d; LAW 2: %d px "
           "(%.4f %%) over %d codes, bar 0.27 %%" % (n, zg, math.sqrt(2.0 * math.log(n)), s, maxBound, tail,
                                                     100.0 * tail / n, tailCode))
+    print("(e) the measured difference: max %d codes against LAW 1's %d (%d inside the law)" % (max(d), maxBound,
+                                                                                            maxBound - max(d)))
     if max(d) > maxBound: fails.append("(e) LAW 1, every pixel within %d codes (N = %d): max %d" % (maxBound, n, max(d)))
     if tail > 0.0027 * n: fails.append("(e) LAW 2, <= 0.27 %% of the pixels over %d codes: %d (%.4f %%)"
                                        % (tailCode, tail, 100.0 * tail / n))
