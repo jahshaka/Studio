@@ -19,7 +19,8 @@
 // open's step, the GI's compute set and the ray pipelines in the frames that ask for them).
 //
 //   first-ever launch : the five steps, behind the splash.
-//   warm launch       : the warm-pass record holds, so the steps of the global pass (3-5) are skipped.
+//   warm launch       : the five steps again, over the warm cache: the global pass (3-5) runs on every launch
+//                       (SHADER-REDS: a pipeline object is the process's own; the warm-pass record is never read).
 //
 // The splash says "Preparing shaders — N of M", the whole gate's landed of requested (the owner's wording,
 // 2026-11-29), its bar the whole gate's progress, (step index + landed / total) / n, never back and never 0 while work
