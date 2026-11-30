@@ -76,7 +76,11 @@ void runWriter(UsageService::Writer &w)
         usage::Record record;
         record.session = std::move(p.session);
         record.session.machine = p.facts.result();
+        record.session.opens = p.tally.opens;
+        record.session.openMsTotal = p.tally.openMsTotal;
+        record.session.openMsMax = p.tally.openMsMax;
         record.counts = UsageTally::counts(p.tally);
+        record.opens = std::move(p.tally.openList);
         record.scenes = std::move(p.scenes);
         record.engine = std::move(p.engine);
         usage::Stored stored;
@@ -95,7 +99,7 @@ void runWriter(UsageService::Writer &w)
 }   // namespace
 
 UsageService::UsageService(bool driven, const QString &storeDir, std::function<iris::ScenePtr()> scene,
-                           std::function<usage::EngineFacts()> engineFacts, QObject *parent)
+                           EngineFactsRead engineFacts, QObject *parent)
     : QObject(parent), mDriven(driven), mStorePath(QFile::encodeName(storeDir + QStringLiteral("/usage.db")).toStdString()),
       mScene(std::move(scene)), mEngineFacts(std::move(engineFacts)), mWriter(std::make_shared<Writer>())
 {
@@ -133,26 +137,34 @@ bool UsageService::setEnabled(bool on)
 void UsageService::sceneClosing()
 {
     if (!enabled()) return;
-    if (int(mScenes.size()) < usage::kScenesPerSession) mScenes.push_back({int(mScenes.size())});
-    queueWrite(false);
+    sceneRowAndWrite(false);
 }
 
 void UsageService::sessionEnded()
 {
     if (!enabled()) return;
     // A quit with a world open is the usual end of a session, and that path never reaches closeWorld (C4).
-    if (mScene && mScene() && int(mScenes.size()) < usage::kScenesPerSession)
-        mScenes.push_back({int(mScenes.size())});
-    // THE ENGINE's FACTS: the ONE request (shutdown step 1 still has the render thread: it stops in step 4's engine
-    // release) and the free reads. The VRAM peak is the largest GPU pool of the session's boundary reads.
+    sceneRowAndWrite(true);
+}
+
+void UsageService::sceneRowAndWrite(bool ended)
+{
+    // The scene row (past the bound: none), and THE ENGINE's FACTS: the ONE request (shutdown step 1 still has the
+    // render thread: it stops in step 4's engine release) and the free reads, the open world's row filled by the same
+    // read. The VRAM peak is the largest GPU pool of the session's boundary reads (each close and the end).
+    const bool sceneOpen = !ended || (mScene && mScene());
+    usage::Scene row;
+    row.ordinal = int(mScenes.size());
+    usage::Scene *kept = sceneOpen && row.ordinal < usage::kScenesPerSession ? &row : nullptr;
     std::optional<usage::EngineFacts> engine = std::nullopt;
     if (mEngineFacts) {
-        engine = mEngineFacts();
+        engine = mEngineFacts(kept);
         if (engine->endGpuPoolMib && (!mMaxGpuPoolMib || *engine->endGpuPoolMib > *mMaxGpuPoolMib))
             mMaxGpuPoolMib = engine->endGpuPoolMib;
         engine->maxGpuPoolMib = mMaxGpuPoolMib;
     }
-    queueWrite(true, std::move(engine));
+    if (kept) mScenes.push_back(std::move(row));
+    queueWrite(ended, std::move(engine));
 }
 
 void UsageService::queueWrite(bool ended, std::optional<usage::EngineFacts> engine)

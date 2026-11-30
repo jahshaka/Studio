@@ -22,8 +22,12 @@ For more information see the LICENSE file
 #include "services/livecompiles.h"
 #include "services/machinefacts.h"
 #include "services/mainthreadwatchdog.h"
+#include "services/scenestats.h"
+#include "services/sessionmarkers.h"
 #include "services/usagefold.h"
 #include "viewport/enginerenderdriver.h"
+
+#include "irisgl/document/scenegraph/scene.h"
 
 #include <QVariantMap>
 
@@ -44,7 +48,8 @@ std::optional<std::string> product(const std::string &s)
 
 }   // namespace
 
-usage::EngineFacts usageengine::read(const BootReport *boot)
+usage::EngineFacts usageengine::read(const BootReport *boot, const iris::ScenePtr &doc, jahshaka::engine::Scene *scene,
+                                     usage::Scene *row)
 {
     usage::EngineFacts f;
     // THE BOOT: the startup gate's record and the library's index gate (the UI thread's own state).
@@ -69,6 +74,25 @@ usage::EngineFacts usageengine::read(const BootReport *boot)
     f.engineErrorsSuppressed = pump.value(QStringLiteral("suppressed")).toLongLong();
     f.uiStalls = MainThreadWatchdog::stats().value(QStringLiteral("reports")).toLongLong();
 
+    // THE SCENE ROW's DOCUMENT HALF: the counts and the authored triangles (one walk each, UI thread: U0b <= 0.44 ms
+    // on the world template) and the GI as the document says it.
+    if (row) {
+        const SessionMarkers::SceneCounts c = SessionMarkers::sceneCounts(doc);
+        row->nodes = c.nodes;
+        row->meshes = c.meshes;
+        row->lights = c.lights;
+        row->cameras = c.cameras;
+        row->particles = c.particles;
+        row->decals = c.decals;
+        row->other = c.other;
+        row->materials = c.materials;
+        row->triangles = std::int64_t(scenestats::sceneGeometry(doc).triangles);
+        if (doc) {
+            row->giOn = doc->giMode != iris::GiMode::OFF ? 1 : 0;
+            row->giTier = int(doc->giQuality);
+        }
+    }
+
     const std::shared_ptr<jahshaka::engine::Engine> engine = EngineHost::instance().engine();
     if (!engine) return f;
     // THE DEVICE: its constants, fixed once with it (a cached member).
@@ -90,13 +114,26 @@ usage::EngineFacts usageengine::read(const BootReport *boot)
     f.vrRuntime = product(published.vrInfo.runtime);
     f.vrSystem = product(published.vrInfo.system);
     if (published.vrInfo.refreshHz > 0.0f) f.vrRefreshHz = double(published.vrInfo.refreshHz);
-    // THE ONE REQUEST: the job copies and folds on the render thread; only the fold's rows come back.
-    engine->request([&f](jahshaka::engine::Engine &e) {
+    // THE ONE REQUEST: the job copies and folds on the render thread; only the fold's rows come back. The open world's
+    // Atom draw is read in it (engine side, atomDrawOn is a member read: never a second round trip).
+    bool atomOn = false;
+    engine->request([&f, &atomOn, scene, row](jahshaka::engine::Engine &e) {
         jahshaka::engine::MemoryStats memory;
         if (e.memoryStats(memory)) usage::fold::memory(memory, &f);
         usage::fold::cache(e.shaderCacheStats(), &f);
         usage::fold::compile(e.compileReport(), &f);
         f.validationActive = e.validation().active ? 1 : 0;
+        if (row && scene) atomOn = scene->atomDrawOn();
     });
+    if (!row) return f;
+    // ...the scene row's engine half: the boundary's memory, Atom, and the published frame's GI counts (free).
+    row->rssMib = f.endRssMib;
+    row->gpuPoolMib = f.endGpuPoolMib;
+    if (scene) {
+        row->atomOn = atomOn ? 1 : 0;
+        const jahshaka::engine::GiStatus &gi = scene->published().gi;
+        row->giPushes = std::int64_t(gi.schedulerPushes);
+        row->giResolves = std::int64_t(gi.schedulerResolves);
+    }
     return f;
 }

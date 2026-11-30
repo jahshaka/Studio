@@ -79,6 +79,14 @@ std::function<QStringList()> &statsProvider()
     return p;
 }
 
+/// The opens' sink (LoadTimeline::setOpenSink). Guarded by the ledger lock,
+/// called OUTSIDE it.
+std::function<void(double, usage::Open)> &openSink()
+{
+    static std::function<void(double, usage::Open)> s;
+    return s;
+}
+
 /// Caller holds the lock.
 void closeStageLocked()
 {
@@ -139,6 +147,12 @@ void setStatsProvider(std::function<QStringList()> provider)
     statsProvider() = std::move(provider);
 }
 
+void setOpenSink(std::function<void(double totalMs, usage::Open entries)> sink)
+{
+    QMutexLocker locked(&lock());
+    openSink() = std::move(sink);
+}
+
 void end()
 {
     // ...and the compile window closes with the ledger (begin's note) — after
@@ -152,6 +166,9 @@ void end()
     double total = 0.0;
     QStringList blockLines;
     std::function<QStringList()> provider;
+    std::function<void(double, usage::Open)> sink;
+    QVector<Stage> stages;            // (implicitly shared: the copy below is made outside the lock)
+    QMap<QString, Counter> counters;
     {
         QMutexLocker locked(&lock());
         Run &r = run();
@@ -199,6 +216,24 @@ void end()
         }
         lastRunStore() = out;
         provider = statsProvider();
+        sink = openSink();
+        if (sink) {
+            stages = r.stages;
+            counters = r.counters;
+        }
+    }
+
+    // THE OPENS' SINK (setOpenSink): the run's names, ms and items - never
+    // the label - copied after the run is closed and the total banked,
+    // outside the lock, so the copy never pollutes the ledger it reads.
+    if (sink) {
+        usage::Open entries;
+        entries.reserve(std::size_t(stages.size() + counters.size()));
+        for (const Stage &s : std::as_const(stages)) entries.push_back({s.name.toStdString(), s.ms, std::nullopt});
+        for (auto it = counters.constBegin(); it != counters.constEnd(); ++it)
+            entries.push_back({(QStringLiteral("counter:") + it.key()).toStdString(), it.value().ms,
+                               std::int64_t(it.value().items)});
+        sink(total, std::move(entries));
     }
 
     // THE SCENE OPEN BLOCK (SESSION_LOG_SPEC §5). This is the choke point every

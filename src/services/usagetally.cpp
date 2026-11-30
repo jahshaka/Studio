@@ -11,8 +11,6 @@ For more information see the LICENSE file
 
 #include "services/usagetally.h"
 
-#include "data/usagestore.h"
-
 #include <map>
 #include <string>
 
@@ -31,6 +29,7 @@ UsageTally::Snapshot UsageTally::snapshot() const
     out.opens = mOpens;
     out.openMsTotal = mOpenMsTotal;
     out.openMsMax = mOpenMsMax;
+    out.openList = mOpenList;
     return out;
 }
 

@@ -19,9 +19,9 @@ For more information see the LICENSE file
 //   4. THE SIZE: 200 worst-case sessions (THE BOUND's derivation re-derived with verbs counted, the lead's ruling
 //      2026-11-30: 224 + 621 count keys, 36 compile, 18 miss, 4 layer, 16 phase, 64 scene and 64 x 32 open rows each)
 //      give a file <= 50,110,000 bytes; the size and the worst write's ms PRINTED (a wall time is never a row's bar:
-//      the stage's report reads it against the quit's 3-s drain). The tables stage 1 has no writer
-//      for yet are filled through the layer beside each write; one more session then proves the prune reaches
-//      every child table.
+//      the stage's report reads it against the quit's 3-s drain). The scene rows (every column) and the opens'
+//      timelines go through the write; the engine's child tables are filled through the layer beside each write;
+//      one more session then proves the prune reaches every child table.
 //   CONTROL above zero: after the size arm's writes, `SELECT COUNT(*) FROM session` = 200.
 
 #include "data/usagestore.h"
@@ -133,8 +133,28 @@ bool fillWorstChildren(const std::string &path, std::int64_t session)
         && fill("INSERT INTO compile_miss VALUES(?1, ?2, ?3, 123456, 98765.4321)", 6, 3)
         && fill("INSERT INTO cache_layer VALUES(?1, ?2 + ?3, 268435456, 123.456, 789.012, 1)", 1, 4)
         && fill("INSERT INTO gate_phase VALUES(?1, ?2 + ?3, 3, 2, 1234, 567, 8901.234)", 1, 16)
-        && fill("INSERT INTO open_stage VALUES(?1, ?2, ?3, 'counter:boundaryFrame:install.x', 12345.678, 123456)", 64, 32)
         && tx.commit(&e);
+}
+
+/// The worst scene row (every column measured, wide values) and the worst open (32 entries, a long stage name).
+usage::Scene worstScene(int ordinal)
+{
+    usage::Scene s;
+    s.ordinal = ordinal;
+    for (usage::Scene::Int *v : {&s.nodes, &s.meshes, &s.lights, &s.cameras, &s.particles, &s.decals, &s.other,
+                                 &s.materials, &s.triangles, &s.giOn, &s.giTier, &s.atomOn, &s.giPushes, &s.giResolves,
+                                 &s.giSettles, &s.giSettleFramesTotal, &s.giSettleFramesMax})
+        *v = 123456789;
+    s.rssMib = 23456.789;
+    s.gpuPoolMib = 12345.678;
+    return s;
+}
+usage::Open worstOpen()
+{
+    usage::Open open;
+    for (int n = 0; n < usage::kEntriesPerOpen; ++n)
+        open.push_back({"counter:boundaryFrame:install.x", 12345.678, std::int64_t(123456)});
+    return open;
 }
 
 }   // namespace
@@ -222,6 +242,11 @@ int main()
             r.session.cpuUserS = 12345.678;
             r.session.cpuSysS = 1234.567;
             r.session.peakRssMib = 23456.789;
+            r.session.opens = 123456;
+            r.session.openMsTotal = 123456789.0;
+            r.session.openMsMax = 12345.678;
+            for (usage::Scene &scene : r.scenes) scene = worstScene(scene.ordinal);
+            r.opens.assign(std::size_t(usage::kOpensPerSession), worstOpen());
             const auto t0 = std::chrono::steady_clock::now();
             all &= usage::write(path, r, &id, nullptr, &error);
             const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

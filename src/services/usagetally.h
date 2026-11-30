@@ -27,7 +27,7 @@ For more information see the LICENSE file
 #include <utility>
 #include <vector>
 
-namespace usage { struct Count; }
+#include "data/usagestore.h"
 
 class UsageTally
 {
@@ -71,8 +71,10 @@ public:
         assertUiThread();
         mCounts[std::size_t(kind)][key] += n;
     }
-    /// One scene open, at LoadTimeline::end (stage 3's boundary).
-    void noteOpen(double ms)
+    /// One open (an open, a create or a failed open), at LoadTimeline::end: its total ms and its timeline's entries.
+    /// THE BOUND: the first kOpensPerSession opens keep their timeline, each its first kEntriesPerOpen - 1 entries and
+    /// `counter:other`, the sum of the rest.
+    void noteOpen(double ms, usage::Open entries)
     {
         if constexpr (!kRecords) return;
         if (!mOn) return;
@@ -80,6 +82,17 @@ public:
         ++mOpens;
         mOpenMsTotal += ms;
         if (ms > mOpenMsMax) mOpenMsMax = ms;
+        if (int(mOpenList.size()) >= usage::kOpensPerSession) return;
+        if (int(entries.size()) > usage::kEntriesPerOpen) {
+            usage::OpenEntry other{"counter:other", 0.0, std::int64_t(0)};
+            for (std::size_t i = usage::kEntriesPerOpen - 1; i < entries.size(); ++i) {
+                other.ms += entries[i].ms;
+                *other.items += entries[i].items.value_or(0);
+            }
+            entries.resize(usage::kEntriesPerOpen - 1);
+            entries.push_back(std::move(other));
+        }
+        mOpenList.push_back(std::move(entries));
     }
 
     /// A plain copy of the tally (UI thread): (key pointer, count) per kind and the open totals. Nothing Qt in it,
@@ -90,6 +103,7 @@ public:
         std::int64_t opens = 0;
         double openMsTotal = 0.0;
         double openMsMax = 0.0;
+        std::vector<usage::Open> openList;
     };
     Snapshot snapshot() const;
     /// The snapshot's counts as texts, equal texts merged, sorted by (kind, key): any thread.
@@ -103,6 +117,7 @@ private:
         mOpens = 0;
         mOpenMsTotal = 0.0;
         mOpenMsMax = 0.0;
+        mOpenList.clear();
     }
 
     std::thread::id mThread;
@@ -111,6 +126,7 @@ private:
     std::int64_t mOpens = 0;
     double mOpenMsTotal = 0.0;
     double mOpenMsMax = 0.0;
+    std::vector<usage::Open> mOpenList;
 };
 
 #endif // SERVICES_USAGETALLY_H

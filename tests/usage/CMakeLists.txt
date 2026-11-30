@@ -48,6 +48,20 @@ set_tests_properties(usage.release_records_nothing PROPERTIES TIMEOUT 60 LABELS 
 jah_no_display(usage.release_records_nothing)
 
 if(_usage_records)
+    # usage.open_timeline — LoadTimeline::end hands each run to a tally: the open, its entries, the bound, no label, OFF
+    # (stage 3). CPU: the ledger compiled with the tally and its leaf log.
+    add_executable(test_usage_timeline test_usage_timeline.cpp
+        ${CMAKE_SOURCE_DIR}/src/services/loadtimeline.cpp
+        ${CMAKE_SOURCE_DIR}/src/services/usagetally.cpp
+        ${CMAKE_SOURCE_DIR}/src/services/jahlog.cpp
+        ${CMAKE_SOURCE_DIR}/src/data/settingsstore.cpp)
+    target_include_directories(test_usage_timeline PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(test_usage_timeline PRIVATE IrisCore Qt6::Core)
+    add_test(NAME usage.open_timeline COMMAND test_usage_timeline WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(usage.open_timeline PROPERTIES TIMEOUT 60 LABELS "usage"
+        ENVIRONMENT "HOME=${CMAKE_CURRENT_BINARY_DIR}/home-usage-timeline")
+    jah_no_display(usage.open_timeline)
+
     _usage_release_target(test_usage_debug_twin)
     add_test(NAME usage.debug_twin COMMAND test_usage_debug_twin WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(usage.debug_twin PROPERTIES TIMEOUT 60 LABELS "usage")
@@ -114,6 +128,40 @@ if(_usage_records)
     set_tests_properties(usage.session_live.clean PROPERTIES TIMEOUT 60 LABELS "usage" FIXTURES_CLEANUP usageSessionLiveHome)
     jah_no_display(usage.session_live.clean)
 
+    # usage.per_boundary — counts at boundaries only (stage 3, R8's dynamic half): N opens counted, editor.frame(100)
+    # adds nothing. ON THE CARD: editor.frame renders (the NULL render system refuses it), on its own wiped home with
+    # warm caches. FRAMES 44: the session's own rendered frames over one warm run (the script prints app.frameStats).
+    set(_home ${CMAKE_CURRENT_BINARY_DIR}/home-usage-per-boundary)
+    jah_gpu_row(usage.per_boundary CLASS app TIER document FRAMES 44
+        COMMAND sh "${JAH_FRESH_HOME}" --warm "${_home}" --
+                $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/usage_per_boundary.js
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(usage.per_boundary PROPERTIES
+        ENVIRONMENT "HOME=${_home};JAHSHAKA_DATA_ROOT=${_home}/.local/share/Jahshaka"
+        LABELS "usage;scripting" TIMEOUT 60)
+
+    # usage.no_strings — ONE headless MCP boot (stage 3, R5): a secret project and node name, two meshes on one material
+    # asset, a save, a close, the quit; the store's bytes hold no name and no path (its laws in the driver's header).
+    set(_home ${CMAKE_CURRENT_BINARY_DIR}/home-usage-no-strings)
+    file(MAKE_DIRECTORY ${_home}/run)
+    add_executable(test_usage_app test_usage_app.cpp)
+    target_include_directories(test_usage_app PRIVATE ${CMAKE_SOURCE_DIR})
+    target_link_libraries(test_usage_app PRIVATE jahshaka_db Qt6::Core Qt6::Network)
+    target_compile_definitions(test_usage_app PRIVATE JAHSHAKA_BINARY="$<TARGET_FILE:${CMAKE_PROJECT_NAME}>")
+    jah_fresh_home_fixture(usage.no_strings.fresh_home usageNoStringsHome "${_home}" LABELS "usage")
+    jah_no_display(usage.no_strings.fresh_home)
+    add_test(NAME usage.no_strings COMMAND test_usage_app WORKING_DIRECTORY ${_home}/run)
+    set_tests_properties(usage.no_strings PROPERTIES
+        ENVIRONMENT "HOME=${_home};JAHSHAKA_DATA_ROOT=${_home}/.local/share/Jahshaka"
+        FIXTURES_REQUIRED usageNoStringsHome
+        JAHSHAKA_HEADLESS TRUE   # the NULL render system (testing_rules R13)
+        LABELS "usage;scripting" TIMEOUT 60)
+    jah_no_display(usage.no_strings)
+    add_test(NAME usage.no_strings.clean COMMAND sh ${JAH_FRESH_HOME} ${_home})
+    set_tests_properties(usage.no_strings.clean PROPERTIES TIMEOUT 60 LABELS "usage" FIXTURES_CLEANUP usageNoStringsHome)
+    jah_no_display(usage.no_strings.clean)
+
     # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binaries on its command line (jah_builds, tests/CMakeLists.txt): nothing.
-    jah_builds(none ROWS usage.verbs usage.session_rows.clean usage.session_live.clean)
+    jah_builds(none ROWS usage.verbs usage.session_rows.clean usage.session_live.clean
+               usage.no_strings.clean)
 endif()

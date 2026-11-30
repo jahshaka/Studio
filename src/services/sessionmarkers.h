@@ -48,8 +48,18 @@ public:
     /// later warning needs ("the crash was on the Materials page").
     static void logSpaceSwitch(const QString &from, const QString &to);
 
-    /// The scene-stats lines appended to the SCENE OPEN block, and the same
-    /// counts used by the quit summary. Safe with a null scene.
+    /// What one walk of the document's nodes counts (null scene: all 0).
+    /// `materials` = the DISTINCT MATERIAL ASSETS the mesh nodes wear, keyed on
+    /// the material's asset id (iris::Material::guid); a material that came
+    /// from no asset (an empty id) is not one.
+    struct SceneCounts
+    {
+        int nodes = 0, meshes = 0, lights = 0, cameras = 0, particles = 0, decals = 0, other = 0, materials = 0;
+    };
+    static SceneCounts sceneCounts(const iris::ScenePtr &scene);
+
+    /// The scene-stats lines appended to the SCENE OPEN block: sceneCounts,
+    /// formatted. Safe with a null scene (no line).
     static QStringList sceneStats(const iris::ScenePtr &scene);
 
     /// The close record: session duration and the run's totals, written just

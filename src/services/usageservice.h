@@ -49,10 +49,12 @@ class UsageService : public QObject
     Q_OBJECT
 public:
     /// `driven`: FirstRun::isDrivenSession(); `storeDir`: the store's folder (AppPaths::inDataRoot("usage")); `scene`:
-    /// the window's open scene (a quit with a scene open takes its row); `engineFacts`: the engine's facts at the
-    /// session's end (services/usageengine.h; empty = none, a test's service).
+    /// the window's open scene (a quit with a scene open takes its row); `engineFacts`: the engine's facts at a
+    /// boundary, the open world's scene row filled by the same read when it is given one (services/usageengine.h;
+    /// empty = none, a test's service: its rows keep their ordinal only).
+    using EngineFactsRead = std::function<usage::EngineFacts(usage::Scene *row)>;
     UsageService(bool driven, const QString &storeDir, std::function<iris::ScenePtr()> scene,
-                 std::function<usage::EngineFacts()> engineFacts = {}, QObject *parent = nullptr);
+                 EngineFactsRead engineFacts = {}, QObject *parent = nullptr);
     ~UsageService() override;
 
     bool enabled() const { return mTally.on(); }
@@ -63,7 +65,8 @@ public:
     /// The boundaries' tally (null-free; its notes do nothing while off).
     UsageTally &tally() { return mTally; }
 
-    /// A world closes (past its settle, the scene still whole): its scene row, then a write.
+    /// A world closes (past its settle, the scene still whole): its scene row and the engine's facts (the ONE
+    /// request), then a write.
     void sceneClosing();
     /// The session ends (shutdown step 1): the open scene's row when one is open, the session's CPU and peak RSS
     /// (one getrusage), the engine's facts (the ONE request), then the final write (`ended` = 1).
@@ -76,12 +79,14 @@ public:
 
 private:
     void start();
+    /// A boundary's scene row (a close's, or the open world's at the end) and the engine's facts, then the write.
+    void sceneRowAndWrite(bool ended);
     void queueWrite(bool ended, std::optional<usage::EngineFacts> engine = std::nullopt);
 
     const bool mDriven;
     const std::string mStorePath;
     const std::function<iris::ScenePtr()> mScene;
-    const std::function<usage::EngineFacts()> mEngineFacts;
+    const EngineFactsRead mEngineFacts;
     std::optional<double> mMaxGpuPoolMib = std::nullopt;   ///< the largest GPU pool of the session's boundary reads
     UsageTally mTally;
     std::chrono::steady_clock::time_point mStart;

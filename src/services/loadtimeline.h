@@ -36,6 +36,8 @@ For more information see the LICENSE file
 
 #include <functional>
 
+#include "data/usagestore.h"
+
 namespace LoadTimeline {
 
 /// Extra lines appended to the SCENE OPEN block in the session log
@@ -44,6 +46,14 @@ namespace LoadTimeline {
 /// closed and the total is banked, so the walk it costs can never pollute the
 /// ledger it accompanies (spec §9-R8). Unset = no extra lines.
 void setStatsProvider(std::function<QStringList()> provider);
+
+/// THE OPENS' SINK (USAGE-STATS-1 stage 3): end() hands every run - an open,
+/// a create, a failed open - to `sink` (unset: none): its total ms and its
+/// entries (the stages, then the counters as "counter:<name>": names, ms and
+/// items), NEVER the label. Called by end() on its own thread AFTER the run is
+/// closed and the total banked, OUTSIDE the ledger lock (the stats provider's
+/// rule above). Installed by the shell (the usage tally's noteOpen).
+void setOpenSink(std::function<void(double totalMs, usage::Open entries)> sink);
 
 /// Starts a run (discarding any unfinished one). `label` names what is being
 /// opened.
