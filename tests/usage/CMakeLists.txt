@@ -66,17 +66,21 @@ if(_usage_records)
     target_include_directories(test_usage_session_rows PRIVATE ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_usage_session_rows PRIVATE jahshaka_db Qt6::Core Qt6::Network)
     target_compile_definitions(test_usage_session_rows PRIVATE JAHSHAKA_BINARY="$<TARGET_FILE:${CMAKE_PROJECT_NAME}>")
-    add_test(NAME usage.session_rows
-             COMMAND sh ${JAH_FRESH_HOME} ${_home} -- $<TARGET_FILE:test_usage_session_rows>
-             WORKING_DIRECTORY ${_home}/run)
+    # The home: wiped before (the fixture's setup) and after (its cleanup); the driver is the row's command, so the
+    # selector reads the verbs it calls from its source (a harness compiled with JAHSHAKA_BINARY: testing_rules R5).
+    jah_fresh_home_fixture(usage.session_rows.fresh_home usageSessionRowsHome "${_home}" LABELS "usage")
+    jah_no_display(usage.session_rows.fresh_home)
+    add_test(NAME usage.session_rows COMMAND test_usage_session_rows WORKING_DIRECTORY ${_home}/run)
     set_tests_properties(usage.session_rows PROPERTIES
         ENVIRONMENT "HOME=${_home};JAHSHAKA_DATA_ROOT=${_home}/.local/share/Jahshaka"
+        FIXTURES_REQUIRED usageSessionRowsHome
         JAHSHAKA_HEADLESS TRUE   # the NULL render system (testing_rules R13)
         LABELS "usage;scripting" TIMEOUT 60)
     jah_no_display(usage.session_rows)
+    add_test(NAME usage.session_rows.clean COMMAND sh ${JAH_FRESH_HOME} ${_home})
+    set_tests_properties(usage.session_rows.clean PROPERTIES TIMEOUT 60 LABELS "usage" FIXTURES_CLEANUP usageSessionRowsHome)
+    jah_no_display(usage.session_rows.clean)
 
-    # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binaries on its command line (jah_builds, tests/CMakeLists.txt):
-    # usage.verbs nothing; usage.session_rows the app its driver spawns (JAHSHAKA_BINARY).
-    jah_builds(none ROWS usage.verbs)
-    jah_builds(${CMAKE_PROJECT_NAME} ROWS usage.session_rows)
+    # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binaries on its command line (jah_builds, tests/CMakeLists.txt): nothing.
+    jah_builds(none ROWS usage.verbs usage.session_rows.clean)
 endif()
