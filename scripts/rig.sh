@@ -215,6 +215,11 @@ cmd_run() {
     # the hold, a waiting short within the credits taking the card between two (the hold's yield door); one row: as given
     local run=("${cmd[@]}")
     [ "$(basename -- "${cmd[0]}")" = ctest ] && run=(python3 "$here/rig_rows.py" -- "${cmd[@]}")
+    # THE WARM-UPS THE ROWS NEED, INSIDE THIS HOLD AND BEFORE THEM (URGENT #261: a row run by hand met a cold engine or app
+    # cache, fresh_home.sh refused, the agent ordered warm-ups by hand): scripts/row_boots.py, the one law of which boots a
+    # row needs, asks the warm-up for them (warm: nothing booted; cold: booted now, nested). The hold is the rows' own, so
+    # WARM-SHARE-1's refusal above (a warm-up queued for a hold of its own) does not apply to it.
+    run=(python3 "$here/row_boots.py" --warm -- "${run[@]}")
     # THE RUN IS A USER of the rig for its own life (W1): a starter's down meanwhile keeps the rig; its end releases it
     local rc; ( exec 7> "$data/.rig.lock"; flock -x 7; JAH_RIG_USER=$$ enroll )
     # (DISPLAY is the rig's for the LOCK too, URGENT #195's guard: with the caller's inherited :0 the lock said "unset" on
