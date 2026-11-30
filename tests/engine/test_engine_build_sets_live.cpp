@@ -37,10 +37,14 @@ static int failures = 0;
 static constexpr double kServiceSlowMs = 20.0;
 /// The ray builds held unjoined until every pipeline is created (the test door rays.buildHold, in frames): their
 /// pipelines land while the builds are still in flight - the never-zero case the CONTROL requires - then released.
-static constexpr double kHoldForever = 1.0e9;
-/// The hang guard of the creates' wait: a cold driver compile of the reflection is ~50 s of wall time (the cold-on
-/// prime pays it once; a primed row's creates take milliseconds) - never the law's bar.
-static constexpr int kCreateCap = 400000;
+/// THE ARM's MAXIMUM (kArms' rays.buildHold row, OgreFrameMonitor.cpp: [0, 100000]): a value outside it is REFUSED
+/// (ArmRegistry::set answers false and the arm stays 0) - 1e9 was, so no build was ever held and the held reading
+/// raced the frame's harvest against the last create (URGENT #255: red or green by the prime's timing).
+static constexpr double kHoldForever = 100000.0;
+/// The hang guard of the creates' wait, under the hold (a build held past it would be joined and the held reading
+/// lost): a cold driver compile of the reflection is ~50 s of wall time (the cold-on prime pays it once; a primed
+/// row's creates take milliseconds) - never the law's bar.
+static constexpr int kCreateCap = 90000;
 /// The kAheadPipelines sum (irisgl engine/src/OgreRayQuery.cpp): 6 + 1 + 1 + 1 + 2 + 10.
 static constexpr unsigned kRayPipelines = 21u;
 /// The hang guard of each wait (never a bar).
@@ -141,7 +145,7 @@ int main()
     }
     e->setArm("shaders.serviceSlow", 0.0);
     const Batch raysBefore = e->published().shaders.sets[kRays].batches[0];
-    e->setArm("rays.buildHold", kHoldForever);
+    CHECK(e->setArm("rays.buildHold", kHoldForever), "the hold's arm taken (rays.buildHold %.0f frames)", kHoldForever);
     e->prepareRayPipelines();
     // every pipeline CREATED while every build is held unjoined (the driver's creates are wall-clock work: the wait is
     // on the published state, bounded)
@@ -152,7 +156,7 @@ int main()
         held = e->published().shaders.sets[kRays].batches[0];
         if (held.total > 0u && held.landed == held.total) break;
     }
-    e->setArm("rays.buildHold", 0.0);   // released: the next frames join them
+    CHECK(e->setArm("rays.buildHold", 0.0), "the hold released");   // the next frames join them
     for (f = 0; f < kFrameCap; ++f) {
         enginetest::frames(e, 1);
         w.sample(e);
