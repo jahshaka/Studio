@@ -30,7 +30,9 @@ def load(name):
 
 def reach(c, cells):
     """The march's reach over cascade c's own shell: D_c (8 of its cells, cumulative over the cascades inside it), the
-    hand-over to the next coarser plane (two of the next cascade's cells) and the face's offset (one of its own)."""
+    hand-over to the next coarser plane (two of the next cascade's cells) and the face's offset (one of its own).
+    The voxel ray's F2 refines a coarse hit by cascade c only inside this reach (jah_voxel_ray.glsl, the header's F2):
+    one band, the law's and the ray's."""
     d = sum(8.0 * cells[j] for j in range(c + 1))
     nxt = cells[c + 1] if c + 1 < len(cells) else cells[c]
     return d + 2.0 * nxt + cells[c]
