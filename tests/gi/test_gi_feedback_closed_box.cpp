@@ -32,7 +32,8 @@
 // (pair.fixed's reference is at it).
 // THE OPEN PLANE (part open, (iv) alone): the box's emitting floor slab under a ONE-SIDED open quad whose back it sees -
 // the control of GATHER-TRUTH-1 stage 1's mark (a half hidden only where its start lies inside closed geometry).
-// THE PARTS: box.fixed / pair.fixed ((i) alone), open ((iv) alone), box.up / box.down (the emission stepped up; the down row steps it up to
+// THE PARTS: box.fixed / pair.fixed ((i) alone), pair.small ((i) alone on the OUTER of a 0.1 m inner at E1 10, its own
+// pair_small_feedback.ref: the gather's small bright emitter, GATHER-TRUTH-1 stage 4), open ((iv) alone), box.up / box.down (the emission stepped up; the down row steps it up to
 // its rest and back), pair.up / pair.down (the same, the spheres), scroll (gi.scroll_slab
 // G's ingredients: a two-cascade 64-cell chain at High - 5 m / 20 m - the roof open to a sun of 5 and a sky of 0.05, an
 // emissive panel in the slab a pinned cascade-0 scroll brings in), lamp.up / lamp.down (an interior lamp 8 -> 12 and,
@@ -207,7 +208,7 @@ struct Reading {
 };
 /// `strip`: the per-frame read (ii') takes - only one strip's cells downloaded and decoded (Scene::giVoxelLight's world
 /// box: the box's floor, the spheres' equator), so a frame's read stays in the row's budget; else the whole cascade
-Reading read(Scene *s, bool spheres, bool strip = false)
+Reading read(Scene *s, bool spheres, bool strip = false, float r1 = kR1)
 {
     Reading r;
     GiVoxelVolume v;
@@ -231,7 +232,7 @@ Reading read(Scene *s, bool spheres, bool strip = false)
                 if (spheres) {
                     const float q[3] = { p[0] - kSphereCentre.x, p[1] - kSphereCentre.y, p[2] - kSphereCentre.z };
                     const float rad = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
-                    if (std::fabs(rad - kR1) < cell) surf = 0;
+                    if (std::fabs(rad - r1) < cell) surf = 0;
                     else if (std::fabs(rad - kR2) < cell) surf = 1;
                     else continue;
                     const float sg = surf == 0 ? 1.0f : -1.0f;
@@ -315,6 +316,11 @@ int main(int argc, char **argv)
     const std::string scene = part.substr(0, part.find('.'));
     const std::string step = part.find('.') == std::string::npos ? std::string() : part.substr(part.find('.') + 1);
     const bool spheres = scene == "pair";
+    // THE SMALL PAIR (pair.small, GATHER-TRUTH-1 stage 4): the inner a SMALL BRIGHT emitter, r1 0.1 m at E1 10 (the
+    // base inner's power r1^2 E1 = 0.1, in a hundredth of its area), the outer the base's; its cone from the outer a
+    // share (r1 / r2)^2 = 1/900, which the 16 cosine rays never meet (the innermost holds u 1/32)
+    const bool small = spheres && step == "small";
+    const float r1 = small ? 0.1f : kR1, e1 = small ? 10.0f : kE;
     std::string err;
     const auto cfg = enginetest::testEngineConfig("test-gi-feedback-" + part + "-ogre.log");
     auto engine = Engine::create(cfg, err);
@@ -357,13 +363,13 @@ int main(int argc, char **argv)
     const double a1 = lobe(kRho), a2 = lobe(rhoOuter);
     if (spheres) {
         const NodeId in = s->createNode();
-        s->attachMesh(in, s->createMesh(sphereMesh(kR1, false)), material(s, kRho, kE));
+        s->attachMesh(in, s->createMesh(sphereMesh(r1, false)), material(s, kRho, e1));
         enginetest::setNodePosition(s, in, kSphereCentre);
         emitters.push_back(in);
         const NodeId out = s->createNode();
         s->attachMesh(out, s->createMesh(sphereMesh(kR2, true)), material(s, rhoOuter, 0.0f));
         enginetest::setNodePosition(s, out, kSphereCentre);
-        const double F21 = (kR1 / kR2) * (kR1 / kR2);
+        const double F21 = (r1 / kR2) * (r1 / kR2);
         const double tr = a2 * (1.0 - F21), disc = std::sqrt(tr * tr + 4.0 * a1 * a2 * F21);
         radius = 0.5 * (tr + disc);
         std::printf("   the pair: a1 %.5f, a2 %.5f, F21 %.5f; the Jacobi's eigenvalues %+.4f, %+.4f\n",
@@ -691,7 +697,8 @@ int main(int argc, char **argv)
     const auto fixedPointLaw = [&]() {
         refcells::Table ref;
         std::string err;
-        const std::string file = std::string(JAH_GI_REFERENCE_DIR) + (spheres ? "pair_feedback.ref" : "box_feedback.ref");
+        const std::string file = std::string(JAH_GI_REFERENCE_DIR) +
+                                 (small ? "pair_small_feedback.ref" : spheres ? "pair_feedback.ref" : "box_feedback.ref");
         if (!refcells::load(file, ref, err)) { std::printf("FAIL: the reference: %s\n", err.c_str()); ++failures; return; }
         const int N = int(std::ceil(std::log(1e-3) / std::log(radius)));
         const double orbit = 0.5 / (1.0 - radius);
@@ -701,7 +708,7 @@ int main(int argc, char **argv)
         int f = 0;
         for (; f < cap && s->published().gi.cascades[0].feedbackPasses - p0 < (unsigned long long)N; ++f) run(1);
         const unsigned long long passes = s->published().gi.cascades[0].feedbackPasses - p0;
-        const Reading j = read(s, spheres);
+        const Reading j = read(s, spheres, false, r1);
         e->setArm("gi.bounceJacobi", 0.0);
         run(2);
         char m[240];
@@ -725,8 +732,12 @@ int main(int argc, char **argv)
                 if (!refcells::boxKey(&j.pos[3 * i], &j.in[3 * i], C, key) || !ref.find(C, key, T, bound)) { ++missing; continue; }
             }
             const double off = std::fabs(double(j.L[i]) - T);
-            if (off > bound + 0.01 * T + orbit * storeStep(T)) ++over;
-            worst = std::max(worst, off / (0.01 * T));
+            // (the small pair's law reads the OUTER, the receiver of the small cone; its 0.1 m inner is a few cells
+            // across, printed for its reason - gi.small_emitter is the small object's coverage row)
+            if (!small || k == 1) {
+                if (off > bound + 0.01 * T + orbit * storeStep(T)) ++over;
+                worst = std::max(worst, off / (0.01 * T));
+            }
             mean[k] += j.L[i];
             refMean[k] += T;
             ++n[k];
@@ -741,7 +752,14 @@ int main(int argc, char **argv)
                     "past the bar; %zu without a reference cell (cell %.6f m)\n", N, radius, orbit, worst, over, j.L.size(),
                     missing, C);
         enginetest::lawLine((part + "_worst").c_str(), worst, "codes");
-        CHECK(missing == 0 && n[0] > 0, "(i) every surface voxel has its reference cell (the reference's lattice)");
+        CHECK(missing == 0 && n[small ? 1 : 0] > 0, "(i) every surface voxel has its reference cell (the reference's lattice)");
+        if (small) {
+            // THE CONTROL (above zero): the lever reaches the receiver - the outer's store holds the inner's light, more
+            // than the outer's own bounce of nothing would (the outer emits 0: without the inner's cone its store is 0)
+            const double outer = n[1] ? mean[1] / n[1] : 0.0;
+            std::snprintf(m, sizeof m, "(i) THE CONTROL: the outer's store holds the small inner's light (%.6f > 0)", outer);
+            CHECK(outer > 0.0, m);
+        }
         // (i') THE MARK (GATHER-TRUTH-1 stage 1): no surface half the room sees is hidden - every inner-skin half read
         // holds its light (a hidden one would leave its slot NaN and the law above would skip it) - and the box's
         // hidden halves, the faces inside the overlapping slabs (the control: above zero), hold nothing in EITHER store
@@ -864,12 +882,12 @@ int main(int argc, char **argv)
 
     const bool stepped = scene == "box" || scene == "pair" || scene == "lamp";
     const bool fixedPart = ((scene == "box" || scene == "pair") && step == "fixed") || (scene == "open" && step.empty()) ||
-                           (scene == "box" && step == "relight");
+                           (scene == "box" && step == "relight") || small;
     const bool samePart = scene == "box" && step == "same";
     if ((stepped && step != "up" && step != "down" && !fixedPart && !samePart) || (room && !step.empty() && step != "up") ||
         (scene == "scroll" && !step.empty()) || (!stepped && !room && scene != "scroll" && !fixedPart)) {
-        std::printf("FAIL: the part %s (box.fixed|box.relight|box.up|box.down|box.same|pair.fixed|pair.up|pair.down|"
-                    "lamp.up|lamp.down|room|scroll|open)\n", part.c_str());
+        std::printf("FAIL: the part %s (box.fixed|box.relight|box.up|box.down|box.same|pair.fixed|pair.small|pair.up|"
+                    "pair.down|lamp.up|lamp.down|room|scroll|open)\n", part.c_str());
         return 1;
     }
     // (the lamp and room parts: an interior lamp of 8 at the room's centre from the start - the first rest is the lamp's)

@@ -772,6 +772,8 @@ jah_gpu_row(gi.feedback_closed_box.relight CLASS engine FRAMES 80 COMMAND test_g
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_facing_pair.fixed CLASS engine FRAMES 797 COMMAND test_gi_feedback_closed_box pair.fixed
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_gpu_row(gi.feedback_facing_pair.small CLASS engine FRAMES 803 COMMAND test_gi_feedback_closed_box pair.small
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.up CLASS engine FRAMES 203 COMMAND test_gi_feedback_closed_box box.up
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.down CLASS engine FRAMES 301 COMMAND test_gi_feedback_closed_box box.down
@@ -800,7 +802,7 @@ jah_gpu_row(gi.feedback_closed_box.room_geom CLASS engine FRAMES 148
          COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/feedback_lamp.sh $<TARGET_FILE:test_gi_feedback_closed_box>
                  ${CMAKE_CURRENT_BINARY_DIR}/work/feedback_room_geom room geom
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(gi.feedback_closed_box.fixed gi.feedback_facing_pair.fixed gi.feedback_closed_box.open
+set_tests_properties(gi.feedback_closed_box.fixed gi.feedback_facing_pair.fixed gi.feedback_facing_pair.small gi.feedback_closed_box.open
                      gi.feedback_closed_box.relight
                      gi.feedback_closed_box.up gi.feedback_closed_box.down gi.feedback_closed_box.same gi.feedback_facing_pair.up
                      gi.feedback_facing_pair.down gi.feedback_closed_box.lamp.up gi.feedback_closed_box.lamp.down

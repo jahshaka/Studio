@@ -10,7 +10,7 @@
 //   (b) A MOVE IS NO NEW SET: one pillar moved 2 m - its target's centre follows, the SET's serial (what folds into the
 //       reflection's rest key) does not move (a moving emitter is a mover: the rest follows it per texel).
 //   (c) THE NEGATIVE CONTROL: the pillars' emissive set to black - ZERO targets, and the set's serial moved.
-//   (d) THE CAP (GiQualityFacts::reflectEmitters, a count): kCapPlus more emitters than the tier's cap - the cap's
+//   (d) THE CAP (GiQualityFacts::emitterTargets, a count): kCapPlus more emitters than the tier's cap - the cap's
 //       count kept, the rest COUNTED (reflectEmittersOver = kCapPlus, never silent), and the ones left out the dimmest
 //       by power (the radiance x the sphere's cross-section; equal spheres here, so by radiance).
 //   (e) THE GATHER's TIGHT SPHERE (GATHER-TRUTH-1 stage 4): a unit sphere mesh's target carries the mesh's TRUE radius,
@@ -206,7 +206,7 @@ int main()
 
     // (d)
     {
-        const unsigned cap = giQualityFacts(GiQuality::High).reflectEmitters;
+        const unsigned cap = giQualityFacts(GiQuality::High).emitterTargets;
         const unsigned n = cap + kCapPlus;
         for (unsigned i = 0; i < n; ++i) {
             PbrParams p;
