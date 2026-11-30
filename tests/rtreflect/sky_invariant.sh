@@ -10,17 +10,21 @@
 # It is the proof of the bound cube's open-share sites (spikes/photon-7-9a/cube-fallback/CUBE_LERP_SITES.txt (1) the
 # roughness cutoff, (7) the blended passes): the cube may light only what the world's rays let through.
 # TWO LAWS, TWO PARTS (one row per proof):
-#   first  frames k1..k8 of a NEW scene's GI BUILD (the voxels building from nothing), COUNTED FROM EACH SESSION's BUILD:
-#          k1 = the frame its declared products (the store, the field, the cards) are first live - the frame its LAB
-#          ROUTES result names. WHY (GT-1 stage 7): the first GI arm waits for its sky's environment (a capture, an IBL
+#   first  frames k1..k8 of a NEW scene's GI BUILD (the voxels building from nothing), counted from the build: k1 = the
+#          frame its declared products (the store, the field, the cards) are first live - the frame its LAB ROUTES result
+#          names. THE SAME SCHEDULE (GT-1 stage 7): the first GI arm waits for its sky's environment (a capture, an IBL
 #          convolution or an SH ticket in flight: PhotonGi.cpp:3567-3576, bounded by kGiEnvWaitFrames 8,
-#          PhotonComponent.h:1086; caller PhotonGi.cpp:4736), and the second sky's verbs re-queue it, so its build starts
-#          later (frame 5 against frame 1, measured): WHEN the build starts is the environment's schedule, and the physics
-#          is about WHAT the build shows at the same build age - frames before a session's build hold no cache and are
-#          not compared. At each build age: exact codes - a red here and a green hold is the engine's finding "an
-#          unbuilt cell is unknown, not open" (the lead declares it); WITH ITS CONTROL: the same two skies in photon-glass
-#          (its 1 m opening lets the sky in) must DIFFER at the build's k8 - the lever reaches the picture, or the law
-#          proves nothing.
+#          PhotonComponent.h:1086; caller PhotonGi.cpp:4736), and a sky verb re-queues it - so EVERY session sets its sky
+#          by verbs (the first sky: brightness 1.001 then 1.002, the scene's own within a thousandth), every build starts
+#          on the same frame (the row refuses unequal ones: a schedule is not a sky), and the frames before it, which
+#          carry into the build's first frames, are the same frames. THE BAR IS THE FIRST FRAMES' OWN NOISE, MEASURED
+#          HERE: those frames are not deterministic (two sessions of IDENTICAL lines differ, 11,336 px / max 10 codes at
+#          k1 to 1,901 / 1 at k8: GT-1 launch 32, declared at 1.6), so exact codes would fail on equal inputs. A third
+#          session repeats the first sky's lines; at each k the two skies may differ by no more than that equal pair
+#          does, by the margins NOISE_PX_X and NOISE_MAX_ADD below - the spread of one exchangeable pair against another
+#          (a cross pair beats a single noise pair a third of the time by chance alone), never a fitted picture. WITH ITS
+#          CONTROLS: the noise pair must differ somewhere in k1..k8 (the bar is a measured one, not zero), and the same two
+#          skies in photon-glass (its 1 m opening lets the sky in) must DIFFER at k8 - the lever reaches the picture.
 #   hold   at the hold (`rest 1200 held`, the engine's own predicate: every reader held): WITHIN THE STORE's BAND (HISTORY-1
 #          stage 4, the owner's word on ruling 1: the band law stands, no canonical rest). The two skies give every inside
 #          surface the same inputs, but the voxel store reaches its rest by two histories (the outside faces see the sky):
@@ -50,9 +54,12 @@ session() {   # <name> <env> <sky lines or ''> <body>
 if [ "$PART" = first ]; then
     # 16 shots a session: the build's k1..k8 at a build that starts by the environment wait's bound (8 frames) + 1
     K=""; for k in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do K="$K"$'frames 1\n'"shot k$k"$'\n'; done
-    session sealed1 photon-sealed "" "$K"
+    SKY1='sky brightness 1.001
+sky brightness 1.002'
+    session sealed1 photon-sealed "$SKY1" "$K"
+    session sealed1n photon-sealed "$SKY1" "$K"
     session sealed2 photon-sealed "$SKY2" "$K"
-    session glass1 photon-glass "" "$K"
+    session glass1 photon-glass "$SKY1" "$K"
     session glass2 photon-glass "$SKY2" "$K"
 else
     H=$'rest 1200 held\nframes 2\nshot hold\nstatus'
@@ -94,23 +101,51 @@ def diff(a, b):
     d = [max(abs(a[i] - b[i]), abs(a[i + 1] - b[i + 1]), abs(a[i + 2] - b[i + 2])) for i in range(0, len(a), 3)]
     return sum(1 for v in d if v), max(d), len(d)
 def pairs(s1, s2, ks):
-    """[(the build's k, s1's shot, s2's shot)]: each session's shots counted from its own build (part first), or the hold"""
+    """[(the build's k, s1's shot, s2's shot)]: each session's shots counted from its build (part first), or the hold"""
     if part != "first":
         return [("hold", "hold", "hold")]
     r1, r2 = built(s1), built(s2)
     if r1 is None or r2 is None:
         fails.append("%s / %s: no routes result names the build's frame" % (s1, s2)); return []
     print("(%s) the build: %s at frame %d, %s at frame %d" % (part, s1, r1, s2, r2))
+    if r1 != r2:
+        fails.append("%s / %s: the builds start on frames %d / %d - the same schedule is the row's premise" % (s1, s2, r1, r2))
+        return []
     return [("k%d" % k, "k%d" % (r1 + k - 1), "k%d" % (r2 + k - 1)) for k in ks]
+# THE BAR (part first): the equal-input pair's own difference at the same k, by these margins (header: exchangeable
+# sessions - a bare "no more than the noise" fails a third of the runs of a law that holds)
+NOISE_PX_X, NOISE_MAX_ADD = 2.5, 2
+noise = {}
+if part == "first":
+    seen = False
+    for k, n1, n2 in pairs("sealed1", "sealed1n", range(1, 9)):
+        a, b = img("sealed1", n1), img("sealed1n", n2)
+        if a is None or b is None or len(a) != len(b):
+            fails.append("the noise pair's %s shots are missing or differ in size" % k); continue
+        px, mx, tot = diff(a, b)
+        noise[k] = (px, mx)
+        seen = seen or px > 0
+        print("(noise) the sealed room, the SAME sky twice, %s: %d of %d px differ, max %d codes" % (k, px, tot, mx))
+    if noise and not seen:
+        fails.append("(control) the equal-input pair never differs in k1..k8: the bar measured nothing")
 for k, n1, n2 in pairs("sealed1", "sealed2", range(1, 9)):
     a, b = img("sealed1", n1), img("sealed2", n2)
     if a is None or b is None or len(a) != len(b):
         fails.append("the sealed room's %s shots (%s, %s) are missing or differ in size" % (k, n1, n2)); continue
     px, mx, tot = diff(a, b)
+    if part == "first":
+        if k not in noise:
+            fails.append("(first) %s has no noise reading to bound it" % k); continue
+        npx, nmx = noise[k]
+        bpx, bmx = NOISE_PX_X * npx, nmx + NOISE_MAX_ADD
+        print("(first) the sealed room, two skies, %s (shots %s / %s): %d of %d px differ, max %d codes (the bar: %d px, "
+              "max %d)" % (k, n1, n2, px, tot, mx, bpx, bmx))
+        if px > bpx or mx > bmx:
+            fails.append("(first) a sealed room is the same under any sky up to its own noise: %s differs on %d px, max %d "
+                         "(the bar %d px, max %d)" % (k, px, mx, bpx, bmx))
+        continue
     print("(%s) the sealed room, two skies, %s (shots %s / %s): %d of %d px differ, max %d codes (the law: %s)"
           % (part, k, n1, n2, px, tot, mx, "0" if part == "first" else "max <= %d; %d inside it" % (bar, bar - mx)))
-    if part == "first" and px:
-        fails.append("(%s) a sealed room is the same under any sky: %s differs on %d px, max %d" % (part, k, px, mx))
     if part == "hold" and mx > bar:
         fails.append("(hold) a sealed room's held picture under any sky is within the store's band: %s max %d codes > %d"
                      % (k, mx, bar))
