@@ -240,6 +240,16 @@ set_tests_properties(app.seed_home_template PROPERTIES
     JAHSHAKA_HEADLESS TRUE   # every boot is --headless: the NULL render system (testing_rules R13)
     LABELS "scripting;tooling" TIMEOUT 60)
 jah_no_display(app.seed_home_template)
+# app.seed_library — THE SEEDED TEMPLATE LIBRARY AS A FIXTURE (URGENT #249): tests/support/seed_home.sh make, the warm-up's own
+# step - at the build's seed key already, nothing (said); else ONE NULL headless boot. core.guid and core.json_qt_parity read
+# its tests/.seedhome (FIXTURES_REQUIRED seed_library), so a tree never warmed seeds before them. No display, no card.
+add_test(NAME app.seed_library
+         COMMAND sh ${CMAKE_SOURCE_DIR}/tests/support/seed_home.sh make $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${CMAKE_BINARY_DIR}/tests)
+set_tests_properties(app.seed_library PROPERTIES FIXTURES_SETUP seed_library
+    JAHSHAKA_HEADLESS TRUE   # its one boot is --headless: the NULL render system (testing_rules R13)
+    LABELS "scripting;tooling" TIMEOUT 60)
+jah_builds(none ROWS app.seed_library)   # (the app is on its command line, as app.seed_home_template's)
+jah_no_display(app.seed_library)
 
 # app.render_route — THE ONE RENDER-SYSTEM DECISION AND THE HEADLESS HOST's VIEW, on the CPU (TEST-STREAMLINE-1 3a, the
 # reader's P4 + P5; test_render_route.cpp says the laws): the route table and its once-per-process latch, the
