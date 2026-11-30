@@ -1,0 +1,68 @@
+#!/bin/bash
+# tooling.rig_warm - A ROW RUN BY HAND GETS ITS WARM-UPS INSIDE THE HOLD, BEFORE IT (URGENT #261): scripts/row_boots.py, the ONE
+# law of which warm-up boots a row needs (the lead's spec.sh asks it too), and its --warm step that rig.sh run puts inside the
+# hold. A toy tree: the tree's row_boots.py, row_targets.py and gate_graph.py beside a FAKE warm-up (it logs its arguments and the
+# cache root it was given, exits $TOY_WARM_RC) and a fake row-env.sh; a toy build whose CTestTestfile's rows log a line. No GPU,
+# no app, no box root (JAH_SHADER_CACHE_ROOT unset unless a case sets it): the order is read from the one log.
+#   (a) a cold engine row run by ctest: the warm-up asked for engine-off,engine-on at the tree's RECORDED root, then the row;
+#   (b) a row of no class that seeds nothing: no warm-up, the row;
+#   (c) a row that requires an app fixture: the fixture's boots (app-off,app-on);
+#   (d) a warm-up that refuses (exit 2): the call ends 2, no row run;
+#   (e) a HAND row (row-env.sh <build> <row> --run): its boots warmed, then row-env.sh;
+#   (f) JAH_SHADER_CACHE_ROOT set but empty (a box with none) is passed as is, never replaced by the recorded root;
+#   (g) the law's answer (row_boots.py <build>, rows on stdin): a COLD row cold-on alone, an unnamed row both pairs;
+#   (h) rig.sh run wraps its command in the step (row_boots.py --warm).
+# Red once with the step removed (spikes/lane-c/red-once/tooling.rig_warm.txt).
+# usage: rig_warm.sh <the tree's scripts directory>
+set -u
+S=${1:?scripts dir}
+T=$(mktemp -d "${TMPDIR:-/tmp}/rig-warm.XXXXXX")
+trap 'rm -rf "$T"' EXIT
+export HOME="$T"
+unset DISPLAY JAH_SHADER_CACHE_ROOT TOY_WARM_RC CTEST_PARALLEL_LEVEL
+fails=0
+ok() { echo "  ok   $1"; }
+bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
+mkdir -p "$T/tree/scripts" "$T/b/tests"
+cp "$S/row_boots.py" "$S/row_targets.py" "$S/gate_graph.py" "$T/tree/scripts/"
+L=$T/log
+printf '#!/bin/bash\necho "warm $* root=${JAH_SHADER_CACHE_ROOT-unset}" >> "%s"\nexit "${TOY_WARM_RC:-0}"\n' "$L" > "$T/tree/scripts/warm-app-cache.sh"
+printf '#!/bin/bash\necho "row-env $2" >> "%s"\n' "$L" > "$T/tree/scripts/row-env.sh"
+chmod +x "$T/tree/scripts/warm-app-cache.sh" "$T/tree/scripts/row-env.sh"
+row() { printf 'add_test(%s "/bin/sh" "-c" "echo row-%s >> %s")\n' "$1" "$1" "$L"; }
+{ row e1; echo 'set_tests_properties(e1 PROPERTIES JAH_CLASS "engine")'
+  row p1
+  row s1; echo 'set_tests_properties(s1 PROPERTIES JAH_CLASS "app" FIXTURES_SETUP "fa")'
+  row a1; echo 'set_tests_properties(a1 PROPERTIES FIXTURES_REQUIRED "fa")'
+  row c1; echo 'set_tests_properties(c1 PROPERTIES JAH_CLASS "engine")'; } > "$T/b/CTestTestfile.cmake"
+printf 'c1\tits own cold cache\n' > "$T/b/tests/test-cold-rows.txt"
+echo "$T/store" > "$T/b/tests/.shadercache-root"
+RB=$T/tree/scripts/row_boots.py
+go() { : > "$L"; (cd "$T/b" && python3 "$RB" --warm -- "$@" > "$T/out" 2>&1); }
+log() { tr '\n' '|' < "$L"; }
+
+go ctest -R '^e1$'; rc=$?
+[ $rc = 0 ] && [ "$(log)" = "warm $T/b --only engine-off,engine-on root=$T/store|row-e1|" ] \
+    && ok "(a) a cold engine row: engine-off,engine-on warmed at the recorded root, then the row" \
+    || bad "(a) rc $rc, log '$(log)' (want the warm-up, then row-e1) $(tr '\n' '|' < "$T/out")"
+go ctest -R '^p1$'; rc=$?
+[ $rc = 0 ] && [ "$(log)" = "row-p1|" ] && ok "(b) a row that needs no boot: no warm-up asked" || bad "(b) rc $rc, log '$(log)'"
+go ctest -R '^a1$'; rc=$?
+[ $rc = 0 ] && [ "$(log)" = "warm $T/b --only app-off,app-on root=$T/store|row-s1|row-a1|" ] \
+    && ok "(c) a row requiring an app fixture: the fixture's app-off,app-on, then the setup and the row" \
+    || bad "(c) rc $rc, log '$(log)'"
+export TOY_WARM_RC=2; go ctest -R '^e1$'; rc=$?; unset TOY_WARM_RC
+[ $rc = 2 ] && [ "$(log)" = "warm $T/b --only engine-off,engine-on root=$T/store|" ] && grep -q "no row run" "$T/out" \
+    && ok "(d) a refusing warm-up: exit 2, no row run" || bad "(d) rc $rc, log '$(log)' $(tr '\n' '|' < "$T/out")"
+go "$T/tree/scripts/row-env.sh" "$T/b" e1 --run; rc=$?
+[ $rc = 0 ] && [ "$(log)" = "warm $T/b --only engine-off,engine-on root=$T/store|row-env e1|" ] \
+    && ok "(e) a hand row (row-env.sh --run): its boots warmed, then the row" || bad "(e) rc $rc, log '$(log)'"
+export JAH_SHADER_CACHE_ROOT=; go ctest -R '^e1$'; rc=$?; unset JAH_SHADER_CACHE_ROOT
+[ $rc = 0 ] && [ "$(log)" = "warm $T/b --only engine-off,engine-on root=|row-e1|" ] \
+    && ok "(f) a root set but empty is passed as is (a box with none)" || bad "(f) rc $rc, log '$(log)'"
+j=$(printf 'c1\nzz\n' | python3 "$RB" "$T/b")
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d["rows"]["c1"]==["cold-on"] and d["rows"]["zz"]==["app-off","app-on","engine-off","engine-on"] and d["boots"]==["app-off","app-on","engine-off","engine-on","cold-on"] else 1)' "$j" \
+    && ok "(g) the law: a COLD row cold-on alone, an unnamed row both pairs, in the warm-up's order" || bad "(g) $j"
+grep -q 'row_boots.py" --warm -- ' "$S/rig.sh" && ok "(h) rig.sh run puts the step inside its hold" || bad "(h) rig.sh has no row_boots.py --warm"
+[ $fails = 0 ] && { echo "tooling.rig_warm: PASSED"; exit 0; }
+echo "tooling.rig_warm: FAILED ($fails)"; exit 1
