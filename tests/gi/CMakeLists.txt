@@ -1281,6 +1281,7 @@ foreach(_light sun sky wall)
 endforeach()
 set_tests_properties(gi.photon_window PROPERTIES JAHSHAKA_TEST_FRAMES 368)
 set_tests_properties(gi.photon_window_sky PROPERTIES JAHSHAKA_TEST_FRAMES 329)
+set_tests_properties(gi.photon_window_wall PROPERTIES JAHSHAKA_TEST_FRAMES 243)
 
 # gi.voxel_casters.object / .light (GATHER-TRUTH-1 stage 7, the lead's ruling (b) and the owner's word 2026-11-30) — WHAT
 # CASTS IN THE RASTER SUN CASTS IN THE VOXELS' DIRECT: "object": a castShadows=false slab leaves the floor under it at the
@@ -1304,7 +1305,7 @@ foreach(_arm object light)
     jah_gpu_row(gi.voxel_casters.${_arm} CLASS engine COMMAND test_gi_voxel_casters ${_arm}
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
     set_tests_properties(gi.voxel_casters.${_arm} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                         TIMEOUT 60 LABELS "engine")
+                         TIMEOUT 60 LABELS "engine" JAHSHAKA_TEST_FRAMES 32)
 endforeach()
 
 # gi.pane_stack (PHOTON-7 10-4 fix round, the one read's F4; L9) — A RAY THROUGH MORE PANES THAN A LIST HOLDS IS NEVER
