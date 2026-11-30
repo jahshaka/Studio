@@ -75,6 +75,9 @@ struct State
             unsigned remaining = 0;
         };
         std::vector<Progress> progress;
+        /// The editor's first presented frame, ms after the gate returned (the viewport's one read of it,
+        /// enginesceneviewport.cpp); -1 = no window presented (a headless or offscreen boot).
+        long long firstPresentMs = -1;
     } gateEnd;
 };
 
@@ -105,6 +108,8 @@ inline void check(const char *where)
 /// The in-frame totals as the gate returned (State::gateEnd), and the record of them.
 inline void noteGateEnd(const State::GateEnd &g) { state().gateEnd = g; state().gateEnd.noted = true; }
 inline const State::GateEnd &gateEnd() { return state().gateEnd; }
+/// The first present's ms, stored at the viewport's one read of it (USAGE-STATS-1 stage 2: the boot's record).
+inline void noteFirstPresent(long long ms) { state().gateEnd.firstPresentMs = ms; }
 
 /// The startup gate is over. `total` reads the engine's running compile count; what the
 /// gate built is the gate's.

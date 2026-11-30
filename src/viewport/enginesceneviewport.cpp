@@ -1059,6 +1059,7 @@ void EngineSceneViewport::showEvent(QShowEvent *e)
                                                                               livecompiles::gateEnd().at).count();
         qInfo("editor viewport: its window's first frames presented %lld ms after the startup gate returned",
               static_cast<long long>(ms));
+        livecompiles::noteFirstPresent(static_cast<long long>(ms));   // the boot's record (the usage store's)
     }
 }
 
