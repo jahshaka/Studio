@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-# source.feedback_pending_carry (MATERIAL-SWAP-1 stage 2, FEEDBACK-ORDER-1 1b) - EVERY BRICK KEEPS ITS PENDING MOVE AND ITS AGE.
+# source.feedback_pending_carry (MATERIAL-SWAP-1 stages 2-3, FEEDBACK-ORDER-1 1b-1c) - EVERY BRICK KEEPS ITS PENDING MOVE AND
+# ITS AGE.
 #
 # WHY: a brick's would-move ([3], its fraction [6]) was zeroed at every (re)start, stop and resume, and ACCUM returned for an
 # ACTIVE brick, so no brick held the move its sources made since its last pass (PhotonBrickFeedback_cs.glsl); stage 3's
-# reader (the pool spent by residual) needs that pending move and each brick's AGE (the light frames since its last listing).
-# The lead's ruling (b) (2026-11-29) keeps the stage PICTURE-NEUTRAL: POST's STOP still zeroes [3] / [6] (the resume test
-# reads them from the next frame), every other zeroing is the LISTING's.
+# selection (the pool spent by residual) reads that pending move and each brick's AGE (the light frames it was active since
+# its last listing). Stage 3 answers the two questions of the lead's ruling (b) on stage 2: the STOP KEEPS [3] / [6] (the
+# stop frame's own sources' moves count toward its resume), and ACCUM skips a PASSED brick's OWN move (the stop's tail bound
+# covers its own series: kept, it would stop the brick just under its resume threshold).
 #
 # THE LAW, in irisgl/engine/media/Photon/Voxel/PhotonBrickFeedback_cs.glsl:
 #   (1) THE AGE: FB_AGE is word 0's bits 13-20; every write of word 0 carries, zeroes or counts it (its expression names
 #       FB_AGE) - but SHIFT's slab brick, a fresh brick (1u | FB_CLEARED: age 0); the LISTINGS (the writes that set FB_RAN:
-#       SELECT, REGION) zero it; CLEAR adds one (saturating);
+#       SELECT, REGION) zero it; CLEAR adds one (saturating) to an ACTIVE brick alone;
 #   (2) THE PENDING MOVE: [3] and [6] are zeroed in SELECT's and REGION's listing (REGION's for an ACTIVE brick: a stopped
-#       one keeps its would-move since its stop, which its resume reads) and in POST's STOP alone - never in PRE, never in
-#       POST's resume; ACCUM has no return for an ACTIVE brick.
-# A NEGATIVE CONTROL runs first: the base's writers (|= FB_RAN, PRE's and the resume's zeroing, ACCUM's active return) must
-# be refused, the rule's must pass.
+#       one keeps its would-move since its stop, which its resume reads) and nowhere else - never in PRE, never in POST;
+#       ACCUM has no return for an ACTIVE brick and skips the own entry of its own passed section.
+# A NEGATIVE CONTROL runs first: the base's writers (|= FB_RAN, PRE's, the stop's and the resume's zeroing, ACCUM's active
+# return) must be refused, the rule's must pass.
 import os, re, sys
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else '.'
@@ -29,12 +31,15 @@ def strip_comments(text):
 
 
 def blocks(body):
-    """{mode: its text} for the modes `if( mode == Nu )`, each to the next mode's test"""
-    marks = [(m.start(), int(m.group(1))) for m in re.finditer(r'if\(\s*mode\s*==\s*(\d)u\s*\)', body)]
+    """{mode: its text} for the top-level mode tests `if( mode == Nu )` / `if( mode == Nu || mode == Mu )` (one tab or
+    none: a test nested in a block is that block's), each to the next one; a shared block is each of its modes'"""
+    marks = [(m.start(), [int(x) for x in re.findall(r'mode\s*==\s*(\d)u', m.group(1))])
+             for m in re.finditer(r'^\t?if\(([^\n]*\bmode\s*==[^\n]*)\)[ \t]*$', body, re.M)]
     out = {}
-    for k, (pos, mode) in enumerate(marks):
+    for k, (pos, modes) in enumerate(marks):
         end = marks[k + 1][0] if k + 1 < len(marks) else len(body)
-        out[mode] = body[pos:end]
+        for mode in modes:
+            out[mode] = body[pos:end]
     return out
 
 
@@ -88,19 +93,18 @@ def check(path, text):
             bad.append('%s: %s\'s listing does not zero [3] and [6] (zeroes %s)' % (path, name, sorted(z)))
     if ZERO36.search(b[1]):
         bad.append('%s: PRE zeroes [3] / [6] (the pending move is the listing\'s)' % path)
+    if not re.search(r'\(\s*w0\s*&\s*1u\s*\)\s*!=\s*0u\s*&&[^\n]*FB_AGE', b[0]):
+        bad.append('%s: CLEAR counts the age of a STOPPED brick too (a resume would be aged by its rest)' % path)
     stop, resume = post_parts(b[2])
     if stop is None or resume is None:
         bad.append('%s: POST\'s stop or resume branch not found' % path)
-    else:
-        if set(x.group(2) for x in ZERO36.finditer(stop)) != {'3', '6'}:
-            bad.append('%s: POST\'s STOP does not zero [3] and [6] (the lead\'s ruling (b): picture-neutral)' % path)
-        if ZERO36.search(resume):
-            bad.append('%s: POST\'s resume zeroes [3] / [6] (the pending move is the listing\'s)' % path)
-    others = len(ZERO36.findall(b[2])) - (len(ZERO36.findall(stop)) if stop else 0)
-    if others:
-        bad.append('%s: POST zeroes [3] / [6] outside its stop (%d)' % (path, others))
+    if ZERO36.search(b[2]):
+        bad.append('%s: POST zeroes [3] / [6] (%d: the stop keeps the would-move, MATERIAL-SWAP-1 stage 3)' %
+                   (path, len(ZERO36.findall(b[2]))))
     if re.search(r'\(\s*flags\s*&\s*1u\s*\)\s*!=\s*0u\s*\)\s*return\s*;', b[3]):
         bad.append('%s: ACCUM returns for an ACTIVE brick (its pending move is then never held)' % path)
+    if not re.search(r'if\(\s*own\s*&&\s*passed\s*&&\s*oi\s*==\s*i\s*\)\s*continue\s*;', b[3]):
+        bad.append('%s: ACCUM does not skip a passed brick\'s own move (if( own && passed && oi == i ) continue;)' % path)
     return bad
 
 
@@ -112,7 +116,7 @@ def main():
                 '\t}\n\telse\n\t{\n\t}\n\tif( accum >= 1.0 - r )\n\t{\n\t\tfbState[s + 3u] = 0u;\n\t}\n'
                 '\tfbState[s] = flags;\n}\nif( mode == 3u )\n{\n\tif( ( flags & 1u ) != 0u )\n\t\treturn;\n}\n'
                 'if( mode == 4u )\n{\n\tfbState[s] = 1u | FB_CLEARED;\n\tfbState[s] = anyActive;\n}\n')
-    if len(check('control', ctl_base)) < 8:
+    if len(check('control', ctl_base)) < 10:
         print('FAIL: the negative control - the base\'s writers were not refused (%d faults)' % len(check('control', ctl_base)))
         return 1
     print('ok   the negative control: the base\'s writers are refused (%d faults)' % len(check('control', ctl_base)))
