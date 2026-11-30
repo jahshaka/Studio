@@ -31,8 +31,11 @@ void roomShell(Builder &b, const iris::MeshPtr &unit, const iris::PbrMaterialPtr
     const float t = 0.3f, h = 4.0f, top = 8.0f;
     fixedBox(b, unit, "floor", V(-h - t, -t, -h - t), V(h + t, 0, h + t), matte);
     fixedBox(b, unit, "ceiling", V(-h - t, top, -h - t), V(h + t, top + t, h + t), matte);
-    fixedBox(b, unit, "wall-x0", V(-h - t, 0, -h), V(-h, top, h), matte);
-    fixedBox(b, unit, "wall-x1", V(h, 0, -h), V(h + t, top, h), matte);
+    // the x walls run the shell's whole depth (z [-h - t, h + t]) so they fill the four vertical corner columns: walls
+    // that met only along the inner corner's edge left each corner's two end faces outside, sky-lit, at distance 0 from
+    // the inside corner (no 0.3 m of matte between the sky and the room there)
+    fixedBox(b, unit, "wall-x0", V(-h - t, 0, -h - t), V(-h, top, h + t), matte);
+    fixedBox(b, unit, "wall-x1", V(h, 0, -h - t), V(h + t, top, h + t), matte);
     fixedBox(b, unit, "wall-z0", V(-h, 0, -h - t), V(h, top, -h), matte);
     if (opening) {
         // the +Z wall around its 1 x 1 m opening (x in [-0.5, 0.5], y in [3.5, 4.5])

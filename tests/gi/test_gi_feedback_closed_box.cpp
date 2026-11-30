@@ -449,8 +449,8 @@ int main(int argc, char **argv)
         const float t = 0.3f, h = 4.0f, top = 8.0f;
         box(Vec3(-h - t, -t, -h - t), Vec3(h + t, 0, h + t));
         box(Vec3(-h - t, top, -h - t), Vec3(h + t, top + t, h + t));
-        box(Vec3(-h - t, 0, -h), Vec3(-h, top, h));
-        box(Vec3(h, 0, -h), Vec3(h + t, top, h));
+        box(Vec3(-h - t, 0, -h - t), Vec3(-h, top, h + t));   // the x walls fill the corner columns, as roomShell's
+        box(Vec3(h, 0, -h - t), Vec3(h + t, top, h + t));
         box(Vec3(-h, 0, -h - t), Vec3(h, top, -h));
         box(Vec3(-h, 0, h), Vec3(-0.5f, top, h + t));
         box(Vec3(0.5f, 0, h), Vec3(h, top, h + t));
