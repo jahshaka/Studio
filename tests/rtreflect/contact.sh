@@ -46,7 +46,8 @@
 #       its full law green - the term's need and its factor 2 (the lead's round-7 ruling).
 #   (d) THE CREASE (READ_A finding 1): along the block's base (placed on a stretch the cut draws coarse from 3.4 m,
 #       measured), the floor's FIRST row below the crease steps from the second by no more than the second steps from
-#       the third, plus the encode's 2 codes - a ray whose lift went SIDEWAYS (the depth's nearer neighbour across the
+#       the third, plus the encode's 2 codes and the card store's per-texel spread (3 % of the first row, CARD_SPREAD
+#       below: the first row is the card's answer, the rows below the screen's) - a ray whose lift went SIDEWAYS (the depth's nearer neighbour across the
 #       crease: the side pick before the fix) keeps the drawn plane under level 0 and hits its own floor: a one-row line
 #       along the crease (measured with the old pick: 132 of 747 columns; with the fix 0).
 #       A LAW OF THE HELD PICTURE (the lead's ruling on GATHER-TRUTH-1 launch 41): the crease is shot AT REST, every
@@ -236,6 +237,14 @@ def selfHits(name, eye):
               'floor)' % (name, floor, band.size, offPx))
         out[floor] = offPx
     return out
+# (d)'s CARD TERM (the lead's ruling on GATHER-TRUTH-1 launch 42): the first floor row is the CARD store's answer (the
+# block's lowest texel row, read by the reflection ray), the rows below the SCREEN's (the drawn face). Where two readers
+# meet, the first row may stand off the second by the store's own per-texel spread: card 101's lowest texel row against
+# the row above, at the crease, settled, worst |1279 / 1278 - 1| = 2.96 % (m1a f6d55b946, spikes/gt1/s8/l41-face-table.txt),
+# 2.42 % (f6d55b946) and 2.04 % (GATHER-TRUTH-1 stage 4's NEE, fca863665; spikes/gt1/s4/crease/table-{A,B}.txt) - so 3 %
+# of the first row's own level (3.6 codes at 120): the store's noise, never a line. A self-hit line steps tens of codes
+# (132 of 747 columns with the old pick) and the old card line ~100 (234 of 747 at the rest): both far over it.
+CARD_SPREAD = 0.03
 def crease(name):
     lum = load(name)
     if lum is None: return
@@ -249,7 +258,7 @@ def crease(name):
         k = int(math.ceil(c))   # the first floor row below the crease line (its upper neighbour is the block's)
         cols += 1
         j1 = abs(lum[k, x] - lum[k + 1, x]); j2 = abs(lum[k + 1, x] - lum[k + 2, x])
-        if j1 > j2 + 2 * CODE:
+        if j1 > j2 + 2 * CODE + CARD_SPREAD * lum[k, x]:
             lineCols += 1
             if len(worst) < 5: worst.append((x, k, [round(v / CODE, 2) for v in lum[k - 1:k + 3, x]]))
     print('%-12s the crease: %d columns, %d whose first floor row steps off the rows below (a line)%s' %
