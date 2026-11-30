@@ -14,6 +14,8 @@
 #include "irisgl/document/animation/animation.h"
 #include "irisgl/document/format/format.h"
 #include "irisgl/document/format/worldstored.h"
+#include "irisgl/document/materials/pbrmaterial.h"
+#include "irisgl/document/properties/property.h"
 #include "irisgl/document/properties/valueshapes.h"
 #include "irisgl/document/scenegraph/cameranode.h"
 #include "irisgl/document/scenegraph/decalnode.h"
@@ -199,11 +201,49 @@ static int caseWorldStored()
     return failures;
 }
 
+// ---- material_list_order ----
+// THE FROZEN VOCABULARY OF EVERY PbrMaterial List row (CALL 6): the file stores a List row's INDEX, so a label's
+// position is part of the format. A reorder or an insertion in the middle re-points every stored material.
+static int caseMaterialListOrder()
+{
+    using Labels = std::vector<std::string>;
+    const Labels address = {"Wrap", "Clamp", "Mirror", "Border"};
+    const Labels blend = {"NormalNonPremul", "NormalPremul", "Add", "Subtract", "Multiply", "Multiply2x", "Screen",
+                          "Overlay", "Lighten", "Darken", "GrainExtract", "GrainMerge", "Difference"};
+    const std::map<std::string, Labels> frozen = {
+        {"alphaMode", {"Opaque", "Masked", "Translucent", "Glass", "Additive", "Modulate", "Refractive"}},
+        {"workflow", {"Metallic", "Specular", "Specular (Fresnel)"}},
+        {"shadingModel", {"Lit", "Unlit", "Distortion"}},
+        {"anisotropy", {"Off", "2x", "4x", "8x", "16x"}},
+    };
+    const auto ends = [](const std::string &s, const std::string &tail) {
+        return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    int compared = 0;
+    const iris::PbrMaterialPtr mat = iris::PbrMaterial::create();
+    for (const iris::Property *p : mat->properties()) {
+        if (p->type != iris::PropertyType::List) continue;
+        const auto *list = static_cast<const iris::ListProperty *>(p);
+        const auto it = frozen.find(p->name);
+        const Labels *want = it != frozen.end() ? &it->second
+                           : ends(p->name, "Address") ? &address : ends(p->name, "Blend") ? &blend : nullptr;
+        ++compared;
+        CHECK(want, "List row %s has no frozen vocabulary: add it to this test (CALL 6: its index is stored)",
+              p->name.c_str());
+        if (!want) continue;
+        CHECK(list->labels == *want, "List row %s: its labels moved from the frozen list - a stored index now names "
+              "another choice (CALL 6: append only, or bump the format version)", p->name.c_str());
+    }
+    SAY(compared > 4, "CONTROL: %d List rows compared against their frozen vocabulary", compared);
+    return failures;
+}
+
 int main(int argc, char **argv)
 {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);   // a killed row keeps every line it printed (CODING_RULES § 5)
     const std::map<std::string, std::pair<const char *, std::function<int()>>> cases = {
         {"world_stored", {"document.world_stored", caseWorldStored}},
+        {"material_list_order", {"document.material_list_order", caseMaterialListOrder}},
     };
     const auto it = argc == 3 && std::strcmp(argv[1], "--case") == 0 ? cases.find(argv[2]) : cases.end();
     if (it == cases.end()) {
