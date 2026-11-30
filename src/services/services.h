@@ -41,6 +41,7 @@ class PreviewDemand;
 class AssetService;
 class AmbienceService;
 class PerfSampler;
+class UsageService;
 struct BootReport;
 
 #include "irisgl/core/signal.h"
@@ -84,6 +85,9 @@ struct StudioServices
     /// THE BOOT's FACTS as results (services/bootreport.h; app.bootReport()). Owned by the shell's lifecycle;
     /// null in hosts with no shell.
     BootReport       *boot       = nullptr;
+    /// THE ENGINEERING USAGE TALLY (services/usageservice.h; usage.summary / usage.setEnabled). Owned by the shell's
+    /// services; null in hosts with no shell.
+    UsageService     *usage      = nullptr;
 
     /// UI event bus (sky-asset updates between panels). Owned by the shell;
     /// was the Globals::eventSubscriber static (Phase 4 injected it).

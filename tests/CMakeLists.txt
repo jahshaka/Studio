@@ -1142,6 +1142,7 @@ add_subdirectory(pieces)
 # libopenxr-dev and the Vulkan render system exist; SKIPS where monado-service is
 # not installed. Nothing here runs on a box with no VR stack.
 add_subdirectory(vr)
+add_subdirectory(usage)         # the engineering usage tally (USAGE-STATS-1)
 
 # The tooling suites, and the measuring list's closure: every suite the list names is registered through
 # jah_gpu_exclusive_test. (The rows registered only where their tools exist — the private-Xvfb input drivers, the VR

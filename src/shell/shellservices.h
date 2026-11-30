@@ -48,6 +48,7 @@ class SettingsManager;
 class PreviewDemand;
 class PreviewService;
 class UndoService;
+class UsageService;
 struct StudioServices;
 
 class ShellServices : public QObject
@@ -84,6 +85,7 @@ public:
     PreviewService *previews() const { return mPreviews; }
     AssetService *assets() const { return mAssets; }
     AmbienceService *ambience() const { return mAmbience; }
+    UsageService *usage() const { return mUsage; }
 
 private:
     StudioServices *mAggregate = nullptr;
@@ -102,6 +104,7 @@ private:
     AssetService *mAssets = nullptr;
     AmbienceService *mAmbience = nullptr;
     PerfSampler *mPerf = nullptr;
+    UsageService *mUsage = nullptr;
 };
 
 #endif // SHELLSERVICES_H

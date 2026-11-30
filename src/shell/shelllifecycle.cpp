@@ -47,6 +47,7 @@ For more information see the LICENSE file
 #include "services/sessionmarkers.h"
 #include "bridge/enginethumbnailrenderer.h"
 #include "services/undoservice.h"
+#include "services/usageservice.h"
 #include "shell/editordocks.h"
 #include "shell/modulehub.h"
 #include "shell/shellservices.h"
@@ -191,6 +192,9 @@ void ShellLifecycle::closeRequested(QCloseEvent *event)
 	// close the user backed out of is not the end of the session. JahLog's
 	// close bracket and by-level roll-up follow later, in finalizeAppExit.
 	SessionMarkers::logQuitSummary();
+	// THE USAGE TALLY's FINAL WRITE (USAGE-STATS-1; step 1, shell/shutdownorder.h): the open world's row - still whole
+	// here - and the session's snapshot, queued on Qt's global pool, which step 2's drain joins below.
+	if (UsageService *usage = mParts.services ? mParts.services->usage() : nullptr) usage->sessionEnded();
 
 	mParts.settings->setValue("geometry", mParts.window->saveGeometry());
 	mParts.settings->setValue("windowState", mParts.window->saveState());

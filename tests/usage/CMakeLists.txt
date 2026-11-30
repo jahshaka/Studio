@@ -1,0 +1,82 @@
+# THE ENGINEERING USAGE TALLY (USAGE-STATS-1, SPECS/USAGE_STATS_1_SPEC.md stage 1): the store, the verbs, the two writes
+# and the test-build switch. Every row is driven (a test records only through usage.setEnabled, or a service built in
+# the test itself). THE RECORDING ROWS (usage.verbs, usage.session_rows, usage.debug_twin) assert what a Debug build
+# records, so they are registered ONLY in a recording configuration (the lead's ruling, 2026-11-30); the Release row
+# usage.release_records_nothing is registered in every tree (its target defines NDEBUG itself).
+find_package(Qt6 REQUIRED COMPONENTS Core Concurrent)
+set(_usage_records TRUE)
+if(CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo|MinSizeRel)$")
+    set(_usage_records FALSE)
+endif()
+
+# usage.store — the store alone on scratch files (one transaction, the bound, the size, absolute writes). CPU.
+add_executable(test_usage_store test_usage_store.cpp ${CMAKE_SOURCE_DIR}/src/data/usagestore.cpp)
+target_link_libraries(test_usage_store PRIVATE jahshaka_db)
+add_test(NAME usage.store COMMAND test_usage_store WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(usage.store PROPERTIES TIMEOUT 60 LABELS "usage")
+jah_no_display(usage.store)
+
+# usage.release_records_nothing / usage.debug_twin — ONE body (test_usage_release.cpp), two targets that compile the
+# usage sources THEMSELVES (never a Debug copy linked into the Release one: the notes are inline): the Release target
+# with NDEBUG defined whatever the tree's configuration (the release-config compile the owner's ruling 3 asks for), its
+# twin without (the control and the OFF arm). CPU.
+set(_usage_sources
+    ${CMAKE_SOURCE_DIR}/src/services/usagetally.cpp
+    ${CMAKE_SOURCE_DIR}/src/services/usageservice.cpp
+    ${CMAKE_SOURCE_DIR}/src/services/machinefacts.cpp
+    ${CMAKE_SOURCE_DIR}/src/data/usagestore.cpp)
+function(_usage_release_target _t)
+    add_executable(${_t} test_usage_release.cpp ${_usage_sources})
+    set_target_properties(${_t} PROPERTIES AUTOMOC ON)
+    target_include_directories(${_t} PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(${_t} PRIVATE jahshaka_db Qt6::Core Qt6::Concurrent)
+endfunction()
+_usage_release_target(test_usage_release)
+target_compile_definitions(test_usage_release PRIVATE NDEBUG)
+add_test(NAME usage.release_records_nothing COMMAND test_usage_release WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(usage.release_records_nothing PROPERTIES TIMEOUT 60 LABELS "usage")
+jah_no_display(usage.release_records_nothing)
+
+if(_usage_records)
+    _usage_release_target(test_usage_debug_twin)
+    add_test(NAME usage.debug_twin COMMAND test_usage_debug_twin WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(usage.debug_twin PROPERTIES TIMEOUT 60 LABELS "usage")
+    jah_no_display(usage.debug_twin)
+
+    # usage.verbs — the two verbs in a driven headless session (the NULL render system: no shader cache). A fresh home
+    # per run (fresh_home.sh wipes it before and after).
+    set(_home ${CMAKE_CURRENT_BINARY_DIR}/home-usage-verbs)
+    file(MAKE_DIRECTORY ${_home}/run)
+    add_test(NAME usage.verbs
+             COMMAND sh ${JAH_FRESH_HOME} ${_home} --
+                     $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/usage_verbs.js --headless
+             WORKING_DIRECTORY ${_home}/run)
+    set_tests_properties(usage.verbs PROPERTIES
+        ENVIRONMENT "HOME=${_home};JAHSHAKA_DATA_ROOT=${_home}/.local/share/Jahshaka"
+        JAHSHAKA_HEADLESS TRUE   # the NULL render system (testing_rules R13)
+        LABELS "usage;scripting" TIMEOUT 60)
+    jah_no_display(usage.verbs)
+
+    # usage.session_rows — ONE headless MCP boot (the driver, tests/support/mcpharness.h) writes the store's two kinds of
+    # row, then the driver reads them (its laws in its header).
+    find_package(Qt6 REQUIRED COMPONENTS Network)
+    set(_home ${CMAKE_CURRENT_BINARY_DIR}/home-usage-session-rows)
+    file(MAKE_DIRECTORY ${_home}/run)
+    add_executable(test_usage_session_rows test_usage_session_rows.cpp)
+    target_include_directories(test_usage_session_rows PRIVATE ${CMAKE_SOURCE_DIR})
+    target_link_libraries(test_usage_session_rows PRIVATE jahshaka_db Qt6::Core Qt6::Network)
+    target_compile_definitions(test_usage_session_rows PRIVATE JAHSHAKA_BINARY="$<TARGET_FILE:${CMAKE_PROJECT_NAME}>")
+    add_test(NAME usage.session_rows
+             COMMAND sh ${JAH_FRESH_HOME} ${_home} -- $<TARGET_FILE:test_usage_session_rows>
+             WORKING_DIRECTORY ${_home}/run)
+    set_tests_properties(usage.session_rows PROPERTIES
+        ENVIRONMENT "HOME=${_home};JAHSHAKA_DATA_ROOT=${_home}/.local/share/Jahshaka"
+        JAHSHAKA_HEADLESS TRUE   # the NULL render system (testing_rules R13)
+        LABELS "usage;scripting" TIMEOUT 60)
+    jah_no_display(usage.session_rows)
+
+    # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binaries on its command line (jah_builds, tests/CMakeLists.txt):
+    # usage.verbs nothing; usage.session_rows the app its driver spawns (JAHSHAKA_BINARY).
+    jah_builds(none ROWS usage.verbs)
+    jah_builds(${CMAKE_PROJECT_NAME} ROWS usage.session_rows)
+endif()
