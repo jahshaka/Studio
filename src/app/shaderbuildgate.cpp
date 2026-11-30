@@ -83,8 +83,9 @@ void applyBornWorld(const iris::ScenePtr &doc)
 ///       reflection cube, which is in a permutation's hash and root layout;
 ///   (3) placeholders: the grey placeholder an object waits under, a permutation of each tier's PASS, for EVERY tier
 ///       (a tier change has nothing to draw its waiting objects with until the placeholder's own compile lands);
-///   (4) the editor helpers: the editor's world as the editor draws it - the outline, the light wires, the camera
-///       bodies, the grid and the gizmo - at the tier a new scene is born with;
+///   (4) the editor helpers: the editor's world as the editor draws it - created afresh, its materials' first frames
+///       on the Pending route, the outline, the light wires, the camera bodies, the grid and the gizmo - at the tier a
+///       new scene is born with;
 ///   (5) the recorder: the video recorder's view and its NV12 job, armed as a recording draws it (VIDEO-REC-2: the
 ///       session's first recording compiled it on the UI thread, a 585-ms click).
 /// EACH STEP ENDS ON THE OPEN's PREDICATE over its own scene (services/openset.h: the mirror owes no attach, the frame
@@ -344,8 +345,15 @@ void coreWorld(Engine &engine, View *view, Database *db, const std::function<voi
         }
         steps.end();
         // (4) THE EDITOR HELPERS, at the born tier: arriving (the parked arm, the way a create's first frames draw it),
-        // then on screen - the arm builds and streams.
+        // then on screen - the arm builds and streams. A FRESH CREATE at the born tier, as the editor's new scene is: its
+        // materials are born with their textures dirty, so their first frames draw the PENDING route (stock PBS,
+        // OgreAtomDraw: HlmsAtom::isBucketPending) - the permutations the editor's first frame draws. Step 3's Pending
+        // frames asked placeholders only, at the swept tiers.
         steps.begin(kStepHelpers);
+        mirror.setSource(nullptr);
+        es->setLoading(true);
+        mirror.setSource(doc);
+        environmentOnce();
         for (int i = 0; i < kWarmUpFrames; ++i) frame();
         es->setLoading(false);
         steps.untilLanded(es, &mirror, frame);
