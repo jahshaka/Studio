@@ -69,8 +69,10 @@
 //   (e) TWO HISTORIES AT EQUAL INPUTS (the down parts and box.same; the store's rest law (A), FeedbackRestLaw.h): the last
 //        rest ends at the first rest's inputs by another history, so every half-store word holds within 2B codes of the
 //        first rest's, B = 2 q + h / (1 - a') (7.08 q at the box's a' 0.902). box.same swaps the emitters to NEW materials
-//        EQUAL to the old at the first rest: any move is the swap's path's own; its control, the swap's changed region
-//        listed or rebuilt above zero (the swap reached the store).
+//        EQUAL to the old at the first rest: any move is the swap's path's own, its box listed as a Material region
+//        (MATERIAL-SWAP-1 stage 4: its own bricks wake, no occlusion reach; the words they moved printed); its controls, the
+//        swap's changed region listed or rebuilt above zero (the swap reached the store) and a swap to a different material
+//        moving words. Every swap composes no slot row-less to its rest.
 //   (iii) A REST IS A REST (every part): from the first frame the chain and the feedback owe nothing (GiStatus::chainOwed /
 //        feedbackOwed false), for 2 x lightWorkFrames + 2 frames nothing is owed, the half store does not change by a
 //        bit (Scene::giHalfStoreWords: its words as stored, compared word for word) and no brick resumes or passes - the window is the floor share's bound on how late an owed brick is
@@ -915,6 +917,17 @@ int main(int argc, char **argv)
     // (the down and same parts end at the first rest's inputs by another history: its half store, kept for 2B)
     std::vector<std::uint16_t> firstRest;
     if (step == "down" || step == "same") s->giHalfStoreWords(0, firstRest);
+    // A SWAP CONVERTS IN ITS OWN FRAME (MATERIAL-SWAP-1 stage 4): setNodeMaterial queues its slot for the frame's own
+    // conversion, so no slot is composed with no material row on any frame from the swap to its rest
+    // (GpuSceneStatus::noRowComposes, ever: unmoved across them - nothing else attaches here after the first rest)
+    const auto noRowLaw = [&](const char *what, unsigned long long before) {
+        const unsigned long long rowLess = s->published().gpuScene.noRowComposes - before;
+        std::printf("   %s: %llu row-less composes from the swap to its rest\n", what, rowLess);
+        enginetest::lawLine((part + "_row_less").c_str(), double(rowLess), "composes", "==", 0.0);
+        char m[160];
+        std::snprintf(m, sizeof m, "%s: A SWAP CONVERTS IN ITS OWN FRAME - no row-less compose to its rest", what);
+        CHECK(rowLess == 0, m);
+    };
     const auto endTwoHistories = [&](const char *what) {
         std::vector<std::uint16_t> last;
         s->giHalfStoreWords(0, last);
@@ -945,25 +958,80 @@ int main(int argc, char **argv)
         };
         unsigned long long listed0, rebuilt0, listed1, rebuilt1;
         regionWork(listed0, rebuilt0);
+        const unsigned long long noRow0 = s->published().gpuScene.noRowComposes;
         for (NodeId n : emitters) s->setNodeMaterial(n, material(s, kRho, kE));
+        // A SWAP IS A MATERIAL REGION (MATERIAL-SWAP-1 stage 4, ruling 4): two materials that cover alike move no occluder,
+        // so the swap's box is listed Material (its own bricks wake, no occlusion reach) - read in the closes of the swap's
+        // first frames (the swap's own note closes in its frame, the region rebuild's listing in the next: 3 bound them)
+        unsigned materialListed = 0;
+        for (int k = 0; k < 3; ++k) {
+            run(1);
+            materialListed += s->published().gi.regionsByKind[unsigned(GiRegionKind::Material)];
+        }
+        std::printf("   the identical swap: %u Material regions in its first 3 closes\n", materialListed);
+        enginetest::lawLine((part + "_material_regions").c_str(), double(materialListed), "regions", ">", 0.0);
+        CHECK(materialListed > 0, "A SWAP IS A MATERIAL REGION: the identical swap's box listed Material");
         restLaw("after the identical swap", 900);
         regionWork(listed1, rebuilt1);
+        noRowLaw("the identical swap", noRow0);
         std::printf("   the swap: %llu region-list closes listed it, %llu region rebuilds to its rest\n", listed1 - listed0,
                     rebuilt1 - rebuilt0);
         CHECK(listed1 + rebuilt1 > listed0 + rebuilt0, "(control) the identical swap reached the store: its region listed or rebuilt");
+        // (e) TWO HISTORIES AT EQUAL INPUTS: the identical swap's rest within 2B of the first rest's - a woken brick at its
+        // rest may write: its hold is max(1, 0.5 / (1 - r)) steps at ITS OWN r, one step where r is small, and it rests within
+        // h / (1 - r) of its fixed point (the rest law (A)), so "nothing moves" is no law of the store; the words a Material
+        // region's own bricks moved are PRINTED (MATERIAL-SWAP-1 stage 4: the Edit's occlusion reach woke more - 33 words at
+        // 0.309 q at the base, LAUNCH-1). ITS CONTROL: a swap to a DIFFERENT material (the emission doubled) moves words
+        // within 30 frames
         endTwoHistories("(e) the identical swap's rest against the first rest");
+        std::vector<std::uint16_t> same;
+        s->giHalfStoreWords(0, same);
+        size_t sameMoved = 0;
+        double sameWorst = 0.0;
+        for (size_t i = 0; i < same.size() && i < firstRest.size(); ++i) {
+            if (same[i] == firstRest[i]) continue;
+            if (++sameMoved <= 8) {   // (the word's texel: four words a texel, the six halves' volumes in turn - GiVoxels.h)
+                const size_t t = i / 4u, cells = same.size() / 24u, c = t % cells;
+                const size_t side = size_t(std::llround(std::cbrt(double(cells))));
+                std::printf("   moved word %zu: half %zu cell (%zu,%zu,%zu) lane %zu: %.6g -> %.6g\n", i, t / cells, c % side,
+                            c / side % side, c / side / side, i % 4u, halfValue(firstRest[i]), halfValue(same[i]));
+            }
+            const double x = halfValue(firstRest[i]), y = halfValue(same[i]);
+            sameWorst = std::max(sameWorst, std::fabs(y - x) / (0.01 * std::max(std::max(std::fabs(x), std::fabs(y)), 5.9604645e-6)));
+        }
+        const GiStatus::CascadeStatus &c0 = s->published().gi.cascades[0];
+        std::printf("   the identical swap's own bricks moved %zu of %zu half-store words (the worst %.3f q; cascade 0 centre "
+                    "(%.3f,%.3f,%.3f), cell %.4f m)\n", sameMoved, same.size(), sameWorst, double(c0.centre.x),
+                    double(c0.centre.y), double(c0.centre.z), double(c0.cell));
+        enginetest::lawLine((part + "_identical_moved").c_str(), double(sameMoved), "words");
+        for (NodeId n : emitters) s->setNodeMaterial(n, material(s, kRho, 2.0f * kE));
+        size_t diffMoved = 0;
+        for (int k = 0; k < 30 && diffMoved == 0; ++k) {
+            run(1);
+            std::vector<std::uint16_t> now;
+            s->giHalfStoreWords(0, now);
+            for (size_t i = 0; i < now.size() && i < same.size(); ++i) diffMoved += now[i] != same[i];
+        }
+        std::printf("   (control) a different material (the emission doubled): %zu half-store words moved (bound 30 frames)\n",
+                    diffMoved);
+        CHECK(diffMoved > 0, "(e)'s control: a swap to a different material moves the store");
     } else if (scene == "box" || scene == "pair") {
         // the steps: the emission doubled (UP); for the DOWN row, doubled to its rest and then halved back
         // (the UP row: the step from the first rest - a verified one; (i) is the .fixed parts')
+        const unsigned long long noRow0 = s->published().gpuScene.noRowComposes;
         for (NodeId n : emitters) s->setNodeMaterial(n, material(s, kRho, 2.0f * kE));
         if (step == "up") {
             monotoneLaw("the emission doubled (up)", +1, false);
             restLaw("after the step up", 900);
+            noRowLaw("the swap up", noRow0);
         } else {
             restLaw("the emission doubled, at its rest", 900);
+            noRowLaw("the swap up", noRow0);
+            const unsigned long long noRow1 = s->published().gpuScene.noRowComposes;
             for (NodeId n : emitters) s->setNodeMaterial(n, material(s, kRho, kE));
             monotoneLaw("the emission halved back (down)", -1, false);
             restLaw("after the step down", 900);
+            noRowLaw("the swap down", noRow1);
             endTwoHistories("(e) the last rest against the first (the same emission by another history)");
         }
     } else if (scene == "scroll") {

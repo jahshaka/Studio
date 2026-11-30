@@ -50,6 +50,7 @@
 #include "jahshaka/engine/Sky.h"
 #include "jahshaka/engine/VoxelReader.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/lawline.h"
 
 #include <algorithm>
 #include <cmath>
@@ -495,6 +496,26 @@ int main(int argc, char **argv)
         CHECK_MSG(roughMax <= 1 && roughOver == 0,
                   "law 5: ABOVE THE CUTOFF NO RAY ANSWERS - the roughness-0.8 wall with the trace on is the picture with "
                   "no trace (max %d/255, %u px >= 10; bar 1, 0)", roughMax, roughOver);
+        // LAW 5b, A MATERIAL WRITE BREAKS THE GATHER's HOLD (MATERIAL-SWAP-1 stage 4, E1; OPEN_REDS 66): the mirror wall
+        // (unitCubeMesh: no cards, so no card count moves) written to roughness 0.8 at the hold changes the bounce the next
+        // settled picture shows, so the history restarts (OgreScene::gatherRestartKey folds every material write) - its
+        // frames since the restart fall below the count they had plus the frames since the write, within the settle's
+        // bound (the restart is the next frame's key read; 30 frames bound it, M1A measured none in 30 before E1).
+        {
+            const unsigned before = s->published().gi.gather.sinceRestart;
+            CHECK(s->setPbrMaterial(wallMat, rough), "the wall accepts roughness 0.8 again");
+            int restartAt = -1;
+            for (int k = 1; k <= 30 && restartAt < 0; ++k) {
+                render(e, 1);
+                if (s->published().gi.gather.sinceRestart < before + unsigned(k)) restartAt = k;
+            }
+            std::printf("    law 5b: the material write at the hold (sinceRestart %u): the gather restarted after %d frames "
+                        "(bound 30)\n", before, restartAt);
+            enginetest::lawLine("material_write_restart", double(restartAt), "frames", ">", 0.0);
+            CHECK_MSG(restartAt > 0, "law 5b: A MATERIAL WRITE BREAKS THE GATHER's HOLD - the history restarted within 30 "
+                      "frames of the write (at %d)", restartAt);
+            CHECK(s->setPbrMaterial(wallMat, wallParams), "the wall goes back to a mirror");
+        }
     }
 
     // (6b, SCREEN FIRST - "where the march answers a pixel outright the ray tier must leave it alone" - is DELETED with

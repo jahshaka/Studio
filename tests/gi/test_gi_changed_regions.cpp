@@ -71,6 +71,7 @@ static const char *kindName(GiRegionKind k)
     case GiRegionKind::LampShadow: return "LampShadow";
     case GiRegionKind::Lamp: return "Lamp";
     case GiRegionKind::CardScene: return "CardScene";
+    case GiRegionKind::Material: return "Material";
     }
     return "?";
 }
