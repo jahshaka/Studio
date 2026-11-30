@@ -33,7 +33,7 @@ lines GiModes.h 147
 fanout GiModes.h 7
 lines GiParams.h 1273
 fanout GiParams.h 4
-lines GiStatus.h 823
+lines GiStatus.h 826
 fanout GiStatus.h 2
 lines GiVoxels.h 212
 fanout GiVoxels.h 0
