@@ -792,6 +792,11 @@ jah_gpu_row(gi.feedback_closed_box.same CLASS engine FRAMES 238 COMMAND test_gi_
 # they wake, and the swap's rest holds within 2B of a whole build's (the fixture's (w))
 jah_gpu_row(gi.feedback_closed_box.wake CLASS engine FRAMES 456 COMMAND test_gi_feedback_closed_box box.wake
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+# .wake_ambient (the B6 train's second final read): .wake with a new ambient on every frame of the swap's window - the
+# swap's region serviced on a whole activation's frame (an environment change); its bricks are fresh in their own state
+# on that path too (the fixture's (w'))
+jah_gpu_row(gi.feedback_closed_box.wake_ambient CLASS engine FRAMES 458 COMMAND test_gi_feedback_closed_box box.wake_ambient
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_facing_pair.up CLASS engine FRAMES 252 COMMAND test_gi_feedback_closed_box pair.up
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_facing_pair.down CLASS engine FRAMES 371 COMMAND test_gi_feedback_closed_box pair.down
@@ -815,7 +820,7 @@ jah_gpu_row(gi.feedback_closed_box.room_geom CLASS engine FRAMES 148
 set_tests_properties(gi.feedback_closed_box.fixed gi.feedback_facing_pair.fixed gi.feedback_facing_pair.small gi.feedback_closed_box.open
                      gi.feedback_closed_box.relight gi.feedback_closed_box.first
                      gi.feedback_closed_box.up gi.feedback_closed_box.down gi.feedback_closed_box.same
-                     gi.feedback_closed_box.wake gi.feedback_facing_pair.up
+                     gi.feedback_closed_box.wake gi.feedback_closed_box.wake_ambient gi.feedback_facing_pair.up
                      gi.feedback_facing_pair.down gi.feedback_closed_box.lamp.up gi.feedback_closed_box.lamp.down
                      gi.feedback_closed_box.room gi.feedback_closed_box.room_geom
                      gi.feedback_closed_box.scroll

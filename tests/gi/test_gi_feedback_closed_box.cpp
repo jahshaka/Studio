@@ -86,6 +86,13 @@
 //        (y 2.5: the voxeliser's conservative test writes the cell past it, a brick the cube's box alone does not meet).
 //        Its controls: the swap listed Material in its first 3 closes with no in-frame passes (swapLaws), and the whole
 //        build's cube re-emits (its mean half light above the black rest's).
+//   (w') ...AND SO WHEN THE ENVIRONMENT CHANGES ON THE FRAMES ITS REGION IS SERVICED (box.wake_ambient; the B6 train's
+//        second final read): (w) with a NEW AMBIENT SH before each of kWakeAmbientFrames frames from the swap (0.01 and 0
+//        in turn, ending at 0 - the first rest's ambient, so the whole build's inputs are (w)'s): an environment change
+//        activates every brick (a whole activation: runFeedback(true)) on the frame the swap's region is serviced, and
+//        the swap's bricks are fresh on that path too - fresh is the brick's own state, whatever activation meets it.
+//        Its law is (w)'s; its controls (w)'s and the swap's every region rebuild inside the window (the rebuilds counted
+//        at its end equal those at the rest, above zero), every frame of it closing with the sky overflow.
 //   (iii) A REST IS A REST (every part): from the first frame the chain and the feedback owe nothing (GiStatus::chainOwed /
 //        feedbackOwed false), for 2 x lightWorkFrames + 2 frames nothing is owed, the half store does not change by a
 //        bit (Scene::giHalfStoreWords: its words as stored, compared word for word) and no brick resumes or passes - the window is the floor share's bound on how late an owed brick is
@@ -142,6 +149,8 @@ const float kOpenHeight = 0.5f, kOpenSide = 6.0f;
 // (box.wake's cube: a brick and more from every wall; its top at y 2.5, a brick boundary of cascade 0 - (w) above)
 const Vec3 kCubeCentre(1.0f, 2.0f, -1.5f);
 const float kCubeSide = 1.0f;
+// (box.wake_ambient's window - (w'): the frames from the swap with a new ambient each; even, so it ends at the first rest's 0)
+const int kWakeAmbientFrames = 8;
 
 double storeStep(double L)
 {
@@ -484,7 +493,7 @@ int main(int argc, char **argv)
         } else {
             emitters.push_back(slab(s, Vec3(0.0f, 0.5f * kHeight, kHalfZ + 0.5f * kThick), Vec3(w, kHeight + 2.0f * kThick, kThick), kE));
         }
-        if (scene == "box" && step == "wake") {
+        if (scene == "box" && (step == "wake" || step == "wake_ambient")) {
             // (w)'s CUBE, black and non-specular (albedo 0, kS 0, no emission): it re-emits nothing
             PbrParams black;
             black.albedo = Colour(0.0f, 0.0f, 0.0f);
@@ -995,10 +1004,11 @@ int main(int argc, char **argv)
     const bool stepped = scene == "box" || scene == "pair" || scene == "lamp";
     const bool fixedPart = ((scene == "box" || scene == "pair") && step == "fixed") || (scene == "open" && step.empty()) ||
                            (scene == "box" && step == "relight") || small;
-    const bool samePart = scene == "box" && (step == "same" || step == "wake");
+    const bool samePart = scene == "box" && (step == "same" || step == "wake" || step == "wake_ambient");
     if ((stepped && step != "up" && step != "down" && !fixedPart && !samePart) || (room && !step.empty() && step != "up") ||
         (scene == "scroll" && !step.empty()) || (!stepped && !room && scene != "scroll" && !fixedPart)) {
-        std::printf("FAIL: the part %s (box.fixed|box.relight|box.up|box.down|box.same|box.wake|pair.fixed|pair.small|pair.up|"
+        std::printf("FAIL: the part %s (box.fixed|box.relight|box.up|box.down|box.same|box.wake|box.wake_ambient|pair.fixed|"
+                    "pair.small|pair.up|"
                     "pair.down|lamp.up|lamp.down|room|scroll|open)\n", part.c_str());
         return 1;
     }
@@ -1169,8 +1179,9 @@ int main(int argc, char **argv)
         std::printf("   (control) a different material (the emission doubled): %zu half-store words moved (bound 30 frames)\n",
                     diffMoved);
         CHECK(diffMoved > 0, "(e)'s control: a swap to a different material moves the store");
-    } else if (step == "wake") {
-        // (w) THE BLACK CUBE SWAPPED TO WHITE at the first rest (the header's (w)): its bricks' word 5 is the black's, 0
+    } else if (step == "wake" || step == "wake_ambient") {
+        // (w) THE BLACK CUBE SWAPPED TO WHITE at the first rest (the header's (w)): its bricks' word 5 is the black's, 0;
+        // (w') with an environment change on every frame of the swap's window
         const auto refusedNow = [&]() {
             unsigned long long r = 0;
             for (const auto &c : s->published().gi.cascades) r += c.feedbackRefused;
@@ -1180,15 +1191,38 @@ int main(int argc, char **argv)
         const unsigned long long refused0 = refusedNow();
         const SwapMark mark0 = swapMark();
         s->setNodeMaterial(cube, material(s, kRho, 0.0f));
-        unsigned materialListed = 0;
-        for (int k = 0; k < 3; ++k) {
+        // (w') A NEW AMBIENT before every frame of the window - 0.01 and 0 in turn, the last back at the first rest's 0
+        const bool ambient = step == "wake_ambient";
+        const int window = ambient ? kWakeAmbientFrames : 3;
+        unsigned materialListed = 0, skyCloses = 0;
+        for (int k = 0; k < window; ++k) {
+            if (ambient) {
+                float a[27] = {};
+                a[0] = a[1] = a[2] = k % 2 == 0 ? 0.01f : 0.0f;
+                s->setAmbientSh(a);
+            }
             run(1);
-            materialListed += s->published().gi.regionsByKind[unsigned(GiRegionKind::Material)];
+            const GiStatus g = s->published().gi;
+            if (k < 3) materialListed += g.regionsByKind[unsigned(GiRegionKind::Material)];
+            skyCloses += (g.regionOverflow & kGiRegionOverflowSky) != 0u ? 1u : 0u;
         }
+        const SwapMark windowEnd = swapMark();
         std::printf("   the swap to white: %u Material regions in its first 3 closes\n", materialListed);
         CHECK(materialListed > 0, "(w)'s control: the black cube's swap to white is listed a Material region");
         restLaw("after the swap to white", 900);
         swapLaws("the swap to white", mark0);
+        if (ambient) {
+            // (w')'s CONTROLS: the swap's every region rebuild fell inside the window (none after it, one at least), and
+            // the window's frames closed with the sky overflow (the environment changed on them)
+            const SwapMark rest = swapMark();
+            std::printf("   (w') the window: %d frames, %u closed with the sky overflow; the swap's region rebuilds %llu in "
+                        "the window, %llu to its rest\n", window, skyCloses, windowEnd.regionRebuilds - mark0.regionRebuilds,
+                        rest.regionRebuilds - mark0.regionRebuilds);
+            enginetest::lawLine((part + "_sky_closes").c_str(), double(skyCloses), "closes", ">=", double(window - 1));
+            CHECK(windowEnd.regionRebuilds > mark0.regionRebuilds && windowEnd.regionRebuilds == rest.regionRebuilds,
+                  "(w')'s control: the swap's region rebuilds all fell inside the window of environment changes");
+            CHECK(int(skyCloses) >= window - 1, "(w')'s control: the window's frames closed with the sky overflow");
+        }
         const unsigned long long refused1 = refusedNow();
         const CubeLight swapped = cubeLight(s);
         std::vector<std::uint16_t> swapRest;
