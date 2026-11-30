@@ -20,6 +20,7 @@ if (app.columns().space !== "editor") app.space("editor");
 var cube = scene.addPrimitive("cube", { position: [0, 0.5, 0] });
 editor.select(cube);
 editor.frame(30);   // the open and the first frames: their reads are not the steady editor's
+usage.setEnabled(true);   // USAGE-STATS-1 stage 3: the usage boundaries inside the window read through Engine::request
 
 var before = engine.syncGetters();
 var driverFrames = 0;

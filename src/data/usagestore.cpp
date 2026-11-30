@@ -126,6 +126,20 @@ void bindSession(db::Statement &s, const Session &session)
     bindOptional(s, ":cpu_user_s", session.cpuUserS);
     bindOptional(s, ":cpu_sys_s", session.cpuSysS);
     bindOptional(s, ":peak_rss_mib", session.peakRssMib);
+    s.bindInt(":opens", session.opens).bindReal(":open_ms_total", session.openMsTotal)
+        .bindReal(":open_ms_max", session.openMsMax);
+}
+
+void bindOptional(db::Statement &s, int index, const std::optional<std::int64_t> &value)
+{
+    if (value) s.bindInt(index, *value);
+    else s.bindNull(index);
+}
+
+void bindOptional(db::Statement &s, int index, const std::optional<double> &value)
+{
+    if (value) s.bindReal(index, *value);
+    else s.bindNull(index);
 }
 
 /// The session row: updated in place when `*id` names one, else inserted (its id answered).
@@ -135,7 +149,8 @@ bool putSession(db::Connection &conn, const Session &session, std::int64_t *id, 
         db::Statement update(conn, "UPDATE session SET day = :day, seconds = :seconds, ended = :ended, "
                                    "app_version = :app_version, os = :os, cpu = :cpu, cpu_threads = :cpu_threads, "
                                    "ram_gib = :ram_gib, cpu_user_s = :cpu_user_s, cpu_sys_s = :cpu_sys_s, "
-                                   "peak_rss_mib = :peak_rss_mib WHERE id = :id");
+                                   "peak_rss_mib = :peak_rss_mib, opens = :opens, open_ms_total = :open_ms_total, "
+                                   "open_ms_max = :open_ms_max WHERE id = :id");
         bindSession(update, session);
         update.bindInt(":id", *id);
         if (!update.run(e)) return false;
@@ -143,8 +158,9 @@ bool putSession(db::Connection &conn, const Session &session, std::int64_t *id, 
         // The row is gone (the store was replaced, or pruned): the session starts a new row.
     }
     db::Statement insert(conn, "INSERT INTO session(day, seconds, ended, app_version, os, cpu, cpu_threads, ram_gib, "
-                               "cpu_user_s, cpu_sys_s, peak_rss_mib) VALUES(:day, :seconds, :ended, :app_version, :os, "
-                               ":cpu, :cpu_threads, :ram_gib, :cpu_user_s, :cpu_sys_s, :peak_rss_mib)");
+                               "cpu_user_s, cpu_sys_s, peak_rss_mib, opens, open_ms_total, open_ms_max) VALUES(:day, "
+                               ":seconds, :ended, :app_version, :os, :cpu, :cpu_threads, :ram_gib, :cpu_user_s, "
+                               ":cpu_sys_s, :peak_rss_mib, :opens, :open_ms_total, :open_ms_max)");
     bindSession(insert, session);
     if (!insert.run(e)) return false;
     *id = conn.lastInsertRowid();
@@ -169,11 +185,47 @@ bool putCounts(db::Connection &conn, std::int64_t id, const std::vector<Count> &
 
 bool putScenes(db::Connection &conn, std::int64_t id, const std::vector<Scene> &scenes, db::Error *e)
 {
-    db::Statement put(conn, "INSERT OR REPLACE INTO scene(session, ordinal) VALUES(?1, ?2)");
-    for (const Scene &scene : scenes) {
+    db::Statement put(conn, "INSERT OR REPLACE INTO scene(session, ordinal, nodes, meshes, lights, cameras, particles, "
+                            "decals, other, materials, triangles, rss_mib, gpu_pool_mib, gi_on, gi_tier, atom_on, "
+                            "gi_pushes, gi_resolves, gi_settles, gi_settle_frames_total, gi_settle_frames_max) "
+                            "VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, "
+                            "?20, ?21)");
+    for (const Scene &s : scenes) {
         put.reset();
-        put.bindInt(1, id).bindInt(2, scene.ordinal);
+        put.bindInt(1, id).bindInt(2, s.ordinal);
+        int i = 3;
+        for (const Scene::Int *v : {&s.nodes, &s.meshes, &s.lights, &s.cameras, &s.particles, &s.decals, &s.other,
+                                    &s.materials, &s.triangles})
+            bindOptional(put, i++, *v);
+        bindOptional(put, i++, s.rssMib);
+        bindOptional(put, i++, s.gpuPoolMib);
+        for (const Scene::Int *v : {&s.giOn, &s.giTier, &s.atomOn, &s.giPushes, &s.giResolves, &s.giSettles,
+                                    &s.giSettleFramesTotal, &s.giSettleFramesMax})
+            bindOptional(put, i++, *v);
         if (!put.run(e)) return false;
+    }
+    return true;
+}
+
+/// The kept opens' timelines, replaced whole (absolute: the session's list so far).
+bool putOpens(db::Connection &conn, std::int64_t id, const std::vector<Open> &opens, db::Error *e)
+{
+    {
+        db::Statement clear(conn, "DELETE FROM open_stage WHERE session = ?1");
+        clear.bindInt(1, id);
+        if (!clear.run(e)) return false;
+    }
+    db::Statement insert(conn, "INSERT INTO open_stage(session, open_ordinal, entry, stage, ms, items) "
+                               "VALUES(?1, ?2, ?3, ?4, ?5, ?6)");
+    for (std::size_t o = 0; o < opens.size(); ++o) {
+        for (std::size_t n = 0; n < opens[o].size(); ++n) {
+            const OpenEntry &entry = opens[o][n];
+            insert.reset();
+            insert.bindInt(1, id).bindInt(2, std::int64_t(o)).bindInt(3, std::int64_t(n)).bindText(4, entry.stage)
+                .bindReal(5, entry.ms);
+            bindOptional(insert, 6, entry.items);
+            if (!insert.run(e)) return false;
+        }
     }
     return true;
 }
@@ -319,6 +371,7 @@ bool write(const std::string &path, const Record &record, std::int64_t *sessionI
         if (!putSession(conn, record.session, &id, &e)) return failed(e, error);
         if (!putCounts(conn, id, record.counts, &e)) return failed(e, error);
         if (!putScenes(conn, id, record.scenes, &e)) return failed(e, error);
+        if (!putOpens(conn, id, record.opens, &e)) return failed(e, error);
         if (record.engine && !putEngine(conn, id, *record.engine, &e)) return failed(e, error);
         if (!prune(conn, &e)) return failed(e, error);
         if (!tx.commit(&e)) return failed(e, error);

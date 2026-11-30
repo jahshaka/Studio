@@ -42,6 +42,7 @@ For more information see the LICENSE file
 #include "services/usageengine.h"
 #include "services/usageservice.h"
 #include "ui/controls/tilecache.h"
+#include "viewport/ieditorviewport.h"
 
 ShellServices::ShellServices(const Deps &deps, QObject *parent) : QObject(parent)
 {
@@ -164,10 +165,22 @@ ShellServices::ShellServices(const Deps &deps, QObject *parent) : QObject(parent
     // THE ENGINEERING USAGE TALLY (USAGE-STATS-1): a person's Debug session records from boot, a driven one only
     // through usage.setEnabled; its store under the data root (a forced root's own, in a driven session). The engine's
     // facts at the session's end: the boot report is the lifecycle's, set on the aggregate later (read at the call).
+    // The open world's row is read with them, from its document and the viewport's engine scene.
     StudioServices *aggregate = mAggregate;
+    IEditorViewport *viewport = deps.viewport;
     mUsage = new UsageService(FirstRun::isDrivenSession(), AppPaths::inDataRoot(QStringLiteral("usage")), scene,
-                              [aggregate] { return usageengine::read(aggregate->boot); }, this);
+                              [aggregate, scene, viewport](usage::Scene *row) {
+                                  return usageengine::read(aggregate->boot, row ? scene() : iris::ScenePtr(),
+                                                           row && viewport ? viewport->engineScene() : nullptr, row);
+                              },
+                              this);
     mAggregate->usage = mUsage;
+    // THE OPENS (stage 3): LoadTimeline::end hands each run to the tally (a test build only: a Release build installs
+    // no sink, so an open copies nothing); unset in ~ShellServices, before the service (a child) dies.
+    if constexpr (UsageTally::kRecords) {
+        UsageTally *tally = &mUsage->tally();
+        LoadTimeline::setOpenSink([tally](double ms, usage::Open entries) { tally->noteOpen(ms, std::move(entries)); });
+    }
 
     // Commands raise their refreshes through the aggregate (stamped at push);
     // the viewport's gizmos push through the same aggregate.
@@ -188,6 +201,11 @@ ShellServices::ShellServices(const Deps &deps, QObject *parent) : QObject(parent
     // on.
     mUndo->setPrePushHook([this]() { if (mPreview) mPreview->end(); });
     mProject->setPreWriteHook([this]() { if (mPreview) mPreview->end(); });
+}
+
+ShellServices::~ShellServices()
+{
+    LoadTimeline::setOpenSink({});
 }
 
 void ShellServices::destroyPlain()

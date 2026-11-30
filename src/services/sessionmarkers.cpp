@@ -20,8 +20,12 @@ For more information see the LICENSE file
 #include "irisgl/document/scenegraph/scene.h"
 #include "irisgl/document/scenegraph/scenenode.h"
 #include "irisgl/document/scenegraph/meshnode.h"
+#include "irisgl/document/materials/material.h"
 
 #include <QDateTime>
+
+#include <string>
+#include <unordered_set>
 
 namespace {
 
@@ -92,36 +96,45 @@ void SessionMarkers::logSpaceSwitch(const QString &from, const QString &to)
     JAH_LOG(JahLog::ui, Log, QStringLiteral("space: %1 -> %2").arg(from, to));
 }
 
-QStringList SessionMarkers::sceneStats(const iris::ScenePtr &scene)
+SessionMarkers::SceneCounts SessionMarkers::sceneCounts(const iris::ScenePtr &scene)
 {
-    QStringList out;
-    if (!scene) return out;
-
-    int meshes = 0, lights = 0, cameras = 0, particles = 0, decals = 0, empties = 0;
-    QSet<QString> materials;
+    SceneCounts c;
+    if (!scene) return c;
+    c.nodes = int(scene->nodes.size());
+    // THE MATERIAL ASSETS (USAGE-STATS-1 RV4): "did the scene get heavier"
+    // wants the distinct materials, keyed on the ASSET's id - two meshes
+    // wearing one material asset are one material. Only the set's size leaves.
+    std::unordered_set<std::string> materials;
     for (auto it = scene->nodes.cbegin(); it != scene->nodes.cend(); ++it) {
         const iris::SceneNodePtr &node = it->second;
         if (!node) continue;
         switch (node->getSceneNodeType()) {
         case iris::SceneNodeType::Mesh: {
-            ++meshes;
-            // The material identity is what a "did the scene get heavier"
-            // reading wants, and a mesh node is where one lives.
-            if (auto mesh = std::static_pointer_cast<iris::MeshNode>(node))
-                if (mesh->getMaterial()) materials.insert(QString::fromStdString(mesh->getGUID()));
+            ++c.meshes;
+            const iris::MaterialPtr material = std::static_pointer_cast<iris::MeshNode>(node)->getMaterial();
+            if (material && !material->guid.empty()) materials.insert(material->guid);
             break;
         }
-        case iris::SceneNodeType::Light:          ++lights; break;
-        case iris::SceneNodeType::Camera:         ++cameras; break;
-        case iris::SceneNodeType::ParticleSystem: ++particles; break;
-        case iris::SceneNodeType::Decal:          ++decals; break;
-        default:                                  ++empties; break;
+        case iris::SceneNodeType::Light:          ++c.lights; break;
+        case iris::SceneNodeType::Camera:         ++c.cameras; break;
+        case iris::SceneNodeType::ParticleSystem: ++c.particles; break;
+        case iris::SceneNodeType::Decal:          ++c.decals; break;
+        default:                                  ++c.other; break;
         }
     }
+    c.materials = int(materials.size());
+    return c;
+}
+
+QStringList SessionMarkers::sceneStats(const iris::ScenePtr &scene)
+{
+    QStringList out;
+    if (!scene) return out;
+    const SceneCounts c = sceneCounts(scene);
     out << QStringLiteral("scene: %1 nodes (%2 mesh, %3 light, %4 camera, %5 particle, "
                           "%6 decal, %7 other), %8 materials")
-               .arg(scene->nodes.size()).arg(meshes).arg(lights).arg(cameras)
-               .arg(particles).arg(decals).arg(empties).arg(materials.size());
+               .arg(c.nodes).arg(c.meshes).arg(c.lights).arg(c.cameras)
+               .arg(c.particles).arg(c.decals).arg(c.other).arg(c.materials);
     return out;
 }
 

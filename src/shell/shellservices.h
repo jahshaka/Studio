@@ -66,6 +66,8 @@ public:
         std::function<iris::ScenePtr()> scene;
     };
     ShellServices(const Deps &deps, QObject *parent = nullptr);
+    /// Unsets LoadTimeline's opens' sink before the usage service (a child) dies.
+    ~ShellServices() override;
 
     /// The step-5 teardown of the services that are not QObjects of the
     /// window: the aggregate, the hover preview (before the scene-edit service
