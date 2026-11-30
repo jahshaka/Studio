@@ -618,6 +618,23 @@ add_dependencies(test_engine_ray_refusal JahshakaEngineMedia)
 jah_gpu_row(engine.ray_refusal CLASS engine FRAMES 0 COMMAND test_engine_ray_refusal
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.ray_refusal PROPERTIES TIMEOUT 60 LABELS "engine")
+# engine.device_vram — THE DEVICE's MEMORY (USAGE-STATS-1 stage 2, C3; test_engine_device_vram.cpp says the laws): an
+# offscreen view's device reports its device-local heaps' sum above 0; the control, a forked NULL-render-system engine,
+# reports 0. No frame is drawn.
+add_executable(test_engine_device_vram test_engine_device_vram.cpp)
+set_target_properties(test_engine_device_vram PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_device_vram PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_include_directories(test_engine_device_vram PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+target_link_libraries(test_engine_device_vram PRIVATE JahshakaEngine)
+add_dependencies(test_engine_device_vram JahshakaEngineMedia)
+jah_gpu_row(engine.device_vram CLASS engine FRAMES 0 COMMAND test_engine_device_vram
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.device_vram PROPERTIES TIMEOUT 60 LABELS "engine")
 
 # engine.route_declarations.forget / .exit — THE ROUTE DECLARATIONS' LIFETIME (PHOTON-7-9A, the reader's audit of R7;
 # test_route_declarations.cpp says the laws): a destroyed view's pending declarations are dropped (no read after free),
