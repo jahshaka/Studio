@@ -779,7 +779,7 @@ engine.card_relight_asked 1.36  solo 2026-11-30 at 52066a774 (spec.sh reprice, r
 shadercache.app.warm_saved 4.73  by hand 2026-11-30: median of ten solo runs at 0d750ac4f's code (4.48-5.26 s, load ~2/28; the tool's solo refused at load 4.86)
 tooling.gpu_lock_yield 1.59  by hand (spec.sh reprice, 2026-11-30)
 app.seed_library 0.08  solo 2026-11-30 at 52066a774 (spec.sh reprice, run 20261130T172723-52066a774-p604506, load 1.26/28)
-tooling.rig_warm 0.33  solo 2026-11-30 at 3cac16d1e (spec.sh reprice, run 20261130T181628-3cac16d1e-p998032, load 0.73/28)
+tooling.rig_warm 0.31  solo 2026-11-30 at 709058ba7 (spec.sh reprice, run 20261130T184009-709058ba7-p1464240, load 2.04/28)
 usage.store 3.29  solo 2026-11-30 at 52066a774 (spec.sh reprice, run 20261130T172739-52066a774-p605633, load 1.04/28)
 usage.release_records_nothing 0.00  solo 2026-11-30 at acd637249 (spec.sh reprice, run 20261130T065610-acd637249-p2728290)
 usage.debug_twin 0.02  solo 2026-11-30 at 52066a774 (spec.sh reprice, run 20261130T172728-52066a774-p604867, load 1.24/28)
