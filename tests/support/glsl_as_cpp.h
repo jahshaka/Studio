@@ -45,6 +45,12 @@ struct vec4 {
 struct bvec3 {
     bool x, y, z;
 };
+struct mat3 {
+    // (jah_ray_set.glsl's frame: three columns, read by index; no product - a row that needs one rotates by hand)
+    vec3 c[3];
+    mat3(vec3 a, vec3 b, vec3 d) : c{ a, b, d } {}
+    vec3 operator[](int i) const { return c[i]; }
+};
 
 inline vec3 operator+(vec3 a, vec3 b) { return vec3(a.x + b.x, a.y + b.y, a.z + b.z); }
 inline vec3 operator+(vec3 a, float s) { return vec3(a.x + s, a.y + s, a.z + s); }   // (GLSL: the scalar to every component)
@@ -62,6 +68,16 @@ inline vec3 cross(vec3 a, vec3 b) { return vec3(a.y * b.z - a.z * b.y, a.z * b.x
 inline vec3 normalize(vec3 a) { return a * (1.0f / std::sqrt(dot(a, a))); }
 
 inline float sqrt(float x) { return std::sqrt(x); }
+inline float cos(float x) { return std::cos(x); }
+inline float sin(float x) { return std::sin(x); }
+inline float fract(float x) { return x - std::floor(x); }
+inline float min(float a, float b);
+inline float max(float a, float b);
+// (a float against a literal - a double in C++ - takes the float form, as GLSL's float literal would; two doubles - a
+// mixed expression against a literal - compare in double: at least as precise)
+inline float max(float a, double b) { return max(a, float(b)); }
+inline float max(double a, float b) { return max(float(a), b); }
+inline double max(double a, double b) { return a < b ? b : a; }
 inline float pow(float x, float y) { return std::pow(x, y); }
 inline float asin(float x) { return std::asin(x); }
 inline float min(float a, float b) { return b < a ? b : a; }
