@@ -62,6 +62,20 @@ add_test(NAME document.standalone COMMAND test_document_standalone WORKING_DIREC
 set_tests_properties(document.standalone PROPERTIES LABELS "document" TIMEOUT 60)
 jah_no_display(document.standalone)
 
+# THE SAVED FAMILY's CODEC, BELOW THE EDITOR (SAVED-SCENE-FORMAT-1 stage 2; test_scene_format.cpp says each case's law):
+# one executable linking IrisDocument ALONE (document.standalone's shape; each case asserts no Qt, IrisGL or engine
+# library is loaded), ONE PROOF A ROW through `--case`. CPU only.
+add_executable(test_scene_format test_scene_format.cpp)
+set_target_properties(test_scene_format PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_scene_format PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(test_scene_format PRIVATE IrisDocument)
+foreach(_case world_stored)
+    add_test(NAME document.${_case} COMMAND test_scene_format --case ${_case}
+             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(document.${_case} PROPERTIES LABELS "document" TIMEOUT 60)
+    jah_no_display(document.${_case})
+endforeach()
+
 # document.property_rows — THE STRICT DOCUMENT AND THE CONVERTING EDGE (NOQT-DOCUMENT-1 stage 4; test_property_rows.cpp says
 # the laws): every row of every node class and of PbrMaterial round-trips its own Value and refuses every other kind
 # with nothing moved; a QVariant through qtstd::toRowValue leaves what Qt's own call gives, and what Qt cannot convert is
