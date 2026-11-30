@@ -1384,6 +1384,11 @@ int main(int argc, char **argv)
     //   (3) AT REST THE OBJECT IS LIT AT THE POSE IT IS IN: the rest equals the fresh build at that pose within a code -
     //       two N-sample rest means of the same scene and camera, each rounded once into the 8-bit readback (measured 1
     //       code, 0 px >= 10, at the three poses and the still).
+    //   (4) THE RING's ORDER (MATERIAL-SWAP-1 stage 5, the lead's ruling (i)): over the drag neither the mark judge nor the
+    //       frame's own feedback waits for the voxel sides' ring (each wait counted by its class at the call: a feedback
+    //       pass that does not wait traces and runs - the exact form of "every drag frame runs the feedback"; the
+    //       monitor's vct.feedback row reads GPU time above 0 on a waited pass too, so it is no instrument of it) - the
+    //       region passes take only what those two leave.
     // The control that reads above zero: the motion's last frame against the rest (49-67 codes) - the instrument sees a
     // picture that is not the rest.
     std::printf("\n== case 12: a moving still object is lit at its own pose ==\n");
@@ -1490,8 +1495,19 @@ int main(int argc, char **argv)
                 // (printed, MATERIAL-SWAP-1 stage 5: THE RING's DEMAND - every pass, a region's or the feedback's, is one
                 // call of the voxel sides' TLAS gather, a slot of its ring; a pass that finds its slot in flight WAITS and
                 // writes nothing: GiStatus::voxelSides.waits, counted at the call; its dispatches folded frames later)
-                std::printf("   [%s] the voxel sides over the motion: %llu passes waited, %llu dispatches read back\n", pose.name,
-                            g1.voxelSides.waits - g0.voxelSides.waits, g1.voxelSides.dispatches - g0.voxelSides.dispatches);
+                const unsigned long long judgeWaits = g1.voxelSides.judgeWaits - g0.voxelSides.judgeWaits,
+                                         feedbackWaits = g1.voxelSides.feedbackWaits - g0.voxelSides.feedbackWaits;
+                std::printf("   [%s] the voxel sides over the motion: %llu passes waited (the judge's %llu, the frame's feedback's "
+                            "%llu, the region passes' the rest), %llu dispatches read back\n", pose.name,
+                            g1.voxelSides.waits - g0.voxelSides.waits, judgeWaits, feedbackWaits,
+                            g1.voxelSides.dispatches - g0.voxelSides.dispatches);
+                // (4) THE RING's ORDER (MATERIAL-SWAP-1 stage 5, the lead's ruling (i)): a four-cascade drag asks the ring for
+                // four regions' in-frame passes beside the mark judge and the frame's own feedback; the judge (a cell is never
+                // injected unjudged) and the feedback (never starved by a drag) are served first, the region passes take the
+                // rest - so over the drag NEITHER the judge NOR the frame's feedback waits (each wait counted by its class,
+                // GiStatus::voxelSides.judgeWaits / feedbackWaits)
+                CHECK(judgeWaits == 0 && feedbackWaits == 0,
+                      "(4) THE RING's ORDER: over the drag neither the mark judge nor the frame's own feedback waits for the ring");
             }
             int heldAfter = 0;
             if (price) {
