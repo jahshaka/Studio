@@ -23,6 +23,7 @@ For more information see the LICENSE file
 #include <QPalette>
 #include <QStyleFactory>
 #include <QSplashScreen>
+#include <QWindow>
 #include <QSurfaceFormat>
 #include <QFontDatabase>
 #include <QtConcurrent>
@@ -614,11 +615,16 @@ int main(int argc, char *argv[])
     // that much recompilation.
     EngineHost::instance().startShaderCacheWatchdog();
 
-    // Hide the splash as soon as the window shows — including the CLI paths
-    // below (script/MCP runs show the window themselves). A splash left
-    // visible counts as a window and blocks quitOnLastWindowClosed: the app
-    // then survives its own main window (the headless-zombie bug family).
-    splash.finish(&window);
+    // Hide the splash WHEN the window shows — including the CLI paths below
+    // (script/MCP/selftest runs show the window themselves; the desktop's
+    // goToDesktop the user's). A splash left visible counts as a window and
+    // blocks quitOnLastWindowClosed: the app then survives its own main window
+    // (the headless-zombie bug family). Never QSplashScreen::finish here: it
+    // waits for a window not shown yet, out to its 1-s bound, on every launch.
+    window.createWinId();
+    QObject::connect(window.windowHandle(), &QWindow::visibleChanged, &splash, [&splash](bool visible) {
+        if (visible) splash.close();
+    });
 
     // THE EXIT-ONLY TEARDOWN, CALL SITE 1 OF 2: every CLI path's end (services/processexit.h) — the selftest, the
     // API dump, a script, a script pool, an MCP session. Taken after the run returns and before `window` dies (the
@@ -665,7 +671,7 @@ int main(int argc, char *argv[])
     if (cli.mcpServe)
         return cliEnd(runMcpServe(window, app, cli.mcpPort, cli.documentOnly()));
 
-    window.goToDesktop();   // splash.finish above hides the splash here
+    window.goToDesktop();   // its show hides the splash (the connection above)
 
     // THE WIPE IS SAID ON SCREEN, once (FORWARD-ONLY-1): the projects the user
     // had are gone from the desktop, and a log line is not where they look.
