@@ -49,8 +49,11 @@
 #       measured (bubblelost:) stays red on its frame;
 #   (4b) THE BUBBLE's SANITY: a row with no submission inside carries a bubble of EXACTLY 0, and so do a row's own
 #       stretches with none (bubblenosub: is the breach - a credit the queue's own counters never saw);
-#   (5) NO OVERRUN: no row's children sum past it beyond the timestamps' rounding (1e-3 ms; overrun:) - an overlap or a
-#       double count the monitor reports and never clamps.
+#   (5) NO OVERRUN = CONTAINMENT: every child's interval lies inside its parent's within the timestamps' rounding
+#       (1e-3 ms; overrun:<row>=the ms outside) - a misparented or double-counted sample the monitor reports and never
+#       clamps. A row's own time is its span less the UNION of its children's intervals (irisgl OwnTimeLaw.h): a
+#       sample opens TOP_OF_PIPE and closes BOTTOM_OF_PIPE, so siblings OVERLAP and their SUM may pass the span (the
+#       instrument guarantees containment, not sum <= span: spikes/te-tools/lab-monitor/FINDING.md); the union never does.
 # usage: monitor.sh <jahlab> <work dir>
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}
@@ -138,7 +141,7 @@ for part, n in (('boot', 30), ('step', 30)):
                     part, kv.get('F', '?'), name[12:], float(ms)))
         for name, ms in tok.items():
             if name.startswith('overrun:'):
-                fails.append('(5) %s frame %s: the children of %s overrun it by %.4f ms' % (part, kv.get('F', '?'), name[8:], float(ms)))
+                fails.append('(5) %s frame %s: a child of %s lies %.4f ms outside it' % (part, kv.get('F', '?'), name[8:], float(ms)))
         worst_self = max([float(v) for k, v in tok.items() if k.startswith(('self:row:', 'self:nested-row:'))] + [0.0])
         names['__worst_self_' + part] = max(names.get('__worst_self_' + part, 0.0), worst_self)
         names['__worst_unattr_' + part] = max(names.get('__worst_unattr_' + part, 0.0), unattr)

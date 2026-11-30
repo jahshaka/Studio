@@ -1954,7 +1954,8 @@ bool Session::monitor(const Command &c)
         unsigned tops = 0u;   // the top-level passes and rows (the frame's sample boundaries: law (3)'s resolution)
         // A ROW'S OWN TIME where it encloses others (self:<name>, the work none of its children names) and whether it
         // SUBMITTED inside it (submitted:<name>=1: its own time holds the GPU's wait for the CPU, a bubble)
-        // ...and an OVERRUN (overrun:<name>=ms): its children sum past it beyond the rounding - an overlap or a double count
+        // ...and an OVERRUN (overrun:<name>=ms): a child outside it beyond the rounding - a misparented or double-counted
+        // sample (its own time is its span less the UNION of its children's intervals: irisgl OwnTimeLaw.h)
         // ...and staging:<name>=1 when the UPLOAD STAGING submitted inside its own stretches (the submission's cause)
         // ...and THE MEASURED BUBBLE (urgent #64, the fork's own timestamp pair at each flush): bubble:<name> its own
         // stretches' (what its own time holds of the GPU's idle), bubblelost:<name>=1 where the fork could not measure

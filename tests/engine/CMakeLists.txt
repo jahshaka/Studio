@@ -1106,6 +1106,16 @@ add_test(NAME engine.hit_list_law COMMAND test_hit_list_law)
 set_tests_properties(engine.hit_list_law PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.hit_list_law)
 
+# engine.own_time_law — A MONITORED ROW's OWN GPU TIME as a pure function (lab.monitor law (5); test_own_time_law.cpp
+# says the law): its span less the UNION of its children's intervals (TOP_OF_PIPE siblings overlap: their sum may pass
+# the span), a child outside its parent a breach read as minus the time outside. The header only: a CPU code row.
+add_executable(test_own_time_law test_own_time_law.cpp)
+set_target_properties(test_own_time_law PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_own_time_law PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+add_test(NAME engine.own_time_law COMMAND test_own_time_law)
+set_tests_properties(engine.own_time_law PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.own_time_law)
+
 # engine.feedback_rest_law — THE REST LAW OF THE VOXEL STORE as pure functions (MATERIAL-SWAP-1 stage 0; the law in
 # test_feedback_rest_law.cpp): the stop, the resume and the write hold the shaders run, read from their sources by
 # expression, and the band B they give. The header only, the two shader files as its input: a CPU code row.
