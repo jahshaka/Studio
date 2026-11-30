@@ -295,6 +295,25 @@ jah_gpu_row(engine.custom_piece_cached CLASS engine FRAMES 16
          COMMAND test_engine_custom_piece_cached
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.custom_piece_cached PROPERTIES TIMEOUT 60 LABELS "engine")
+# engine.card_relight_asked (SHADER-REDS, the in-frame compile class) - THE CARDS' FIRST RELIGHT COMPILES NOTHING IN ITS
+# FRAMES: one scene on the shared warm cache - phase A in the background with no card read (the
+# sky in view: none relit), phase B blocking with the floor in view until the first relight; phase B compiled no card job
+# in its frames (the relight's jobs and the card-to-card accumulation asked ahead: SurfaceCache::requestRelightJobs),
+# phase A built them in the background (the control) (test_engine_card_relight_asked.cpp).
+add_executable(test_engine_card_relight_asked test_engine_card_relight_asked.cpp)
+set_target_properties(test_engine_card_relight_asked PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_card_relight_asked PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_engine_card_relight_asked PRIVATE JahshakaEngine)
+add_dependencies(test_engine_card_relight_asked JahshakaEngineMedia)
+jah_gpu_row(engine.card_relight_asked CLASS engine FRAMES 9
+         COMMAND test_engine_card_relight_asked
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.card_relight_asked PROPERTIES TIMEOUT 60 LABELS "engine")
 # sky.clones_share_pipelines (SHADER-SYSTEM-1 7a, R1) - A SECOND SCENE's SKY BUILDS NO LOW-LEVEL PIPELINE: the per-scene
 # clones of the sky, sun disc and height fog materials share one pipeline (the low-level key is the content), with
 # scene A's builds as the control (test_engine_sky_clones_share.cpp).
