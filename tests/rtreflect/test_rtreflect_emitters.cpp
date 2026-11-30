@@ -5,13 +5,17 @@
 //   (a) AN EMITTER IS A TRACED INSTANCE WHOSE MATERIAL ROW EMITS - any channel of its emissive above zero (a light at
 //       any radiance: the floor is zero). Seven emissive pillars beside a metal floor and a matte box: SEVEN targets,
 //       none over the cap; each target's radiance is its row's emissive bit for bit, its sphere the instance's world
-//       box's (centre the box's, radius its half diagonal), and the table is ORDERED BY SLOT (strictly ascending).
+//       box's (centre the box's, radius its half diagonal), and the table has ONE ORDER, the brightest by power first
+//       (the radiance's largest channel x pi r^2), ties by slot (GATHER-TRUTH-1 stage 4, the lead's signing ruling).
 //   (b) A MOVE IS NO NEW SET: one pillar moved 2 m - its target's centre follows, the SET's serial (what folds into the
 //       reflection's rest key) does not move (a moving emitter is a mover: the rest follows it per texel).
 //   (c) THE NEGATIVE CONTROL: the pillars' emissive set to black - ZERO targets, and the set's serial moved.
 //   (d) THE CAP (GiQualityFacts::reflectEmitters, a count): kCapPlus more emitters than the tier's cap - the cap's
 //       count kept, the rest COUNTED (reflectEmittersOver = kCapPlus, never silent), and the ones left out the dimmest
 //       by power (the radiance x the sphere's cross-section; equal spheres here, so by radiance).
+//   (e) THE GATHER's TIGHT SPHERE (GATHER-TRUTH-1 stage 4): a unit sphere mesh's target carries the mesh's TRUE radius,
+//       1 (the reflection's box sphere keeps sqrt 3), centred on the instance; scaled (0.5, 1.5, 0.5) it follows its
+//       largest axis, 1.5 (under the box sphere's half diagonal 1.658); a box pillar's is its box sphere (the smaller).
 // FIXTURE: High, rays on, 256 x 144, an offscreen live view; frames, never time.
 
 #include "jahshaka/engine/Engine.h"
@@ -69,6 +73,32 @@ static void rayTier(Scene *s, View *view)
 
 static bool near(float a, float b, float tol) { return std::fabs(a - b) <= tol; }
 
+/// (e): a UV sphere of radius 1 about the origin, every vertex on it (its true radius 1, its box's half diagonal sqrt 3)
+static MeshData unitSphere()
+{
+    MeshData d;
+    const int seg = 32, rings = 16;
+    for (int j = 0; j <= rings; ++j)
+        for (int i = 0; i <= seg; ++i) {
+            const float th = 3.14159265f * float(j) / float(rings), ph = 6.2831853f * float(i) / float(seg);
+            const float n[3] = { std::sin(th) * std::cos(ph), std::cos(th), std::sin(th) * std::sin(ph) };
+            d.positions.insert(d.positions.end(), { n[0], n[1], n[2] });
+            d.normals.insert(d.normals.end(), { n[0], n[1], n[2] });
+        }
+    for (int j = 0; j < rings; ++j)
+        for (int i = 0; i < seg; ++i) {
+            const unsigned a = unsigned(j * (seg + 1) + i), b = a + unsigned(seg + 1);
+            d.indices.insert(d.indices.end(), { a, a + 1, b, a + 1, b + 1, b });
+        }
+    return d;
+}
+
+static double powerOf(const RayQueryStatus::ReflectEmitter &t)
+{
+    return double(std::max({ t.radiance[0], t.radiance[1], t.radiance[2] })) * 3.14159265358979 * double(t.radius) *
+           double(t.radius);
+}
+
 int main()
 {
     std::string err;
@@ -125,9 +155,11 @@ int main()
                   rq.reflectEmitters);
         CHECK_MSG(rq.reflectEmittersOver == 0u, "(a) none over the cap (%u)", rq.reflectEmittersOver);
         bool ordered = true;
-        for (size_t i = 1; i < rq.reflectEmitterTable.size(); ++i)
-            ordered = ordered && rq.reflectEmitterTable[i - 1].slot < rq.reflectEmitterTable[i].slot;
-        CHECK_MSG(ordered, "(a) the table is ordered by slot (strictly ascending)");
+        for (size_t i = 1; i < rq.reflectEmitterTable.size(); ++i) {
+            const auto &a = rq.reflectEmitterTable[i - 1], &b = rq.reflectEmitterTable[i];
+            ordered = ordered && (powerOf(a) > powerOf(b) || (powerOf(a) == powerOf(b) && a.slot < b.slot));
+        }
+        CHECK_MSG(ordered, "(a) the table's one order: the brightest by power first, ties by slot");
         // each pillar's target: matched by its world centre (x = -12 + 4i), its radiance its row's bit for bit
         const float halfDiag = 0.5f * std::sqrt(1.0f + 9.0f + 1.0f);
         int matched = 0;
@@ -195,6 +227,45 @@ int main()
         CHECK_MSG(near(dimmestKept, 0.01f * float(kCapPlus + 1), 1e-5f),
                   "(d) the ones left out are the dimmest by power (the dimmest kept %.3f, the %u-th)", dimmestKept,
                   kCapPlus + 1);
+    }
+
+    // (e)
+    {
+        PbrParams p;
+        p.albedo = Colour(0.05f, 0.05f, 0.05f);
+        p.emissive = Colour(20.0f, 20.0f, 20.0f);   // (the brightest: inside the cap)
+        const MaterialId m = s->createPbrMaterial(p);
+        const NodeId round = s->createNode();
+        s->attachMesh(round, s->createMesh(unitSphere()), m);
+        enginetest::setNodePosition(s, round, Vec3(-6.0f, 1.0f, 6.0f));
+        const NodeId tall = s->createNode();
+        s->attachMesh(tall, s->createMesh(unitSphere()), m);
+        enginetest::setNodeScale(s, tall, Vec3(0.5f, 1.5f, 0.5f));
+        enginetest::setNodePosition(s, tall, Vec3(6.0f, 1.5f, 6.0f));
+        enginetest::frames(e, 10);
+        const RayQueryStatus rq = s->published().rayQuery;
+        int roundOk = 0, tallOk = 0, seen = 0;
+        float boxed = 0.0f;
+        for (const auto &t : rq.reflectEmitterTable) {
+            if (t.radiance[0] != 20.0f) {
+                // (a box target: its box sphere is the smaller bound or equal to it, a cube's, to its rounding)
+                if (!near(t.gatherRadius, t.radius, 1e-5f * t.radius)) ++seen;
+                continue;
+            }
+            std::printf("   sphere target: centre (%.3f, %.3f, %.3f) radius %.4f | gather centre (%.3f, %.3f, %.3f) radius %.4f\n",
+                        t.centre[0], t.centre[1], t.centre[2], t.radius, t.gatherCentre[0], t.gatherCentre[1],
+                        t.gatherCentre[2], t.gatherRadius);
+            if (near(t.gatherCentre[0], -6.0f, 1e-4f) && near(t.gatherCentre[1], 1.0f, 1e-4f) &&
+                near(t.gatherCentre[2], 6.0f, 1e-4f) && near(t.gatherRadius, 1.0f, 1e-4f) && near(t.radius, std::sqrt(3.0f), 1e-3f))
+                ++roundOk;
+            if (near(t.gatherCentre[0], 6.0f, 1e-4f) && near(t.gatherCentre[1], 1.5f, 1e-4f) && near(t.gatherRadius, 1.5f, 1e-4f))
+                ++tallOk, boxed = t.radius;
+        }
+        CHECK_MSG(roundOk == 1, "(e) a unit sphere's gather sphere is its mesh's TRUE radius 1 about its centre, the "
+                  "reflection's keeps sqrt 3 (%d of 1)", roundOk);
+        CHECK_MSG(tallOk == 1, "(e) scaled (0.5, 1.5, 0.5): the gather radius follows the largest axis, 1.5 (box sphere "
+                  "%.4f) (%d of 1)", boxed, tallOk);
+        CHECK_MSG(seen == 0, "(e) a box target's gather sphere is its box sphere (%d differ)", seen);
     }
 
     e->destroyScene(s);
