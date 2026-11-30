@@ -766,3 +766,4 @@ engine.feedback_rest_law 0.00  solo 2026-11-29 at dff0968d1 (spec.sh reprice, ru
 engine.hit_list_reattach 1.19  solo 2026-11-29 at 3f93c4446 (spec.sh reprice, run 20261129T215025-3f93c4446-p3461087)
 source.feedback_wake_rule 0.01  solo 2026-11-29 at b96814286 (spec.sh reprice, run 20261129T234651-b96814286-p1463756)
 source.feedback_pending_carry 0.01  solo 2026-11-29 at 8e9ceec3e (spec.sh reprice, run 20261129T235710-8e9ceec3e-p1636913)
+engine.feedback_budget_law 0.00  solo 2026-11-30 at 93ddb6152 (spec.sh reprice, run 20261130T023254-93ddb6152-p3245489)
