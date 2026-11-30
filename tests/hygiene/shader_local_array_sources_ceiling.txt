@@ -1,0 +1,5 @@
+# source.shader_local_array_sources's ceiling (shader_local_array_sources.py says why): the count of local arrays in OUR and the
+# fork's shader SOURCES with a non-constant subscript (CODING_RULES § 2: no new one). It ONLY FALLS: a stage that rewrites one
+# with constant indices lowers it in the same commit, written by the tool (shader_local_array_sources.py <src> --write, which
+# refuses a rise), never by hand. First written at the DYN-INDEX sweep's count (spikes/dyn-index-sweep/: 117 in 46 files).
+arrays 117
