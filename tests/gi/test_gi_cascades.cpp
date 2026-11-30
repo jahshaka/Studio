@@ -1487,6 +1487,11 @@ int main(int argc, char **argv)
                                 g1.cascades[k].regionBouncePasses - g0.cascades[k].regionBouncePasses,
                                 g1.cascades[k].regionBounceLast);
                 std::printf("\n");
+                // (printed, MATERIAL-SWAP-1 stage 5: THE RING's DEMAND - every pass, a region's or the feedback's, is one
+                // call of the voxel sides' TLAS gather, a slot of its ring; a pass that finds its slot in flight WAITS and
+                // writes nothing: GiStatus::voxelSides.waits, counted at the call; its dispatches folded frames later)
+                std::printf("   [%s] the voxel sides over the motion: %llu passes waited, %llu dispatches read back\n", pose.name,
+                            g1.voxelSides.waits - g0.voxelSides.waits, g1.voxelSides.dispatches - g0.voxelSides.dispatches);
             }
             int heldAfter = 0;
             if (price) {
