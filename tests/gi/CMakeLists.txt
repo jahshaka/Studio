@@ -1266,11 +1266,13 @@ target_compile_definitions(test_gi_photon_window PRIVATE
 target_link_libraries(test_gi_photon_window PRIVATE JahshakaEngine)
 add_dependencies(test_gi_photon_window JahshakaEngineMedia)
 # One row a light: gi.photon_window the sky and the sun (R8's sun patch), gi.photon_window_sky the sky alone (R7's
-# transmission of the sky's light); the ray tier (the no-ray rows archived by NO-RAY-CUT-1, 2026-10-30).
-foreach(_light sun sky)
+# transmission of the sky's light), gi.photon_window_wall the sky alone through the window turned into the +z wall (the
+# pane's faces along z: GT-1 stage 7's voxel-ray z-face misread, NONDET-1's class); the ray tier (the no-ray rows archived
+# by NO-RAY-CUT-1, 2026-10-30).
+foreach(_light sun sky wall)
     set(_name gi.photon_window)
-    if(_light STREQUAL "sky")
-        string(APPEND _name "_sky")
+    if(NOT _light STREQUAL "sun")
+        string(APPEND _name "_${_light}")
     endif()
     jah_gpu_row(${_name} CLASS engine COMMAND test_gi_photon_window ray ${_light}
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
