@@ -64,5 +64,40 @@ j=$(printf 'c1\nzz\n' | python3 "$RB" "$T/b")
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d["rows"]["c1"]==["cold-on"] and d["rows"]["zz"]==["app-off","app-on","engine-off","engine-on"] and d["boots"]==["app-off","app-on","engine-off","engine-on","cold-on"] else 1)' "$j" \
     && ok "(g) the law: a COLD row cold-on alone, an unnamed row both pairs, in the warm-up's order" || bad "(g) $j"
 grep -q 'row_boots.py" --warm -- ' "$S/rig.sh" && ok "(h) rig.sh run puts the step inside its hold" || bad "(h) rig.sh has no row_boots.py --warm"
+# (i) THE LAW BY CLASS (#134's toy, moved here with the law from the lead's spec.py, URGENT #261): an engine row the engine pair,
+# an app row the app pair, a COLD row cold-on alone, a classless row none - unless it seeds a shared cache (fresh_home.sh --warm:
+# the app's; --cache engine: the engine's) or names a boot (JAH_BOOTS); an unknown class both pairs; a row the listing lacks both
+python3 -I - "$T/tree/scripts" "$T/bi" <<'P' && ok "(i) the law by class: engine, app, COLD, classless, seeding, JAH_BOOTS, unknown and unlisted rows each ask exactly their boots" || bad "(i) the law by class"
+import json, os, subprocess, sys; sys.path.insert(0, sys.argv[1]); import row_boots as R
+b = sys.argv[2]; os.makedirs(os.path.join(b, "tests"))
+open(os.path.join(b, "tests", "test-cold-rows.txt"), "w").write("c.cold\t/x\t\tsh\n")
+row = lambda n, cls=None, cmd=("sh",), boots=None: {"name": n, "command": list(cmd), "properties":
+    ([{"name": "JAH_CLASS", "value": cls}] if cls else []) + ([{"name": "JAH_BOOTS", "value": boots}] if boots else [])}
+doc = {"tests": [row("e.one", "engine"), row("a.one", "app"), row("c.cold", "engine"), row("n.one"), row("d.one", boots="app-off"),
+                 row("s.app", cmd=("sh", "fresh_home.sh", "--warm", "h")), row("s.eng", cmd=("sh", "fresh_home.sh", "--warm", "--cache", "engine")),
+                 row("u.one", "weird")]}
+rb = R.row_boots(b, doc)
+E, A = ("engine-off", "engine-on"), ("app-off", "app-on")
+assert [R.boots_for([r], rb) for r in ("e.one", "a.one", "c.cold", "n.one", "d.one", "s.app", "s.eng")] == \
+    [E, A, ("cold-on",), (), ("app-off",), A, E], rb
+assert R.boots_for(["u.one"], rb) == A + E and R.boots_for(["gone"], rb) == A + E and R.boots_for(["e.one", "a.one"], rb) == A + E
+P
+# (j) A ROW NEEDS THE BOOTS OF THE ROWS ctest RUNS WITH IT (ROUGH-LOBE-HISTORY-1's feature end, 2026-11-22: an app row pulled a COLD
+# seed two fixtures away): k.use (app) requires kh, set up by k.home (no class) which requires ks, set up by k.seed (COLD); k.tidy
+# (engine) cleans kh up - k.use asks every boot; k.home and the seed cold-on; a row beside them with no fixture its own pair
+python3 -I - "$T/tree/scripts" "$T/bk" <<'P' && ok "(j) a row asks the boots of every row ctest runs with it - its fixtures' setup and cleanup rows, transitively" || bad "(j) the fixture closure"
+import os, sys; sys.path.insert(0, sys.argv[1]); import row_boots as R
+b = sys.argv[2]; os.makedirs(os.path.join(b, "tests"))
+open(os.path.join(b, "tests", "test-cold-rows.txt"), "w").write("k.seed\t/x\t\tsh\n")
+P_ = lambda n, v: {"name": n, "value": v}
+doc = {"tests": [{"name": "k.use", "command": ["sh"], "properties": [P_("JAH_CLASS", "app"), P_("FIXTURES_REQUIRED", ["kh"])]},
+                 {"name": "k.home", "command": ["sh"], "properties": [P_("FIXTURES_SETUP", ["kh"]), P_("FIXTURES_REQUIRED", ["ks"])]},
+                 {"name": "k.seed", "command": ["sh"], "properties": [P_("JAH_CLASS", "app"), P_("FIXTURES_SETUP", ["ks"])]},
+                 {"name": "k.tidy", "command": ["sh"], "properties": [P_("JAH_CLASS", "engine"), P_("FIXTURES_CLEANUP", ["kh"])]},
+                 {"name": "k.alone", "command": ["sh"], "properties": [P_("JAH_CLASS", "app")]}]}
+rb = R.row_boots(b, doc)
+assert rb["k.use"] == R.BOOTS and rb["k.home"] == ("cold-on",) and rb["k.seed"] == ("cold-on",), rb
+assert rb["k.alone"] == R.APP_BOOTS and R.boots_for(["k.use"], rb) == R.BOOTS, rb
+P
 [ $fails = 0 ] && { echo "tooling.rig_warm: PASSED"; exit 0; }
 echo "tooling.rig_warm: FAILED ($fails)"; exit 1
