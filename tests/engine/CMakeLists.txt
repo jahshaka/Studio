@@ -1051,6 +1051,18 @@ jah_gpu_row(engine.hit_list_reattach CLASS engine FRAMES 16 COMMAND test_engine_
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.hit_list_reattach PROPERTIES TIMEOUT 60 LABELS "engine")
 
+# engine.cascade_level_bound (GATHER-TRUTH-1 stage 6) — THE LEVEL's BOUND OF A CASCADE's CACHE RAYS as a pure function
+# (irisgl/engine/src/photon/CascadeLevelBound.h; test_cascade_level_bound.cpp says the law): the voxelised level's drift
+# from the traced level 0 (2 / 256 of the cell with the cascade voxel LOD on, 0 off), never a cell. The header only: a
+# CPU code row.
+add_executable(test_cascade_level_bound test_cascade_level_bound.cpp)
+set_target_properties(test_cascade_level_bound PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_cascade_level_bound PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src
+                                                            ${CMAKE_SOURCE_DIR}/irisgl/engine/include)
+add_test(NAME engine.cascade_level_bound COMMAND test_cascade_level_bound)
+set_tests_properties(engine.cascade_level_bound PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.cascade_level_bound)
+
 # engine.compute_job_slots (NONDET-1 1a, fork items iii and iii-b) — A COMPUTE JOB'S SLOT THAT CHANGES TYPE KEEPS ITS
 # LISTENERS TRUE: a buffer over a texture slot stops the job listening to that texture; a texture over a buffer slot calls
 # nothing on the buffer (the slot is a union). The fork's HlmsComputeJob on the NULL render system: a CPU code row.
