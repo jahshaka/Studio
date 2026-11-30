@@ -28,7 +28,8 @@
 #                            asked it down takes it down. THE USERS (the branch audit's W1): `up` records its caller - JAH_RIG_USER,
 #                            else its parent pid - with its start time in <pid file>.users; a user whose pid is gone or whose
 #                            start time differs is pruned; `run` is a user for its own run.
-#   rig.sh status            the rig, the data root, our CPUs, the card's holder and queue.
+#   rig.sh status            the rig, the data root, our CPUs, the card's holder and queue - the holder HELD only when its pid
+#                            lives and started before its hold, else STALE (URGENT #244); `down` removes a STALE holder line.
 #   rig.sh display           the live rig's DISPLAY (:NN), exit 1 if none - for scripts.
 #   rig.sh tree              the tree's ONE spelling (~/Developer/..., CODING_RULES §4) - what a script cds into before it
 #                            configures (a first configure under /mnt/work/... compiles uncached and re-spells every command).
@@ -212,8 +213,35 @@ cmd_run() {
     return $rc
 }
 
+# THE CARD's HOLDER, CHECKED (URGENT #244: status named pid 3466886, m2-pair-down, as the holder after its run ended - the lock
+# never removes its holder line, "pid <pid> <label> since <date> <time> ticketed", at the release): LIVE only when the pid is
+# alive AND that process started no later than the line's `since` (a pid reused by a later process is not the holder); else
+# STALE. Prints "<LIVE|STALE|NONE> <why>".
+holder_state() {
+    local lock=$1 line p since se bt st hz
+    line=$(cat "$lock.holder" 2> /dev/null) || { echo "NONE no holder line"; return; }
+    p=$(printf '%s\n' "$line" | sed -n 's/^pid \([0-9][0-9]*\) .*/\1/p')
+    since=$(printf '%s\n' "$line" | sed -n 's/.* since \([0-9-]* [0-9:]*\).*/\1/p')
+    [ -n "$p" ] && [ -n "$since" ] || { echo "STALE an unreadable holder line ($line)"; return; }
+    st=$(starttime "$p")
+    [ -n "$st" ] || { echo "STALE pid $p is gone ($line)"; return; }
+    se=$(date -d "$since" +%s 2> /dev/null) || { echo "STALE an unreadable since ($line)"; return; }
+    bt=$(sed -n 's/^btime //p' /proc/stat); hz=$(getconf CLK_TCK)
+    [ $((bt + st / hz)) -le $((se + 1)) ] || { echo "STALE pid $p is now '$(comm "$p")', started after the hold's since ($line)"; return; }
+    echo "LIVE $line"
+}
+# A STALE holder line is removed by `down` - under the card's own flock taken without waiting (held = someone holds the card:
+# nothing removed), the line re-read under it (a new holder's line is never removed)
+clear_stale_holder() {
+    local lock=${JAH_GPU_LOCK:-/tmp/jah-gpu.lock} s
+    s=$(holder_state "$lock")
+    [ "${s%% *}" = STALE ] || return 0
+    ( exec 8>> "$lock" && flock -n 8 || exit 0
+      s2=$(holder_state "$lock"); [ "$s2" = "$s" ] && rm -f "$lock.holder" && echo "rig.sh: the card's holder line was STALE (${s#STALE }) - removed" )
+}
+
 cmd_status() {
-    local lock=${JAH_GPU_LOCK:-/tmp/jah-gpu.lock} q
+    local lock=${JAH_GPU_LOCK:-/tmp/jah-gpu.lock} q h
     echo "tree: $tree"
     if [ ! -f "$pidf" ]; then echo "rig: none (rig.sh up)"
     elif live; then echo "rig: UP at $rdisp - Xvfb pid $rpid, started $(ps -o lstart= -p "$rpid" 2> /dev/null)"
@@ -221,12 +249,17 @@ cmd_status() {
     echo "data root: $data$([ -d "$data" ] && echo " ($(du -sh "$data" 2> /dev/null | cut -f1))" || echo " (not made yet)")"
     echo "our CPUs: $(cpus)"
     q=$(ls "$lock.q" 2> /dev/null | grep -c '^[0-9]')
-    echo "the card: $(cat "$lock.holder" 2> /dev/null || echo 'no holder line') - $q ticket(s) queued ($lock)"
+    h=$(holder_state "$lock")
+    case "${h%% *}" in
+        LIVE) echo "the card: HELD by ${h#LIVE } - $q ticket(s) queued ($lock)" ;;
+        STALE) echo "the card: no live holder - its holder line is STALE: ${h#STALE } (rig.sh down removes it) - $q ticket(s) queued ($lock)" ;;
+        *) echo "the card: no holder line - $q ticket(s) queued ($lock)" ;;
+    esac
 }
 
 case "${1:-}" in
     up) shift; cmd_up "$@" ;;
-    down) cmd_down down ;;
+    down) clear_stale_holder; cmd_down down ;;
     release) cmd_down release ;;
     run) shift; cmd_run "$@" ;;
     status) cmd_status ;;
