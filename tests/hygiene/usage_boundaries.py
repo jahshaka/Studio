@@ -20,12 +20,15 @@ import sys
 # THE FILE LIST: the usage machinery's own files, the hooks' files and the two headers that hold its pointer.
 OWN = ["usage*.cpp", "usage*.h", "usageapi.cpp", "usageapi.h", "usagestore.cpp", "usagestore.h"]
 HOOKS = ["undoservice.cpp", "actionhost.cpp", "mainwindow.cpp", "loadtimeline.cpp", "shelllifecycle.cpp",
-         "shellservices.cpp"]
-DECLARE = ["services.h", "shellservices.h"]   # a forward declaration and the pointer: no call
+         "shellservices.cpp", "scriptworker.cpp"]
+# A forward declaration and the pointer (or its setter): no call.
+DECLARE = ["services.h", "shellservices.h", "undoservice.h", "actionhost.h"]
 
-# THE FUNCTION LIST: the boundaries (stage 4's hooks named already) and the service's construction.
+# THE FUNCTION LIST: the boundaries (the verb dispatcher: the signing ruling) and the service's construction and
+# wiring.
 FUNCTIONS = {"UndoService::push", "ActionHost::trigger", "MainWindow::switchSpace", "LoadTimeline::end",
-             "MainWindow::closeWorld", "ShellLifecycle::closeRequested", "ShellServices::ShellServices"}
+             "MainWindow::closeWorld", "ShellLifecycle::closeRequested", "ShellServices::ShellServices",
+             "MainWindow::setupServices", "VerbDispatcher::dispatch"}
 
 NAMES = re.compile(r"\bUsageTally\b|\bUsageService\b|\busageengine\b|\busagefold\b|\busage::fold\b|"
                    r"services/usagetally\.h|services/usageservice\.h")

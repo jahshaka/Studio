@@ -579,6 +579,9 @@ void MainWindow::setupServices()
     serviceLayer = new ShellServices(serviceDeps, this);
     services = serviceLayer->aggregate();
     services->boot = lifecycle->bootReport();
+    // THE USAGE TALLY's two shell boundaries (USAGE-STATS-1 stage 4): an action's trigger (here) and an undo push
+    // (ShellServices). ActionHost dies with the window, after the tally's writer is joined (shutdown step 2).
+    actionHost->setUsage(&services->usage->tally());
     undoService = serviceLayer->undo();
     selectionService = serviceLayer->selection();
     playbackService = serviceLayer->playback();
@@ -748,6 +751,8 @@ void MainWindow::switchSpace(WindowSpaces space, bool force, bool playOnEntry)
 	// not the reason this one might (SMOKE-FIX-1).
 	spaceRefusal.clear();
 	SessionMarkers::logSpaceSwitch(spaces::id(currentSpace), spaces::id(space));
+	// ONE SPACE ENTERED, at the session log's own line (USAGE-STATS-1 stage 4): a switch that bounces back is two.
+	if (services && services->usage) services->usage->noteSpace(spaces::key(currentSpace), spaces::key(space));
 
 	// THE PROJECT'S TILE IS TAKEN BEFORE THE PAGE IT COMES FROM IS LEFT
 	// (CLOSE-SHOT-2): it is the editor's PRESENTED frame, and leaving the editor

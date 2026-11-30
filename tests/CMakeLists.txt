@@ -1333,6 +1333,7 @@ set(JAH_MEASURE_ROWS
     gpu.cutout_soak.primitives
     gpu.cutout_soak.tornado
     test_engine
+    usage.note_cost
 )
 set_property(GLOBAL PROPERTY JAH_MEASURE_SEEN "")
 function(jah_measure_pass _dir)

@@ -30,20 +30,23 @@ enum WindowSpaces : int {
 
 namespace spaces {
 
-/// The space's name: the same words app.space() accepts.
-inline QString id(WindowSpaces s)
+/// The space's name as a literal that lives for the process (the usage tally keys on it).
+inline const char *key(WindowSpaces s)
 {
     switch (s) {
-    case WindowSpaces::DESKTOP: return QStringLiteral("desktop");
-    case WindowSpaces::PLAYER:  return QStringLiteral("player");
-    case WindowSpaces::EDITOR:  return QStringLiteral("editor");
-    case WindowSpaces::EFFECT:  return QStringLiteral("materials");
-    case WindowSpaces::ASSETS:  return QStringLiteral("assets");
-    case WindowSpaces::PUBLISH: return QStringLiteral("publish");
-    case WindowSpaces::AVATAR:  return QStringLiteral("avatar");
+    case WindowSpaces::DESKTOP: return "desktop";
+    case WindowSpaces::PLAYER:  return "player";
+    case WindowSpaces::EDITOR:  return "editor";
+    case WindowSpaces::EFFECT:  return "materials";
+    case WindowSpaces::ASSETS:  return "assets";
+    case WindowSpaces::PUBLISH: return "publish";
+    case WindowSpaces::AVATAR:  return "avatar";
     }
-    return QStringLiteral("?");
+    return "?";
 }
+
+/// The space's name: the same words app.space() accepts.
+inline QString id(WindowSpaces s) { return QString::fromLatin1(key(s)); }
 
 /// The space named `name` ("effects" is the Materials space's old name, still
 /// accepted). False for a name that is not a space.

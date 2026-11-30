@@ -42,6 +42,10 @@ For more information see the LICENSE file
 #include <QStringList>
 #include <QVariant>
 
+#include <map>
+#include <string>
+#include <utility>
+
 #include "scripting/scriptengine.h"
 
 class QJSEngine;
@@ -90,6 +94,10 @@ public:
 private:
     ApiRegistry &mRegistry;
     ScriptHost  &mHost;
+    /// The usage tally's verb keys ("module.verb"), interned once per method. NODE-STABLE (a std::map, never
+    /// assigned): the tally keeps the c_str() pointers and its writer reads them off the UI thread; they live as long
+    /// as this dispatcher, which dies with the window, after shutdown step 2's pool drain joined the writer.
+    std::map<std::pair<const QMetaObject *, int>, std::string> mUsageKeys;
 };
 
 /// WHAT THE SHIMS CALL. Created on the worker thread and wrapped into the worker

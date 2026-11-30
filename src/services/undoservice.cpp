@@ -13,8 +13,11 @@ For more information see the LICENSE file
 
 #include "commands/studiocommand.h"
 #include "services/editgate.h"
+#include "services/usagetally.h"
 
 #include <QUndoStack>
+
+#include <typeinfo>
 
 UndoService::UndoService(QUndoStack *stack) : mStack(stack)
 {
@@ -55,6 +58,11 @@ void UndoService::push(QUndoCommand *command)
     if (auto studioCommand = dynamic_cast<StudioCommand *>(command))
         studioCommand->setServices(mServices);
     ++mPushCount;
+    // ONE EDIT (USAGE-STATS-1 stage 4): past the gate's refusal (a refused edit never ran) and before the stack's push (a
+    // command that merges into the previous one inside push was still one use; a macro's children each come through
+    // here). Keyed by the command's class: typeid's name lives for the process.
+    if (mUsage)
+        mUsage->note(editgate::runActive() ? UsageTally::Kind::ScriptEdit : UsageTally::Kind::Edit, typeid(*command).name());
     // The run's undo entry is created HERE, by the first command that lands —
     // never at the start of the run (see beginScriptMacro).
     ensureScriptMacroOpen();

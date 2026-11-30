@@ -163,6 +163,31 @@ if(_usage_records)
     set_tests_properties(usage.no_strings.clean PROPERTIES TIMEOUT 60 LABELS "usage" FIXTURES_CLEANUP usageNoStringsHome)
     jah_no_display(usage.no_strings.clean)
 
+    # usage.boundaries_unit — the two shell boundaries compiled with a tally (stage 4): undo pushes by class, a run's
+    # edits, a refused push, an action's trigger, and OFF. CPU, offscreen (ActionHost is a QObject in a widgets file).
+    add_executable(test_usage_boundaries test_usage_boundaries.cpp
+        ${CMAKE_SOURCE_DIR}/src/services/undoservice.cpp
+        ${CMAKE_SOURCE_DIR}/src/services/usagetally.cpp
+        ${CMAKE_SOURCE_DIR}/src/shell/actionhost.cpp
+        ${CMAKE_SOURCE_DIR}/src/services/shortcutregistry.cpp
+        ${CMAKE_SOURCE_DIR}/src/data/settingsstore.cpp)
+    set_target_properties(test_usage_boundaries PROPERTIES AUTOMOC ON)
+    target_include_directories(test_usage_boundaries PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src
+                               ${CMAKE_SOURCE_DIR}/irisgl)
+    target_link_libraries(test_usage_boundaries PRIVATE Qt6::Widgets IrisCore)
+    add_test(NAME usage.boundaries_unit COMMAND test_usage_boundaries WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(usage.boundaries_unit PROPERTIES TIMEOUT 60 ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                         LABELS "usage")
+    jah_no_display(usage.boundaries_unit)
+
+    # usage.note_cost — what a note and a full snapshot cost (stage 4; U0c's body): a MEASURE row (tests/CMakeLists.txt
+    # JAH_MEASURE_ROWS: it runs at the sprint's ship and in LONG only, never in a gate). CPU.
+    add_executable(test_usage_note_cost test_usage_note_cost.cpp ${CMAKE_SOURCE_DIR}/src/services/usagetally.cpp)
+    target_include_directories(test_usage_note_cost PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    add_test(NAME usage.note_cost COMMAND test_usage_note_cost WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(usage.note_cost PROPERTIES TIMEOUT 60 LABELS "usage")
+    jah_no_display(usage.note_cost)
+
     # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binaries on its command line (jah_builds, tests/CMakeLists.txt): nothing.
     jah_builds(none ROWS usage.open_timeline usage.verbs usage.session_rows.clean usage.session_live.clean
                usage.no_strings.clean)

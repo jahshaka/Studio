@@ -17,6 +17,7 @@ For more information see the LICENSE file
 #include <QWidget>
 
 #include "services/shortcutregistry.h"
+#include "services/usagetally.h"
 
 ActionHost::ActionHost(ShortcutRegistry *registry, QWidget *shortcutParent,
                        std::function<QString()> currentSpace, QObject *parent)
@@ -60,6 +61,8 @@ void ActionHost::handle(const QString &id, const QString &space, const std::func
 {
     if (!run) return;
     mHandlers[id].append({ space, run });
+    // Every handler arrives here (addRow's too), so every id trigger can note is interned here, once.
+    mUsageKeys.try_emplace(id, id.toStdString());
 }
 
 void ActionHost::apply(const Contributions &contributions)
@@ -117,11 +120,17 @@ bool ActionHost::trigger(const QString &id)
     const QString space = mCurrentSpace ? mCurrentSpace() : QString();
     // The active space's own handler first; the every-space one only when the
     // space has none — never both.
+    const Handler *chosen = nullptr;
     for (const Handler &h : it.value())
-        if (!h.space.isEmpty() && h.space == space) { h.run(); return true; }
-    for (const Handler &h : it.value())
-        if (h.space.isEmpty()) { h.run(); return true; }
-    return false;
+        if (!h.space.isEmpty() && h.space == space) { chosen = &h; break; }
+    if (!chosen)
+        for (const Handler &h : it.value())
+            if (h.space.isEmpty()) { chosen = &h; break; }
+    if (!chosen) return false;
+    // ONE ACTION (USAGE-STATS-1 stage 4), noted as its handler is about to run: no handler, no count.
+    if (mUsage && mUsage->on()) mUsage->note(UsageTally::Kind::Action, mUsageKeys.find(id)->second.c_str());
+    chosen->run();
+    return true;
 }
 
 void ActionHost::addToolbarSlot(QToolBar *bar, const QString &slot)
