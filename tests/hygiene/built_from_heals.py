@@ -44,7 +44,7 @@ def want(name, cond, why=""):
 
 
 def git(d, *a):
-    return subprocess.run(["git", "-c", "user.name=jahshaka", "-c", "user.email=jahshaka@gmail.com", "-C", d, *a],
+    return subprocess.run(["git", "-c", "user.name=jahshaka", "-c", "user.email=toy@example.invalid", "-C", d, *a],
                           capture_output=True, text=True, check=True).stdout
 
 
