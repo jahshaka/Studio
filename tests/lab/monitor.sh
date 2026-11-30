@@ -14,16 +14,13 @@
 #       bubbles) is the frame's GPU span within the timestamps' resolution: 1e-3 ms (law (5)'s rounding) a sample
 #       boundary, two a top-level sample and its gap (2 x tops + 2). A row inside a pass is in that pass's time, never
 #       counted twice; the busy span (span - idle) holds no wait for the CPU (urgent #64);
-#   (4) NOTHING UNNAMED (PHOTON-7's naming step): on every frame the gaps no row names (unattr) are at most 0.1 ms.
-#       (4c) A ROW's OWN TIME IS MEASURED, NOT BARRED (REDS-C, the lead's ruling 2026-11-30): own = its span less the UNION
-#       of its children (law (5)) is real GPU time inside the row that no child names - barriers, layout transitions,
-#       the idle between its dispatches, work recorded outside a child's scope. What the timestamps PROVE of it, and
-#       all (4c) asserts on every frame: 0 <= own less its MEASURED BUBBLE (a negative is a breach) and own <= the row's
-#       span (the union of its children is >= 0), each within the 1e-3 ms rounding; the frame's whole tree adds up
-#       at its top (law (3): passes + rows - bubbles + gaps + idle = the span). The old bar "own <= 0.1 ms" held only
-#       while own was span - SUM (overlapping siblings cancelled it): with the union, cards.gather leaves 12 / 21 ms
-#       (boot / step medians) to no child - a PERFORMANCE finding (OPEN_REDS, U.7), printed per row, never a red here.
-#       The bubble (self: - bubble:; urgent #64: a submission inside it is no longer an exemption - the bubble is the fork's
+#   (4) NOTHING UNNAMED (PHOTON-7's naming step): on every frame the gaps no row names (unattr) are at most 0.1 ms, and
+#       every GPU row that encloses others (gi.step) leaves at most 0.1 ms of its own time to no child LESS ITS MEASURED
+#       BUBBLE: EVERY GPU MS IS NAMED. Its own time is its span less the UNION of its children (law (5)); a CHILDLESS row
+#       owns its whole span and files no self: token (the monitor's sample begins are counted from a device base, so a
+#       leaf's own time is its duration exactly: REDS-C's final read, irisgl OwnTimeLaw.h). (4c) THE TIMESTAMPS' SANITY,
+#       on every frame (never the proof): 0 <= own less its bubble (a negative is a breach) and own <= the row's span,
+#       each within the 1e-3 ms rounding. The bubble (self: - bubble:; urgent #64: a submission inside it is no longer an exemption - the bubble is the fork's
 #       own timestamp pair at each flush, the flushed buffer's last BOTTOM_OF_PIPE to the next one's first TOP_OF_PIPE,
 #       never a CPU-side estimate; a row whose bubble could not be measured, bubblelost:, is red) - a dispatch through
 #       the Photon door directly inside gi.step files its own row (photonDispatch). (4) JUDGES THE FRAMES THAT CREATE NO
@@ -46,7 +43,7 @@
 #       Hence:
 #         (4a) per frame, the unnamed time LESS ITS WIDEST GAP is at most 0.1 ms - a single slice cannot enter it, so
 #              what remains is ours alone, judged on every frame as before;
-#         (4b) the widest gap (a row's own time: (4c) above, measured) is judged by its MEDIAN over the
+#         (4b) the widest gap and every enclosing row's own time less its bubble are judged by their MEDIAN over the
 #              part's judged frames (each row over the frames it ran in), at most 0.1 ms: a slice of another context
 #              lands on fewer than half of them (X is uncorrelated with our frame: on the reds above 1-3 frames of 30),
 #              so the median is O's; an unnamed dispatch of ours that runs on most frames reds it as before. Every
@@ -134,9 +131,9 @@ for part, n in (('boot', 30), ('step', 30)):
                 continue
             bubble = float(tok.get('bubble:' + row, 0.0))
             own = float(ms) - bubble
-            owns.setdefault(part, {}).setdefault(row, []).append(own)   # (4c): its median printed below
+            owns.setdefault(part, {}).setdefault(row, []).append(own)   # (4b): judged by its median below
             span_r = float(tok[row]) if row in tok else None
-            # (4c) WHAT THE TIMESTAMPS PROVE OF A ROW's OWN TIME: 0 <= own (less its bubble) <= its span, at the rounding
+            # (4c) THE TIMESTAMPS' SANITY: 0 <= own (less its bubble) <= its span, at the rounding
             if own < -1e-3 or span_r is None or float(ms) > span_r + 1e-3:
                 fails.append('(4c) %s frame %s: %s own %.4f ms (less its bubble %.4f: %.4f) outside [0, its span %s]' % (
                     part, kv.get('F', '?'), row, float(ms), bubble, own, '%.4f' % span_r if span_r is not None else 'UNREAD'))
@@ -162,9 +159,9 @@ for part, n in (('boot', 30), ('step', 30)):
     if med > 0.1: fails.append('(4b) %s: the median widest gap %.4f ms over %d frames - an unnamed span of ours on most '
                                'frames' % (part, med, len(widests[part])))
     rmed = {r: statistics.median(v) for r, v in owns.get(part, {}).items()}
-    for r, m in sorted(rmed.items(), key=lambda kv: -kv[1]):
-        if m > 0.1: print('%s:   named by no child: %-40s median %.4f ms over its %d frames (less its bubble; (4c): measured, '
-                          'not a bar)' % (part, r, m, len(owns[part][r])))
+    for r, m in sorted(rmed.items()):
+        if m > 0.1: fails.append('(4b) %s: %s leaves a median %.4f ms to no child over its %d frames (less its bubble)'
+                                 % (part, r, m, len(owns[part][r])))
     print('%s: (4b) the median widest gap %.4f ms; the worst median own time %s' % (
         part, med, ('%.4f ms (%s)' % max((m, r) for r, m in rmed.items())) if rmed else 'none'))
     if judged == 0: fails.append('(4) %s: no frame creates no pipeline - the engine cache was cold, nothing to judge' % part)
