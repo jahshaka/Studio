@@ -806,3 +806,11 @@ gi.voxel_casters.light 1.79  solo 2026-11-30 at 52066a774 (spec.sh reprice, run 
 engine.gather_nee_uniform 0.00  solo 2026-11-30 at fca863665 (spec.sh reprice, run 20261130T140656-fca863665-p925527, load 1.99/28)
 rtreflect.contact.seam 42.02  by hand (spec.sh reprice, 2026-11-30): solo, alone in its own ctest call under rig.sh run, at m1a 3f58e2fcf + the split, load 3.76/28
 rtreflect.contact.crease 18.68  by hand (spec.sh reprice, 2026-11-30): solo, alone in its own ctest call under rig.sh run, at m1a 3f58e2fcf + the split, load 2.31/28
+document.asset_keys 0.02  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T195957-1807c689d-p2896463, load 0.79/28)
+document.material_list_order 0.00  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T195958-1807c689d-p2896512, load 0.81/28)
+document.scene_nonfinite 0.01  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T195959-1807c689d-p2896561, load 0.81/28)
+document.scene_roundtrip 1.00  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T200000-1807c689d-p2896610, load 0.81/28)
+document.scene_tree 0.08  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T200001-1807c689d-p2896667, load 0.81/28)
+document.world_stored 0.35  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T200002-1807c689d-p2896708, load 0.81/28)
+project.reopen_as_saved 5.80  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T200003-1807c689d-p2896757, load 0.79/28)
+project.reopen_as_saved.fresh_home 0.20  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T200003-1807c689d-p2896757, load 0.81/28)
