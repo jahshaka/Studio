@@ -49,12 +49,15 @@
 #       the third, plus the encode's 2 codes - a ray whose lift went SIDEWAYS (the depth's nearer neighbour across the
 #       crease: the side pick before the fix) keeps the drawn plane under level 0 and hits its own floor: a one-row line
 #       along the crease (measured with the old pick: 132 of 747 columns; with the fix 0).
-#       DECLARED RED - CAUSE (2), THE BLOCK'S CARD (the cards' cache, not the reflection's; fixer GATHER-TRUTH-1 S0): the
-#       first floor row's reflection ray lands on the block's lowest texels and a CARD answers it (green under `photon hits`)
-#       ~10 % dark there (86 under the rows' 97 in the composite), so that row steps: 283 of 747 columns (the row's own
-#       reading on the hybrid, PHOTON-7-9A; spikes/photon-7-9a/crease/CAUSE2_CARD_AT_CONTACT.txt). Every ray hit answered by
-#       its instance's constant (reflect.flatHits) reads 0 columns - the trace and its lift are right. (Its old cause (1),
-#       a Photon term view's screen source, was fixed by 23e5d5b0; stage 11's C2 by 11-2 (3).)
+#       DECLARED RED - THE BLOCK'S LOWEST CARD TEXEL ROW (the cards' cache, not the reflection's): the first floor row's
+#       reflection ray lands on the block's lowest texels and a CARD answers it (green under `photon hits`; the rows below
+#       are the screen's), so that row steps: 241 of 747 columns at GATHER-TRUTH-1 stage 6 (285 before). MEASURED there
+#       (spikes/gt1/s6/walk1/): that texel row's point is ON the block's face 3 mm above the floor (not under it), the
+#       floor's card answers up to the base (0: the metal's diffuse; its mirror is C2's), and a brute-force hemisphere
+#       with the mirror continued reads the same irradiance at every height - but the row's stored INDIRECT is 20 % under
+#       the row above it from x 1.05 to 1.70 (3 % from 1.9 to 2.7), its direct equal: the card gather's at that row, its
+#       cause not yet read. Every ray hit answered by its instance's constant (reflect.flatHits) reads 0 columns - the
+#       trace and its lift are right. (Its old cause (1), a Photon term view's screen source, was fixed by 23e5d5b0.)
 # THE BASE (photon-2 round 5, the 1/2-cell bias + tMin, Both): at 1 m the reflected foot ENTIRELY missing (SEAM 99.3
 # rows, the top edge 84.9 rows off); at 2.4 m SEAM 7.4 rows, the edge 5.7 off.
 # 9 shots x 50 = 450 frames; two jahlab sessions.
