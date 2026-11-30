@@ -155,6 +155,17 @@ want "$(grep -q 'toyx v2' <<< "$o9a" && grep -q 'built first: REBUILT' <<< "$o9a
         && [ $r9c = 2 ] && grep -q 'REFUSED: the targets of what it runs did not build' <<< "$o9c" && ! grep -q 'toyx v' <<< "$o9c" \
         && ! grep -q 'dg9c' "$T/lock7.holds" 2>/dev/null && echo 1)" \
      "(9) rig.sh run builds the targets of what it runs first: the ctest row ran v2, the script's artefact v3, a broken source refused (exit $r9c) ($(grep -m1 'toyx v\|REFUSED' <<< "$o9a$o9b" | cut -c1-80))"
+# (10) A LIVE SERVER WITH NO FILES IS TAKEN (SUGGESTIONS R16: rig.sh up judged a display by its two files; a live Xvfb whose
+# /tmp files were cleaned still listens on its ABSTRACT socket): a fake X world whose unix-socket table names :60's abstract
+# socket and holds no file of it - `rig.sh up` takes :61, `rig.sh up 60` is REFUSED (exit 2) naming the abstract socket
+mkdir -p "$T/x10"; echo "0000000000000000: 00000002 00000000 00010000 0001 01 4242 @/tmp/.X11-unix/X60" > "$T/x10/.net-unix"
+J10=(env PATH="$T/bin:$PATH" JAH_RIG_XDIR="$T/x10" JAH_CPUS=0 HOME="$T" JAH_GPU_LOCK="$T/lock10")
+"${J10[@]}" bash "$T/rt/scripts/rig.sh" up 60 > "$T/r10a.out" 2>&1; r10a=$?
+"${J10[@]}" bash "$T/rt/scripts/rig.sh" up > "$T/r10b.out" 2>&1; r10b=$?
+"${J10[@]}" bash "$T/rt/scripts/rig.sh" down > /dev/null 2>&1
+want "$([ $r10a = 2 ] && grep -q 'display :60 is taken .*abstract socket' "$T/r10a.out" && [ $r10b = 0 ] \
+        && grep -q 'DISPLAY=:61 ' "$T/r10b.out" && echo 1)" \
+     "(10) a display whose abstract socket is live is taken: up 60 exit $r10a, up took [$(grep -o 'DISPLAY=:[0-9]*' "$T/r10b.out")] (exit $r10b)"
 # (5) fresh_home.sh: a home four deep, no build above it (no shared cache)
 H="$T/h/o/m/e"; mkdir -p "$H"
 DISPLAY=:0 sh "$SRC/tests/support/fresh_home.sh" "$H" -- sh -c "touch '$T/ran0'" > "$T/f.out" 2>&1; rc=$?
