@@ -57,9 +57,11 @@ if(_usage_records)
         ${CMAKE_SOURCE_DIR}/src/data/settingsstore.cpp)
     target_include_directories(test_usage_timeline PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src)
     target_link_libraries(test_usage_timeline PRIVATE IrisCore Qt6::Core)
-    add_test(NAME usage.open_timeline COMMAND test_usage_timeline WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(usage.open_timeline PROPERTIES TIMEOUT 60 LABELS "usage"
-        ENVIRONMENT "HOME=${CMAKE_CURRENT_BINARY_DIR}/home-usage-timeline")
+    set(_home ${CMAKE_CURRENT_BINARY_DIR}/home-usage-timeline)
+    file(MAKE_DIRECTORY ${_home}/run)
+    add_test(NAME usage.open_timeline COMMAND sh ${JAH_FRESH_HOME} ${_home} -- $<TARGET_FILE:test_usage_timeline>
+             WORKING_DIRECTORY ${_home}/run)
+    set_tests_properties(usage.open_timeline PROPERTIES TIMEOUT 60 LABELS "usage" ENVIRONMENT "HOME=${_home}")
     jah_no_display(usage.open_timeline)
 
     _usage_release_target(test_usage_debug_twin)
@@ -162,6 +164,6 @@ if(_usage_records)
     jah_no_display(usage.no_strings.clean)
 
     # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binaries on its command line (jah_builds, tests/CMakeLists.txt): nothing.
-    jah_builds(none ROWS usage.verbs usage.session_rows.clean usage.session_live.clean
+    jah_builds(none ROWS usage.open_timeline usage.verbs usage.session_rows.clean usage.session_live.clean
                usage.no_strings.clean)
 endif()
