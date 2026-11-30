@@ -766,6 +766,13 @@ o3=$(SX "$FB" --only engine-off); r3=$?
     [ "$(md5sum < "$PE/cache-manifest.txt")" = "$pm" ] &&
     ok "R3: one byte of the identity differs - a memo miss that boots; another layer-key fingerprint - another directory, the first untouched" ||
     no "R3 a miss: rc $rc booted [$(cat "$T/s-booted" 2>/dev/null)] '$(echo "$out" | tail -1)' / rc $r3 [$FE] '$(echo "$o3" | tail -1)'"
+# R3b THE STORE IS THE STAGED MEDIA's TOO (URGENT #272: two lanes whose staged media differ shared ONE engine store, each load
+# pruning the other's records, each green promotion replacing it): one staged Hlms file's content moved - the printed media
+# digest moves - another directory for both kinds; the control: a tree at the first one's identity (sN1) names the first's
+toy_tree "$T/sM"; MB="$T/sM/build"; printf 'h-272' > "$MB/bin/media/Hlms/a.any"; MA=$(where "$MB" app); ME=$(where "$MB" engine)
+[ -n "$MA" ] && [ "$MA" != "$PA" ] && [ -n "$ME" ] && [ "$ME" != "$PE" ] && [ "$(where "$T/sN1/build" engine)" = "$PE" ] &&
+    ok "R3b: another staged media content - another store for app and engine ($ME); the same identity - the same store" ||
+    no "R3b the media in the store's name: app [$MA] vs [$PA], engine [$ME] vs [$PE], the same identity's [$(where "$T/sN1/build" engine)]"
 mv "$SR/memo/$pk.display.engine-off" "$T/memo.keep"; head -c 3 "$T/memo.keep" > "$SR/memo/$pk.display.engine-off.4242"
 toy_tree "$T/sH"; rm -f "$T/s-booted"; out=$(SX "$T/sH/build" --only engine-off); rc=$?
 mv "$T/memo.keep" "$SR/memo/$pk.display.engine-off"; rm -f "$SR/memo/$pk.display.engine-off.4242"

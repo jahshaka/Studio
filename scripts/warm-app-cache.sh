@@ -19,6 +19,10 @@
 # key, exit 2).
 # THE BOX's ONE CACHE PER KIND (WARM-SHARE-1 S2; ruling 2): with JAH_SHADER_CACHE_ROOT named (box data: the lead tools set it;
 # this repo names no box path) a tree's shared caches are <root>/<app|engine>/<cache fingerprint>-<gpu>.<display|headless>/ -
+# (<root>/<kind>/<cache fingerprint>-<media digest, 16>-<gpu>.<state>: THE STAGED MEDIA TOO - URGENT #272, lane B's measure
+# 2026-11-30, spikes/shader-reds/repro-inframe/: two lanes whose staged media differ resolved to ONE engine store, each load
+# pruned the other's records and each green run's promotion replaced the shared cache, so each lane's rows parsed again; a
+# lane that edits media warms its own store once)
 # the engine's printed layer-key fingerprint, the GPU, and THE DISPLAY STATE (the driver reports another pipelineCacheUUID with
 # and without a display, so a blob primed in one state is refused in the other: DOCS/traps/engine/vulkan-and-gpu-resources.md;
 # the warm-up's boots always have one) - linked and promoted by fresh_home.sh exactly as the tree's own were (`--where <kind>`
@@ -245,7 +249,7 @@ fi
 # (the boots' fresh_home.sh reads the root it is HANDED, set but empty = none - never the tree's record behind a refused root)
 export JAH_SHADER_CACHE_ROOT="$ROOT"
 box_dir() {   # <kind> <display|headless>
-    echo "$ROOT/$1/$(printf '%s\n' "$INPUTS" | sed -n 's/^cache //p')-$(gpu_line | sha256sum | cut -c1-16).$2"
+    echo "$ROOT/$1/$(printf '%s\n' "$INPUTS" | sed -n 's/^cache //p')-$(printf '%s\n' "$INPUTS" | sed -n 's/^media //p' | cut -c1-16)-$(gpu_line | sha256sum | cut -c1-16).$2"
 }
 if [ -n "$WHERE" ]; then
     [ -n "$ROOT" ] || exit 3
