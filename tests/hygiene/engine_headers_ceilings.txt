@@ -33,7 +33,7 @@ lines GiModes.h 147
 fanout GiModes.h 7
 lines GiParams.h 1269
 fanout GiParams.h 4
-lines GiStatus.h 826
+lines GiStatus.h 834
 fanout GiStatus.h 2
 lines GiVoxels.h 212
 fanout GiVoxels.h 0
@@ -91,9 +91,9 @@ lines VoxelReader.h 45
 fanout VoxelReader.h 0
 lines Vr.h 741
 fanout Vr.h 1
-reach Fog.h 270
-reach FrameInput.h 268
-reach GiParams.h 289
-reach Monitor.h 271
-reach Planar.h 271
-reach Sky.h 285
+reach Fog.h 271
+reach FrameInput.h 269
+reach GiParams.h 290
+reach Monitor.h 272
+reach Planar.h 272
+reach Sky.h 286
