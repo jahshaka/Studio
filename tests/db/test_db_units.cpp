@@ -37,7 +37,8 @@ For more information see the LICENSE file
 //      failure streak is said once, and ended by its count;
 //  18. the preview rows read short (a later row's step failed) answer no rows, never a cut list;
 //  19. the editor's connection is WAL with no checkpoint inside its commits (wal_autocheckpoint 0);
-//  20. the suites' helper (testsql.h) counts every failed statement and never answers a cut list.
+//  20. the suites' helper (testsql.h) counts every failed statement and never answers a cut list;
+//  21. the library's dead usage columns stay gone: a fresh library has no assets.times_used, no projects.last_accessed.
 
 #include <QApplication>
 #include <QDir>
@@ -397,7 +398,7 @@ int main(int argc, char **argv)
             db::Error e;
             db::Connection a = db::Connection::open((archive + QStringLiteral(".db")).toStdString(), o, &e);
             a.exec("CREATE TABLE projects (name TEXT, scene BLOB, thumbnail BLOB, version TEXT, guid TEXT);"
-                   "CREATE TABLE assets (guid TEXT, type INTEGER, name TEXT, collection INTEGER, times_used INTEGER, "
+                   "CREATE TABLE assets (guid TEXT, type INTEGER, name TEXT, collection INTEGER, "
                    "project_guid TEXT, date_created TEXT, last_updated TEXT, author TEXT, license TEXT, hash TEXT, "
                    "version TEXT, parent TEXT, tags BLOB, properties BLOB, asset BLOB, thumbnail BLOB);"
                    "CREATE TABLE dependencies (depender_type INTEGER, dependee_type INTEGER, project_guid TEXT, "
@@ -464,7 +465,7 @@ int main(int argc, char **argv)
             db::Connection a = db::Connection::open((archive + QStringLiteral(".db")).toStdString(), o, &e);
             a.exec("CREATE VIEW projects AS SELECT 'F5' AS name, NULL AS scene, NULL AS thumbnail, '0.9' AS version, "
                    "abs(-9223372036854775807 - 1) AS guid;"
-                   "CREATE TABLE assets (guid TEXT, type INTEGER, name TEXT, collection INTEGER, times_used INTEGER, "
+                   "CREATE TABLE assets (guid TEXT, type INTEGER, name TEXT, collection INTEGER, "
                    "project_guid TEXT, date_created TEXT, last_updated TEXT, author TEXT, license TEXT, hash TEXT, "
                    "version TEXT, parent TEXT, tags BLOB, properties BLOB, asset BLOB, thumbnail BLOB);"
                    "CREATE TABLE dependencies (depender_type INTEGER, dependee_type INTEGER, project_guid TEXT, "
@@ -670,6 +671,23 @@ int main(int argc, char **argv)
               QStringLiteral("20: a read that failed on a LATER row answers NO rows, never a cut list, and counts (%1)")
                   .arg(testsql::failures() - before));
         testsql::failureCount() = before;   // the case's own failures: not this suite's verdict
+    }
+
+    // 21. THE DEAD USAGE COLUMNS STAY GONE (USAGE-STATS-1 stage 5, R6: written once, never read for a decision; usage
+    //     lives in the usage store): this build's fresh library has neither `assets.times_used` nor
+    //     `projects.last_accessed`; CONTROL `assets.guid` and `projects.last_written` are read in the same way.
+    {
+        const auto hasColumn = [&database](const char *table, const char *column) {
+            db::Statement s(database.connection(), "SELECT count(*) FROM pragma_table_info(?) WHERE name = ?");
+            s.bindText(1, table);
+            s.bindText(2, column);
+            db::Error e;
+            return s.step(&e) && s.int64(0) == 1;
+        };
+        check(hasColumn("assets", "guid") && hasColumn("projects", "last_written"),
+              QStringLiteral("21: CONTROL: the fresh library has assets.guid and projects.last_written"));
+        check(!hasColumn("assets", "times_used"), QStringLiteral("21: the fresh library has no assets.times_used"));
+        check(!hasColumn("projects", "last_accessed"), QStringLiteral("21: the fresh library has no projects.last_accessed"));
     }
 
     database.closeDatabase();

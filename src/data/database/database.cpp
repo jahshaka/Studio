@@ -65,7 +65,6 @@ Database::Database() : mConnection(std::make_unique<db::Connection>())
     projectsTableSchema =
         "CREATE TABLE IF NOT EXISTS projects ("
         "    name              VARCHAR(64),"
-        "    last_accessed     DATETIME,"
         "    last_written      DATETIME,"
         "    date_created      DATETIME DEFAULT CURRENT_TIMESTAMP,"
         "    version           VARCHAR(8),"
@@ -106,13 +105,12 @@ Database::Database() : mConnection(std::make_unique<db::Connection>())
         "    parent            INTEGER DEFAULT -1"     // drawer nesting; -1 = top level
         ")";
 
-    assetsTableSchema = 
+    assetsTableSchema =
         "CREATE TABLE IF NOT EXISTS assets ("
         "    guid              VARCHAR(32) PRIMARY KEY,"
         "	 type			   INTEGER,"
         "    name              VARCHAR(128),"
         "	 collection		   INTEGER,"
-        "	 times_used		   INTEGER,"
         "    project_guid      VARCHAR(32),"
         "    date_created      DATETIME DEFAULT CURRENT_TIMESTAMP,"
         "    last_updated      DATETIME,"
@@ -1234,8 +1232,8 @@ bool Database::createProject(
 )
 {
     DbQuery query(connection(),
-        "INSERT INTO projects (name, scene, thumbnail, version, date_created, last_accessed, last_written, guid) "
-        "VALUES (:name, :scene, :thumbnail, :version, datetime(), datetime(), datetime(), :guid)");
+        "INSERT INTO projects (name, scene, thumbnail, version, date_created, last_written, guid) "
+        "VALUES (:name, :scene, :thumbnail, :version, datetime(), datetime(), :guid)");
     dbqt::bindText(query, ":name", projectName);
     dbqt::bindBytes(query, ":scene", sceneBlob);
     dbqt::bindBytes(query, ":thumbnail", thumbnail);
@@ -1318,11 +1316,9 @@ QString Database::createAssetEntry(
 	DbQuery query(connection(),
 		"INSERT INTO assets"
 		" (name, thumbnail, parent, type, project_guid, collection, version, date_created,"
-		" last_updated, guid, properties, author, asset, hash, license, tags, view_filter, origin,"
-		" times_used)"
+		" last_updated, guid, properties, author, asset, hash, license, tags, view_filter, origin)"
 		" VALUES (:name, :thumbnail, :parent, :type, :project_guid, 0, :version, datetime(),"
-		" datetime(), :guid, :properties, :author, :asset, :hash, :license, :tags, :view_filter, :origin,"
-		" 0)");
+		" datetime(), :guid, :properties, :author, :asset, :hash, :license, :tags, :view_filter, :origin)");
 
 	dbqt::bindText(query, ":name", assetName);
 	dbqt::bindBytes(query, ":thumbnail", thumbnail);
@@ -2519,7 +2515,7 @@ AssetRecord Database::fetchAsset(const QString &guid, bool *readOk)
     // caught. APPENDED, so every positional index below is untouched; the row
     // already carries the thumbnail BLOB, so one more blob is not a new class
     // of cost.
-    DbQuery query(connection(), "SELECT name, thumbnail, guid, parent, type, properties, view_filter, date_created, collection, tags, project_guid, listed, asset, origin, times_used FROM assets WHERE guid = ? ");
+    DbQuery query(connection(), "SELECT name, thumbnail, guid, parent, type, properties, view_filter, date_created, collection, tags, project_guid, listed, asset, origin FROM assets WHERE guid = ? ");
     dbqt::bindText(query, 1, guid);
     // ONE exec. This used to run executeAndCheckQuery AND `query.exec()`, so
     // every by-guid read — the most called query in the catalog — cost two
@@ -2549,7 +2545,6 @@ AssetRecord Database::fetchAsset(const QString &guid, bool *readOk)
             data.listed = int(query.int64(11)) != 0;
             data.asset = dbqt::bytes(query, 12);
             data.origin = dbqt::text(query, 13);
-            data.timesUsed = int(query.int64(14));
             return data;
         }
     }
@@ -3353,7 +3348,7 @@ Database::ExportCatalog Database::readExportCatalog(const QString &projectGuid)
     // folders — as values the worker writes into the archive's own file.
     ExportCatalog out;
     {
-        db::Statement query(connection(), "SELECT name, scene, thumbnail, version, last_written, last_accessed, guid "
+        db::Statement query(connection(), "SELECT name, scene, thumbnail, version, last_written, guid "
                                           "FROM projects WHERE guid = ?");
         dbqt::bindText(query, 1, projectGuid);
         db::Error error;
@@ -3373,12 +3368,11 @@ Database::ExportCatalog Database::readExportCatalog(const QString &projectGuid)
         // as TEXT into the archive's .db — which nothing ever reads back: an import
         // stamps the import moment (importProject).
         out.lastWritten = dbqt::text(query, 4);
-        out.lastAccessed = dbqt::text(query, 5);
-        out.guid = dbqt::text(query, 6);
+        out.guid = dbqt::text(query, 5);
     }
 
     DbQuery selectAssetQuery(connection(),
-        "SELECT guid, type, name, collection, times_used, project_guid, date_created, last_updated, author, "
+        "SELECT guid, type, name, collection, project_guid, date_created, last_updated, author, "
         "license, hash, version, parent, tags, properties, asset, thumbnail, view_filter FROM assets "
         "WHERE project_guid = ? "
         "   OR guid IN (SELECT asset_guid FROM project_assets WHERE project_guid = ?)");
@@ -3393,20 +3387,19 @@ Database::ExportCatalog Database::readExportCatalog(const QString &projectGuid)
         data.type = int(selectAssetQuery.int64(1));
         data.name = dbqt::text(selectAssetQuery, 2);
         data.collection = int(selectAssetQuery.int64(3));
-        data.timesUsed = int(selectAssetQuery.int64(4));
-        data.projectGuid = dbqt::text(selectAssetQuery, 5);
-        data.dateCreated = dbqt::dateTime(selectAssetQuery, 6);
-        data.lastUpdated = dbqt::dateTime(selectAssetQuery, 7);
-        data.author = dbqt::text(selectAssetQuery, 8);
-        data.license = dbqt::text(selectAssetQuery, 9);
-        data.hash = dbqt::text(selectAssetQuery, 10);
-        data.version = dbqt::text(selectAssetQuery, 11);
-        data.parent = dbqt::text(selectAssetQuery, 12);
-        data.tags = dbqt::bytes(selectAssetQuery, 13);
-        data.properties = dbqt::bytes(selectAssetQuery, 14);
-        data.asset = dbqt::bytes(selectAssetQuery, 15);
-        data.thumbnail = dbqt::bytes(selectAssetQuery, 16);
-        data.view_filter = int(selectAssetQuery.int64(17));
+        data.projectGuid = dbqt::text(selectAssetQuery, 4);
+        data.dateCreated = dbqt::dateTime(selectAssetQuery, 5);
+        data.lastUpdated = dbqt::dateTime(selectAssetQuery, 6);
+        data.author = dbqt::text(selectAssetQuery, 7);
+        data.license = dbqt::text(selectAssetQuery, 8);
+        data.hash = dbqt::text(selectAssetQuery, 9);
+        data.version = dbqt::text(selectAssetQuery, 10);
+        data.parent = dbqt::text(selectAssetQuery, 11);
+        data.tags = dbqt::bytes(selectAssetQuery, 12);
+        data.properties = dbqt::bytes(selectAssetQuery, 13);
+        data.asset = dbqt::bytes(selectAssetQuery, 14);
+        data.thumbnail = dbqt::bytes(selectAssetQuery, 15);
+        data.view_filter = int(selectAssetQuery.int64(16));
         out.assets.push_back(data);
     }
     if (selectAssetQuery.failed()) out.failure = QStringLiteral("selectAssetQuery");
@@ -3488,7 +3481,6 @@ bool Database::writeExportCatalog(const QString &outDir, const ExportCatalog &ca
     db::Statement query2(dbe, "CREATE TABLE IF NOT EXISTS projects ("
                    "    name              VARCHAR(64),"
                    "    thumbnail         BLOB,"
-                   "    last_accessed     DATETIME,"
                    "    last_written      DATETIME,"
                    "    date_created      DATETIME DEFAULT CURRENT_TIMESTAMP,"
                    "    scene             BLOB,"
@@ -3501,15 +3493,14 @@ bool Database::writeExportCatalog(const QString &outDir, const ExportCatalog &ca
 
     db::Statement query3(dbe,
         "INSERT INTO projects "
-        "(name, scene, thumbnail, version, last_written, last_accessed, guid) "
-        "VALUES (:name, :scene, :thumbnail, :version, :last_written, :last_accessed, :guid)"
+        "(name, scene, thumbnail, version, last_written, guid) "
+        "VALUES (:name, :scene, :thumbnail, :version, :last_written, :guid)"
     );
     dbqt::bindText(query3, ":name",           catalog.name);
     dbqt::bindBytes(query3, ":scene",         catalog.scene);
     dbqt::bindBytes(query3, ":thumbnail",     catalog.thumbnail);
     dbqt::bindText(query3, ":version",        catalog.version);
     dbqt::bindText(query3, ":last_written",   catalog.lastWritten);
-    dbqt::bindText(query3, ":last_accessed",  catalog.lastAccessed);
     dbqt::bindText(query3, ":guid",           catalog.guid);
     if (!run(query3, "insertSceneGlobal")) return false;
 
@@ -3526,7 +3517,6 @@ bool Database::writeExportCatalog(const QString &outDir, const ExportCatalog &ca
         "	 type			   INTEGER,"
         "    name              VARCHAR(128),"
         "	 collection		   INTEGER,"
-        "	 times_used		   INTEGER,"
         "    project_guid      VARCHAR(32),"
         "    date_created      DATETIME DEFAULT CURRENT_TIMESTAMP,"
         "    last_updated      DATETIME,"
@@ -3572,9 +3562,9 @@ bool Database::writeExportCatalog(const QString &outDir, const ExportCatalog &ca
     // One prepared statement a table, its binds by KIND (dbqt.h), run and reset a row.
     db::Statement insertAsset(dbe,
         "INSERT INTO assets"
-        " (guid, type, name, collection, times_used, project_guid, date_created, last_updated, author,"
+        " (guid, type, name, collection, project_guid, date_created, last_updated, author,"
         " license, hash, version, parent, tags, properties, asset, thumbnail, view_filter)"
-        " VALUES(:guid, :type, :name, :collection, :times_used, :project_guid, :date_created, :last_updated, :author,"
+        " VALUES(:guid, :type, :name, :collection, :project_guid, :date_created, :last_updated, :author,"
         " :license, :hash, :version, :parent, :tags, :properties, :asset, :thumbnail, :view_filter)"
     );
     for (const auto &asset : catalog.assets) {
@@ -3582,7 +3572,6 @@ bool Database::writeExportCatalog(const QString &outDir, const ExportCatalog &ca
         insertAsset.bindInt(":type", asset.type);
         dbqt::bindText(insertAsset, ":name", asset.name);
         insertAsset.bindInt(":collection", asset.collection);
-        insertAsset.bindInt(":times_used", asset.timesUsed);
         dbqt::bindText(insertAsset, ":project_guid", asset.projectGuid);
         dbqt::bindTime(insertAsset, ":date_created", asset.dateCreated);
         dbqt::bindTime(insertAsset, ":last_updated", asset.lastUpdated);
@@ -4200,7 +4189,7 @@ bool Database::importProject(const QString &inFilePath, const QString &newSceneG
     QVector<AssetRecord> assetList;
 
     DbQuery selectAssetQuery(dbe,
-        "SELECT guid, type, name, collection, times_used, project_guid, date_created, last_updated, author, "
+        "SELECT guid, type, name, collection, project_guid, date_created, last_updated, author, "
         "license, hash, version, parent, tags, properties, asset, thumbnail FROM assets"
     );
     executeAndCheckQuery(selectAssetQuery, "selectAssetQuery");
@@ -4290,19 +4279,18 @@ bool Database::importProject(const QString &inFilePath, const QString &newSceneG
         data.type = archivedType;
         data.name = dbqt::text(selectAssetQuery, 2);
         data.collection = int(selectAssetQuery.int64(3));
-        data.timesUsed = int(selectAssetQuery.int64(4));
-        data.projectGuid = dbqt::text(selectAssetQuery, 5);
-        data.dateCreated = dbqt::dateTime(selectAssetQuery, 6);
-        data.lastUpdated = dbqt::dateTime(selectAssetQuery, 7);
-        data.author = dbqt::text(selectAssetQuery, 8);
-        data.license = dbqt::text(selectAssetQuery, 9);
-        data.hash = dbqt::text(selectAssetQuery, 10);
-        data.version = dbqt::text(selectAssetQuery, 11);
-        data.parent = dbqt::text(selectAssetQuery, 12);
-        data.tags = dbqt::bytes(selectAssetQuery, 13);
-        data.properties = dbqt::bytes(selectAssetQuery, 14);
-        data.asset = dbqt::bytes(selectAssetQuery, 15);
-        data.thumbnail = dbqt::bytes(selectAssetQuery, 16);
+        data.projectGuid = dbqt::text(selectAssetQuery, 4);
+        data.dateCreated = dbqt::dateTime(selectAssetQuery, 5);
+        data.lastUpdated = dbqt::dateTime(selectAssetQuery, 6);
+        data.author = dbqt::text(selectAssetQuery, 7);
+        data.license = dbqt::text(selectAssetQuery, 8);
+        data.hash = dbqt::text(selectAssetQuery, 9);
+        data.version = dbqt::text(selectAssetQuery, 10);
+        data.parent = dbqt::text(selectAssetQuery, 11);
+        data.tags = dbqt::bytes(selectAssetQuery, 12);
+        data.properties = dbqt::bytes(selectAssetQuery, 13);
+        data.asset = dbqt::bytes(selectAssetQuery, 14);
+        data.thumbnail = dbqt::bytes(selectAssetQuery, 15);
 		data.view_filter = assethome::StoredProject;
         assetList.push_back(data);
     }
@@ -4312,8 +4300,8 @@ bool Database::importProject(const QString &inFilePath, const QString &newSceneG
 
     DbQuery query3(connection(),
         "INSERT INTO projects "
-        "(name, scene, thumbnail, version, last_written, last_accessed, guid) "
-        "VALUES (:name, :scene, :thumbnail, :version, datetime(), datetime(), :guid)");
+        "(name, scene, thumbnail, version, last_written, guid) "
+        "VALUES (:name, :scene, :thumbnail, :version, datetime(), :guid)");
 
     QString docToString = parsedScene.toJson(QJsonDocument::Compact);
 
@@ -4337,16 +4325,15 @@ bool Database::importProject(const QString &inFilePath, const QString &newSceneG
     for (auto &asset : assetList) {
         DbQuery insertImportAssetQuery(connection(),
             "INSERT INTO assets"
-            " (guid, type, name, collection, times_used, project_guid, date_created, last_updated, author,"
+            " (guid, type, name, collection, project_guid, date_created, last_updated, author,"
             " license, hash, version, parent, tags, properties, asset, thumbnail, view_filter, origin)"
-            " VALUES(:guid, :type, :name, :collection, :times_used, :project_guid, :date_created, :last_updated, :author,"
+            " VALUES(:guid, :type, :name, :collection, :project_guid, :date_created, :last_updated, :author,"
             " :license, :hash, :version, :parent, :tags, :properties, :asset, :thumbnail, :view_filter, 'import')");
 
         dbqt::bindText(insertImportAssetQuery, ":guid", asset.guid);
         insertImportAssetQuery.bindInt(":type", asset.type);
         dbqt::bindText(insertImportAssetQuery, ":name", asset.name);
         insertImportAssetQuery.bindInt(":collection", asset.collection);
-        insertImportAssetQuery.bindInt(":times_used", asset.timesUsed);
         dbqt::bindText(insertImportAssetQuery, ":project_guid", newSceneGuid);
         dbqt::bindTime(insertImportAssetQuery, ":date_created", asset.dateCreated);
         dbqt::bindTime(insertImportAssetQuery, ":last_updated", asset.lastUpdated);

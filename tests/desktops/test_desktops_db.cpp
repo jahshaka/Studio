@@ -46,7 +46,7 @@ int main(int argc, char **argv)
     {
         bool ok = testsql::exec(db.connection(),
             "CREATE TABLE projects ("
-            "    name VARCHAR(64), last_accessed DATETIME, last_written DATETIME,"
+            "    name VARCHAR(64), last_written DATETIME,"
             "    date_created DATETIME DEFAULT CURRENT_TIMESTAMP, version VARCHAR(8),"
             "    description TEXT, url TEXT, guid VARCHAR(32) PRIMARY KEY,"
             "    thumbnail BLOB, scene BLOB)");
@@ -165,22 +165,20 @@ int main(int argc, char **argv)
     //  as Desktop 1" — is DELETED with the COALESCE it tested: D11-LIBRARY-SCALE, the
     //  forward-building law; the column is DEFAULT 1 and the index needs `desktop = ?`.)
 
-    // --- ONE TIMESTAMP FORMAT (D0): last_written / last_accessed keep SQLite
-    //     datetime()'s shape through a project export + import round trip. The
-    //     archive path used to bind a QDateTime, which lands as ISO text with a
-    //     'T' and milliseconds — a second format in the column the Desktop
-    //     orders by as TEXT ('T' > ' ', so every imported project sorted first).
+    // --- ONE TIMESTAMP FORMAT (D0): last_written keeps SQLite datetime()'s
+    //     shape through a project export + import round trip. The archive path
+    //     used to bind a QDateTime, which lands as ISO text with a 'T' and
+    //     milliseconds — a second format in the column the Desktop orders by as
+    //     TEXT ('T' > ' ', so every imported project sorted first).
     {
         const QRegularExpression shape(QStringLiteral("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$"));
-        auto columns = [&db](const QString &guid) {
-            return QStringList{
-                testsql::text(db.connection(), QStringLiteral("SELECT last_written FROM projects WHERE guid = ?"), guid),
-                testsql::text(db.connection(), QStringLiteral("SELECT last_accessed FROM projects WHERE guid = ?"), guid) };
+        auto written = [&db](const QString &guid) {
+            return testsql::text(db.connection(), QStringLiteral("SELECT last_written FROM projects WHERE guid = ?"), guid);
         };
         CHECK(db.createProject("guid-rt", "Round Trip"), "a project to round-trip");
-        const QStringList before = columns("guid-rt");
-        CHECK(shape.match(before[0]).hasMatch() && shape.match(before[1]).hasMatch(),
-              qPrintable("a created project's stamps are datetime()'s shape: " + before.join(" | ")));
+        const QString before = written("guid-rt");
+        CHECK(shape.match(before).hasMatch(),
+              qPrintable("a created project's stamp is datetime()'s shape: " + before));
         QDir().mkpath("rt-export");
         CHECK(Database::writeExportCatalog(QStringLiteral("rt-export"),
                                            db.readExportCatalog("guid-rt"), nullptr),
@@ -190,20 +188,18 @@ int main(int argc, char **argv)
         // stamped with the import moment.
         {
             db::Connection arc = testsql::open(QStringLiteral("rt-export/guid-rt.db"), "rt-arc");
-            testsql::exec(arc, "UPDATE projects SET last_written = '2018-04-18T05:49:43.000', "
-                               "last_accessed = '2018-04-18T05:49:43.000'");
+            testsql::exec(arc, "UPDATE projects SET last_written = '2018-04-18T05:49:43.000'");
         }
         const QString importMoment = testsql::text(db.connection(), QStringLiteral("SELECT datetime()"));
         QString worldName;
         QMap<QString, QString> guidMap;
         CHECK(db.importProject(QStringLiteral("rt-export/guid-rt"), "guid-rt-2", worldName, guidMap),
               "the export (its stamps rewritten to the old ISO form) imports back");
-        const QStringList after = columns("guid-rt-2");
-        CHECK(shape.match(after[0]).hasMatch() && shape.match(after[1]).hasMatch(),
-              qPrintable("...and ITS stamps are the same shape: " + after.join(" | ")));
-        CHECK(after[0] >= importMoment && after[1] >= importMoment,
-              qPrintable("...stamped with the IMPORT moment, not the archive's (" + after.join(" | ")
-                         + " >= " + importMoment + ")"));
+        const QString after = written("guid-rt-2");
+        CHECK(shape.match(after).hasMatch(),
+              qPrintable("...and ITS stamp is the same shape: " + after));
+        CHECK(after >= importMoment,
+              qPrintable("...stamped with the IMPORT moment, not the archive's (" + after + " >= " + importMoment + ")"));
         QDir("rt-export").removeRecursively();
     }
 
