@@ -76,6 +76,16 @@
 //        swap's changed region listed or rebuilt above zero (the swap reached the store) and a swap to a different material
 //        moving words. Every swap composes no slot row-less to its rest, and its Material region takes no in-frame region
 //        passes to its rest (MATERIAL-SWAP-1 stage 5).
+//   (w)  A SWAP FROM A MATERIAL THAT RE-EMITS NOTHING WAKES ITS BRICKS (box.wake; the B6 train's final read): a 1 m cube in
+//        the box, BLACK and non-specular from the build (albedo 0, kS 0: no voxel of its bricks re-emits, so their
+//        sensitivity - the feedback state's word 5 - measured 0) and lit by nothing but the walls' bounce, swapped at the
+//        first rest to the walls' white material of the same coverage (a Material region: no in-frame passes). Word 5
+//        measured the OLD material: a brick refused on it never passes, and the cube stays dark until a whole build. The
+//        law is (e)'s: the swap's rest against a WHOLE BUILD of the same scene (GI off and on at the same placement: every
+//        brick fresh) - two histories at equal inputs within 2B. Its top face lies ON a brick boundary of cascade 0
+//        (y 2.5: the voxeliser's conservative test writes the cell past it, a brick the cube's box alone does not meet).
+//        Its controls: the swap listed Material in its first 3 closes with no in-frame passes (swapLaws), and the whole
+//        build's cube re-emits (its mean half light above the black rest's).
 //   (iii) A REST IS A REST (every part): from the first frame the chain and the feedback owe nothing (GiStatus::chainOwed /
 //        feedbackOwed false), for 2 x lightWorkFrames + 2 frames nothing is owed, the half store does not change by a
 //        bit (Scene::giHalfStoreWords: its words as stored, compared word for word) and no brick resumes or passes - the window is the floor share's bound on how late an owed brick is
@@ -129,6 +139,9 @@ const float kHalfZ = 4.0f, kHeight = 4.0f, kThick = 0.3f;
 const float kR1 = 1.0f, kR2 = 3.0f;
 const Vec3 kSphereCentre(0.0f, 4.0f, 0.0f);
 const float kOpenHeight = 0.5f, kOpenSide = 6.0f;
+// (box.wake's cube: a brick and more from every wall; its top at y 2.5, a brick boundary of cascade 0 - (w) above)
+const Vec3 kCubeCentre(1.0f, 2.0f, -1.5f);
+const float kCubeSide = 1.0f;
 
 double storeStep(double L)
 {
@@ -306,6 +319,42 @@ Hidden hiddenHalves(Scene *s)
     h.ok = true;
     return h;
 }
+/// THE CUBE's LIGHT (box.wake): over cascade 0's covered halves in the cube's box and 0.2 m around it, the mean of a half's
+/// light over its coverage (its brightest channel) - the cube's own re-emission, its surroundings' air uncovered; `dark`
+/// the halves holding no light, the lowest and highest cell centre y among them (printed: where a brick stayed asleep)
+struct CubeLight {
+    bool ok = false;
+    double mean = 0.0;
+    size_t count = 0, dark = 0;
+    float darkLoY = 1e9f, darkHiY = -1e9f;
+};
+CubeLight cubeLight(Scene *s)
+{
+    CubeLight c;
+    GiVoxelVolume v;
+    const float r = 0.5f * kCubeSide + 0.2f;
+    const float lo[3] = { kCubeCentre.x - r, kCubeCentre.y - r, kCubeCentre.z - r };
+    const float hi[3] = { kCubeCentre.x + r, kCubeCentre.y + r, kCubeCentre.z + r };
+    if (!s->giVoxelLight(0, v, lo, hi) || !v.available || v.halfLight.empty()) return c;
+    for (int z = 0; z < v.depth; ++z)
+        for (int y = 0; y < v.height; ++y)
+            for (int b = 0; b < 6; ++b)
+                for (int x = 0; x < v.width; ++x) {
+                    const float *h = &v.halfLight[(((size_t(z) * v.height + y) * 6u + size_t(b)) * v.width + x) * 4u];
+                    if (!(h[3] > 0.5f)) continue;
+                    const float L = std::max(std::max(h[0], h[1]), h[2]) / h[3];
+                    c.mean += double(L);
+                    ++c.count;
+                    if (L > 0.0f) continue;
+                    ++c.dark;
+                    const float py = v.origin[1] + v.cell[0] * (float(y) + 0.5f);
+                    c.darkLoY = std::min(c.darkLoY, py);
+                    c.darkHiY = std::max(c.darkHiY, py);
+                }
+    if (c.count) c.mean /= double(c.count);
+    c.ok = c.count > 0u;
+    return c;
+}
 }   // namespace
 
 int main(int argc, char **argv)
@@ -358,6 +407,7 @@ int main(int argc, char **argv)
     float sh[27] = {};
     s->setAmbientSh(sh);   // no sky
     std::vector<NodeId> emitters;
+    NodeId cube = 0;   // (box.wake's: (w))
     double radius = 0.0;   // (the operator's spectral radius: (i)'s truncation and its orbit floor)
     // (the pair's outer albedo: the stepped parts' by their frames, THE STEPPED PARTS' OUTER ALBEDO above; the small
     // pair's outer at the inner's albedo: its law is the small cone's light on the outer, and the fewest door passes that
@@ -433,6 +483,17 @@ int main(int argc, char **argv)
             s->setAmbientSh(sky);
         } else {
             emitters.push_back(slab(s, Vec3(0.0f, 0.5f * kHeight, kHalfZ + 0.5f * kThick), Vec3(w, kHeight + 2.0f * kThick, kThick), kE));
+        }
+        if (scene == "box" && step == "wake") {
+            // (w)'s CUBE, black and non-specular (albedo 0, kS 0, no emission): it re-emits nothing
+            PbrParams black;
+            black.albedo = Colour(0.0f, 0.0f, 0.0f);
+            black.roughness = 1.0f;
+            black.specularColour = Colour(0.0f, 0.0f, 0.0f);
+            cube = s->createNode();
+            s->attachMesh(cube, s->createMesh(enginetest::unitCubeMesh()), s->createPbrMaterial(black));
+            enginetest::setNodePosition(s, cube, kCubeCentre);
+            enginetest::setNodeScale(s, cube, Vec3(kCubeSide, kCubeSide, kCubeSide));
         }
         radius = a1;
         if (scene == "scroll") {
@@ -934,10 +995,10 @@ int main(int argc, char **argv)
     const bool stepped = scene == "box" || scene == "pair" || scene == "lamp";
     const bool fixedPart = ((scene == "box" || scene == "pair") && step == "fixed") || (scene == "open" && step.empty()) ||
                            (scene == "box" && step == "relight") || small;
-    const bool samePart = scene == "box" && step == "same";
+    const bool samePart = scene == "box" && (step == "same" || step == "wake");
     if ((stepped && step != "up" && step != "down" && !fixedPart && !samePart) || (room && !step.empty() && step != "up") ||
         (scene == "scroll" && !step.empty()) || (!stepped && !room && scene != "scroll" && !fixedPart)) {
-        std::printf("FAIL: the part %s (box.fixed|box.relight|box.up|box.down|box.same|pair.fixed|pair.small|pair.up|"
+        std::printf("FAIL: the part %s (box.fixed|box.relight|box.up|box.down|box.same|box.wake|pair.fixed|pair.small|pair.up|"
                     "pair.down|lamp.up|lamp.down|room|scroll|open)\n", part.c_str());
         return 1;
     }
@@ -1108,6 +1169,58 @@ int main(int argc, char **argv)
         std::printf("   (control) a different material (the emission doubled): %zu half-store words moved (bound 30 frames)\n",
                     diffMoved);
         CHECK(diffMoved > 0, "(e)'s control: a swap to a different material moves the store");
+    } else if (step == "wake") {
+        // (w) THE BLACK CUBE SWAPPED TO WHITE at the first rest (the header's (w)): its bricks' word 5 is the black's, 0
+        const auto refusedNow = [&]() {
+            unsigned long long r = 0;
+            for (const auto &c : s->published().gi.cascades) r += c.feedbackRefused;
+            return r;
+        };
+        const CubeLight black = cubeLight(s);
+        const unsigned long long refused0 = refusedNow();
+        const SwapMark mark0 = swapMark();
+        s->setNodeMaterial(cube, material(s, kRho, 0.0f));
+        unsigned materialListed = 0;
+        for (int k = 0; k < 3; ++k) {
+            run(1);
+            materialListed += s->published().gi.regionsByKind[unsigned(GiRegionKind::Material)];
+        }
+        std::printf("   the swap to white: %u Material regions in its first 3 closes\n", materialListed);
+        CHECK(materialListed > 0, "(w)'s control: the black cube's swap to white is listed a Material region");
+        restLaw("after the swap to white", 900);
+        swapLaws("the swap to white", mark0);
+        const unsigned long long refused1 = refusedNow();
+        const CubeLight swapped = cubeLight(s);
+        std::vector<std::uint16_t> swapRest;
+        s->giHalfStoreWords(0, swapRest);
+        // THE WHOLE BUILD of the same scene at the same placement (the pin holds each cascade's builtCam): GI off, then on
+        GiPlacementPin pin;
+        pin.on = true;
+        for (const GiStatus::CascadeStatus &cs : s->published().gi.cascades) pin.cascadeBuiltCam.push_back(cs.builtCam);
+        s->setGiPlacementPin(pin);
+        GiParams off;
+        off.mode = GiMode::Off;
+        s->setGlobalIllumination(off);
+        run(2);
+        if (!s->setGlobalIllumination(gi)) { std::printf("FAIL: the GI again\n"); return 1; }
+        restLaw("the whole build", 900);
+        const CubeLight built = cubeLight(s);
+        std::vector<std::uint16_t> builtRest;
+        s->giHalfStoreWords(0, builtRest);
+        std::printf("   the cube's mean half light: black %.5f (%zu halves), swapped to white %.5f (%zu), the whole build "
+                    "%.5f (%zu); the swap's wakes refused %llu\n", black.mean, black.count, swapped.mean, swapped.count,
+                    built.mean, built.count, refused1 - refused0);
+        std::printf("   the cube's dark halves (no light): black %zu, swapped %zu, the whole build %zu\n", black.dark, swapped.dark,
+                    built.dark);
+        if (swapped.dark)
+            std::printf("   the swapped cube's dark halves lie at cell y %.3f .. %.3f\n", double(swapped.darkLoY),
+                        double(swapped.darkHiY));
+        enginetest::lawLine((part + "_cube_swapped").c_str(), swapped.mean, "radiance");
+        enginetest::lawLine((part + "_cube_built").c_str(), built.mean, "radiance");
+        enginetest::lawLine((part + "_refused").c_str(), double(refused1 - refused0), "bricks");
+        CHECK(black.ok && built.ok && built.mean > black.mean,
+              "(w)'s control: the whole build's white cube re-emits (its light above the black rest's)");
+        twoHistories("(w) the swap's rest against a whole build's", swapRest, builtRest);
     } else if (scene == "box" || scene == "pair") {
         // the steps: the emission doubled (UP); for the DOWN row, doubled to its rest and then halved back
         // (the UP row: the step from the first rest - a verified one; (i) is the .fixed parts')

@@ -982,7 +982,8 @@ jah_no_display(source.brick_list_bounded)
 
 # source.feedback_wake_rule (MATERIAL-SWAP-1 stage 1, FEEDBACK-ORDER-1 1a): NEVER WAKE A BRICK THAT CANNOT MOVE - the
 # feedback's PRE starts a brick a region or a whole activation meets only if its last pass found a voxel re-emitting (word 5,
-# read only when bits 9-11 say it is a pass's); a direct change still starts it; the refused wakes are the door args [16],
+# read only when bits 9-11 say it is a pass's, and never for a brick a Material swap's box meets: its bricks are fresh, the
+# box's w word - the B6 train's final read); a direct change still starts it; the refused wakes are the door args [16],
 # its 17 words the host's kFbArgWords. Its negative control first (the base's PRE refused). See the script.
 add_test(NAME source.feedback_wake_rule
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/feedback_wake_rule.py" "${CMAKE_SOURCE_DIR}")
