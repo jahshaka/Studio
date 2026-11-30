@@ -41,7 +41,7 @@ struct UsageService::Writer
 
     std::mutex mutex;
     std::string path;
-    std::optional<Pending> pending;
+    std::optional<Pending> pending = std::nullopt;
     bool running = false;
     // The job's own (read and written only under the mutex):
     std::uint64_t epoch = 0;
