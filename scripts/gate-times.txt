@@ -765,4 +765,6 @@ usage.store 3.37  solo 2026-11-30 at acd637249 (spec.sh reprice, run 20261130T06
 usage.release_records_nothing 0.00  solo 2026-11-30 at acd637249 (spec.sh reprice, run 20261130T065610-acd637249-p2728290)
 usage.debug_twin 0.02  solo 2026-11-30 at acd637249 (spec.sh reprice, run 20261130T065610-acd637249-p2728255)
 usage.verbs 3.18  solo 2026-11-30 at acd637249 (spec.sh reprice, run 20261130T065619-acd637249-p2728889)
-usage.session_rows 3.41  solo 2026-11-30 at acd637249 (spec.sh reprice, run 20261130T065611-acd637249-p2728628)
+usage.session_rows 3.41  solo 2026-11-30 at cc89252b9 (spec.sh reprice, run 20261130T070157-cc89252b9-p2913623)
+usage.session_rows.fresh_home 0.02  solo 2026-11-30 at cc89252b9 (spec.sh reprice, run 20261130T070157-cc89252b9-p2913623)
+usage.session_rows.clean 0.02  solo 2026-11-30 at cc89252b9 (spec.sh reprice, run 20261130T070157-cc89252b9-p2913623)
