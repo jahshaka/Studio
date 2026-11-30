@@ -11,7 +11,8 @@ For more information see the LICENSE file
 
 // usage.session_live (USAGE-STATS-1 stage 2; card) — ONE boot of the app on the card's Vulkan over MCP (an MCP session
 // keeps its event loop, so app.quit reaches shutdown step 1: test_usage_session_rows.cpp's header says why a --script
-// run cannot): the session door opened, the "world" template created and closed, app.quit. Then the store, read through
+// run cannot): the session's script (argv[1], scripts/usage_session_live.js, ONE run_script) opens the door, creates the
+// "world" template and closes it; then app.quit. Then the store, read through
 // the db layer - the session end's ONE engine request and its free reads reached it:
 //   vram_mib > 0 (the device's local heaps), end_gpu_pool_mib > 0 (the request's memory read), compile rows > 0 (its
 //   compile report), 4 cache_layer rows (the boot's four layer reads), device_lost = 0;
@@ -62,6 +63,10 @@ int verdict()
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
+    if (argc != 2) {
+        check(false, "usage: test_usage_session_live <usage_session_live.js>");
+        return verdict();
+    }
     seedSettings(QStringLiteral(JAHSHAKA_BINARY));
     const std::string store = qEnvironmentVariable("JAHSHAKA_DATA_ROOT").toStdString() + "/usage/usage.db";
 
@@ -80,10 +85,13 @@ int main(int argc, char **argv)
         mcp.clientName = QStringLiteral("usage-session-live");
         mcp.initialize();
 
-        check(mcp.value(QStringLiteral("usage.setEnabled(true)")).toBool(), "the session door opens");
-        check(!mcp.string(QStringLiteral("project.create('usage live', {template: 'world'})")).isEmpty(),
-              "the world template is created");
-        check(mcp.value(QStringLiteral("project.close({discard: true})")).toBool(), "...and closed");
+        // THE SESSION is the row's script (its verbs are what selects the row): one run_script, its answer checked.
+        QFile file(QString::fromLocal8Bit(argv[1]));
+        check(file.open(QIODevice::ReadOnly), "the session's script opens: " + std::string(argv[1]));
+        const QJsonObject answer = QJsonDocument::fromJson(mcp.string(QString::fromUtf8(file.readAll())).toUtf8()).object();
+        check(answer.value(QStringLiteral("opened")).toBool(), "the session door opens");
+        check(answer.value(QStringLiteral("created")).toBool(), "the world template is created");
+        check(answer.value(QStringLiteral("closed")).toBool(), "...and closed");
         check(quitAndReap(mcp, jahshaka, log), "app.quit ends the app with code 0");
     }
 
@@ -107,5 +115,7 @@ int main(int argc, char **argv)
     const double layers = real(conn, "SELECT COUNT(*) FROM cache_layer");
     check(layers == 4.0, "4 cache_layer rows (" + std::to_string(int(layers)) + ")");
     check(real(conn, "SELECT device_lost FROM session") == 0.0, "device_lost = 0");
+    std::printf("info: the session rendered %d frame(s) (frames_rendered: the row's FRAMES)\n",
+                int(real(conn, "SELECT frames_rendered FROM session")));
     return verdict();
 }
