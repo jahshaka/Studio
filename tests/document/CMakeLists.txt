@@ -69,12 +69,18 @@ add_executable(test_scene_format test_scene_format.cpp)
 set_target_properties(test_scene_format PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(test_scene_format PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(test_scene_format PRIVATE IrisDocument)
-foreach(_case world_stored material_list_order)
+foreach(_case world_stored material_list_order scene_roundtrip scene_tree scene_nonfinite)
     add_test(NAME document.${_case} COMMAND test_scene_format --case ${_case}
              WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(document.${_case} PROPERTIES LABELS "document" TIMEOUT 60)
     jah_no_display(document.${_case})
 endforeach()
+# document.scene_codec_cost — the codec's cost on stage 1's harness shape, a REPORT (label `measure`: the LONG pass only;
+# it asserts the bytes and the material table's 2x gain, the premise's STOP).
+add_test(NAME document.scene_codec_cost COMMAND test_scene_format --case scene_codec_cost
+         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(document.scene_codec_cost PROPERTIES LABELS "document;measure" TIMEOUT 60)
+jah_no_display(document.scene_codec_cost)
 
 # document.property_rows — THE STRICT DOCUMENT AND THE CONVERTING EDGE (NOQT-DOCUMENT-1 stage 4; test_property_rows.cpp says
 # the laws): every row of every node class and of PbrMaterial round-trips its own Value and refuses every other kind
