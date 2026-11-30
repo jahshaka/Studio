@@ -69,7 +69,7 @@ add_executable(test_scene_format test_scene_format.cpp)
 set_target_properties(test_scene_format PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(test_scene_format PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(test_scene_format PRIVATE IrisDocument)
-foreach(_case world_stored material_list_order scene_roundtrip scene_tree scene_nonfinite)
+foreach(_case world_stored material_list_order scene_roundtrip scene_tree scene_nonfinite asset_keys)
     add_test(NAME document.${_case} COMMAND test_scene_format --case ${_case}
              WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(document.${_case} PROPERTIES LABELS "document" TIMEOUT 60)

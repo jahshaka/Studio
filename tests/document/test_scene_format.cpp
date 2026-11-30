@@ -22,8 +22,12 @@
 //                REFUSED by name with a null result.
 //  scene_nonfinite  (document.scene_nonfinite) a NaN and an infinity are written null and counted (the first path
 //                named); the decode reads the constructors' values. CONTROL: a finite document counts 0.
+//  asset_keys    (document.asset_keys) on D with every asset slot (the scene level and skyCubeFaces included) a fresh
+//                guid: collectAssetRefs returns each one (CONTROL: the count equals the slots set); remapAssetGuids of
+//                all of them leaves no old guid in the text and moves no node guid.
 //  scene_codec_cost (document.scene_codec_cost, label `measure`) a REPORT on stage 1's harness shape: walk, intern
 //                and text ms, bytes; asserts bytes and the material table's 2x gain (the premise's STOP).
+#include "irisgl/core/guid.h"
 #include "irisgl/core/json.h"
 #include "irisgl/core/value.h"
 #include "irisgl/document/animation/animation.h"
@@ -31,6 +35,7 @@
 #include "irisgl/document/animation/locomotion.h"
 #include "irisgl/document/animation/propertyanim.h"
 #include "irisgl/document/animation/skeletalanimation.h"
+#include "irisgl/document/format/assetkeys.h"
 #include "irisgl/document/format/format.h"
 #include "irisgl/document/format/scenecodec.h"
 #include "irisgl/document/format/treecodec.h"
@@ -62,6 +67,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -1020,6 +1026,79 @@ static int caseSceneCodecCost()
     return failures;
 }
 
+/// D with EVERY asset slot holding a fresh guid of its own; `set` gets each one.
+static Fixture assetDocument(std::vector<std::string> &set)
+{
+    Fixture fx = buildDocument(true);
+    const auto fresh = [&set]() { set.push_back(iris::newGuid()); return set.back(); };
+    const iris::ScenePtr &s = fx.scene;
+    s->skyGuid = fresh();
+    s->ambientMusicGuid = fresh();
+    s->skyData.insert_or_assign("Equirectangular", iris::Value(iris::Value::Object{{"equiSkyGuid", iris::Value(fresh())}}));
+    {
+        iris::Value::Object cube;
+        for (const char *face : {"front", "back", "left", "right", "top", "bottom"}) cube.emplace_back(face, iris::Value(fresh()));
+        s->skyData.insert_or_assign("Cubemap", iris::Value(std::move(cube)));
+    }
+    s->clouds.weatherMapGuid = fresh();
+    static_cast<iris::MeshNode &>(*fx.mesh).meshPath = fresh();
+    auto &p = static_cast<iris::ParticleSystemNode &>(*fx.emitter);
+    p.textureGuid = fresh();
+    p.colourRampGuid = fresh();
+    auto &l = static_cast<iris::LightNode &>(*fx.light);
+    l.iesProfileGuid = fresh();
+    {
+        iris::Value::Object faces;
+        for (const char *face : {"front", "back", "left", "right", "top", "bottom"}) faces.emplace_back(face, iris::Value(fresh()));
+        l.skyCubeFaces = iris::Value(std::move(faces));
+    }
+    auto &d = static_cast<iris::DecalNode &>(*fx.decal);
+    d.textureGuid = fresh();
+    d.normalGuid = fresh();
+    d.emissiveGuid = fresh();
+    fx.empty->avatarLink.asset = fresh();
+    const iris::SceneNodePtr all[] = {s->getRootNode(), fx.empty, fx.mesh, fx.light, fx.camera, fx.emitter, fx.decal};
+    for (const iris::SceneNodePtr &n : all)
+        for (const iris::AnimationPtr &a : n->getAnimations()) a->getSkeletalAnimation()->assetGuid = fresh();
+    const iris::MaterialPtr mat = static_cast<iris::MeshNode &>(*fx.mesh).getMaterial();
+    for (const iris::Property *row : mat->properties())
+        if (row->type == iris::PropertyType::Texture) mat->setValue(row->name, iris::Material::textureRef(std::string(), fresh()));
+    mat->setGuid(fresh());
+    return fx;
+}
+
+static int caseAssetKeys()
+{
+    std::vector<std::string> set;
+    const Fixture fx = assetDocument(set);
+    iris::Value enc = encodeOf(fx.scene);
+    const std::vector<iris::format::Ref> refs = iris::format::collectAssetRefs(enc);
+    std::set<std::string> found;
+    for (const iris::format::Ref &r : refs) found.insert(r.guid);
+    int missed = 0;
+    for (const std::string &g : set)
+        if (!found.count(g) && ++missed <= 8) CHECK(false, "collectAssetRefs misses the slot holding %s", g.c_str());
+    SAY(missed == 0 && !set.empty() && refs.size() == set.size(), "CONTROL: collectAssetRefs returns %zu references "
+        "for the %zu slots set (missed %d)", refs.size(), set.size(), missed);
+
+    // remap every one: no old guid left in the text, no node guid moved
+    std::map<std::string, std::string> map;
+    for (const std::string &g : set) map[g] = iris::newGuid();
+    std::vector<std::string> nodeGuids;
+    for (const iris::Value &n : nodesOf(enc).asArray()) nodeGuids.push_back(iris::stringOr(n, "guid"));
+    const int rewritten = iris::format::remapAssetGuids(enc, map);
+    std::string text, why;
+    iris::json::write(enc, text, why);
+    int left = 0;
+    for (const std::string &g : set) left += text.find(g) != std::string::npos;
+    std::vector<std::string> after;
+    for (const iris::Value &n : nodesOf(enc).asArray()) after.push_back(iris::stringOr(n, "guid"));
+    SAY(rewritten >= int(set.size()) && left == 0 && after == nodeGuids, "remapAssetGuids rewrote %d values: %d old "
+        "guids left in the text, the %zu node guids %s", rewritten, left, nodeGuids.size(),
+        after == nodeGuids ? "unchanged" : "MOVED");
+    return failures;
+}
+
 // ---- material_list_order ----
 // THE FROZEN VOCABULARY OF EVERY PbrMaterial List row (CALL 6): the file stores a List row's INDEX, so a label's
 // position is part of the format. A reorder or an insertion in the middle re-points every stored material.
@@ -1067,6 +1146,7 @@ int main(int argc, char **argv)
         {"scene_tree", {"document.scene_tree", caseSceneTree}},
         {"scene_nonfinite", {"document.scene_nonfinite", caseSceneNonfinite}},
         {"scene_codec_cost", {"document.scene_codec_cost", caseSceneCodecCost}},
+        {"asset_keys", {"document.asset_keys", caseAssetKeys}},
     };
     const auto it = argc == 3 && std::strcmp(argv[1], "--case") == 0 ? cases.find(argv[2]) : cases.end();
     if (it == cases.end()) {
