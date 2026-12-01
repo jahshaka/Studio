@@ -42,8 +42,10 @@ static constexpr double kServiceSlowMs = 20.0;
 /// raced the frame's harvest against the last create (URGENT #255: red or green by the prime's timing).
 static constexpr double kHoldForever = 100000.0;
 /// The hang guard of the creates' wait, under the hold (a build held past it would be joined and the held reading
-/// lost): a cold driver compile of the reflection is ~50 s of wall time (the cold-on prime pays it once; a primed
-/// row's creates take milliseconds) - never the law's bar.
+/// lost) - never the law's bar. A primed row's creates take milliseconds; a cold driver compile of the reflection is
+/// 64-73 s of wall time on this box (the reflect and reflect-compact creates of the cold-on primes,
+/// spikes/reds-c3/repro-engine.build_sets_live/), past these frames: the cold prime reads (2) held red and pays the
+/// compile at the end's join (below).
 static constexpr int kCreateCap = 90000;
 /// The kAheadPipelines sum (irisgl engine/src/OgreRayQuery.cpp): 6 + 1 + 1 + 1 + 2 + 10.
 static constexpr unsigned kRayPipelines = 21u;
@@ -162,6 +164,18 @@ int main()
         w.sample(e);
         rays = e->published().shaders.sets[kRays].batches[0];
         if (done(rays)) break;
+    }
+    // EVERY BUILD THIS ROW LAUNCHED IS JOINED BEFORE ITS END (URGENT #255's cause): the process's end is the join-free
+    // exit (OgreEngine::shutdownRayQuery -> RayQueryTier::abandonAhead: a create in flight is detached and stores
+    // nothing), so a row that ended with the reflection's cold create in flight left its exe's driver cache cold - its
+    // own cold-on prime included (warm_cold_rows.sh stamps a red of the row's own law PRIMED) - and every later run met
+    // the same 64-73-s create past kCreateCap: red for good. Joined here (Engine::waitForAsyncShaders joins the ray
+    // builds), the prime stores the reflection; a primed run has nothing left to join. Law (3) is read before it.
+    const bool joinedInFlight = !done(rays);
+    if (joinedInFlight) {
+        e->waitForAsyncShaders();
+        std::printf("    the builds still in flight at the laws' reading joined before the end (%u pipelines; a cold "
+                    "driver cache's prime)\n", rays.inFlight);
     }
     const AsyncShaderStats s = e->published().shaders;
     std::printf("    %d frames sampled; Materials %u of %u (closed at %u); Ray tracing before the launch %u of %u, "
