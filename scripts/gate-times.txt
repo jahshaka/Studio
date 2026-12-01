@@ -126,6 +126,7 @@ gi.card_residency_late 7.37  solo (one -j1 call, rig :64, 2026-11-21; the card_r
 gi.card_law 0.91  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T043634-e4427ba87, 1-min load 1.3; V2 plan 0.2)
 gi.share_law 0.82  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T043909-e4427ba87, 1-min load 1.4; V2 plan 0.2)
 gi.card_contact_lift 1.27  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T043628-e4427ba87, 1-min load 1.3; V2 plan 0.2)
+gi.card_face_index 0.70  hand price 2026-12-01 at 9552a129a: solo (ctest -R '^gi.card_face_index$' alone, 1-min load 2.49 over the quiet bar 2.4: spec.sh reprice refused it twice; a CPU row, no card; GT1-CARDINDEX)
 gi.card_lamp_shadow 8.41  solo 2026-11-23 at fd0b552bf (spec.sh reprice, run 20261123T070047-fd0b552bf-p3258512)
 gi.card_lamp_shadow_area 3.58  solo 2026-11-23 at fd0b552bf (spec.sh reprice, run 20261123T070056-fd0b552bf-p3258914)
 gi.area_follow 2.17  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T043618-e4427ba87, 1-min load 1.3; V2 plan 0.2)
