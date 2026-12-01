@@ -819,3 +819,4 @@ engine.own_time_law 0.00  solo 2026-11-30 at da1ef96f9 (spec.sh reprice, run 202
 gi.card_build_late.texture_lands 3.63  by hand (spec.sh reprice, 2026-12-01)
 tooling.warm_off_first_memo 1.66  solo 2026-12-01 at 436e60aec (spec.sh reprice, run 20261201T030339-436e60aec-p2520118, load 1.08/28)
 tooling.warm_off_taken 4.01  solo 2026-12-01 at 436e60aec (spec.sh reprice, run 20261201T030341-436e60aec-p2521613, load 1.12/28)
+gi.walk_rough.seam 0.24  by hand (spec.sh reprice, 2026-12-01)
