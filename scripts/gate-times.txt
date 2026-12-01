@@ -817,3 +817,5 @@ project.reopen_as_saved 5.80  solo 2026-11-30 at 1807c689d (spec.sh reprice, run
 project.reopen_as_saved.fresh_home 0.20  solo 2026-11-30 at 1807c689d (spec.sh reprice, run 20261130T200003-1807c689d-p2896757, load 0.81/28)
 engine.own_time_law 0.00  solo 2026-11-30 at da1ef96f9 (spec.sh reprice, run 20261130T213241-da1ef96f9-p3649375, load 2.22/28)
 gi.card_build_late.texture_lands 3.63  by hand (spec.sh reprice, 2026-12-01)
+tooling.warm_off_first_memo 1.66  solo 2026-12-01 at 436e60aec (spec.sh reprice, run 20261201T030339-436e60aec-p2520118, load 1.08/28)
+tooling.warm_off_taken 4.01  solo 2026-12-01 at 436e60aec (spec.sh reprice, run 20261201T030341-436e60aec-p2521613, load 1.12/28)
