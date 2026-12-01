@@ -353,6 +353,10 @@ void coreWorld(Engine &engine, View *view, Database *db, const std::function<voi
         mirror.setSource(nullptr);
         es->setLoading(true);
         mirror.setSource(doc);
+        // the release cleared the selection (SceneMirror::setSource): re-marked, so step 4 draws the outline the editor's
+        // first frames draw with a node selected (shadercache.app.cold_gate_gap's selected case)
+        mirror.setHighlightedNodes(selected ? QList<iris::SceneNodePtr>{ selected } : QList<iris::SceneNodePtr>{},
+                                   selected);
         environmentOnce();
         for (int i = 0; i < kWarmUpFrames; ++i) frame();
         es->setLoading(false);

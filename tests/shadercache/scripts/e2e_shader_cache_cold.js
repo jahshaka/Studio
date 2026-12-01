@@ -10,6 +10,13 @@ s.async = app.asyncShaders();
 // THE GATE DRAWS WHAT THE EDITOR DRAWS (SHADER-SYSTEM-1 stage 7a): the editor's first frames, then frames until nothing is
 // pending; the driver reads what they built in a frame against app.asyncShaders().atGate.
 editor.frame(30, 1 / 60);
+// ...AND WITH A NODE SELECTED (REDS-C2, the final read's F1): the first mesh under the root - the node the gate selects
+// (shaderbuildgate.cpp) - so the editor's frames draw its outline and the gizmo; the gap law covers them too.
+var firstMesh = scene.nodes({ subtree: scene.root(), depth: 1 }).filter(function (n) { return n.type === "mesh"; })[0];
+if (!firstMesh) throw new Error("the editor's world has no mesh under its root to select");
+if (!editor.select(firstMesh.id)) throw new Error("editor.select(" + firstMesh.id + ") failed");
+s.selected = editor.selectionSet().length;
+editor.frame(30, 1 / 60);
 for (var i = 0; i < 600 && app.asyncShaders().pending > 0; ++i) editor.frame(1, 1 / 60);
 s.asyncAfterFrames = app.asyncShaders();
 
