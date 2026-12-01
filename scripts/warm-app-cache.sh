@@ -923,8 +923,8 @@ cold_boot() {
     done < "$COLDROWS"
     note_wall cold-on "$(grep -oE 'PRIMED - its run [0-9]+ s' "$log" | awk '{ s += $(NF - 1) } END { print s + 0 }')"
     if [ $rc = 1 ]; then
-        echo "warm-app-cache: the cold-on boot FAILED after ${wall} s - A PRIME CRASHED, NOT STAMPED: $(grep -E '^warm_cold_rows: .*: NOT PRIMED - (its run CRASHED|the seed is not fresh)' "$log" |
-             sed -E 's/^warm_cold_rows: ([^:]*): NOT PRIMED - (its run CRASHED|the seed is not fresh after its run) \(([^)]*)\).*/\1 (\2: \3)/' | tr '\n' ';' | sed 's/;$//; s/;/; /g')" \
+        echo "warm-app-cache: the cold-on boot FAILED after ${wall} s - A PRIME FAILED, NOT STAMPED: $(grep -E '^warm_cold_rows: .*: NOT PRIMED - (its run CRASHED|the seed is not fresh|its builds ABANDONED)' "$log" |
+             sed -E 's/^warm_cold_rows: ([^:]*): NOT PRIMED - (its run CRASHED|the seed is not fresh after its run|its builds ABANDONED) \(([^)]*)\).*/\1 (\2: \3)/' | tr '\n' ';' | sed 's/;$//; s/;/; /g')" \
              "- ${n} other row(s) primed and stamped; each row's log in $LOGS/cold-on"
         return 1
     fi

@@ -17,11 +17,14 @@
 # rows), in its row's working directory as ctest runs it, bounded by <deadline> (the unix second the call's budget ends,
 # read after ITS card wait - never the 60-s cap).
 # EACH ROW JUDGED (one line each, the stamp's to write - scripts/warm-app-cache.sh): "PRIMED" when its run reached its own
-# end - exit 0, or a red of its own law (its cache stored all the same, the red printed); a SEED row (`--seed`) only when
-# its own `--seed-check` then says fresh (the run carries JAH_COLD_PRIME=1: a seed row seeds only here, SHIP-CUT-2 0d). "NOT PRIMED" otherwise: killed at the call's end, a signal, or the engine's own
-# crash or device-loss line in its log (`Jahshaka crashed`, VK_ERROR_OUT_OF_DEVICE_MEMORY, VK_ERROR_DEVICE_LOST).
-# EXIT: 0 every row run PRIMED; 1 a prime CRASHED (a defect: the row's own, never environmental); 75 the card stayed held
-# past a row's wait or the call's end came - the rows left are named and the next call primes them.
+# end - exit 0, or a red of its own law (the compiles it waited for are stored, the red printed); a SEED row (`--seed`) only when
+# its own `--seed-check` then says fresh (the run carries JAH_COLD_PRIME=1: a seed row seeds only here, SHIP-CUT-2 0d). "NOT PRIMED" otherwise: killed at the call's end, a signal, the engine's own
+# crash or device-loss line in its output (`Jahshaka crashed`, VK_ERROR_OUT_OF_DEVICE_MEMORY, VK_ERROR_DEVICE_LOST), or
+# its builds ABANDONED: a run that ends with a ray build in flight stores NOTHING for it (the engine's join-free exit
+# detaches it and prints `rayquery: the process end ABANDONED <n> ...`, irisgl OgreRayQuery.cpp abandonAhead; URGENT #255:
+# engine.build_sets_live ended red with six reflection creates in flight and was stamped PRIMED) - the row must join its builds.
+# EXIT: 0 every row run PRIMED; 1 a prime CRASHED or ABANDONED its builds (a defect: the row's own, never environmental); 75
+# the card stayed held past a row's wait or the call's end came - the rows left are named and the next call primes them.
 # THE STARTUP SEEDS' OWN FRESHNESS (URGENT #139): a seed row (its command `... --seed [--seed-dir <name>]`) keys its seed on
 # the Studio build too (the app's global pass), so a Studio commit makes it stale while the cold-on stamp still holds:
 #   warm_cold_rows.sh --stale-seeds <rows-file>  prints the seed rows whose `--seed-check` (the same command, ~0.2 s, no card)
@@ -90,12 +93,16 @@ while IFS= read -r -u 3 line; do
     fi
     ran=$(( wall - waited ))
     bad=$(grep -m1 -oE 'Jahshaka crashed|VK_ERROR_OUT_OF_DEVICE_MEMORY|VK_ERROR_DEVICE_LOST' "$log")
+    gone=$(grep -m1 -oE '^rayquery: the process end ABANDONED [0-9]+' "$log" | grep -oE '[0-9]+$')
     seedrow=0; chk=(); for a in "${cmd[@]}"; do [ "$a" = --seed ] && { seedrow=1; a=--seed-check; }; chk+=("$a"); done
     if [ $rc = 124 ] || [ $rc = 137 ]; then
         echo "warm_cold_rows: $row: NOT PRIMED - killed at the call's end after ${ran} s (exit $rc): the next call primes it"
         again=1
     elif [ -n "$bad" ] || [ $rc -ge 128 ]; then
         echo "warm_cold_rows: $row: NOT PRIMED - its run CRASHED (exit $rc${bad:+, $bad}) after ${ran} s - its log $log"
+        crashed=1
+    elif [ -n "$gone" ]; then
+        echo "warm_cold_rows: $row: NOT PRIMED - its builds ABANDONED (exit $rc, $gone ray pipelines in flight at its end) after ${ran} s: nothing stored for them, the row must join its builds - its log $log"
         crashed=1
     elif [ "$seedrow" = 1 ] && ! ( cd "$wd" && exec env "${unsets[@]}" "${sets[@]}" "${chk[@]}" ) < /dev/null > /dev/null 2>&1; then
         echo "warm_cold_rows: $row: NOT PRIMED - the seed is not fresh after its run (exit $rc, ${ran} s) - its log $log"

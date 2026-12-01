@@ -420,11 +420,22 @@ printf '#!/bin/sh\necho "VkResult = VK_ERROR_OUT_OF_DEVICE_MEMORY"\necho "*** Ja
 printf 'o.cold\t%s\t\t%s\n' "$T/cwd" "$T/oomfx" >> "$CR"
 out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
 [ $rc = 1 ] && echo "$out" | grep -q '^warm_cold_rows: o.cold: NOT PRIMED - its run CRASHED (exit 1, VK_ERROR_OUT_OF_DEVICE_MEMORY)' &&
-    [ "$(echo "$out" | tail -1 | grep -c 'the cold-on boot FAILED after [0-9]* s - A PRIME CRASHED, NOT STAMPED: o.cold (its run CRASHED: exit 1, VK_ERROR_OUT_OF_DEVICE_MEMORY)')" = 1 ] && [ ! -e "$CS/o.cold.driver-key" ] &&
+    [ "$(echo "$out" | tail -1 | grep -c 'the cold-on boot FAILED after [0-9]* s - A PRIME FAILED, NOT STAMPED: o.cold (its run CRASHED: exit 1, VK_ERROR_OUT_OF_DEVICE_MEMORY)')" = 1 ] && [ ! -e "$CS/o.cold.driver-key" ] &&
     "$W" "$BUILD" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on | grep -q '1 of 4 to prime: o.cold (no prime recorded)' &&
     ok "a prime whose run CRASHED (the engine's OOM line): NOT PRIMED, exit 1, the call's LAST line names the row and its exit, no stamp - the next call primes it again" ||
     no "a crashed prime: '$out' rc $rc"
 sed -i '/^o\.cold/d' "$CR"
+# A PRIME THAT ENDED WITH A RAY BUILD IN FLIGHT IS NEVER STAMPED (REDS-C3, URGENT #255: engine.build_sets_live's prime ended red
+# with six reflection creates in flight, the engine's join-free exit detached them, nothing was stored, and it was stamped
+# PRIMED): a fake row that prints its own red and the engine's abandon line
+printf '#!/bin/sh\necho "FAIL: its own law"\necho "rayquery: the process end ABANDONED 6 ray pipelines still in flight - their compiles are not stored"\nexit 3\n' > "$T/abandonfx"; chmod +x "$T/abandonfx"
+printf 'a.cold\t%s\t\t%s\n' "$T/cwd" "$T/abandonfx" >> "$CR"
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+[ $rc = 1 ] && echo "$out" | grep -q '^warm_cold_rows: a.cold: NOT PRIMED - its builds ABANDONED (exit 3, 6 ray pipelines in flight at its end)' &&
+    [ "$(echo "$out" | tail -1 | grep -c 'the cold-on boot FAILED after [0-9]* s - A PRIME FAILED, NOT STAMPED: a.cold (its builds ABANDONED: exit 3, 6 ray pipelines in flight at its end)')" = 1 ] && [ ! -e "$CS/a.cold.driver-key" ] &&
+    ok "a prime that ended with ray builds in flight (the engine's abandon line, its own red beside it): NOT PRIMED, exit 1, the call's LAST line names the row, no stamp" ||
+    no "an abandoned prime: '$out' rc $rc"
+sed -i '/^a\.cold/d' "$CR"
 # A STALE STARTUP SEED IS RE-MADE BY THE WARM-UP (SHIP-CUT-2 0d): a seed row primed at the key whose own --seed-check says stale
 # (a new Studio build) runs again; it is PRIMED only when its --seed-check says fresh after the run
 # (the fake seeds only under the warm-up's JAH_COLD_PRIME=1, as the real seed row does since SHIP-CUT-2 0d: every PRIMED below is
