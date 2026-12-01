@@ -1822,6 +1822,21 @@ set_tests_properties(gi.card_face_index PROPERTIES LABELS "gi" TIMEOUT 60)
 set_tests_properties(gi.card_face_index PROPERTIES JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(gi.card_face_index)
 
+# gi.card_light_list (GT1-LAMPS; OPEN_REDS 1.15) — A CARD'S LIGHTS ARE A FUNCTION OF THE CARD, NEVER OF ITS BATCH: over
+# generated worlds (twins whose shares tie, cards 0.2-40 m, any axis), every card relit in random batches of 16 gets the
+# same list and lamp table as its own top 64 of the world by (share, index) (test_gi_card_light_list.cpp says the law and
+# its controls; the engine's own pick, irisgl engine/src/CardLightList.h). Pure arithmetic: no display.
+add_executable(test_gi_card_light_list test_gi_card_light_list.cpp)
+set_target_properties(test_gi_card_light_list PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(test_gi_card_light_list PRIVATE ${CMAKE_SOURCE_DIR})
+add_test(NAME gi.card_light_list COMMAND test_gi_card_light_list WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.card_light_list PROPERTIES LABELS "gi" TIMEOUT 60)
+set_tests_properties(gi.card_light_list PROPERTIES JAHSHAKA_TEST_FRAMES 0)
+jah_no_display(gi.card_light_list)
+
 # gi.hit_specular_mobility (PHOTON-7 11-2 (3), C2: THE HIT'S OWN SPECULAR) — A SURFACE SEEN IN A REFLECTION REFLECTS THE
 # WORLD THE SAME STILL AND AS A MOVER, AND CONTINUOUSLY IN ITS METALNESS: a glossy slab under an emissive ceiling panel,
 # seen in a mirror; (1) still against a mover within q + 3 SE, (2) metalness 0.49 against 0.51 within 5 % + q + 3 SE

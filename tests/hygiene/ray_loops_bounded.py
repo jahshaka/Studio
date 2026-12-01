@@ -64,7 +64,7 @@ INIT_CALL = re.compile(r"\bJAH_RQ_INIT\s*\(")
 FLAGGED = re.compile(r"\bJAH_RQ_PROCEED(?:_PANES|_OPAQUE|_CROSSINGS|_FRONT)?\s*\(([^()]*)\)")
 LAW = 1024
 PENDING = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ray_count_loops_pending.txt")
-kPendingAtMost = 27   # (26 + the final re-read's three, less GATHER-TRUTH-1 stage 7's one: the light injection's march gone - its shadow ray is jah_voxel_ray.glsl's; rq_probe_resume.comp:245 blocks = uint( r.blocks.w ), rq_hit_composite.comp:160 last <= capacity = uint( p.list.x ) - both untested; less GT1-CARDINDEX's one: the card pick's loop, now its grids clamped)
+kPendingAtMost = 26   # (26 + the final re-read's three, less GATHER-TRUTH-1 stage 7's one: the light injection's march gone - its shadow ray is jah_voxel_ray.glsl's; rq_probe_resume.comp:245 blocks = uint( r.blocks.w ), rq_hit_composite.comp:160 last <= capacity = uint( p.list.x ) - both untested; less GT1-CARDINDEX's one: the card pick's loop, now its grids clamped; less GT1-LAMPS' one: the relight's lights, now the card's own list, CLAMPED)
 # (file under irisgl/engine, the clamp's pattern in its comment-stripped text, how many times, what it is)
 CLAMPED = (
     ("src/rayquery/include/jah_rq_hit_direct.glsl", r"const\s+uint\s+count\s*=\s*jahHitLightCount\s*\(\s*T\s*\)", 2,
@@ -75,8 +75,14 @@ CLAMPED = (
      "the table's ABSOLUTE ceiling: the host's word (JAH_HIT_PARAMS.worldMax.w), bit-tested - a wholly garbage header held"),
     ("src/rayquery/include/jah_rq_hit_direct.glsl", r"capF\s*=\s*JAH_HIT_PARAMS\.worldMax\.w\s*;", 1,
      "the ceiling read from the host's hit params, never from the table"),
-    ("src/rayquery/rq_card_movers.comp", r"i\s*<\s*min\s*\(\s*lampCount\.x\s*,\s*uint\s*\(\s*lamps\.length\s*\(\s*\)\s*\)\s*\)", 1,
-     "the card movers' lamps to their buffer's records"),
+    ("src/rayquery/rq_card_movers.comp", r"const\s+uint\s+recs\s*=\s*min\s*\(\s*lampCount\.x\s*,\s*uint\s*\(\s*lamps\.length\s*\(\s*\)\s*\)\s*\)\s*;", 1,
+     "the card movers' lamps: the card's own list (kJahCardLights, a literal), each slot to its buffer's records"),
+    ("src/rayquery/rq_card_movers.comp", r"for\s*\(\s*uint\s+k\s*=\s*0u\s*;\s*k\s*<\s*kJahCardLights\s*;", 1,
+     "the card movers' lamps: the list's loop to its literal size (GT1-LAMPS)"),
+    ("media/Hlms/Jahshaka/JahCardLight_cs.glsl", r"const\s+uint\s+n\s*=\s*min\s*\(\s*lightCount\.x\s*,\s*uint\s*\(\s*lights\.length\s*\(\s*\)\s*\)\s*\)\s*;", 1,
+     "the relight's lights: the card's own list (kJahCardLights, a literal), each slot to its buffer's records"),
+    ("media/Hlms/Jahshaka/JahCardLight_cs.glsl", r"for\s*\(\s*uint\s+k\s*=\s*0u\s*;\s*k\s*<\s*kJahCardLights\s*;", 1,
+     "the relight's lights: the list's loop to its literal size (GT1-LAMPS)"),
     ("src/rayquery/rq_card_gather.comp", r"const\s+int\s+n\s*=\s*finite1\s*\(\s*p\.knobs\.x\s*\)\s*\?\s*clamp\s*\(\s*int\s*\(\s*min\s*\(\s*p\.knobs\.x\s*,\s*4096\.0\s*\)\s*\)\s*,\s*1\s*,\s*4096\s*\)", 1,
      "the cards' gather's rays, bit-tested, to 4096"),
     ("src/rayquery/rq_voxel_sides.comp", r"const\s+int\s+rays\s*=\s*finite1\s*\(\s*p\.knobs\.x\s*\)\s*\?\s*clamp\s*\(\s*int\s*\(\s*min\s*\(\s*p\.knobs\.x\s*,\s*4096\.0\s*\)\s*\)\s*,\s*1\s*,\s*4096\s*\)", 1,
@@ -398,7 +404,10 @@ LAWFUL_CLAMPED = {
     "jahHitLightCount( T );\nconst float capF = JAH_HIT_PARAMS.worldMax.w;\n"
     "const uint cap = finite1( capF ) ? uint( clamp( capF, 0.0, 16777216.0 ) ) : 0u;\n"
     "return min( min( T.u[0], e > b ? ( e - b ) / kJahHitLightWords : 0u ), cap );",
-    "src/rayquery/rq_card_movers.comp": "for( uint i = 0u; i < min( lampCount.x, uint( lamps.length() ) ); ++i )",
+    "src/rayquery/rq_card_movers.comp": "const uint recs = min( lampCount.x, uint( lamps.length() ) );\n"
+    "for( uint k = 0u; k < kJahCardLights; ++k )",
+    "media/Hlms/Jahshaka/JahCardLight_cs.glsl": "const uint n = min( lightCount.x, uint( lights.length() ) );\n"
+    "for( uint k = 0u; k < kJahCardLights; ++k )",
     "src/rayquery/rq_card_gather.comp": "const int n = finite1( p.knobs.x ) ? clamp( int( min( p.knobs.x, 4096.0 ) ), 1, 4096 ) : 1;",
     "src/rayquery/rq_voxel_sides.comp": "const int rays = finite1( p.knobs.x ) ? clamp( int( min( p.knobs.x, 4096.0 ) ), 1, 4096 ) : 1;",
     "src/rayquery/include/jah_gather_trip.glsl": "return W > 0.0 && W < 3.0e38 ? kJahGatherNeeDraws : 0;",
@@ -428,7 +437,7 @@ def self_test_counts():
         with open(gone, "w") as fh:
             fh.write("src/rayquery/rq_share_law.comp\tfor( int it = 0; it < n; ++it )\n")
         unclamped = dict(LAWFUL_CLAMPED)
-        unclamped["src/rayquery/rq_card_movers.comp"] = "for( uint i = 0u; i < lampCount.x; ++i )"
+        unclamped["src/rayquery/rq_card_movers.comp"] = "const uint recs = lampCount.x;\nfor( uint k = 0u; k < kJahCardLights; ++k )"
         vox = "src/rayquery/include/jah_voxel_ray.glsl"
         rawsub = dict(LAWFUL_CLAMPED)   # F1: the segment's resolution raw
         rawsub[vox] = LAWFUL_CLAMPED[vox].replace("resIK = jahVoxResAtLaw( resK );", "resIK = ivec3( resK + 0.5 );")
