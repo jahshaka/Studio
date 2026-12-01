@@ -291,6 +291,7 @@ int main(int argc, char **argv)
             // (7) every value a reader reads, the step's against the oracle's
             bool whole = true;
             size_t overAll = 0;
+            double worstHalves = 0.0;   // (the orbit's control, below)
             for (int c = 0; c < 4; ++c) {
                 GiVoxelVolume vo;
                 const GiVoxelVolume &vs = voxStep[c];
@@ -347,6 +348,7 @@ int main(int argc, char **argv)
                         }
                     }
                     overAll += over;
+                    if (k == 0) worstHalves = std::max(worstHalves, worst);
                     // (where: a half texel's cell and half - the six halves side by side along x, W texels each)
                     const size_t rowW = k == 0 ? 6u * W : W, xi = worstI % rowW, yi = (worstI / rowW) % H, zi = worstI / (rowW * H);
                     std::printf("   (7) cascade %d (%dx%dx%d) %-6s: the step against the oracle, the stores' rounding removed, worst %.3f codes (cell %zu %zu %zu%s%zu, "
@@ -358,6 +360,17 @@ int main(int argc, char **argv)
             CHECK(whole && overAll == 0u,
                   "(7) THE STORE IS A WORLD FUNCTION FOR EVERY VALUE A READER READS: every cascade's six halves (and the "
                   "cell's light from them) within a code of the oracle's");
+            // THE ORBIT's CONTROL (REDS-C2, the final read's F4): the door REACHED the shader. At kForcedOrbit steps the
+            // holds (a) and (ii) are min(N steps, 0.8 of a code): a store step is 1/2048..1/1024 of the value, 0.05..0.1 of a
+            // code, so 500 steps is 24..49 codes and every hold sits at its 0.8-code cap - the step comes to rest with halves
+            // held up to the cap from their target (0.745..0.958 codes at REDS-C2). The shipped orbit, 0.5 / (1 - r) steps,
+            // holds this room's halves at 0.093..0.195 codes (the step row, every record). So a worst half over HALF a code
+            // is the door's own effect; with the door unwired the row reads the shipped orbit, (7) stays green, and this
+            // control is red (spikes/reds-c2/red-once/gi.field_oracle_orbit-control.txt).
+            if (orbit)
+                CHECK(worstHalves > 0.5,
+                      "THE DOOR REACHED THE SHADER: under the forced orbit the step's halves rest held past half a code "
+                      "from the oracle somewhere (the holds at their caps; the shipped orbit holds under 0.2 here)");
         }
 
         std::printf("   the re-marks: %llu restarts past one a probe (%.0f %% of the field)\n",
