@@ -97,13 +97,18 @@ jah_ship_row(scale.cpu_walks)
 # frame <= 0.5 ms still / 1.5 ms on a mover frame): the part that closed the wall
 # removes the label, so the row gates. The dirty scan stays a printed target inside it.
 set_tests_properties(scale.cpu_walks PROPERTIES LABELS "scale")
+# scale.gi_rest (GT1-LAMPS; OPEN_REDS 1.15) — A STILL SCALE WORLD COMES TO REST: D1's dense world (10k instances, 500
+# lamps) held still reports giAtRest within buildWorld's 600-frame cap (red before: the cards' batch light list kept the
+# card-to-card rounds alive for ever). test_scale.cpp giRestMain says the law and its bound.
+jah_scale_row(scale.gi_rest      --gi-rest       60    FALSE)
 # THE LONG MEASURE ROWS (ATOM-TESTS-BACK-1 stage 5; the spec's "scale as LONG measure rows"): label `measure` - never FAST,
 # never a feature end (scripts/gate-scope.py: `measure` runs at the sprint's ship, the LONG pass). Each prints its wall's
 # numbers; a shell it reads is the box's (scripts/scale-shells.sh), else it FAILS naming that tool. The one that reads GPU
 # time (cut_cost) runs under the GPU-timing lock (tests/CMakeLists.txt JAH_GPU_EXCLUSIVE_SUITES).
 # THE CAP: every one boots on the engine rows' shared warm shader cache (a GREEN run promotes). What passed the cap was not
 # compiling (the same frame reached at 60 s with 52 or 206 programs compiled) but the world's GI settle: buildWorld waits up
-# to 600 frames for giAtRest, which the scale world never reports (a declared engine finding, SPECS/OPEN_REDS.md). The three
+# to 600 frames for giAtRest, which the scale world never reported before GT1-LAMPS (OPEN_REDS 1.15; it rests at ~430
+# frames now: scale.gi_rest). The three
 # whose laws read no GI or ray state boot with no settle (test_scale.cpp, bootWorld's settleCap 0; GI stays on): occlusion,
 # cut_cost and the unregistered shadow cut.
 jah_scale_row(scale.levels       --levels        60    FALSE)   # W4: the coarsest end reachable (the 10 M shell)
@@ -134,6 +139,8 @@ foreach(_row_frames
         "scale.cpu_walks=517"
         # ATOM-TESTS-BACK-1 stage 5: each its own priced run's "FRAMES <n>" line (scale_world.cpp shutdown)
         "scale.levels=110" "scale.residency=220" "scale.cut_cost=201" "scale.occlusion=213"
+        # GT1-LAMPS: its first green run's FRAMES line (spikes/gt1-lamps/gi-rest-fix-640.txt)
+        "scale.gi_rest=388"
         )
     string(REPLACE "=" ";" _rf "${_row_frames}")
     list(GET _rf 0 _r)

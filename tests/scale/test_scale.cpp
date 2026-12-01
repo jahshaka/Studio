@@ -211,8 +211,7 @@ static void printPath(const char *label, const std::vector<MonitorRecord> &recs)
 }
 
 /// `settleCap`: the frames the world may wait for GI to rest (buildWorld's loop). 0 for a row whose law reads no GI or ray
-/// state: the scale world never reports giAtRest (a declared engine finding, SPECS/OPEN_REDS.md), so a wait spends its whole
-/// cap - 600 frames - for nothing such a law needs.
+/// state: the dense world rests at ~430 frames (scale.gi_rest; it never did before GT1-LAMPS), a wait such a law never needs.
 static bool bootWorld(Env &env, World &w, const char *log, WorldSpec spec = WorldSpec(), int settleCap = 600)
 {
     if (!boot(env, log)) return false;
@@ -2808,6 +2807,37 @@ static int occlusionPyramidMain(int w, int h)
     return failures ? 1 : 0;
 }
 
+// ===========================================================================
+// scale.gi_rest (GT1-LAMPS; OPEN_REDS 1.15) — A STILL SCALE WORLD COMES TO REST: D1's dense world (10k instances, 500
+// lamps on a 30 m grid, 15 m range, High) built and held still; `published().gi.giAtRest` turns true within kRestCap
+// frames (the law: a still scene rests within a bounded number of frames at any scene size). RED before GT1-LAMPS (the
+// cards' light list was the frame batch's 64 - a card's lamps moved with the cards relit beside it, the card-to-card
+// rounds never ended: "settle 600 frames (atRest 0)" at every boot, REDS-C4): each card now sums its own list
+// (irisgl engine/src/CardLightList.h). It prints the cards' light books: the lights reaching a frame's relit cards,
+// the most one card's list could not hold, the most point and spot lamps one card kept.
+// ===========================================================================
+static int giRestMain()
+{
+    // THE BOUND: buildWorld's own settle cap, 600 frames (every scale row's wait).
+    constexpr int kRestCap = 600;
+    Env env;
+    World w;
+    // THE WORLD WHOLE (the smaller ones rest under the batch rule too: 2,500 instances / 150 lamps at 405 frames, 5,000 /
+    // 300 at 456 - spikes/gt1-lamps), on a 640 x 360 view: the law reads no pixel, and the 1080p view's frames spent 53 s
+    // of the 60 s cap on the 427 the rest takes.
+    if (!boot(env, "test-scale-gi-rest-ogre.log", 640, 360)) return 1;
+    if (!buildWorld(env, denseWorld(), w, kRestCap)) return 1;
+    const GiStatus gi = env.scene->published().gi;
+    std::printf("REST: settle %d frames (cap %d), atRest %d | cards: %u resident, lightsInRange %u, lightsDropped %u, "
+                "cardLampsMax %u\n",
+                w.settleFrames, kRestCap, int(gi.giAtRest), gi.cards.cardsResident, gi.cards.lightsInRange,
+                gi.cards.lightsDropped, gi.cards.cardLampsMax);
+    std::fflush(stdout);
+    REQUIRE(gi.giAtRest, "the still dense world comes to rest within %d frames (it took %d)", kRestCap, w.settleFrames);
+    shutdown(env);
+    return failures ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
     qputenv("QT_QPA_PLATFORM", "offscreen");
@@ -2837,8 +2867,9 @@ int main(int argc, char **argv)
     if (mode == "--frame-arms-world") return frameArmsMain(false);
     if (mode == "--frame-arms-lattice") return frameArmsMain(true);
     if (mode == "--gpu-coverage") return gpuCoverageMain();
+    if (mode == "--gi-rest") return giRestMain();
     std::printf("usage: test_scale --world|--voxel-scroll|--lights|--cluster-cut|--levels|--cut-cost|--residency|--decode|"
                 "--lights-cost|--occlusion|--tlas|--atlas|--far-field|--bake|--hit-list|--cpu-walks|--shadow-cut|"
-                "--lattice-owed|--gpu-coverage\n");
+                "--lattice-owed|--gpu-coverage|--gi-rest\n");
     return 2;
 }
