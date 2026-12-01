@@ -361,9 +361,9 @@ if(Python3_Interpreter_FOUND)
     # primed them, taken by copy at the same identity (no run, no lock), a torn entry refused, the size cap; store - THE BOX's
     # ONE CACHE PER KIND AND ITS MEMO (WARM-SHARE-1 S2): one warm per identity per box, a torn memo never read, unset = refused,
     # the lab's warm-up (scripts/lab/warm.sh) handed the engine entry by --shader-cache-from (SHADER-SYSTEM-1 lab 0.5);
-    # off_first_memo / off_taken - THE -off BOOTS ONCE PER KEY (WORKFLOW-REDESIGN-1 S2D): the first promoted boot writes the memo
+    # off_first_memo / off_taken - THE -off BOOTS ONCE PER KEY (WORKFLOW-REDESIGN-1 S2D): every promoted boot writes the memo
     # and publishes its product to <root>/state/off/<KEY>.<boot>; a tree whose box cache another key replaced takes it back (no
-    # boot, no hold); the products' own cap.
+    # boot, no hold) only when its private copy passes its own manifest; the products' own cap.
     foreach(_wp IN ITEMS "warm_app_cache:boots" "warm_short:short" "warm_cold_rows:cold" "warm_cold_calls:coldcall" "warm_key:keys" "warm_cold_share:share"
                          "warm_store:store" "warm_off_first_memo:offmemo" "warm_off_taken:offtake")
         string(REPLACE ":" ";" _wp "${_wp}")

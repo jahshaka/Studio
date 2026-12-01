@@ -83,6 +83,7 @@ cat > "$T/fake-app" <<'APP'
 c="$HOME/.local/share/Jahshaka/shadercache"
 mkdir -p "$c"; files=$(grep '^file ' "$c/cache-manifest.txt"); rm -f "$c/cache-manifest.txt"
 printf 'jahshaka-shader-cache 2\nsaved 2\nshaders %s\n%s\n' "${FAKE_SHADERS:-3}" "$files" > "$c/cache-manifest.txt"   # (FAKE_SHADERS: the boot's shader count)
+[ -z "${FAKE_TORN:-}" ] || echo "file missing.bin 3 0000000000000000 k1" >> "$c/cache-manifest.txt"   # (FAKE_TORN: the home fails its own manifest)
 if [ -n "${FAKE_RACE:-}" ]; then
     rm -f "$FAKE_RACE/cache-manifest.txt"
     printf 'jahshaka-shader-cache 2\nsaved 9\nshaders 4\n%s\n' "$files" > "$FAKE_RACE/cache-manifest.txt"
@@ -638,6 +639,15 @@ s_tree "$T/hF" third.js; out=$(JAH_SHADER_STATE_CAP_MB=1 SH "$T/hF"); rc=$?
 [ $rc = 0 ] && [ ! -e "$e1" ] && [ -d "$eD" ] && [ "$(entries)" = 2 ] && echo "$out" | grep -q "the box's state over its cap (1024 KB): $e1 removed" &&
     ok "H5: over the size cap (1 MB, three 400-KB primes) the least recently used entry goes first, the rest kept" ||
     no "H5 the cap: rc $rc [$e1] [$eD] entries $(entries) '$(echo "$out" | grep -i cap)'"
+# H5b THE STATE's CAP NEVER COUNTS THE PUBLISHED -off PRODUCTS (WORKFLOW-REDESIGN-1 S2D: state/off keeps its own cap; the final
+# read's F3): a 3-MB product in <root>/state/off, the two 400-KB primes kept above, a third tree's prime under a 2-MB state cap -
+# the cold primes (1.2 MB) are under it, nothing removed. (red when state_evict measures all of state/ again: 4.2 MB, a prime out)
+mkdir -p "$SR2/state/off/toykey.engine-off/cache"; head -c 3000000 /dev/zero > "$SR2/state/off/toykey.engine-off/cache/big"
+s_tree "$T/hG" fourth.js; out=$(JAH_SHADER_STATE_CAP_MB=2 SH "$T/hG"); rc=$?
+[ $rc = 0 ] && [ -d "$eD" ] && [ "$(entries)" = 3 ] && ! echo "$out" | grep -q "over its cap" &&
+    ok "H5b: the state's cap (2 MB) counts the cold primes only (1.2 MB) - a 3-MB published product beside them removes no prime" ||
+    no "H5b the cap's direction: rc $rc entries $(entries) '$(echo "$out" | grep -i cap)'"
+rm -rf "${SR2:?}/state/off"
 # H6 THE SEEDED LIBRARY TEMPLATE PER SEED KEY: a tree whose template is at its seed key publishes it; a second tree at the same key
 # takes it (copied) before seed_home.sh make, which then has nothing to make (the fake app would fail its NULL boot)
 seed_tree() {   # <dir>: a toy tests dir with seed key inputs (a producer line: no file)
@@ -856,6 +866,18 @@ done
 [ $orc = 0 ] && [ "$(nboots)" = 2 ] && [ $okm = 1 ] &&
     ok "O1 off_first_memo: two -off boots that COMPILED (shaders 2 -> 3) and were promoted - the memo written at $ok_ for each, each product published (the box cache, its stamp, .used, .used.modules)" ||
     no "O1 off_first_memo: rc $orc boots $(nboots) memo [$(ls "$OR/memo" 2>/dev/null | tr '\n' ' ')] published [$(ls "$OR/state/off" 2>/dev/null | tr '\n' ' ')] '$(echo "$oout" | grep -E 'memo|publish|FAIL' | tail -3)'"
+# O1b A BOOT fresh_home DID NOT PROMOTE IS NEVER STAMPED, MEMOED OR PUBLISHED (the final read's F1: its "NOT promoted" refusals -
+# layers or checkpoints on, a home that fails its own manifest - left the box cache another key's, which the boot then stamped and
+# published under its own KEY): two -off boots whose homes fail their own manifest (FAKE_TORN: a manifest line naming no file) -
+# no stamp, no memo, no product. (red on 4c8e90d66: the boot's grep knew only "NOT merged" and "no promotion")
+FAKE_TORN=1 o_warm "$T/oN" d
+okn=1; for b in app-off engine-off; do
+    st="$OB/tests/.shadercache.warm-key"; [ $b = engine-off ] && st="$OB/tests/.shadercache-engine.warm-key"
+    [ ! -e "$st" ] && [ ! -e "$OR/memo/$ok_.display.$b" ] && [ ! -e "$OR/state/off/$ok_.$b" ] || okn=0
+done
+[ $orc = 0 ] && [ $okn = 1 ] && [ "$(echo "$oout" | grep -c "NOT promoted")" -ge 2 ] &&
+    ok "O1b off_unpromoted: two -off boots fresh_home refused to promote (their homes fail their own manifest) - no stamp, no memo, no product at $ok_" ||
+    no "O1b off_unpromoted: rc $orc memo [$(ls "$OR/memo" 2>/dev/null | tr '\n' ' ')] published [$(ls "$OR/state/off" 2>/dev/null | tr '\n' ' ')] '$(echo "$oout" | grep -E 'promot|memo|publish' | tail -3)'"
 fi
 if want offtake; then
 # O2 A TREE WHOSE BOX CACHE ANOTHER KEY's PROMOTION REPLACED TAKES ITS KEY's PRODUCT BACK (the census's cause (ii): one box directory
@@ -876,6 +898,19 @@ h0=$(nholds); rm -f "$T/o-booted"; out=$(FAKE_SHADERS=3 OX "$ob" --only engine-o
 [ $rc = 0 ] && [ "$((h1 - h0))" = 1 ] && [ "$(nboots)" = 1 ] && ! echo "$out" | grep -q "TAKEN from the box's published product" &&
     ok "O2 control: its product removed - the replaced engine cache boots: 1 hold ($h0 -> $h1)" ||
     no "O2 control: rc $rc holds $h0 -> $h1 boots $(nboots) '$(echo "$out" | tail -2)'"
+# O2b A TORN PRODUCT IS NEVER PUT IN THE BOX DIRECTORY (the final read's BACK: a copy taken while another tree re-publishes the
+# entry mixes two generations and cp exits 0): a toy tree's product with one layer byte flipped after its publish (its stamp and
+# layer keys still right: only its own manifest's hash catches it), the box caches replaced at another key - the take REFUSES it,
+# said; the box directory never holds the flipped byte and passes its own manifest after the call; no private copy left beside it.
+# (red on 4c8e90d66: taken - the flipped byte installed as every tree's box cache, stamped warm)
+o_warm "$T/oF" e; ob=$OB; okf=$ok_; oa=$OA
+for d in "$oa" "$OE"; do sed -i 's/ k\([12]\)$/ q\1/' "$d/cache-manifest.txt"; done
+printf 'X' | dd of="$OR/state/off/$okf.app-off/cache/hlms.1.bin" bs=1 seek=0 conv=notrunc 2>/dev/null
+out=$(FAKE_SHADERS=3 OX "$ob" --only app-off); rc=$?
+[ $rc = 0 ] && echo "$out" | grep -q "the box's published product at $okf (app-off) REFUSED" && ! echo "$out" | grep -q "TAKEN from the box's published product" &&
+    ! grep -q X "$oa/hlms.1.bin" && python3 -I "$CK" "$oa" > /dev/null 2>&1 && [ -z "$(ls -d "$oa".offtake.* 2>/dev/null)" ] &&
+    ok "O2b off_torn: a product with a flipped layer byte is REFUSED by the take - the box directory keeps whole bytes, no private copy left" ||
+    no "O2b off_torn: rc $rc box byte [$(head -c 1 "$oa/hlms.1.bin")] check [$(python3 -I "$CK" "$oa" 2>&1 | head -1)] copies [$(ls -d "$oa".offtake.* 2>/dev/null)] '$(echo "$out" | grep -E 'REFUSED|TAKEN|FAIL' | tail -2)'"
 # O3 THE PUBLISHED PRODUCTS' OWN CAP (JAH_SHADER_OFF_CAP_MB, the lead's ruling 4096): over it the least recently used product
 # goes first - and never a cold row's prime (<root>/state/cold keeps its own cap, JAH_SHADER_STATE_CAP_MB): a 700-KB cold prime
 # in the state; two trees at two keys each publish a 600-KB box cache under a 1-MB cap - the first key's product removed, the
