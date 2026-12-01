@@ -1639,7 +1639,8 @@ endif()
 # ROUGH-LOBE-HISTORY-1 stage 2C: the EMA's own lag from the slope h frames behind, n_eff = min(n + 1/2, h); sd the spread
 # of walk - conv, sigma sqrt(V(n) + 1/R); h and R read from the walk's record; derived in rough_lag.sh's header, its
 # arithmetic checked by gi.walk_rough.law) - ONE ROW PER k, each on the walk's dump (a fixture chain: .walk writes
-# it, FIXTURES_SETUP; run one k alone with `ctest -R gi.walk_rough.k14 -FS gi_walk_rough_dump`). CONVERGED is the lab's
+# it, FIXTURES_SETUP; `ctest -R gi.walk_rough.k14` runs the walk first, `-FS gi_walk_rough_dump` reuses a kept dump and
+# so never runs a walk arm: rough_lag.sh's ROUGH_LAG_WALK_ARM door, ROUGH-LOBE-HISTORY-1 2A). CONVERGED is the lab's
 # `rest 600` (GiStatus::giAtRest; rough_lag.sh derives it - the picked 600 frames it replaced). 960x540; one jahlab
 # session a row; FRAMES as the rows ran them (the sessions' measured counts, stage 2C's run).
 if(TARGET jahlab)
@@ -1670,8 +1671,8 @@ endif()
 # gi.walk_rough.law (ROUGH-LOBE-HISTORY-1 stage 2C) — THE LAG LAW's ARITHMETIC IS THE EMA's: `rough_lag.sh law` runs the
 # k rows' own allowance (LAW_PY, derived in its header) on synthetic ramps through the shader's history rule - the closed
 # form (h - 1) s exact, the bound (1 - 1/n_eff) h s under refusals and fast cuts, the allowance read from two 8-bit
-# pictures h frames apart a bound at every slope and offset and no looser than their rounding, and the floor h read back
-# from the settle the walk's record carries (one-to-one on 3..15). RED for the old forward-step form (granted 0 for a
+# pictures h frames apart a bound at every slope and offset and no looser than their rounding (h itself is read by the k
+# rows from the walk record's history_frames column, never derived). RED for the old forward-step form (granted 0 for a
 # 2.7-code lag). No card, no display.
 add_test(NAME gi.walk_rough.law COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh law)
 set_tests_properties(gi.walk_rough.law PROPERTIES LABELS "gi" TIMEOUT 60)

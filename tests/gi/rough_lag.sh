@@ -37,7 +37,7 @@
 #   walk(k) = Sum_j w_j x_(k-j), the raw estimates x iid of spread sigma, so Var = sigma^2 Sum_j w_j^2 = sigma^2 V: V = 1/n
 #   for a history of n <= h frames (the true mean), then V = q/h + (alpha / (2 - alpha))(1 - q), q = (1 - alpha)^(2(n - h)),
 #   falling with age to the floor's alpha / (2 - alpha) (1/19 at h = 10). conv(k) is the HELD REST MEAN of R frames
-#   (restLengthOf = settleFramesOf(h) = the walk's settle_frames at the lab's default tuning: 16), Var = sigma^2 / R, its
+#   (restLengthOf: the walk record's rest_length - the settle 16 at the lab's default tuning), Var = sigma^2 / R, its
 #   draws not the walk's. So sd(walk - conv) = sigma sqrt(V + 1/R). The count bounds V as it bounds the lag: a fast cut
 #   stores round(N') + 1, so b <= 1 / (n - 1/2), and V(n) is the fresh form at n - 1/2 (at least 1 frame); a saturated count
 #   (15) hides the age, and V only falls with age, so V(15) is the form at 14.5 - the youngest history that saturates.
@@ -50,8 +50,10 @@
 #   the old 1/n (a fast cut's rounding), and 1/R widens it more: at every count the term is wider than the old one.
 #   h IS READ, NEVER WRITTEN HERE: the walk's OWN stillness record carries the history's floor itself (rough-walk.tsv
 #   history_frames, GatherStatus::historyFrames: the shipped kHistoryFrames or the A/B door gather.historyFrames,
-#   OgreScreenProbeGather.cpp historyFramesOf) and the rest mean's length R beside it (settle_frames, settleFramesOf(h));
-#   the row refuses a walk whose record names no single h or no single settle.
+#   OgreScreenProbeGather.cpp historyFramesOf) and the rest mean's length R beside it (rest_length, GatherStatus::restLength:
+#   restLengthOf, the settle or the tuning's restFrames); the row refuses a walk whose record names no single h or no single
+#   R. (R is the walk session's; the converged poses run in their own session at the same lab tuning - an arm through the
+#   walk's door that moves R would part them: none does.)
 # THE SHARE ACROSS SESSIONS (measured, stage 2C): the walk and the converged pictures are byte-identical whatever the
 # session's frame index (a second session, every session 30 frames later: |walk - conv| mean and p99 equal to the digit);
 # only the twelve raw frames are other draws, so sigma is. This law's share moved 0.8338 -> 0.8345 % (k14) and 0.9336 ->
@@ -82,12 +84,19 @@
 # 960x540; one jahlab session a row. Each row prints its law's numbers as LAW lines (tests/support/lawline.h).
 # usage: rough_lag.sh law (the law's self-check: no card, no display) | rough_lag.sh <jahlab> <walk dir> walk |
 #        rough_lag.sh <jahlab> <walk dir> 14|28|59 <work dir>
+#   THE WALK's ARM DOOR (ROUGH-LOBE-HISTORY-1 stage 2A, the lead's open call 1): ROUGH_LAG_WALK_ARM=<name>=<value> in the
+#   environment hands `--arm <name>=<value>` to the WALK session's jahlab only (a measuring arm acts where the history is
+#   walked; the k rows' converged poses stay shipped) - run the rows through ctest, never with -FS (it skips the walk).
 set -u
+# THE HISTORY's COUNT CEILING is READ from the shader's own constant (LAW_PY's KCOUNT_MAX), never a hand copy
+export JAH_HISTORY_GLSL="$(dirname "$0")/../../irisgl/engine/src/rayquery/include/jah_probe_history.glsl"
 # THE LAW's ARITHMETIC (the one copy: the self-check below runs it; the header derives it)
 LAW_PY=$(cat <<'PY'
-import math
+import math, os, re
 import numpy as np
-KCOUNT_MAX = 15        # the packed count's four bits (jah_probe_history.glsl kHistoryCountMax)
+# the packed count's ceiling: jah_probe_history.glsl's kHistoryCountMax (its four bits), read from the shader
+KCOUNT_MAX = int(re.search(r'^const uint kHistoryCountMax = (\d+)u;', open(os.environ['JAH_HISTORY_GLSL']).read(),
+                           re.M).group(1))
 def lag_steps(n, h):
     """(1 - 1/n_eff) h, n_eff = min(n + 1/2, h): the lag's bound in frames of the slope at the stored count n (0: none)"""
     n = np.asarray(n, dtype=np.float64)
@@ -242,8 +251,10 @@ walk) WD=$WALK ;;
 esac
 rm -rf "$WD"; mkdir -p "$WD"
 SRC="--data-root $WD/data --env photon-rough --tier epic"
+ARM=()   # (the walk's arm door, the header: the walk session only)
+[ "$PART" = walk ] && [ -n "${ROUGH_LAG_WALK_ARM:-}" ] && ARM=(--arm "$ROUGH_LAG_WALK_ARM") && echo "gi.walk_rough.walk: ARM $ROUGH_LAG_WALK_ARM"
 session() {   # name (the script is $WD/<name>.lab)
-    "$LAB" --headless --no-stdin --size 960x540 $SRC --script "$WD/$1.lab" > "$WD/$1.log" 2>&1
+    "$LAB" --headless --no-stdin --size 960x540 $SRC "${ARM[@]}" --script "$WD/$1.lab" > "$WD/$1.log" 2>&1
     rc=$?
     grep -E '^LAB REST' "$WD/$1.log"
     [ $rc -eq 0 ] || { echo "FAIL: jahlab ($1) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR|stillness:' "$WD/$1.log" | head -5; exit 1; }
@@ -264,7 +275,7 @@ if [ "$PART" = walk ]; then
     exit 0
 fi
 K=$PART
-# THE FLOOR h AND THE REST's LENGTH R, READ from the walk's own stillness record (history_frames and settle_frames: one value
+# THE FLOOR h AND THE REST's LENGTH R, READ from the walk's own stillness record (history_frames and rest_length: one value
 # each over the walk - the header)
 TSV=$WALK/data/stillness/rough-walk.tsv
 HF=$(python3 -I -c "$LAW_PY
@@ -273,21 +284,21 @@ import csv, sys
 try:
     rows = [r for r in csv.DictReader(open(sys.argv[1]), delimiter='\t') if r['window'] == 'walk-move']
     hs = sorted({int(r['history_frames']) for r in rows})
-    settles = sorted({int(r['settle_frames']) for r in rows})
+    rests = sorted({int(r['rest_length']) for r in rows})
 except (OSError, KeyError, ValueError) as e:
     print('FAIL: the walk\'s record %s is unreadable (%s)' % (sys.argv[1], e)); sys.exit(1)
-if len(hs) != 1 or hs[0] < 1 or len(settles) != 1 or settles[0] < 1:
-    print('FAIL: the walk\'s record names no single history floor and settle (history_frames %s, settle_frames %s over %d walk '
-          'frames)' % (hs, settles, len(rows)))
+if len(hs) != 1 or hs[0] < 1 or len(rests) != 1 or rests[0] < 1:
+    print('FAIL: the walk\'s record names no single history floor and rest length (history_frames %s, rest_length %s over %d '
+          'walk frames)' % (hs, rests, len(rows)))
     sys.exit(1)
-print('%d %d' % (hs[0], settles[0]))
+print('%d %d' % (hs[0], rests[0]))
 PY
 )" "$TSV")
 [ $? -eq 0 ] || { echo "$HF"; exit 1; }
-read -r HH SETTLE <<< "$HF"
+read -r HH RLEN <<< "$HF"
 KB=$((K - HH))
 [ "$KB" -ge 0 ] || { echo "FAIL: walk frame $K is younger than the history's floor $HH: no converged pose $KB"; exit 1; }
-echo "gi.walk_rough.k$K: the history's floor h = $HH (the walk's settle $SETTLE); the slope's pose k - h = $KB"
+echo "gi.walk_rough.k$K: the history's floor h = $HH (the rest mean's length R = $RLEN); the slope's pose k - h = $KB"
 {
     printf 'row reflectionRoughnessCutoff 0\n'
     for k in $KB $K; do
@@ -425,7 +436,7 @@ if share > 0.01:
 for f in fails: print('FAIL: ' + f)
 sys.exit(1 if fails else 0)
 PY
-)" "$WD/data" "$DUMP" "$K" "$WD" "$HH" "$KB" "$SETTLE"
+)" "$WD/data" "$DUMP" "$K" "$WD" "$HH" "$KB" "$RLEN"
 rc=$?
 rm -rf "$WD/data/shots"
 rm -f "$DUMP/rough-walk-t$(printf '%03d' "$K")."*   # (this k's frame read: the walk row writes it afresh)
