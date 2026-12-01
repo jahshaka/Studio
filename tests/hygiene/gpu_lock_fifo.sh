@@ -15,10 +15,12 @@
 #   (8) the fairness law: past the long's credit (a toy allowance, JAH_GPU_PASS_ALLOW_S=2) the next short waits behind it;
 #   (9) an OVERRUN is logged and said, never cut, and its caller's next --short holds long; --short outside 1-90 is 64;
 #       --report lists the short holds and the overrun. With no short ticket, (1)-(6) are the grant order, unchanged.
+#   (b) THE BACKGROUND CLASS: a --background waiter is granted after a long one that queued after it; its ticket <n>.b, class
+#       background in its HOLD line; --background with --short refused (64).
 # THE CASES RUN SIDE BY SIDE, EACH ON ITS OWN PRIVATE LOCK (V2 plan 0.2's source.row_budget red, 2026-11-21: run one after
 # another its holds summed 9 s of sleeps and the row read 11.6 s solo against its 10-s class budget): every law here is a law of
-# ONE lock's queue, so seven locks - (1); (2); (3)+(5)+(4), which share one because (4) reads what (3) and (5) left; (6); (7); (8);
-# (9) - are independent proofs at once. Each keeps its own sleeps as its margins (CODING_RULES §6), none shortened; the row's wall is the
+# ONE lock's queue, so eight locks - (1); (2); (3)+(5)+(4), which share one because (4) reads what (3) and (5) left; (6); (7); (8);
+# (9); (b) - are independent proofs at once. Each keeps its own sleeps as its margins (CODING_RULES §6), none shortened; the row's wall is the
 # longest chain's.
 # usage: gpu_lock_fifo.sh <the tree's scripts/gpu-exclusive.sh>
 set -u
@@ -160,9 +162,25 @@ want "$([ $rx = 64 ] && [ $ry = 64 ] && grep -q 'takes the hold.s declared secon
 want "$(grep -q '^SHORT HOLDS - 1: ' "$T/R9.out" && grep -q 'OVERRUNS (a fault of the caller) - 1:' "$T/R9.out" && grep -q 'declared 1 s, held [23] s .* O9' "$T/R9.out" && echo 1)" \
      "(9) --report: the one short hold (P9 held long), the overrun listed ($(grep -E '^SHORT|declared' "$T/R9.out" | tr '\n' '|'))"
 }
-for c in 1 2 35 6 7 8 9; do ( export JAH_GPU_LOCK="$T/lock${c:0:1}"; "chain$c" ) > "$T/chain$c.out" 2>&1 & done
+chainb() {
+# (b) THE BACKGROUND CLASS (WORKFLOW-REDESIGN-1 S2B): a holder, a --background waiter, then a LONG one that queued after it: the
+# long is granted first (a .b ticket is the head only when no other live ticket waits); the .b ticket's name <n>.b, its HOLD line's
+# class `background`; --background with --short refused (64) (red on the base: first come, first served, and --background a command)
+local g=$T/grantsb
+"$LOCKSH" --label Hb sh -c "echo Hb >> '$g'; sleep 1.2" > /dev/null 2>&1 &
+sleep 0.3
+"$LOCKSH" --background --label Bb sh -c "echo Bb >> '$g'" > /dev/null 2>&1 &
+sleep 0.3
+"$LOCKSH" --label Lb sh -c "echo Lb >> '$g'" > /dev/null 2>&1 &
 wait
-cat "$T/chain1.out" "$T/chain2.out" "$T/chain35.out" "$T/chain6.out" "$T/chain7.out" "$T/chain8.out" "$T/chain9.out"
+"$LOCKSH" --background --short 5 --label Xb true > /dev/null 2>&1; rx=$?
+want "$([ "$(tr '\n' ' ' < "$g")" = "Hb Lb Bb " ] && echo 1)" "(b) a background ticket waits behind a later long one: $(tr '\n' ' ' < "$g")(want Hb Lb Bb)"
+want "$(grep -qP '^HOLD\t\d{12}\.b\t\d+\t\S+\t[0-9.]+\tBb\tbackground$' "$JAH_GPU_LOCK.holds" && [ $rx = 64 ] && echo 1)" \
+     "(b) the hold log: the background ticket <n>.b, class background; --background --short refused ($rx, want 64)"
+}
+for c in 1 2 35 6 7 8 9 b; do ( export JAH_GPU_LOCK="$T/lock${c:0:1}"; "chain$c" ) > "$T/chain$c.out" 2>&1 & done
+wait
+cat "$T/chain1.out" "$T/chain2.out" "$T/chain35.out" "$T/chain6.out" "$T/chain7.out" "$T/chain8.out" "$T/chain9.out" "$T/chainb.out"
 fails=$(cat "$T"/chain*.out "$T/c0.out" 2>/dev/null | grep -c '^  FAIL')
 echo "tooling.gpu_lock_fifo: $([ $fails -eq 0 ] && echo PASS || echo FAIL)"
 exit $(( fails > 0 ))

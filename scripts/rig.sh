@@ -10,7 +10,9 @@
 #                            home/ are made. Prints DISPLAY, the data root and the CPUs; --env prints them as shell
 #                            assignments for `eval` (DISPLAY, JAH_RIG_DATA, JAH_CPUS, RIG_STARTED=1|0). A rig already up in
 #                            the tree is reused, said, RIG_STARTED=0 (a script brings down only a rig it started).
-#   rig.sh run <label> [--run-timeout S] [--wait-max S] [--short S] -- <cmd...>
+#   rig.sh run <label> [--run-timeout S] [--wait-max S] [--short S | --background] -- <cmd...>
+#                            (--background: the lock's BACKGROUND class - the head only when no other ticket waits, the
+#                            card given up to any waiting one between its chunks; gpu-exclusive.sh's header)
 #                            <cmd> on the tree's rig, holding the card: this tree's scripts/gpu-exclusive.sh --label <label>
 #                            (the ticket queue, the hold log, the hold's cgroup). --short S (1-90) DECLARES the hold short - one
 #                            row (`ctest -R '^<row>$'`), one trial: it passes a waiting long call at its row boundary (CODING_RULES
@@ -187,6 +189,7 @@ cmd_run() {
     while [ "$#" -gt 0 ]; do
         case "$1" in
             --run-timeout|--wait-max|--short) lockopts+=("$1" "${2:?$1 needs seconds}"); shift 2 ;;
+            --background) lockopts+=("$1"); shift ;;
             --) shift; break ;;
             *) break ;;
         esac

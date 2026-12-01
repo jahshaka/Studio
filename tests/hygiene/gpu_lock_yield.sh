@@ -7,7 +7,10 @@
 #       at the boundary S takes the card and the hold takes it back BEFORE W2 - the grants r1 S r2 W2; the hold's HOLD line for
 #       <n>.y1, its DONE lines paired, its end line "passed by 1 short hold(s)";
 #   (b) THE LAW: with no allowance (JAH_GPU_PASS_ALLOW_S=0, the toy allowance) the short has no credit - no yield: r1 r2 W2 S;
-#   (c) A FIXTURE's ROWS ARE ONE CHUNK: f1 (FIXTURES_SETUP FX) and f2 (FIXTURES_REQUIRED FX) - S never runs between them: f1 f2 S.
+#   (c) A FIXTURE's ROWS ARE ONE CHUNK: f1 (FIXTURES_SETUP FX) and f2 (FIXTURES_REQUIRED FX) - S never runs between them: f1 f2 S;
+#   (d) A BACKGROUND HOLD YIELDS TO ANY WAITER (WORKFLOW-REDESIGN-1 S2B): a --background hold of r1, r2; while r1 runs a LONG W2
+#       queues (no credit asked): at the boundary W2 takes the card and the hold takes it back after - r1 W2 r2; its HOLD lines'
+#       class `background`, its re-entry <n>.b.y1; (e) its CONTROL: the same hold with nobody waiting - r1 r2, no yield segment.
 # Red once with the door removed (spikes/lane-c/red-once/tooling.gpu_lock_yield.txt): (a) read r1 r2 S W2.
 # usage: gpu_lock_yield.sh <the tree's scripts/gpu-exclusive.sh>
 set -u
@@ -68,6 +71,22 @@ printf '%s\n' "add_test(f1 \"/bin/bash\" \"$T/row.sh\" \"$T/gc\" \"f1\" \"$T/goc
     touch "$T/goc"
     wait
 ) &
+# (d) a background hold and a long waiter; (e) the background hold alone
+build "$T/bd" "$T/gd" "$T/god"; build "$T/be" "$T/ge" "$T/goe"
+(
+    JAH_GPU_LOCK="$T/md" "$W" --background --label B python3 "$RR" -- ctest --test-dir "$T/bd" > "$T/md.B.out" 2>&1 &
+    until_ok "row 1 of B" grep -qs . "$T/gd"
+    JAH_GPU_LOCK="$T/md" "$W" --label W2 sh -c "echo W2 >> '$T/gd'" > /dev/null 2>&1 &
+    until_ok "W2's ticket (d)" ticket_of "$T/md" W2
+    touch "$T/god"
+    wait
+) &
+(
+    JAH_GPU_LOCK="$T/me" "$W" --background --label B python3 "$RR" -- ctest --test-dir "$T/be" > "$T/me.B.out" 2>&1 &
+    until_ok "row 1 of B (e)" grep -qs . "$T/ge"
+    touch "$T/goe"
+    wait
+) &
 wait
 ga=$(tr '\n' ' ' < "$T/ga"); gb=$(tr '\n' ' ' < "$T/gb"); gc=$(tr '\n' ' ' < "$T/gc")
 [ "$ga" = "r1 S r2 W2 " ] && ok "(a) the long hold passed the card to the waiting short at its row boundary and took it back before the later long: $ga" \
@@ -78,4 +97,12 @@ h=$(grep -cP '^HOLD\t\d{12}\.y1\t\d+\t\S+\t[0-9.]+\tL\tlong$' "$T/ma.holds"); d=
     || bad "(a) the hold log: HOLD .y1 $h (want 1), DONE $d (want 4), DONE .y1 $dy (want 1); end line: $(grep '^rig.sh: passed' "$T/ma.L.out")"
 [ "$gb" = "r1 r2 W2 S " ] && ok "(b) no allowance, no yield: $gb" || bad "(b) the grants '$gb' (want r1 r2 W2 S)"
 [ "$gc" = "f1 f2 S " ] && ok "(c) a fixture's rows are one chunk: $gc" || bad "(c) the grants '$gc' (want f1 f2 S)"
+gd=$(tr '\n' ' ' < "$T/gd"); ge=$(tr '\n' ' ' < "$T/ge")
+hb=$(grep -cP '^HOLD\t\d{12}\.b\t\d+\t\S+\t[0-9.]+\tB\tbackground$' "$T/md.holds"); hy=$(grep -cP '^HOLD\t\d{12}\.b\.y1\t\d+\t\S+\t[0-9.]+\tB\tbackground$' "$T/md.holds")
+[ "$gd" = "r1 W2 r2 " ] && [ "$hb" = 1 ] && [ "$hy" = 1 ] \
+    && ok "(d) a background hold gave the card to a waiting LONG at its row boundary and took it back after: $gd; HOLD <n>.b and <n>.b.y1, class background" \
+    || bad "(d) the grants '$gd' (want r1 W2 r2), HOLD .b $hb .b.y1 $hy (want 1 1) - B said: $(tr '\n' '|' < "$T/md.B.out")"
+[ "$ge" = "r1 r2 " ] && [ "$(grep -c '\.y[0-9]' "$T/me.holds")" = 0 ] && [ "$(grep -c '^HOLD' "$T/me.holds")" = 1 ] \
+    && ok "(e) the control: a background hold with nobody waiting never yields: $ge, one HOLD line" \
+    || bad "(e) the control: '$ge' (want r1 r2), holds: $(tr '\t\n' ' |' < "$T/me.holds")"
 if [ "$fails" = 0 ]; then echo "tooling.gpu_lock_yield: PASSED"; else echo "tooling.gpu_lock_yield: FAILED ($fails)"; exit 1; fi
