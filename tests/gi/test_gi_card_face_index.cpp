@@ -1,224 +1,318 @@
-// gi.card_face_index (GT1-CARDINDEX, the lead's ruling 2026-12-01) - THE INDEXED CARD PICK IS THE FULL SCAN's, BIT FOR BIT.
-// jahCardPick (irisgl rayquery/include/jah_rq_card.glsl) reads only the face buckets of the hit's instance whose cone can
-// pass the facing floor (irisgl engine/src/CardFaceIndex.h: the index, its cone bound and its proof), and breaks a tie of
-// facings by the LOWEST card index. THE LAW: over generated instances (axis-aligned boxes, rotated boxes split into many
-// cards, random axes, any partition into buckets, mirror pairs whose facings tie bit for bit across buckets) and hits
-// (random normals, a card's own axis, normals whose facing with a card sits within float steps of 0.05), with every other
-// test of the pick (captured, inside the card, the depth window) a random verdict per card and hit, the indexed scan's card
-// equals the full scan's (the first card in index order with the largest facing over 0.05) on EVERY hit. Both scans are
-// written here in the shader's order with its float arithmetic; the index is the engine's own builder.
-// THE CONTROLS (each must read above zero): buckets skipped by their cone, ties resolved across buckets to the lower index,
-// hits with a passing facing within 1e-4 of the floor.
-#include "irisgl/engine/src/CardFaceIndex.h"
+// gi.card_face_index (GT1-CARDINDEX, the lead's ruling (b) 2026-12-01) - THE GRID PICK IS THE FULL SCAN's, BIT FOR BIT.
+// jahCardPick (irisgl rayquery/include/jah_rq_card.glsl) reads, per face grid the hit's instance holds a card of, only the
+// cell the hit's position names and the neighbour across an edge within 1/64 cell (irisgl engine/src/CardGrid.h: the
+// record, its builder and the proof), each candidate with the full scan's tests, a tie of facings to the LOWER card index.
+// THE LAW: over generated instances (1-5 grids of 1-4 x 1-4 cells, axis-aligned and rotated frames, near the origin and
+// up to 9 km out, unsplit cells from 5 mm, coplanar overlapping grids whose facings tie bit for bit, a quarter of the
+// cells HOLES) and hits (inside a card, ON an inner cell edge and corner within float steps, on the grid's outer edge,
+// anywhere around; the card's own axis, a turned one, any), with the captured flag and the depth tests a random verdict
+// per card and hit, the grid pick's card equals the full scan's (the first card in index order with the largest facing
+// over 0.05 whose u and v lie in [0, 1]) on EVERY hit. The card rows are syncBuffers' float arithmetic, the cells' centres
+// layoutCards', the grid records the engine's own builder (buildCardGrids), the pick the shader's order.
+// THE BOUND (CardGrid.h): every passing card's u (v) differs from the grid's f minus its column by under 1/128 cell.
+// THE CONTROLS (each must read above zero): answers from a NEIGHBOUR cell (the edge rule), ties a lower index won, hole
+// candidates, grids the span rejected, answers at the far instances (origins up to 9 km out).
+#include "irisgl/engine/src/CardGrid.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <random>
+#include <vector>
 
-using jahshaka::engine::detail::CardFaceIndex;
-using jahshaka::engine::detail::buildCardFaceIndex;
-using jahshaka::engine::detail::kCardFaceBuckets;
+using namespace jahshaka::engine::detail;
 
 namespace {
 
+struct V3 {
+    float x, y, z;
+};
+// Ogre's Vector3 arithmetic, component by component, and its dotProduct's order
+V3 add(V3 a, V3 b) { return V3{ a.x + b.x, a.y + b.y, a.z + b.z }; }
+V3 mul(V3 a, float s) { return V3{ a.x * s, a.y * s, a.z * s }; }
+float dotV(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+float dot3(const float *a, const float *p) { return a[0] * p[0] + a[1] * p[1] + a[2] * p[2]; }
+
 struct Card {
-    float a[3];
-    unsigned char bucket;
+    CardGridCard g;
+    float rowU[4], rowV[4], axis[3];   ///< its GPU record's rows (syncBuffers' arithmetic)
     bool captured;
+    unsigned grid, cellU, cellV;       ///< the record it went into, its cell
 };
 
-float dot3(const float *a, const float *n) { return a[0] * n[0] + a[1] * n[1] + a[2] * n[2]; }
-
-/// jah_rq_card.glsl's jahCardBucket (SurfaceCache's bucketOf).
-unsigned char bucketOf(const float *n) {
-    const float ax = std::fabs(n[0]), ay = std::fabs(n[1]), az = std::fabs(n[2]);
-    const unsigned axis = (ax >= ay && ax >= az) ? 0u : (ay >= az ? 1u : 2u);
-    return static_cast<unsigned char>(2u * axis + (n[axis] < 0.0f ? 1u : 0u));
+/// syncBuffers' card record rows (OgreSurfaceCache.cpp, the same float arithmetic).
+void cardRows(Card &c) {
+    const V3 centre{ c.g.centre[0], c.g.centre[1], c.g.centre[2] }, u{ c.g.u[0], c.g.u[1], c.g.u[2] },
+        v{ c.g.v[0], c.g.v[1], c.g.v[2] };
+    const float invU = 1.0f / (2.0f * c.g.halfU), invV = 1.0f / (2.0f * c.g.halfV);
+    c.rowU[0] = u.x * invU; c.rowU[1] = u.y * invU; c.rowU[2] = u.z * invU;
+    c.rowU[3] = 0.5f - dotV(centre, u) * invU;
+    c.rowV[0] = v.x * invV; c.rowV[1] = v.y * invV; c.rowV[2] = v.z * invV;
+    c.rowV[3] = 0.5f - dotV(centre, v) * invV;
+    std::memcpy(c.axis, c.g.d, sizeof(c.axis));
 }
 
-void normalise(float *v) {
-    const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    v[0] /= l; v[1] /= l; v[2] /= l;
+bool inside(const Card &c, const float *p) {
+    const float u = dot3(c.rowU, p) + c.rowU[3], v = dot3(c.rowV, p) + c.rowV[3];
+    return !(u < 0.0f || u > 1.0f || v < 0.0f || v > 1.0f);
 }
 
-/// THE FULL SCAN, as jahCardPick read before the index: index order, strict >.
-int fullScan(const std::vector<Card> &cards, const float *n, const std::vector<char> &pass) {
+/// THE FULL SCAN, as jahCardPick read before the grids: index order, strict >.
+int fullScan(const std::vector<Card> &cards, unsigned firstCard, const float *p, const float *n,
+             const std::vector<char> &pass) {
     int best = -1;
     float bestFacing = 0.05f;
-    for (unsigned i = 0; i < cards.size(); ++i) {
-        if (!cards[i].captured) continue;
-        const float facing = dot3(cards[i].a, n);
+    for (unsigned k = 0; k < cards.size(); ++k) {
+        const Card &c = cards[k];
+        if (!c.captured) continue;
+        const float facing = dot3(c.axis, n);
         if (facing <= bestFacing) continue;
-        if (!pass[i]) continue;
-        best = int(i);
+        if (!inside(c, p) || !pass[k]) continue;
+        best = int(firstCard + k);
         bestFacing = facing;
     }
     return best;
 }
 
 struct Counts {
-    long long skipped = 0, crossTies = 0, edges = 0;
+    long long neighbour = 0, ties = 0, holes = 0, spanRejected = 0, far = 0, candidates = 0;
 };
 
-/// THE INDEXED SCAN, as jahCardPick reads now: the buckets in order, a bucket only past its cone, the tie to the lower index.
-int indexedScan(const std::vector<Card> &cards, const CardFaceIndex &fx, const float *n, const std::vector<char> &pass,
-                Counts &counts) {
-    int best = -1;
+float bitsF(unsigned w) {
+    float f;
+    std::memcpy(&f, &w, sizeof(f));
+    return f;
+}
+
+/// THE GRID PICK, as jahCardPick reads now (its order, its tests).
+int gridPick(const std::vector<Card> &cards, unsigned firstCard, const std::vector<unsigned> &recs, unsigned grids,
+             const float *p, const float *n, const std::vector<char> &pass, Counts &counts) {
+    bool ok = false;
+    unsigned best = 0xFFFFFFFFu;
     float bestFacing = 0.05f;
-    for (unsigned b = 0; b < kCardFaceBuckets; ++b) {
-        const float *cone = fx.cone[b].data();
-        if (!(dot3(cone, n) > cone[3])) {
-            if (fx.count[b]) ++counts.skipped;
+    bool fromNeighbour = false;
+    for (unsigned g = 0; g < grids; ++g) {
+        const unsigned *rec = &recs[size_t(g) * 4u * kCardGridEntries];
+        const float axis[3] = { bitsF(rec[8]), bitsF(rec[9]), bitsF(rec[10]) };
+        const float gridFacing = dot3(axis, n);
+        if (gridFacing < bestFacing || (gridFacing == bestFacing && !ok)) continue;
+        const float ru[4] = { bitsF(rec[0]), bitsF(rec[1]), bitsF(rec[2]), bitsF(rec[3]) };
+        const float rv[4] = { bitsF(rec[4]), bitsF(rec[5]), bitsF(rec[6]), bitsF(rec[7]) };
+        const unsigned splitU = std::min(rec[11] & 0xFFu, 4u), splitV = std::min(rec[11] >> 8u, 4u);
+        const float fu = dot3(ru, p) + ru[3], fv = dot3(rv, p) + rv[3];
+        unsigned u0, u1, v0, v1;
+        if (!cardGridSpan(fu, splitU, u0, u1) || !cardGridSpan(fv, splitV, v0, v1)) {
+            ++counts.spanRejected;
             continue;
         }
-        for (unsigned k = 0; k < fx.count[b]; ++k) {
-            const unsigned i = fx.order[fx.first[b] + k];
-            if (!cards[i].captured) continue;
-            const float facing = dot3(cards[i].a, n);
-            if (facing < bestFacing || (facing == bestFacing && !(best >= 0 && int(i) < best))) continue;
-            if (!pass[i]) continue;
-            if (best >= 0 && facing == bestFacing) ++counts.crossTies;
-            best = int(i);
+        for (unsigned q = 0; q < 4u; ++q) {
+            const unsigned cu = u0 + (q & 1u), cv = v0 + (q >> 1u);
+            if (cu > u1 || cv > v1) continue;
+            const unsigned i = cardGridCell(rec, cu + splitU * cv);
+            if (i == kCardGridHole) {
+                ++counts.holes;
+                continue;
+            }
+            ++counts.candidates;
+            const Card &c = cards[i - firstCard];
+            if (!c.captured) continue;
+            const float facing = dot3(c.axis, n);
+            const bool wins = facing > bestFacing || (facing == bestFacing && ok && i < best);
+            if (!wins) {
+                if (ok && facing == bestFacing && inside(c, p) && pass[i - firstCard]) ++counts.ties;
+                continue;
+            }
+            if (!inside(c, p) || !pass[i - firstCard]) continue;
+            ok = true;
+            best = i;
             bestFacing = facing;
+            fromNeighbour = (splitU > 1u && float(cu) != std::floor(fu)) || (splitV > 1u && float(cv) != std::floor(fv));
         }
     }
-    return best;
+    if (ok && fromNeighbour) ++counts.neighbour;
+    return ok ? int(best) : -1;
 }
 
 }   // namespace
 
 int main() {
-    std::mt19937 rng(0x6a1c4d5u);
+    std::mt19937 rng(0x6a1c4d6u);
     std::uniform_real_distribution<float> u01(0.0f, 1.0f), u11(-1.0f, 1.0f);
     auto randomUnit = [&](float *v) {
-        do { v[0] = u11(rng); v[1] = u11(rng); v[2] = u11(rng); } while (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] < 0.01f);
-        normalise(v);
+        float l2;
+        do {
+            v[0] = u11(rng); v[1] = u11(rng); v[2] = u11(rng);
+            l2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+        } while (l2 < 0.01f || l2 > 1.0f);
+        const float l = std::sqrt(l2);
+        v[0] /= l; v[1] /= l; v[2] /= l;
     };
-    const float box[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
-    const unsigned kInstances = 6000u, kHits = 96u;
+    const V3 triad[3][3] = { { { 0, 1, 0 }, { 0, 0, 1 }, { 1, 0, 0 } },
+                             { { 0, 0, 1 }, { 1, 0, 0 }, { 0, 1, 0 } },
+                             { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } } };
+    const unsigned kInstances = 4000u, kHits = 96u;
     long long hits = 0, fails = 0;
+    double maxDev = 0.0;
     Counts counts;
+    std::vector<unsigned> recs;
     for (unsigned inst = 0; inst < kInstances; ++inst) {
-        const unsigned kind = inst % 5u;
-        std::vector<Card> cards;
-        auto add = [&](const float *a, unsigned splits) {
-            for (unsigned s = 0; s < splits; ++s) {
-                Card c{};
-                c.a[0] = a[0]; c.a[1] = a[1]; c.a[2] = a[2];
-                c.bucket = bucketOf(a);
-                c.captured = u01(rng) < 0.9f;
-                cards.push_back(c);
-            }
-        };
-        if (kind == 0u || kind == 1u) {
-            // a box's six faces, axis-aligned or turned by a random rotation (the axis of a unit quaternion's turn), each
-            // face split into 1..4 cards - and in a random face order (the layout's)
-            float q[4];
-            q[0] = u11(rng); q[1] = u11(rng); q[2] = u11(rng); q[3] = u11(rng);
-            const float ql = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-            for (float &x : q) x /= ql;
-            for (unsigned f = 0; f < 6u; ++f) {
-                const float *v = box[(f + inst) % 6u];
-                float a[3] = { v[0], v[1], v[2] };
-                if (kind == 1u) {
-                    // v' = v + 2 w x (w x v + s v), w = q.xyz, s = q.w
-                    const float w[3] = { q[0], q[1], q[2] }, s = q[3];
-                    const float t[3] = { w[1] * v[2] - w[2] * v[1] + s * v[0], w[2] * v[0] - w[0] * v[2] + s * v[1],
-                                         w[0] * v[1] - w[1] * v[0] + s * v[2] };
-                    a[0] = v[0] + 2.0f * (w[1] * t[2] - w[2] * t[1]);
-                    a[1] = v[1] + 2.0f * (w[2] * t[0] - w[0] * t[2]);
-                    a[2] = v[2] + 2.0f * (w[0] * t[1] - w[1] * t[0]);
+        const bool far = inst % 8u == 7u;
+        const unsigned G = 1u + unsigned(u01(rng) * 5.0f) % 5u;
+        const unsigned firstCard = unsigned(u01(rng) * 200.0f);
+        std::vector<CardGridCard> layout;
+        V3 u{}, v{}, d{}, origin{};
+        float faceHalfU = 0.0f, faceHalfV = 0.0f;
+        for (unsigned g = 0; g < G; ++g) {
+            if (g > 0u && u01(rng) < 0.3f) {
+                // A COPLANAR NEIGHBOUR (a second desc along the same axis): the same frame's floats, overlapping the last
+                origin = add(add(origin, mul(u, u11(rng) * faceHalfU)), mul(v, u11(rng) * faceHalfV));
+            } else {
+                const unsigned t = unsigned(u01(rng) * 3.0f) % 3u;
+                const float sign = u01(rng) < 0.5f ? -1.0f : 1.0f;
+                u = triad[t][0]; v = triad[t][1]; d = mul(triad[t][2], sign);
+                if (inst % 2u == 1u) {
+                    // turned by a random unit quaternion (Ogre's rot * axis, through its matrix)
+                    float q[4];
+                    q[0] = u11(rng); q[1] = u11(rng); q[2] = u11(rng); q[3] = u11(rng);
+                    const float ql = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+                    for (float &x : q) x /= ql;
+                    const float x = q[0], y = q[1], z = q[2], w = q[3];
+                    const float m[3][3] = { { 1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y) },
+                                            { 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x) },
+                                            { 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y) } };
+                    auto turn = [&](V3 a) {
+                        return V3{ m[0][0] * a.x + m[0][1] * a.y + m[0][2] * a.z, m[1][0] * a.x + m[1][1] * a.y + m[1][2] * a.z,
+                                   m[2][0] * a.x + m[2][1] * a.y + m[2][2] * a.z };
+                    };
+                    u = turn(u); v = turn(v); d = turn(d);
                 }
-                add(a, 1u + unsigned(u01(rng) * 4.0f) % 4u);
+                const float reach = far ? 9000.0f : 20.0f;
+                origin = V3{ u11(rng) * reach, u11(rng) * reach, u11(rng) * reach };
             }
-        } else if (kind == 2u) {
-            const unsigned m = 1u + unsigned(u01(rng) * 40.0f) % 40u;
-            for (unsigned k = 0; k < m; ++k) {
-                float a[3];
-                randomUnit(a);
-                add(a, 1u);
-            }
-        } else if (kind == 3u) {
-            // MIRROR PAIRS: ( p, q, r ) in one bucket and ( q, p, r ) in another, the later-visited bucket's card FIRST in
-            // index order - a normal with equal x and y faces both by the same float (a sum's order does not round)
-            const unsigned m = 1u + unsigned(u01(rng) * 6.0f) % 6u;
-            for (unsigned k = 0; k < m; ++k) {
-                float p[3];
-                randomUnit(p);
-                float a[3] = { std::fabs(p[0]), std::fabs(p[1]), p[2] };
-                if (a[0] > a[1]) std::swap(a[0], a[1]);   // ( small, large ): bucket +y or a z bucket
-                const float b[3] = { a[1], a[0], a[2] };
-                add(a, 1u);
-                add(b, 1u);
-            }
-        } else {
-            // ANY PARTITION: random axes in random buckets (the cones of many, and of cancelling, axes)
-            const unsigned m = 1u + unsigned(u01(rng) * 24.0f) % 24u;
-            for (unsigned k = 0; k < m; ++k) {
-                float a[3];
-                randomUnit(a);
-                add(a, 1u);
-                cards.back().bucket = static_cast<unsigned char>(unsigned(u01(rng) * 6.0f) % 6u);
+            const unsigned splitU = 1u + unsigned(u01(rng) * 4.0f) % 4u, splitV = 1u + unsigned(u01(rng) * 4.0f) % 4u;
+            // a SPLIT side's cell is at least 1 m (layoutCards' split rule); an unsplit one any card's size
+            const float cellU = splitU > 1u ? 0.5f + 2.5f * u01(rng) : 0.005f + 3.0f * u01(rng);
+            const float cellV = splitV > 1u ? 0.5f + 2.5f * u01(rng) : 0.005f + 3.0f * u01(rng);
+            faceHalfU = cellU * float(splitU);
+            faceHalfV = cellV * float(splitV);
+            const unsigned gridFirst = unsigned(layout.size());
+            for (unsigned sv2 = 0; sv2 < splitV; ++sv2) {
+                for (unsigned su2 = 0; su2 < splitU; ++su2) {
+                    // layoutCards' cell: its half sizes and its centre, in its float arithmetic
+                    CardGridCard c{};
+                    c.halfU = faceHalfU / float(splitU);
+                    c.halfV = faceHalfV / float(splitV);
+                    const V3 centre = add(add(origin, mul(u, (2.0f * su2 + 1.0f - float(splitU)) * c.halfU)),
+                                          mul(v, (2.0f * sv2 + 1.0f - float(splitV)) * c.halfV));
+                    c.centre[0] = centre.x; c.centre[1] = centre.y; c.centre[2] = centre.z;
+                    c.u[0] = u.x; c.u[1] = u.y; c.u[2] = u.z;
+                    c.v[0] = v.x; c.v[1] = v.y; c.v[2] = v.z;
+                    c.d[0] = d.x; c.d[1] = d.y; c.d[2] = d.z;
+                    c.index = unsigned(layout.size());
+                    c.gridFirst = gridFirst;
+                    c.splitU = splitU;
+                    c.splitV = splitV;
+                    layout.push_back(c);
+                }
             }
         }
-        std::vector<float> axes(cards.size() * 3u);
-        std::vector<unsigned char> buckets(cards.size());
-        for (size_t i = 0; i < cards.size(); ++i) {
-            for (unsigned j = 0; j < 3u; ++j) axes[3u * i + j] = cards[i].a[j];
-            buckets[i] = cards[i].bucket;
+        // THE RESIDENT SUBSET (a quarter of the cells holes), in layout order: the card table's block
+        std::vector<Card> cards;
+        std::vector<CardGridCard> heldG;
+        for (const CardGridCard &g : layout) {
+            if (u01(rng) < 0.25f) continue;
+            Card c{};
+            c.g = g;
+            cardRows(c);
+            c.captured = u01(rng) < 0.9f;
+            cards.push_back(c);
+            heldG.push_back(g);
         }
-        CardFaceIndex fx;
-        buildCardFaceIndex(axes.data(), buckets.data(), unsigned(cards.size()), fx);
+        if (cards.empty()) continue;
+        recs.assign(size_t(cards.size()) * 4u * kCardGridEntries, 0u);
+        const unsigned grids = buildCardGrids(heldG.data(), unsigned(heldG.size()), firstCard, recs.data());
+        for (unsigned g = 0; g < grids; ++g) {   // (each card's record and cell, for the bound)
+            const unsigned *rec = &recs[size_t(g) * 4u * kCardGridEntries];
+            const unsigned sU = rec[11] & 0xFFu;
+            for (unsigned cell = 0; cell < kCardGridCells; ++cell) {
+                if (cardGridCell(rec, cell) == kCardGridHole) continue;
+                Card &c = cards[cardGridCell(rec, cell) - firstCard];
+                c.grid = g;
+                c.cellU = cell % sU;
+                c.cellV = cell / sU;
+            }
+        }
 
         std::vector<char> pass(cards.size());
         for (unsigned h = 0; h < kHits; ++h) {
-            float n[3];
-            const unsigned hk = h % 4u;
             const Card &ref = cards[unsigned(u01(rng) * float(cards.size())) % cards.size()];
-            if (hk == 0u) {
-                randomUnit(n);
-            } else if (hk == 1u) {
-                n[0] = ref.a[0]; n[1] = ref.a[1]; n[2] = ref.a[2];   // a card's own axis
-                normalise(n);
+            const V3 cu{ ref.g.u[0], ref.g.u[1], ref.g.u[2] }, cv{ ref.g.v[0], ref.g.v[1], ref.g.v[2] },
+                cd{ ref.g.d[0], ref.g.d[1], ref.g.d[2] }, cc{ ref.g.centre[0], ref.g.centre[1], ref.g.centre[2] };
+            const unsigned hk = h % 5u;
+            float s = u11(rng), t = u11(rng);
+            const float tiny = 4e-6f;
+            if (hk == 1u) {
+                s = (u01(rng) < 0.5f ? -1.0f : 1.0f) + u11(rng) * tiny;   // ON an edge of the cell (inner or outer)
             } else if (hk == 2u) {
-                // equal x and y (the mirror pairs' tie), any z
-                const float xy = u11(rng), z = u11(rng);
-                n[0] = xy; n[1] = xy; n[2] = z;
-                if (std::fabs(xy) < 0.05f) n[0] = n[1] = 0.5f;
-                normalise(n);
-            } else {
-                // THE FLOOR's EDGE: a normal whose facing with a card is 0.05 to within float steps
-                float p[3];
-                randomUnit(p);
-                const float a[3] = { ref.a[0], ref.a[1], ref.a[2] };
-                const float d = dot3(p, a);
-                float t[3] = { p[0] - d * a[0], p[1] - d * a[1], p[2] - d * a[2] };
-                if (t[0] * t[0] + t[1] * t[1] + t[2] * t[2] < 1e-6f) { t[0] = a[1]; t[1] = a[2]; t[2] = a[0]; }
-                normalise(t);
-                const float c = 0.05f + (u01(rng) - 0.5f) * 2e-6f, s = std::sqrt(1.0f - c * c);
-                n[0] = c * a[0] + s * t[0]; n[1] = c * a[1] + s * t[1]; n[2] = c * a[2] + s * t[2];
-                normalise(n);
+                s = (u01(rng) < 0.5f ? -1.0f : 1.0f) + u11(rng) * tiny;   // ON a corner
+                t = (u01(rng) < 0.5f ? -1.0f : 1.0f) + u11(rng) * tiny;
+            } else if (hk == 3u) {
+                s *= 3.0f;   // anywhere around it
+                t *= 3.0f;
             }
-            for (size_t i = 0; i < cards.size(); ++i) pass[i] = u01(rng) < 0.7f;
-            const int want = fullScan(cards, n, pass);
-            const int got = indexedScan(cards, fx, n, pass, counts);
+            V3 P = add(add(add(cc, mul(cu, s * ref.g.halfU)), mul(cv, t * ref.g.halfV)), mul(cd, u11(rng) * 0.1f));
+            if (hk == 4u) P = add(cc, mul(cd, 0.01f));   // the card's centre (a coplanar neighbour's tie)
+            const float p[3] = { P.x, P.y, P.z };
+            float n[3];
+            const float nk = u01(rng);
+            if (nk < 0.6f) {
+                n[0] = ref.g.d[0]; n[1] = ref.g.d[1]; n[2] = ref.g.d[2];   // the card's own axis
+            } else if (nk < 0.85f) {
+                float r[3];
+                randomUnit(r);
+                n[0] = ref.g.d[0] + 0.4f * r[0]; n[1] = ref.g.d[1] + 0.4f * r[1]; n[2] = ref.g.d[2] + 0.4f * r[2];
+                const float l = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+                n[0] /= l; n[1] /= l; n[2] /= l;
+            } else {
+                randomUnit(n);
+            }
+            for (size_t k = 0; k < cards.size(); ++k) pass[k] = u01(rng) < 0.85f;
+            const int want = fullScan(cards, firstCard, p, n, pass);
+            const int got = gridPick(cards, firstCard, recs, grids, p, n, pass, counts);
             ++hits;
-            if (want >= 0) {
-                const float f = dot3(cards[unsigned(want)].a, n);
-                if (f > 0.05f && f <= 0.0501f) ++counts.edges;
+            if (far && want >= 0) ++counts.far;
+            // THE BOUND: each card inside, its u (v) against its grid's f less its column (row)
+            for (const Card &c : cards) {
+                if (!inside(c, p)) continue;
+                const unsigned *rec = &recs[size_t(c.grid) * 4u * kCardGridEntries];
+                const float ru[4] = { bitsF(rec[0]), bitsF(rec[1]), bitsF(rec[2]), bitsF(rec[3]) };
+                const float rv[4] = { bitsF(rec[4]), bitsF(rec[5]), bitsF(rec[6]), bitsF(rec[7]) };
+                const double du = double(dot3(c.rowU, p) + c.rowU[3]) - (double(dot3(ru, p) + ru[3]) - c.cellU);
+                const double dv = double(dot3(c.rowV, p) + c.rowV[3]) - (double(dot3(rv, p) + rv[3]) - c.cellV);
+                if ((rec[11] & 0xFFu) > 1u) maxDev = std::max(maxDev, std::fabs(du));
+                if ((rec[11] >> 8u) > 1u) maxDev = std::max(maxDev, std::fabs(dv));
             }
             if (got != want) {
                 if (fails < 8)
-                    std::printf("FAIL: instance %u (kind %u, %zu cards) hit %u n (%.9g, %.9g, %.9g): the indexed pick %d, "
-                                "the full scan %d\n", inst, kind, cards.size(), h, n[0], n[1], n[2], got, want);
+                    std::printf("FAIL: instance %u (%zu cards, %u grids%s) hit %u p (%.9g, %.9g, %.9g) n (%.9g, %.9g, "
+                                "%.9g): the grid pick %d, the full scan %d\n",
+                                inst, cards.size(), grids, far ? ", far" : "", h, p[0], p[1], p[2], n[0], n[1], n[2], got,
+                                want);
                 ++fails;
             }
         }
     }
-    std::printf("%lld hits over %u instances: %lld differ; controls: %lld buckets skipped, %lld cross-bucket ties to the "
-                "lower index, %lld picks within 1e-4 of the floor\n",
-                hits, kInstances, fails, counts.skipped, counts.crossTies, counts.edges);
-    if (counts.skipped <= 0 || counts.crossTies <= 0 || counts.edges <= 0) {
+    std::printf("%lld hits over %u instances: %lld differ; %.2f candidates a hit; the bound: %.3g cell (under 1/128 "
+                "wanted)\ncontrols: %lld neighbour answers, %lld ties to the lower index, %lld hole candidates, %lld "
+                "grids the span rejected, %lld answers at the far instances\n",
+                hits, kInstances, fails, double(counts.candidates) / double(std::max(1LL, hits)), maxDev,
+                counts.neighbour, counts.ties, counts.holes, counts.spanRejected, counts.far);
+    if (!(maxDev < 1.0 / 128.0)) {
+        std::printf("FAIL: the bound read %.3g cell\n", maxDev);
+        ++fails;
+    }
+    if (counts.neighbour <= 0 || counts.ties <= 0 || counts.holes <= 0 || counts.spanRejected <= 0 || counts.far <= 0) {
         std::printf("FAIL: a control read zero\n");
         ++fails;
     }

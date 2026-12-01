@@ -1807,9 +1807,10 @@ set_tests_properties(gi.inject_fold PROPERTIES LABELS "gi" TIMEOUT 60)
 set_tests_properties(gi.inject_fold PROPERTIES JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(gi.inject_fold)
 
-# gi.card_face_index (GT1-CARDINDEX) — THE INDEXED CARD PICK IS THE FULL SCAN's, BIT FOR BIT: over generated instances and
-# hits, the pick that reads only the face buckets whose cone can pass the facing floor, ties to the lower card index, takes
-# the full scan's card on every hit (test_gi_card_face_index.cpp says the law and its controls). Pure geometry: no display.
+# gi.card_face_index (GT1-CARDINDEX) — THE GRID CARD PICK IS THE FULL SCAN's, BIT FOR BIT: over generated instances and
+# hits, the pick that reads only the hit's cell of each face grid and its neighbour within 1/64 cell of an edge (holes
+# where a card is not held), ties to the lower card index, takes the full scan's card on every hit
+# (test_gi_card_face_index.cpp says the law, its bound and its controls). Pure geometry: no display.
 add_executable(test_gi_card_face_index test_gi_card_face_index.cpp)
 set_target_properties(test_gi_card_face_index PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF

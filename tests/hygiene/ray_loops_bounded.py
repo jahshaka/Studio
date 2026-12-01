@@ -64,7 +64,7 @@ INIT_CALL = re.compile(r"\bJAH_RQ_INIT\s*\(")
 FLAGGED = re.compile(r"\bJAH_RQ_PROCEED(?:_PANES|_OPAQUE|_CROSSINGS|_FRONT)?\s*\(([^()]*)\)")
 LAW = 1024
 PENDING = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ray_count_loops_pending.txt")
-kPendingAtMost = 28   # (26 + the final re-read's three, less GATHER-TRUTH-1 stage 7's one: the light injection's march gone - its shadow ray is jah_voxel_ray.glsl's; rq_probe_resume.comp:245 blocks = uint( r.blocks.w ), rq_hit_composite.comp:160 last <= capacity = uint( p.list.x ) - both untested)
+kPendingAtMost = 27   # (26 + the final re-read's three, less GATHER-TRUTH-1 stage 7's one: the light injection's march gone - its shadow ray is jah_voxel_ray.glsl's; rq_probe_resume.comp:245 blocks = uint( r.blocks.w ), rq_hit_composite.comp:160 last <= capacity = uint( p.list.x ) - both untested; less GT1-CARDINDEX's one: the card pick's loop, now its grids clamped)
 # (file under irisgl/engine, the clamp's pattern in its comment-stripped text, how many times, what it is)
 CLAMPED = (
     ("src/rayquery/include/jah_rq_hit_direct.glsl", r"const\s+uint\s+count\s*=\s*jahHitLightCount\s*\(\s*T\s*\)", 2,
@@ -91,6 +91,8 @@ CLAMPED = (
      "the young reach, bit-tested, to 64 cells (it steers the tent's two loops)"),
     ("src/rayquery/rq_probe_integrate.comp", r"youngFrames\s*=\s*finite1\s*\(\s*p\.young\.x\s*\)", 1,
      "the young frames, bit-tested"),
+    ("src/rayquery/include/jah_rq_card.glsl", r"const\s+uint\s+grids\s*=\s*min\s*\(\s*inst\.y\s*,\s*JAH_CARD_RECORDS\s*\)", 1,
+     "the card pick's face grids to the card table's records (at most one grid a card)"),
 )
 
 
@@ -408,6 +410,7 @@ LAWFUL_CLAMPED = {
     "\tlost = itSub >= maxK;\n\tresIK = jahVoxResAtLaw( resK );\n\tmaxK = resIK.x + resIK.y + resIK.z + 3;\n}\n",
     "src/rayquery/rq_probe_integrate.comp": "const float youngFrames = finite1( p.young.x ) ? p.young.x : 0.0;\n"
     "const float youngReach = finite1( p.young.y ) ? clamp( p.young.y, 1.0, 64.0 ) : 1.0;",
+    "src/rayquery/include/jah_rq_card.glsl": "const uint grids = min( inst.y, JAH_CARD_RECORDS );",
 }
 
 
