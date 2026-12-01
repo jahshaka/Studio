@@ -3,7 +3,7 @@
 # source.ray_loops_bounded (law 6) holds this list: every entry's header still in its file, and the list ONLY SHRINKS
 # (the row's kPendingAtMost; an entry clamped at its law leaves the list and that number falls in the same commit).
 # <file under irisgl/engine>	<the loop's header, whitespace-normalised>
-src/rayquery/include/jah_rq_card.glsl	for( uint k = 0u; k < count; ++k )
+src/rayquery/include/jah_rq_card.glsl	for( uint k = 0u; k < inst.y; ++k )
 src/rayquery/include/jah_rq_card_lights.glsl	for( uint i = 0u; i < count; ++i )
 src/rayquery/include/jah_rq_hit.glsl	for( int c = 0; c < count; ++c )
 src/rayquery/include/jah_voxel_march.glsl	for( int j = 1; j < JAH_VOX_COUNT && result.alpha < 0.95; ++j )
