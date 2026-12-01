@@ -51,7 +51,3 @@ gi.walk_court                            gather  # the lab's view: StillPicture 
 gi.walk_glass.frozen                     gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
 gi.walk_glass.frozen2                    gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
 gi.walk_glass.live                       gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
-gi.walk_rough.k14                        gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
-gi.walk_rough.k28                        gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
-gi.walk_rough.k59                        gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
-gi.walk_rough.walk                       gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget

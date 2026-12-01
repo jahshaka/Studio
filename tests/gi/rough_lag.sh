@@ -336,7 +336,7 @@ session() {   # name (the script is $WD/<name>.lab)
 DUMP=$WALK/data/stillness/dump-rough-walk
 if [ "$PART" = walk ]; then
     S=0,1.6,2.4; T=0,0,-3; E=0,1.6,0.4
-    printf 'row reflectionRoughnessCutoff 0\ncamera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=rough-walk out=rough-walk\nquit\n' \
+    printf 'row reflectionRoughnessCutoff 0\nroutes gather\ncamera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=rough-walk out=rough-walk\nquit\n' \
         "$S" "$T" "$S" "$T" "$E" "$T" > "$WD/walk.lab"
     session walk
     # the dump pruned to the three frames the k rows read (each frame ~2.6 MB; the trail writes ~130)
@@ -374,7 +374,7 @@ KB=$((K - HH))
 [ "$KB" -ge 0 ] || { echo "FAIL: walk frame $K is younger than the history's floor $HH: no converged pose $KB"; exit 1; }
 echo "gi.walk_rough.k$K: the history's floor h = $HH (the rest mean's length R = $RLEN); the slope's pose k - h = $KB"
 {
-    printf 'row reflectionRoughnessCutoff 0\n'
+    printf 'row reflectionRoughnessCutoff 0\nroutes gather\n'
     for k in $KB $K; do
         python3 -I -c "
 s=(0.0,1.6,2.4); e=(0.0,1.6,0.4); k=$k/60.0
