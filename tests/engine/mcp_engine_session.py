@@ -200,6 +200,9 @@ class Server:
             got = self.p.stdout.readline()
             if not got:
                 raise RuntimeError(f"the server closed its output before answering {method} (stderr: {self.err.name})")
+            if got.startswith(ABANDONED.encode()):   # the engine's abandon line, wherever it comes: passed, never parsed
+                pass_abandoned(got.decode(errors="replace"))
+                continue
             m = json.loads(got)
             if m.get("id") == self.next:
                 if "error" in m:
