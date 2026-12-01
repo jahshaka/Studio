@@ -506,7 +506,8 @@ Image.fromarray(np.clip(lhs, 0, 255).astype(np.uint8)).save(os.path.join(wd, 'la
 print('RESIDUE k%d: kept %s and %s' % (k, os.path.join(wd, 'breaks.png'), os.path.join(wd, 'lag.png')))
 if share > 0.01:
     fails.append('walk frame %d: %.2f %% of the rough pixels lag their converged picture past their memory and noise'
-                 % (k, 100 * share))for f in fails: print('FAIL: ' + f)
+                 % (k, 100 * share))
+for f in fails: print('FAIL: ' + f)
 sys.exit(1 if fails else 0)
 PY
 )" "$WD/data" "$DUMP" "$K" "$WD" "$HH" "$KB" "$RLEN"
