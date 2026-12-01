@@ -11,7 +11,8 @@
 #   (e) a HAND row (row-env.sh <build> <row> --run): its boots warmed, then row-env.sh;
 #   (f) JAH_SHADER_CACHE_ROOT set but empty (a box with none) is passed as is, never replaced by the recorded root;
 #   (g) the law's answer (row_boots.py <build>, rows on stdin): a COLD row cold-on alone, an unnamed row both pairs;
-#   (h) rig.sh run wraps its command in the step (row_boots.py --warm).
+#   (h) rig.sh run wraps its command in the step (row_boots.py --warm);
+#   (k) a cold row's cold-on is asked for the cold rows the run reaches alone (--cold-of; REDS-C2: one row primed all 37).
 # Red once with the step removed (spikes/lane-c/red-once/tooling.rig_warm.txt).
 # usage: rig_warm.sh <the tree's scripts directory>
 set -u
@@ -63,6 +64,10 @@ export JAH_SHADER_CACHE_ROOT=; go ctest -R '^e1$'; rc=$?; unset JAH_SHADER_CACHE
 j=$(printf 'c1\nzz\n' | python3 "$RB" "$T/b")
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d["rows"]["c1"]==["cold-on"] and d["rows"]["zz"]==["app-off","app-on","engine-off","engine-on"] and d["boots"]==["app-off","app-on","engine-off","engine-on","cold-on"] else 1)' "$j" \
     && ok "(g) the law: a COLD row cold-on alone, an unnamed row both pairs, in the warm-up's order" || bad "(g) $j"
+go ctest -R '^c1$'; rc=$?
+[ $rc = 0 ] && [ "$(log)" = "warm $T/b --only cold-on --cold-of c1 root=$T/store|row-c1|" ] \
+    && ok "(k) a COLD row run by ctest: cold-on asked for THAT row alone (--cold-of c1), never every cold row" \
+    || bad "(k) rc $rc, log '$(log)' (want cold-on --cold-of c1, then row-c1)"
 grep -q 'row_boots.py" --warm -- ' "$S/rig.sh" && ok "(h) rig.sh run puts the step inside its hold" || bad "(h) rig.sh has no row_boots.py --warm"
 # (i) THE LAW BY CLASS (#134's toy, moved here with the law from the lead's spec.py, URGENT #261): an engine row the engine pair,
 # an app row the app pair, a COLD row cold-on alone, a classless row none - unless it seeds a shared cache (fresh_home.sh --warm:
@@ -98,6 +103,8 @@ doc = {"tests": [{"name": "k.use", "command": ["sh"], "properties": [P_("JAH_CLA
 rb = R.row_boots(b, doc)
 assert rb["k.use"] == R.BOOTS and rb["k.home"] == ("cold-on",) and rb["k.seed"] == ("cold-on",), rb
 assert rb["k.alone"] == R.APP_BOOTS and R.boots_for(["k.use"], rb) == R.BOOTS, rb
+# ...and its cold-on primes the cold rows it reaches, two fixtures away included - none for a row that reaches none (k)
+assert R.cold_of(b, ["k.use"], doc) == ["k.seed"] and R.cold_of(b, ["k.alone"], doc) == [], R.cold_of(b, ["k.use"], doc)
 P
 [ $fails = 0 ] && { echo "tooling.rig_warm: PASSED"; exit 0; }
 echo "tooling.rig_warm: FAILED ($fails)"; exit 1
