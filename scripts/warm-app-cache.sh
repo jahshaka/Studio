@@ -29,15 +29,16 @@
 # prints it: the one formula, fresh_home's too; the tree records its root in <tests>/.shadercache-root so a row run by hand finds
 # the same cache). Without a root the tree's <tests>/.shadercache(-engine) as before (a toy, a box with none).
 # THE MEMO (ruling 4, as WORKFLOW-REDESIGN-1 S2D re-ruled it 2026-12-01): <root>/memo/<key>.display.<boot> - a copy of the boot's
-# stamp, written (temp, then rename) by the FIRST -off boot that PASSED AND WAS PROMOTED (its stamp written): the box cache then
-# holds every form that boot drew, and a form no boot drew compiles ONCE in the first green row that draws it and is promoted
+# stamp, written (temp, then rename) by EVERY -off boot that PASSED AND WAS PROMOTED (its stamp written; the latest at a key wins):
+# the box cache then holds every form that boot drew, and a form no boot drew compiles ONCE in the first green row that draws it and is promoted
 # (ruling 5). A tree cold at a key whose memo exists TAKES it as its stamp - warm, no boot, no card - and judges it like any stamp
 # (the layer keys still the box cache's, the cache passing its own manifest, the test tiers equal).
 # THE PRODUCT, PUBLISHED (S2D (a2)): the box cache is ONE directory per cache id, not per key, so another KEY's promotion replaces
 # it and the memo is refused ("replaced at another key since"). The same boot publishes its PRODUCT - the box cache as its stamp
 # names it, the stamp, its .used and .used.modules - to <root>/state/off/<key>.<boot>/ (temp, then rename); a tree still cold
-# after the memo TAKES its key's product back into the box directory under that directory's own lock (fresh_home's promotion
-# lock) - no boot, no card - and judges the stamp like any. Kept under its own cap JAH_SHADER_OFF_CAP_MB (default 4096), the least
+# after the memo TAKES its key's product back: the WHOLE entry copied privately, the COPY checked (one generation by its own
+# manifest, its stamp at this key and its layer keys), only then installed into the box directory under that directory's own lock
+# (fresh_home's promotion lock) - no boot, no card - and stamped from the copy. Kept under its own cap JAH_SHADER_OFF_CAP_MB (default 4096), the least
 # recently used first, apart from the cold rows' state (JAH_SHADER_STATE_CAP_MB) so neither pushes the other out.
 # NO TOP-UP (WARM-SHARE-1 ruling 5, MEASURED first: spikes/warm-share/drop-hlms.md): a boot never drops a layer. The shared cache is used AS IT IS: its layers are keyed by content (an entry is never served wrong; a template
 # change is re-parsed by Ogre), a permutation it lacks compiles ONCE in the first green row that draws it and is promoted (a
@@ -444,8 +445,11 @@ take() {   # <src> <dst>: a directory COPIED into a sibling first, then renamed 
     local nxt="$2.take.$$"
     mkdir -p "$(dirname "$2")"; rm -rf "${nxt:?}"
     cp -a "$1" "$nxt" || { rm -rf "${nxt:?}"; return 1; }
-    ( flock -w 60 9 || exit 1; rm -rf "${2:?}.old.$$"; [ -e "$2" ] && mv "$2" "$2.old.$$"; mv "$nxt" "$2"; rm -rf "${2:?}.old.$$" ) \
-        9>"$2.lock"
+    install_dir "$nxt" "$2"
+}
+install_dir() {   # <copy> <dst>: a sibling copy renamed over <dst> under <dst>'s lock; the copy removed when the lock is not had
+    ( flock -w 60 9 || exit 1; rm -rf "${2:?}.old.$$"; [ -e "$2" ] && mv "$2" "$2.old.$$"; mv "$1" "$2"; rm -rf "${2:?}.old.$$" ) \
+        9>"$2.lock" || { rm -rf "${1:?}"; return 1; }
 }
 row_state() {   # <line>: the row's own state, one build-relative path a line - its private driver caches (a *CACHE*PATH* value
     # under the build) and its startup seeds (a directory beside its working dir holding tree-key.txt: its own freshness check
@@ -599,18 +603,30 @@ off_publish() {   # <boot> <shared> <stamp>: a promoted -off boot's product at t
 }
 off_take() {   # the -off boots still cold after the memo: each whose product at this key is published, taken back and stamped
     [ -n "$OFF" ] || return 0
-    local b sh st e got=""
+    local b sh st e c got=""
     for b in $RUN; do
         case "$b" in app-off) sh=$APP_SHARED st=$APP_STAMP ;; engine-off) sh=$ENG_SHARED st=$ENG_STAMP ;; *) continue ;; esac
-        e="$OFF/$KEY.$b"
-        [ -f "$e/stamp" ] && [ -f "$e/cache/cache-manifest.txt" ] && [ -s "$e/stamp.used" ] && [ -s "$e/stamp.used.modules" ] || continue
-        # (whole, at this key and the test tiers: a product its own stamp would refuse is never put in the box directory)
-        [ "$(sed -n 1p "$e/stamp")" = "$KEY" ] && [ "$(sed -n 2p "$e/stamp")" = "$(layer_keys "$e/cache")" ] || continue
-        [ "$b" != app-off ] || [ "$(sed -n 3p "$e/stamp")" = "$SETS_DIGEST" ] || continue
-        take "$e/cache" "$sh" || continue
-        cp "$e/stamp.used.modules" "$st.used.modules.$$" && mv -f "$st.used.modules.$$" "$st.used.modules" &&
-            cp "$e/stamp.used" "$st.used.$$" && mv -f "$st.used.$$" "$st.used" &&
-            cp "$e/stamp" "$st.$$" && mv -f "$st.$$" "$st" && stamp_inputs "$st" && touch "$e" && got="$got $b"
+        e="$OFF/$KEY.$b"; c="$sh.offtake.$$"
+        [ -d "$e" ] || continue
+        # THE WHOLE ENTRY COPIED PRIVATELY, THEN THE COPY CHECKED (the final read's BACK, 2026-12-01: a copy by path while another
+        # tree re-publishes the entry can mix two generations, and cp exits 0): the entry touched FIRST (the cap never removes a
+        # product being taken), then the copy must be ONE GENERATION (shadercache_check.py, URGENT #117 - fresh_home's own rule
+        # for its promotion), its stamp at this KEY, its line 2 the copied cache's layer keys, the app's at the test tiers; only
+        # then is it installed under the box directory's lock and stamped FROM THE COPY. Anything else: refused, the copy removed.
+        touch "$e" 2>/dev/null || continue
+        rm -rf "${c:?}"; cp -a "$e" "$c" 2>/dev/null || { rm -rf "${c:?}"; continue; }
+        if ! { [ -f "$c/stamp" ] && [ -f "$c/cache/cache-manifest.txt" ] && [ -s "$c/stamp.used" ] && [ -s "$c/stamp.used.modules" ] &&
+               [ "$(sed -n 1p "$c/stamp")" = "$KEY" ] && [ "$(sed -n 2p "$c/stamp")" = "$(layer_keys "$c/cache")" ] &&
+               { [ "$b" != app-off ] || [ "$(sed -n 3p "$c/stamp")" = "$SETS_DIGEST" ]; } &&
+               python3 -I "$SRC/tests/support/shadercache_check.py" "$c/cache" > /dev/null 2>&1; }; then
+            rm -rf "${c:?}"; echo "warm-app-cache: the box's published product at $KEY ($b) REFUSED - its copy is not one whole generation at this key; the boot runs"
+            continue
+        fi
+        install_dir "$c/cache" "$sh" || { rm -rf "${c:?}"; continue; }
+        cp "$c/stamp.used.modules" "$st.used.modules.$$" && mv -f "$st.used.modules.$$" "$st.used.modules" &&
+            cp "$c/stamp.used" "$st.used.$$" && mv -f "$st.used.$$" "$st.used" &&
+            cp "$c/stamp" "$st.$$" && mv -f "$st.$$" "$st" && stamp_inputs "$st" && got="$got $b"
+        rm -rf "${c:?}"
     done
     [ -n "$got" ] && echo "warm-app-cache: TAKEN from the box's published product at $KEY:$got - no boot, no card"
     return 0
@@ -790,7 +806,9 @@ boot() {
         echo "warm-app-cache: the $name boot passed but no shared cache was promoted ($shared) - not warm"
         return 1
     fi
-    skipped=$(grep -m1 -E 'fresh_home.sh: the shared cache NOT merged|fresh_home.sh: .*no promotion' "$log")
+    # (every refusal fresh_home prints: NOT merged, NOT promoted - layers or checkpoints on, a home that fails its own manifest -
+    # and no promotion; after any of them the box cache is not this boot's, so no stamp, no memo, no product)
+    skipped=$(grep -m1 -E 'fresh_home.sh: the shared cache NOT merged|fresh_home.sh: .*NOT promoted|fresh_home.sh: .*no promotion' "$log")
     if [ -n "$skipped" ]; then
         echo "warm-app-cache: the $name boot passed in ${wall} s (the card's wait ${waited} s) but its cache was NOT promoted (${skipped#fresh_home.sh: }) -" \
              "not stamped: the cache stays cold at $KEY and the next call warms again"
@@ -815,7 +833,8 @@ boot() {
     stamp_inputs "$stamp"
     echo "warm-app-cache: $(what_of "$name") warm at $KEY - the boot ${wall} s (the card's wait ${waited} s), $(du -sh "$shared" | cut -f1)" \
          "($(sed -n 's/^shaders //p' "$shared/cache-manifest.txt") shaders)"
-    # THE MEMO AND THE PRODUCT FROM THE FIRST BOOT THAT PASSED AND WAS PROMOTED (the header; WORKFLOW-REDESIGN-1 S2D (a1), (a2))
+    # THE MEMO AND THE PRODUCT FROM EVERY BOOT THAT PASSED AND WAS PROMOTED, the latest at a key winning (the header;
+    # WORKFLOW-REDESIGN-1 S2D (a1), (a2))
     memo_write "$name" "$stamp" "the boot was promoted"
     off_publish "$name" "$shared" "$stamp"
     return 0
