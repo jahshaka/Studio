@@ -353,7 +353,7 @@ static int voxelScrollMain()
 //                 moves the digest, its x0.95 twin goes over; a spot aimed away is culled by its cone.
 //   F  THE RANK: a dim NEAR lamp beats a bright FAR one and the reverse, the order computed from
 //                 the rank's law P W(d) / d_f^2 in the test.
-//   D  THE CARDS (where rays run): 64 dim fillers FIRST, then the KEY: the floor's card radiance
+//   D  THE CARDS (where rays run): 256 dim fillers FIRST, then the KEY: the floor's card radiance
 //                 moves with the key (the old first-64 dropped it), cards.lightsDropped = 1.
 // ===========================================================================
 static void lightListArms(Env &env)
@@ -664,7 +664,7 @@ static void lightListArms(Env &env)
     // ---- D: the cards (they run where rays run) ---------------------------------
     {
         fixture();
-        for (int i = 0; i < 64; ++i) lamp(QStringLiteral("cfill%1").arg(i), fillerPos(i), 0.02f, 3.0f);
+        for (int i = 0; i < 256; ++i) lamp(QStringLiteral("cfill%1").arg(i), fillerPos(i), 0.02f, 3.0f);
         auto key = lamp(QStringLiteral("key"), iris::Vec3(0.0f, 2.0f, -1.5f), 6.0f, 10.0f);
         env.doc->getRootNode()->applyStaticDefaults();
         setCamera(env, eye, at);
@@ -708,15 +708,15 @@ static void lightListArms(Env &env)
             frame(env, 30);
             CardSample off;
             const bool okOff = env.scene->readCardAt(Vec3(0.0f, 0.1f, -1.5f), Vec3(0, 1, 0), off) && off.ok;
-            std::printf("   D: 64 dim fillers + the key: cards lights in range %u, dropped %u | the floor's card "
+            std::printf("   D: 256 dim fillers + the key: cards lights in range %u, dropped %u | the floor's card "
                         "under the key: radiance (red) key on %.5f off %.5f (read %d/%d, lit %d/%d)\n",
                         passInRange, passDropped, double(on.radiance[0]), double(off.radiance[0]),
                         int(okOn), int(okOff), int(on.lit), int(off.lit));
-            REQUIRE(passInRange == 65u && passDropped == 1u,
-                    "D: over a full relight pass 65 lights reach the relit cards, the relight's 64 hold all but "
+            REQUIRE(passInRange == 257u && passDropped == 1u,
+                    "D: over a full relight pass 257 lights reach the relit cards, a card's 256 hold all but "
                     "one, counted (%u, %u)", passInRange, passDropped);
             REQUIRE(okOn && okOff && on.radiance[0] > 2.0f * off.radiance[0] + 1e-4f,
-                    "D: the key, the 65th light in memory order and the brightest, lights the floor's card");
+                    "D: the key, the 257th light in memory order and the brightest, lights the floor's card");
         }
     }
 }
@@ -1846,7 +1846,7 @@ static int atlasMain()
         wanted += size_t(n->getMesh()->cards.size());
     }
     std::printf("W9 atlas %u pages x %u px (%u used) | cards held %u on %u instances (admitted %llu, evicted %llu) | "
-                "%zu cards on %zu instances in the world | lights in range of the relit cards %u, over the 64 %u\n",
+                "%zu cards on %zu instances in the world | lights in range of the relit cards %u, over one card's 256 %u\n",
                 c.pages, c.pageSize, c.pagesUsed, c.cardsResident, c.instancesResident,
                 (unsigned long long)c.admitted, (unsigned long long)c.evicted, wanted, instances, c.lightsInRange,
                 c.lightsDropped);
@@ -1862,7 +1862,7 @@ static int atlasMain()
     target("W9", double(c.cardsResident), "cards", ("held, of " + std::to_string(wanted) + " in the world").c_str());
     target("W9", double(c.pagesUsed), "pages", ("used of " + std::to_string(c.pages) + " (the fixed 2k atlas)").c_str());
     target("W9", double(c.lightsDropped), "lights",
-           "in range of the relit cards but over the relight's 64 (the dimmest there; 500 lamps in the world)");
+           "in range of one relit card but over its own list's 256 (the smallest shares there; 500 lamps in the world)");
     // ONE LAMP MOVE: the captures and relights it costs until the queues drain.
     const unsigned long long cap0 = c.captures, inv0 = c.invalidSun, rel0 = c.relights;
     iris::LightNodePtr lamp = w.lights[w.lights.size() / 2];
@@ -2814,7 +2814,8 @@ static int occlusionPyramidMain(int w, int h)
 // cards' light list was the frame batch's 64 - a card's lamps moved with the cards relit beside it, the card-to-card
 // rounds never ended: "settle 600 frames (atRest 0)" at every boot, REDS-C4): each card now sums its own list
 // (irisgl engine/src/CardLightList.h). It prints the cards' light books: the lights reaching a frame's relit cards,
-// the most one card's list could not hold, the most point and spot lamps one card kept.
+// the most one card's list could not hold (the law: 0 - every lamp reaching a card summed), the most point and spot
+// lamps one card kept.
 // ===========================================================================
 static int giRestMain()
 {
@@ -2834,6 +2835,11 @@ static int giRestMain()
                 gi.cards.lightsDropped, gi.cards.cardLampsMax);
     std::fflush(stdout);
     REQUIRE(gi.giAtRest, "the still dense world comes to rest within %d frames (it took %d)", kRestCap, w.settleFrames);
+    // EVERY LAMP REACHING A CARD IS SUMMED (the lead's ruling, 2026-12-01: a card's list holds 256; this world's densest
+    // card is reached by 133-145): no relit card's list dropped a light over the whole settle (lightsDropped is the most
+    // over the cache's life).
+    REQUIRE(gi.cards.lightsDropped == 0u, "no relit card of the dense world drops a light from its own list (%u dropped)",
+            gi.cards.lightsDropped);
     shutdown(env);
     return failures ? 1 : 0;
 }
