@@ -821,3 +821,4 @@ tooling.warm_off_first_memo 1.66  solo 2026-12-01 at 436e60aec (spec.sh reprice,
 tooling.warm_off_taken 4.01  solo 2026-12-01 at 436e60aec (spec.sh reprice, run 20261201T030341-436e60aec-p2521613, load 1.12/28)
 gi.walk_rough.seam 0.24  by hand (spec.sh reprice, 2026-12-01)
 engine.view_rebind_camera 1.43  by hand (spec.sh reprice, 2026-12-01)
+source.abandon_line_pinned 0.01  by hand (spec.sh reprice, 2026-12-01)
