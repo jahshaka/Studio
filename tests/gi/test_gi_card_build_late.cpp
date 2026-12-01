@@ -24,6 +24,15 @@
 //               held frames on an empty demand, 0 cards for ever (spikes/cold-boot-1/build-late-red/).
 //   pso       - every object's own graphics permutation held (placeholders only): the readers ready, the picture not.
 //   texture   - the floor's roughness map awaited (what the reflection traces follows it).
+//   texture_lands - A MAP THAT LANDS AFTER ITS WEARER's CARDS WERE CAPTURED RE-CAPTURES THEM (REDS-C2, the lead's red at
+//               1.6: a card captured while the map streamed keeps the fallback's surface for ever - wrong light). The room
+//               at rest on a plain floor; a roughness map bound to the floor under textures.residencyHold (the bind is
+//               awaited: PhotonComponent::awaitTexture) and drained there - (0) THE CONTROL: the bind's own note re-queued
+//               the floor's cards (CardCacheStatus::invalidMaterial risen) and the material awaits its map; (1) released
+//               (the map LANDS: settleTextureResidency), the landing re-queues them once more - invalidMaterial risen
+//               again - and the room comes to rest with them captured after it. RED before the fix: the landing noted
+//               nothing to the cache (the counter flat after the release). THE DOOR holds the landing, not the pixels:
+//               the picture the late capture fixes is not reachable deterministically in a fixture (a decode's timing).
 //   unasked   - a build NO READER ASKED FOR holds no rest: the glass escape's build launched with the rest
 //               (Engine::prepareRayPipelines) and held in a room with no blended material - (1) the scene comes to rest while
 //               it is in flight; (2) its landing is no change: the change frame, the decisions and the resident set the same
@@ -216,7 +225,7 @@ NodeId slab(Scene *s, NodeId id, const Vec3 &at, const Vec3 &size, MaterialId ma
 enum class Floor { Plain, Texture, Corrupt };
 struct Look { bool placeholder = false; Floor floor = Floor::Plain; };
 
-struct Room { View *view = nullptr; Scene *scene = nullptr; };
+struct Room { View *view = nullptr; Scene *scene = nullptr; MaterialId floor = 0; };
 Room buildRoom(Engine *e, const char *name, const Look &look = Look())
 {
     Room r;
@@ -244,6 +253,7 @@ Room buildRoom(Engine *e, const char *name, const Look &look = Look())
         glossy = matte;
     }
     const MaterialId wall = s->createPbrMaterial(matte), floorMat = s->createPbrMaterial(glossy);
+    r.floor = floorMat;
     if (look.floor == Floor::Texture) {
         // a ROUGHNESS map (white: the floor's own 0.25): what the reflection traces follows it, and it is no voxel input
         // (an albedo map is, and the chain waits for those: PhotonComponent::giVoxelTexturesPending)
@@ -345,12 +355,13 @@ void drop(Engine *e, Room &r)
 int main(int argc, char **argv)
 {
     const std::string mode = argc > 1 ? argv[1] : "late";
-    const std::vector<std::string> modes = { "late", "pso", "texture", "unasked", "psofail", "buildfail", "corrupt",
-                                             "window", "failwait", "silent", "complete", "landing_gather",
+    const std::vector<std::string> modes = { "late", "pso", "texture", "texture_lands", "unasked", "psofail", "buildfail",
+                                             "corrupt", "window", "failwait", "silent", "complete", "landing_gather",
                                              "landing_order", "landing_capture", "ahead_picture" };
     if (std::find(modes.begin(), modes.end(), mode) == modes.end()) {
-        std::printf("FAIL: the mode is late, pso, texture, unasked, psofail, buildfail, corrupt, window, failwait, "
-                    "silent, complete, landing_gather, landing_order, landing_capture or ahead_picture, not '%s'\n",
+        std::printf("FAIL: the mode is late, pso, texture, texture_lands, unasked, psofail, buildfail, corrupt, window, "
+                    "failwait, silent, complete, landing_gather, landing_order, landing_capture or ahead_picture, not "
+                    "'%s'\n",
                     mode.c_str());
         return 2;
     }
@@ -752,6 +763,49 @@ int main(int argc, char **argv)
         check(quietAt >= 0 && rest >= 0, "(2) released, the room comes to rest");
         checkComplete("the silent room", h.scene);
         drop(e, h);
+        std::printf("\n%s (%d failures, %d frames)\n", g_fail ? "FAIL" : "PASS", g_fail, frames);
+        return g_fail ? 1 : 0;
+    }
+
+    // ---- .texture_lands: a map that lands after its wearer's cards were captured re-captures them -------------------
+    if (mode == "texture_lands") {
+        Room r = buildRoom(e, "build_late_lands");
+        if (!r.scene) { std::printf("FAIL: the room: %s\n", e->lastError().c_str()); return 1; }
+        const int rest0 = toRest(e, r.scene, frames);
+        const CardCacheStatus c0 = r.scene->published().gi.cards;
+        printCards("at rest, plain floor", r.scene->published().gi, inFlight());
+        check(rest0 >= 0 && c0.captures > 0ull, "the room comes to rest with its cards captured");
+        e->setArm("textures.residencyHold", 1.0);
+        enginetest::frames(e, 1);   // (an arm is latched at a frame's start: the bind below reads it)
+        ++frames;
+        std::vector<unsigned char> px(16u * 16u * 4u, 255u);
+        const TextureId t = r.scene->createTexture(16u, 16u, px.data(), false);
+        check(t && r.scene->setPbrTexture(r.floor, PbrTextureSlot::Roughness, t), "the roughness map is bound to the floor");
+        // held until the bind's re-queue has drained (the queue empty, the published status a frame late: 2 in a row)
+        unsigned awaiting = 0u;
+        int drained = 0, heldFor = 0;
+        for (; heldFor < kRestCap && drained < 2; ++heldFor) {
+            enginetest::frames(e, 1);
+            ++frames;
+            awaiting = std::max(awaiting, e->published().streaming.materialsAwaitingTexture);
+            const CardCacheStatus c = r.scene->published().gi.cards;
+            drained = (c.invalidMaterial > c0.invalidMaterial && c.queueLength == 0u) ? drained + 1 : 0;
+        }
+        const CardCacheStatus c1 = r.scene->published().gi.cards;
+        std::snprintf(w, sizeof(w), "(0) the control: the bind re-queued the floor's cards (invalidMaterial %llu -> %llu, "
+                      "drained in %d held frames) and the floor's material awaits its map (%u)", c0.invalidMaterial,
+                      c1.invalidMaterial, heldFor, awaiting);
+        check(drained >= 2 && awaiting > 0u, w);
+        e->setArm("textures.residencyHold", 0.0);   // THE MAP LANDS
+        const int rest1 = toRest(e, r.scene, frames);
+        const CardCacheStatus c2 = r.scene->published().gi.cards;
+        printCards("at rest after the landing", r.scene->published().gi, inFlight());
+        std::snprintf(w, sizeof(w), "(1) the landing re-queued the floor's cards and they were captured after it "
+                      "(invalidMaterial %llu -> %llu, captures %llu -> %llu, at rest %d frames after the release)",
+                      c1.invalidMaterial, c2.invalidMaterial, c1.captures, c2.captures, rest1);
+        check(rest1 >= 0 && c2.invalidMaterial > c1.invalidMaterial && c2.captures > c1.captures, w);
+        checkComplete("the landed room", r.scene);
+        drop(e, r);
         std::printf("\n%s (%d failures, %d frames)\n", g_fail ? "FAIL" : "PASS", g_fail, frames);
         return g_fail ? 1 : 0;
     }

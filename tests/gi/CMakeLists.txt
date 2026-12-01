@@ -1427,6 +1427,12 @@ jah_gpu_row(gi.card_build_late.texture CLASS engine COMMAND test_gi_card_build_l
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.card_build_late.texture PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      TIMEOUT 60 LABELS "engine" JAHSHAKA_TEST_FRAMES 239)
+# .texture_lands (REDS-C2, the lead's red at 1.6): a map that lands after its wearer's cards were captured re-captures them.
+# A new row: priced from its solo run, never SHIP.
+jah_gpu_row(gi.card_build_late.texture_lands CLASS engine COMMAND test_gi_card_build_late texture_lands
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.card_build_late.texture_lands PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     TIMEOUT 60 LABELS "engine" JAHSHAKA_TEST_FRAMES 189)
 jah_gpu_row(gi.card_build_late.psofail CLASS engine COMMAND test_gi_card_build_late psofail
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.card_build_late.psofail PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
