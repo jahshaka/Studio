@@ -16,7 +16,8 @@ never cold-on. Boots come in the warm-up's order.
                                   listing cannot be read (then every boot is warmed). exit 0; 2 no listing.
   row_boots.py --warm -- <cmd>    INSIDE A HOLD (rig.sh run): the rows <cmd> runs (a `ctest` in it: its selection, ctest -N;
                                   a `row-env.sh <build> <row> --run`: that row), the boots they need warmed by the tree's own
-                                  scripts/warm-app-cache.sh --only <boots> (warm: it says so and boots nothing; cold: it boots
+                                  scripts/warm-app-cache.sh --only <boots> (cold-on narrowed by --cold-of to the cold rows
+                                  the run reaches; warm: it says so and boots nothing; cold: it boots
                                   them now, nested in the hold, before any row) - then <cmd> is run. The cache root the rows
                                   read: JAH_SHADER_CACHE_ROOT when set, else the root the tree's warm-up recorded
                                   (<build>/tests/.shadercache-root, fresh_home.sh's own rule). A warm-up that fails or refuses:
@@ -35,16 +36,28 @@ BOOTS = ("app-off", "app-on", "engine-off", "engine-on", "cold-on")
 APP_BOOTS, ENGINE_BOOTS = ("app-off", "app-on"), ("engine-off", "engine-on")
 
 
+def cold_rows(build):
+    """The rows of <build>/tests/test-cold-rows.txt (each primes its own cold cache)."""
+    try:
+        with open(os.path.join(build, "tests", "test-cold-rows.txt"), errors="replace") as f:
+            return {ln.split("\t", 1)[0] for ln in f if ln.strip()}
+    except OSError:
+        return set()
+
+
+def cold_of(build, rows, doc):
+    """The COLD rows a run of `rows` reaches - each row and every row ctest runs with it - sorted: the only ones its cold-on
+    boot primes (REDS-C2: a hold of one row primed all 37, ~4 min of card)."""
+    pulls = row_targets.pulls(doc)
+    return sorted(cold_rows(build) & (set(rows) | {m for r in rows for m in pulls.get(r, ())}))
+
+
 def row_boots(build, doc=None):
     """{row: (boots...)} from the build's registration, or None when ctest cannot list it."""
     doc = doc if doc is not None else row_targets.ctest_doc(build)
     if doc is None:
         return None
-    try:
-        with open(os.path.join(build, "tests", "test-cold-rows.txt"), errors="replace") as f:
-            cold = {ln.split("\t", 1)[0] for ln in f if ln.strip()}
-    except OSError:
-        cold = set()
+    cold = cold_rows(build)
     out = {}
     for t in doc.get("tests", []):
         props = {p["name"]: p["value"] for p in t.get("properties", [])}
@@ -104,9 +117,12 @@ def warm(cmd, cwd):
     bd, rows = rows_of(cmd, cwd)
     if not rows:
         return 0
-    boots = boots_for(rows, row_boots(bd))
+    doc = row_targets.ctest_doc(bd)
+    boots = boots_for(rows, row_boots(bd, doc) if doc is not None else None)
     if boots == ():
         return 0
+    # cold-on FOR THE COLD ROWS THIS RUN REACHES (--cold-of), never every cold row of the tree; the listing unread: every one
+    narrow = ["--cold-of", ",".join(cold_of(bd, rows, doc))] if boots and "cold-on" in boots else []
     boots = boots or BOOTS
     env = dict(os.environ)
     if "JAH_SHADER_CACHE_ROOT" not in env:
@@ -119,7 +135,8 @@ def warm(cmd, cwd):
             env["JAH_SHADER_CACHE_ROOT"] = root
     print(f"rig.sh: the rows to run ({len(rows)}) need the warm-up {', '.join(boots)} - asked inside this hold, before any row "
           f"(URGENT #261; a cold boot runs now, nested in the hold)", flush=True)
-    rc = subprocess.run([os.path.join(HERE, "warm-app-cache.sh"), bd, "--only", ",".join(boots)], env=env, cwd=cwd).returncode
+    rc = subprocess.run([os.path.join(HERE, "warm-app-cache.sh"), bd, "--only", ",".join(boots)] + narrow, env=env,
+                        cwd=cwd).returncode
     if rc:
         print(f"rig.sh: the warm-up ended {rc} (its line above) - no row run", flush=True)
     return rc

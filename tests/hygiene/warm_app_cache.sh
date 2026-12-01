@@ -495,6 +495,15 @@ printf 'y' > "$T/tB/build/bin/media/x/c.png"
 out=$("$W" "$T/tB/build" --check --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$T/tB/build/tests/rows.txt" --only cold-on); rc=$?
 [ $rc = 3 ] && echo "$out" | grep -q 'p.cold (the cold key moved (primed at [0-9a-f]* - moved: media))' && ok "...a staged file's content moved: cold-on cold, the row named (the identity's media term)" ||
     no "a media content change: '$out' rc $rc"
+# --cold-of NARROWS cold-on TO THE COLD ROWS A CALL RUNS (REDS-C2: rig.sh run asked cold-on for one row and primed all 37, ~4 min
+# of card): the cold p.cold unnamed - cold-on warm; named beside a row that is no cold row - cold, "1 of 1", p.cold; no list left
+out=$("$W" "$T/tB/build" --check --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$T/tB/build/tests/rows.txt" --only cold-on \
+      --cold-of other.row); rc=$?
+[ $rc = 0 ] && ok "--cold-of a row that is no cold row: cold-on warm though p.cold is cold" || no "--cold-of other.row: '$out' rc $rc"
+out=$("$W" "$T/tB/build" --check --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$T/tB/build/tests/rows.txt" --only cold-on \
+      --cold-of other.row,p.cold); rc=$?
+[ $rc = 3 ] && echo "$out" | grep -q '1 of 1 to prime: p.cold (' && [ -z "$(ls -A "$T/tB/build/tests" | grep -F .cold-rows-of)" ] &&
+    ok "...--cold-of naming it: cold-on cold for p.cold alone (1 of 1), its narrowed list removed" || no "--cold-of p.cold: '$out' rc $rc"
 # THE KEY IS THE ENGINE's PRINT (WARM-SHARE-1 S2; ruling 9: the rig's own hash went), AND SO IS THE COLD KEY with the fork's Hlms
 # implementation (S3): on a toy tree warmed by hand at its key - a line of the print moved (the engine's build id; the staged
 # media, which the print digests): the KEY moves, every -off/-on boot cold, and the cold rows re-prime naming the line; a byte

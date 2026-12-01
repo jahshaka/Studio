@@ -71,6 +71,7 @@
 #   --app <exe>      the app the boot runs (default <build>/bin/Jahshaka) - the guard row's fake, which compiles nothing.
 #   --cold-rows <f>  the cold rows' list cold-on runs (default <build>/tests/test-cold-rows.txt) - the guard
 #                    row's fake.
+#   --cold-of <rows> cold-on for THESE rows of that list alone (a comma list; rig.sh run's step names the cold rows it runs)
 #   --only <boots>   THE BOOTS THIS CALL MAY RUN, one or a comma list (URGENT #103 + #106): app-off, app-on, engine-off,
 #                    engine-on, cold-on; `app` = app-off,app-on and `engine` = engine-off,engine-on (the pairs, for a hand
 #                    run that accepts both waits in one call); none = all five, in that order. ONE BOOT A CALL is the form a caller
@@ -160,7 +161,7 @@
 # <each cold boot's why>" (exit 3 under --check; else their boots, in order).
 set -u
 BUILD=""; CHECK=0; KEYONLY=0; COLDKEYONLY=0; TESTS=""; APP=""; LAB=""; ONLY=""; BUDGET=1170; COLDROWS=""
-ARGV=("$0" "$@"); TAKE_RIG=0; FAKED=""; NOSTORE=0; WHERE=""  # (URGENT #195: the call as given, for the refusal's safe line)
+ARGV=("$0" "$@"); TAKE_RIG=0; FAKED=""; NOSTORE=0; WHERE=""; COLDOF=""; COLDOF_SET=0  # (URGENT #195: the call as given, for the refusal's safe line)
 while [ $# -gt 0 ]; do
     case "$1" in
         --check) CHECK=1; shift ;;
@@ -175,6 +176,7 @@ while [ $# -gt 0 ]; do
         --app) APP="${2:?--app needs an executable}"; FAKED="$FAKED --app"; shift 2 ;;
         --lab) LAB="${2:?--lab needs an executable}"; FAKED="$FAKED --lab"; shift 2 ;;
         --cold-rows) COLDROWS="${2:?--cold-rows needs a file}"; FAKED="$FAKED --cold-rows"; shift 2 ;;
+        --cold-of) COLDOF="${2?--cold-of needs rows}"; COLDOF_SET=1; shift 2 ;;
         --only) ONLY="${2:?--only needs a boot}"; shift 2 ;;
         --budget) BUDGET="${2:?--budget needs seconds}"; shift 2
                   case "$BUDGET" in ""|*[!0-9]*) echo "warm-app-cache: --budget <seconds>, not $BUDGET" >&2; exit 64 ;; esac ;;
@@ -194,7 +196,7 @@ for o in $(echo "${ONLY:-$ALL}" | tr ',' ' '); do
     esac
 done
 SEL=$(for b in $ALL; do case " $SEL " in *" $b "*) printf '%s ' "$b" ;; esac; done)
-USAGE="usage: warm-app-cache.sh <build-dir> [--check] [--rig] [--only <boot>[,<boot>...]] [--budget <s>] [--tests-dir <dir>] [--app <exe>] [--lab <exe>] [--cold-rows <file>]"
+USAGE="usage: warm-app-cache.sh <build-dir> [--check] [--rig] [--only <boot>[,<boot>...]] [--budget <s>] [--tests-dir <dir>] [--app <exe>] [--lab <exe>] [--cold-rows <file>] [--cold-of <row>[,<row>...]]"
 [ -n "$BUILD" ] && [ -d "$BUILD" ] || { echo "$USAGE" >&2; exit 64; }
 BUILD=$(cd "$BUILD" && pwd)
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -336,6 +338,15 @@ ENG_DSTAMP="$TESTS/.shadercache-engine.driver-key"
 APPX="${APP:-$BUILD/bin/Jahshaka}"; LABX="${LAB:-$BUILD/bin/jahlab}"
 REPORT_LINE='^(LAB JS LOG: )?compile-report: '   # a boot's process's compile report (the header's EVERY PROCESS)
 COLDROWS="${COLDROWS:-$BUILD/tests/test-cold-rows.txt}"; COLD_SDIR="$TESTS/.cold-rows"
+# THE COLD ROWS A CALL IS FOR (REDS-C2: rig.sh run asked cold-on for its one row and primed all 37, ~4 min of card): --cold-of
+# <row>[,<row>...] narrows the cold-on boot - its check, its takes from the box and its primes - to those rows of the list (none
+# named: none); every other row keeps its stamp. The narrowed list is this call's own file, removed at its exit.
+COLDOF_FILE=""
+if [ "$COLDOF_SET" = 1 ] && [ -s "$COLDROWS" ]; then
+    COLDOF_FILE="$TESTS/.cold-rows-of.$$"; trap 'rm -f "$COLDOF_FILE"' EXIT
+    awk -F '\t' -v want=",$COLDOF," 'index(want, "," $1 ",")' "$COLDROWS" > "$COLDOF_FILE" || exit 2
+    COLDROWS=$COLDOF_FILE
+fi
 built_digest() {   # every staged media file's CONTENT, by its path under bin/media - what a cold row's own cache may
     # key on beyond the key (the seed's stamp hashes all of bin/media by content). NOT an exe's or the app's bytes: a relink
     # changes no shader (URGENT #125: keyed on the app's size and time, the seed and this boot re-ran ~160 s at every commit).
@@ -637,7 +648,7 @@ echo "warm-app-cache: this call's logs: $LOGS"
 # (the Xvfb this script once started itself was recorded as `$!` of its wrapper - the class GATE_AND_RIG names - and killed by it)
 # (this script a USER of the rig, W1: at the exit `down` when it started the rig, else `release` - the rig comes down at its last user)
 RIG_STARTED=""
-cleanup() { [ -n "$RIG_STARTED" ] && JAH_RIG_USER=$$ bash "$SRC/scripts/rig.sh" "$([ "$RIG_STARTED" = 1 ] && echo down || echo release)" > /dev/null 2>&1; }
+cleanup() { [ -z "$COLDOF_FILE" ] || rm -f "$COLDOF_FILE"; [ -n "$RIG_STARTED" ] && JAH_RIG_USER=$$ bash "$SRC/scripts/rig.sh" "$([ "$RIG_STARTED" = 1 ] && echo down || echo release)" > /dev/null 2>&1; }
 trap cleanup EXIT
 # NEVER A DISPLAY THAT IS NOT A RIG (URGENT #195, 2026-11-21): an agent's shell inherits DISPLAY=:0, the OWNER's, and this
 # script once took the rig only when DISPLAY was EMPTY - a by-hand engine-off booted jahlab on :0. Now a rig display (:60-:99)
