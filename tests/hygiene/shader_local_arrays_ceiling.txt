@@ -6,4 +6,4 @@
 # GpuProgramManager::JahReplayScope, SHADER-SYSTEM-1's use fix); so the count is this build's own modules, not the union of
 # recipes every tree replayed. KNOWN LIMIT (NONDET-1 stage 4, spikes/nondet-1/s4b/, not re-measured since the use fix): the
 # first boot after a media change listed 4 bounce modules fewer than the next (245, then 249 at one build).
-modules 48
+modules 24
