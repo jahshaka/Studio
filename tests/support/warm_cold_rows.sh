@@ -23,6 +23,9 @@
 # its builds ABANDONED: a run that ends with a ray build in flight stores NOTHING for it (the engine's join-free exit
 # detaches it and prints `rayquery: the process end ABANDONED <n> ...`, irisgl OgreRayQuery.cpp abandonAhead; URGENT #255:
 # engine.build_sets_live ended red with six reflection creates in flight and was stamped PRIMED) - the row must join its builds.
+# THE CONTRACT: the line is read from the ROW's output, so a row whose command wraps the engine and keeps its stdout passes
+# any line starting `rayquery: the process end ABANDONED` through to its own (lab.cold_first_frame, lab.warm_second_boot,
+# mcp.engine_session, engine.creation_feedback); source.abandon_line_pinned holds the engine's text, this grep and those four.
 # EXIT: 0 every row run PRIMED; 1 a prime CRASHED or ABANDONED its builds (a defect: the row's own, never environmental); 75
 # the card stayed held past a row's wait or the call's end came - the rows left are named and the next call primes them.
 # THE STARTUP SEEDS' OWN FRESHNESS (URGENT #139): a seed row (its command `... --seed [--seed-dir <name>]`) keys its seed on

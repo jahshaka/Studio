@@ -46,6 +46,15 @@ def say(line):
     print(line, flush=True)
 
 
+ABANDONED = "rayquery: the process end ABANDONED"   # the engine's line (source.abandon_line_pinned holds the text)
+
+
+def pass_abandoned(text):   # a child's abandon line on this row's stdout: a cold prime that printed it is NOT PRIMED
+    for line in text.splitlines():   # (tests/support/warm_cold_rows.sh)
+        if line.startswith(ABANDONED):
+            say(line)
+
+
 # ---------------------------------------------------------------------------------------------------------------- the PNG
 def paeth(a, b, c):
     p = a + b - c
@@ -209,8 +218,10 @@ class Server:
 
     def end(self):
         self.p.stdin.close()
+        rest = self.p.stdout.read()   # the server's lines after the session, to its exit (the same bound as the wait)
         rc = self.p.wait()   # bounded by the server's own exit at stdin's end (L13); the row's ctest TIMEOUT above it
         self.err.close()
+        pass_abandoned(rest.decode(errors="replace"))
         return rc
 
 
@@ -332,6 +343,7 @@ def main():
         run = subprocess.run([jahengine, "--script", js, "--name", ROW + ".script"], capture_output=True, text=True,
                              errors="replace", env=env, cwd=root)
         script_out, script_err = run.stdout, run.stderr
+        pass_abandoned(script_out)
         for line in script_out.splitlines():
             if line.startswith("SCRIPT HASH "):
                 script_hash = line.split()[-1]

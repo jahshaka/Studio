@@ -32,6 +32,7 @@ import sys
 
 ROW = "engine.creation_feedback"
 LINE = re.compile(r"CREATION_FEEDBACK (\{.*\})")
+ABANDONED = "rayquery: the process end ABANDONED"   # the engine's line (source.abandon_line_pinned holds the text)
 
 
 def boot(args, what, env):
@@ -42,6 +43,10 @@ def boot(args, what, env):
     ok = run.returncode == 0 and m is not None
     if not ok:
         sys.stdout.write(run.stdout)
+    else:   # the engine's abandon line, passed through: a cold prime that printed it is NOT PRIMED (warm_cold_rows.sh)
+        for line in run.stdout.splitlines():
+            if line.startswith(ABANDONED):
+                print(line, flush=True)
     print(("ok:   " if ok else "FAIL: ") + "%s: jahengine exited %d%s" % (
         what, run.returncode, "" if m else ", no CREATION_FEEDBACK line"), flush=True)
     if not ok:

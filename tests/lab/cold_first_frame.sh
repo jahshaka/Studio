@@ -28,7 +28,9 @@ printf '%s\n' 'frames 120' 'quit' > "$WD/c.lab"
 env -u JAHSHAKA_SHADER_CACHE_DIR "$LAB" --no-stdin --size 480x270 --data-root "$WD/data" --env photon-glass --tier epic \
     --arm rays.buildHold=60 --script "$WD/c.lab" > "$WD/run.log" 2>&1
 rc=$?
-grep -E '^LAB (ASYNCHRONOUS|FIRST FRAME|RAYS|END|SCRIPT STOPPED|REFUSED|FAILED)' "$WD/run.log"
+# (and the engine's abandon line, passed through: a cold prime that printed it is NOT PRIMED - tests/support/warm_cold_rows.sh;
+# source.abandon_line_pinned holds the text)
+grep -E '^(LAB (ASYNCHRONOUS|FIRST FRAME|RAYS|END|SCRIPT STOPPED|REFUSED|FAILED)|rayquery: the process end ABANDONED)' "$WD/run.log"
 python3 -I - "$WD" "$rc" <<'PY'
 import os, re, sys
 wd, rc = sys.argv[1], int(sys.argv[2])

@@ -32,7 +32,11 @@ boot() {   # <name> [flags...]
     local name=$1; shift
     env -u JAHSHAKA_SHADER_CACHE_DIR "$LAB" --headless --no-stdin --size 480x270 --data-root "$WD/$name" --env photon-glass \
         --tier epic "$@" --script "$WD/s.lab" > "$WD/$name.log" 2>&1
-    echo "boot $name: exit $?"
+    local rc=$?
+    # the engine's abandon line, passed through: a cold prime that printed it is NOT PRIMED (tests/support/warm_cold_rows.sh;
+    # source.abandon_line_pinned holds the text)
+    grep '^rayquery: the process end ABANDONED' "$WD/$name.log"
+    echo "boot $name: exit $rc"
 }
 boot a
 ls -l --time-style=+%s.%N "$WD/a/shadercache" > "$WD/a-before.txt" 2>&1
