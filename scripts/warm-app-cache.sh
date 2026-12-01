@@ -28,10 +28,17 @@
 # the warm-up's boots always have one) - linked and promoted by fresh_home.sh exactly as the tree's own were (`--where <kind>`
 # prints it: the one formula, fresh_home's too; the tree records its root in <tests>/.shadercache-root so a row run by hand finds
 # the same cache). Without a root the tree's <tests>/.shadercache(-engine) as before (a toy, a box with none).
-# THE MEMO (ruling 4): <root>/memo/<key>.display.<boot> - a copy of the boot's stamp, written (temp, then rename) by an -off boot
-# that COMPILED NOTHING (the engine's own `shaders` count in the box cache's manifest equal before and after): the box cache is
-# whole for that identity. A tree cold at a key whose memo exists TAKES it as its stamp - warm, no boot, no card - and judges it
-# like any stamp (the layer keys still the box cache's, the cache passing its own manifest, the test tiers equal).
+# THE MEMO (ruling 4, as WORKFLOW-REDESIGN-1 S2D re-ruled it 2026-12-01): <root>/memo/<key>.display.<boot> - a copy of the boot's
+# stamp, written (temp, then rename) by the FIRST -off boot that PASSED AND WAS PROMOTED (its stamp written): the box cache then
+# holds every form that boot drew, and a form no boot drew compiles ONCE in the first green row that draws it and is promoted
+# (ruling 5). A tree cold at a key whose memo exists TAKES it as its stamp - warm, no boot, no card - and judges it like any stamp
+# (the layer keys still the box cache's, the cache passing its own manifest, the test tiers equal).
+# THE PRODUCT, PUBLISHED (S2D (a2)): the box cache is ONE directory per cache id, not per key, so another KEY's promotion replaces
+# it and the memo is refused ("replaced at another key since"). The same boot publishes its PRODUCT - the box cache as its stamp
+# names it, the stamp, its .used and .used.modules - to <root>/state/off/<key>.<boot>/ (temp, then rename); a tree still cold
+# after the memo TAKES its key's product back into the box directory under that directory's own lock (fresh_home's promotion
+# lock) - no boot, no card - and judges the stamp like any. Kept under its own cap JAH_SHADER_OFF_CAP_MB (default 4096), the least
+# recently used first, apart from the cold rows' state (JAH_SHADER_STATE_CAP_MB) so neither pushes the other out.
 # NO TOP-UP (WARM-SHARE-1 ruling 5, MEASURED first: spikes/warm-share/drop-hlms.md): a boot never drops a layer. The shared cache is used AS IT IS: its layers are keyed by content (an entry is never served wrong; a template
 # change is re-parsed by Ogre), a permutation it lacks compiles ONCE in the first green row that draws it and is promoted (a
 # row run twice: 12 compiles, then 0), and dead permutations leave by the engine's own size cap (one mechanism, the
@@ -469,8 +476,9 @@ row_state() {   # <line>: the row's own state, one build-relative path a line - 
 }
 prime_entry() { echo "$STATE/cold/$(cold_stamp "$1" | sha256sum | cut -c1-32)"; }   # <line>
 state_evict() {   # the state over its cap (JAH_SHADER_STATE_CAP_MB, default 8192): the least recently used entries removed first
+    # (the cold primes and the seeded templates only: the -off products under state/off keep their own cap, off_evict)
     local cap=$(( ${JAH_SHADER_STATE_CAP_MB:-8192} * 1024 )) e
-    while [ "$(du -sk "$STATE" 2>/dev/null | cut -f1)" -gt "$cap" ]; do
+    while [ "$(du -skc "$STATE/cold" "$STATE/seedhome" 2>/dev/null | tail -1 | cut -f1)" -gt "$cap" ]; do
         e=$(ls -1dtr "$STATE"/cold/*/ "$STATE"/seedhome/*/ 2>/dev/null | head -1)
         [ -n "$e" ] || break
         rm -rf "${e%/}" && echo "warm-app-cache: the box's state over its cap (${cap} KB): ${e%/} removed (the least recently used)"
@@ -548,7 +556,6 @@ compute_run() {   # RUN and why: the boots this call asked for that are cold, an
 # layer keys, its own manifest, the test tiers; an -on memo only for the same exe NAME: the driver keeps its per-exe cache in the
 # one user home every tree's run shares, gpu-exclusive.sh exports it; HARNESS-1 measured it keyed on the name). THE COLD ROWS
 # are the box's STATE's (above, WARM-SHARE-1 S3). The root is box data this repo never names (CODING_RULES § 7): the lead tools name it.
-shaders_of() { sed -n 's/^shaders \([0-9]*\)$/\1/p' "$1/cache-manifest.txt" 2>/dev/null | grep . || echo 0; }   # <cache dir>
 memo_take() {   # the cold boots this call asked for, from <root>/memo
     local b st x got=""
     for b in $RUN; do
@@ -573,6 +580,51 @@ memo_write() {   # <boot> <stamp> <why>: the box's record at this key, by temp t
     if [ -f "$2.used.modules" ]; then cp "$2.used.modules" "$MEMO.$1.used.modules.$$" && mv -f "$MEMO.$1.used.modules.$$" "$MEMO.$1.used.modules" || return 0; fi
     if [ -f "$2.used" ]; then cp "$2.used" "$MEMO.$1.used.$$" && mv -f "$MEMO.$1.used.$$" "$MEMO.$1.used" || return 0; fi
     cp "$2" "$MEMO.$1.$$" && mv -f "$MEMO.$1.$$" "$MEMO.$1" && echo "warm-app-cache: the box's memo written at $KEY ($1: $3)"
+}
+# ---- THE -off BOOTS' PRODUCTS, PUBLISHED PER KEY (the header's THE PRODUCT; WORKFLOW-REDESIGN-1 S2D (a2)) ----------------------
+# <root>/state/off/<KEY>.<boot>/ = {cache/ (the box cache as the stamp names it), stamp, stamp.used, stamp.used.modules,
+# stamp.inputs}: published by temp-then-rename (a dot-named temp is never read), TAKEN by copy (take: the box directory replaced
+# under its own lock, as a promotion replaces it), the entry touched (its last use: the cap removes the least recently used first)
+OFF=""; [ -n "$ROOT" ] && OFF="$ROOT/state/off"
+off_evict() {   # the products over their own cap (JAH_SHADER_OFF_CAP_MB, default 4096): the least recently used removed first
+    local cap=$(( ${JAH_SHADER_OFF_CAP_MB:-4096} * 1024 )) e
+    while [ "$(du -sk "$OFF" 2>/dev/null | cut -f1)" -gt "$cap" ]; do
+        e=$(ls -1dtr "$OFF"/*/ 2>/dev/null | head -1)
+        [ -n "$e" ] || break
+        rm -rf "${e%/}" && echo "warm-app-cache: the box's published products over their cap (${cap} KB): ${e%/} removed (the least recently used)"
+    done
+}
+off_publish() {   # <boot> <shared> <stamp>: a promoted -off boot's product at this key
+    [ -n "$OFF" ] || return 0
+    local e="$OFF/$KEY.$1" tmp="$OFF/.tmp.$$.$KEY.$1"
+    rm -rf "${tmp:?}"; mkdir -p "$tmp" || return 0
+    # the copy under the box directory's lock, SHARED (a promotion takes it exclusive), and only while the box cache still carries
+    # the layer keys the stamp recorded (a later promotion at another key: nothing published)
+    { ( flock -s -w 60 9 || exit 1; [ "$(sed -n 2p "$3")" = "$(layer_keys "$2")" ] && cp -a "$2" "$tmp/cache" ) 9>"$2.lock" &&
+        rm -f "$tmp/cache/cache.lock" && cp "$3" "$tmp/stamp" && cp "$3.used" "$tmp/stamp.used" &&
+        cp "$3.used.modules" "$tmp/stamp.used.modules" && cp "$3.inputs" "$tmp/stamp.inputs"; } || { rm -rf "${tmp:?}"; return 0; }
+    rm -rf "${e:?}.old.$$"; [ -e "$e" ] && mv -T "$e" "$e.old.$$"
+    mv -T "$tmp" "$e" && echo "warm-app-cache: the box's product at $KEY published ($1: $e)"
+    rm -rf "${e:?}.old.$$" "${tmp:?}"
+    off_evict
+}
+off_take() {   # the -off boots still cold after the memo: each whose product at this key is published, taken back and stamped
+    [ -n "$OFF" ] || return 0
+    local b sh st e got=""
+    for b in $RUN; do
+        case "$b" in app-off) sh=$APP_SHARED st=$APP_STAMP ;; engine-off) sh=$ENG_SHARED st=$ENG_STAMP ;; *) continue ;; esac
+        e="$OFF/$KEY.$b"
+        [ -f "$e/stamp" ] && [ -f "$e/cache/cache-manifest.txt" ] && [ -s "$e/stamp.used" ] && [ -s "$e/stamp.used.modules" ] || continue
+        # (whole, at this key and the test tiers: a product its own stamp would refuse is never put in the box directory)
+        [ "$(sed -n 1p "$e/stamp")" = "$KEY" ] && [ "$(sed -n 2p "$e/stamp")" = "$(layer_keys "$e/cache")" ] || continue
+        [ "$b" != app-off ] || [ "$(sed -n 3p "$e/stamp")" = "$SETS_DIGEST" ] || continue
+        take "$e/cache" "$sh" || continue
+        cp "$e/stamp.used.modules" "$st.used.modules.$$" && mv -f "$st.used.modules.$$" "$st.used.modules" &&
+            cp "$e/stamp.used" "$st.used.$$" && mv -f "$st.used.$$" "$st.used" &&
+            cp "$e/stamp" "$st.$$" && mv -f "$st.$$" "$st" && stamp_inputs "$st" && touch "$e" && got="$got $b"
+    done
+    [ -n "$got" ] && echo "warm-app-cache: TAKEN from the box's published product at $KEY:$got - no boot, no card"
+    return 0
 }
 compute_run
 if [ -z "$RUN" ]; then
@@ -604,6 +656,8 @@ if [ -z "${JAH_SHADER_CACHE_ROOT:-}" ] && [ "$NOSTORE" != 1 ] && { [ -z "$FAKED"
 fi
 if [ -n "$MEMO" ] && box_needed; then
     memo_take
+    compute_run
+    off_take   # (the -off boots the memo left cold: their box directory replaced at another key, or no memo)
     compute_run
     if [ -z "$RUN" ]; then
         echo "warm-app-cache: warm at $KEY - $(echo "$SEL" | xargs) from the box's memo, nothing booted"
@@ -719,8 +773,7 @@ boot() {
     room "$name" "$rest"
     echo "warm-app-cache: booting $(what_of "$name") ($name): $(basename "$EXE") on $DISPLAY (home $home;" \
          "the card's wait at most ${WAIT} s)"
-    local t0 rc wall skipped waited n0=""
-    [ -f "$shared/cache-manifest.txt" ] && n0=$(shaders_of "$shared")   # (the memo's proof: the engine's own count, after)
+    local t0 rc wall skipped waited
     t0=$(now_ns)
     rm -f "$stamp.used.new" "$stamp.used.new.modules"   # THE BOOT's OWN LIST AND MODULES (fresh_home --used): this boot's or none
     # THE HOLD's LABEL NAMES THE KEY IT WARMS (WARM-SHARE-1 S2): a miss is a hold "warm-app-cache (<boot>) at <key>" in the hold
@@ -773,8 +826,9 @@ boot() {
     stamp_inputs "$stamp"
     echo "warm-app-cache: $(what_of "$name") warm at $KEY - the boot ${wall} s (the card's wait ${waited} s), $(du -sh "$shared" | cut -f1)" \
          "($(sed -n 's/^shaders //p' "$shared/cache-manifest.txt") shaders)"
-    # THE MEMO ONLY FROM A BOOT THAT COMPILED NOTHING (ruling 4): the box cache was whole for this identity before it ran
-    [ -n "$n0" ] && [ "$n0" = "$(shaders_of "$shared")" ] && memo_write "$name" "$stamp" "the boot compiled nothing"
+    # THE MEMO AND THE PRODUCT FROM THE FIRST BOOT THAT PASSED AND WAS PROMOTED (the header; WORKFLOW-REDESIGN-1 S2D (a1), (a2))
+    memo_write "$name" "$stamp" "the boot was promoted"
+    off_publish "$name" "$shared" "$stamp"
     return 0
 }
 # driver_boot <name> <dstamp> <exe> <home> <log> <boots left> <command...>: the -on boot (the driver's cache on, the

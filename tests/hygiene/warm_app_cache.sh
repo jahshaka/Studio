@@ -4,30 +4,34 @@
 # the engine rows' caches with the driver's cache off and each exe's driver cache after it (PHOTON-7 11-2; the two-boot
 # law #100/#102b; one boot a call, the card's wait bounded per boot, #106). On a scratch tests dir (--tests-dir), never
 # the tree's shared cache; the boot itself is the script's own (not a test: once, uncapped, when the key moved).
-# SEVEN ROWS, ONE SCRIPT (TEST-STREAMLINE-1: the whole ran 35.8 s quiet at 8a8503057 against a CPU row's 10-s budget and a
+# NINE ROWS, ONE SCRIPT (TEST-STREAMLINE-1: the whole ran 35.8 s quiet at 8a8503057 against a CPU row's 10-s budget and a
 # 6.48-s price line - split by proof): <part> = boots (tooling.warm_app_cache: the four boots' answers, the stamps, the
 # fake boots, the budget and the bounded wait), short (tooling.warm_short: the boot's own printed wall, the hold's label - split from
 # boots by proof, TE-WARM-C), cold (tooling.warm_cold_rows: the cold-on runner's rows - one at a time, the
 # crashed prime, the seeds), coldcall (tooling.warm_cold_calls: a call's own bounds - the held card, the deadline, the logs)
 # keys (tooling.warm_key: the key's terms, no top-up, the path-free stamps) or share (tooling.warm_cold_share: the cold rows'
-# primes shared by identity in the box's state) or store (tooling.warm_store: the box's warm store); none = all seven, a hand run.
-# usage: warm_app_cache.sh <source-dir> <build-dir> [boots|short|cold|coldcall|keys|share|store]
+# primes shared by identity in the box's state) or store (tooling.warm_store: the box's warm store) or offmemo
+# (tooling.warm_off_first_memo: the first promoted -off boot writes the memo and publishes its product) or offtake
+# (tooling.warm_off_taken: a tree whose box cache another key replaced takes its key's product back - no boot, no hold - and the
+# published products' own cap); none = all nine, a hand run.
+# usage: warm_app_cache.sh <source-dir> <build-dir> [boots|short|cold|coldcall|keys|share|store|offmemo|offtake]
 set -u
 # (the boots' DISPLAY is :99 - a RIG number, URGENT #195: warm-app-cache.sh refuses any other; the fakes connect to nothing)
 SRC=${1:?source}; BUILD=${2:?build}; PART=${3:-all}
-case "$PART" in all|boots|short|cold|coldcall|keys|share|store) ;; *) echo "warm_app_cache.sh: <part> is boots, short, cold, coldcall, keys, share or store, not $PART" >&2; exit 64 ;; esac
+case "$PART" in all|boots|short|cold|coldcall|keys|share|store|offmemo|offtake) ;; *) echo "warm_app_cache.sh: <part> is boots, short, cold, coldcall, keys, share, store, offmemo or offtake, not $PART" >&2; exit 64 ;; esac
 want() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
 W="$SRC/scripts/warm-app-cache.sh"
 T=${KEEP_T:-$(mktemp -d)}; [ -n "${KEEP_T:-}" ] || trap 'rm -rf "$T"' EXIT   # (KEEP_T=<dir>: a hand debug run keeps its toys)
 CK="$SRC/tests/support/shadercache_check.py"
 # A TOY CACHE THAT IS ONE GENERATION (URGENT #117): its two files and a manifest naming them at their length and the
 # engine's hash - the warm reads a cache that fails its own manifest as cold
-# toy_cache <dir> <saved> <shaders>
+# toy_cache <dir> <saved> <shaders> [<pipeline bytes added>]
 toy_cache() {
     mkdir -p "$1"; printf '0123456789' > "$1/hlms.1.bin"; printf 'abcdefghijklmnopqrst' > "$1/pipeline.cache"
+    [ -n "${4:-}" ] && head -c "$4" /dev/zero >> "$1/pipeline.cache"
     printf 'JAHCOMP1' > "$1/compute.bin"
-    printf 'jahshaka-shader-cache 2\nsaved %s\nshaders %s\nfile hlms.1.bin 10 %s k1\nfile pipeline.cache 20 %s k2\nfile compute.bin 8 %s k1\n' "$2" "$3" \
-        "$(python3 -I "$CK" --hash "$1/hlms.1.bin")" "$(python3 -I "$CK" --hash "$1/pipeline.cache")" \
+    printf 'jahshaka-shader-cache 2\nsaved %s\nshaders %s\nfile hlms.1.bin 10 %s k1\nfile pipeline.cache %s %s k2\nfile compute.bin 8 %s k1\n' "$2" "$3" \
+        "$(python3 -I "$CK" --hash "$1/hlms.1.bin")" "$(stat -c %s "$1/pipeline.cache")" "$(python3 -I "$CK" --hash "$1/pipeline.cache")" \
         "$(python3 -I "$CK" --hash "$1/compute.bin")" > "$1/cache-manifest.txt"
 }
 # THE FORK's SOURCE, as the real build names it (CMakeCache OGRE_NEXT_SOURCE): the cold key hashes its Hlms implementation
@@ -42,6 +46,16 @@ fake_print() {   # <toy build>
     mkdir -p "$1/bin"; cp "$T/realid.txt" "$1/identity.txt"
     printf '#!/bin/sh\n[ "$1" = --print-shader-identity ] || exit 0\nb=$(cd "$(dirname "$0")/.." && pwd)\nm=$(cd "$b/bin/media" 2>/dev/null && find . -type f | LC_ALL=C sort | xargs -r cat | sha256sum | cut -c1-32)\nsed "s/^media .*/media ${m:-none}/" "$b/identity.txt"\n' > "$1/bin/Jahshaka"
     chmod +x "$1/bin/Jahshaka"
+}
+toy_tree() {   # <dir>: a toy build the key reads (the keys, store and off parts), a cold row under it
+    local b="$1/build"
+    mkdir -p "$b/engine/generated" "$b/bin/media/Hlms" "$b/bin/media/Photon" "$b/bin/media/x" "$b/tests/row" "$b/tests/.shadercache"
+    cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$b/engine/generated/"
+    printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"; fake_print "$b"
+    printf 'h' > "$b/bin/media/Hlms/a.any"; printf 'p' > "$b/bin/media/Photon/b.any"; printf 'x' > "$b/bin/media/x/c.png"
+    printf '#!/bin/sh\nexit 0\n' > "$b/tests/row/fx"; chmod +x "$b/tests/row/fx"
+    printf 'p.cold\t%s\t-JAH_X\tenv\t__GL_SHADER_DISK_CACHE_PATH=%s\t%s\t--in\t%s\n' "$b/tests/row" "$b/tests/row/dc" "$b/tests/row/fx" \
+        "$b/tests/row/in.js" > "$b/tests/rows.txt"
 }
 fail=0
 # an -off stamp written by hand carries its boot's list as the warm-up writes it (<stamp>.used: the boot's own microcode keys)
@@ -466,16 +480,6 @@ if want keys; then
 # one key held 6 of 6 cold stamps apart in lines 2 and 3): two toy trees at two paths, the same content, each primes the same
 # cold row (its line spelled with its own tree) - their stamps are EQUAL; a media file's TIME moved reads warm, its CONTENT
 # moved reads "the staged media rebuilt since"
-toy_tree() {   # <dir>: a toy build the key reads, a cold row under it
-    local b="$1/build"
-    mkdir -p "$b/engine/generated" "$b/bin/media/Hlms" "$b/bin/media/Photon" "$b/bin/media/x" "$b/tests/row" "$b/tests/.shadercache"
-    cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$b/engine/generated/"
-    printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"; fake_print "$b"
-    printf 'h' > "$b/bin/media/Hlms/a.any"; printf 'p' > "$b/bin/media/Photon/b.any"; printf 'x' > "$b/bin/media/x/c.png"
-    printf '#!/bin/sh\nexit 0\n' > "$b/tests/row/fx"; chmod +x "$b/tests/row/fx"
-    printf 'p.cold\t%s\t-JAH_X\tenv\t__GL_SHADER_DISK_CACHE_PATH=%s\t%s\t--in\t%s\n' "$b/tests/row" "$b/tests/row/dc" "$b/tests/row/fx" \
-        "$b/tests/row/in.js" > "$b/tests/rows.txt"
-}
 toy_tree "$T/tA"; toy_tree "$T/tB"; touch -d '2001-01-01' "$T/tB/build/bin/media/x/c.png"
 for t in tA tB; do
     DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$T/$t/build" --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$T/$t/build/tests/rows.txt" \
@@ -654,21 +658,14 @@ fi
 if want store; then
 # THE BOX's ONE CACHE PER KIND AND ITS MEMO (WARM-SHARE-1 S2; URGENT #193's class): JAH_SHADER_CACHE_ROOT names the box root (the
 # lead's tools set it; this repo names no box path). R1 a tree's boots run ON THE BOX's cache (<root>/<kind>/<fingerprint>-<gpu>
-# .display, the tree's own never made) and a boot that compiled nothing (the box cache's `shaders` count equal before and after)
-# writes the memo; R2 a second tree at the SAME printed identity is warm from the memo - no boot, NO LOCK (the card held by
+# .display, the tree's own never made) and a promoted boot writes the memo (WORKFLOW-REDESIGN-1 S2D; the first-memo law is
+# tooling.warm_off_first_memo's); R2 a second tree at the SAME printed identity is warm from the memo - no boot, NO LOCK (the card held by
 # another process all through), its stamps the memo's; R3 one byte of the identity differs: a miss that boots; another layer-key
 # fingerprint: another directory, the first untouched; R4 a memo half-written (its temp name left) is never read; R5 the root
 # unset: a call that would boot cold is REFUSED (B13), --no-store boots as before; R6 a toy-shaped call under an inherited root
 # writes nothing there; R7 fresh_home.sh links the box cache OF ITS OWN DISPLAY STATE (display / headless: the driver's
 # pipelineCacheUUID differs) from the root the tree's warm-up recorded; R8 ONE FILESYSTEM: a shared cache on another is not
 # linked (said) - never a copy. (red on the old harness: the tree's own caches and the store's per-KEY copies, no memo)
-[ "$PART" = store ] && toy_tree() {   # (the keys part's helper; this part may run alone)
-    local b="$1/build"
-    mkdir -p "$b/engine/generated" "$b/bin/media/Hlms" "$b/bin/media/Photon" "$b/bin/media/x" "$b/tests/.shadercache"
-    cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$b/engine/generated/"
-    printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"; fake_print "$b"
-    printf 'h' > "$b/bin/media/Hlms/a.any"; printf 'p' > "$b/bin/media/Photon/b.any"; printf 'x' > "$b/bin/media/x/c.png"
-}
 SR="$T/root"; mkdir -p "$SR"
 printf '#!/bin/sh\necho "BOOTED $*" >> %s/s-booted\nexec %s "$@"\n' "$T" "$T/fake-app" > "$T/s-app"; chmod +x "$T/s-app"
 # (the root toys drive the script with fakes: they say so - JAH_CACHE_ROOT_ALLOW_FAKES=1, with THEIR OWN scratch root - or the
@@ -683,8 +680,8 @@ out=$(FAKE_SHADERS=2 SX "$PB"); rc=$?
 [ $rc = 0 ] && case "$PA" in "$SR/app/"*-*.display) true ;; *) false ;; esac && [ ! -e "$PT/.shadercache" ] &&
     [ "$(grep -c BOOTED "$T/s-booted" 2>/dev/null)" = 4 ] && [ "$(head -1 "$PT/.shadercache-root")" = "$SR" ] &&
     [ -f "$SR/memo/$pk.display.app-off" ] && [ -f "$SR/memo/$pk.display.engine-off" ] && [ -f "$SR/memo/$pk.display.app-on" ] &&
-    echo "$out" | grep -q "the box's memo written at $pk (app-off: the boot compiled nothing)" &&
-    ok "R1: a tree's four boots ran on the box's caches ($SR/app/<fingerprint>-<gpu>.display), the tree's own never made, the root recorded; boots that compiled nothing wrote the memo" ||
+    echo "$out" | grep -q "the box's memo written at $pk (app-off: the boot was promoted)" &&
+    ok "R1: a tree's four boots ran on the box's caches ($SR/app/<fingerprint>-<gpu>.display), the tree's own never made, the root recorded; the promoted boots wrote the memo" ||
     no "R1 the box's boots: rc $rc booted [$(grep -c BOOTED "$T/s-booted" 2>/dev/null)] dir [$PA] memo [$(ls "$SR/memo" 2>/dev/null | tr '\n' ' ')] '$(echo "$out" | tail -3)'"
 sN() { toy_tree "$T/sN$1"; rm -f "$T/s-booted" "$T/gpuN.lock.holds"
        ( exec 8>"$T/gpuN.lock"; flock 8; : > "$T/gpuN.held"; sleep 8 ) & np=$!
@@ -715,8 +712,10 @@ toy_tree "$T/sM"; MB="$T/sM/build"; printf 'h-272' > "$MB/bin/media/Hlms/a.any";
     ok "R3b: another staged media content - another store for app and engine ($ME); the same identity - the same store" ||
     no "R3b the media in the store's name: app [$MA] vs [$PA], engine [$ME] vs [$PE], the same identity's [$(where "$T/sN1/build" engine)]"
 mv "$SR/memo/$pk.display.engine-off" "$T/memo.keep"; head -c 3 "$T/memo.keep" > "$SR/memo/$pk.display.engine-off.4242"
+mv "$SR/state/off/$pk.engine-off" "$T/off.keep"   # (the key's published product set aside too: the memo's law alone)
 toy_tree "$T/sH"; rm -f "$T/s-booted"; out=$(SX "$T/sH/build" --only engine-off); rc=$?
 mv "$T/memo.keep" "$SR/memo/$pk.display.engine-off"; rm -f "$SR/memo/$pk.display.engine-off.4242"
+rm -rf "${SR:?}/state/off/$pk.engine-off"; mv "$T/off.keep" "$SR/state/off/$pk.engine-off"
 [ $rc = 0 ] && [ -e "$T/s-booted" ] && ! echo "$out" | grep -q "TAKEN" &&
     ok "R4: a memo half-written (its temp name left, truncated) is never read - the tree boots" || no "R4 the torn memo: rc $rc '$(echo "$out" | tail -1)'"
 toy_tree "$T/sU"; UB="$T/sU/build"; rm -f "$T/s-booted"
@@ -820,6 +819,76 @@ o11=$(wm); sed -i "1s/.*/0000000000000000/" "$CB/tests/.shadercache.warm-key"; o
 [ "$o11" = "modules 5 built-ins 1" ] && case "$o11b" in "REFUSED the app warm-up is not at this build's key $ck (stamped at 0000000000000000)"*) true ;; *) false ;; esac &&
     ok "R11: the census reads the tree's OWN copy of its warm-up's modules - the box's shared caches replaced by another key's promotion change nothing ($o11); a stamp at another key is refused, named" ||
     no "R11 the census's own copy: [$o11] [$(echo "$o11b" | cut -c1-160)]"
+fi
+if want offmemo || want offtake; then
+# THE -off BOOTS ONCE PER KEY, PUBLISHED FOR EVERY TREE AT THAT KEY (WORKFLOW-REDESIGN-1 S2D, the lead's ruling 2026-12-01; the
+# census: 62 app-off and 73 engine-off holds at a (boot, KEY) already warmed - the memo only from a boot that compiled nothing, and
+# one box cache per cache id that another KEY's promotion replaces). A root of their own, a recorder app (each boot a line), a
+# PRIVATE lock whose hold log counts the card's holds (no holder: a boot takes it at once)
+OR="$T/oroot"; mkdir -p "$OR"
+printf '#!/bin/sh\necho "BOOTED $*" >> %s/o-booted\nexec %s "$@"\n' "$T" "$T/fake-app" > "$T/o-app"; chmod +x "$T/o-app"
+OX() { local b="$1"; shift; env -u JAH_GPU_LOCK_HELD DISPLAY=:99 JAH_GPU_LOCK="$T/gpuO.lock" JAH_CACHE_ROOT_ALLOW_FAKES=1 \
+       JAH_SHADER_CACHE_ROOT="$OR" "$W" "$b" --app "$T/o-app" --lab "$T/o-app" --cold-rows "$T/cold-none" --budget 30 "$@" 2>&1; }
+owhere() { DISPLAY=:99 JAH_SHADER_CACHE_ROOT="$OR" "$W" "$1" --where "$2"; }
+nholds() { { cat "$T/gpuO.lock.holds" 2>/dev/null || true; } | grep -c '^HOLD'; }
+nboots() { { cat "$T/o-booted" 2>/dev/null || true; } | grep -c BOOTED; }
+# o_warm <dir> [<engine id prefix>]: a toy tree (its own KEY by the prefix) whose two -off boots COMPILE (the box caches at 2
+# shaders, each boot leaves 3) - its build dir in OB, its key in ok_, the box caches in OA / OE
+o_warm() { toy_tree "$1"; [ -n "${2:-}" ] && sed -i "s/^engine \([0-9a-f]\)/engine $2\1/" "$1/build/identity.txt"
+           OB="$1/build"; ok_=$("$W" "$OB" --key); OA=$(owhere "$OB" app.display); OE=$(owhere "$OB" engine.display)
+           printf 'app-off 1\nengine-off 1\n' > "$OB/tests/.warm-walls"   # (the toy boots' own walls: each fits the call's budget)
+           toy_cache "$OA" 1 2; toy_cache "$OE" 1 2; rm -f "$T/o-booted"; oout=$(FAKE_SHADERS=3 OX "$OB" --only app-off,engine-off); orc=$?; }
+fi
+if want offmemo; then
+# O1 THE MEMO FROM THE FIRST -off BOOT THAT PASSED AND WAS PROMOTED (not only from one that compiled nothing - WARM-SHARE-1 ruling
+# 4's old proof): a toy tree's two -off boots each COMPILE (the box cache's `shaders` 2 -> 3) and are promoted - the memo is written
+# at the key for both, and each boot's PRODUCT is published to <root>/state/off/<KEY>.<boot>/: the box cache as its stamp names it
+# (the manifest byte-equal), the stamp, its .used and .used.modules. (red on the base: no memo - "compiled nothing" refused it -
+# and nothing published)
+o_warm "$T/oM"
+okm=1; for b in app-off engine-off; do
+    d=$OA; [ $b = engine-off ] && d=$OE; st="$OB/tests/.shadercache.warm-key"; [ $b = engine-off ] && st="$OB/tests/.shadercache-engine.warm-key"
+    p="$OR/state/off/$ok_.$b"
+    [ -f "$OR/memo/$ok_.display.$b" ] && cmp -s "$p/stamp" "$st" && cmp -s "$p/stamp.used" "$st.used" && cmp -s "$p/stamp.used.modules" "$st.used.modules" \
+        && cmp -s "$p/cache/cache-manifest.txt" "$d/cache-manifest.txt" && grep -q '^shaders 3$' "$d/cache-manifest.txt" \
+        && echo "$oout" | grep -q "the box's memo written at $ok_ ($b: the boot was promoted)" || okm=0
+done
+[ $orc = 0 ] && [ "$(nboots)" = 2 ] && [ $okm = 1 ] &&
+    ok "O1 off_first_memo: two -off boots that COMPILED (shaders 2 -> 3) and were promoted - the memo written at $ok_ for each, each product published (the box cache, its stamp, .used, .used.modules)" ||
+    no "O1 off_first_memo: rc $orc boots $(nboots) memo [$(ls "$OR/memo" 2>/dev/null | tr '\n' ' ')] published [$(ls "$OR/state/off" 2>/dev/null | tr '\n' ' ')] '$(echo "$oout" | grep -E 'memo|publish|FAIL' | tail -3)'"
+fi
+if want offtake; then
+# O2 A TREE WHOSE BOX CACHE ANOTHER KEY's PROMOTION REPLACED TAKES ITS KEY's PRODUCT BACK (the census's cause (ii): one box directory
+# per cache id, its layer keys the last promoter's - "the shared cache was replaced at another key since"): a toy tree warmed at its
+# key (its product published), both box caches then replaced by another key's promotion (their manifests' layer keys moved); the
+# tree called again TAKES its key's product into the box directory (under the directory's own lock) - 0 holds in the private lock's
+# log, nothing booted, warm after, the box cache its key's again. Control: the engine-off product removed and the cache replaced
+# again - that boot runs: 1 hold. (red on the base: the memo refused, both boots booted - holds)
+o_warm "$T/oT" c; ob=$OB; ok2=$ok_; oa=$OA; oe=$OE
+for d in "$oa" "$oe"; do sed -i 's/ k\([12]\)$/ q\1/' "$d/cache-manifest.txt"; done   # another key's promotion replaced them
+h0=$(nholds); rm -f "$T/o-booted"; out=$(OX "$ob" --only app-off,engine-off); rc=$?; h1=$(nholds)
+[ $rc = 0 ] && [ "$h1" = "$h0" ] && [ ! -e "$T/o-booted" ] && echo "$out" | grep -q "TAKEN from the box's published product at $ok2: app-off engine-off" &&
+    [ "$(OX "$ob" --only app-off,engine-off --check)" = "warm at $ok2" ] && ! grep -q ' q[12]$' "$oa/cache-manifest.txt" "$oe/cache-manifest.txt" &&
+    ok "O2 off_taken: the box caches replaced at another key - the tree TAKES its key's published product back: 0 holds ($h0 -> $h1), nothing booted, warm after" ||
+    no "O2 off_taken: rc $rc holds $h0 -> $h1 booted [$(cat "$T/o-booted" 2>/dev/null | tr '\n' ' ')] '$(echo "$out" | tail -3)'"
+sed -i 's/ k\([12]\)$/ q\1/' "$oe/cache-manifest.txt"; rm -rf "${OR:?}/state/off/$ok2.engine-off"
+h0=$(nholds); rm -f "$T/o-booted"; out=$(FAKE_SHADERS=3 OX "$ob" --only engine-off); rc=$?; h1=$(nholds)
+[ $rc = 0 ] && [ "$((h1 - h0))" = 1 ] && [ "$(nboots)" = 1 ] && ! echo "$out" | grep -q "TAKEN from the box's published product" &&
+    ok "O2 control: its product removed - the replaced engine cache boots: 1 hold ($h0 -> $h1)" ||
+    no "O2 control: rc $rc holds $h0 -> $h1 boots $(nboots) '$(echo "$out" | tail -2)'"
+# O3 THE PUBLISHED PRODUCTS' OWN CAP (JAH_SHADER_OFF_CAP_MB, the lead's ruling 4096): over it the least recently used product
+# goes first - and never a cold row's prime (<root>/state/cold keeps its own cap, JAH_SHADER_STATE_CAP_MB): a 700-KB cold prime
+# in the state; two trees at two keys each publish a 600-KB box cache under a 1-MB cap - the first key's product removed, the
+# second's kept, the cold prime kept
+mkdir -p "$OR/state/cold/c0/files"; head -c 700000 /dev/zero > "$OR/state/cold/c0/files/big"; : > "$OR/state/cold/c0/paths"
+o3() { toy_tree "$1"; sed -i "s/^engine \([0-9a-f]\)/engine $2\1/" "$1/build/identity.txt"; OB="$1/build"; ok_=$("$W" "$OB" --key)
+       OE=$(owhere "$OB" engine.display); toy_cache "$OE" 1 2 600000; printf 'engine-off 1\n' > "$OB/tests/.warm-walls"
+       JAH_SHADER_OFF_CAP_MB=1 FAKE_SHADERS=3 OX "$OB" --only engine-off > "$1.out"; }
+o3 "$T/oC1" a; k31=$ok_; o3 "$T/oC2" b; k32=$ok_
+[ "$k31" != "$k32" ] && [ ! -e "$OR/state/off/$k31.engine-off" ] && [ -f "$OR/state/off/$k32.engine-off/stamp" ] && [ -f "$OR/state/cold/c0/files/big" ] &&
+    grep -q "over their cap" "$T/oC2.out" &&
+    ok "O3 the off cap: over 1 MB the least recently used product ($k31) removed, the newest ($k32) kept, the 700-KB cold prime untouched" ||
+    no "O3 the off cap: off [$(ls "$OR/state/off" | tr '\n' ' ')] cold [$(ls "$OR/state/cold" | tr '\n' ' ')] '$(tail -2 "$T/oC2.out")'"
 fi
 # THE LAST LINE IS THE VERDICT (CODING_RULES § 4: `<name>: PASSED` or `<name>: FAILED (<n>)`, a non-zero exit on failure)
 echo "tooling.warm_app_cache ($PART): $([ $fail = 0 ] && echo PASSED || echo "FAILED ($fail)")"
