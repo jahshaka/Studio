@@ -1638,7 +1638,9 @@ endif()
 # |walk - conv| <= (1 - 1/n_eff)(|conv(k) - conv(k - h)| + 1) + 3 sd + 1, breaking <= 1 % (the lag law, RE-DERIVED in
 # ROUGH-LOBE-HISTORY-1 stage 2C: the EMA's own lag from the slope h frames behind, n_eff = min(n + 1/2, h); sd the spread
 # of walk - conv, sigma sqrt(V(n) + 1/R); h and R read from the walk's record; derived in rough_lag.sh's header, its
-# arithmetic checked by gi.walk_rough.law) - ONE ROW PER k, each on the walk's dump (a fixture chain: .walk writes
+# arithmetic checked by gi.walk_rough.law); and THE SEAM LAW (ROUGH-LOBE-HISTORY-1 2A: the seam pixels break that law
+# no more often than the interior's, 3 SE of two proportions - a seam remembers its own surface) - ONE ROW PER k, each
+# on the walk's dump (a fixture chain: .walk writes
 # it, FIXTURES_SETUP; `ctest -R gi.walk_rough.k14` runs the walk first, `-FS gi_walk_rough_dump` reuses a kept dump and
 # so never runs a walk arm: rough_lag.sh's ROUGH_LAG_WALK_ARM door, ROUGH-LOBE-HISTORY-1 2A). CONVERGED is the lab's
 # `rest 600` (GiStatus::giAtRest; rough_lag.sh derives it - the picked 600 frames it replaced). 960x540; one jahlab

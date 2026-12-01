@@ -54,6 +54,16 @@
 #   restLengthOf, the settle or the tuning's restFrames); the row refuses a walk whose record names no single h or no single
 #   R. (R is the walk session's; the converged poses run in their own session at the same lab tuning - an arm through the
 #   walk's door that moves R would part them: none does.)
+# THE SEAM LAW, DERIVED (ROUGH-LOBE-HISTORY-1 2A, the lead's ruling 2026-12-01; LAW_PY's seam_law, self-checked): the lag
+#   law above grants the bare EMA's own view lag, so a history blended in the old view passes it by construction (measured:
+#   the carry off moved k14's share 0.9236 -> 0.9193 %, spikes/rough-lobe-history-1/2a/ARMS.md) - it says nothing of WHICH
+#   surface a pixel remembers. Physics: at a SEAM pixel (within 2 px of a depth break or a class boundary: the RESIDUE's EDGE
+#   mask) the remembered value must be its OWN surface's history, so its |walk - conv| obeys the same per-pixel law as an
+#   INTERIOR pixel of the class, and its breaking events are the same Bernoulli as the interior's (each pixel's own sigma,
+#   count and slope are already in its allowance). With n_e seam and n_i interior rough pixels and the interior's rate p_i,
+#   the seam share under that null has the two-proportion spread sqrt(p_i (1 - p_i) (1/n_e + 1/n_i)); THE BAR: the seam
+#   share <= p_i + 3 of it (p_i floored at 1/n_i). A seam that keeps another surface's history breaks more often: RED. Its
+#   TEETH: red with the carry off (gather.roughArm=1, the measuring arm), green with the 2A carry on.
 # THE SHARE ACROSS SESSIONS (measured, stage 2C): the walk and the converged pictures are byte-identical whatever the
 # session's frame index (a second session, every session 30 frames later: |walk - conv| mean and p99 equal to the digit);
 # only the twelve raw frames are other draws, so sigma is. This law's share moved 0.8338 -> 0.8345 % (k14) and 0.9336 ->
@@ -120,6 +130,16 @@ def lag_allowance(conv, k, n, h):
     if d.ndim == 3:
         d = d.max(axis=2)
     return lag_steps(n, h) / h * (d + 1.0)
+def seam_law(breaks, edge, rough):
+    """THE SEAM LAW (2A): the seam pixels' breaking share against the interior's - (p_edge, p_int, bound, n_edge, n_int);
+    the law holds when p_edge <= bound = p_int + 3 sqrt(p_int (1 - p_int) (1/n_edge + 1/n_int)), p_int floored at
+    1/n_int (a share read as zero still has its rounding)"""
+    e, i = rough & edge, rough & ~edge
+    ne, ni = int(e.sum()), int(i.sum())
+    pe = float((breaks & e).sum()) / max(ne, 1)
+    pi = float((breaks & i).sum()) / max(ni, 1)
+    q = max(pi, 1.0 / max(ni, 1))
+    return pe, pi, pi + 3.0 * math.sqrt(q * (1.0 - q) * (1.0 / max(ne, 1) + 1.0 / max(ni, 1))), ne, ni
 PY
 )
 if [ "${1:-}" = law ]; then
@@ -236,6 +256,21 @@ for trial in range(1500):
         worst = max(worst, V / float(walk_var(cnt, h)))
 check(worst <= 1.0 + 1e-12, 'the row\'s V(n) bounds Sum w^2 of 1500 histories with refusals and fast cuts (the largest '
       'ratio %.4f)' % worst)
+# 7. THE SEAM LAW's ARITHMETIC (2A): seam and interior pixels breaking as ONE Bernoulli (the same law, no extra seam lag)
+#    pass the 3-SE bound in >= 99 % of draws; a seam share raised by an extra lag (2x the rate) fails in >= 99 %; and the
+#    bound is no looser than the rate's own 3 SE (it does not grow with the interior's count)
+rng = np.random.default_rng(7)
+H7, W7 = 540, 960
+rough7 = np.ones((H7, W7), dtype=bool)
+edge7 = np.zeros((H7, W7), dtype=bool); edge7[:, :64] = True   # (6.7 % of the picture: the fixture's seam share)
+same = extra = 0
+for t in range(200):
+    b = rng.random((H7, W7)) < 0.003
+    same += seam_law(b, edge7, rough7)[0] <= seam_law(b, edge7, rough7)[2]
+    b2 = b | (edge7 & (rng.random((H7, W7)) < 0.003))
+    extra += seam_law(b2, edge7, rough7)[0] > seam_law(b2, edge7, rough7)[2]
+check(same >= 198, 'the seam law: seams breaking at the interior\'s rate pass in %d of 200 draws (>= 198)' % same)
+check(extra >= 198, 'the seam law: seams at twice the interior\'s rate (an extra seam lag) fail in %d of 200 draws (>= 198)' % extra)
 print('gi.walk_rough.law: %s' % ('FAIL (%d)' % len(fails) if fails else 'PASS'))
 sys.exit(1 if fails else 0)
 PY
@@ -433,6 +468,15 @@ print('RESIDUE k%d: kept %s and %s' % (k, os.path.join(wd, 'breaks.png'), os.pat
 if share > 0.01:
     fails.append('walk frame %d: %.2f %% of the rough pixels lag their converged picture past their memory and noise'
                  % (k, 100 * share))
+# THE SEAM LAW (ROUGH-LOBE-HISTORY-1 2A; the header): a seam pixel breaks the SAME law no more often than an interior one
+pe, pi, sb, ne, ni = seam_law(breaks, edge, rough)
+print('LAW k%d.seam_breaking %.4f %% <= %.4f %% (the interior %.4f %%; %d seam / %d interior rough px)'
+      % (k, 100 * pe, 100 * sb, 100 * pi, ne, ni))
+if dist is None:
+    fails.append('walk frame %d: the dump has no .dist - the seam law needs the depth breaks' % k)
+elif pe > sb:
+    fails.append('walk frame %d: the seams break %.3f %% of their rough pixels against the interior\'s %.3f %% (bound %.3f %%): '
+                 'a seam keeps another surface\'s history' % (k, 100 * pe, 100 * pi, 100 * sb))
 for f in fails: print('FAIL: ' + f)
 sys.exit(1 if fails else 0)
 PY

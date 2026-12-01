@@ -15,6 +15,12 @@
 //   (c) AT REST NOTHING MOVES: without a carry (no history, or the eye's view unmoved: the camera's bits equal) the delta
 //       is the literal +0.0, the carried history is the stored one bit for bit and the mean is the bare mix's bits; with a
 //       carry and equal lobes the delta is +0.0 too (x - x).
+//   (d) THE SURFACE STEP (stage 2A): across a roughness step rho_a -> rho_b the carried mean's expectation is f( now ) up
+//       to the byte's residue (1 - a)^n |f( rho_a ) - f( rho_h )| (rho_h the stored byte's decode) + 3 SE; NEGATIVE
+//       CONTROL: stage 1's form (the history side at this rho) errs by (1 - a)^n |f( rho_a ) - f( rho_b )|, past it.
+//   (e) THE REST WITH THE SURFACE: equal bytes and an unmoved eye -> no carry (the literal +0.0, the bare mix's bits); equal
+//       bytes -> the history side's roughness IS this pixel's, bit for bit; CONTROL: one byte apart opens the gate.
+//   (f) THE BYTE: round( y * 255 ), exact on every byte value's y and half a step around it, clamped; its decode monotone.
 // (Each eye's own previous camera and one call site a lobe evaluator are the shader's text: source.rough_lobe_transport.)
 #include <cmath>
 #include <cstdint>
@@ -144,6 +150,107 @@ int main()
         check(bits(roughLobeDelta(lobe, lobe, true)) == 0u, "(c) a carry between equal lobes: +0.0 (x - x)");
         check(bits(roughLobeDelta(lobe, std::nextafter(lobe, 1.0f), true)) != 0u,
               "(c) CONTROL: a carry between lobes one ulp apart is not zero");
+    }
+
+    // (d) THE SURFACE STEP (2A): a history converged on rho_a's surface (its G-buffer y not a byte value: the byte's decode
+    // rho_h is the history side's only error), the pixel steps to rho_b under a walk; f( rho ) a lobe of the roughness, the
+    // view's change dL a frame on top, the noise the frame's taps' (shared by both evaluations). After n frames past the step
+    // the carried mean's error is (1 - a)^n ( f( rho_a ) - f( rho_h ) ) (the closed form: the step frame carries
+    // f( rho_b ) - f( rho_h ), then every frame's delta is exact) - bounded here by its magnitude + 3 SE. NEGATIVE CONTROL:
+    // stage 1's form (the history side at THIS rho) errs by (1 - a)^n ( f( rho_a ) - f( rho_b ) ), past that bound.
+    {
+        auto f = [](float rho) { return 0.2f + 0.6f * rho * rho; };
+        const float ya = 0.3011f, yb = 0.6f;
+        const unsigned ba = roughByte(ya), bb = roughByte(yb);
+        const float rhoA = std::sqrt(std::fmax(ya * 0.999f + 0.001f, 1e-6f)), rhoB = roughOfByte(bb);
+        const float rhoH = roughOfByte(ba);
+        constexpr int kStep = 60, kAfter = 12, kW = 4096;
+        static double s2a[2][kAfter + 1], s2b[2][kAfter + 1];
+        for (int stage1 = 0; stage1 < 2; ++stage1)
+            for (int w = 0; w < kW; ++w) {
+                Pcg rng(uint64_t(w) * 7u + 3u);
+                float mean = 0.0f;
+                unsigned stored = 0u;
+                for (int t = 0; t <= kStep + kAfter; ++t) {
+                    const float n = kSigma * rng.n();
+                    const bool onB = t >= kStep;
+                    const unsigned byteNow = onB ? bb : ba;
+                    const float rho = onB ? rhoB : rhoA;
+                    const bool history = t > 0;
+                    const bool carry = roughLobeCarryGate(history, true, stored, byteNow);   // (a walk: the view moves)
+                    const float rh = stage1 ? rho : roughLobeHistRough(stored, byteNow, rho);
+                    const float lobeNow = f(rho) + float(t) * kDL + n;
+                    const float lobeAtPrev = f(rh) + float(t - 1) * kDL + n;
+                    const float delta = roughLobeDelta(lobeNow, lobeAtPrev, carry);
+                    mean = roughLobeMean(history ? roughLobeCarried(mean, delta) : 0.0f, lobeNow, blendAt(t));
+                    stored = byteNow;
+                    if (t >= kStep) {
+                        const double e = double(mean) - double(f(rhoB) + float(t) * kDL);
+                        s2a[stage1][t - kStep] += e;
+                        s2b[stage1][t - kStep] += e * e;
+                    }
+                }
+            }
+        const double byteErr = std::fabs(double(f(rhoA)) - double(f(rhoH)));
+        const double stepErr = std::fabs(double(f(rhoA)) - double(f(rhoB)));
+        std::printf("surface step: rho_a %.5f (byte %u decodes to %.5f), rho_b %.5f (byte %u): f(rho_a) - f(rho_h) %.6f, "
+                    "f(rho_a) - f(rho_b) %.6f\n", rhoA, ba, rhoH, rhoB, bb, byteErr, stepErr);
+        for (int n : { 1, 3, 10 }) {
+            const double decay = std::pow(1.0 - kAlpha, double(n + 1));   // (the step frame itself, then n more)
+            double m[2], se[2];
+            for (int s = 0; s < 2; ++s) {
+                m[s] = s2a[s][n] / kW;
+                se[s] = std::sqrt(std::fmax(s2b[s][n] / kW - m[s] * m[s], 0.0) / kW);
+            }
+            const double bound = decay * byteErr + 3.0 * se[0] + 1e-6;
+            std::printf("  %2d frames past the step: carried E err %+.6f (bound %.6f) | stage 1's form %+.6f (closed form %.6f)\n",
+                        n, m[0], bound, m[1], decay * stepErr);
+            char what[200];
+            std::snprintf(what, sizeof what, "(d) %d frames past a surface step: the carried mean's expectation is f( now ) "
+                          "within the byte's residue (1 - a)^n |f(rho_a) - f(rho_h)| + 3 SE", n);
+            check(std::fabs(m[0]) <= bound, what);
+            std::snprintf(what, sizeof what, "(d) %d frames past the step: NEGATIVE CONTROL - stage 1's form (the history "
+                          "side at this rho) breaks that bound", n);
+            check(std::fabs(m[1]) > bound, what);
+        }
+    }
+
+    // (e) THE REST WITH THE SURFACE: equal bytes and an unmoved eye -> no carry, the literal +0.0, the bare mix's bits;
+    // equal bytes and a moved eye -> the history side's roughness IS this pixel's (bit-equal: stage 1's evaluation); a
+    // one-byte difference with an unmoved eye opens the gate (CONTROL: a non-zero delta).
+    {
+        const float rho = roughOfByte(77u), stored = 0.4321f, lobe = 0.4567f;
+        auto f = [](float r) { return 0.2f + 0.6f * r * r; };
+        const bool gRest = roughLobeCarryGate(true, false, 77u, 77u);
+        check(!gRest, "(e) equal bytes, the eye unmoved: no carry");
+        const float d = roughLobeDelta(f(rho), f(roughLobeHistRough(77u, 77u, rho)), gRest);
+        check(bits(d) == 0u && bits(roughLobeMean(roughLobeCarried(stored, d), lobe, kAlpha)) ==
+                                   bits(roughLobeMean(stored, lobe, kAlpha)),
+              "(e) at rest: the delta is +0.0 bit-exact and the mean IS the bare mix's, bit for bit");
+        check(bits(roughLobeHistRough(77u, 77u, 0.123456f)) == bits(0.123456f),
+              "(e) equal bytes: the history side's roughness IS this pixel's (never the byte's decode), bit for bit");
+        check(roughLobeCarryGate(true, true, 77u, 77u), "(e) equal bytes, the eye moved: the carry runs (stage 1's)");
+        check(!roughLobeCarryGate(false, true, 77u, 78u), "(e) no history: no carry, whatever the byte");
+        const bool gSeam = roughLobeCarryGate(true, false, 78u, 77u);
+        const float dSeam = roughLobeDelta(f(rho), f(roughLobeHistRough(78u, 77u, rho)), gSeam);
+        check(gSeam && bits(dSeam) != 0u, "(e) CONTROL: one byte apart, the eye unmoved: the gate opens, the delta is not zero");
+    }
+
+    // (f) THE BYTE: round( y * 255 ) - every byte value's y gives its byte, half a step either side the same byte, the
+    // ends clamped; the decode is monotone
+    {
+        bool exact = true, half = true, mono = true;
+        for (unsigned b = 0u; b < 256u; ++b) {
+            const float y = float(b) / 255.0f;
+            exact = exact && roughByte(y) == b;
+            half = half && roughByte(y - 0.49f / 255.0f) == b && roughByte(y + 0.49f / 255.0f) == b;
+            if (b > 0u)
+                mono = mono && roughOfByte(b) > roughOfByte(b - 1u);
+        }
+        check(exact, "(f) every byte value's y stores its own byte");
+        check(half, "(f) a y within half a step of a byte value stores that byte");
+        check(roughByte(-0.5f) == 0u && roughByte(1.5f) == 255u, "(f) y outside [0, 1] is clamped");
+        check(mono, "(f) the byte's decode rises with the byte");
     }
 
     std::printf("%s\n", gFail ? "engine.rough_lobe_transport: FAILED" : "engine.rough_lobe_transport: PASSED");

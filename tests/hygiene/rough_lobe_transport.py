@@ -14,8 +14,21 @@
 #       is carried WHERE IT IS READ (roughHistoryPrev at histAt, + the delta: roughLobeCarried, unclamped), and the blend
 #       takes the carried history (roughLobeMean's mix).
 #   (4) AT REST NOTHING IS EVALUATED TWICE: the carry is gated on a history AND on the eye's view's BITS (eyeViewMoved,
-#       floatBitsToUint) - never on two evaluations agreeing; the bits are exactly those the view vector reads (the position
-#       for a perspective eye, the forward for an orthographic one), so a PURE TURN keeps the literal +0.0.
+#       floatBitsToUint) OR the surface's byte (stage 2A: prevCount > 0u && ( eyeViewMoved( now, before ) || <the bytes
+#       differ> ): RoughLobeCarry.h roughLobeCarryGate) - never on two evaluations agreeing; the bits are exactly those the
+#       view vector reads (the position for a perspective eye, the forward for an orthographic one), so a PURE TURN keeps
+#       the literal +0.0.
+#   (5) THE SURFACE RIDES WITH THE HISTORY (2A): every rough-history store (imageStore( roughHistoryCur ) has a surface
+#       store (imageStore( roughSurfCur ) in the SAME block - the hold copy, the zero, the refine's hold and target, the
+#       main path.
+#   (6) THE STORED BYTE IS READ ONLY WITH A HISTORY, THE EYE's OWN (2A, ruling 3): roughSurfPrev is read as
+#       `prevCount > 0u ? imageLoad( roughSurfPrev, ivec3( histAt, eye ) ).x : ...` (the texel the history was validated at,
+#       on the dispatch's eye's layer) - or copied through at `at` by a hold (imageStore( roughSurfCur, at, imageLoad(
+#       roughSurfPrev, at ) )); nowhere else.
+#   (7) THE HISTORY SIDE's ROUGHNESS IS roughLobeHistRough's SELECT (2A): `<bytes differ> ? <the byte's decode> :
+#       roughness` - this pixel's own roughness where the bytes are equal (a walk without a seam is stage 1's evaluation),
+#       passed to roughLobeNow beside roughness; inside, the evaluation's roughness is a SELECT on the loop's counter
+#       (`k == 0 ? roughPrev : roughness`: never an array indexed by it, CODING_RULES § 2).
 # A NEGATIVE CONTROL runs first: the shader's bare form (the history blended as read, one evaluation) must fail every law.
 import os, re, sys
 
@@ -58,6 +71,28 @@ def body_of(text, name):
     return None
 
 
+def block_of(text, i):
+    """the text of the innermost { } block around position i"""
+    depth, a = 0, 0
+    for j in range(i, -1, -1):
+        if text[j] == '}':
+            depth += 1
+        elif text[j] == '{':
+            if depth == 0:
+                a = j
+                break
+            depth -= 1
+    depth = 0
+    for j in range(i, len(text)):
+        if text[j] == '{':
+            depth += 1
+        elif text[j] == '}':
+            if depth == 0:
+                return text[a:j + 1]
+            depth -= 1
+    return text[a:]
+
+
 def faults(src):
     code = strip(src)
     out = []
@@ -71,6 +106,8 @@ def faults(src):
         out.append('(1) roughLobeNow holds no loop of two with a literal bound')
     if not re.search(r'\b\w+\s*==\s*0\s*\?\s*Vprev\s*:\s*V\b', body):
         out.append('(1) roughLobeNow does not evaluate Vprev first and V last')
+    if not re.search(r'\bfloat\s+\w+\s*=\s*\w+\s*==\s*0\s*\?\s*roughPrev\s*:\s*roughness\s*;', body):
+        out.append("(7) roughLobeNow's evaluation roughness is not the select k == 0 ? roughPrev : roughness")
     if 'probeLobe' not in body:
         out.append('(1) the lobe evaluators are not called inside roughLobeNow')
     if re.search(r'\bjahEye(?:Before|Now)\s*\(\s*\d', code):
@@ -89,8 +126,33 @@ def faults(src):
             out.append("(2) the carried roughLobeNow's Vprev is not toEyeOf( %s, ... )" % before)
         if not re.search(r'\beyeViewMoved\s*\(\s*' + now + r'\s*,\s*' + before + r'\s*\)', args):
             out.append("(2) the carry's gate is not eyeViewMoved( %s, %s )" % (now, before))
-        if not re.search(r'prevCount\s*>\s*0u\s*&&\s*eyeViewMoved', args):
-            out.append('(4) the carry is not gated on a history (prevCount > 0u) and the moved view')
+        gate = re.search(r'prevCount\s*>\s*0u\s*&&\s*\(\s*eyeViewMoved\s*\(\s*' + now + r'\s*,\s*' + before +
+                         r'\s*\)\s*\|\|\s*(\w+)\s*\)', args)
+        moved_ = re.search(r'\bbool\s+' + gate.group(1) + r'\s*=\s*(\w+)\s*!=\s*(\w+)\s*;', code) if gate else None
+        if not gate or not moved_:
+            out.append("(4) the carry is not gated on a history (prevCount > 0u) and ( the moved view || the surface's byte "
+                       "differs )")
+        else:
+            hist, now_ = moved_.group(1), moved_.group(2)
+            if not re.search(r'\buint\s+' + hist + r'\s*=\s*prevCount\s*>\s*0u\s*\?\s*imageLoad\s*\(\s*roughSurfPrev\s*,'
+                             r'\s*ivec3\s*\(\s*histAt\s*,\s*eye\s*\)\s*\)\s*\.x\s*:\s*' + now_ + r'\s*;', code):
+                out.append("(6) the stored byte is not read as prevCount > 0u ? imageLoad( roughSurfPrev, ivec3( histAt, "
+                           "eye ) ).x : <this byte>")
+            sel = re.search(r'\bfloat\s+(\w+)\s*=\s*' + gate.group(1) + r'\s*\?[^;:]*\b' + hist + r'\b[^;:]*:\s*roughness\s*;',
+                            code)
+            if not sel or not re.search(r'\broughness\s*,\s*' + sel.group(1) + r'\s*,', args):
+                out.append("(7) the history side's roughness is not the select <bytes differ> ? <decode> : roughness, "
+                           "passed beside roughness")
+    loads = re.findall(r'imageLoad\s*\(\s*roughSurfPrev\s*,([^;]*);', code)
+    stray = [l for l in loads if not re.match(r'\s*ivec3\s*\(\s*histAt\s*,\s*eye\s*\)\s*\)\s*\.x\s*:', l)
+             and not re.match(r'\s*at\s*\)\s*\)', l)]
+    if not loads or stray:
+        out.append('(6) roughSurfPrev is read %s' % ('nowhere' if not loads else 'elsewhere: ' + '; '.join(s.strip()[:60] for s in stray)))
+    hs = [m.start() for m in re.finditer(r'imageStore\s*\(\s*roughHistoryCur\b', code)]
+    unpaired = [code.count('\n', 0, i) + 1 for i in hs if 'roughSurfCur' not in block_of(code, i)]
+    if not hs or unpaired:
+        out.append('(5) a rough-history store has no surface store in its block (code lines %s)' % (unpaired or 'none found'))
+    print('(5) the rough-history stores found: %d, each with its surface store: %d' % (len(hs), len(hs) - len(unpaired)))
     sig = re.search(r'\bvec3\s+roughLobeNow\s*\(([^)]*)\)', code)
     delta = re.search(r'\bout\s+vec3\s+(\w+)\s*$', sig.group(1).strip()) if sig else None
     if not delta:
@@ -129,13 +191,14 @@ void main()
 	const vec3 lobe = roughLobeNow( N, V, roughness, d );
 	const vec3 prevLobe = prevCount > 0u ? unpackRgbShared( imageLoad( roughHistoryPrev, ivec3( histAt, eye ) ).x ) : vec3( 0.0 );
 	vec3 meanLobe = mix( prevLobe, lobe, blend );
+	imageStore( roughHistoryCur, at, uvec4( packRgbShared( meanLobe, 0.5 ), 0u, 0u, 0u ) );
 }
 '''
 
 
 def main():
     neg = faults(BARE)
-    missed = [law for law in ('(1)', '(2)', '(3)', '(4)') if not any(f.startswith(law) for f in neg)]
+    missed = [law for law in ('(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)') if not any(f.startswith(law) for f in neg)]
     if missed:
         print('FAIL: negative control: the bare form passed law(s) %s: %s' % (' '.join(missed), neg))
         return 1
