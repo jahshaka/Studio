@@ -1807,6 +1807,20 @@ set_tests_properties(gi.inject_fold PROPERTIES LABELS "gi" TIMEOUT 60)
 set_tests_properties(gi.inject_fold PROPERTIES JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(gi.inject_fold)
 
+# gi.card_face_index (GT1-CARDINDEX) — THE INDEXED CARD PICK IS THE FULL SCAN's, BIT FOR BIT: over generated instances and
+# hits, the pick that reads only the face buckets whose cone can pass the facing floor, ties to the lower card index, takes
+# the full scan's card on every hit (test_gi_card_face_index.cpp says the law and its controls). Pure geometry: no display.
+add_executable(test_gi_card_face_index test_gi_card_face_index.cpp)
+set_target_properties(test_gi_card_face_index PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(test_gi_card_face_index PRIVATE ${CMAKE_SOURCE_DIR})
+add_test(NAME gi.card_face_index COMMAND test_gi_card_face_index WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.card_face_index PROPERTIES LABELS "gi" TIMEOUT 60)
+set_tests_properties(gi.card_face_index PROPERTIES JAHSHAKA_TEST_FRAMES 0)
+jah_no_display(gi.card_face_index)
+
 # gi.hit_specular_mobility (PHOTON-7 11-2 (3), C2: THE HIT'S OWN SPECULAR) — A SURFACE SEEN IN A REFLECTION REFLECTS THE
 # WORLD THE SAME STILL AND AS A MOVER, AND CONTINUOUSLY IN ITS METALNESS: a glossy slab under an emissive ceiling panel,
 # seen in a mirror; (1) still against a mover within q + 3 SE, (2) metalness 0.49 against 0.51 within 5 % + q + 3 SE
