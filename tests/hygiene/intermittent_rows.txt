@@ -3,8 +3,9 @@
 # rate it failed at, opened the date its red was first recorded. The window runs the row until its record holds
 # N = ceil(ln 0.05 / ln(1 - p0)) runs at this input (p0 = 1/26: 77); 0 of N = fixed at 95 %, any fail = the red stands
 # with the new rate. The LEAD's list: a line leaves it with its OPEN_REDS row.
-# gi.walk_glass.frozen: 1 fail in 26 records (SPECS/OPEN_REDS.md, opened 2026-11-21). gi.walk_glass.frozen2: its first
-# red the same day (2 frames differ); no rate of its own on record - its sibling's 1/26 taken (the walk and the law are
-# the same; DYN-INDEX-1 landed for both, 6b08e3d09).
+# gi.walk_glass.frozen: 1 fail in 26 records (SPECS/OPEN_REDS.md, opened 2026-11-21), an L2 failure (its law: M1 + the
+# walk's L2, tests/gi/walk.sh:54, :216-221). gi.walk_glass.frozen2: AN ASSUMED RATE (the lead's ruling) - its law is L1
+# alone (walk.sh:54, :228-233, --l1-only), not frozen's; its one red on record (the same day, "2 frames differ") has no
+# run count, so it has no rate of its own: frozen's 1/26 is taken as its p0 until its own record gives one.
 gi.walk_glass.frozen 0.0384615384615 2026-11-21
 gi.walk_glass.frozen2 0.0384615384615 2026-11-21
