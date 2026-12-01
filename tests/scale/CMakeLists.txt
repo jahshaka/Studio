@@ -101,6 +101,9 @@ set_tests_properties(scale.cpu_walks PROPERTIES LABELS "scale")
 # lamps) held still reports giAtRest within buildWorld's 600-frame cap (red before: the cards' batch light list kept the
 # card-to-card rounds alive for ever). test_scale.cpp giRestMain says the law and its bound.
 jah_scale_row(scale.gi_rest      --gi-rest       60    FALSE)
+# (its 387 frames of the whole world are 28 s: over an engine fixture's 10-s class budget, so it is a LONG measure row
+# like the scale rows below - the lead's call whether it stays one)
+set_tests_properties(scale.gi_rest PROPERTIES LABELS "scale;measure")
 # THE LONG MEASURE ROWS (ATOM-TESTS-BACK-1 stage 5; the spec's "scale as LONG measure rows"): label `measure` - never FAST,
 # never a feature end (scripts/gate-scope.py: `measure` runs at the sprint's ship, the LONG pass). Each prints its wall's
 # numbers; a shell it reads is the box's (scripts/scale-shells.sh), else it FAILS naming that tool. The one that reads GPU
