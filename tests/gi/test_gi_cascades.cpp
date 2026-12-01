@@ -55,8 +55,9 @@
 //                 the merged rebuilds' light rests at a fresh build's within two codes (case 15, the solver's bound).
 //   ambient       cases 4, 7 (specular) - THE CHAIN CARRIES THE AMBIENT AS ONE CASCADE DOES, diffuse and specular.
 //   mover         case 12, the three poses - A DECLARED MOVER IS LIT AT THE POSE IT IS IN: at rest the picture is a fresh
-//                 build's, and the motion's residue is within the gather's history lag of the rest (the derivation there).
-//   still         case 12, the corner with a STILL turned by script - at rest a fresh build's (asserted); the mirror's move
+//                 build's, and the motion's residue is within the gather's history lag of the rest (the derivation there);
+//                 on the motion's last frame every cascade's store holds the mover where it is (no fresh-lit cell dark: A2).
+//   still        case 12, the corner with a STILL turned by script - at rest a fresh build's (asserted); the mirror's move
 //                 quantum printed.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiParams.h"
@@ -1481,6 +1482,12 @@ int main(int argc, char **argv)
             if (price) e->setFrameMonitor(MonitorLevel::Review);
             for (int f = 0; f < turnFrames; ++f) { yaw(turnStep * float(f)); render(e, 1); }
             Image motion; CHECK(view->readPixels(motion), "the last motion frame reads back");
+            // (5)'s first read: every cascade's store at the turner on the motion's last frame (its footprint, a cell past)
+            const float turnerLo[3] = { -1.6f, -0.05f, -1.6f }, turnerHi[3] = { 1.6f, 2.05f, 1.6f };
+            const size_t chainN = scene->published().gi.cascades.size();
+            std::vector<GiVoxelVolume> storeMotion(chainN), storeFresh(chainN);
+            if (!run.still)
+                for (size_t k = 0; k < chainN; ++k) scene->giVoxelLight(int(k), storeMotion[k], turnerLo, turnerHi);
             {
                 // (printed: each cascade's rebuilds over the motion - whole, and by region (stage 8A))
                 const GiStatus g1 = scene->published().gi;
@@ -1546,6 +1553,47 @@ int main(int argc, char **argv)
             CHECK(scene->setGlobalIllumination(cascadeGi()), "...and is built fresh at the final pose");
             const int freshHeld = settleToHold();
             Image truth; CHECK(view->readPixels(truth), "the fresh build reads back");
+            // (5) A2's LAW ON THE STORE (REDS-C4, 1.16): ON THE MOTION's LAST FRAME EVERY CASCADE's STORE HOLDS THE MOVER AT
+            // THE POSE IT IS IN - no cell a fresh build at that pose lights is DARK there. A re-voxelised region starts from
+            // its direct term, so a new cell in the mover's shadow is black until its region's own passes bounce light into
+            // it in the frame; a cascade whose passes all waited for the voxel sides' ring kept those cells black (cascade 1:
+            // 748 of its 1916 lit cells at the turner). Printed beside it: the worst lit cell in codes (1 % of the fresh
+            // light) and the light's sum against the fresh build's - the store's residue in the motion (the region's bricks
+            // converge in the frame; the bricks around it a pass a frame).
+            if (!run.still) {
+                for (size_t k = 0; k < chainN; ++k) scene->giVoxelLight(int(k), storeFresh[k], turnerLo, turnerHi);
+                for (size_t k = 0; k < chainN; ++k) {
+                    const GiVoxelVolume &a = storeMotion[k], &b = storeFresh[k];
+                    const bool same = a.available && b.available && a.width == b.width && a.height == b.height &&
+                                      a.depth == b.depth && a.origin[0] == b.origin[0] && a.origin[1] == b.origin[1] &&
+                                      a.origin[2] == b.origin[2] && a.light.size() == b.light.size();
+                    size_t lit = 0, dark = 0;
+                    double worst = 0.0, sa = 0.0, sb = 0.0;
+                    for (size_t v = 0; same && v * 4u + 2u < b.light.size(); ++v) {
+                        bool litHere = false, litThere = false;
+                        double c = 0.0;
+                        for (int ch = 0; ch < 3; ++ch) {
+                            const double x = double(a.light[v * 4u + size_t(ch)]), o = double(b.light[v * 4u + size_t(ch)]);
+                            sa += x;
+                            sb += o;
+                            litHere = litHere || x > 1e-5;
+                            if (!(o > 1e-5)) continue;
+                            litThere = true;
+                            c = std::max(c, std::fabs(x - o) / (0.01 * o));
+                        }
+                        if (!litThere) continue;
+                        ++lit;
+                        dark += litHere ? 0u : 1u;
+                        worst = std::max(worst, c);
+                    }
+                    std::printf("   [%s] (5) cascade %zu at the turner, the motion's last frame against the fresh build: %zu "
+                                "lit cells, %zu dark there; worst %.1f codes, light sum %.4f of the fresh build's\n",
+                                pose.name, k, lit, dark, worst, sb > 0.0 ? sa / sb : 0.0);
+                    CHECK(same && lit > 0u, "(5) the store reads back at the turner at one placement, lit cells there");
+                    CHECK(dark == 0u, "(5) A2's LAW ON THE STORE: on the motion's last frame no cell a fresh build lights at "
+                                      "the turner is dark (every cascade's region bounced in its frame)");
+                }
+            }
             int restMax = 0, motionMax = 0, noiseMax = 0;
             unsigned restOver = 0, motionOver = 0, noiseOver = 0;
             diffOf(rest, truth, restMax, restOver);

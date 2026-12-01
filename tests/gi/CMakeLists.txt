@@ -66,7 +66,8 @@ jah_no_display(photon.tiers)
 #              edits, 14's budget, 15/15b's merged dirty boxes and their light resting at a fresh build's).
 #   .ambient   THE CHAIN CARRIES THE AMBIENT AS ONE CASCADE DOES, diffuse and open-space specular, each within a code (4, 7).
 #   .mover     A DECLARED MOVER IS LIT AT THE POSE IT IS IN, on the gather, at three poses of cascade 0: at rest a fresh
-#              build's within a code, and the motion's residue within the history's lag of the rest (case 12's derivation).
+#              build's within a code, and the motion's residue within the history's lag of the rest (case 12's derivation);
+#              on the motion's last frame no cell a fresh build lights at the turner is dark in any cascade's store (A2).
 #   .still     A STILL TURNED BY SCRIPT: at rest a fresh build's within a code (the mirror's move quantum printed).
 # (every row NAMED, never a loop variable: the selector resolves a set_tests_properties by the rows it names, and an
 # unresolved name falls back to the whole directory)
