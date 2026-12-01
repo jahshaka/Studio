@@ -67,6 +67,10 @@ ENGINE_SUBSYSTEMS = [
     # reads (gi), its reflection's chain (rtreflect), the lights' rows
     (r"src/OgreAreaVis\.cpp$", ["gi", "rtreflect", "lights", "*screenshots"],
      "the area lights' visibility"),
+    # THE ROUGH LOBE's HISTORY STEP as a pure header (ROUGH-LOBE-HISTORY-1): no engine TU includes it (the shader only names
+    # it) - its readers are its CPU law row and the source row that pins the shader to it, never the engine's fixtures
+    (r"src/RoughLobeCarry\.h$", ["engine.rough_lobe_transport", "source.rough_lobe_transport"],
+     "the rough lobe's history step (a pure header: its law rows)"),
     # Photon: the voxel chain, the cascades, the gather, the cards, the probes, the irradiance field
     # (+ the screenshot rows: the GI lights every pixel a picture row compares — CONTACT-OCCLUSION-1's GI change went red on
     # pool.world_sky's clouds_2d arm and atom.occlusion_exact_app, gate_selection_cases.json; the hdr/ssr/looks fixtures,
