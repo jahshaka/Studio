@@ -142,8 +142,8 @@ foreach(_row_frames
         "scale.cpu_walks=517"
         # ATOM-TESTS-BACK-1 stage 5: each its own priced run's "FRAMES <n>" line (scale_world.cpp shutdown)
         "scale.levels=110" "scale.residency=220" "scale.cut_cost=201" "scale.occlusion=213"
-        # GT1-LAMPS: its first green run's FRAMES line (spikes/gt1-lamps/gi-rest-fix-640.txt)
-        "scale.gi_rest=388"
+        # GT1-LAMPS: its priced run's FRAMES line at N 256 (spikes/gt1-lamps/gi-rest-n256-1.txt)
+        "scale.gi_rest=383"
         )
     string(REPLACE "=" ";" _rf "${_row_frames}")
     list(GET _rf 0 _r)

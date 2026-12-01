@@ -10,12 +10,12 @@
 // third of them exact TWINS - the same position, kind and peak, so their shares tie bit for bit - and cards from
 // 0.2 m to 40 m across, any axis), each card relit in random batches of 16 (eight shuffles a world), the list the frame
 // hands the GPU for the card - its slots read back through the frame's records - and its lamp table name the SAME lights
-// in the SAME order in every batch, and equal the ORACLE's: the card's own top 64 of every light in the world reaching
+// in the SAME order in every batch, and equal the ORACLE's: the card's own top kCardLights (256) of every light in the world reaching
 // it by (share descending, world index ascending), in world order (the table: the first 48 point and spot lamps of that
 // rank, in world order).
-// THE CONTROLS (each must read above zero): cards past 64 lights (the cap dropped some), cards past the table's 48,
-// cards whose 64th and 65th shares TIE (the index broke it), batches whose frame list held over 64 lights (where the
-// batch rule dropped lights), kept area lights, kept directional lights.
+// THE CONTROLS (each must read above zero): cards past kCardLights lights (the cap dropped some), cards past the
+// table's 48, cards whose last kept and first dropped shares TIE (the index broke it), batches whose frame list held
+// over kCardLights lights (where a frame-wide cut would drop lights), kept area lights, kept directional lights.
 #include "irisgl/engine/src/CardLightList.h"
 
 #include <algorithm>
@@ -201,9 +201,9 @@ int main() {
     std::printf("THE LAW: %lld card lists compared over %u worlds x %u shuffles, %lld differ from the card's own "
                 "(0 is the law)\n",
                 compared, kWorlds, kShuffles, fails);
-    std::printf("THE CONTROLS (each > 0): past 64 %lld, past the table %lld, tie at the cut %lld, frame lists over 64 "
+    std::printf("THE CONTROLS (each > 0): past %u %lld, past the table %lld, tie at the cut %lld, frame lists over %u "
                 "%lld, area kept %lld, directional kept %lld\n",
-                ctlDropped, ctlTableCut, ctlTie, ctlFrameOver, ctlArea, ctlDir);
+                cl::kCardLights, ctlDropped, ctlTableCut, ctlTie, cl::kCardLights, ctlFrameOver, ctlArea, ctlDir);
     const bool controls = ctlDropped > 0 && ctlTableCut > 0 && ctlTie > 0 && ctlFrameOver > 0 && ctlArea > 0 &&
                           ctlDir > 0;
     if (!controls) std::printf("A CONTROL READ 0: the generator no longer reaches what the law guards\n");
