@@ -727,7 +727,7 @@ app.gate_core 0.00  solo 2026-11-29 at f7e0119fb (spec.sh reprice, run 20261129T
 engine.lobe_energy 4.33  solo 2026-11-29 at c1ab5b4e1 (spec.sh reprice, run 20261129T120503-c1ab5b4e1-p3016776)
 source.one_lighting_model 2.20  solo 2026-11-29 at c1ab5b4e1 (spec.sh reprice, run 20261129T120509-c1ab5b4e1-p3016888)
 gi.lobe_parity 1.28  solo 2026-11-29 at c1ab5b4e1 (spec.sh reprice, run 20261129T120643-c1ab5b4e1-p3023828)
-lab.cold_first_frame 1.99  solo 2026-11-29 at 99ca94773 (spec.sh reprice, run 20261129T184510-99ca94773-p1114533)
+lab.cold_first_frame 3.85  by hand (spec.sh reprice, 2026-12-01)
 lab.warm_second_boot 4.33  solo 2026-11-29 at 99ca94773 (spec.sh reprice, run 20261129T184513-99ca94773-p1114647)
 engine.build_progress_rule 0.00  solo 2026-11-29 at f0dde271d (spec.sh reprice, run 20261129T120358-f0dde271d-p3013267)
 app.build_progress.fresh_home 0.49  solo 2026-11-29 at 99ca94773 (spec.sh reprice, run 20261129T184449-99ca94773-p1110994)
