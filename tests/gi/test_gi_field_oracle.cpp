@@ -70,7 +70,8 @@
 // its radiance - bound the share of its rays a moved box can reach) is what (3) and (4) read.
 // A fixture (the engine alone, one small offscreen view). Counted in frames. THREE ROWS (PHOTON-7 stage 7: whole, past a
 // fixture's 10 s budget), each its own fixtures: gi.field_oracle (`step`: (1), (2), (7)), gi.field_oracle_marks
-// (`marks`: (3), (4)), gi.field_oracle_shells (`shells`: (5), (6)); every bar as written above.
+// (`marks`: (3), (4)), gi.field_oracle_shells (`shells`: (5), (6)); every bar as written above. And gi.field_oracle_orbit
+// (`orbit`: (7) under the forced orbit - the bounce's write holds' caps, REDS-C2 (5); main's `orbit`).
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiParams.h"
 #include "jahshaka/engine/GiStatus.h"
@@ -183,7 +184,15 @@ int main(int argc, char **argv)
     const std::string part = argc > 1 ? argv[1] : "";
     // (THE MEASURING HOOK of 10-2e's margin: JAH_HIT_LEVEL_MARGIN=<cells> sets the door gi.hitLevelMargin for the run)
     if (const char *m = std::getenv("JAH_HIT_LEVEL_MARGIN")) e->setArm("gi.hitLevelMargin", std::atof(m));
-    const bool doStep = part.empty() || part == "step", doMarks = part.empty() || part == "marks",
+    // `orbit` (REDS-C2 (5), the row gi.field_oracle_orbit): the step's law (7) under THE FORCED ORBIT - the test door
+    // gi.orbitSteps at kForcedOrbit steps in every brick, so the write hold (a) and the no-move (ii) reach their caps (under
+    // a code at the value's level) everywhere: (7) holds only while the caps do. RED with the holds uncapped (worst 87.993
+    // codes in cascade 0 at GT1-REDS, spikes/gt1-reds/red-once/gi.field_oracle-hold-cap.txt). (1) and (2) are the step
+    // row's alone: at a forced orbit a store held up to 0.8 of a code sums past a code in a probe (2.341 codes WITH the
+    // caps, GT1-REDS' control) - a forced orbit is no world the engine makes.
+    const bool orbit = part == "orbit";
+    constexpr double kForcedOrbit = 500.0;
+    const bool doStep = part.empty() || part == "step" || orbit, doMarks = part.empty() || part == "marks",
                doShells = part.empty() || part == "shells", doPicture = part.empty() || part == "picture";
     GiParams gi;
     gi.mode = GiMode::Vct;
@@ -204,6 +213,7 @@ int main(int argc, char **argv)
         // on every other frame, so that frame's report is KEPT for the next ticket - (1) holds only if no mark is lost
         // (the old drop: the next CLEAR wiped the dropped frame's listing while its REPORTED words blocked a re-listing)
         e->setArm("gi.fieldMarkRingFull", 1.0);
+        if (orbit) e->setArm("gi.orbitSteps", kForcedOrbit);
         run(1);
         const auto settle = [&]() {
             int quiet = 0, f = 0;
@@ -270,11 +280,13 @@ int main(int argc, char **argv)
                     oracle.count, g1.ifdTargetSamples, rest0, rest1, rest2, restarts, byMoves,
                     g1.ifdMarkedByRegion - g0.ifdMarkedByRegion, g1.ifdMarkAlls - g0.ifdMarkAlls, moved, worstMoved, worst,
                     over, atTarget, oracleAtTarget, kept);
-        CHECK(over == 0u && kept > 0u,
-              "(1) EVERY PROBE MATCHES THE ORACLE: within one code after the atlas's step - on the ring's keep path (reports "
-              "kept)");
-        CHECK(restarts > 0u && atTarget == oracle.count && oracleAtTarget == oracle.count,
-              "(2) THE STEP RESTARTED PROBES, and every probe ends at the target in both fields");
+        if (!orbit) {
+            CHECK(over == 0u && kept > 0u,
+                  "(1) EVERY PROBE MATCHES THE ORACLE: within one code after the atlas's step - on the ring's keep path "
+                  "(reports kept)");
+            CHECK(restarts > 0u && atTarget == oracle.count && oracleAtTarget == oracle.count,
+                  "(2) THE STEP RESTARTED PROBES, and every probe ends at the target in both fields");
+        }
         {
             // (7) every value a reader reads, the step's against the oracle's
             bool whole = true;
@@ -356,6 +368,7 @@ int main(int argc, char **argv)
         e->destroyView(view);
         e->destroyScene(scene);
         e->setArm("gi.fieldMarkRingFull", 0.0);   // (3) onwards: the shipped ring
+        e->setArm("gi.orbitSteps", 0.0);          // ...and the shipped orbit
         run(1);
     }
 
