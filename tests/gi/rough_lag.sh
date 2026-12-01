@@ -63,7 +63,9 @@
 #   count and slope are already in its allowance). With n_e seam and n_i interior rough pixels and the interior's rate p_i,
 #   the seam share under that null has the two-proportion spread sqrt(p_i (1 - p_i) (1/n_e + 1/n_i)); THE BAR: the seam
 #   share <= p_i + 3 of it (p_i floored at 1/n_i). A seam that keeps another surface's history breaks more often: RED. Its
-#   TEETH: red with the carry off (gather.roughArm=1, the measuring arm), green with the 2A carry on.
+#   TEETH: red with the carry off (gather.roughArm=1, the measuring arm: 10.02 / 10.17 % at k14 / k28). Its own row,
+#   gi.walk_rough.seam, on the k14 and k28 rows' pictures. DECLARED RED at plan 1.12 (OPEN_REDS): 2A halved the seams
+#   (5.15 / 5.80 % against 0.43 / 0.47 %), its next stage owns the rest.
 # THE SHARE ACROSS SESSIONS (measured, stage 2C): the walk and the converged pictures are byte-identical whatever the
 # session's frame index (a second session, every session 30 frames later: |walk - conv| mean and p99 equal to the digit);
 # only the twelve raw frames are other draws, so sigma is. This law's share moved 0.8338 -> 0.8345 % (k14) and 0.9336 ->
@@ -91,9 +93,11 @@
 #                        dump pruned to frames 14 / 28 / 59 (FIXTURES_SETUP gi_walk_rough_dump);
 #   gi.walk_rough.k<k>   `rough_lag.sh <jahlab> <walk dir> <k> <own dir>`: the converged poses k - h (the slope) and k and
 #                        the twelve raw frames at k, then the law at k on the walk's frame k.
+#   gi.walk_rough.seam   `rough_lag.sh <jahlab> <walk dir> seam <k14 dir> <k28 dir>`: THE SEAM LAW (below) on the k rows'
+#                        kept law.npz (no session of its own; FIXTURES_REQUIRED gi_walk_rough_k).
 # 960x540; one jahlab session a row. Each row prints its law's numbers as LAW lines (tests/support/lawline.h).
 # usage: rough_lag.sh law (the law's self-check: no card, no display) | rough_lag.sh <jahlab> <walk dir> walk |
-#        rough_lag.sh <jahlab> <walk dir> 14|28|59 <work dir>
+#        rough_lag.sh <jahlab> <walk dir> 14|28|59 <work dir> | rough_lag.sh <jahlab> <walk dir> seam <k14 dir> <k28 dir>
 #   THE WALK's ARM DOOR (ROUGH-LOBE-HISTORY-1 stage 2A, the lead's open call 1): ROUGH_LAG_WALK_ARM=<name>=<value> in the
 #   environment hands `--arm <name>=<value>` to the WALK session's jahlab only (a measuring arm acts where the history is
 #   walked; the k rows' converged poses stay shipped) - run the rows through ctest, never with -FS (it skips the walk).
@@ -277,7 +281,42 @@ PY
 )"
     exit $?
 fi
-LAB=${1:?jahlab}; WALK=${2:?the walk dir}; PART=${3:?walk, 14, 28 or 59}
+LAB=${1:?jahlab}; WALK=${2:?the walk dir}; PART=${3:?walk, 14, 28, 59 or seam}
+if [ "$PART" = seam ]; then
+    # gi.walk_rough.seam: THE SEAM LAW on the k rows' kept pictures (law.npz: the walk, the converged poses, sigma, the
+    # count, the classes, the edge mask, h and R) - each k's breakers recomputed by the same LAW_PY, then seam_law
+    python3 -I -c "$LAW_PY
+$(cat <<'PY'
+import os, sys
+import numpy as np
+fails = []
+for d in sys.argv[1:]:
+    p = os.path.join(d, 'law.npz')
+    if not os.path.exists(p):
+        print('FAIL: %s is missing (gi.walk_rough.k<k> keeps it)' % p); sys.exit(1)
+    z = np.load(p)
+    k, h, R = int(z['k']), int(z['h']), int(z['R'])
+    walk, c0, ckb = (z[a].astype(np.float64) for a in ('walk', 'c0', 'ckb'))
+    n, cls, edge = z['n'].astype(np.float64), z['cls'], z['edge']
+    rough = cls == 2
+    lhs = np.abs(walk - c0).max(axis=2)
+    grant = lag_allowance({k: c0, k - h: ckb}, k, n, h)
+    breaks = rough & (lhs > grant + 3.0 * z['sigma'].astype(np.float64) * noise_sd(n, h, R) + 1.0)
+    pe, pi, sb, ne, ni = seam_law(breaks, edge, rough)
+    print('LAW k%d.seam_breaking %.4f %% <= %.4f %% (the interior %.4f %%; %d seam / %d interior rough px; the 2C share %.4f %%)'
+          % (k, 100 * pe, 100 * sb, 100 * pi, ne, ni, 100 * breaks.sum() / rough.sum()))
+    if not edge.any():
+        fails.append('walk frame %d: no edge mask (the dump had no .dist)' % k)
+    elif pe > sb:
+        fails.append('walk frame %d: the seams break %.3f %% of their rough pixels against the interior\'s %.3f %% (bound '
+                     '%.3f %%): a seam keeps another surface\'s history' % (k, 100 * pe, 100 * pi, 100 * sb))
+for f in fails: print('FAIL: ' + f)
+print('gi.walk_rough.seam: %s' % ('FAILED (%d)' % len(fails) if fails else 'PASSED'))
+sys.exit(1 if fails else 0)
+PY
+)" "${@:4}"
+    exit $?
+fi
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
 case $PART in
 walk) WD=$WALK ;;
@@ -457,7 +496,7 @@ def residue(tag, brk):
 residue('', breaks)
 np.savez_compressed(os.path.join(wd, 'law.npz'), walk=walk.astype(np.uint8), c0=c0.astype(np.uint8),
                     ckb=ckb.astype(np.uint8), sigma=sigma.astype(np.float32), n=n.astype(np.uint8), cls=cls, edge=edge, h=hh,
-                    kb=kb)
+                    kb=kb, k=k, R=R)
 img = np.zeros((H, W, 3), dtype=np.uint8)
 img[rough] = 96
 img[breaks & ~edge] = 255
@@ -467,17 +506,7 @@ Image.fromarray(np.clip(lhs, 0, 255).astype(np.uint8)).save(os.path.join(wd, 'la
 print('RESIDUE k%d: kept %s and %s' % (k, os.path.join(wd, 'breaks.png'), os.path.join(wd, 'lag.png')))
 if share > 0.01:
     fails.append('walk frame %d: %.2f %% of the rough pixels lag their converged picture past their memory and noise'
-                 % (k, 100 * share))
-# THE SEAM LAW (ROUGH-LOBE-HISTORY-1 2A; the header): a seam pixel breaks the SAME law no more often than an interior one
-pe, pi, sb, ne, ni = seam_law(breaks, edge, rough)
-print('LAW k%d.seam_breaking %.4f %% <= %.4f %% (the interior %.4f %%; %d seam / %d interior rough px)'
-      % (k, 100 * pe, 100 * sb, 100 * pi, ne, ni))
-if dist is None:
-    fails.append('walk frame %d: the dump has no .dist - the seam law needs the depth breaks' % k)
-elif pe > sb:
-    fails.append('walk frame %d: the seams break %.3f %% of their rough pixels against the interior\'s %.3f %% (bound %.3f %%): '
-                 'a seam keeps another surface\'s history' % (k, 100 * pe, 100 * pi, 100 * sb))
-for f in fails: print('FAIL: ' + f)
+                 % (k, 100 * share))for f in fails: print('FAIL: ' + f)
 sys.exit(1 if fails else 0)
 PY
 )" "$WD/data" "$DUMP" "$K" "$WD" "$HH" "$KB" "$RLEN"

@@ -1656,13 +1656,23 @@ if(TARGET jahlab)
                 14 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k14
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(gi.walk_rough.k14 PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_REQUIRED gi_walk_rough_dump DEPENDS gi.walk_rough.walk)
+                         FIXTURES_REQUIRED gi_walk_rough_dump DEPENDS gi.walk_rough.walk FIXTURES_SETUP gi_walk_rough_k)
     jah_gpu_row(gi.walk_rough.k28 CLASS engine TOKENS 8 FRAMES 438
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough
                 28 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k28
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(gi.walk_rough.k28 PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_REQUIRED gi_walk_rough_dump DEPENDS gi.walk_rough.walk)
+                         FIXTURES_REQUIRED gi_walk_rough_dump DEPENDS gi.walk_rough.walk FIXTURES_SETUP gi_walk_rough_k)
+    # gi.walk_rough.seam (ROUGH-LOBE-HISTORY-1 2A, the lead's ruling) — THE SEAM LAW: a seam pixel (the RESIDUE's EDGE
+    # mask) breaks the k rows' lag law no more often than an interior pixel of the class (3 SE of two proportions; derived
+    # in rough_lag.sh's header), on the k14 and k28 rows' kept law.npz - no session of its own. RED-ONCE: the carry off
+    # (gather.roughArm=1): 10.02 / 10.17 %. DECLARED RED at plan 1.12 (2A: 5.15 / 5.80 % against 0.43 / 0.47 %).
+    jah_gpu_row(gi.walk_rough.seam CLASS engine TOKENS 1 FRAMES 0
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough
+                seam ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k14 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k28
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(gi.walk_rough.seam PROPERTIES TIMEOUT 60 LABELS "engine"
+                         FIXTURES_REQUIRED gi_walk_rough_k DEPENDS "gi.walk_rough.k14;gi.walk_rough.k28")
     jah_gpu_row(gi.walk_rough.k59 CLASS engine TOKENS 8 FRAMES 420
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough
                 59 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k59
