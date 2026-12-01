@@ -7,7 +7,13 @@
 # THE RAY BUILDS HELD BY FRAMES, NEVER BY TIME: `--arm rays.buildHold=60` counts every ray build IN FLIGHT until 60 frames
 # after its launch (the engine's test door; a frame that joins in its frame lands it at once: a hold is never a wait), so
 # the law reads the same on a warm or a cold driver cache. jahlab --env photon-glass at Epic (the reflection and the cards'
-# gather trace), 480x270, the script `frames 120` then `quit`.
+# gather trace), 480x270, the script `frames 120`, the join (below), then `quit`.
+# EVERY RAY BUILD THE RUN LAUNCHED IS JOINED BEFORE ITS END (URGENT #255's class, as engine.build_sets_live): the lab's
+# end is the engine's join-free exit (OgreEngine::shutdownRayQuery -> RayQueryTier::abandonAhead: a build in flight is
+# detached and stores nothing), so a run that ended with ray builds in flight left the exe's driver cache cold - its own
+# cold-on prime included (NOT PRIMED: 2 abandoned; 20 on an empty driver cache). After the 120 measured frames a one-line
+# engine script joins them (engine.shaders.wait: Engine::waitForAsyncShaders joins the ray builds); script lines run
+# back to back, so no frame is drawn after it and every arrival line the laws read is the measured frames' own.
 # THE LAWS (the lab's own lines, never a timing):
 #   (1) `LAB ASYNCHRONOUS:` - the window took the mode the ruling gives it; and `LAB FIRST FRAME` was printed;
 #   (2) THE WINDOW DID NOT WAIT ON A RAY BUILD: when the FIRST ray build landed (`LAB RAYS landed ... at frame F (presented
@@ -23,14 +29,15 @@ set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; echo "lab.cold_first_frame: FAILED (1)"; exit 1; }
 rm -rf "$WD"; mkdir -p "$WD"
-printf '%s\n' 'frames 120' 'quit' > "$WD/c.lab"
+printf '%s\n' 'engine.shaders.wait();' > "$WD/join.js"
+printf '%s\n' 'frames 120' "js load $WD/join.js" 'js run' 'quit' > "$WD/c.lab"
 # THE COLD APP CACHE: the lab's own, in the new data root (a handed-over cache dir would WIN: labsession.cpp boot)
 env -u JAHSHAKA_SHADER_CACHE_DIR "$LAB" --no-stdin --size 480x270 --data-root "$WD/data" --env photon-glass --tier epic \
     --arm rays.buildHold=60 --script "$WD/c.lab" > "$WD/run.log" 2>&1
 rc=$?
 # (and the engine's abandon line, passed through: a cold prime that printed it is NOT PRIMED - tests/support/warm_cold_rows.sh;
 # source.abandon_line_pinned holds the text)
-grep -E '^(LAB (ASYNCHRONOUS|FIRST FRAME|RAYS|END|SCRIPT STOPPED|REFUSED|FAILED)|rayquery: the process end ABANDONED)' "$WD/run.log"
+grep -E '^(LAB (ASYNCHRONOUS|FIRST FRAME|RAYS|JS END|END|SCRIPT STOPPED|REFUSED|FAILED)|rayquery: the process end ABANDONED)' "$WD/run.log"
 python3 -I - "$WD" "$rc" <<'PY'
 import os, re, sys
 wd, rc = sys.argv[1], int(sys.argv[2])
