@@ -2393,11 +2393,10 @@ void Session::giveViewBack()
     mView->setScene(nullptr);
     mView->setScene(mScene);
     // THE MIRROR RETAKES THE VIEW (SceneMirror::invalidateEnvironment, its door for exactly this): the next frame
-    // RE-ASSERTS the scene's and the view's fields - the camera, the background, the post-fx the lend reset. A bind
-    // makes the view a NEW camera (OgreView::setScene: Ogre's defaults), and the engine applies a field only when it
-    // differs from the one it last applied: without the re-assert the lab's unchanged camera never reached the new
-    // one (measured: every pixel moved, for good, 38 frames). With it, neither the lab's background nor its post-fx
-    // needs keeping by hand (measured: 0 px with each restore removed, photon-room and the empty world).
+    // RE-ASSERTS the scene's and the view's fields - the background and the post-fx the lend changed. (The camera a
+    // bind makes new is the engine's to take again: the bind forgets the camera it last applied, OgreView::setScene -
+    // engine.view_rebind_camera.) With it, neither the lab's background
+    // nor its post-fx needs keeping by hand (measured: 0 px with each restore removed, photon-room and the empty world).
     mMirror->invalidateEnvironment();
     mViewLent = false;
 }

@@ -99,6 +99,24 @@ set_tests_properties(decals.engine PROPERTIES TIMEOUT 60 LABELS "engine")
 
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/frame_input_settle")
 
+# engine.view_rebind_camera (OPEN_REDS 2.2, REDS-C3) — A REBOUND VIEW TAKES ITS HOST's CAMERA AGAIN: a bind makes the
+# view a fresh camera at the defaults, and the host's record re-sends its unchanged camera; the drain's "changed since
+# I last applied it" must not hold it back. The law: one frame after the rebind the record's camera shows the cube at
+# the centre again (test_engine_view_rebind_camera.cpp). 9 frames after the boot.
+add_executable(test_engine_view_rebind_camera test_engine_view_rebind_camera.cpp)
+set_target_properties(test_engine_view_rebind_camera PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_view_rebind_camera PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_engine_view_rebind_camera PRIVATE JahshakaEngine)
+add_dependencies(test_engine_view_rebind_camera JahshakaEngineMedia)
+jah_gpu_row(engine.view_rebind_camera CLASS engine FRAMES 9 COMMAND test_engine_view_rebind_camera
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.view_rebind_camera PROPERTIES TIMEOUT 60 LABELS "engine")
+
 # frame.record_determinism — THE RECORD AND ITS SERIAL ARE DETERMINISTIC (ENGINE-UPGRADE-U3 stage 1, the one-thread
 # arm; stage 4 adds the two-thread arm on the same script). The render loop's hand-over stamps one serial per frame that
 # applied a record (F1: the merge stays — two submits are one hand-over) and an empty frame carries the last (F2); a
