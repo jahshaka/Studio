@@ -11,7 +11,7 @@
 # crashed prime, the seeds), coldcall (tooling.warm_cold_calls: a call's own bounds - the held card, the deadline, the logs)
 # keys (tooling.warm_key: the key's terms, no top-up, the path-free stamps) or share (tooling.warm_cold_share: the cold rows'
 # primes shared by identity in the box's state) or store (tooling.warm_store: the box's warm store) or offmemo
-# (tooling.warm_off_first_memo: the first promoted -off boot writes the memo and publishes its product) or offtake
+# (tooling.warm_off_first_memo: every promoted -off boot writes the memo and publishes its product) or offtake
 # (tooling.warm_off_taken: a tree whose box cache another key replaced takes its key's product back - no boot, no hold - and the
 # published products' own cap); none = all nine, a hand run.
 # usage: warm_app_cache.sh <source-dir> <build-dir> [boots|short|cold|coldcall|keys|share|store|offmemo|offtake]
@@ -861,7 +861,7 @@ o_warm() { toy_tree "$1"; [ -n "${2:-}" ] && sed -i "s/^engine \([0-9a-f]\)/engi
            toy_cache "$OA" 1 2; toy_cache "$OE" 1 2; rm -f "$T/o-booted"; oout=$(FAKE_SHADERS=3 OX "$OB" --only app-off,engine-off); orc=$?; }
 fi
 if want offmemo; then
-# O1 THE MEMO FROM THE FIRST -off BOOT THAT PASSED AND WAS PROMOTED (not only from one that compiled nothing - WARM-SHARE-1 ruling
+# O1 THE MEMO FROM EVERY -off BOOT THAT PASSED AND WAS PROMOTED (not only from one that compiled nothing - WARM-SHARE-1 ruling
 # 4's old proof): a toy tree's two -off boots each COMPILE (the box cache's `shaders` 2 -> 3) and are promoted - the memo is written
 # at the key for both, and each boot's PRODUCT is published to <root>/state/off/<KEY>.<boot>/: the box cache as its stamp names it
 # (the manifest byte-equal), the stamp, its .used and .used.modules. (red on the base: no memo - "compiled nothing" refused it -
@@ -922,6 +922,31 @@ out=$(FAKE_SHADERS=3 OX "$ob" --only app-off); rc=$?
     ! grep -q X "$oa/hlms.1.bin" && python3 -I "$CK" "$oa" > /dev/null 2>&1 && [ -z "$(ls -d "$oa".offtake.* 2>/dev/null)" ] &&
     ok "O2b off_torn: a product with a flipped layer byte is REFUSED by the take - the box directory keeps whole bytes, no private copy left" ||
     no "O2b off_torn: rc $rc box byte [$(head -c 1 "$oa/hlms.1.bin")] check [$(python3 -I "$CK" "$oa" 2>&1 | head -1)] copies [$(ls -d "$oa".offtake.* 2>/dev/null)] '$(echo "$out" | grep -E 'REFUSED|TAKEN|FAIL' | tail -2)'"
+# O2c AN ENTRY EVICTED BETWEEN THE TAKE's TEST AND ITS TOUCH IS NEVER RE-MADE AS A FILE (WR1 warm-once's final read G1: `touch "$e"`
+# made an empty regular file at state/off/<KEY>.<boot> when off_evict removed the entry in between): a PATH `touch` that removes
+# the entry first (the eviction, once: t-evicted, the control that the race was reached) and records FILE when the real touch
+# then left a regular file there - none; nothing taken, the boot runs. (red on c4a95fedb: FILE)
+o_warm "$T/oG" f; ob=$OB; okg=$ok_
+for d in "$OA" "$OE"; do sed -i 's/ k\([12]\)$/ q\1/' "$d/cache-manifest.txt"; done
+mkdir -p "$T/tbin"; rt=$(command -v touch)
+printf '#!/bin/sh\nfor a; do case "$a" in */state/off/*) [ -e %s/t-evicted ] || { rm -rf "$a"; : > %s/t-evicted; } ;; esac; done\n%s "$@"; r=$?\nfor a; do case "$a" in */state/off/*) [ -f "$a" ] && echo "FILE $a" >> %s/t-made ;; esac; done\nexit $r\n' \
+    "$T" "$T" "$rt" "$T" > "$T/tbin/touch"; chmod +x "$T/tbin/touch"
+rm -f "$T/t-evicted" "$T/t-made"; out=$(PATH="$T/tbin:$PATH" FAKE_SHADERS=3 OX "$ob" --only app-off); rc=$?
+[ $rc = 0 ] && [ -e "$T/t-evicted" ] && [ ! -e "$T/t-made" ] && [ ! -f "$OR/state/off/$okg.app-off" ] && ! echo "$out" | grep -q "TAKEN from the box's published product" &&
+    ok "O2c off_evicted: the entry removed between the take's test and its touch - no file made at its path, nothing taken, the boot ran" ||
+    no "O2c off_evicted: rc $rc evicted [$(ls "$T/t-evicted" 2>/dev/null)] made [$(cat "$T/t-made" 2>/dev/null)] '$(echo "$out" | grep -E 'REFUSED|TAKEN|FAIL' | tail -2)'"
+# O2d THE COPY's CHECK SAYS ITS FALLBACK (the final read's G2: `> /dev/null 2>&1` silenced shadercache_check.py's URGENT #132 line,
+# "NEVER SILENTLY"): JAH_OGRE_MAIN_LIB at no file - the take still TAKES (the Python hash is the same function) and its output
+# carries the fallback line. (red on c4a95fedb: taken, no line)
+o_warm "$T/oH" 8; ob=$OB; okh=$ok_
+for d in "$OA" "$OE"; do sed -i 's/ k\([12]\)$/ q\1/' "$d/cache-manifest.txt"; done
+out=$(JAH_OGRE_MAIN_LIB="$T/no-such-lib.so" OX "$ob" --only app-off); rc=$?
+# (the line BEFORE the take's TAKEN line: the check after the install, cold_why's, says it too - and alone on the base)
+nf=$(echo "$out" | grep -n -m1 "^shadercache_check: THE ENGINE's LIBRARY NOT FOUND" | cut -d: -f1)
+nt=$(echo "$out" | grep -n -m1 "TAKEN from the box's published product at $okh: app-off" | cut -d: -f1)
+[ $rc = 0 ] && [ -n "$nt" ] && [ -n "$nf" ] && [ "$nf" -lt "$nt" ] &&
+    ok "O2d off_check_said: the copy's check without the engine's library TAKES and says its Python fallback before the take's line ($nf < $nt)" ||
+    no "O2d off_check_said: rc $rc fallback line ${nf:-none}, TAKEN line ${nt:-none} '$(echo "$out" | grep -E 'TAKEN|REFUSED|shadercache_check' | tail -3)'"
 # O3 THE PUBLISHED PRODUCTS' OWN CAP (JAH_SHADER_OFF_CAP_MB, the lead's ruling 4096): over it the least recently used product
 # goes first - and never a cold row's prime (<root>/state/cold keeps its own cap, JAH_SHADER_STATE_CAP_MB): a 700-KB cold prime
 # in the state; two trees at two keys each publish a 600-KB box cache under a 1-MB cap - the first key's product removed, the

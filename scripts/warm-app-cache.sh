@@ -520,7 +520,7 @@ state_take() {   # the cold rows this tree has not primed at their stamp: each w
         [ "$ok" = 1 ] || continue
         mkdir -p "$COLD_SDIR"; cp "$e/stamp.inputs" "$COLD_SDIR/$row.driver-key.inputs"
         cp "$e/stamp" "$COLD_SDIR/$row.driver-key.$$" && mv -f "$COLD_SDIR/$row.driver-key.$$" "$COLD_SDIR/$row.driver-key" &&
-            touch "$e" && got="$got $row"
+            touch -c "$e" && got="$got $row"   # (-c: an entry evicted meanwhile is never re-made as a file)
     done < "$COLDROWS"
     [ -n "$got" ] && echo "warm-app-cache: TAKEN from the box's state at the cold key $CKEY:$got - no boot, no card"
     return 0
@@ -534,7 +534,7 @@ seed_key_of() { head -1 "$1/seed-key" 2>/dev/null; }   # <template dir>
 if [ "$CHECK" = 0 ] && [ -f "$TESTS/seed-key-inputs.txt" ] && case " $SEL " in *" app-off "*) true ;; *) false ;; esac; then
     bk=$(sh "$SRC/tests/support/seed_home.sh" key "$TESTS")
     if [ -n "$STATE" ] && [ -n "$bk" ] && [ "$(seed_key_of "$TESTS/.seedhome")" != "$bk" ] && [ "$(seed_key_of "$STATE/seedhome/$bk")" = "$bk" ]; then
-        take "$STATE/seedhome/$bk" "$TESTS/.seedhome" && touch "$STATE/seedhome/$bk" &&
+        take "$STATE/seedhome/$bk" "$TESTS/.seedhome" && touch -c "$STATE/seedhome/$bk" &&
             echo "warm-app-cache: the seeded library template TAKEN from the box's state at its seed key"
     fi
     sh "$SRC/tests/support/seed_home.sh" make "$APPX" "$TESTS" || true
@@ -624,12 +624,14 @@ off_take() {   # the -off boots still cold after the memo: each whose product at
         # product being taken), then the copy must be ONE GENERATION (shadercache_check.py, URGENT #117 - fresh_home's own rule
         # for its promotion), its stamp at this KEY, its line 2 the copied cache's layer keys, the app's at the test tiers; only
         # then is it installed under the box directory's lock and stamped FROM THE COPY. Anything else: refused, the copy removed.
-        touch "$e" 2>/dev/null || continue
+        # (`touch -c`: an entry off_evict removed since the test above is never re-made as an empty FILE at its path; the copy
+        # then fails and the boot runs. The check's stderr passes: shadercache_check.py's #132 fallback line is never silenced)
+        touch -c "$e" 2>/dev/null || continue
         rm -rf "${c:?}"; cp -a "$e" "$c" 2>/dev/null || { rm -rf "${c:?}"; continue; }
         if ! { [ -f "$c/stamp" ] && [ -f "$c/cache/cache-manifest.txt" ] && [ -s "$c/stamp.used" ] && [ -s "$c/stamp.used.modules" ] &&
                [ "$(sed -n 1p "$c/stamp")" = "$KEY" ] && [ "$(sed -n 2p "$c/stamp")" = "$(layer_keys "$c/cache")" ] &&
                { [ "$b" != app-off ] || [ "$(sed -n 3p "$c/stamp")" = "$SETS_DIGEST" ]; } &&
-               python3 -I "$SRC/tests/support/shadercache_check.py" "$c/cache" > /dev/null 2>&1; }; then
+               python3 -I "$SRC/tests/support/shadercache_check.py" "$c/cache" > /dev/null; }; then
             rm -rf "${c:?}"; echo "warm-app-cache: the box's published product at $KEY ($b) REFUSED - its copy is not one whole generation at this key; the boot runs"
             continue
         fi
