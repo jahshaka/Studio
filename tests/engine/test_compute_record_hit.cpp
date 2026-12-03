@@ -31,6 +31,10 @@
 //  (13) ABSENT IS NOT ITS DEFAULT: a property read while absent, then SET to the reader's default (0), parses again.
 //  (15) A GROUP COUNT IS THE PIPELINE's INPUT, NOT THE PARSE's (the lead's ruling, 2026-11-29): a template that never
 //       reads its counts parses once for two jobs of other counts, and each dispatch carries its own counts.
+//  THE PIECES (SHADER-REDS-2: a C++ piece is an input only when the parse inserts it, by its content):
+//  (16) AN INSERTED C++ PIECE IS AN INPUT BY ITS CONTENT: another content parses again (a new key), the first hits again
+//       (RED with the content dropped from the key).
+//  (17) A C++ PIECE THE TEMPLATE NEVER INSERTS IS NO INPUT: two contents hit one record (RED with every piece keyed).
 //  (14) THE SERVICE THREAD's SLOT RECORDS: a permutation parsed by the background compiler (its own slot) files a record
 //       whose read set holds what its parse read - a synchronous clone differing only in an unread property hits it.
 #include <OgreAbiUtils.h>
@@ -186,6 +190,8 @@ static int run() {
     // (6), (10)-(14): templates that READ properties (7.7) - the precision mode, one property, a branch.
     writeFile(dir + "/JahHitP.glsl", templateText("P @value( precision_mode )"));
     writeFile(dir + "/JahHitR.glsl", templateText("R @value( jah_read )"));
+    // (16): a template that inserts a C++ piece (SHADER-REDS-2)
+    writeFile(dir + "/JahHitCp.glsl", templateText("Cp @value( jah_read ) @insertpiece( JahCpp )"));
     writeFile(dir + "/JahHitBr.glsl",
               templateText("Br @property( jah_branch ) a=@value( jah_a ) @else b=@value( jah_b ) @end"));
 
@@ -401,6 +407,30 @@ static int run() {
                   "(%s)", (unsigned long long)gp1, (unsigned long long)gp2, own ? "1x1x1, 4x2x3" : "NOT their own");
             hc->destroyComputeJob("groups/1");
             hc->destroyComputeJob("groups/2");
+
+            // (16) A C++ PIECE THE TEMPLATE INSERTS IS AN INPUT BY ITS CONTENT (SHADER-REDS-2): another content parses
+            // again under a new key; the first content again hits.
+            const auto withPiece = [&](const char *name, const char *tmpl, const char *piece, const char *content) {
+                Ogre::HlmsComputeJob *j = job(name, tmpl, { { "jah_read", 3 } });
+                j->setPiece(piece, content);
+                return j;
+            };
+            const size_t c0 = (hc->getJahRecords(recs), recs.size());
+            const Ogre::uint64 cp1 = parsesOf(withPiece("cpp/1", "JahHitCp", "JahCpp", "one"));
+            const Ogre::uint64 cp2 = parsesOf(withPiece("cpp/2", "JahHitCp", "JahCpp", "two"));
+            const Ogre::uint64 cp3 = parsesOf(withPiece("cpp/3", "JahHitCp", "JahCpp", "one"));
+            const size_t c1 = (hc->getJahRecords(recs), recs.size());
+            CHECK(cp1 == 1u && cp2 == 1u && cp3 == 0u && c1 == c0 + 2u,
+                  "(16) an inserted C++ piece is an input by its content: parsed %llu, another content %llu (a new key: "
+                  "%zu records filed), the first content again %llu", (unsigned long long)cp1, (unsigned long long)cp2,
+                  c1 - c0, (unsigned long long)cp3);
+            // (17) A C++ PIECE IT NEVER INSERTS IS NO INPUT: (10)'s template, its read value, any such piece - a hit.
+            const Ogre::uint64 np1 = parsesOf(withPiece("cpp/4", "JahHitR", "JahNever", "one"));
+            const Ogre::uint64 np2 = parsesOf(withPiece("cpp/5", "JahHitR", "JahNever", "two"));
+            CHECK(np1 == 0u && np2 == 0u,
+                  "(17) a C++ piece the template never inserts is no input: two contents hit (10)'s record - parsed "
+                  "%llu, %llu", (unsigned long long)np1, (unsigned long long)np2);
+            for (const char *n : { "cpp/1", "cpp/2", "cpp/3", "cpp/4", "cpp/5" }) hc->destroyComputeJob(n);
         }
         Ogre::HlmsCompute::msJahComputeKeyHook = nullptr;
     }

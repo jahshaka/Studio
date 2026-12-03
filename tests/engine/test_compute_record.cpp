@@ -47,6 +47,7 @@ ComputeCodeRecord makeRecord(const std::string &name, const std::string &source,
     r.files = { { name + "_cs.glsl", computeFileHash("template of " + name) },
                 { "CrossPlatformSettings_piece_all.glsl", computeFileHash("shared piece v1") } };
     r.readNames = { 0x1111u, std::uint32_t(name.size()) << 8 };   // the read set round-trips with the record
+    r.pieceNames = { 0x4444u, std::uint32_t(name.size()) << 12 }; // ...and its inserted pieces' names (SHADER-REDS-2)
     r.jobCounts = 0x38u;                                           // ...and the counts the job owns
     ComputeKeyInputs in;
     in.templateText = "template of " + name;
