@@ -450,6 +450,26 @@ function(_jah_cold_row _row _exe _wd)
     endforeach()
     set_property(GLOBAL APPEND PROPERTY JAH_COLD_ROWS "${_line}")
 endfunction()
+# _jah_cold_driver_cache(<exe name> <class> <out var>) - A COLD ENGINE ROW's PRIVATE DRIVER CACHE, ONE PER EXECUTABLE (REDS-C5,
+# the lead's rulings 2026-12-03): <out> = `env __GL_SHADER_DISK_CACHE_PATH=<build>/tests/driver-cache/<exe name>
+# __GL_SHADER_DISK_CACHE_SIZE=8589934592` (the driver appends GLCache/; the cap gpu-exclusive.sh sets), the words the row's
+# command AND its cold-rows line start with; empty for any other row. The box's SHARED cache (~/.cache/nvidia/GLCache,
+# gpu-exclusive.sh's default) is no home for a prime: every process outside a hold writes it at the driver's default 1 GiB cap
+# and EVICTS other exes' files (measured: a run with the variable unset took a copy of the box cache from 1,078,146,132 to
+# 1,020,011,693 B, six files of other exes removed - spikes/reds-c5/repro-route-landing/), while the row's cold stamp still said
+# primed: after the box's reboot of 2026-12-01 the session's trim took test_gi_card_build_late's file and
+# gi.route_landing.{gather,capture,order} were red at a "warm" cache. ONE directory per executable, not per row: the driver
+# keys its file on the exe's name, so the rows of one exe share what one prime compiled (the reflection's ~74-s cold build
+# paid once, not once per row: per row, 19 of the 31 primes took 743 s). The warm-up publishes the directory into the box's
+# state and a tree takes it back (scripts/warm-app-cache.sh row_state: a *CACHE*PATH* value under the build).
+function(_jah_cold_driver_cache _exename _class _out)
+    set(${_out} "" PARENT_SCOPE)
+    if(_class STREQUAL "engine")
+        set(_dc "${CMAKE_BINARY_DIR}/tests/driver-cache/${_exename}")
+        file(MAKE_DIRECTORY "${_dc}")
+        set(${_out} env "__GL_SHADER_DISK_CACHE_PATH=${_dc}" __GL_SHADER_DISK_CACHE_SIZE=8589934592 PARENT_SCOPE)
+    endif()
+endfunction()
 
 # THE ON-DEMAND TARGETS (ENGINE-HEADERS-1 stage 0): the engine's sanitizer twin (JahshakaEngineAsan) and every `*_asan`
 # executable that links it are OUT OF THE DEFAULT BUILD - they were 53 of the 376 objects one edit of Types.h recompiled (the
@@ -527,6 +547,7 @@ function(jah_gpu_row _row)
                             "add_test() with jah_no_display()")
     endif()
     list(POP_FRONT G_COMMAND _exe)
+    get_filename_component(_exename "${_exe}" NAME)   # (a cold engine row's driver cache is its exe's)
     set(_run_TARGET "")
     if(TARGET ${_exe})
         _jah_on_demand_run(${_exe} _run)
@@ -549,6 +570,9 @@ function(jah_gpu_row _row)
         add_test(NAME ${_row} COMMAND sh "${JAH_FRESH_HOME}" --warm --cache engine "${_home}" --
                  env "JAHSHAKA_SHADER_CACHE_DIR=${_home}/.local/share/Jahshaka/shadercache" JAH_TEXTURE_CACHE=0
                  ${_run} ${G_COMMAND} ${_wd})
+    elseif(G_COLD AND G_CLASS STREQUAL "engine")
+        _jah_cold_driver_cache(${_exename} ${G_CLASS} _dcenv)
+        add_test(NAME ${_row} COMMAND ${_dcenv} ${_run} ${G_COMMAND} ${_wd})
     elseif(G_NO_PROMOTE)
         add_test(NAME ${_row} COMMAND ${_run} ${G_COMMAND} ${_wd})
         set_property(TEST ${_row} PROPERTY JAHSHAKA_NO_PROMOTE "${G_NO_PROMOTE}")
@@ -568,8 +592,14 @@ function(jah_gpu_row _row)
     if(_declared)
         _jah_test_boot_register(${_row} "${G_TIER}" "${G_NEEDS_WHY}" "${G_TEST_WINDOW}" ${G_NEEDS})
     endif()
-    if(G_COLD)   # after the test tier is registered: the cold list carries it
-        _jah_cold_row(${_row} "${_exe}" "${G_WORKING_DIRECTORY}" ${G_COMMAND})
+    if(G_COLD)   # after the test tier is registered: the cold list carries it (an engine row: its own driver cache first)
+        _jah_cold_driver_cache(${_exename} ${G_CLASS} _dcenv)
+        if(_dcenv)
+            list(POP_FRONT _dcenv _dcexe)
+            _jah_cold_row(${_row} ${_dcexe} "${G_WORKING_DIRECTORY}" ${_dcenv} "${_exe}" ${G_COMMAND})
+        else()
+            _jah_cold_row(${_row} "${_exe}" "${G_WORKING_DIRECTORY}" ${G_COMMAND})
+        endif()
     endif()
     if(G_SHIP)
         jah_ship_row(${_row})

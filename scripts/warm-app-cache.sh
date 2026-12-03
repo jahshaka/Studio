@@ -131,7 +131,9 @@
 #   time from the COLD registrations with each row's test tier, tests/CMakeLists.txt _jah_cold_row) once, UNCAPPED (the
 #   call's end, never the 60-s cap), the driver's cache ON, ONE ROW AT A TIME, EACH ITS OWN HOLD (tests/support/
 #   warm_cold_rows.sh; SHIP-CUT-2 0b, URGENT #155: run all at once, a prime died out of GPU memory and was stamped).
-#   A STAMP PER ROW, written only for a run the runner judged PRIMED (it reached its own end; a seed fresh after it):
+#   A STAMP PER ROW, written only for a run the runner judged PRIMED (it reached its own end; a seed fresh after it) whose
+#   own state holds bytes (REDS-C5: prime_carries - a COLD engine row's driver cache is its own, tests/CMakeLists.txt
+#   _jah_cold_driver_cache; a stamp whose bytes have gone reads cold):
 #   <tests>/.cold-rows/<row>.driver-key - the COLD key (--cold-key; NOT COVERED: a fork edit outside ShaderCompilePath.txt and
 #   Components/Hlms that changes shader text - "THE COLD ROWS' KEY" below), the row's line digest (its command: a new or changed
 #   COLD row reads cold) and the BUILT digest, every staged media file by content: what a row's own cache stamp keys on beyond
@@ -388,7 +390,26 @@ row_stamp_why() {   # <row> <line>: empty when this row's prime ran at this key,
     elif [ "$(sed -n 1p "$st")" != "$CKEY" ]; then echo "the cold key moved (primed at $(sed -n 1p "$st")$(moved_terms "$st" "$COLD_INPUTS"))"
     elif [ "$(sed -n 2p "$st")" != "$(row_digest "$2")" ]; then echo "its registration changed"
     elif [ "$(sed -n 3p "$st")" != "$BUILT_KEY" ]; then echo "the staged media rebuilt since"
+    elif ! row_carries "$2"; then echo "its prime's bytes are gone (none in: $(row_state "$2" | tr '\n' ' ' | sed 's/ $//'))"
     fi
+}
+# A STAMP SAYS WARM ONLY WHEN THE BYTES IT NAMES EXIST (REDS-C5, the lead's ruling 2026-12-03): a cold row's prime is its own
+# state - its private driver cache, its startup seed (row_state) - and a row whose state holds no file with bytes made
+# nothing a later run can use. Such a prime was stamped (and published as an entry of no paths, then TAKEN as a stamp alone)
+# while its product sat in the box's shared driver cache, which any process outside a hold trims at the driver's default
+# 1 GiB cap: after the box's reboot of 2026-12-01 gi.route_landing.{gather,capture,order} were red at a "warm" cache
+# (spikes/reds-c5/). Now no stamp is written, no entry published and none taken unless the bytes are there, and a stamp
+# whose bytes have gone reads cold.
+prime_carries() {   # <base> <rel>...: true when one of the paths under <base> holds a file with bytes
+    local base=$1 rel; shift
+    for rel in "$@"; do
+        [ -n "$rel" ] && [ -n "$(find "$base/$rel" -type f -size +0c -print -quit 2>/dev/null)" ] && return 0
+    done
+    return 1
+}
+row_carries() {   # <line>: true when the row's own state in this build holds bytes
+    local rels; readarray -t rels < <(row_state "$1")
+    prime_carries "$BUILD" "${rels[@]}"
 }
 stale_seeds() {   # the seed rows whose own freshness check says stale (URGENT #139: a seed keys on the Studio build too)
     bash "$SRC/tests/support/warm_cold_rows.sh" --stale-seeds "$COLDROWS" | tr '\n' ' ' | sed 's/ $//'
@@ -446,9 +467,13 @@ what_of() {
     esac
 }
 # ---- THE BOX's STATE (WARM-SHARE-1 S3; the header): the cold rows' primes and the seeded library template, shared by key --------
-# <root>/state/cold/<hash of a row's stamp>/ = {stamp, stamp.inputs, paths, files/<build-relative path>...}: the row's own state
-# (row_state) COPIED out of the tree that primed it, published by temp-then-rename (a half-made entry is a dot-named temp, never
-# read); <root>/state/seedhome/<seed key>/ the template. A tree TAKES an entry by COPY (take: the driver grows its cache file in
+# <root>/state/cold/<hash of a row's stamp>/ = {stamp, stamp.inputs, paths}: a primed row - its stamp and the build-relative
+# paths of its own state (row_state), published by temp-then-rename (a half-made entry is a dot-named temp, never read). THE
+# BYTES OF A PATH ARE STORED ONCE, HOWEVER MANY ROWS NAME IT (REDS-C5, the lead's ruling 2026-12-03: a COLD engine row's driver
+# cache is its EXECUTABLE's, tests/CMakeLists.txt _jah_cold_driver_cache, shared by that exe's rows): <root>/state/cold-files/
+# <hash of the cold key, the built digest and the path>/files/<path>, COPIED out of the tree after each prime that grew it and
+# installed over the last copy under that entry's own lock (install_dir: <entry>.lock - never two writers).
+# <root>/state/seedhome/<seed key>/ the template. A tree TAKES an entry by COPY (take: the driver grows its cache file in
 # place, a seed's stamp is written by a test - a link would let one tree write another's), the entry touched (its last use: the
 # size cap removes the least recently used first). With no root (a toy, a box with none): nothing published, nothing taken.
 STATE=""; [ -n "$ROOT" ] && STATE="$ROOT/state"
@@ -479,27 +504,39 @@ row_state() {   # <line>: the row's own state, one build-relative path a line - 
     return 0
 }
 prime_entry() { echo "$STATE/cold/$(cold_stamp "$1" | sha256sum | cut -c1-32)"; }   # <line>
+path_entry() { echo "$STATE/cold-files/$(printf '%s\n%s\n%s\n' "$CKEY" "$BUILT_KEY" "$1" | sha256sum | cut -c1-32)"; }   # <path>
+entry_carries() {   # <entry>: one of its paths' stored copies holds bytes (an entry of no paths, or of empty ones, is a stamp
+    # alone: never taken, replaced)
+    local rel
+    while IFS= read -r rel; do
+        [ -n "$rel" ] && prime_carries "$(path_entry "$rel")/files" "$rel" && return 0
+    done < "$1/paths"
+    return 1
+}
 state_evict() {   # the state over its cap (JAH_SHADER_STATE_CAP_MB, default 8192): the least recently used entries removed first
     # (the cold primes and the seeded templates only: the -off products under state/off keep their own cap, off_evict)
     local cap=$(( ${JAH_SHADER_STATE_CAP_MB:-8192} * 1024 )) e
-    while [ "$(du -skc "$STATE/cold" "$STATE/seedhome" 2>/dev/null | tail -1 | cut -f1)" -gt "$cap" ]; do
-        e=$(ls -1dtr "$STATE"/cold/*/ "$STATE"/seedhome/*/ 2>/dev/null | head -1)
+    while [ "$(du -skc "$STATE/cold" "$STATE/cold-files" "$STATE/seedhome" 2>/dev/null | tail -1 | cut -f1)" -gt "$cap" ]; do
+        e=$(ls -1dtr "$STATE"/cold/*/ "$STATE"/cold-files/*/ "$STATE"/seedhome/*/ 2>/dev/null | head -1)
         [ -n "$e" ] || break
         rm -rf "${e%/}" && echo "warm-app-cache: the box's state over its cap (${cap} KB): ${e%/} removed (the least recently used)"
     done
 }
 prime_publish() {   # <row> <line>: a row this call PRIMED, its stamp written - its prime into the box's state
     [ -n "$STATE" ] || return 0
-    local e tmp rel
+    local e tmp rel pe nxt
     e=$(prime_entry "$2")
-    if [ -d "$e" ]; then   # whole (another tree published it): kept; torn (its stamp not this one, no paths): set aside first
-        [ -f "$e/paths" ] && [ "$(cat "$e/stamp" 2>/dev/null)" = "$(cold_stamp "$2")" ] && return 0
+    if [ -d "$e" ]; then   # whole (another tree published it): kept; torn (its stamp not this one, no paths, no bytes): set aside first
+        [ -f "$e/paths" ] && [ "$(cat "$e/stamp" 2>/dev/null)" = "$(cold_stamp "$2")" ] && entry_carries "$e" && return 0
         mv -T "$e" "$STATE/cold/.torn.$$.${e##*/}" 2>/dev/null && rm -rf "${STATE:?}/cold/.torn.$$.${e##*/}"
     fi
-    tmp="$STATE/cold/.tmp.$$.${e##*/}"; rm -rf "${tmp:?}"; mkdir -p "$tmp/files" || return 0
+    tmp="$STATE/cold/.tmp.$$.${e##*/}"; rm -rf "${tmp:?}"; mkdir -p "$tmp" || return 0
     row_state "$2" > "$tmp/paths"
+    # each path's bytes into its one stored copy FIRST (the row's entry names only what is stored), over the last copy
     while IFS= read -r rel; do
-        mkdir -p "$tmp/files/$(dirname "$rel")" && cp -a "$BUILD/$rel" "$tmp/files/$rel" || { rm -rf "${tmp:?}"; return 0; }
+        pe=$(path_entry "$rel"); nxt="$pe.pub.$$"; rm -rf "${nxt:?}"
+        mkdir -p "$nxt/files/$(dirname "$rel")" && cp -a "$BUILD/$rel" "$nxt/files/$rel" && install_dir "$nxt" "$pe" ||
+            { rm -rf "${tmp:?}" "${nxt:?}"; return 0; }
     done < "$tmp/paths"
     cp "$COLD_SDIR/$1.driver-key.inputs" "$tmp/stamp.inputs" && cp "$COLD_SDIR/$1.driver-key" "$tmp/stamp" &&
         mv -T "$tmp" "$e" 2>/dev/null || rm -rf "${tmp:?}"
@@ -508,15 +545,21 @@ prime_publish() {   # <row> <line>: a row this call PRIMED, its stamp written - 
 state_take() {   # the cold rows this tree has not primed at their stamp: each whose entry the box holds, copied in and stamped
     [ -n "$STATE" ] && [ -s "$COLDROWS" ] || return 0
     BUILT_KEY=${BUILT_KEY:-$(built_key)}
-    local line row e rel ok got=""
+    local line row e rel ok got="" taken=$'\n'
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         row=${line%%$'\t'*}
         [ -n "$(row_stamp_why "$row" "$line")" ] || continue
         e=$(prime_entry "$line")
-        [ -f "$e/stamp" ] && [ -f "$e/paths" ] && [ "$(cat "$e/stamp")" = "$(cold_stamp "$line")" ] || continue
+        [ -f "$e/stamp" ] && [ -f "$e/paths" ] && [ "$(cat "$e/stamp")" = "$(cold_stamp "$line")" ] && entry_carries "$e" || continue
         ok=1
-        while IFS= read -r rel; do take "$e/files/$rel" "$BUILD/$rel" || ok=0; done < "$e/paths"
+        # A TAKE NEVER REPLACES BYTES THIS TREE's OWN PRIME WROTE (a path its exe's other rows share): a path already taken in
+        # this call is the box's copy; one that holds bytes of its own leaves the row to prime itself into it
+        while IFS= read -r rel; do
+            case "$taken" in *$'\n'"$rel"$'\n'*) continue ;; esac
+            if prime_carries "$BUILD" "$rel"; then ok=0; break; fi
+            take "$(path_entry "$rel")/files/$rel" "$BUILD/$rel" && touch -c "$(path_entry "$rel")" && taken="$taken$rel"$'\n' || ok=0
+        done < "$e/paths"
         [ "$ok" = 1 ] || continue
         mkdir -p "$COLD_SDIR"; cp "$e/stamp.inputs" "$COLD_SDIR/$row.driver-key.inputs"
         cp "$e/stamp" "$COLD_SDIR/$row.driver-key.$$" && mv -f "$COLD_SDIR/$row.driver-key.$$" "$COLD_SDIR/$row.driver-key" &&
@@ -919,6 +962,11 @@ cold_boot() {
         [ -n "$line" ] || continue
         row=${line%%$'\t'*}
         if grep -qF "warm_cold_rows: $row: PRIMED" "$log"; then
+            if ! row_carries "$line"; then   # (a stamp says warm only when the bytes it names exist: prime_carries)
+                echo "warm-app-cache: $row: PRIMED but NOT STAMPED - its prime carried no bytes (its own state: $(row_state "$line" |
+                     tr '\n' ' ' | sed 's/ $//; s/^$/none - no private driver cache, no seed/'))"
+                continue
+            fi
             cold_stamp "$line" > "$COLD_SDIR/$row.driver-key"; stamp_inputs "$COLD_SDIR/$row.driver-key" "$COLD_INPUTS"; n=$((n + 1))
             prime_publish "$row" "$line"
         fi
