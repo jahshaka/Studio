@@ -53,7 +53,8 @@ toy_tree() {   # <dir>: a toy build the key reads (the keys, store and off parts
     cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$b/engine/generated/"
     printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"; fake_print "$b"
     printf 'h' > "$b/bin/media/Hlms/a.any"; printf 'p' > "$b/bin/media/Photon/b.any"; printf 'x' > "$b/bin/media/x/c.png"
-    printf '#!/bin/sh\nexit 0\n' > "$b/tests/row/fx"; chmod +x "$b/tests/row/fx"
+    printf '#!/bin/sh\nmkdir -p "$__GL_SHADER_DISK_CACHE_PATH"; echo b > "$__GL_SHADER_DISK_CACHE_PATH/p.bin"\nexit 0\n' > "$b/tests/row/fx"
+    chmod +x "$b/tests/row/fx"   # (its prime's bytes: a stamp says warm only when they exist, REDS-C5)
     printf 'p.cold\t%s\t-JAH_X\tenv\t__GL_SHADER_DISK_CACHE_PATH=%s\t%s\t--in\t%s\n' "$b/tests/row" "$b/tests/row/dc" "$b/tests/row/fx" \
         "$b/tests/row/in.js" > "$b/tests/rows.txt"
 }
@@ -105,11 +106,16 @@ F=(--app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$T/cold-none")
 # THE COLD ROWS' FAKES (the cold and coldcall parts): a fake that records how it ran and exits with its own red, and a
 # fake that records its start and end (0.3 s apart: the one-at-a-time law reads their order, not their length)
 CR="$T/cold-rows"; mkdir -p "$T/cwd"; CS="$B/tests/.cold-rows"
-printf '#!/bin/sh\necho "$PWD|$1|${JAHSHAKA_SHADER_CACHE_DIR:-unset}|${__GL_SHADER_DISK_CACHE:-on}|${JAH_TIER_X:-none}|${JAH_GONE_X:-unset}" > "%s/cold-ran"\necho "FAIL: its own law"\nexit 3\n' "$T" > "$T/coldfx"
+# (their build is a TOY's, $CB: a stamp says warm only when the bytes it names exist - REDS-C5 - so each fake, as a COLD engine
+# row does (tests/CMakeLists.txt _jah_cold_driver_cache), writes its private driver cache under the build: never the live one)
+toy_tree "$T/ct"; CB="$T/ct/build"; ckey=$("$W" "$CB" --key); S="$CB/tests/s"
+dcl() { printf 'env\t__GL_SHADER_DISK_CACHE_PATH=%s/tests/dc/%s' "$CB" "$1"; }   # <row>: the line's private driver cache words
+DCW='mkdir -p "$__GL_SHADER_DISK_CACHE_PATH/GLCache"; echo b > "$__GL_SHADER_DISK_CACHE_PATH/GLCache/p.bin"'   # a fake's driver cache
+printf '#!/bin/sh\n%s\necho "$PWD|$1|${JAHSHAKA_SHADER_CACHE_DIR:-unset}|${__GL_SHADER_DISK_CACHE:-on}|${JAH_TIER_X:-none}|${JAH_GONE_X:-unset}" > "%s/cold-ran"\necho "FAIL: its own law"\nexit 3\n' "$DCW" "$T" > "$T/coldfx"
 chmod +x "$T/coldfx"
-printf 'x.cold\t%s\tJAH_TIER_X=epic photon\x1f-JAH_GONE_X\t%s\targ1\n' "$T/cwd" "$T/coldfx" > "$CR"
+printf 'x.cold\t%s\tJAH_TIER_X=epic photon\x1f-JAH_GONE_X\t%s\t%s\targ1\n' "$T/cwd" "$(dcl x.cold)" "$T/coldfx" > "$CR"
 C=(--app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$CR")
-printf '#!/bin/sh\necho "start $(basename "$PWD") $(date +%%s%%N)" >> "%s/order"; sleep 0.3; echo "end $(basename "$PWD") $(date +%%s%%N)" >> "%s/order"\nexit 0\n' "$T" "$T" > "$T/seqfx"
+printf '#!/bin/sh\n%s\necho "start $(basename "$PWD") $(date +%%s%%N)" >> "%s/order"; sleep 0.3; echo "end $(basename "$PWD") $(date +%%s%%N)" >> "%s/order"\nexit 0\n' "$DCW" "$T" "$T" > "$T/seqfx"
 chmod +x "$T/seqfx"; mkdir -p "$T/y" "$T/z"
 # THE OTHER BUILD's RECORD TOY (the boots part's P): a toy build warm at its key whose app cache's startup-pass record names
 # pass aaaa.. while the build's pass id is bbbb.. (sets B4, k4, i4)
@@ -380,37 +386,37 @@ if want cold; then
 # (the lock declared held here: nested, at once), and stamps EACH ROW it judged PRIMED (.cold-rows/<row>.driver-key: the key, the
 # row's line, the built digest). A FAKE cold row records where and how it ran, then exits 3: a row's own red, its run at its end
 # - PRIMED, the red printed.
-out=$("$W" "$BUILD" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+out=$("$W" "$CB" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
 [ $rc = 3 ] && echo "$out" | grep -q "the cold rows' own caches (cold-on): 1 of 1 to prime: x.cold (no prime recorded)" &&
     ok "a cold row listed, never primed at the key: cold-on cold, the row named, exit 3" || no "cold-on unstamped: '$out' rc $rc"
 printf '# toy prices\nx.cold 12.6  a toy line\n' > "$T/prices.txt"
-out=$(JAH_GATE_TIMES="$T/prices.txt" JAH_GONE_X=1 JAHSHAKA_SHADER_CACHE_DIR=/x __GL_SHADER_DISK_CACHE=0 DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+out=$(JAH_GATE_TIMES="$T/prices.txt" JAH_GONE_X=1 JAHSHAKA_SHADER_CACHE_DIR=/x __GL_SHADER_DISK_CACHE=0 DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
 # (URGENT #204: what it will prime and for how long, said before its first hold)
 echo "$out" | grep -q "^warm-app-cache: booting .* (cold-on): 1 of 1 row(s) on :99, .*, expected ~13 s by the rows' prices (prices.txt): x.cold$" &&
     ok "cold-on says what it will prime before its first hold: the rows, their count, ~13 s by the price file (#204)" ||
     no "cold-on's line (#204): $(echo "$out" | grep 'booting' | head -1)"
 [ $rc = 0 ] && echo "$out" | grep -q '^warm_cold_rows: x.cold: PRIMED - its run [0-9]* s (exit 3; .*its own red, printed: FAIL: its own law' &&
-    [ "$(sed -n 1p "$CS/x.cold.driver-key" 2>/dev/null)" = "$("$W" "$BUILD" --cold-key)" ] &&   # (the cold rows' own key: TE-WARM-WHY (C))
+    [ "$(sed -n 1p "$CS/x.cold.driver-key" 2>/dev/null)" = "$("$W" "$CB" --cold-key)" ] &&   # (the cold rows' own key: TE-WARM-WHY (C))
     [ "$(cat "$T/cold-ran" 2>/dev/null)" = "$T/cwd|arg1|unset|on|epic photon|unset" ] &&
     ok "cold-on runs the row's command once in its working directory with its args and its test tier (set and unset), the shared cache unset, the driver's cache on; its own red printed, the row PRIMED and stamped" ||
     no "cold-on run: '$out' rc $rc ran: $(cat "$T/cold-ran" 2>&1)"
-out=$("$W" "$BUILD" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
-[ $rc = 0 ] && [ "$out" = "warm at $key" ] && ok "...and the next call reads cold-on warm" || no "cold-on after: '$out' rc $rc"
+out=$("$W" "$CB" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+[ $rc = 0 ] && [ "$out" = "warm at $ckey" ] && ok "...and the next call reads cold-on warm" || no "cold-on after: '$out' rc $rc"
 touch -d '2001-01-02' "$T/fake-app" "$T/coldfx"
-out=$("$W" "$BUILD" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
-[ $rc = 0 ] && [ "$out" = "warm at $key" ] &&
+out=$("$W" "$CB" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+[ $rc = 0 ] && [ "$out" = "warm at $ckey" ] &&
     ok "the app and a cold row's exe relinked (no shader moved): cold-on stays warm (URGENT #125: a relink is not a shader change)" ||
     no "a relinked app: '$out' rc $rc"
-k2=$("$W" "$BUILD" --key); rc=$?
-[ $rc = 0 ] && [ "$k2" = "$key" ] && ok "--key prints the tree's shader key alone ($k2), exit 0" || no "--key: '$k2' rc $rc"
+k2=$("$W" "$CB" --key); rc=$?
+[ $rc = 0 ] && [ "$k2" = "$ckey" ] && ok "--key prints the tree's shader key alone ($k2), exit 0" || no "--key: '$k2' rc $rc"
 # ONE AT A TIME, ONLY WHAT IS NOT PRIMED: two more rows (each records its start and end) - the primed x.cold is not run again,
 # y and z run one after the other, never together
 rm -f "$T/cold-ran"
-printf 'y.cold\t%s\t\t%s\nz.cold\t%s\t\t%s\n' "$T/y" "$T/seqfx" "$T/z" "$T/seqfx" >> "$CR"
-out=$("$W" "$BUILD" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+printf 'y.cold\t%s\t\t%s\t%s\nz.cold\t%s\t\t%s\t%s\n' "$T/y" "$(dcl y.cold)" "$T/seqfx" "$T/z" "$(dcl z.cold)" "$T/seqfx" >> "$CR"
+out=$("$W" "$CB" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
 [ $rc = 3 ] && echo "$out" | grep -q '2 of 3 to prime: y.cold (no prime recorded); z.cold (no prime recorded)' &&
     ok "two rows newly registered COLD: cold-on cold for those two alone, exit 3" || no "new cold rows: '$out' rc $rc"
-out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
 [ $rc = 0 ] && [ ! -e "$T/cold-ran" ] && [ -e "$CS/y.cold.driver-key" ] && [ -e "$CS/z.cold.driver-key" ] &&
     [ "$(cut -d' ' -f1,2 "$T/order" | tr '\n' '|')" = "start y|end y|start z|end z|" ] &&
     ok "...run ONE AT A TIME (y ended before z started), the primed x.cold not run again, each stamped" ||
@@ -418,10 +424,10 @@ out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[
 # A PRIME THAT CRASHED IS NEVER STAMPED (URGENT #155: .cold's prime died out of GPU memory and the stamp was written over it)
 printf '#!/bin/sh\necho "VkResult = VK_ERROR_OUT_OF_DEVICE_MEMORY"\necho "*** Jahshaka crashed"\nexit 1\n' > "$T/oomfx"; chmod +x "$T/oomfx"
 printf 'o.cold\t%s\t\t%s\n' "$T/cwd" "$T/oomfx" >> "$CR"
-out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
 [ $rc = 1 ] && echo "$out" | grep -q '^warm_cold_rows: o.cold: NOT PRIMED - its run CRASHED (exit 1, VK_ERROR_OUT_OF_DEVICE_MEMORY)' &&
     [ "$(echo "$out" | tail -1 | grep -c 'the cold-on boot FAILED after [0-9]* s - A PRIME FAILED, NOT STAMPED: o.cold (its run CRASHED: exit 1, VK_ERROR_OUT_OF_DEVICE_MEMORY)')" = 1 ] && [ ! -e "$CS/o.cold.driver-key" ] &&
-    "$W" "$BUILD" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on | grep -q '1 of 4 to prime: o.cold (no prime recorded)' &&
+    "$W" "$CB" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on | grep -q '1 of 4 to prime: o.cold (no prime recorded)' &&
     ok "a prime whose run CRASHED (the engine's OOM line): NOT PRIMED, exit 1, the call's LAST line names the row and its exit, no stamp - the next call primes it again" ||
     no "a crashed prime: '$out' rc $rc"
 sed -i '/^o\.cold/d' "$CR"
@@ -430,7 +436,7 @@ sed -i '/^o\.cold/d' "$CR"
 # PRIMED): a fake row that prints its own red and the engine's abandon line
 printf '#!/bin/sh\necho "FAIL: its own law"\necho "rayquery: the process end ABANDONED 6 ray pipelines still in flight - their compiles are not stored"\nexit 3\n' > "$T/abandonfx"; chmod +x "$T/abandonfx"
 printf 'a.cold\t%s\t\t%s\n' "$T/cwd" "$T/abandonfx" >> "$CR"
-out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
 [ $rc = 1 ] && echo "$out" | grep -q '^warm_cold_rows: a.cold: NOT PRIMED - its builds ABANDONED (exit 3, 6 ray pipelines in flight at its end)' &&
     [ "$(echo "$out" | tail -1 | grep -c 'the cold-on boot FAILED after [0-9]* s - A PRIME FAILED, NOT STAMPED: a.cold (its builds ABANDONED: exit 3, 6 ray pipelines in flight at its end)')" = 1 ] && [ ! -e "$CS/a.cold.driver-key" ] &&
     ok "a prime that ended with ray builds in flight (the engine's abandon line, its own red beside it): NOT PRIMED, exit 1, the call's LAST line names the row, no stamp" ||
@@ -440,35 +446,35 @@ sed -i '/^a\.cold/d' "$CR"
 # (a new Studio build) runs again; it is PRIMED only when its --seed-check says fresh after the run
 # (the fake seeds only under the warm-up's JAH_COLD_PRIME=1, as the real seed row does since SHIP-CUT-2 0d: every PRIMED below is
 # the runner passing it; a stale seed met outside the warm-up fails at once)
-printf '#!/bin/sh\ncase "$1" in --seed-check) [ -f fresh ] && exit 0; exit 3 ;; --seed) [ -f fresh ] && exit 0; [ "$JAH_COLD_PRIME" = 1 ] || { echo "FAIL: stale, the warm-up makes it"; exit 1; }; [ -n "$SEED_FAILS" ] || touch fresh; echo PASS; exit 0 ;; esac\nexit 64\n' > "$T/seedfx"
-chmod +x "$T/seedfx"; mkdir -p "$T/s"
-printf 's.seed\t%s\t\t%s\t--seed\n' "$T/s" "$T/seedfx" >> "$CR"
-out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 SEED_FAILS=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+printf '#!/bin/sh\ncase "$1" in --seed-check) [ -f fresh ] && exit 0; exit 3 ;; --seed) [ -f fresh ] && exit 0; [ "$JAH_COLD_PRIME" = 1 ] || { echo "FAIL: stale, the warm-up makes it"; exit 1; }; [ -n "$SEED_FAILS" ] || { touch fresh; mkdir -p seed-x; echo k > seed-x/tree-key.txt; }; echo PASS; exit 0 ;; esac\nexit 64\n' > "$T/seedfx"
+chmod +x "$T/seedfx"; mkdir -p "$S"
+printf 's.seed\t%s\t\t%s\t--seed\n' "$S" "$T/seedfx" >> "$CR"
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 SEED_FAILS=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
 [ $rc = 1 ] && echo "$out" | grep -q '^warm_cold_rows: s.seed: NOT PRIMED - the seed is not fresh after its run' && [ ! -e "$CS/s.seed.driver-key" ] &&
     ok "a seed row whose run left its seed stale: NOT PRIMED, no stamp, exit 1" || no "a seed left stale: '$out' rc $rc"
-out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
-[ $rc = 0 ] && echo "$out" | grep -q '^warm_cold_rows: s.seed: PRIMED' && [ -e "$CS/s.seed.driver-key" ] && [ -f "$T/s/fresh" ] &&
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+[ $rc = 0 ] && echo "$out" | grep -q '^warm_cold_rows: s.seed: PRIMED' && [ -e "$CS/s.seed.driver-key" ] && [ -f "$S/fresh" ] &&
     ok "...its run made it fresh: PRIMED and stamped" || no "a seed made: '$out' rc $rc"
-rm -f "$T/s/fresh"
-out=$("$W" "$BUILD" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+rm -f "$S/fresh"
+out=$("$W" "$CB" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
 [ $rc = 3 ] && echo "$out" | grep -q '1 of 4 to prime: s.seed (its startup seed is stale (a new Studio build))' &&
     ok "a seed row stamped at the key whose --seed-check says stale (a new Studio build): cold-on cold for it alone, exit 3" ||
     no "a stale seed: '$out' rc $rc"
-out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
-[ $rc = 0 ] && [ -f "$T/s/fresh" ] && echo "$out" | grep -q 'warm_cold_rows: s.seed: PRIMED' && ! echo "$out" | grep -q 'warm_cold_rows: [xyz].cold: PRIMED' &&
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+[ $rc = 0 ] && [ -f "$S/fresh" ] && echo "$out" | grep -q 'warm_cold_rows: s.seed: PRIMED' && ! echo "$out" | grep -q 'warm_cold_rows: [xyz].cold: PRIMED' &&
     ok "...and the warm-up re-makes it before any row (the other rows not run again)" || no "the stale seed re-made: '$out' rc $rc"
-rm -f "$T/s/fresh"; out=$(cd "$T/s" && "$T/seedfx" --seed); rc=$?
-[ $rc = 1 ] && [ ! -f "$T/s/fresh" ] && ok "a stale seed met OUTSIDE the warm-up (no JAH_COLD_PRIME) fails at once, nothing seeded (the row never re-seeds under its cap)" ||
+rm -f "$S/fresh"; out=$(cd "$S" && "$T/seedfx" --seed); rc=$?
+[ $rc = 1 ] && [ ! -f "$S/fresh" ] && ok "a stale seed met OUTSIDE the warm-up (no JAH_COLD_PRIME) fails at once, nothing seeded (the row never re-seeds under its cap)" ||
     no "the seed outside the warm-up: '$out' rc $rc"
 fi
 if want coldcall; then
 # THE CALL's OWN CASES (tooling.warm_cold_calls) start from every listed cold row primed - alone, its three rows listed first
-[ "$PART" = coldcall ] && printf 'y.cold\t%s\t\t%s\nz.cold\t%s\t\t%s\n' "$T/y" "$T/seqfx" "$T/z" "$T/seqfx" >> "$CR"
-DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on > /dev/null 2>&1
+[ "$PART" = coldcall ] && printf 'y.cold\t%s\t\t%s\t%s\nz.cold\t%s\t\t%s\t%s\n' "$T/y" "$(dcl y.cold)" "$T/seqfx" "$T/z" "$(dcl z.cold)" "$T/seqfx" >> "$CR"
+DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on > /dev/null 2>&1
 # EACH ROW ITS OWN HOLD: the card held past a row's wait - that row NOT RUN, exit 75, nothing stamped, the next call primes it
 rm -f "$CS/z.cold.driver-key"
 exec 8>"$T/gpu.lock"; flock 8
-out=$(env -u JAH_GPU_LOCK_HELD JAH_COLD_MIN_LEFT=5 DISPLAY=:99 JAH_GPU_LOCK="$T/gpu.lock" "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on --budget 22); rc=$?   # (the least budget whose row still starts: its card wait ~2 s, the law the same)
+out=$(env -u JAH_GPU_LOCK_HELD JAH_COLD_MIN_LEFT=5 DISPLAY=:99 JAH_GPU_LOCK="$T/gpu.lock" "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on --budget 22); rc=$?   # (the least budget whose row still starts: its card wait ~2 s, the law the same)
 exec 8>&-
 [ $rc = 75 ] && echo "$out" | grep -q '^warm_cold_rows: z.cold: NOT RUN - the card stayed held' && [ ! -e "$CS/z.cold.driver-key" ] &&
     echo "$out" | grep -q 'call again: --only cold-on$' &&
@@ -481,8 +487,8 @@ out=$(JAH_GPU_LOCK_HELD=1 JAH_COLD_MIN_LEFT=0 bash "$SRC/tests/support/warm_cold
 [ $rc = 75 ] && echo "$out" | grep -q 'z.slow: NOT PRIMED - killed at the call.s end' && [ $(( $(date +%s) - t0 )) -lt 15 ] &&
     ok "an exe past the call's end (its deadline) is killed and named - NOT PRIMED, exit 75" || no "the bound: '$out' rc $rc"
 # EACH CALL's LOGS KEPT (SHIP-CUT-2 0c): two calls that boot leave two log directories, each with its rows' logs
-rm -f "$CS/x.cold.driver-key"; out1=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on)
-rm -f "$CS/x.cold.driver-key"; out2=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${C[@]}" --only cold-on)
+rm -f "$CS/x.cold.driver-key"; out1=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on)
+rm -f "$CS/x.cold.driver-key"; out2=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on)
 l1=$(echo "$out1" | sed -n "s/^warm-app-cache: this call's logs: //p"); l2=$(echo "$out2" | sed -n "s/^warm-app-cache: this call's logs: //p")
 [ -n "$l1" ] && [ -n "$l2" ] && [ "$l1" != "$l2" ] && [ -f "$l1/cold-on/x.cold.log" ] && [ -f "$l2/cold-on/x.cold.log" ] && [ -f "$l1/cold-on.log" ] &&
     ok "two calls leave two sets of logs (each call's directory, its rows' logs in it)" || no "two calls' logs: [$l1] [$l2]"
@@ -603,22 +609,25 @@ if want share; then
 # (its stamp cut short) is never taken - the tree primes, and its prime replaces it; H5 over the size cap the least recently
 # used entry goes first; H6 the seeded library template is taken at its seed key. (red on S2's script: every tree primed itself)
 SR2="$T/share-root"; mkdir -p "$SR2"
-s_tree() {   # <dir> [<its command's last word>]: a toy build at the real identity, one cold row
-    local b="$1/build"
+s_tree() {   # <dir> [<its command's last word>]: a toy build at the real identity, one cold row; its driver cache dc-<word>
+    local b="$1/build" w=${2:-in.js}   # and its seed seed-<word> (a path's bytes are stored once a path, whatever row names it)
     mkdir -p "$b/bin/media/x" "$b/tests/row"
     printf 'CMAKE_BUILD_TYPE:STRING=Debug\n%s\n' "$OGRE_LINE" > "$b/CMakeCache.txt"; fake_print "$b"; printf 'x' > "$b/bin/media/x/c.png"
-    printf '#!/bin/sh\nd=$(dirname "$0"); echo "$d" >> %s/share-ran\nmkdir -p "$d/dc" "$d/seed-x"; head -c 409600 /dev/zero > "$d/dc/GLCache.bin"; echo k > "$d/seed-x/tree-key.txt"\n' "$T" > "$b/tests/row/fx"
+    printf '#!/bin/sh\nd=$(dirname "$0"); echo "$d" >> %s/share-ran\nmkdir -p "$__GL_SHADER_DISK_CACHE_PATH" "$d/seed-%s"; head -c 409600 /dev/zero > "$__GL_SHADER_DISK_CACHE_PATH/GLCache.bin"; echo k > "$d/seed-%s/tree-key.txt"\n' "$T" "$w" "$w" > "$b/tests/row/fx"
     chmod +x "$b/tests/row/fx"
-    printf 'p.cold\t%s\t-JAH_X\tenv\t__GL_SHADER_DISK_CACHE_PATH=%s\t%s\t--in\t%s\n' "$b/tests/row" "$b/tests/row/dc" "$b/tests/row/fx" "${2:-in.js}" > "$b/tests/rows.txt"
+    printf 'p.cold\t%s\t-JAH_X\tenv\t__GL_SHADER_DISK_CACHE_PATH=%s\t%s\t--in\t%s\n' "$b/tests/row" "$b/tests/row/dc-$w" "$b/tests/row/fx" "$w" > "$b/tests/rows.txt"
 }
+stored() { find "$SR2/state/cold-files" -path "*/files/$1" 2>/dev/null | head -1; }   # <build-relative file>: its stored copy
+pentry() { local f; f=$(stored "$1"); echo "${f%%/files/*}"; }   # <build-relative file>: the path entry holding it
 SH() { local b="$1/build"; shift; DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR2" "$W" "$b" --app "$T/app" \
            --lab "$T/lab" --cold-rows "$b/tests/rows.txt" --only cold-on "$@"; }
 entries() { ls -1 "$SR2/state/cold" 2>/dev/null | grep -c .; }
 s_tree "$T/hP"; rm -f "$T/share-ran"; out=$(SH "$T/hP"); rc=$?
 e1=$(ls -1d "$SR2"/state/cold/*/ 2>/dev/null | head -1); e1=${e1%/}
-[ $rc = 0 ] && [ "$(entries)" = 1 ] && [ -f "$e1/files/tests/row/dc/GLCache.bin" ] && [ -f "$e1/files/tests/row/seed-x/tree-key.txt" ] &&
+[ $rc = 0 ] && [ "$(entries)" = 1 ] && [ -f "$(stored tests/row/dc-in.js/GLCache.bin)" ] && [ -f "$(stored tests/row/seed-in.js/tree-key.txt)" ] &&
     [ "$(cat "$e1/stamp")" = "$(cat "$T/hP/build/tests/.cold-rows/p.cold.driver-key")" ] && [ -f "$e1/stamp.inputs" ] &&
-    ok "H1: a tree's PRIMED row is published to the box's state - its stamp, its private driver cache, its startup seed" ||
+    printf 'tests/row/dc-in.js\ntests/row/seed-in.js\n' | cmp -s - "$e1/paths" &&
+    ok "H1: a tree's PRIMED row is published to the box's state - its stamp and paths; its private driver cache and its startup seed stored by path" ||
     no "H1 publish: rc $rc entries $(entries) '$(echo "$out" | tail -2)'"
 s_tree "$T/hC"; rm -f "$T/share-ran" "$T/gpuS.lock.holds"
 ( exec 8>"$T/gpuS.lock"; flock 8; : > "$T/gpuS.held"; sleep 8 ) & hp=$!
@@ -628,10 +637,10 @@ out=$(env -u JAH_GPU_LOCK_HELD DISPLAY=:99 JAH_GPU_LOCK="$T/gpuS.lock" JAH_CACHE
       --app "$T/app" --lab "$T/lab" --cold-rows "$T/hC/build/tests/rows.txt" --only cold-on --budget 20 2>&1); rc=$?
 ms=$(( ($(date +%s%N) - t0) / 1000000 ))
 kill -0 $hp 2>/dev/null; held=$?; kill $hp 2>/dev/null; wait $hp 2>/dev/null; rm -f "$T/gpuS.held"
-cg="$T/hC/build/tests/row/dc/GLCache.bin"
+cg="$T/hC/build/tests/row/dc-in.js/GLCache.bin"
 [ $rc = 0 ] && [ $held = 0 ] && [ ! -e "$T/share-ran" ] && [ ! -s "$T/gpuS.lock.holds" ] && [ "$ms" -lt 5000 ] &&
     echo "$out" | grep -q "TAKEN from the box's state at the cold key $(SH "$T/hC" --cold-key): p.cold" &&
-    [ -f "$cg" ] && [ "$(stat -c %i "$cg")" != "$(stat -c %i "$e1/files/tests/row/dc/GLCache.bin")" ] && [ -f "$T/hC/build/tests/row/seed-x/tree-key.txt" ] &&
+    [ -f "$cg" ] && [ "$(stat -c %i "$cg")" != "$(stat -c %i "$(stored tests/row/dc-in.js/GLCache.bin)")" ] && [ -f "$T/hC/build/tests/row/seed-in.js/tree-key.txt" ] &&
     [ "$(SH "$T/hC" --check)" = "warm at $(SH "$T/hC" --key)" ] &&
     ok "H2: a second tree at the same identity primes 0 rows - no run, NO lock (the card held all through), ${ms} ms; its state copied, never linked; warm after" ||
     no "H2 the take: rc $rc held $held ran [$(cat "$T/share-ran" 2>/dev/null)] holds [$(cat "$T/gpuS.lock.holds" 2>/dev/null)] ${ms} ms '$(echo "$out" | tail -2)'"
@@ -644,18 +653,18 @@ s_tree "$T/hE"; rm -f "$T/share-ran"; out=$(SH "$T/hE"); rc=$?
     [ "$(cat "$e1/stamp")" = "$(cat "$T/stamp.keep")" ] &&
     ok "H4: a torn entry (its stamp cut short) is never taken - the tree primes, and its prime replaces the entry" ||
     no "H4 the torn entry: rc $rc ran [$(cat "$T/share-ran" 2>/dev/null)] '$(echo "$out" | tail -1)'"
-eD=$(ls -1d "$SR2"/state/cold/*/ | grep -v "^$e1/" | head -1); eD=${eD%/}
-touch -d '2001-01-01' "$e1"; touch -d '2002-01-01' "$eD"
+p1=$(pentry tests/row/dc-in.js/GLCache.bin); eD=$(pentry tests/row/dc-other.js/GLCache.bin)
+touch -d '2001-01-01' "$p1"; touch -d '2002-01-01' "$eD"
 s_tree "$T/hF" third.js; out=$(JAH_SHADER_STATE_CAP_MB=1 SH "$T/hF"); rc=$?
-[ $rc = 0 ] && [ ! -e "$e1" ] && [ -d "$eD" ] && [ "$(entries)" = 2 ] && echo "$out" | grep -q "the box's state over its cap (1024 KB): $e1 removed" &&
+[ $rc = 0 ] && [ -n "$p1" ] && [ ! -e "$p1" ] && [ -d "$eD" ] && [ "$(entries)" = 3 ] && echo "$out" | grep -q "the box's state over its cap (1024 KB): $p1 removed" &&
     ok "H5: over the size cap (1 MB, three 400-KB primes) the least recently used entry goes first, the rest kept" ||
-    no "H5 the cap: rc $rc [$e1] [$eD] entries $(entries) '$(echo "$out" | grep -i cap)'"
+    no "H5 the cap: rc $rc [$p1] [$eD] entries $(entries) '$(echo "$out" | grep -i cap)'"
 # H5b THE STATE's CAP NEVER COUNTS THE PUBLISHED -off PRODUCTS (WORKFLOW-REDESIGN-1 S2D: state/off keeps its own cap; the final
 # read's F3): a 3-MB product in <root>/state/off, the two 400-KB primes kept above, a third tree's prime under a 2-MB state cap -
 # the cold primes (1.2 MB) are under it, nothing removed. (red when state_evict measures all of state/ again: 4.2 MB, a prime out)
 mkdir -p "$SR2/state/off/toykey.engine-off/cache"; head -c 3000000 /dev/zero > "$SR2/state/off/toykey.engine-off/cache/big"
 s_tree "$T/hG" fourth.js; out=$(JAH_SHADER_STATE_CAP_MB=2 SH "$T/hG"); rc=$?
-[ $rc = 0 ] && [ -d "$eD" ] && [ "$(entries)" = 3 ] && ! echo "$out" | grep -q "over its cap" &&
+[ $rc = 0 ] && [ -d "$eD" ] && [ "$(entries)" = 4 ] && ! echo "$out" | grep -q "over its cap" &&
     ok "H5b: the state's cap (2 MB) counts the cold primes only (1.2 MB) - a 3-MB published product beside them removes no prime" ||
     no "H5b the cap's direction: rc $rc entries $(entries) '$(echo "$out" | grep -i cap)'"
 rm -rf "${SR2:?}/state/off"
@@ -675,6 +684,57 @@ sd="$T/hS2/build/tests/.seedhome/data/JahLibrary.db"
     [ -f "$sd" ] && [ "$(stat -c %i "$sd")" != "$(stat -c %i "$SR2/state/seedhome/$bk/data/JahLibrary.db")" ] &&
     ok "H6: the seeded library template is published at its seed key and a second tree takes it (copied) - nothing made" ||
     no "H6 the template: key [$bk] '$(grep -i -E 'seed|template' "$T/hS1.out" | head -2)' '$(echo "$out" | grep -i -E 'seed|template' | head -2)'"
+# H7 A STAMP SAYS WARM ONLY WHEN THE BYTES IT NAMES EXIST (REDS-C5, the lead's ruling 2026-12-03: 736 of the box's 1253 entries
+# held no paths - a stamp alone, its prime's product in the box's shared driver cache, which a process outside a hold trims;
+# gi.route_landing.* were red at a "warm" cache). H7a a row whose prime carried no bytes (its private driver cache left empty)
+# is PRIMED by the runner but NOT stamped, nothing published, the next --check cold; H7b an entry of NO paths (the old stamp
+# alone) is never taken - the tree primes, and its prime replaces the entry with its bytes; H7c a stamped tree whose private
+# bytes have gone reads cold, named. (red on the old script: H7a stamped and published, H7b TAKEN with nothing copied, H7c warm)
+s_tree "$T/h7a" h7a.js; printf '#!/bin/sh\nmkdir -p "$__GL_SHADER_DISK_CACHE_PATH"\n' > "$T/h7a/build/tests/row/fx"
+n0=$(entries); out=$(SH "$T/h7a"); rc=$?; o2=$(SH "$T/h7a" --check); r2=$?
+[ $rc = 0 ] && echo "$out" | grep -q "^warm-app-cache: p.cold: PRIMED but NOT STAMPED - its prime carried no bytes (its own state: tests/row/dc-h7a.js)" &&
+    [ ! -e "$T/h7a/build/tests/.cold-rows/p.cold.driver-key" ] && [ "$(entries)" = "$n0" ] && [ $r2 = 3 ] &&
+    ok "H7a: a prime that carried no bytes (its driver cache empty) is not stamped, nothing published, the next --check cold" ||
+    no "H7a no bytes: rc $rc entries $n0 -> $(entries) check rc $r2 '$(echo "$out" | grep -v '^warm_cold_rows' | tail -2)'"
+s_tree "$T/h7b" h7b.js; SH "$T/h7b" > /dev/null 2>&1; e7=$(ls -1td "$SR2"/state/cold/*/ | head -1); e7=${e7%/}
+: > "$e7/paths"
+s_tree "$T/h7c" h7b.js; rm -f "$T/share-ran"; out=$(SH "$T/h7c"); rc=$?
+[ $rc = 0 ] && [ "$(cat "$T/share-ran" 2>/dev/null)" = "$T/h7c/build/tests/row" ] && ! echo "$out" | grep -q TAKEN &&
+    grep -qx "tests/row/dc-h7b.js" "$e7/paths" && [ -s "$(stored tests/row/dc-h7b.js/GLCache.bin)" ] &&
+    ok "H7b: an entry of no paths (a stamp alone) is never taken - the tree primes, its prime replaces the entry with its bytes" ||
+    no "H7b the empty entry: rc $rc ran [$(cat "$T/share-ran" 2>/dev/null)] paths [$(cat "$e7/paths" 2>/dev/null)] '$(echo "$out" | tail -1)'"
+rm -rf "${T:?}/h7c/build/tests/row/dc-h7b.js" "${T:?}/h7c/build/tests/row/seed-h7b.js"; mkdir "$T/h7c/build/tests/row/dc-h7b.js"
+out=$(SH "$T/h7c" --check); rc=$?
+[ $rc = 3 ] && echo "$out" | grep -q "p.cold (its prime's bytes are gone (none in: tests/row/dc-h7b.js))" &&
+    ok "H7c: a stamped tree whose private bytes have gone reads cold, the row and its paths named" ||
+    no "H7c bytes gone: rc $rc '$out'"
+# H8 ONE EXECUTABLE's ROWS SHARE ONE DRIVER CACHE, STORED ONCE (REDS-C5, the lead's ruling 2026-12-03: a COLD engine row's driver
+# cache is its exe's): two rows naming one path. H8a a tree primes both, one at a time: two row entries, ONE stored copy of the
+# path holding both primes; H8b a second tree takes both rows with one copy - no run; H8c a tree whose path already holds bytes
+# of its own prime takes nothing over them - its rows prime into it. (red when a take replaces a tree's own bytes: H8c)
+s8_tree() {   # <dir>: two cold rows of one exe, one driver cache (dc-shared); a run appends its row's word to it
+    local b="$1/build"
+    s_tree "$1" h8.js
+    printf '#!/bin/sh\necho "$(dirname "$0")" >> %s/share-ran\nmkdir -p "$__GL_SHADER_DISK_CACHE_PATH"; echo "$2" >> "$__GL_SHADER_DISK_CACHE_PATH/GLCache.bin"\n' "$T" > "$b/tests/row/fx"
+    printf '%s\t%s\t\tenv\t__GL_SHADER_DISK_CACHE_PATH=%s\t%s\t--in\t%s\n' p.cold "$b/tests/row" "$b/tests/row/dc-shared" "$b/tests/row/fx" p8 \
+        q.cold "$b/tests/row" "$b/tests/row/dc-shared" "$b/tests/row/fx" q8 > "$b/tests/rows.txt"
+}
+n0=$(entries); s8_tree "$T/h8a"; rm -f "$T/share-ran"; out=$(SH "$T/h8a"); rc=$?
+nst=$(find "$SR2/state/cold-files" -path "*/files/tests/row/dc-shared/GLCache.bin" | grep -c .)
+[ $rc = 0 ] && [ "$(entries)" = $((n0 + 2)) ] && [ "$nst" = 1 ] && [ "$(cat "$(stored tests/row/dc-shared/GLCache.bin)" | tr '\n' ' ')" = "p8 q8 " ] &&
+    ok "H8a: two rows of one exe primed one at a time: two row entries, ONE stored copy of their driver cache holding both" ||
+    no "H8a one path: rc $rc entries $n0 -> $(entries) stored $nst [$(cat "$(stored tests/row/dc-shared/GLCache.bin)" 2>/dev/null | tr '\n' ' ')]"
+s8_tree "$T/h8b"; rm -f "$T/share-ran"; out=$(SH "$T/h8b"); rc=$?
+[ $rc = 0 ] && [ ! -e "$T/share-ran" ] && echo "$out" | grep -q "TAKEN from the box's state at the cold key .*: p.cold q.cold - no boot" &&
+    [ "$(tr '\n' ' ' < "$T/h8b/build/tests/row/dc-shared/GLCache.bin")" = "p8 q8 " ] &&
+    ok "H8b: a second tree takes both rows of the exe with the one copy - no run" ||
+    no "H8b the shared take: rc $rc ran [$(cat "$T/share-ran" 2>/dev/null)] '$(echo "$out" | tail -1)'"
+s8_tree "$T/h8c"; mkdir -p "$T/h8c/build/tests/row/dc-shared"; echo own > "$T/h8c/build/tests/row/dc-shared/GLCache.bin"
+rm -f "$T/share-ran"; out=$(SH "$T/h8c"); rc=$?
+[ $rc = 0 ] && ! echo "$out" | grep -q TAKEN && [ "$(grep -c . "$T/share-ran" 2>/dev/null)" = 2 ] &&
+    [ "$(tr '\n' ' ' < "$T/h8c/build/tests/row/dc-shared/GLCache.bin")" = "own p8 q8 " ] &&
+    ok "H8c: a tree whose driver cache holds bytes of its own takes nothing over them - its two rows prime into it" ||
+    no "H8c own bytes kept: rc $rc ran [$(cat "$T/share-ran" 2>/dev/null | tr '\n' ' ')] [$(tr '\n' ' ' < "$T/h8c/build/tests/row/dc-shared/GLCache.bin" 2>/dev/null)] '$(echo "$out" | tail -1)'"
 fi
 if want store; then
 # THE BOX's ONE CACHE PER KIND AND ITS MEMO (WARM-SHARE-1 S2; URGENT #193's class): JAH_SHADER_CACHE_ROOT names the box root (the
