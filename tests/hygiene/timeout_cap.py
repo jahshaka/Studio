@@ -87,10 +87,15 @@ def main(source, build):
     check(not bad, "every registered row has a TIMEOUT within 60 s and no run bound past it (%d over)" % len(bad))
     print("the text (tests/**/CMakeLists.txt):")
     nText = 0
+    nFiles = nTimeouts = 0   # THE CONTROL (TEST-ARCHIVE-1 T5): the text scan reads the registrations' TIMEOUT lines
     for f in sorted(glob.glob(os.path.join(source, "tests", "**", "CMakeLists.txt"), recursive=True)):
-        for n, ln in text_over(open(f, errors="replace").read().split("\n")):
+        lines = open(f, errors="replace").read().split("\n")
+        nFiles += 1
+        nTimeouts += sum(1 for ln in lines if "TIMEOUT" in ln and not ln.lstrip().startswith("#"))
+        for n, ln in text_over(lines):
             print("  OVER  %s:%d  %s" % (os.path.relpath(f, source), n, ln[:120]))
             nText += 1
+    check(nTimeouts > 0, "the control: the text scan read %d CMakeLists.txt with %d TIMEOUT code line(s)" % (nFiles, nTimeouts))
     check(nText == 0, "no code line writes a timeout over 60 (%d)" % nText)
     print("source.timeout_cap: %s" % ("FAILED (%d)" % len(FAILURES) if FAILURES else "PASSED"))
     return 1 if FAILURES else 0

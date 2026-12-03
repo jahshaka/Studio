@@ -16,6 +16,9 @@
 set -u
 ROOT="${1:?usage: one_asset_name_write.sh <source-root>}"
 cd "$ROOT" || { echo "source.one_asset_name_write: no such root $ROOT"; exit 1; }
+# THE CONTROL (grep_control.sh): the call grep below still matches the one door's own call (assettags::write).
+. "$(dirname "$0")/grep_control.sh"
+grep_control source.one_asset_name_write '(\.|->)updateAssetMetadata[[:space:]]*\(' 1 src/services/assettags.h || exit 1
 
 calls() {   # $1 = the function name: file:line:code of every CALL (the code before any // names it)
     grep -rnE "(\.|->)$1[[:space:]]*\(" src \

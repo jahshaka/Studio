@@ -26,6 +26,10 @@ set -u
 
 ROOT="${1:?usage: one_readfile.sh <source-root>}"
 cd "$ROOT" || { echo "source.one_readfile: no such root $ROOT"; exit 1; }
+# THE CONTROL (grep_control.sh): both scanned places are there, and the call grep below still matches the choke
+# point's own reads.
+. "$(dirname "$0")/grep_control.sh"
+grep_control source.one_readfile '(\.|->)ReadFile(FromMemory)?[[:space:]]*\(' 1 irisgl/document irisgl/import/scenesource.cpp || exit 1
 
 failures=0
 

@@ -28,6 +28,13 @@ set -u
 
 ROOT="${1:?usage: shell_boundaries.sh <source-root>}"
 cd "$ROOT" || { echo "source.shell_boundaries: no such root $ROOT"; exit 1; }
+# THE CONTROLS (grep_control.sh), one per check: (1) the five places are there and the include pattern still matches
+# the shell's own includes; (2) the shell still switches pages by widget (the keyed host), never by index; (3) the
+# include pattern of check 3 still reads mainwindow.cpp's allowed module includes.
+. "$(dirname "$0")/grep_control.sh"
+grep_control source.shell_boundaries '^\s*#\s*include\s+"shell/' 1 src/modules src/scripting src/ui src/viewport src/shell || exit 1
+grep_control source.shell_boundaries 'setCurrentWidget\(' 1 src/shell/pagehost.cpp || exit 1
+grep_control source.shell_boundaries '^\s*#\s*include\s+"modules/(studiomodule|moduleregistry)\.h"' 1 src/shell/mainwindow.cpp || exit 1
 
 failures=0
 

@@ -16,6 +16,9 @@
 set -u
 ROOT="${1:?usage: no_ui_folder_delete.sh <source-root>}"
 cd "$ROOT" || { echo "source.no_ui_folder_delete: no such root $ROOT"; exit 1; }
+# THE CONTROL (grep_control.sh): src/ui is there, and the call's shape still matches the calls the services make.
+. "$(dirname "$0")/grep_control.sh"
+grep_control source.no_ui_folder_delete 'removeRecursively[[:space:]]*\(' 1 src/ui src/services || exit 1
 
 # A CALL: the code before any // on the line names removeRecursively(.
 hits=$(grep -rnE 'removeRecursively[[:space:]]*\(' src/ui \

@@ -26,6 +26,11 @@ count() {  # $1 file, $2 class-head regex
 }
 PHOTON="$ROOT/irisgl/engine/src/photon/PhotonComponent.h"
 [ -f "$PHOTON" ] || { echo "source.scene_no_friends: FAIL — no $PHOTON"; exit 1; }
+# THE CONTROL (grep_control.sh): both class heads the count reads are still there - a head that stopped matching
+# counts no body, so 0 friends for the wrong reason.
+. "$(dirname "$0")/grep_control.sh"
+grep_control source.scene_no_friends '^class OgreScene final : public Scene[ ,]' 1 "$FILE" || exit 1
+grep_control source.scene_no_friends '^class PhotonComponent \{' 1 "$PHOTON" || exit 1
 friends=$(( $(count "$FILE" '^class OgreScene final : public Scene[ ,]') + $(count "$PHOTON" '^class PhotonComponent \{') ))
 if [ "$friends" = 0 ]; then
     echo "source.scene_no_friends: ok — OgreScene and PhotonComponent declare no friend"

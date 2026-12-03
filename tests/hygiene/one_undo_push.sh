@@ -8,15 +8,22 @@
 # index with the push count unchanged and the scene reads CLEAN though it lacks the undone edit — the close
 # then does not ask. assets.createFolder and assets.moveToFolder did exactly that.
 #
-# THE RULE: no `undoStack->push(` / `stack()->push(` under src/ but in services/undoservice.cpp. The material
-# graph's own QUndoStack (src/modules/materials/graph/, its document's stack, not the scene's) is its own spine.
+# THE RULE: no push on a stack (`<any>stack->push(` / `<any>Stack()->push(`, either case) under src/ but in
+# services/undoservice.cpp. The material graph's own QUndoStack (src/modules/materials/graph/, and the effects page's
+# activeStack() = EffectsPage::graphUndoStack(), its document's stack, not the scene's) is its own spine.
+# THE CONTROL (TEST-ARCHIVE-1 T5): the same pattern must find the door's own push (UndoService::push's mStack->push):
+# the pattern used to be `(undoStack|stack\(\))->push(`, which matched no line of the tree, the door's included - so
+# a direct push spelled like the door's passed unseen.
 #
 # $1 = the repo root
 set -u
 ROOT="${1:?usage: one_undo_push.sh <source-root>}"
 cd "$ROOT" || { echo "source.one_undo_push: no such root $ROOT"; exit 1; }
-hits=$(grep -rnE '(undoStack|stack\(\))[[:space:]]*->[[:space:]]*push[[:space:]]*\(' src \
-       | grep -vE '^src/services/undoservice\.cpp:|^src/modules/materials/graph/' \
+PUSH='[A-Za-z_]*[sS]tack(\(\))?[[:space:]]*->[[:space:]]*push[[:space:]]*\('
+. "$(dirname "$0")/grep_control.sh"
+grep_control source.one_undo_push "$PUSH" 1 src/services/undoservice.cpp || exit 1
+hits=$(grep -rnE "$PUSH" src \
+       | grep -vE '^src/services/undoservice\.cpp:|^src/modules/materials/graph/|^src/modules/materials/effectspage\.cpp:' \
        | awk -F: '{ code = $0; sub(/^[^:]*:[^:]*:/, "", code); sub(/\/\/.*/, "", code);
                     if (code ~ /push[[:space:]]*\(/) print }' || true)
 if [ -n "$hits" ]; then

@@ -18,6 +18,9 @@ set -u
 
 ROOT="${1:?usage: no_engine_transform_reads.sh <source-root>}"
 cd "$ROOT" || { echo "source.no_engine_transform_reads: no such root $ROOT"; exit 1; }
+# THE CONTROL (grep_control.sh): the pattern still matches the engine's own reads, where they are allowed.
+. "$(dirname "$0")/grep_control.sh"
+grep_control source.no_engine_transform_reads '_get[A-Za-z]*Updated\b' 1 irisgl/engine/src || exit 1
 
 # FIRST-PARTY PATHS ONLY (tests/hygiene/first_party.sh): src, tests, app and irisgl WITHOUT its submodules (the
 # vendored Ogre fork and its install are where these functions are defined).

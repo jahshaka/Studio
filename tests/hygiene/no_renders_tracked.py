@@ -58,6 +58,11 @@ def main(source):
     files = subprocess.run(["git", "ls-files"], cwd=source, capture_output=True, text=True).stdout.split()
     # the tests' tree and the tools': where a run writes (the product's own images — app/ icons — are content)
     files = [f for f in files if f.startswith(("tests/", "scripts/", "testing/"))]
+    # THE CONTROL (TEST-ARCHIVE-1 T5; CODING_RULES § 6): the listing is the tracked tree - it holds the fixture inputs the
+    # filter exempts; an empty or foreign listing (no git, another directory) would pass the scan below for nothing
+    present = [p for p in FIXTURE_INPUTS if any(fnmatch.fnmatch(f, p) for f in files)]
+    check(len(present) > 0, "the control: the listing holds %d tracked file(s) under tests/ scripts/ testing/, "
+          "%d of the %d fixture inputs among them" % (len(files), len(present), len(FIXTURE_INPUTS)))
     bad = bad_paths(files)
     check(not bad, "no tracked render, home or Testing/ outside the fixture inputs (%d: %s)" % (len(bad), bad[:8]))
     if FAILURES:

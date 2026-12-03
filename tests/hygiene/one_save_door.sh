@@ -14,6 +14,10 @@
 set -u
 ROOT="${1:?usage: one_save_door.sh <source-root>}"
 cd "$ROOT" || { echo "source.one_save_door: no such root $ROOT"; exit 1; }
+# THE CONTROL (grep_control.sh): the one door is there, and the writer grep below still matches its own call.
+. "$(dirname "$0")/grep_control.sh"
+grep_control source.one_save_door 'ProjectService::save[[:space:]]*\(' 1 src/services/projectservice.cpp || exit 1
+grep_control source.one_save_door '(\.|->)updateProject(Blob)?[[:space:]]*\(' 1 src/services/projectservice.cpp || exit 1
 fail=0
 hits=$(grep -rnE '\b(saveOpenScene|saveInitialScene|saveProjectBlob)\b' src | grep -vE '^[^:]*:[0-9]+:[[:space:]]*//' || true)
 if [ -n "$hits" ]; then

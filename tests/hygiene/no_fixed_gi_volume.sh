@@ -20,6 +20,9 @@
 set -u
 ROOT="${1:?usage: no_fixed_gi_volume.sh <source-root>}"
 cd "$ROOT" || { echo "source.no_fixed_gi_volume: no such root $ROOT"; exit 1; }
+# THE CONTROL (grep_control.sh): the scan still reaches the one exempted statement (the visualiser's uniform).
+. "$(dirname "$0")/grep_control.sh"
+grep_control source.no_fixed_gi_volume 'voxelResolution\b' 1 irisgl/engine/src/photon/voxel/PhotonVoxelVisualizer.cpp || exit 1
 
 PATTERN='giCascades\b|[gG]iBoundsExcluded|\bcascades\s*=\s*(true|false)\b|mGi\.cascades\b|refreshVctFast|buildVoxelArm|giEscapeSignature|testVoxelResolution|kAutoGiBoundsMax|voxelResolution\b|"cascades"\s*:\s*(true|false)|cascades:\s*(true|false)'
 VIS_CPP='irisgl/engine/src/photon/voxel/PhotonVoxelVisualizer\.cpp:[0-9]+:'
