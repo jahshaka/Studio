@@ -56,7 +56,6 @@ var OUT  = "@OUT@";
 // would re-develop the picture as well as re-light it.
 var SAMPLES = [
     { name: "Mirror Room", archive: "Mirror Room.zip", preview: "mirrorroom.png", w: 1280, h: 720 },
-    { name: "Showroom",    archive: "Showroom.zip",    preview: "showroom.png",   w: 1280, h: 720 },
     { name: "Showroom 2",  archive: "Showroom 2.zip",  preview: "showroom2.png",  w: 1280, h: 720 }
 ];
 

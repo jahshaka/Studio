@@ -72,14 +72,13 @@ var EXPECTED = {
                  types: { mesh: 13, light: 3 } },
     // The GRAND SHOWROOM (2026-09-07) replaced the old 241-node import: a
     // sealed hall of primitives — 6 room slabs, 4 columns, a 4-sphere metal
-    // roughness ladder, a torus and a teapot — under VCT + probes. 23 nodes,
-    // and it is REGENERABLE (scenes/tools/make_grand_showroom.js), which the
-    // world it replaced was not.
+    // roughness ladder, a torus and a teapot — under VCT + probes. It is
+    // REGENERABLE (scenes/tools/make_grand_showroom.js), which the world it
+    // replaced was not.
     // ONE FLOOR since lane L13 (owner, 2026-09-12): the gallery stands on the
     // default floor, and the slab it used to lay over it is gone. That floor
     // is the Basic template's "Floor" cube since SAMPLES-1 (every sample).
-    "Showroom": { exposureEv: -0.88, tier: "epic", nodes: 23, names: ["Floor", "Sphere_r0", "GoldTorus", "GreenTeapot", "Sky Light"],
-                  types: { mesh: 16, light: 6 } },
+    // The half-size original ("Showroom") is retired (LEGACY_FLAGS row 23).
     // SHOWROOM 2 (lane L14, owner 2026-09-12): the same generator at twice the
     // size. 20 nodes — the Showroom's 22 without the new-scene template's
     // Directional Light and Point Light, which a sealed room cannot use (the
@@ -420,17 +419,6 @@ var SCALE = {
         objects: { "Sphere_r0": { y: 3.4 }, "GreenTeapot": { x: 3.86 } },
         envelope: { extentMax: 50.0, roomHeightMax: 7.0 },
         floorTextureScale: 12.5
-    },
-    "Showroom": {
-        // Re-staged 2026-09-09: 2x -> 1x (an 11.75 m gallery under a 3.25 m
-        // ceiling, with 1.7 m display spheres), lens 75 -> 45 degrees.
-        // Re-staged 2026-09-12 (lane L13, one floor per scene): the gallery
-        // stands on the default floor, its floor slab (-0.375..0.125) is gone
-        // — extent.y 4.25 -> 3.875 (0..3.875), interior height 3.25 -> 3.375
-        // (the ceiling did not move; the floor dropped 0.125 m to y = 0).
-        extent: { x: 24.0, y: 3.875, z: 24.0 }, cameraHeight: 2.45, fov: 45,
-        room: { width: 11.75, depth: 11.75, height: 3.375 },
-        objects: { "Sphere_r0": { y: 1.7 }, "GreenTeapot": { x: 1.93 } }
     },
     "Skeletal Animation": {
         // Re-staged 2026-09-09: the Collada rig is in CENTIMETRES and its root

@@ -133,7 +133,7 @@ set_tests_properties(thumbnails.studio_env PROPERTIES ENVIRONMENT "QT_QPA_PLATFO
 
 # THE CATALOGS' ACCEPTANCE — NOT A ROW (the lead, 2026-11-22: CODING_RULES § 5, no demo scene in any test or lane proof;
 # the shipped samples are audited at the milestones only). PREVIEWS-1 stage 2's acceptance ("each shipped sample catalog
-# reads 0 missing / 0 stale after ONE renderAll") is MEASURED by this script, configured here with the nine scenes/*.zip
+# reads 0 missing / 0 stale after ONE renderAll") is MEASURED by this script, configured here with the eight scenes/*.zip
 # and run ONCE at the feature end by hand on the lane's rig (its command and its kept output: the script's header). Its
 # registered proof of the same law on our own fixtures is thumbnails.library_complete.
 file(GLOB _ccCatalogs LIST_DIRECTORIES false "${CMAKE_SOURCE_DIR}/scenes/*.zip")

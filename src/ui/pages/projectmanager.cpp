@@ -1090,12 +1090,10 @@ QDialog *ProjectManager::prepareSampleBrowser()
     samples.insert("preview/skeletal.png",   "Skeletal Animation");
     samples.insert("preview/world.png",      "World Background");
     samples.insert("preview/physics.png",    "Physics");
-    samples.insert("preview/showroom.png",   "Showroom");
     samples.insert("preview/tornado.png",    "Tornado");   // TORNADO-1 (scenes/tools/make_tornado.js)
     // The Grand Showroom at 2x (owner, 2026-09-12: "too small to fly around
     // in") — the same generator at S = 1 (scenes/tools/make_grand_showroom.js).
-    // It sits beside the original, which stays as the owner's reference until
-    // he calls its removal.
+    // The original beside it is retired (SPECS/LEGACY_FLAGS.md row 23).
     samples.insert("preview/showroom2.png",  "Showroom 2");
 
     QDir dir(AppPaths::shipped(Constants::SAMPLES_FOLDER));

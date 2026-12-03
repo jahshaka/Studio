@@ -28,7 +28,6 @@ var TREE = "@TREE@";
 
 var SAMPLES = [
     { name: "Mirror Room", preview: "mirrorroom.png", w: 1280, h: 720, warm: 120 },
-    { name: "Showroom",    preview: "showroom.png",   w: 1280, h: 720, warm: 120 },
     { name: "Showroom 2",  preview: "showroom2.png",  w: 1280, h: 720, warm: 120 }
 ];
 

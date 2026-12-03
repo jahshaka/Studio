@@ -31,7 +31,7 @@
 // node actually holds, the root node's identity is adopted). The app's own
 // reader and writer are the only two things that agree on all of it.
 
-var SAMPLES = ["Matcaps", "Particles", "Physics", "Showroom",
+var SAMPLES = ["Matcaps", "Particles", "Physics",
                "Skeletal Animation", "World Background"];
 
 // The tree, passed in as an argument or derived from the script's own path.

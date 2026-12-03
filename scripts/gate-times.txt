@@ -250,7 +250,6 @@ samples.cleanstart.Matcaps 17.38  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-2
 samples.cleanstart.Mirror_Room 31.29  solo (alone in its own ctest call, rig :64, 2026-11-21; V2 plan 0.2: the selection probe split out, the BAKED reopen only when something bakes - was a 60-s TIMEOUT)
 samples.cleanstart.Particles 20.60  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T050842-e4427ba87, 1-min load 1.8; V2 plan 0.2)
 samples.cleanstart.Physics 15.77  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T050903-e4427ba87, 1-min load 1.8; V2 plan 0.2)
-samples.cleanstart.Showroom 25.18  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T050919-e4427ba87, 1-min load 1.4; V2 plan 0.2)
 samples.cleanstart.Showroom_2 22.82  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T050945-e4427ba87, 1-min load 1.5; V2 plan 0.2)
 samples.cleanstart.Skeletal_Animation 18.57  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T051008-e4427ba87, 1-min load 1.6; V2 plan 0.2)
 samples.cleanstart.Tornado 13.91  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T051027-e4427ba87, 1-min load 1.6; V2 plan 0.2)

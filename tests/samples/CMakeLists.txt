@@ -31,7 +31,7 @@
 # where it runs per sample against the owner's real first run.
 
 set(SOURCE_DIR ${CMAKE_SOURCE_DIR})
-set(_samples "Matcaps" "Mirror Room" "Particles" "Physics" "Showroom" "Showroom 2" "Skeletal Animation" "Tornado" "World Background")
+set(_samples "Matcaps" "Mirror Room" "Particles" "Physics" "Showroom 2" "Skeletal Animation" "Tornado" "World Background")
 
 set(CLEANSTART_PART first-run)   # (cleanstart.js.in's PART: every sample's first run; the Mirror Room's selection row below)
 foreach(SAMPLE IN LISTS _samples)
@@ -205,9 +205,6 @@ endif()
 if(TEST samples.cleanstart.Physics)
     set_property(TEST samples.cleanstart.Physics PROPERTY JAHSHAKA_TEST_FRAMES 1466)
 endif()
-if(TEST samples.cleanstart.Showroom)
-    set_property(TEST samples.cleanstart.Showroom PROPERTY JAHSHAKA_TEST_FRAMES 1301)
-endif()
 if(TEST samples.cleanstart.Showroom_2)
     set_property(TEST samples.cleanstart.Showroom_2 PROPERTY JAHSHAKA_TEST_FRAMES 1300)
 endif()
@@ -226,7 +223,7 @@ if(TEST samples.mirror_room_boots.boot1)
 endif()
 
 # samples.resave_bytes — THE SHIPPED SAMPLES' SAVED BYTES (NOQT-DOCUMENT-1 stage 3's first item): every archive under
-# scenes/ (21) imported, opened and saved headless, then opened and saved again: the two blobs are byte-identical (the
+# scenes/ (20) imported, opened and saved headless, then opened and saved again: the two blobs are byte-identical (the
 # fixed point; forward-only: no record of an older build's bytes, NOQT-DOCUMENT-1 stage 5). Two --headless processes
 # (the NULL render system); the blobs read from the library's projects row between them (resave_bytes.py says the law).
 # It runs at every NOQT-DOCUMENT-1 stage end.

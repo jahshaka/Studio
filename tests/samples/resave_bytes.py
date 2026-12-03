@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """samples.resave_bytes - THE SHIPPED SAMPLES' SAVED BYTES (NOQT-DOCUMENT-1, stage 3's first item; the spec's open call 2).
 
-THE LAW, over every archive this tree ships (scenes/*.zip and scenes/ogre/*.zip, 21): a sample imported, opened and saved
+THE LAW, over every archive this tree ships (scenes/*.zip and scenes/ogre/*.zip, 20): a sample imported, opened and saved
 gives blob A; the same project opened and saved again gives blob B; and
   THE FIXED POINT: A == B byte for byte - the reader and the writer are a round trip on every shipped scene.
   (Forward-only, NOQT-DOCUMENT-1 stage 5 as re-ruled: no record of what an older build wrote is compared.)

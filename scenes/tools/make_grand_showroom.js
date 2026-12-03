@@ -1,5 +1,6 @@
-// Builds a GRAND SHOWROOM sample archive — scenes/Showroom.zip or
-// scenes/"Showroom 2.zip" — from nothing, and shoots its preview.
+// Builds the GRAND SHOWROOM sample archive — scenes/"Showroom 2.zip" — from
+// nothing, and shoots its preview. (Its half-size original, the "Showroom"
+// variant at S = 0.5, is retired: SPECS/LEGACY_FLAGS.md row 23.)
 //
 // ONE ROOM, TWO SIZES (owner, 2026-09-12: "scale the entire Grand Showroom 2x,
 // it's too small to fly around in ... keep the layout of everything but make
@@ -87,16 +88,9 @@
 var TREE = "@TREE@";
 var SAMPLE = "@SAMPLE@";
 
-// THE ONLY TWO LINES THE VARIANTS DIFFER BY. `S` is the room scale (see the
-// header); the rest is where the run writes and what the project is called.
-//
-// THE SHIPPED Showroom.zip PREDATES LANE L14 and is deliberately NOT rebuilt:
-// it still carries the new-scene template's two lights and the GI top inside
-// the ceiling slab, and it is the owner's reference for Showroom 2 until the owner
-// calls its removal (2026-09-12). Re-running the "Showroom" variant CHANGES it
-// — mostly a darker floor, which the template Point Light lit through the roof.
+// THE VARIANT. `S` is the room scale (see the header); the rest is where the
+// run writes and what the project is called.
 var VARIANTS = {
-    "Showroom":   { S: 0.5, archive: "Showroom.zip",   preview: "showroom.png",  project: "Grand Showroom" },
     "Showroom 2": { S: 1.0, archive: "Showroom 2.zip", preview: "showroom2.png", project: "Grand Showroom 2" }
 };
 var V = VARIANTS[SAMPLE];

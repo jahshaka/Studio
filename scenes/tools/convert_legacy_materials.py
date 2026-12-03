@@ -70,7 +70,7 @@ GLASS = {"baseColor": "#EEF4F8", "metallic": 0.0, "roughness": 0.05,
 GOLD_MATCAPS = {"mc16.jpg"}
 
 SAMPLES = ["Matcaps.zip", "Particles.zip", "Skeletal Animation.zip",
-           "World Background.zip", "Physics.zip", "Showroom.zip"]
+           "World Background.zip", "Physics.zip"]
 
 
 def roughness_from_shininess(shininess):
