@@ -2,7 +2,7 @@
 // gate_scope_rules.py guards gate-scope.py: a gate whose scanner silently stopped
 // flagging would pass every day. This file is NEVER COMPILED and is outside the
 // gate's own scope (tests/**) — it is read only by `member_init.py --self-test`,
-// which asserts the scanner flags EXACTLY the ten members below marked FLAGGED and
+// which asserts the scanner flags EXACTLY the eleven members below marked FLAGGED and
 // none of the nine marked COMPLIANT.
 #pragma once
 
@@ -15,7 +15,7 @@ namespace fixture {
 
 enum class Mode { Off, On };
 
-// --- the ten the scanner must flag -----------------------------------------------
+// --- the eleven the scanner must flag -----------------------------------------------
 class Flagged {
 public:
     Flagged() {}                 // a constructor that writes none of them
@@ -51,6 +51,12 @@ class Outer {
     class Nested {
         int deep;                // FLAGGED a nested class answers for itself
     };
+};
+
+class IRIS_CORE_API Plane {     // an export macro (`*_API`) between `class` and the name (ROW-BUDGET-2: these
+public:                          // classes went unread - 73 heads in scope)
+    Plane();
+    float d;                     // FLAGGED
 };
 
 // --- the nine it must NOT flag ---------------------------------------------------

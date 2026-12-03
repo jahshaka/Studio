@@ -188,7 +188,7 @@ def match_brace(s, i):
 
 CLASS_RE = re.compile(
     r'\b(class|struct)\s+'
-    r'(?:(?:alignas\([^)]*\)|__attribute__\(\([^)]*\)\)|[A-Z_][A-Z0-9_]*EXPORT\w*|Q_DECL_\w+)\s+)*'
+    r'(?:(?:alignas\([^)]*\)|__attribute__\(\([^)]*\)\)|[A-Z_][A-Z0-9_]*EXPORT\w*|[A-Z_][A-Z0-9_]*_API|Q_DECL_\w+)\s+)*'
     r'(\w+)\s*(?:final\s*)?(?::\s*[^{;]*)?\{')
 CALLED_RE = re.compile(r'(\w+)\s*(?:\(|::)')
 ACCESS_END_RE = re.compile(r'\b(public|private|protected|signals|slots|Q_SIGNALS|Q_SLOTS)\s*(slots\s*)?:$')
@@ -532,7 +532,7 @@ def phase_of(rel):
 # nine compliant forms (gate_scope_rules.py guards gate-scope.py for the same reason).
 SELF_TEST_FLAGGED = ['Flagged::count', 'Flagged::owner', 'Flagged::mode', 'Flagged::grid',
                      'Flagged::busy', 'SomeCtorsMiss::b', 'NoCtorAggregate::x',
-                     'NoCtorAggregate::p', 'DefaultedOnly::n', 'Nested::deep']
+                     'NoCtorAggregate::p', 'DefaultedOnly::n', 'Nested::deep', 'Plane::d']
 SELF_TEST_COMPLIANT = 9
 EXEMPT_REASON = "the maths types' Qt::Uninitialized overloads"
 
