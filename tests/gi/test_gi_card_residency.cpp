@@ -227,6 +227,24 @@ static const int kWalkFrames = 60;
 /// the edge's world point: the walk's cascade 0 cell 67,93,84 at B (the readback's, spikes/photon-7/stage10/10-2)
 static const float kEdgeWorld[3] = { 12.30f, 4.02f, 4.10f };
 
+/// a half-float word's value (IEEE binary16, exact: the decode giVoxelLight's halfLight applies)
+double halfValue(std::uint16_t h) {
+    const int e = (h >> 10) & 31, m = h & 1023;
+    const double v = e == 0 ? std::ldexp(double(m), -24) : e == 31 ? (m ? NAN : INFINITY) : std::ldexp(double(m | 1024), e - 25);
+    return (h & 0x8000u) ? -v : v;
+}
+
+/// (7)'s convex edge: cascade 0's cell light at kEdgeWorld - the one cell read (giVoxelLight's box: the cell the point
+/// lies in, none outside the cascade), never the whole decoded volume
+bool edgeLight(Scene *scene, float rgb[3]) {
+    GiVoxelVolume z;
+    if (!scene->giVoxelLight(0, z, kEdgeWorld, kEdgeWorld) || !z.available || z.width * z.height * z.depth != 1 ||
+        z.light.size() < 3u)
+        return false;
+    for (int k = 0; k < 3; ++k) rgb[k] = z.light[size_t(k)];
+    return true;
+}
+
 bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, int gatherLate = 0,
              const std::vector<Vec3> *pinTo = nullptr, int holdCard = 0) {
     const char *name = crowded ? "residency_crowded" : walk ? "residency_walk" : gatherLate ? "residency_late"
@@ -394,47 +412,38 @@ bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, 
     {
         // (7) THE STORE AT REST HOLDS: one frame more, every cascade's six halves (VOXEL-R13's half store) before and after
         // it against the bricks' rounding bounds (the header)
+        // THE STORE READ AS STORED (Scene::giHalfStoreWords: its RGBA16F words, giVoxelLight's halfLight layout, no decode)
+        // and only a changed word decoded: the whole decoded store of every cascade, twice, cost 2.1 s of the row's ~10
+        // (ROW-BUDGET-2: 58 M floats a cascade at c0 and c1); the law reads the same values (halfValue is the decode)
         const int cascades = int(scene->published().gi.cascades.size());
-        std::vector<GiVoxelVolume> v0(size_t(std::max(cascades, 0)));
-        std::vector<GiFeedbackBricks> st(v0.size());
+        std::vector<std::vector<std::uint16_t>> w0(size_t(std::max(cascades, 0)));
+        std::vector<GiFeedbackBricks> st(w0.size());
         for (int c = 0; c < cascades; ++c) {
-            scene->giVoxelLight(c, v0[size_t(c)]);
+            if (!scene->giHalfStoreWords(c, w0[size_t(c)])) w0[size_t(c)].clear();
             scene->giFeedbackBricks(c, st[size_t(c)]);
         }
-        if (!v0.empty() && v0[0].available) {
-            const GiVoxelVolume &z = v0[0];
-            int q[3];
-            bool inside = true;
-            for (int k = 0; k < 3; ++k) {
-                q[k] = int(std::floor((kEdgeWorld[k] - z.origin[k]) / z.cell[k]));
-                const int n = k == 0 ? z.width : k == 1 ? z.height : z.depth;
-                inside = inside && q[k] >= 0 && q[k] < n;
-            }
-            const size_t i = inside ? (size_t(q[2]) * size_t(z.height) + size_t(q[1])) * size_t(z.width) + size_t(q[0]) : 0;
-            if (inside && z.light.size() >= 4 * i + 3) {
-                out.edgeOk = true;
-                for (int k = 0; k < 3; ++k) out.edge[k] = z.light[4 * i + size_t(k)];
-            }
-        }
+        out.edgeOk = edgeLight(scene, out.edge);
         run(1);
         unsigned long long moved = 0ull, over = 0ull, measured = 0ull;
         size_t bricksMoved = 0;
         double worst = 0.0, worstAmp = 0.0, worstBound = 0.0, worstR = 0.0, mostSteps = 0.0;
         for (int c = 0; c < cascades; ++c) {
-            GiVoxelVolume v1, full;
-            const GiVoxelVolume &a = v0[size_t(c)];
+            std::vector<std::uint16_t> w1;
+            GiVoxelVolume a, full;
+            const std::vector<std::uint16_t> &x = w0[size_t(c)], &y = w1;
             const GiFeedbackBricks &f = st[size_t(c)];
-            if (!scene->giVoxelLight(c, v1) || !a.available || !v1.available || !f.available) continue;
-            if (a.halfLight.empty() || a.halfLight == v1.halfLight) continue;
-            // (the voxels' OPERATOR BOUND - what a voxel re-emits of what it gathers: its albedo times its opacity, the
-            // bounce's own factor - read for the moved cascades alone)
+            if (!scene->giHalfStoreWords(c, w1) || x.empty() || !f.available) continue;            if (x == y) continue;
+            // (the moved cascade's placement - the cells' grid the words index - and the voxels' OPERATOR BOUND - what a
+            // voxel re-emits of what it gathers: its albedo times its opacity, the bounce's own factor - read for the moved
+            // cascades alone)
+            if (!scene->giVoxelLight(c, a) || !a.available) continue;
             const bool haveAlbedo = scene->giVoxelVolume(c, full) && full.albedo.size() == a.light.size();
             const size_t W = size_t(a.width), H = size_t(a.height);
             std::vector<char> hit(f.r.size(), 0);
-            const std::vector<float> &x = a.halfLight, &y = v1.halfLight;
             if (x.size() != y.size()) continue;
             static const char *const kHalfName[6] = { "-x", "+x", "-y", "+y", "-z", "+z" };
             for (size_t t = 0; t + 3 < x.size(); t += 4) {
+                if (x[t] == y[t] && x[t + 1] == y[t + 1] && x[t + 2] == y[t + 2]) continue;   // (no colour word moved)
                 // the texel's cell and half: a row's six blocks of W texels (block 2a the -a half, 2a + 1 the +a half)
                 const size_t tx = t / 4, blk = (tx / W) % 6u, q = (tx / (6u * W)) * W + tx % W, i = q * 4u;
                 const size_t bx = (q % W) / 8u, by = ((q / W) % H) / 8u, bz = q / (W * H) / 8u;
@@ -448,9 +457,10 @@ bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, 
                 const double rr = isMeasured ? std::min(std::min(std::max(double(f.r[b]), 0.0), 0.999), op) : op;
                 const double bound = 0.5 / (1.0 - rr);
                 for (int ch = 0; ch < 3; ++ch) {
-                    const double d = std::fabs(double(y[t + ch]) - double(x[t + ch]));
+                    const double xv = halfValue(x[t + ch]), yv = halfValue(y[t + ch]);
+                    const double d = std::fabs(yv - xv);
                     if (!(d > 0.0)) continue;
-                    const double m = std::max({ std::fabs(double(x[t + ch])), std::fabs(double(y[t + ch])), 6.1035156e-5 });
+                    const double m = std::max({ std::fabs(xv), std::fabs(yv), 6.1035156e-5 });
                     const double steps = d / std::ldexp(1.0, int(std::floor(std::log2(m))) - 10);
                     ++moved;
                     measured += isMeasured ? 1u : 0u;
@@ -463,7 +473,7 @@ bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, 
                                     "%.2f) channel %d: %.6g -> %.6g (%.0f steps, bound %.2f; albedo x opacity %.3f)\n", frames,
                                     frames & 1, c, kHalfName[blk], qx, qy, qz, a.origin[0] + (qx + 0.5f) * a.cell[0],
                                     a.origin[1] + (qy + 0.5f) * a.cell[1], a.origin[2] + (qz + 0.5f) * a.cell[2], ch,
-                                    x[t + ch], y[t + ch], steps, bound, op);
+                                    xv, yv, steps, bound, op);
                     }
                     if (steps / bound > worst) {
                         worst = steps / bound;
@@ -485,7 +495,7 @@ bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, 
                     fr[size_t(k)] = frames;
                     run(1);
                 }
-                const GiVoxelVolume &a0 = v0[0];
+                const GiVoxelVolume &a0 = ser[0];   // (the placement at rest; its halves the series' first frame)
                 int shownS = 0;
                 for (size_t i = 0; i + 3 < a0.halfLight.size() && shownS < 4; i += 4)
                     for (int ch = 0; ch < 3 && shownS < 4; ++ch) {
@@ -611,21 +621,7 @@ bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, 
         // same grid; read once it holds (64 frames: bounce_series' Jacobi-64)
         e->setArm("gi.bounceJacobi", 4.0);
         run(64);
-        GiVoxelVolume z;
-        if (scene->giVoxelLight(0, z) && z.available) {
-            int q[3];
-            bool inside = true;
-            for (int k = 0; k < 3; ++k) {
-                q[k] = int(std::floor((kEdgeWorld[k] - z.origin[k]) / z.cell[k]));
-                const int n = k == 0 ? z.width : k == 1 ? z.height : z.depth;
-                inside = inside && q[k] >= 0 && q[k] < n;
-            }
-            const size_t i = inside ? (size_t(q[2]) * size_t(z.height) + size_t(q[1])) * size_t(z.width) + size_t(q[0]) : 0;
-            if (inside && z.light.size() >= 4 * i + 3) {
-                out.edgeRefOk = true;
-                for (int k = 0; k < 3; ++k) out.edgeRef[k] = z.light[4 * i + size_t(k)];
-            }
-        }
+        out.edgeRefOk = edgeLight(scene, out.edgeRef);
         e->setArm("gi.bounceJacobi", 0.0);
         run(2);
     }
