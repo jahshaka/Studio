@@ -687,14 +687,16 @@ sd="$T/hS2/build/tests/.seedhome/data/JahLibrary.db"
 # H7 A STAMP SAYS WARM ONLY WHEN THE BYTES IT NAMES EXIST (REDS-C5, the lead's ruling 2026-12-03: 736 of the box's 1253 entries
 # held no paths - a stamp alone, its prime's product in the box's shared driver cache, which a process outside a hold trims;
 # gi.route_landing.* were red at a "warm" cache). H7a a row whose prime carried no bytes (its private driver cache left empty)
-# is PRIMED by the runner but NOT stamped, nothing published, the next --check cold; H7b an entry of NO paths (the old stamp
+# is PRIMED by the runner but NOT stamped, nothing published, and THE CALL FAILS (exit 1, the row named: as an abandoned
+# prime - the final read's ruling (a): a cold line back on the box's shared cache primes no bytes), the next --check cold; H7b an entry of NO paths (the old stamp
 # alone) is never taken - the tree primes, and its prime replaces the entry with its bytes; H7c a stamped tree whose private
 # bytes have gone reads cold, named. (red on the old script: H7a stamped and published, H7b TAKEN with nothing copied, H7c warm)
 s_tree "$T/h7a" h7a.js; printf '#!/bin/sh\nmkdir -p "$__GL_SHADER_DISK_CACHE_PATH"\n' > "$T/h7a/build/tests/row/fx"
 n0=$(entries); out=$(SH "$T/h7a"); rc=$?; o2=$(SH "$T/h7a" --check); r2=$?
-[ $rc = 0 ] && echo "$out" | grep -q "^warm-app-cache: p.cold: PRIMED but NOT STAMPED - its prime carried no bytes (its own state: tests/row/dc-h7a.js)" &&
+[ $rc = 1 ] && echo "$out" | grep -q "^warm-app-cache: p.cold: PRIMED but NOT STAMPED - its prime carried no bytes (its own state: tests/row/dc-h7a.js)" &&
+    [ "$(echo "$out" | tail -1 | grep -c "the cold-on boot FAILED after [0-9]* s - A PRIME CARRIED NO BYTES, NOT STAMPED: p.cold ")" = 1 ] &&
     [ ! -e "$T/h7a/build/tests/.cold-rows/p.cold.driver-key" ] && [ "$(entries)" = "$n0" ] && [ $r2 = 3 ] &&
-    ok "H7a: a prime that carried no bytes (its driver cache empty) is not stamped, nothing published, the next --check cold" ||
+    ok "H7a: a prime that carried no bytes (its driver cache empty) is not stamped, nothing published, the call FAILS naming it (exit 1, its last line), the next --check cold" ||
     no "H7a no bytes: rc $rc entries $n0 -> $(entries) check rc $r2 '$(echo "$out" | grep -v '^warm_cold_rows' | tail -2)'"
 s_tree "$T/h7b" h7b.js; SH "$T/h7b" > /dev/null 2>&1; e7=$(ls -1td "$SR2"/state/cold/*/ | head -1); e7=${e7%/}
 : > "$e7/paths"
