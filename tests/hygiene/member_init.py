@@ -161,9 +161,16 @@ def strip(text):
             out.append(c + ' ' * (j - i - 2) + c if j - i >= 2 else c)
             i = j
         else:
-            out.append(c)
-            i += 1
+            # A run of plain text is copied whole up to the next `/`, `"` or `'` (each char of it
+            # would take this branch alone; one char at a time cost 6.5 s of the row's 12.9).
+            m = PLAIN_END.search(text, i + 1)
+            j = m.start() if m else n
+            out.append(text[i:j])
+            i = j
     return ''.join(out)
+
+
+PLAIN_END = re.compile(r'[/"\']')
 
 
 def match_brace(s, i):
@@ -183,6 +190,15 @@ CLASS_RE = re.compile(
     r'\b(class|struct)\s+'
     r'(?:(?:alignas\([^)]*\)|__attribute__\(\([^)]*\)\)|[A-Z_][A-Z0-9_]*EXPORT\w*|Q_DECL_\w+)\s+)*'
     r'(\w+)\s*(?:final\s*)?(?::\s*[^{;]*)?\{')
+CALLED_RE = re.compile(r'(\w+)\s*(?:\(|::)')
+ACCESS_END_RE = re.compile(r'\b(public|private|protected|signals|slots|Q_SIGNALS|Q_SLOTS)\s*(slots\s*)?:$')
+
+
+def rstrip_end(t, end):
+    """The length of t[:end].rstrip(), read backwards from `end` (a copy of the whole prefix per match cost seconds)."""
+    while end > 0 and t[end - 1].isspace():
+        end -= 1
+    return end
 
 SCALAR = set('''bool char short int long unsigned signed float double size_t ssize_t wchar_t
 char16_t char32_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t intptr_t
@@ -215,7 +231,7 @@ class Scanner:
     def __init__(self, root, roots=None):
         self.root = root
         self.texts = {}
-        self.nospace = {}
+        self.callers = {}
         self.enums = set()
         # Every `class X` / `struct X` in scope. A name in BOTH sets is not an
         # enum here: enum names collide across files (irisgl's `enum Value` in
@@ -231,15 +247,19 @@ class Scanner:
                 t = strip(fh.read())
             rel = os.path.relpath(path, root)
             self.texts[rel] = t
-            # `Foo(` with the spaces out: the cheap pre-filter ctors_of() asks per class,
-            # once per file instead of once per class per file (26 s -> 8 s on this tree).
-            self.nospace[rel] = t.replace(' ', '')
+            # THE PRE-FILTER ctors_of() asks per class, built once: name -> the files where the
+            # whole word `name` is followed by `(` or `::` (after optional white space). Every
+            # match of ctors_of's pattern - `name` at a word start, then `\s*(` or `::` - is such
+            # a word, so a file without it holds no constructor of `name` (a substring test per
+            # class per file cost 6.5 s of the row's 12.9).
+            for w in set(CALLED_RE.findall(t)):
+                self.callers.setdefault(w, []).append(rel)
             for m in re.finditer(r'\benum\s+(?:class\s+|struct\s+)?(\w+)', t):
                 self.enums.add(m.group(1))
             for m in CLASS_RE.finditer(t):
                 # `enum class X {` matches CLASS_RE too — that is the enum, not
                 # a class of the same name.
-                if t[:m.start()].rstrip().endswith('enum'):
+                if t.endswith('enum', 0, rstrip_end(t, m.start())):
                     continue
                 self.class_names.add(m.group(2))
             for m in re.finditer(r'\busing\s+(\w+)\s*=\s*([\w:]+)\s*;', t):
@@ -381,21 +401,18 @@ class Scanner:
         found = []
         pat = re.compile(r'(?<![\w:~])(?:(?:\w+::)*)' + re.escape(cls) + r'::' + re.escape(cls)
                          + r'\s*\(|(?<![\w:~])' + re.escape(cls) + r'\s*\(')
-        for rel, t in self.texts.items():
-            if (cls + '(') not in self.nospace[rel] and (cls + '::') not in t:
-                continue
+        for rel in self.callers.get(cls, ()):
+            t = self.texts[rel]
             for m in pat.finditer(t):
                 # A DELEGATING constructor's own call (`Foo() : Foo(0) {}`) and a base's
                 # mem-initialiser look exactly like a constructor definition from here:
                 # a name, a parameter list and a `{`. What tells them apart is the token
                 # before — a mem-initialiser follows the `:` that opens the list or a `,`
                 # inside it, and an access label's `:` is the one `:` that does not.
-                before = t[:m.start()].rstrip()
-                if before.endswith(','):
+                b4 = rstrip_end(t, m.start())   # t[:b4] is the text before, right-stripped
+                if t.endswith(',', 0, b4):
                     continue
-                if re.search(r'(?<!:):$', before) and not re.search(
-                        r'\b(public|private|protected|signals|slots|Q_SIGNALS|Q_SLOTS)\s*'
-                        r'(slots\s*)?:$', before):
+                if t.endswith(':', 0, b4) and not t.endswith('::', 0, b4) and not ACCESS_END_RE.search(t, 0, b4):
                     continue
                 i = m.end() - 1
                 k, d = i, 0
