@@ -105,6 +105,15 @@ add_test(NAME app.gate_core COMMAND test_shader_cache_app --gate-core WORKING_DI
 set_tests_properties(app.gate_core PROPERTIES TIMEOUT 60 LABELS "shadercache"
     FIXTURES_REQUIRED shadercacheAppCold)
 jah_no_display(app.gate_core)
+# app.window_at_once (SHADER-REDS-2, OPEN_REDS 0.9 "no row guards the splash's 1-s wait") - THE EDITOR SHOWS AT ONCE AFTER
+# THE STARTUP GATE, read from run 1's kept numbers (cold-run.json): the main window was shown at the UI thread's first turn
+# after the gate returned (app.asyncShaders().atGate.windowAtFirstTurn) - a wait between the gate and the show turns the loop
+# first (QSplashScreen::finish's 1-s bound, REDS-C2 f763f003e); CONTROL: the probe ran. NO LAUNCH, NO CARD (the gap rows'
+# pattern: .cold's boot is the live run).
+add_test(NAME app.window_at_once COMMAND test_shader_cache_app --window-at-once WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(app.window_at_once PROPERTIES TIMEOUT 60 LABELS "shadercache"
+    FIXTURES_REQUIRED shadercacheAppCold)
+jah_no_display(app.window_at_once)
 add_test(NAME shadercache.app.clean COMMAND test_shader_cache_app --clean WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.app.clean PROPERTIES TIMEOUT 60 LABELS "shadercache"
     FIXTURES_CLEANUP "shadercacheAppCold;shadercacheAppWarm;shadercacheAppWarmSaved")

@@ -78,6 +78,11 @@ struct State
         /// The editor's first presented frame, ms after the gate returned (the viewport's one read of it,
         /// enginesceneviewport.cpp); -1 = no window presented (a headless or offscreen boot).
         long long firstPresentMs = -1;
+        /// THE WINDOW AT THE UI THREAD's FIRST TURN after the gate returned (SHADER-REDS-2: the editor shows at once):
+        /// 1 shown, 0 not yet, -1 the loop has not turned. Every path shows the window before the loop turns; a wait
+        /// for anything in between turns it first (QSplashScreen::finish waited out its 1-s bound for a window not
+        /// shown yet, on every launch: REDS-C2 f763f003e).
+        int windowAtFirstTurn = -1;
     } gateEnd;
 };
 
@@ -110,6 +115,8 @@ inline void noteGateEnd(const State::GateEnd &g) { state().gateEnd = g; state().
 inline const State::GateEnd &gateEnd() { return state().gateEnd; }
 /// The first present's ms, stored at the viewport's one read of it (USAGE-STATS-1 stage 2: the boot's record).
 inline void noteFirstPresent(long long ms) { state().gateEnd.firstPresentMs = ms; }
+/// Whether the main window was shown at the UI thread's first turn after the gate (main.cpp's one probe).
+inline void noteFirstTurn(bool windowShown) { state().gateEnd.windowAtFirstTurn = windowShown ? 1 : 0; }
 
 /// The startup gate is over. `total` reads the engine's running compile count; what the
 /// gate built is the gate's.

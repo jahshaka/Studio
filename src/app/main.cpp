@@ -568,6 +568,9 @@ int main(int argc, char *argv[])
     // "step i of n"; SHADER-SYSTEM-1 7.2) and returns; the rest streams after it.
     livecompiles::State::GateEnd gateEnd;   // the core set's record (SHADER-SYSTEM-1 7.2), then the gate's totals
     holdSplashForShaderBuild(app, splash, window.database(), gateEnd);
+    // THE EDITOR SHOWS AT ONCE (SHADER-REDS-2): the UI thread's first turn after the gate reads whether the window is
+    // shown (app.asyncShaders().atGate.windowAtFirstTurn) - every path below shows it before the loop turns.
+    QTimer::singleShot(0, &window, [&window]() { livecompiles::noteFirstTurn(window.isVisible()); });
     // ...and from here a compile on the UI thread outside a compile dialog is a
     // named defect (services/livecompiles.h, SHADER-WARM-2).
     if (auto engine = EngineHost::instance().engine()) {

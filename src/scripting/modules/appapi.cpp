@@ -388,7 +388,9 @@ QVector<VerbInfo> AppApi::verbs() const
           "and the gate's CORE SET (SHADER-SYSTEM-1 7.2): passRan (the global pass ran: every launch with a library), "
           "phases[{name, ended, frames, compiled, ms}] - the five core steps in order (window, sky, placeholders, editor "
           "helpers, recorder), each ended on 'predicate' (the open's rule), 'bound' (600 frames, logged) or 'skipped' - and "
-          "progress[{value, remaining}], the splash bar's values (of 1000) in order, each with the step's work remaining. "
+          "progress[{value, remaining}], the splash bar's values (of 1000) in order, each with the step's work remaining; "
+          "windowAtFirstTurn, whether the main window was shown at the UI thread's first turn after the gate (1 shown, 0 "
+          "not yet, -1 the loop has not turned): the editor shows at once, nothing waits between the gate and the show. "
           "rayBuildsJoinedWaiting counts the times a frame or a "
           "wait blocked on a ray pipeline build that was not finished (COLD-BOOT-1 stage 4: the startup gate waits on "
           "pending, never on a join, so it reads 0 after the gate and in every editor frame). rayBuildsLanded counts the "
@@ -1309,6 +1311,7 @@ QVariantMap AppApi::asyncShaders()
         at["computeParsedInFrame"]    = QVariant::fromValue(qulonglong(g.computeParsedInFrame));
         at["computePsoInFrame"]       = QVariant::fromValue(qulonglong(g.computePsoInFrame));
         at["passRan"] = g.passRan;
+        at["windowAtFirstTurn"] = g.windowAtFirstTurn;
         QVariantList phases;
         for (const livecompiles::State::GateEnd::Phase &p : g.phases)
             phases.append(QVariantMap{ { QStringLiteral("name"), QString::fromStdString(p.name) },
