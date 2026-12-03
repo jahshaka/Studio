@@ -83,7 +83,6 @@
 #include "jahshaka/engine/GiVoxels.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Mesh.h"
-#include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
 
@@ -106,6 +105,9 @@ using namespace jahshaka::engine;
 static int failures = 0;
 /// (7)'s census over every run: the channels that moved in the frame after B's rest, those over their brick's bound
 static unsigned long long gOrbitMoved = 0ull, gOrbitOver = 0ull;
+/// (7)'s CONTROL: the runs whose store was read before and after the frame (EVERY cascade's words, both reads, and its
+/// bricks), and the runs that judged (7); a read that failed would otherwise pass as "0 moved"
+static int gOrbitRuns = 0, gOrbitRead = 0;
 #define CHECK(cond, msg)                                                                                              \
     do {                                                                                                              \
         if (cond) std::printf("  ok   %s\n", msg);                                                                    \
@@ -398,7 +400,8 @@ bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, 
             scene->giFeedbackBricks(c, st[size_t(c)]);
         }
         run(1);
-        unsigned long long moved = 0ull, over = 0ull, measured = 0ull;
+        unsigned long long moved = 0ull, over = 0ull, measured = 0ull, wordsCompared = 0ull;
+        int compared = 0;
         size_t bricksMoved = 0;
         double worst = 0.0, worstAmp = 0.0, worstBound = 0.0, worstR = 0.0, mostSteps = 0.0;
         for (int c = 0; c < cascades; ++c) {
@@ -406,7 +409,10 @@ bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, 
             GiVoxelVolume a, full;
             const std::vector<std::uint16_t> &x = w0[size_t(c)], &y = w1;
             const GiFeedbackBricks &f = st[size_t(c)];
-            if (!scene->giHalfStoreWords(c, w1) || x.empty() || !f.available) continue;            if (x == y) continue;
+            if (!scene->giHalfStoreWords(c, w1) || x.empty() || !f.available) continue;
+            ++compared;   // (7)'s CONTROL: this cascade's store read before and after the frame
+            wordsCompared += x.size();
+            if (x == y) continue;
             // (the moved cascade's placement - the cells' grid the words index - and the voxels' OPERATOR BOUND - what a
             // voxel re-emits of what it gathers: its albedo times its opacity, the bounce's own factor - read for the moved
             // cascades alone)
@@ -507,6 +513,10 @@ bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, 
         }
         gOrbitMoved += moved;
         gOrbitOver += over;
+        ++gOrbitRuns;
+        gOrbitRead += cascades > 0 && compared == cascades ? 1 : 0;   // (every cascade: 4 of 4 in every row, 2026-12-03)
+        std::printf("   (7) %s: the store read before and after the frame in %d of %d cascade(s), %llu words compared\n", name,
+                    compared, cascades, wordsCompared);
         std::printf("   (7) %s at B's rest, one frame more: %llu channels moved in %zu bricks (%llu in bricks with a measured "
                     "r), the largest move %.1f steps; %llu over their rounding bound (the worst %.1f steps against %.2f, its "
                     "brick's measured r %.3f: %.2f x)\n", name, moved, bricksMoved, measured, mostSteps, over, worstAmp,
@@ -1043,6 +1053,8 @@ int main(int argc, char **argv)
           "(4) THE ATLAS COMPACTS: the crowded room's quarter pages merged to free whole ones, and room B carded at rest");
     }
 
+    CHECK(gOrbitRuns > 0 && gOrbitRead == gOrbitRuns,
+          "(7)'s CONTROL: every run's store was read before and after its frame (a failed read is never \"0 moved\")");
     CHECK(gOrbitOver == 0u,
           "(7) THE STORE AT REST HOLDS: every channel that moves after B's rest is within its brick's rounding bound");
 
