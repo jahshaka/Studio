@@ -6,7 +6,7 @@
 // the QUEST PRO'S EYE SIZE (2160x2376 per eye, so a 4320x2376 stereo target,
 // 10.26 Mpx — five times a desktop 1080p), at Medium, the tier the headset is
 // expected to run: the DEFAULT scene, which is the floor of what a frame can
-// cost, and SHOWROOM 2, which is the shipped scene that costs the most. Each
+// cost, and THE SHOWROOM, which is the shipped scene that costs the most. Each
 // arm settles first — a suite that measures the UI thread in the first seconds
 // of a process is measuring the shader/PSO compile storm and not its subject
 // (CLAUDE.md) — and then records a fixed number of STEPPED frames, never a wall

@@ -1093,7 +1093,7 @@ QDialog *ProjectManager::prepareSampleBrowser()
     samples.insert("preview/tornado.png",    "Tornado");   // TORNADO-1 (scenes/tools/make_tornado.js)
     // The Grand Showroom at 2x (owner, 2026-09-12: "too small to fly around
     // in") — the generator at S = 1 (scenes/tools/make_grand_showroom.js); it
-    // was "Showroom" until the original beside it was retired (LEGACY_FLAGS 23).
+    // was "Showroom 2" until the original beside it was retired (LEGACY_FLAGS 23).
     samples.insert("preview/showroom.png",   "Showroom");
 
     QDir dir(AppPaths::shipped(Constants::SAMPLES_FOLDER));

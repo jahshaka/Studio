@@ -78,7 +78,7 @@ var EXPECTED = {
     // ONE FLOOR since lane L13 (owner, 2026-09-12): the gallery stands on the
     // default floor, and the slab it used to lay over it is gone. That floor
     // is the Basic template's "Floor" cube since SAMPLES-1 (every sample).
-    // THE SHOWROOM (lane L14, owner 2026-09-12; "Showroom" until its
+    // THE SHOWROOM (lane L14, owner 2026-09-12; "Showroom 2" until its
     // half-size original was retired and it took the plain name, LEGACY_FLAGS
     // row 23): the same generator at twice the size. 20 nodes — the original's
     // 22 without the new-scene template's

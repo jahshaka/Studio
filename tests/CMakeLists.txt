@@ -1373,6 +1373,9 @@ set(JAH_MEASURE_ROWS
     gpu.cutout_soak.tornado
     usage.note_cost
 )
+if(NOT JAHSHAKA_ASAN)   # the plain test_engine row exists only where its sanitised twin does not (tests/engine/CMakeLists.txt)
+    list(APPEND JAH_MEASURE_ROWS test_engine)
+endif()
 set_property(GLOBAL PROPERTY JAH_MEASURE_SEEN "")
 function(jah_measure_pass _dir)
     get_property(_tests DIRECTORY "${_dir}" PROPERTY TESTS)

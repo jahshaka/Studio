@@ -1,4 +1,4 @@
-// hdr.bloom_showroom — NO FULL-WIDTH BAND IN SHOWROOM 2 (lane BLOOM-1; the app half of
+// hdr.bloom_showroom — NO FULL-WIDTH BAND IN THE SHOWROOM (lane BLOOM-1; the app half of
 // hdr.bloom_isotropic). The defect (spikes/light-band-1): the old bloom blurred a fixed
 // 256x256 target 65 taps across and 11 down, so every highlight became a band across
 // the whole frame at its own height — Showroom, from its own camera, showed two (the

@@ -36,11 +36,21 @@ function(jahshaka_engine_test target)
     add_dependencies(${target} JahshakaEngineMedia)
 endfunction()
 
-# THE PLAIN test_engine ROW IS ARCHIVED (TEST-ARCHIVE-1 T2, 2026-12-03; archive/tests/TEST-ARCHIVE-1): its 96 cases run,
-# sanitised, in test_engine_asan.part1/.part2 below at every card check. The BINARY stays: its single-case filter is a
-# developer's tool (`test_engine <case>`).
+option(JAHSHAKA_ASAN "Also build the engine tests with AddressSanitizer" OFF)   # (its sanitised twin: below)
 jahshaka_engine_test(test_engine)
 target_link_libraries(test_engine PRIVATE JahshakaEngine)
+# ONE ROW PER PROOF IN EVERY CONFIGURATION (TEST-ARCHIVE-1 T2; the lead's ruling 3 of its final read): the suite's 96 cases
+# are a row EXACTLY ONCE - as the sanitised twin's two parts (test_engine_asan.part1/.part2, below) when JAHSHAKA_ASAN=ON,
+# and as this plain row when it is OFF (the option's default); where the twin exists the plain row is archived
+# (archive/tests/TEST-ARCHIVE-1). The BINARY is built either way: its single-case filter is a developer's tool.
+# `measure` by its price where it is registered (tests/CMakeLists.txt JAH_MEASURE_ROWS: 12.57 s over the fixture's 10 s).
+if(NOT JAHSHAKA_ASAN)
+    jah_gpu_row(test_engine CLASS engine COMMAND test_engine
+             # The backend writes its log to the working directory.
+             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(test_engine PROPERTIES TIMEOUT 60 LABELS "engine")
+    jah_ship_row(test_engine)   # THE SHIP SET (TEST-CUT-1)
+endif()
 
 # Create/destroy/create in one process — needs the OgreVulkanDevice.cpp patch (OGRE_PLATFORM_DEPS.md).
 add_executable(test_engine_recreate test_engine_recreate.cpp)
@@ -550,8 +560,7 @@ set_tests_properties(engine.gpuscene_identity PROPERTIES TIMEOUT 60 LABELS "engi
     JAHSHAKA_TEST_FRAMES 18)   # 1 + 6 warm + 10 + 1
 jah_tsan_render(engine.gpuscene_identity)
 
-option(JAHSHAKA_ASAN "Also build the engine tests with AddressSanitizer" OFF)
-if(JAHSHAKA_ASAN)
+if(JAHSHAKA_ASAN)   # (the option: declared above test_engine, whose plain row it decides)
     # A private, sanitised copy of the backend: the app's JahshakaEngine stays clean. OUT OF THE DEFAULT BUILD (ENGINE-HEADERS-1
     # stage 0: 53 of the 376 objects an edit of Types.h recompiled): built through the `*_asan` executables' on-demand targets.
     add_library(JahshakaEngineAsan STATIC EXCLUDE_FROM_ALL ${JAHSHAKA_ENGINE_SOURCES})   # (the script host: its own archive)
@@ -738,6 +747,7 @@ jah_no_display(engine.route_declarations.exit)
 # Ogre::Root::_fireFrameEnded, summed over the row's processes); 0 = a row that renders nothing.
 foreach(_row_frames
         "decals.engine=60"
+        "test_engine=2907"              # (registered only with JAHSHAKA_ASAN=OFF) +4: a never-bound presented view's case (SHADER-SYSTEM-1 7.2)
         "test_engine_asan.part1=490"    # TEST-CUT-1: its plain twin's half (test_engine --part 1/2, the meter, 2026-10-20)
         "test_engine_asan.part2=2441"   # (test_engine --part 2/2: the heavy-frame and the monitor cases are here; +4 7.2's)
         "test_engine_recreate=48"
