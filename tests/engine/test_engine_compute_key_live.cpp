@@ -26,15 +26,13 @@
 // ONE global job ("VCT/LightVctBounceInject", PhotonVoxelLighting) and the anisotropic mip steps are pooled clones (by
 // their key); each lighting binds ITS OWN textures into them before its dispatch. A cold boot parsed the bounce template 8
 // times in its frames (spikes/route-rows-1/ab-gate/RESULT.txt) - a key on the BOUND textures, not on what the template reads.
-// THE SCRIPT: one engine, COLD (no shader cache), two scenes of the same shape - a floor, a block and a sun under the VCT
-// cascades with a bounce - each in a SYNCHRONOUS offscreen view (every compute permutation built in the frame) for kVctFrames.
-// THE LAWS:
-//  (1) ONE PARSE PER CODE: the VCT records filed during A (a record is filed by a parse whose key was new) equal their
-//      distinct programs;
-//  (2) B's LIGHTINGS ARE A's SHAPE: B's frames parse 0 compute templates and file 0 VCT records - its lightings meet the
-//      shared jobs with other bound textures only.
-//  CONTROLS: A filed VCT records (>= 1) and dispatched the bounce job in at least two lightings (N >= 2 on the one job);
-//      B dispatched the bounce job too - else (1)-(2) prove nothing.
+// THE SCRIPT: one engine, COLD (no shader cache), one scene - a floor, a block and a sun under the VCT cascades with a
+// bounce - in a SYNCHRONOUS offscreen view (every compute permutation built in the frame) for kVctFrames.
+// THE LAW: (1) ONE PARSE PER CODE: the VCT records filed (a record is filed by a parse whose key was new) equal their
+//      distinct programs.
+//  CONTROL: VCT records were filed (>= 1) and the bounce job ran in at least two lightings (N >= 2 on the one job).
+//  (A second scene of the same shape parsed 0 at the base too - the PSO cache serves equal properties before any key is
+//  made - so that law guarded nothing and is gone: the final read's item 2.)
 //  RED (at 7d45b8776): the job's texture pieces of every earlier binding stayed in its piece map (the fork's
 //      HlmsComputeJob::clearAutoProperties cleared a texture's _data_type piece only for uavs), and the pieces are in the
 //      key: 21 records for 12 programs. A red prints each split program with the reads and the key's other inputs.
@@ -297,20 +295,9 @@ static int lightingsMain()
     CHECK(ra.records == ra.programs, "(1) one parse per code: the VCT records filed in A (%zu) equal their programs (%zu)",
           ra.records, ra.programs);
     if (ra.records != ra.programs) printSplits();
-    Scene *b = vctScene(e, "compute-lightings-b");
-    CHECK(b != nullptr, "scene B: A's shape (%s)", e->lastError().c_str());
-    if (!b) return 1;
-    const VctRun rb = runVct(e);
-    std::printf("    scene B: %d frames; parsed %llu; VCT records filed %zu; the bounce dispatched %u time(s) in %zu "
-                "lighting(s)\n", kVctFrames, rb.parsed, rb.records, rb.bounces, rb.lightings);
-    CHECK(rb.lightings >= 1u, "CONTROL: B dispatched the shared bounce job (%zu lightings)", rb.lightings);
-    CHECK(rb.parsed == 0u && rb.records == 0u,
-          "(2) B's lightings of A's shape parsed %llu template(s) and filed %zu VCT record(s) (bar 0, 0)", rb.parsed,
-          rb.records);
     Ogre::HlmsCompute::msJahDispatchHook = gChained;
     Ogre::HlmsCompute::msJahComputeKeyHook = gChainedKey;
     enginetest::poseRegistry().erase(a);
-    enginetest::poseRegistry().erase(b);
     std::printf("engine.compute_key_lightings: %s\n", failures ? "FAIL" : "PASS");
     return failures ? 1 : 0;
 }
