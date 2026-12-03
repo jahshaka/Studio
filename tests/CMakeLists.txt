@@ -1371,7 +1371,6 @@ set(JAH_MEASURE_ROWS
     archive.responsive.timing.lifecycle.fresh_home
     gpu.cutout_soak.primitives
     gpu.cutout_soak.tornado
-    test_engine
     usage.note_cost
 )
 set_property(GLOBAL PROPERTY JAH_MEASURE_SEEN "")

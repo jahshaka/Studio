@@ -18,9 +18,10 @@
 # JAHSHAKA_ASAN=ON adds a second, sanitised build of the suite (test_engine_asan)
 # compiled straight from the backend sources, leaving the app's engine library alone.
 
+# THE SUITE's BINARY (no row of its own: the plain row is archived, TEST-ARCHIVE-1 T2; the sanitised twin's rows are the
+# `--part k/2` pair below).
 function(jahshaka_engine_test target)
-    cmake_parse_arguments(E "NO_ROW" "" "" ${ARGN})
-    add_executable(${target} test_engine.cpp ${E_UNPARSED_ARGUMENTS})
+    add_executable(${target} test_engine.cpp ${ARGN})
     # Never Qt: the root sets CMAKE_AUTOMOC ON globally.
     set_target_properties(${target} PROPERTIES
         AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -33,30 +34,12 @@ function(jahshaka_engine_test target)
         JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
         JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
     add_dependencies(${target} JahshakaEngineMedia)
-    if(E_NO_ROW)
-        return()
-    endif()
-    jah_gpu_row(${target} CLASS engine COMMAND ${target}
-             # The backend writes its log to the working directory.
-             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    # 6x measured with a 120 s floor, like every other row since
-    # TEST_GATE_AUDIT.md §3: test_engine measures 11.5 s and its sanitised twin
-    # 20 s, so 600 was a fifty-fold ceiling and a hang cost ten minutes of a
-    # gate the owner wants to finish in ten.
-    # LABELLED like every engine row (D6B-GATE-SHAPE; audit §8: the three engine API rows
-    # were the tree's only unlabelled engine suites, invisible to -L engine).
-    set_tests_properties(${target} PROPERTIES TIMEOUT 60 LABELS "engine")
 endfunction()
 
+# THE PLAIN test_engine ROW IS ARCHIVED (TEST-ARCHIVE-1 T2, 2026-12-03; archive/tests/TEST-ARCHIVE-1): its 96 cases run,
+# sanitised, in test_engine_asan.part1/.part2 below at every card check. The BINARY stays: its single-case filter is a
+# developer's tool (`test_engine <case>`).
 jahshaka_engine_test(test_engine)
-jah_ship_row(test_engine)   # THE SHIP SET (TEST-CUT-1)
-# TESTING-CLEANUP-2B item 2: TIMEOUT 60 (URGENT #48: was 240) = 6 x the run log's quiet median 39.1 s (40 quiet PASS runs since 2026-10-01, worst 46.7 s);
-# declared 120 was below the policy, honest only with the +900 s widening (now deleted).
-# budget 20 s: the measurement (TESTING-SPEED-B3) — 96 cases, 2,882 frames, 15.9-16.1 s at load 6 (42-51 s loaded at the
-# base; 39 s quiet): every auto-exposure wait is FRAMES now (settleExposure: rendered until the measured exposure stops
-# moving — 192 frames to converge measured_exposure's chain — in place of wall-clock renderFor seconds with an 8 ms sleep
-# a frame), and the heavy-frame case builds its ~640 M triangles a frame from a 2.5 M shell.
-set_tests_properties(test_engine PROPERTIES TIMEOUT 60)
 target_link_libraries(test_engine PRIVATE JahshakaEngine)
 
 # Create/destroy/create in one process — needs the OgreVulkanDevice.cpp patch (OGRE_PLATFORM_DEPS.md).
@@ -69,8 +52,8 @@ target_compile_definitions(test_engine_recreate PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}" JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_engine_recreate PRIVATE JahshakaEngine)
 add_dependencies(test_engine_recreate JahshakaEngineMedia)
-# THE ENGINE's ROW IN FAST (the lead, TEST-STREAMLINE-1 4a): test_engine is `measure` by its price (15.99 s over the
-# fixture's 10 s, JAH_MEASURE_ROWS), so FAST would carry no engine row; this one runs the engine's whole lifecycle end to end -
+# THE ENGINE's ROW IN FAST (the lead, TEST-STREAMLINE-1 4a): test_engine's cases run in the card check (test_engine_asan's
+# two parts), so FAST would carry no engine row; this one runs the engine's whole lifecycle end to end -
 # create -> render -> destroy, three times in one process (the startup order and the teardown that mirrors it) - at 4.18 s.
 jah_gpu_row(test_engine_recreate SHIP CLASS engine COMMAND test_engine_recreate WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 # meshbake.shadow_vao_alias (archived: archive/tests/meshbake) — THE SHADOW-VAO LIST OF A LOD CHAIN (ATOM P1's AT-A11;
@@ -598,7 +581,7 @@ if(JAHSHAKA_ASAN)
     target_compile_options(JahshakaEngineAsan PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(JahshakaEngineAsan PUBLIC -fsanitize=address)
 
-    jahshaka_engine_test(test_engine_asan NO_ROW)
+    jahshaka_engine_test(test_engine_asan)
     target_link_libraries(test_engine_asan PRIVATE JahshakaEngineAsan)
     jah_on_demand(test_engine_asan)   # out of the default build: built by the rows that run it (tests/CMakeLists.txt)
     # TWO ROWS, HALF THE CASES EACH (TEST-CUT-1; CLAUDE.md Testing: every row at most 60 s). THE LAW is test_engine's own
@@ -755,7 +738,6 @@ jah_no_display(engine.route_declarations.exit)
 # Ogre::Root::_fireFrameEnded, summed over the row's processes); 0 = a row that renders nothing.
 foreach(_row_frames
         "decals.engine=60"
-        "test_engine=2907"              # +4: a never-bound presented view's case, two renders of 2 (SHADER-SYSTEM-1 7.2)
         "test_engine_asan.part1=490"    # TEST-CUT-1: its plain twin's half (test_engine --part 1/2, the meter, 2026-10-20)
         "test_engine_asan.part2=2441"   # (test_engine --part 2/2: the heavy-frame and the monitor cases are here; +4 7.2's)
         "test_engine_recreate=48"

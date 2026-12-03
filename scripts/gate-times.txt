@@ -384,7 +384,6 @@ source.shell_boundaries 0.57  solo 2026-11-23 at 2a9ea8063 (spec.sh reprice, run
 source.testing_rules 3.69  solo 2026-11-23 at 53744c0b1 (spec.sh reprice, run 20261123T163223-53744c0b1-p2421797)
 ssr.engine 3.86  solo (alone in its own ctest call, M1A NO-RAY-CUT-1 stage 0, 2026-11-29: spikes/m1a/s0-solo/)
 ssr.engine_asan 5.91  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T051704-e4427ba87, 1-min load 1.7; V2 plan 0.2)
-test_engine 12.57  QUIET SOLO, the lowest of record (TEST-STREAMLINE-1 TE7, 2026-11-04): block D's D2 (D2-reprice.out, ctest solo under the lock, CPUs 10-19 94.5 % idle) [every quiet solo wall: D2 12.57] - was 15.99: median of 2, loaded box, 2026-10-12; re-price solo at the close (TESTING-SPEED-B3)
 test_engine_asan.part1 7.07  solo 2026-11-23 at 53744c0b1 (spec.sh reprice, run 20261123T163236-53744c0b1-p2427119)
 test_engine_asan.part2 17.92  solo 2026-11-23 at 53744c0b1 (spec.sh reprice, run 20261123T163244-53744c0b1-p2427592)
 test_engine_recreate 2.03  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T044042-e4427ba87, 1-min load 1.0; V2 plan 0.2)
