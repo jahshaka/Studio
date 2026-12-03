@@ -503,15 +503,44 @@ set_tests_properties([=[z.setup]=] PROPERTIES FIXTURES_SETUP "Fq")
 add_test([=[a.part]=] "/bin/true")
 set_tests_properties([=[a.part]=] PROPERTIES FIXTURES_REQUIRED "Fq")
 CT
-printf '#!/bin/sh\n%s\necho z >> "%s/zorder"; : > "%s/zwarm"\nexit 0\n' "$DCW" "$T" "$T" > "$T/zfx"
+printf '#!/bin/sh\n%s\necho z >> "%s/zorder"; : > "%s/zwarm"; echo made > "%s/zmade"\nexit 0\n' "$DCW" "$T" "$T" "$T" > "$T/zfx"
 printf '#!/bin/sh\n%s\necho a >> "%s/zorder"\n[ -f "%s/zmade" ] || { echo "FAIL: its setup never ran"; exit 3; }\nexit 0\n' "$DCW" "$T" "$T" > "$T/afx"
 chmod +x "$T/zfx" "$T/afx"; CR3="$T/cold-rows-order"
 printf 'a.part\t%s\t\t%s\t%s\nz.setup\t%s\t\t%s\t%s\n' "$T/cwd" "$(dcl a.part)" "$T/afx" "$T/cwd" "$(dcl z.setup)" "$T/zfx" > "$CR3"
 rm -f "$T/zwarm" "$T/zmade" "$T/zorder"
 out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$CR3" --only cold-on); rc=$?
 [ $rc = 0 ] && [ "$(tr '\n' ' ' < "$T/zorder" 2>/dev/null)" = "z a " ] && [ -e "$CS/a.part.driver-key" ] && [ -e "$CS/z.setup.driver-key" ] &&
+    echo "$out" | grep -q '^warm_cold_rows: a.part: its fixture.s setup passed earlier in this call (z.setup) - run directly' &&
     ok "F3: at a fresh key a setup that is itself a cold row is primed before its dependent (order z, a), both PRIMED, exit 0" ||
     no "F3 the prime's order: rc $rc order [$(tr '\n' ' ' < "$T/zorder" 2>/dev/null)] '$(echo "$out" | grep -E '^warm_cold_rows|FAILED' | tr '\n' '|' | cut -c1-300)'"
+# F4 A SETUP RUNS ONCE A CALL (the re-read's ruling): two rows require Fm, its setup m.setup (no cold row) appends m to the
+# order: m b1 b2 - the second dependent runs directly, said; and F3's z (a cold row) primed green made a.part run directly
+# too (its ctest setup, which would fail without z's warmth, never ran). (red without the memory: m b1 m b2)
+cat >> "$CB/CTestTestfile.cmake" <<CT
+add_test([=[m.setup]=] "/bin/sh" "-c" "echo m >> $T/morder; echo made > $T/mmade")
+set_tests_properties([=[m.setup]=] PROPERTIES FIXTURES_SETUP "Fm")
+add_test([=[b1.part]=] "/bin/true")
+set_tests_properties([=[b1.part]=] PROPERTIES FIXTURES_REQUIRED "Fm")
+add_test([=[b2.part]=] "/bin/true")
+set_tests_properties([=[b2.part]=] PROPERTIES FIXTURES_REQUIRED "Fm")
+CT
+printf '#!/bin/sh\n%s\nbasename "$PWD" >> "%s/morder"\n[ -f "%s/mmade" ] || { echo "FAIL: its setup never ran"; exit 3; }\nexit 0\n' "$DCW" "$T" "$T" > "$T/bfx"
+chmod +x "$T/bfx"; mkdir -p "$T/b1" "$T/b2"; CR4="$T/cold-rows-once"
+printf 'b1.part\t%s\t\t%s\t%s\nb2.part\t%s\t\t%s\t%s\n' "$T/b1" "$(dcl b1.part)" "$T/bfx" "$T/b2" "$(dcl b2.part)" "$T/bfx" > "$CR4"
+rm -f "$T/morder" "$T/mmade"
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$CR4" --only cold-on); rc=$?
+[ $rc = 0 ] && [ "$(tr '\n' ' ' < "$T/morder" 2>/dev/null)" = "m b1 b2 " ] &&
+    echo "$out" | grep -q '^warm_cold_rows: b2.part: its fixture.s setup passed earlier in this call (m.setup) - run directly' &&
+    ok "F4: a setup runs once a call - m b1 b2, the second dependent run directly (said)" ||
+    no "F4 once a call: rc $rc order [$(tr '\n' ' ' < "$T/morder" 2>/dev/null)] '$(echo "$out" | grep '^warm_cold_rows' | tr '\n' '|' | cut -c1-300)'"
+# F5 THE INVENTORY FAILS CLOSED (the lead's ruling): a ctest that errors (a fake one first on PATH, exit 2) - the call FAILS,
+# nothing primed, the reason said; never a prime without its setups (red when cold_setups.py read an error as "no test")
+mkdir -p "$T/badct"; printf '#!/bin/sh\necho "ctest: broken" >&2\nexit 2\n' > "$T/badct/ctest"; chmod +x "$T/badct/ctest"
+rm -f "$T/morder" "$T/mmade" "$CS/b1.part.driver-key" "$CS/b2.part.driver-key"
+out=$(PATH="$T/badct:$PATH" DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$CR4" --only cold-on); rc=$?
+[ $rc = 1 ] && [ ! -e "$T/morder" ] && echo "$out" | grep -q "^warm_cold_rows: NOTHING PRIMED - the rows' fixture setups cannot be read: cold_setups: ctest's inventory of .* cannot be read (ctest exit 2" &&
+    ok "F5: a ctest inventory that errors fails the call (exit 1), nothing primed, the reason said" ||
+    no "F5 fail closed: rc $rc order [$(cat "$T/morder" 2>/dev/null)] '$(echo "$out" | grep -E '^warm_cold_rows|FAILED' | head -3 | tr '\n' '|')'"
 fi
 if want coldcall; then
 # THE CALL's OWN CASES (tooling.warm_cold_calls) start from every listed cold row primed - alone, its three rows listed first
