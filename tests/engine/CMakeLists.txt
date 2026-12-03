@@ -413,6 +413,24 @@ jah_gpu_row(engine.compute_key_live CLASS engine FRAMES 2
          COMMAND test_engine_compute_key_live
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.compute_key_live PROPERTIES TIMEOUT 60 LABELS "engine")
+# engine.compute_key_lightings (SHADER-REDS-2, OPEN_REDS 0.9 "compute templates RE-PARSED in the frame") - N LIGHTINGS OF
+# ONE SIZE ON A SHARED JOB ARE ONE PARSE: two VCT scenes of one shape on one cold engine, synchronous; A's VCT records equal
+# their programs, B's frames parse nothing; the controls: A's bounce ran in two lightings or more, B's ran
+# (test_engine_compute_key_live.cpp `lightings`). COLD: a cache's records would serve the parses it counts.
+jah_gpu_row(engine.compute_key_lightings CLASS engine FRAMES 48
+         COLD "the subject is the parse a cache's compute records would serve"
+         COMMAND test_engine_compute_key_live lightings
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.compute_key_lightings PROPERTIES TIMEOUT 60 LABELS "engine")
+# engine.compute_readset_order (SHADER-REDS-2, the lead's ruling 2026-12-03) - ONE PROGRAM's READ SET IS THE SAME WHATEVER
+# THE BUILD ORDER: a VCT scene on one cold engine, then the bounce job given a property its template never reads while the
+# keys are salted (its parse finds the program built); every VCT program's records carry one read set; CONTROL: that
+# parse ran and found its program built (test_engine_compute_key_live.cpp `readset`). COLD: as compute_key_lightings.
+jah_gpu_row(engine.compute_readset_order CLASS engine FRAMES 28
+         COLD "the subject is the parse a cache's compute records would serve"
+         COMMAND test_engine_compute_key_live readset
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.compute_readset_order PROPERTIES TIMEOUT 60 LABELS "engine")
 # engine.compute_share_throw (SHADER-SYSTEM-1, batch 2's final read R3) - A COMPUTE CREATE THAT THROWS GIVES ITS SHARE
 # CLAIM BACK: a compute program whose root layout needs 129 texture slots (the table holds 128) - createVulkanHandles
 # refuses it inside the share's claim; the same create again, on a worker, returns (by the same refusal) within the main
