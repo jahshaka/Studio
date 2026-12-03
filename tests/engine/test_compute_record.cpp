@@ -145,6 +145,13 @@ int main() {
     const ComputeLayerRead er = readComputeLayer(extra.data(), extra.size());
     CHECK(!br.ok && br.records.empty() && !cr.ok && cr.records.empty() && !er.ok && er.records.empty(),
           "(3) damaged bytes (bad magic, a truncated record, a trailing byte) are no layer: nothing filed");
+    // (3) FORWARD-ONLY (SHADER-REDS-2): a whole "JAHCOMP2" header - the format before the inserted pieces' names - is no
+    // layer, whatever follows it (here this format's own records): nothing filed, never read as this one.
+    std::vector<char> old = bytes; old[7] = '2';
+    const ComputeLayerRead orr = readComputeLayer(old.data(), old.size());
+    CHECK(std::string(bytes.data(), 8) == "JAHCOMP3" && !orr.ok && orr.records.empty(),
+          "(3) a JAHCOMP2 header is no layer: nothing filed (%zu records read; this format's magic is %.8s)",
+          orr.records.size(), bytes.data());
 
     // (4) THE PROGRAM KEY
     const std::string src = "void main() {}\n";

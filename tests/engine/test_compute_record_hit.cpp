@@ -35,6 +35,8 @@
 //  (16) AN INSERTED C++ PIECE IS AN INPUT BY ITS CONTENT: another content parses again (a new key), the first hits again
 //       (RED with the content dropped from the key).
 //  (17) A C++ PIECE THE TEMPLATE NEVER INSERTS IS NO INPUT: two contents hit one record (RED with every piece keyed).
+//  (18) AN INSERT WHOSE PIECE IS ABSENT IS AN INPUT: absent parses, present parses again, absent again hits (RED with
+//       only the present inserts recorded: the present job HIT the program built without its piece).
 //  (14) THE SERVICE THREAD's SLOT RECORDS: a permutation parsed by the background compiler (its own slot) files a record
 //       whose read set holds what its parse read - a synchronous clone differing only in an unread property hits it.
 #include <OgreAbiUtils.h>
@@ -192,6 +194,8 @@ static int run() {
     writeFile(dir + "/JahHitR.glsl", templateText("R @value( jah_read )"));
     // (16): a template that inserts a C++ piece (SHADER-REDS-2)
     writeFile(dir + "/JahHitCp.glsl", templateText("Cp @value( jah_read ) @insertpiece( JahCpp )"));
+    // (18): a template that inserts a C++ piece a job may lack
+    writeFile(dir + "/JahHitAb.glsl", templateText("Ab @value( jah_read ) @insertpiece( JahOpt )"));
     writeFile(dir + "/JahHitBr.glsl",
               templateText("Br @property( jah_branch ) a=@value( jah_a ) @else b=@value( jah_b ) @end"));
 
@@ -430,7 +434,17 @@ static int run() {
             CHECK(np1 == 0u && np2 == 0u,
                   "(17) a C++ piece the template never inserts is no input: two contents hit (10)'s record - parsed "
                   "%llu, %llu", (unsigned long long)np1, (unsigned long long)np2);
-            for (const char *n : { "cpp/1", "cpp/2", "cpp/3", "cpp/4", "cpp/5" }) hc->destroyComputeJob(n);
+            // (18) AN INSERT WHOSE PIECE IS ABSENT IS AN INPUT TOO: a job without the piece parses, a job WITH it parses
+            // again (never the program built without it), a job without it again hits the first.
+            const Ogre::uint64 ab1 = parsesOf(job("opt/1", "JahHitAb", { { "jah_read", 3 } }));
+            const Ogre::uint64 ab2 = parsesOf(withPiece("opt/2", "JahHitAb", "JahOpt", "present"));
+            const Ogre::uint64 ab3 = parsesOf(job("opt/3", "JahHitAb", { { "jah_read", 3 } }));
+            CHECK(ab1 == 1u && ab2 == 1u && ab3 == 0u,
+                  "(18) an inserted piece absent at the parse is an input: absent parsed %llu, then PRESENT parsed %llu "
+                  "(bar 1: a program built without it never serves it), absent again %llu", (unsigned long long)ab1,
+                  (unsigned long long)ab2, (unsigned long long)ab3);
+            for (const char *n : { "cpp/1", "cpp/2", "cpp/3", "cpp/4", "cpp/5", "opt/1", "opt/2", "opt/3" })
+                hc->destroyComputeJob(n);
         }
         Ogre::HlmsCompute::msJahComputeKeyHook = nullptr;
     }

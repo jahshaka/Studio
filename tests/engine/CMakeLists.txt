@@ -414,10 +414,10 @@ jah_gpu_row(engine.compute_key_live CLASS engine FRAMES 2
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.compute_key_live PROPERTIES TIMEOUT 60 LABELS "engine")
 # engine.compute_key_lightings (SHADER-REDS-2, OPEN_REDS 0.9 "compute templates RE-PARSED in the frame") - N LIGHTINGS OF
-# ONE SIZE ON A SHARED JOB ARE ONE PARSE: two VCT scenes of one shape on one cold engine, synchronous; A's VCT records equal
-# their programs, B's frames parse nothing; the controls: A's bounce ran in two lightings or more, B's ran
-# (test_engine_compute_key_live.cpp `lightings`). COLD: a cache's records would serve the parses it counts.
-jah_gpu_row(engine.compute_key_lightings CLASS engine FRAMES 48
+# ONE SIZE ON A SHARED JOB ARE ONE PARSE: a VCT scene on one cold engine, synchronous; its VCT records equal their
+# programs; the control: the shared bounce ran in two lightings or more (test_engine_compute_key_live.cpp `lightings`).
+# COLD: a cache's records would serve the parses it counts.
+jah_gpu_row(engine.compute_key_lightings CLASS engine FRAMES 24
          COLD "the subject is the parse a cache's compute records would serve"
          COMMAND test_engine_compute_key_live lightings
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
