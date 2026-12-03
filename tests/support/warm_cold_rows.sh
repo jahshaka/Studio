@@ -71,7 +71,13 @@ LOCK="$(cd "$(dirname "$0")/../.." && pwd)/scripts/gpu-exclusive.sh"; WAITMAX=${
 mkdir -p "$LOGS"
 [ -s "$ROWS" ] || { echo "warm_cold_rows: no cold rows ($ROWS)"; exit 0; }
 crashed=0; again=0
-SETUPS=""; [ -n "${JAH_COLD_CTEST_DIR:-}" ] && SETUPS=$(python3 -I "$(dirname "$0")/cold_setups.py" "$JAH_COLD_CTEST_DIR" "$ROWS")
+SETUPS=""
+if [ -n "${JAH_COLD_CTEST_DIR:-}" ] && ! SETUPS=$(python3 -I "$(dirname "$0")/cold_setups.py" "$JAH_COLD_CTEST_DIR" "$ROWS" 2> "$LOGS/cold-setups.err"); then
+    # (FAIL CLOSED: a prime without its fixtures' setups is the defect a70cecaba fixed - never silently again)
+    echo "warm_cold_rows: NOTHING PRIMED - the rows' fixture setups cannot be read: $(tail -1 "$LOGS/cold-setups.err")"
+    exit 1
+fi
+PASSED=$'\n'   # THE SETUPS THAT PASSED IN THIS CALL (the re-read's ruling): a setup runs once a call - its own prime, or one ctest run
 # A SETUP THAT IS ITSELF A COLD ROW IS PRIMED BEFORE ITS DEPENDENTS (REDS-C5, the lead's ruling): its prime warms its exe's
 # private driver cache, so the dependents' setup runs (capped by ctest at the row's 60 s) meet it warm - in file order a
 # dependent sorted before its setup (corrupt_layer.ceiling before .cold) ran that setup cold at every new key and failed.
@@ -97,6 +103,9 @@ while IFS= read -r -u 3 line; do
     w=$(( left - ${JAH_COLD_MIN_LEFT:-30} )); [ "$w" -ge 1 ] || w=1; [ "$w" -le "$WAITMAX" ] || w=$WAITMAX
     log="$LOGS/$row.log"; t0=$(date +%s)
     su=$(printf '%s\n' "$SETUPS" | awk -F '\t' -v r="$row" '$1 == r { print $2 }')   # (its fixture setups, | joined)
+    left_su=""; for s in ${su//|/ }; do case "$PASSED" in *$'\n'"$s"$'\n'*) ;; *) left_su="$left_su${left_su:+|}$s" ;; esac; done
+    [ -n "$su" ] && [ -z "$left_su" ] && echo "warm_cold_rows: $row: its fixture's setup passed earlier in this call ($su) - run directly"
+    su=$left_su
     ( cd "$wd" && exec env "${unsets[@]}" "${sets[@]}" JAH_COLD_PRIME=1 "$LOCK" --wait-max "$w" --label "warm-app-cache (cold-on: $row)${JAH_WARM_KEY:+ at $JAH_WARM_KEY}" \
           bash -c 'dl=$1; su=$2; cdir=$3; shift 3
               if [ -n "$su" ]; then
@@ -135,6 +144,9 @@ while IFS= read -r -u 3 line; do
         crashed=1
     else
         red=$( [ $rc = 0 ] || grep -m1 -E '^FAIL|RESULT: [0-9]+ FAILURE' "$log" )
+        # what PASSED in this call: the setups its hold ran (ctest's pass), and the row itself when it is a setup and green
+        [ -n "$su" ] && for s in ${su//|/ }; do PASSED="$PASSED$s"$'\n'; done
+        case "$FIRST" in *" $row "*) [ $rc = 0 ] && PASSED="$PASSED$row"$'\n' ;; esac
         echo "warm_cold_rows: $row: PRIMED - its run ${ran} s (exit $rc; the card's wait ${waited} s)${red:+; its own red, printed: $red}"
     fi
 done 3< <(printf '%s\n' "$ORDER")

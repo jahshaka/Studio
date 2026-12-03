@@ -6,7 +6,9 @@ app.window_answers and samples.cold_open.import ran on homes their .fresh_home h
 cold row a line, its name the first tab field) whose FIXTURES_REQUIRED is not empty, ONE line: <row> TAB <setup>|<setup>... -
 the tests whose FIXTURES_SETUP names one of its fixtures (`ctest --show-only=json-v1`: ctest's own subdirs() chain, never a
 walk of the build tree). ctest runs a setup's own required setups itself. Nothing printed for a row that requires none, and
-nothing at all where ctest lists no test (a toy's build). Exit 0; 2 on a usage error."""
+nothing at all where ctest lists no test (a toy's build). FAIL CLOSED (the lead's ruling on REDS-C5's re-read): ctest that
+fails, times out or prints no inventory is exit 3 with the reason on stderr - the runner then FAILS its call, never primes a
+row without its setups. Exit 0; 2 on a usage error; 3 when ctest's inventory cannot be read."""
 import json
 import subprocess
 import sys
@@ -17,11 +19,14 @@ def main():
         print(__doc__.splitlines()[0], file=sys.stderr)
         return 2
     try:
-        out = subprocess.run(["ctest", "--test-dir", sys.argv[1], "--show-only=json-v1"], capture_output=True, text=True,
-                             timeout=60).stdout
-        tests = json.loads(out).get("tests", [])
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        tests = []
+        r = subprocess.run(["ctest", "--test-dir", sys.argv[1], "--show-only=json-v1"], capture_output=True, text=True,
+                           timeout=60)
+        if r.returncode != 0:
+            raise ValueError("ctest exit %d: %s" % (r.returncode, (r.stderr or r.stdout).strip().splitlines()[-1:]))
+        tests = json.loads(r.stdout)["tests"]
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
+        print("cold_setups: ctest's inventory of %s cannot be read (%s)" % (sys.argv[1], e), file=sys.stderr, flush=True)
+        return 3
     props = {t["name"]: {p["name"]: p["value"] for p in t.get("properties", [])} for t in tests}
     setups = {}
     for name, p in props.items():
