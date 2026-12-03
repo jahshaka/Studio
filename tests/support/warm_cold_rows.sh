@@ -72,6 +72,11 @@ mkdir -p "$LOGS"
 [ -s "$ROWS" ] || { echo "warm_cold_rows: no cold rows ($ROWS)"; exit 0; }
 crashed=0; again=0
 SETUPS=""; [ -n "${JAH_COLD_CTEST_DIR:-}" ] && SETUPS=$(python3 -I "$(dirname "$0")/cold_setups.py" "$JAH_COLD_CTEST_DIR" "$ROWS")
+# A SETUP THAT IS ITSELF A COLD ROW IS PRIMED BEFORE ITS DEPENDENTS (REDS-C5, the lead's ruling): its prime warms its exe's
+# private driver cache, so the dependents' setup runs (capped by ctest at the row's 60 s) meet it warm - in file order a
+# dependent sorted before its setup (corrupt_layer.ceiling before .cold) ran that setup cold at every new key and failed.
+FIRST=" $(printf '%s\n' "$SETUPS" | cut -f2 | tr '|' ' ' | tr '\n' ' ') "
+ORDER=$(awk -F '\t' -v first="$FIRST" 'index(first, " " $1 " ")' "$ROWS"; awk -F '\t' -v first="$FIRST" '!index(first, " " $1 " ")' "$ROWS")
 while IFS= read -r -u 3 line; do
     [ -n "$line" ] || continue
     readarray -t -d $'\t' f < <(printf '%s' "$line")   # empty fields kept (a tab is IFS whitespace: read would drop them)
@@ -132,7 +137,7 @@ while IFS= read -r -u 3 line; do
         red=$( [ $rc = 0 ] || grep -m1 -E '^FAIL|RESULT: [0-9]+ FAILURE' "$log" )
         echo "warm_cold_rows: $row: PRIMED - its run ${ran} s (exit $rc; the card's wait ${waited} s)${red:+; its own red, printed: $red}"
     fi
-done 3< "$ROWS"
+done 3< <(printf '%s\n' "$ORDER")
 [ "$crashed" = 1 ] && exit 1
 [ "$again" = 1 ] && exit 75
 exit 0
