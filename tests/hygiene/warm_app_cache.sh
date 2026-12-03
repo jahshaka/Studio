@@ -466,6 +466,33 @@ out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}
 rm -f "$S/fresh"; out=$(cd "$S" && "$T/seedfx" --seed); rc=$?
 [ $rc = 1 ] && [ ! -f "$S/fresh" ] && ok "a stale seed met OUTSIDE the warm-up (no JAH_COLD_PRIME) fails at once, nothing seeded (the row never re-seeds under its cap)" ||
     no "the seed outside the warm-up: '$out' rc $rc"
+# A ROW THAT REQUIRES A FIXTURE GETS ITS SETUP FIRST (REDS-C5; lane A's find: shadercache.corrupt_layer.ceiling, primed alone,
+# copied a cache its .cold had never made and exited 1): the toy build's own ctest inventory (a CTestTestfile.cmake: f.setup
+# FIXTURES_SETUP Fz, f.part FIXTURES_REQUIRED Fz), the cold row f.part whose fake reds when the setup's product is missing.
+# F1 the setup runs first, inside the row's hold, by ctest (its order: setup, then part), the row PRIMED; F2 a setup that
+# fails leaves the row NOT PRIMED, the call exit 1, its last line naming the row and the setup. (red when the runner runs the
+# row alone: F1's order "part", its own red printed)
+cat > "$CB/CTestTestfile.cmake" <<CT
+add_test([=[f.setup]=] "/bin/sh" "-c" "[ ! -e $T/fx-fail ] || exit 1; echo setup >> $T/fx-order; mkdir -p $T/fxs; echo made > $T/fxs/made")
+set_tests_properties([=[f.setup]=] PROPERTIES FIXTURES_SETUP "Fz")
+add_test([=[f.part]=] "/bin/true")
+set_tests_properties([=[f.part]=] PROPERTIES FIXTURES_REQUIRED "Fz")
+CT
+printf '#!/bin/sh\n%s\necho part >> "%s/fx-order"\n[ -f "%s/fxs/made" ] || { echo "FAIL: its setup never ran"; exit 3; }\nexit 0\n' "$DCW" "$T" "$T" > "$T/partfx"
+chmod +x "$T/partfx"; CR2="$T/cold-rows-fx"
+printf 'f.part\t%s\t\t%s\t%s\n' "$T/cwd" "$(dcl f.part)" "$T/partfx" > "$CR2"
+rm -rf "$T/fx-order" "$T/fxs"; out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$CR2" --only cold-on); rc=$?
+[ $rc = 0 ] && [ "$(tr '\n' ' ' < "$T/fx-order" 2>/dev/null)" = "setup part " ] && echo "$out" | grep -q '^warm_cold_rows: f.part: PRIMED - its run [0-9]* s (exit 0;' &&
+    ok "F1: a cold row that requires a fixture gets its setup first (ctest's own inventory, in the row's hold): setup then part, PRIMED" ||
+    no "F1 the setup first: rc $rc order [$(tr '\n' ' ' < "$T/fx-order" 2>/dev/null)] '$(echo "$out" | grep '^warm_cold_rows' | tail -1)'"
+rm -rf "$T/fx-order" "$T/fxs" "$CS/f.part.driver-key"; : > "$T/fx-fail"
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$CR2" --only cold-on); rc=$?
+rm -f "$T/fx-fail"
+[ $rc = 1 ] && echo "$out" | grep -q "^warm_cold_rows: f.part: NOT PRIMED - its fixture's setup FAILED (f.setup, ctest exit 8)" &&
+    [ "$(echo "$out" | tail -1 | grep -c "A PRIME FAILED, NOT STAMPED: f.part (its fixture's setup FAILED: f.setup, ctest exit 8)")" = 1 ] &&
+    [ ! -e "$CS/f.part.driver-key" ] && [ ! -e "$T/fx-order" ] &&
+    ok "F2: a setup that fails leaves its row NOT PRIMED - not run, no stamp, the call exit 1 naming the row and the setup" ||
+    no "F2 a failed setup: rc $rc order [$(cat "$T/fx-order" 2>/dev/null)] '$(echo "$out" | tail -2)'"
 fi
 if want coldcall; then
 # THE CALL's OWN CASES (tooling.warm_cold_calls) start from every listed cold row primed - alone, its three rows listed first

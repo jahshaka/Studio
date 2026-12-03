@@ -951,7 +951,7 @@ cold_boot() {
          "(${prices##*/}${unpriced:+; unpriced:$unpriced}): $names"
     t0=$(date +%s)
     ( H="$TESTS/warm-cold-home"; rm -rf "$H"; mkdir -p "$H"
-      HOME="$H" JAH_WARM_KEY="$KEY" JAH_COLD_ONLY="$names" JAH_COLD_WAIT="$WAIT" env -u __GL_SHADER_DISK_CACHE $(cov_env cold-on) nice -n 10 \
+      HOME="$H" JAH_WARM_KEY="$KEY" JAH_COLD_ONLY="$names" JAH_COLD_WAIT="$WAIT" JAH_COLD_CTEST_DIR="$BUILD" env -u __GL_SHADER_DISK_CACHE $(cov_env cold-on) nice -n 10 \
           bash "$SRC/tests/support/warm_cold_rows.sh" "$COLDROWS" "$deadline" "$LOGS/cold-on"; rc=$?; rm -rf "$H"; exit $rc ) > "$log" 2>&1
     rc=$?
     wall=$(( $(date +%s) - t0 ))
@@ -983,8 +983,8 @@ cold_boot() {
         return 1
     fi
     if [ $rc = 1 ]; then
-        echo "warm-app-cache: the cold-on boot FAILED after ${wall} s - A PRIME FAILED, NOT STAMPED: $(grep -E '^warm_cold_rows: .*: NOT PRIMED - (its run CRASHED|the seed is not fresh|its builds ABANDONED)' "$log" |
-             sed -E 's/^warm_cold_rows: ([^:]*): NOT PRIMED - (its run CRASHED|the seed is not fresh after its run|its builds ABANDONED) \(([^)]*)\).*/\1 (\2: \3)/' | tr '\n' ';' | sed 's/;$//; s/;/; /g')" \
+        echo "warm-app-cache: the cold-on boot FAILED after ${wall} s - A PRIME FAILED, NOT STAMPED: $(grep -E "^warm_cold_rows: .*: NOT PRIMED - (its run CRASHED|the seed is not fresh|its builds ABANDONED|its fixture's setup FAILED)" "$log" |
+             sed -E "s/^warm_cold_rows: ([^:]*): NOT PRIMED - (its run CRASHED|the seed is not fresh after its run|its builds ABANDONED|its fixture's setup FAILED) \(([^)]*)\).*/\1 (\2: \3)/" | tr '\n' ';' | sed 's/;$//; s/;/; /g')" \
              "- ${n} other row(s) primed and stamped; each row's log in $LOGS/cold-on"
         return 1
     fi

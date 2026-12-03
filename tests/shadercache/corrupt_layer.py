@@ -276,7 +276,7 @@ def cold(jahengine, script, env, cache):
     shutil.rmtree(pristine, ignore_errors=True)
     b0 = boot(jahengine, script, "boot 0, cold on an empty cache", env)
     if not b0:
-        FAILS.append("boot 0 did not run: no part can")
+        law(False, "boot 0 did not run: no part can")
         return
     law(b0["compiled"] > 0, "(0) boot 0 compiled %d (the count a cold generation compiles)" % b0["compiled"])
     shutil.copytree(cache, pristine)
@@ -291,7 +291,7 @@ def cases(part, jahengine, script, env, cache, sr, ck):
         with open(pristine + ".count") as f:
             b0 = {"compiled": int(f.read())}
     except (OSError, ValueError) as e:
-        FAILS.append("boot 0's cache is not there (%s): the fixture %s.cold did not run" % (e, ROW))
+        law(False, "boot 0's cache is not there (%s): the fixture %s.cold did not run" % (e, ROW))
         return
     ran = 0
     for case, name, how, corrupt, layer in CASES[part]:
@@ -331,7 +331,7 @@ def cases(part, jahengine, script, env, cache, sr, ck):
             "(3) case %s's save made it whole: %s; %s decodes to %d of its raw %d" % (case, why, name, back,
                                                                                     raw_of(cache, name)))
     if ran != len(CASES[part]):
-        FAILS.append("%d of the %d cases ran" % (ran, len(CASES[part])))
+        law(False, "%d of the %d cases ran" % (ran, len(CASES[part])))
 
 
 def main():

@@ -26,7 +26,13 @@
 # THE CONTRACT: the line is read from the ROW's output, so a row whose command wraps the engine and keeps its stdout passes
 # any line starting `rayquery: the process end ABANDONED` through to its own; source.abandon_line_pinned holds the engine's
 # text and this grep, and runs every cold row that wraps the engine (found in the rows file, never a list) with a fake engine.
-# EXIT: 0 every row run PRIMED; 1 a prime CRASHED or ABANDONED its builds (a defect: the row's own, never environmental); 75
+# A ROW THAT REQUIRES A FIXTURE GETS ITS SETUP FIRST (REDS-C5; lane A's find, spikes/shader-reds-2/triage-corrupt_layer.ceiling.txt:
+# shadercache.corrupt_layer.ceiling, run alone, copied a cache its .cold had never made and exited 1, printing nothing): with
+# JAH_COLD_CTEST_DIR (the build; scripts/warm-app-cache.sh sets it) a row's fixture setups are ctest's own
+# (tests/support/cold_setups.py), run INSIDE the row's hold before its command, through ctest itself (`ctest -R ^(<setups>)$
+# -FC .*`: their own setups included, no cleanup - the setup's product is what the row reads); a setup that fails leaves the
+# row NOT PRIMED ("its fixture's setup FAILED": exit 1 below, the row named). Without the variable (a toy) none is looked for.
+# EXIT: 0 every row run PRIMED; 1 a prime CRASHED, ABANDONED its builds or its fixture's setup FAILED (a defect: the row's own, never environmental); 75
 # the card stayed held past a row's wait or the call's end came - the rows left are named and the next call primes them.
 # THE STARTUP SEEDS' OWN FRESHNESS (URGENT #139): a seed row (its command `... --seed [--seed-dir <name>]`) keys its seed on
 # the Studio build too (the app's global pass), so a Studio commit makes it stale while the cold-on stamp still holds:
@@ -65,6 +71,7 @@ LOCK="$(cd "$(dirname "$0")/../.." && pwd)/scripts/gpu-exclusive.sh"; WAITMAX=${
 mkdir -p "$LOGS"
 [ -s "$ROWS" ] || { echo "warm_cold_rows: no cold rows ($ROWS)"; exit 0; }
 crashed=0; again=0
+SETUPS=""; [ -n "${JAH_COLD_CTEST_DIR:-}" ] && SETUPS=$(python3 -I "$(dirname "$0")/cold_setups.py" "$JAH_COLD_CTEST_DIR" "$ROWS")
 while IFS= read -r -u 3 line; do
     [ -n "$line" ] || continue
     readarray -t -d $'\t' f < <(printf '%s' "$line")   # empty fields kept (a tab is IFS whitespace: read would drop them)
@@ -84,9 +91,16 @@ while IFS= read -r -u 3 line; do
     done
     w=$(( left - ${JAH_COLD_MIN_LEFT:-30} )); [ "$w" -ge 1 ] || w=1; [ "$w" -le "$WAITMAX" ] || w=$WAITMAX
     log="$LOGS/$row.log"; t0=$(date +%s)
+    su=$(printf '%s\n' "$SETUPS" | awk -F '\t' -v r="$row" '$1 == r { print $2 }')   # (its fixture setups, | joined)
     ( cd "$wd" && exec env "${unsets[@]}" "${sets[@]}" JAH_COLD_PRIME=1 "$LOCK" --wait-max "$w" --label "warm-app-cache (cold-on: $row)${JAH_WARM_KEY:+ at $JAH_WARM_KEY}" \
-          bash -c 'b=$(( $1 - $(date +%s) )); [ "$b" -ge 1 ] || b=1; shift; exec timeout --kill-after=10 "$b" "$@"' \
-          cold-bound "$DEADLINE" "${cmd[@]}" ) < /dev/null > "$log" 2>&1
+          bash -c 'dl=$1; su=$2; cdir=$3; shift 3
+              if [ -n "$su" ]; then
+                  echo "cold-setup: $su"
+                  ctest --test-dir "$cdir" -R "^($(printf "%s" "$su" | sed "s/[.]/[.]/g"))\$" -FC ".*" --output-on-failure ||
+                      { echo "cold-setup: FAILED (ctest exit $?)"; exit 1; }
+              fi
+              b=$(( dl - $(date +%s) )); [ "$b" -ge 1 ] || b=1; exec timeout --kill-after=10 "$b" "$@"' \
+          cold-bound "$DEADLINE" "$su" "${JAH_COLD_CTEST_DIR:-}" "${cmd[@]}" ) < /dev/null > "$log" 2>&1
     rc=$?
     wall=$(( $(date +%s) - t0 ))
     waited=$(sed -n 's/^gpu-lock: waited \([0-9]*\)\(\.[0-9]*\)\{0,1\} s$/\1/p' "$log" | head -1); waited=${waited:-0}
@@ -98,7 +112,11 @@ while IFS= read -r -u 3 line; do
     bad=$(grep -m1 -oE 'Jahshaka crashed|VK_ERROR_OUT_OF_DEVICE_MEMORY|VK_ERROR_DEVICE_LOST' "$log")
     gone=$(grep -m1 -oE '^rayquery: the process end ABANDONED [0-9]+' "$log" | grep -oE '[0-9]+$')
     seedrow=0; chk=(); for a in "${cmd[@]}"; do [ "$a" = --seed ] && { seedrow=1; a=--seed-check; }; chk+=("$a"); done
-    if [ $rc = 124 ] || [ $rc = 137 ]; then
+    if grep -q '^cold-setup: FAILED' "$log"; then
+        echo "warm_cold_rows: $row: NOT PRIMED - its fixture's setup FAILED ($su, $(grep -m1 '^cold-setup: FAILED' "$log" |
+             sed 's/^cold-setup: FAILED (\(.*\))$/\1/')) after ${ran} s - its log $log"
+        crashed=1
+    elif [ $rc = 124 ] || [ $rc = 137 ]; then
         echo "warm_cold_rows: $row: NOT PRIMED - killed at the call's end after ${ran} s (exit $rc): the next call primes it"
         again=1
     elif [ -n "$bad" ] || [ $rc -ge 128 ]; then
