@@ -23,6 +23,8 @@
 // shadercache.app.cold_gate_gap / .warm_gate_gap (`--gap cold|warm`, no launch) — THE GATE's GAP LAW read from run 1's /
 //                 run 2's kept numbers (cold-run.json / warm-run.json, written before any law of the run): its own row, so
 //                 its red never silences the chain (gateGapLaw);
+// app.window_at_once (`--window-at-once`, no launch) — run 1's window shown at the UI thread's first turn after the
+//                 gate (windowAtOnceLaw);
 // shadercache.app.clean (`--clean`, no launch) — the FIXTURES_CLEANUP: the home removed after every
 //                 part that ran (ctest's order, URGENT #133):
 //   run 1, cold : the cache reports itself enabled and located, the startup
@@ -389,6 +391,30 @@ int gateCoreLaw(const QString &home)
     return failures ? 1 : 0;
 }
 
+/// app.window_at_once (SHADER-REDS-2, OPEN_REDS 0.9 "no row guards the splash's 1-s wait"; `--window-at-once`, no launch)
+/// - THE EDITOR SHOWS AT ONCE AFTER THE STARTUP GATE, read from run 1's kept numbers (cold-run.json: the app's own gate,
+/// shadercache.app.cold's launch). The law, by the gate's published state and never a wall clock: the main window was
+/// SHOWN at the UI thread's first turn after the gate returned (atGate.windowAtFirstTurn == 1) - every path shows it
+/// before the loop turns, and a wait for anything in between turns the loop first (QSplashScreen::finish waited out its
+/// 1-s bound there for a window shown later, on every launch: REDS-C2 f763f003e, 1112 -> ~110 ms). CONTROL: the probe
+/// ran (the field is present and not -1: the loop turned before the script's first act) - a missing run file or field
+/// FAILS.
+int windowAtOnceLaw(const QString &home)
+{
+    const QString file = home + QStringLiteral("/cold-run.json");
+    std::printf("== app.window_at_once: the window shows at the UI thread's first turn after the gate (run 1: %s)\n",
+                qPrintable(file));
+    QFile f(file);
+    const QJsonObject runObj = f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object() : QJsonObject();
+    const QJsonObject at = runObj.value("async").toObject().value("atGate").toObject();
+    const int turn = at.contains("windowAtFirstTurn") ? at.value("windowAtFirstTurn").toInt() : -2;
+    std::printf("   atGate.windowAtFirstTurn = %d (1 shown, 0 not yet, -1 the loop never turned, -2 absent)\n", turn);
+    CHECK(turn == 0 || turn == 1, "CONTROL: run 1 kept the probe's reading (the loop turned after the gate)");
+    CHECK(turn == 1, "the window was shown at the UI thread's first turn after the gate (nothing waited between)");
+    std::printf(failures ? "RESULT: %d FAILURE(S)\n" : "RESULT: PASS\n", failures);
+    return failures ? 1 : 0;
+}
+
 }  // namespace
 
 int main(int argc, char **argv)
@@ -405,10 +431,12 @@ int main(int argc, char **argv)
                         (QString::fromLocal8Bit(argv[2]) == QStringLiteral("cold") ||
                          QString::fromLocal8Bit(argv[2]) == QStringLiteral("warm"));
     const bool gateCoreRow = mode == QStringLiteral("--gate-core");
+    const bool windowAtOnceRow = mode == QStringLiteral("--window-at-once");
     if (!churnRow && !clearedRow && !coldRow && !warmRow && !warmSavedRow && !killedRow && !gapRow && !gateCoreRow &&
-        mode != QStringLiteral("--clean")) {
-        std::printf("usage: test_shader_cache_app --cold | --warm | --warm-saved | --cleared | --gap cold|warm | --gate-core | --clean | "
-                    "--killed | --churn (one row a launch, URGENT #136; --gap and --gate-core launch nothing)\n");
+        !windowAtOnceRow && mode != QStringLiteral("--clean")) {
+        std::printf("usage: test_shader_cache_app --cold | --warm | --warm-saved | --cleared | --gap cold|warm | --gate-core | "
+                    "--window-at-once | --clean | --killed | --churn (one row a launch, URGENT #136; --gap, --gate-core and "
+                    "--window-at-once launch nothing)\n");
         return 64;
     }
 
@@ -419,6 +447,7 @@ int main(int argc, char **argv)
     // THE GAP ROWS READ, THEY LAUNCH NOTHING (no part marker, no home made: a missing home is their FAIL)
     if (gapRow) return gateGapLaw(home, QString::fromLocal8Bit(argv[2]));
     if (gateCoreRow) return gateCoreLaw(home);
+    if (windowAtOnceRow) return windowAtOnceLaw(home);
     if (mode == QStringLiteral("--clean")) {
         // THE FIXTURE's CLEANUP (shadercache.app.clean): the home the cold, warm and cleared rows shared, removed after every
         // part that ran - no launch, no card. A PART THAT DID NOT END GREEN (red, or killed at the cap: its `.started`
