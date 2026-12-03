@@ -546,7 +546,7 @@ add_dependencies(test_gi_card_residency JahshakaEngineMedia)
 # law's fewest frames): each run to B's rest is its own row, and a row that COMPARES two runs REQUIRES the other's Run, written
 # by that row to work/card_residency/<run>.snapshot (saveRun / loadRun: the cards, the rates, the rooms, the placements, the
 # band face's hits; stamped with this build - a snapshot of another build is REFUSED, never compared):
-#   gi.card_residency.walk     the walk A -> B, (7)'s convex edge; writes walk.snapshot                 (FIXTURES_SETUP walk)
+#   gi.card_residency.walk     the walk A -> B; writes walk.snapshot                                    (FIXTURES_SETUP walk)
 #   gi.card_residency.teleport the teleport at B against the walk: (1) (2) (3); writes teleport.snapshot
 #                              REQUIRES walk.snapshot - wrong, walk = teleport would be judged against another walk
 #   gi.card_residency_pinned   the teleport pinned to the walk's placement: (6) - REQUIRES walk.snapshot (the placement and
@@ -554,7 +554,7 @@ add_dependencies(test_gi_card_residency JahshakaEngineMedia)
 #   gi.card_residency_crowded  the compaction (4) - one run, nothing required
 #   gi.card_residency_late     the late first reader (5) - REQUIRES teleport.snapshot (the read set it must keep resident)
 #   gi.card_residency_held.in  the band card held resident at B; writes held_in.snapshot
-#   gi.card_residency_held.out the band card held absent at B: (8) L1 against held_in.snapshot, and THE NO POP (its own run)
+#   gi.card_residency_held.out the band card held absent at B: (8) L1 against held_in.snapshot
 #                              - REQUIRES held_in.snapshot (the resident set and the band face's hits with the card in)
 # Every row boots on the shared warm engine cache (fresh_home.sh --warm); a writer's green run promotes what it compiled, so a
 # reader boots on it - as the reader's run once followed the writer's in one process. Each checks (7)'s store at rest over its
@@ -581,10 +581,10 @@ set_tests_properties(gi.card_residency_late PROPERTIES FIXTURES_REQUIRED "gi_car
 set_tests_properties(gi.card_residency_held.in PROPERTIES FIXTURES_SETUP gi_card_residency_held_in)
 set_tests_properties(gi.card_residency_held.out PROPERTIES FIXTURES_REQUIRED gi_card_residency_held_in
                      DEPENDS gi.card_residency_held.in)
-# (FRAMES: each row's own count as its fixture prints it, measured 2026-11-21 at the split's first runs)
-foreach(_rf "gi.card_residency.walk|361" "gi.card_residency.teleport|197" "gi.card_residency_pinned|197"
-            "gi.card_residency_crowded|289" "gi.card_residency_late|216" "gi.card_residency_held.in|209"
-            "gi.card_residency_held.out|290")
+# (FRAMES: each row's own count as its fixture prints it, measured 2026-12-03 at ROW-BUDGET-2's tip)
+foreach(_rf "gi.card_residency.walk|333" "gi.card_residency.teleport|239" "gi.card_residency_pinned|239"
+            "gi.card_residency_crowded|327" "gi.card_residency_late|239" "gi.card_residency_held.in|265"
+            "gi.card_residency_held.out|258")
     string(REPLACE "|" ";" _p "${_rf}")
     list(GET _p 0 _r)
     list(GET _p 1 _f)

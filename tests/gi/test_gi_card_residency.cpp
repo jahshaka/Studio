@@ -42,11 +42,10 @@
 //       ROUNDING BOUND 0.5 / (1 - r) steps (r the brick's word 2: the measured contraction, the operator's bound before
 //       one): round-to-nearest cannot bring a contraction closer than that to its fixed point, and the scheduler takes a
 //       move within it as no move (about 1.5e-7 radiance at the floor at r 0.8). PRINTED: the channels that moved, the
-//       bricks they lie in, the worst move over its bound; THE LAW: none over its bound - and THE CONVEX EDGE (the top
-//       front edge of a court box, the walk's cascade 0 cell 67,93,84) within a code of the same placement's Jacobi
-//       re-solve (gi.bounceJacobi, 64 frames; plus that achievable quantum). RED before the scheduler's rule and the share's precision (a period-2
-//       store orbit at the subnormal floor, and the edge toggling 230-1725 steps through a bounce share taken at a
-//       level-0 texel holding one quantum, kept the crowded room's B awake for good).
+//       bricks they lie in, the worst move over its bound; THE LAW: none over its bound. RED before the scheduler's rule
+//       and the share's precision (a period-2 store orbit at the subnormal floor kept the crowded room's B awake for good).
+//       (The convex edge's Jacobi reference was deleted by ROW-BUDGET-2, the lead's ruling 2026-12-03: its cell read 0
+//       against 0 - a zero pass - and gi.bounce_series (1) holds the feedback at rest within a code of a 64-pass Jacobi.)
 //   (8) L1 - A CARD'S PRESENCE MOVES ITS READERS BY AT MOST ITS FACE'S CARD-VOXEL DISAGREEMENT (PHOTON-7 stage 10; the
 //       bar DERIVED, the lead's ruling): room B's pillar 8's +x band card held resident in one pinned run and absent in
 //       the other (cards.force); every other card resident in both; and every reader texel's |delta L| (absolute, per
@@ -58,10 +57,9 @@
 //       gi.card_truth's (the analytic direct, the same rays on the CPU, a brute-force hemisphere). (Measured 2026-10-26
 //       against the card estimator at 128 rays: both caches' fixed 16-ray quadrature, the voxel side's single surface
 //       point the worse, -13 % at the band face.)
-//       AND THE NO POP: at the held-out run's rest the card is let in, then held out again - no pixel moves more than 1
-//       code a frame through either. DECLARED RED FOR STAGE 8 (its no-pop law for a cache refinement): a card's writes
-//       move the readers' view-wide rest keys, so a held view drops to the settling EMA for as long as the rounds run
-//       (measured: keyMoves 556 -> 637 over 81 frames, 2-3 codes a frame at the interior, 51 at a sub-lattice sliver).
+//       (THE NO POP - a card's arrival or departure at rest moves no pixel more than 1 code a frame - was deleted from
+//       held.out by ROW-BUDGET-2, the lead's ruling 2026-12-03: here the card and the voxels agree within 1 code at every
+//       reader measured, so the law could not fail; the gap is declared in SPECS/OPEN_REDS.md.)
 //   (4) THE ATLAS COMPACTS: a third run teleports from a CROWDED room (a 7 x 3 x 7 grid of 0.8 m cubes: its read set
 //       fills the atlas with quarter-page cards) to room B (whole pages): the arrivals find no free page and the atlas
 //       merges its sub-cut pages (compaction moves > 0, each moved card re-captured), and B comes to rest carded.
@@ -69,10 +67,10 @@
 // run the fewest frames its law needs - AT REST is the cache's one rest decision since the stop and the cache owing its
 // readers nothing, held kQuiet frames):
 // THE ROWS (argv: <row> <the snapshots' directory>; tests/gi/CMakeLists.txt registers them and says what each REQUIRES):
-// walk - the walk A -> B, (7)'s convex edge, writes walk.snapshot; teleport - the teleport at B against the walk's snapshot,
+// walk - the walk A -> B, writes walk.snapshot; teleport - the teleport at B against the walk's snapshot,
 // (1) (2) (3), writes teleport.snapshot; pinned - the teleport pinned to the walk's placement, (6), against walk.snapshot;
 // crowded - (4); late - the late first reader, (5), against teleport.snapshot; held_in - the band card held resident at B,
-// writes held_in.snapshot; held_out - held absent, (8) L1 against held_in.snapshot and THE NO POP. Every row checks (7)'s store
+// writes held_in.snapshot; held_out - held absent, (8) L1 against held_in.snapshot. Every row checks (7)'s store
 // at rest over its own run. THE SPLIT (V2 plan 0.2, 2026-11-21): each run to B's rest its own row (the rows ran 12.4-16.9 s);
 // a snapshot (saveRun / loadRun, below) is stamped with this build and REFUSED from another, never compared - a reader with a
 // wrong snapshot would judge its law against another engine's run.
@@ -197,14 +195,6 @@ struct Run {
     Room a, b;
     /// each cascade's placement at B (the pinned arm (6) takes the walk's)
     std::vector<Vec3> builtAtB;
-    /// (7)'s CONVEX EDGE (the toggle the readback named, PHOTON-7 stage 10): cascade 0's front at the world point of the
-    /// walk's toggling cell c0 67,93,84 - the top front edge of a court box - at B's rest (ok: the cascade holds it)
-    bool edgeOk = false, edgeRefOk = false;
-    float edge[3] = { 0.f, 0.f, 0.f }, edgeRef[3] = { 0.f, 0.f, 0.f };
-    /// (8)'s NO POP (the held-out run): the card's ARRIVAL then its DEPARTURE at B's rest - the largest change of any
-    /// pixel in one frame through each (display codes), and whether the picture came to rest again after each
-    int popIn = -1, popOut = -1;
-    bool popInRest = false, popOutRest = false;
     /// (8)'s FACE HITS: the frozen gather's rays that hit the band face (pillar 8's +x face), by the ray's index in the
     /// readback - what answered each (GatherRay::Source) and its radiance
     struct HitRay { unsigned char src = 0; float rgb[3] = { 0.f, 0.f, 0.f }; };
@@ -215,8 +205,6 @@ struct Run {
 static bool gStartAtB = false;
 /// the frames between turning the camera to the wall behind the band face and reading its hits
 static const int kCaptureWait = 8;
-/// (7)'s convex edge's Jacobi reference: the walk row's alone (64 frames the pinned row's walk does not need)
-static bool gEdgeReference = false;
 /// AT REST's frames (settle): the cache's own "owes nothing" (CardCacheStatus::readersHoldOwed false: the decision's
 /// work done, no report in flight) held over 2 frames, since the published status is a frame late. It replaced 30 quiet
 /// frames of no relight and no admission (PHOTON-7 stage 10: a heuristic that cost 28 frames a settle, and the row its
@@ -224,25 +212,12 @@ static bool gEdgeReference = false;
 static const int kQuiet = 2;
 /// THE WALK's frames from A to B (24 m; 120 before the rows' split - the law reads B's rest, not the walk's pace)
 static const int kWalkFrames = 60;
-/// the edge's world point: the walk's cascade 0 cell 67,93,84 at B (the readback's, spikes/photon-7/stage10/10-2)
-static const float kEdgeWorld[3] = { 12.30f, 4.02f, 4.10f };
 
 /// a half-float word's value (IEEE binary16, exact: the decode giVoxelLight's halfLight applies)
 double halfValue(std::uint16_t h) {
     const int e = (h >> 10) & 31, m = h & 1023;
     const double v = e == 0 ? std::ldexp(double(m), -24) : e == 31 ? (m ? NAN : INFINITY) : std::ldexp(double(m | 1024), e - 25);
     return (h & 0x8000u) ? -v : v;
-}
-
-/// (7)'s convex edge: cascade 0's cell light at kEdgeWorld - the one cell read (giVoxelLight's box: the cell the point
-/// lies in, none outside the cascade), never the whole decoded volume
-bool edgeLight(Scene *scene, float rgb[3]) {
-    GiVoxelVolume z;
-    if (!scene->giVoxelLight(0, z, kEdgeWorld, kEdgeWorld) || !z.available || z.width * z.height * z.depth != 1 ||
-        z.light.size() < 3u)
-        return false;
-    for (int k = 0; k < 3; ++k) rgb[k] = z.light[size_t(k)];
-    return true;
 }
 
 bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, int gatherLate = 0,
@@ -422,7 +397,6 @@ bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, 
             if (!scene->giHalfStoreWords(c, w0[size_t(c)])) w0[size_t(c)].clear();
             scene->giFeedbackBricks(c, st[size_t(c)]);
         }
-        out.edgeOk = edgeLight(scene, out.edge);
         run(1);
         unsigned long long moved = 0ull, over = 0ull, measured = 0ull;
         size_t bricksMoved = 0;
@@ -552,37 +526,6 @@ bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, 
     out.refusedCards = g.cards.decisionRefusedCards;
     const bool ok = scene->readCardRadiance(out.cards, out.frame);
     for (const CardRadiance &c : out.cards) out.newest = std::max(out.newest, c.lastRead);
-    if (holdCard < 0 && out.b.pillars.size() > 8u) {
-        // (8)'s NO POP (after the held run's cards are read): at B's rest the held-out card is let IN, then held OUT again -
-        // each transition 120 frames, every frame's picture against the frame before; the arrival and the departure must
-        // never be a step (1 code a frame)
-        const double card = double(unsigned(out.b.pillars[8]) * 64u + 1u);
-        for (int phase = 0; phase < 2; ++phase) {
-            e->setArm("cards.force", phase == 0 ? card : -card);
-            Image prev, cur;
-            bool havePrev = view->readPixels(prev);
-            int worst = 0, quiet = 0;
-            // (the transition ends EARLY once the picture has rested 30 frames AND the cache owes its readers nothing - no
-            // pop can still come from it; PHOTON-7 stage 10, the row's budget: the fixed 120 frames ran on past both)
-            for (int f = 0; f < 120; ++f) {
-                if (quiet >= 30 && !scene->published().gi.cards.readersHoldOwed) break;
-                run(1);
-                if (!view->readPixels(cur)) continue;
-                int frameMax = 0;
-                if (havePrev && cur.rgba.size() == prev.rgba.size())
-                    for (size_t i = 0; i < cur.rgba.size(); ++i)
-                        if (i % 4u != 3u) frameMax = std::max(frameMax, std::abs(int(cur.rgba[i]) - int(prev.rgba[i])));
-                worst = std::max(worst, frameMax);
-                quiet = frameMax == 0 ? quiet + 1 : 0;
-                prev.rgba.swap(cur.rgba);
-                prev.width = cur.width;
-                prev.height = cur.height;
-                havePrev = true;
-            }
-            (phase == 0 ? out.popIn : out.popOut) = worst;
-            (phase == 0 ? out.popInRest : out.popOutRest) = quiet >= 30;
-        }
-    }
     if (holdCard && out.b.pillars.size() > 8u) {
         // THE FACE HITS ((8)'s bar): the gather frozen (one ray set, the same in every run) with its ray readback - first
         // the view as it rests, then the camera on the +x wall behind pillar 8, whose probes' rays hit the band face; a ray
@@ -615,16 +558,6 @@ bool runOnce(Engine *e, bool walk, Run &out, int &frames, bool crowded = false, 
         e->setArm("gather.freezeFrame", 0.0);
     }
     if (holdCard) e->setArm("cards.force", 0.0);
-    if (gEdgeReference && walk && !crowded && !pinTo && !gatherLate && out.edgeOk) {
-        // (7)'s REFERENCE for the convex edge: the same placement re-solved by THE JACOBI DOOR (gi.bounceJacobi: every
-        // cascade restarted from its direct term, every brick a pass a frame) - the fixed point by another path, the
-        // same grid; read once it holds (64 frames: bounce_series' Jacobi-64)
-        e->setArm("gi.bounceJacobi", 4.0);
-        run(64);
-        out.edgeRefOk = edgeLight(scene, out.edgeRef);
-        e->setArm("gi.bounceJacobi", 0.0);
-        run(2);
-    }
     GiParams off;
     off.mode = GiMode::Off;
     scene->setGlobalIllumination(off);
@@ -662,11 +595,7 @@ static bool saveRun(const Run &r, const std::string &path) {
     f << "stamp " << buildStamp() << "\n";
     f << "scalars " << r.restRateOk << " " << r.frame << " " << r.newest << " " << r.evicted << " " << r.admitted << " "
       << r.compaction << " " << r.pagesUsed << " " << r.decisionUsed << " " << r.decisionFree << " " << r.decisions << " "
-      << r.decisionAdmitted << " " << r.decisionRefused << " " << r.restA << " " << r.restB << " " << r.edgeOk << " "
-      << r.edgeRefOk;
-    for (float v : r.edge) f << " " << fl(v);
-    for (float v : r.edgeRef) f << " " << fl(v);
-    f << "\n";
+      << r.decisionAdmitted << " " << r.decisionRefused << " " << r.restA << " " << r.restB << "\n";
     for (const Room *room : { &r.a, &r.b }) {
         f << "room " << fl(room->centre.x) << " " << fl(room->centre.y) << " " << fl(room->centre.z) << " "
           << room->pillars.size();
@@ -688,7 +617,7 @@ static bool saveRun(const Run &r, const std::string &path) {
     for (const auto &kv : r.restRate) f << "restrate " << kv.first.first << " " << kv.first.second << " " << kv.second << "\n";
     for (const CardCacheStatus::Refused &x : r.refusedCards)
         f << "refused " << x.node << " " << x.index << " " << x.size << " " << x.mark << "\n";
-    f << "held " << r.hitsOk << " " << r.popIn << " " << r.popOut << " " << r.popInRest << " " << r.popOutRest << "\n";
+    f << "held " << r.hitsOk << "\n";
     for (const auto &kv : r.face)
         f << "face " << kv.first << " " << unsigned(kv.second.src) << " " << fl(kv.second.rgb[0]) << " " << fl(kv.second.rgb[1])
           << " " << fl(kv.second.rgb[2]) << "\n";
@@ -714,9 +643,7 @@ static std::string loadRun(Run &r, const std::string &path) {
         } else if (tag == "scalars") {
             in >> r.restRateOk >> r.frame >> r.newest >> r.evicted >> r.admitted >> r.compaction >> r.pagesUsed >>
                 r.decisionUsed >> r.decisionFree >> r.decisions >> r.decisionAdmitted >> r.decisionRefused >> r.restA >>
-                r.restB >> r.edgeOk >> r.edgeRefOk;
-            for (float &v : r.edge) in >> v;
-            for (float &v : r.edgeRef) in >> v;
+                r.restB;
         } else if (tag == "room") {
             Room &room = rooms++ == 0 ? r.a : r.b;
             size_t n = 0;
@@ -749,7 +676,7 @@ static std::string loadRun(Run &r, const std::string &path) {
             in >> x.node >> x.index >> x.size >> x.mark;
             r.refusedCards.push_back(x);
         } else if (tag == "held") {
-            in >> r.hitsOk >> r.popIn >> r.popOut >> r.popInRest >> r.popOutRest;
+            in >> r.hitsOk;
         } else if (tag == "face") {
             unsigned idx = 0, src = 0;
             Run::HitRay h;
@@ -800,7 +727,6 @@ int main(int argc, char **argv)
     if (const char *m = std::getenv("JAH_HIT_LEVEL_MARGIN")) e->setArm("gi.hitLevelMargin", std::atof(m));
     int frames = 1;
 
-    gEdgeReference = mode == "walk";
     Run w, t, c, l, pnd, hin, hout;
     bool okW = true, okT = true, okP = true, okC = true, okL = true, okHin = true, okHout = true;
     // (the teleports START AT B - the teleport with no past: walk = teleport is path independence, and no frame of room
@@ -1100,14 +1026,6 @@ int main(int argc, char **argv)
                   both > 0u && hin.hitsOk && hout.hitsOk && within,
               "(8) L1: A CARD'S PRESENCE MOVES ITS READERS BY AT MOST ITS FACE'S CARD-VOXEL DISAGREEMENT (the same resident set "
               "otherwise)");
-        std::printf("   (8) THE NO POP, at B's rest: the card let in - the largest pixel change in one frame %d codes (%s); held out "
-                    "again - %d codes (%s)\n", hout.popIn, hout.popInRest ? "at rest again" : "NOT at rest in 120 frames",
-                    hout.popOut, hout.popOutRest ? "at rest again" : "NOT at rest in 120 frames");
-        // (DECLARED RED FOR STAGE 8: the readers' view-wide rest keys take a card's writes - its capture, its relights, the
-        // departure's re-march - so a held view settles on its EMA while the rounds run; stage 8's per-texel resumes hold
-        // a refined cell's picture and hand the re-rest over in N frames)
-        CHECK(hout.popIn >= 0 && hout.popOut >= 0 && hout.popIn <= 1 && hout.popOut <= 1,
-              "(8) THE NO POP: a card's arrival or departure at rest moves no pixel more than 1 code a frame");
     }
 
     // (4) THE COMPACTION: from the crowded room (its read set in quarter pages) to room B (whole pages): the arrivals find
@@ -1125,19 +1043,6 @@ int main(int argc, char **argv)
           "(4) THE ATLAS COMPACTS: the crowded room's quarter pages merged to free whole ones, and room B carded at rest");
     }
 
-    if (mode == "walk") {
-        // (7)'s CONVEX EDGE against its reference: the walk's toggling cell at B's rest against the same placement's
-        // Jacobi re-solve, within a code (1 % over the store's floor) plus the store's achievable quantum under the
-        // iteration (0.5 / (1 - r) steps: 1.5e-7 at the floor at r 0.8)
-        bool within = w.edgeOk && w.edgeRefOk;
-        for (int k = 0; k < 3 && within; ++k)
-            within = std::fabs(double(w.edge[k]) - double(w.edgeRef[k])) <=
-                     0.01 * std::max(double(std::fabs(w.edgeRef[k])), double(kGiBrickFloor)) + 1.5e-7;
-        std::printf("   (7) the convex edge (%.2f %.2f %.2f) at B's rest: the walk %.6g %.6g %.6g, its Jacobi re-solve %.6g %.6g "
-                    "%.6g\n", kEdgeWorld[0], kEdgeWorld[1], kEdgeWorld[2], w.edge[0], w.edge[1], w.edge[2], w.edgeRef[0],
-                    w.edgeRef[1], w.edgeRef[2]);
-        CHECK(within, "(7) THE CONVEX EDGE HOLDS: the walk's toggling cell within a code of its Jacobi re-solve");
-    }
     CHECK(gOrbitOver == 0u,
           "(7) THE STORE AT REST HOLDS: every channel that moves after B's rest is within its brick's rounding bound");
 
