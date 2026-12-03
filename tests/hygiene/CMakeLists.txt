@@ -806,6 +806,14 @@ jah_ship_row(source.shell_boundaries)   # THE SHIP SET (TEST-CUT-1)
 set_tests_properties(source.shell_boundaries PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.shell_boundaries)
 
+# source.mirror_prune - A BUILD's MEDIA IN bin/ IS A MIRROR OF ITS SOURCE SET (TEST-ARCHIVE-1, the lead's ruling
+# 2026-12-03): cmake/CopyResources.cmake runs cmake/MirrorPrune.cmake before its copy_directory, so a file removed from
+# app/ or scenes/ leaves every build's bin/ too. A toy on its own scratch source and copy; see the script's header.
+add_test(NAME source.mirror_prune
+         COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/mirror_prune.sh" "${CMAKE_SOURCE_DIR}" "${CMAKE_COMMAND}")
+set_tests_properties(source.mirror_prune PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.mirror_prune)
+
 # source.half_store_rounded (REDS-1 item 5): an rgba16f image store TRUNCATES on NVIDIA 595.x (measured: gi.card_truth's
 # stored texels all in (-1.25, 0] half-float steps), so every half-float store rounds first - jahRoundHalf
 # (jah_half_round.glsl / the piece JahHalfRound). Every imageStore into an rgba16f / rg16f / r16f image of the ray jobs,
@@ -1066,7 +1074,8 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.rough_lobe_transport source.gate_pace source.test_arms_unreachable source.webgpu_census source.ray_seam
     source.display_guard_toy source.on_demand_rows source.on_demand_toy source.no_box_paths source.brick_list_bounded
     source.feedback_wake_rule source.feedback_pending_carry source.scene_time_one_meaning source.ray_views_cached source.card_report_layout source.ray_loops_bounded
-    source.view_ray_origin source.engine_headers source.script_names source.no_ray_route source.one_lighting_model)
+    source.view_ray_origin source.engine_headers source.script_names source.no_ray_route source.one_lighting_model
+    source.mirror_prune)
 jah_builds(none ROWS source.abandon_line_pinned)   # the sources and <build>/tests/test-cold-rows.txt (written at generate time)
 # the warm-up's key of this build (scripts/warm-app-cache.sh --key: the app's printed shader identity; the cold key: it and the staged media; the toys' header copy: the engine's build id):
 jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS tooling.warm_app_cache tooling.warm_short tooling.warm_cold_rows

@@ -17,22 +17,37 @@ foreach(dir ${dirs})
 endforeach()
 endmacro()
 
-# Copy Jahshaka data folders after a successful build
+# THE DATA FOLDERS BESIDE THE BINARY ARE A MIRROR OF THE SOURCE SET (TEST-ARCHIVE-1, the lead's ruling 2026-12-03; forward-only:
+# a file removed from app/ or scenes/ is gone from EVERY build, not only a fresh one). One target per folder, a dependency of
+# the app (a build of the app alone syncs them), re-run when the set changes and only then: a file of it edited (DEPENDS),
+# added or removed (the CONFIGURE_DEPENDS glob re-configures; the set's hash is in the command, so a removal re-runs it too).
+# MirrorPrune.cmake first removes what the source no longer has, then copy_directory adds and refreshes the rest - the old
+# POST_BUILD copy_directory only ever added (the retired Showroom.zip stayed in bin/scenes/ of every older build) and ran
+# only when the app relinked.
 set(DataDirs app scenes)
 foreach(dir ${DataDirs})
-if (APPLE)
+	if (APPLE)
+		set(_dataDest ${DestDir}/${APP_OUTPUT_NAME}.app/Contents/MacOS/${dir})
+	else()
+		set(_dataDest ${DestDir}/${dir})
+	endif()
+	file(GLOB_RECURSE _dataFiles CONFIGURE_DEPENDS LIST_DIRECTORIES false "${PROJECT_SOURCE_DIR}/${dir}/*")
+	file(GLOB_RECURSE _dataNames LIST_DIRECTORIES false RELATIVE "${PROJECT_SOURCE_DIR}/${dir}" "${PROJECT_SOURCE_DIR}/${dir}/*")
+	string(SHA1 _dataSet "${_dataNames}")   # the set's NAMES, never the tree's path (CODING_RULES § 6)
+	set(_dataStamp ${CMAKE_BINARY_DIR}/CMakeFiles/data-mirror-${dir}.stamp)
 	add_custom_command(
-		TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
+		OUTPUT ${_dataStamp}
+		COMMAND ${CMAKE_COMMAND} -DSRC=${PROJECT_SOURCE_DIR}/${dir} -DDST=${_dataDest} -DSET=${_dataSet}
+				-P ${PROJECT_SOURCE_DIR}/cmake/MirrorPrune.cmake
 		COMMAND ${CMAKE_COMMAND} -E copy_directory
 				${PROJECT_SOURCE_DIR}/${dir}
-				${DestDir}/${APP_OUTPUT_NAME}.app/Contents/MacOS/${dir})
-else()
-	add_custom_command(
-		TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
-		COMMAND ${CMAKE_COMMAND} -E copy_directory
-				${PROJECT_SOURCE_DIR}/${dir}
-				${DestDir}/${dir})
-endif()
+				${_dataDest}
+		COMMAND ${CMAKE_COMMAND} -E touch ${_dataStamp}
+		DEPENDS ${_dataFiles} ${PROJECT_SOURCE_DIR}/cmake/MirrorPrune.cmake
+		COMMENT "Mirroring ${dir}/ beside the binary"
+		VERBATIM)
+	add_custom_target(JahshakaData_${dir} DEPENDS ${_dataStamp})
+	add_dependencies(${CMAKE_PROJECT_NAME} JahshakaData_${dir})
 endforeach()
 
 # The downloader used to be copied into Contents/MacOS/downloader.app. It was
