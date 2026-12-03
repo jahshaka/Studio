@@ -343,6 +343,21 @@ void checkComplete(const char *who, Scene *s)
     check(!c.incomplete && c.incompleteFrames == 0ull, w);
 }
 
+/// A COLD ROW JOINS ITS BUILDS BEFORE ITS END (REDS-C5; engine.build_sets_live's rule, URGENT #255): the process's exit
+/// DETACHES a ray build still in flight and it stores nothing (OgreEngine::shutdownRayQuery -> RayQueryTier::abandonAhead),
+/// so a run that ended with the reflection's cold create in flight (~74 s in the driver, measured) left this exe's driver
+/// cache cold - its own cold-on prime included (warm_cold_rows.sh: NOT PRIMED, ABANDONED) - and every later run met the same
+/// cold create past kQuietCap: red for good. Joined here (Engine::waitForAsyncShaders joins the ray builds), after the
+/// laws are read, the prime stores them; a primed run has nothing left to join.
+void joinBuildsInFlight(Engine *e)
+{
+    const unsigned inFlight = e->published().shaders.rayBuildsInFlight;
+    if (inFlight == 0u) return;
+    e->waitForAsyncShaders();
+    std::printf("   the ray builds still in flight at the laws' end joined before the exit (%u pipelines; a cold driver "
+                "cache's prime)\n", inFlight);
+}
+
 void drop(Engine *e, Room &r)
 {
     e->destroyView(r.view);
@@ -508,6 +523,7 @@ int main(int argc, char **argv)
         std::snprintf(w, sizeof(w), "(4) at rest (after %d frames): over %d frames %llu ahead passes, %llu requests", took,
                       kRestWatch, restAfter.aheadPasses - rest.aheadPasses, restAfter.submitted - rest.submitted);
         check(took >= 0 && restAfter.aheadPasses == rest.aheadPasses && restAfter.submitted == rest.submitted, w);
+        joinBuildsInFlight(e);
         drop(e, r);
         std::printf("\n%s (%d failures, %d frames)\n", g_fail ? "FAIL" : "PASS", g_fail, frames);
         return g_fail ? 1 : 0;
@@ -577,6 +593,7 @@ int main(int argc, char **argv)
         std::snprintf(w, sizeof(w), "(2) at rest (after %d frames): %llu slot passes over %d frames (0)", took,
                       cards().requestOnlyPasses - restPasses, kRestWatch);
         check(took >= 0 && cards().requestOnlyPasses == restPasses, w);
+        joinBuildsInFlight(e);
         drop(e, r);
         std::printf("\n%s (%d failures, %d frames)\n", g_fail ? "FAIL" : "PASS", g_fail, frames);
         return g_fail ? 1 : 0;
@@ -660,6 +677,7 @@ int main(int argc, char **argv)
         std::snprintf(w, sizeof(w), "(1) A == B == A' exactly: %016llx / %016llx / %016llx", (unsigned long long)A,
                       (unsigned long long)B, (unsigned long long)A2);
         check(A == B && B == A2, w);
+        joinBuildsInFlight(e);
         drop(e, r);
         std::printf("\n%s (%d failures, %d frames)\n", g_fail ? "FAIL" : "PASS", g_fail, frames);
         return g_fail ? 1 : 0;
