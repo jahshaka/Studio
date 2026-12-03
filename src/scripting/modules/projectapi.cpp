@@ -153,7 +153,7 @@ QVector<VerbInfo> ProjectApi::verbs() const
           "same reason.",
           Needs::Window },
         { "openSample", "project.openSample(name, {discard}) -> bool",
-          "Opens one of the samples this tree ships, by base name (\"Matcaps\", \"Showroom 2\") or by an "
+          "Opens one of the samples this tree ships, by base name (\"Matcaps\", \"Showroom\") or by an "
           "Ogre port's display title — THE SAMPLE BROWSER'S OWN ROUTE, which imports the archive and then "
           "opens the imported world. The dialog's tiles take the same import (ProjectManager::openSampleArchive), "
           "so a script and a double-click take the same road; a tile asks a person about unsaved changes. It lands in the EDITOR: a sample is something to look at and edit, and the Player is a "

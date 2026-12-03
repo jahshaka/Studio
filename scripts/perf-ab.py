@@ -28,7 +28,7 @@ the one rig. In order, it:
      a percentage with its CI. The tree's three shas, its dirt and the clock state head the table.
 
 THE FIXTURE is one of:
-  sample:<Name>       a shipped sample (project.openSample — "Showroom 2", "Matcaps")
+  sample:<Name>       a shipped sample (project.openSample — "Showroom", "Matcaps")
   template:<t>        a new world: empty | basic | world (project.create's template)
   script:<file.js>    a script that builds the scene in a new empty world; it may define
                       perfAbStep(i), called before every frame the harness draws (to animate it).

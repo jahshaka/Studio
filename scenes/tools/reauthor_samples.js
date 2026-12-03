@@ -5,7 +5,7 @@
 // both):
 //
 //   TREE=<absolute path to the source tree>   OUT=<a scratch dir>
-//   for S in Matcaps "Mirror Room" Particles Physics Showroom "Showroom 2" \
+//   for S in Matcaps "Mirror Room" Particles Physics Showroom \
 //            "Skeletal Animation" "World Background"; do
 //       sed -e "s|@TREE@|$TREE|" -e "s|@SAMPLE@|$S|" -e "s|@OUT@|$OUT|" \
 //           $TREE/scenes/tools/reauthor_samples.js > $OUT/re.js
@@ -57,7 +57,7 @@ var RELIGHT = {                       // name -> { light: intensity }  (authored
     "Mirror Room":        { "KeyLight": 24.2, "FillLight": 14.92 },  // 1.4/1.1 22.9 3.2/2.8
     "Particles":          { "Spot Light": 220.82 },                 // 4.63 16.7 6.58
     "Physics":            { "Point Light": 17.43 },                 // 1    10   4
-    "Showroom 2":         { "Light0": 41.28, "Light1": 21.55, "Light2": 21.55 },
+    "Showroom":           { "Light0": 41.28, "Light1": 21.55, "Light2": 21.55 },
     "Skeletal Animation": { "Point Light": 1.09 },                  // 1    2.5  1
     "World Background":   { "Point Light": 17.43 }                  // 1    10   4
 };
@@ -65,7 +65,7 @@ var RELIGHT = {                       // name -> { light: intensity }  (authored
 // camera's ray goes through to the floor.
 var KEY_UV = {
     "Matcaps": [0.5, 0.85], "Mirror Room": [0.55, 0.72], "Particles": [0.75, 0.8],
-    "Physics": [0.65, 0.8], "Showroom 2": [0.5, 0.95],
+    "Physics": [0.65, 0.8], "Showroom": [0.5, 0.95],
     "Skeletal Animation": [0.3, 0.85], "World Background": [0.35, 0.85]
 };
 var CARD_REFLECTANCE = 0.18116;       // #767676, decoded
@@ -84,7 +84,7 @@ var PREVIEWS = {
     "Skeletal Animation": { file: "skeletal.png",   w: 1280, h: 720,  warm: 120, grade: "scene" },
     "World Background":   { file: "world.png",      w: 1920, h: 1080, warm: 120, grade: "scene" },
     "Mirror Room":        { file: "mirrorroom.png", w: 1280, h: 720,  warm: 120, grade: true },
-    "Showroom 2":         { file: "showroom2.png",  w: 1280, h: 720,  warm: 120, grade: true }
+    "Showroom":           { file: "showroom.png",   w: 1280, h: 720,  warm: 120, grade: true }
 };
 
 var PROBES = [{ x: 0.5, y: 0.5 }, { x: 0.25, y: 0.25 }, { x: 0.75, y: 0.25 },

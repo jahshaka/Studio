@@ -31,7 +31,7 @@
 
 var SCENES = "@SOURCE_DIR@/scenes";
 var FIXTURES = "@SOURCE_DIR@/tests/scripting/fixtures";
-var SAMPLES = ["Matcaps", "Mirror Room", "Particles", "Physics", "Showroom 2",
+var SAMPLES = ["Matcaps", "Mirror Room", "Particles", "Physics", "Showroom",
                "Skeletal Animation", "World Background"];
 
 function assert(cond, msg) {

@@ -78,12 +78,13 @@ var EXPECTED = {
     // ONE FLOOR since lane L13 (owner, 2026-09-12): the gallery stands on the
     // default floor, and the slab it used to lay over it is gone. That floor
     // is the Basic template's "Floor" cube since SAMPLES-1 (every sample).
-    // The half-size original ("Showroom") is retired (LEGACY_FLAGS row 23).
-    // SHOWROOM 2 (lane L14, owner 2026-09-12): the same generator at twice the
-    // size. 20 nodes — the Showroom's 22 without the new-scene template's
+    // THE SHOWROOM (lane L14, owner 2026-09-12; "Showroom" until its
+    // half-size original was retired and it took the plain name, LEGACY_FLAGS
+    // row 23): the same generator at twice the size. 20 nodes — the original's
+    // 22 without the new-scene template's
     // Directional Light and Point Light, which a sealed room cannot use (the
     // generator removes them). Its three lights are ALL the room has.
-    "Showroom 2": { exposureEv: -0.39, tier: "epic", nodes: 21, names: ["Floor", "Sphere_r0", "GoldTorus", "GreenTeapot", "Light0", "Sky Light"],
+    "Showroom": { exposureEv: -0.39, tier: "epic", nodes: 21, names: ["Floor", "Sphere_r0", "GoldTorus", "GreenTeapot", "Light0", "Sky Light"],
                     types: { mesh: 16, light: 4 }, lightsExactly: 4,
                     absent: ["Directional Light", "Point Light"] },
     // The Mirror Room: the reflections sample (scenes/tools/make_mirror_room.js).
@@ -400,14 +401,14 @@ var SCALE = {
         extent: { x: 11.31, y: 12.0, z: 21.0 }, cameraHeight: 16.11, fov: 45,
         objects: { "ball": { y: 2.48 }, "pipe": { y: 2.0 } }
     },
-    "Showroom 2": {
+    "Showroom": {
         // THE ONE SAMPLE OFF THE HUMAN-SCALE RULE, BY THE OWNER'S DECISION
         // (2026-09-12: "scale the entire Grand Showroom 2x, it's too small to
         // fly around in ... it should look the same, just larger"). It is the
         // Showroom's generator at S = 1 — the hall's original 23.5 m design
         // size under a 6.75 m ceiling with 3.4 m spheres — on the convention's
         // 45-degree lens, its saved camera scaled with the room. So every pin
-        // below is the Showroom's times two, and `envelope` widens exactly the
+        // below is the half-size original's times two, and `envelope` widens exactly the
         // two limits a fly-around hall breaks: the 48 m ceiling slab overhangs
         // the 40 m sample extent, and the 6.75 m interior is above the 4.5 m
         // human-height ceiling. The checker grows with the room: an 8 m repeat
@@ -476,7 +477,7 @@ function checkScale() {
     assert(b.nodes > 0, "scene.bounds measured geometry (" + b.nodes + " nodes)");
 
     // THE ENVELOPE, then the pins. A sample the owner deliberately authored
-    // off the convention (Showroom 2) names the limit it widens, and why, in
+    // off the convention (Showroom) names the limit it widens, and why, in
     // its own SCALE block — never here.
     var env = want.envelope || {};
     var extentMax = env.extentMax || ENVELOPE.extentMax;
@@ -1048,7 +1049,7 @@ if (PART === "first-run") {
         var floor = floors[0].id;
         var fm = material.get(floor);
         assert(("" + fm.baseColorMap).length > 0, "the default floor wears a texture");
-        // Showroom 2's checker grows with its room (its SCALE block says why).
+        // Showroom's checker grows with its room (its SCALE block says why).
         var checker = (SCALE[SAMPLE] && SCALE[SAMPLE].floorTextureScale) || 25;
         if (SAMPLE !== "World Background")
             assert(Math.abs(fm.textureScale - checker) < 1e-4,

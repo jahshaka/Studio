@@ -132,14 +132,14 @@ set_tests_properties(hdr.display_encode PROPERTIES TIMEOUT 60 LABELS "engine")
 set_tests_properties(hdr.display_encode PROPERTIES JAHSHAKA_TEST_FRAMES 336)
 
 # hdr.bloom_showroom — NO FULL-WIDTH BAND IN THE PRODUCT (BLOOM-1, the app half of
-# hdr.bloom_isotropic): Showroom 2 from its own camera, the editor's "scene" shot with
+# hdr.bloom_isotropic): Showroom from its own camera, the editor's "scene" shot with
 # bloom and at bloomAmount 0; every row's two end pixels agree within 2 codes unless a
 # pixel bright enough to bloom lies within a halo's reach of them. An app run on the
 # rig's display; a FRESH home per run (the sample is imported). A whole-scene proof: a
 # stage-close row (hdr.bloom_isotropic is the seconds-long merge guard of the same claim).
 # TIER document: the sample opens at its own saved World (the product's picture,
 # which a test tier would rewrite before the shot).
-set(JAH_BLOOM_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom 2.zip")
+set(JAH_BLOOM_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
 configure_file(scripts/bloom_showroom.js.in ${CMAKE_CURRENT_BINARY_DIR}/bloom_showroom.js @ONLY)
 set(_bloom_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-bloom_showroom)
 # (WARM: the boot's shader cache from the tree's shared app cache - cold, the row compiled every shader and ray

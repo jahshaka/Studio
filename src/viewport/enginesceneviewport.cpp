@@ -4402,7 +4402,7 @@ void EngineSceneViewport::beginSceneLoad()
     //
     // WHAT A LOAD IN PLACE ACTUALLY SHOWS, measured rather than reasoned (lane
     // STALE-VIEW-1; the captures and the per-sample table are in
-    // spikes/stale-view-1/). Four runs, Grand Showroom 2 and Matcaps both ways,
+    // spikes/stale-view-1/). Four runs, Grand Showroom and Matcaps both ways,
     // the screen sampled every ~57 ms with the viewport's own state on the same
     // clock, against the UNMODIFIED base:
     //
@@ -4479,7 +4479,7 @@ void EngineSceneViewport::beginSceneLoad()
 // A world used to arrive in ONE frame: the GI arm built from scratch, the probe
 // grid placed, every texture waited for, all on the UI thread, behind a cover
 // that hid the freeze rather than removing it (measured: 1,025 ms on Grand
-// Showroom 2). The work still has to happen; what changed is that a DRIVER
+// Showroom). The work still has to happen; what changed is that a DRIVER
 // frame of a world the user can already see takes one step of it and draws,
 // instead of all of it and not drawing.
 //

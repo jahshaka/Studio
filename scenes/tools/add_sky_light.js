@@ -61,7 +61,7 @@ var SAMPLES = [
     { name: "Matcaps",            archive: "Matcaps.zip",            preview: "matcaps.png",    w: 460,  h: 215,  sky: 1.0, lift: true },
     { name: "Particles",          archive: "Particles.zip",          preview: "particles.png",  w: 480,  h: 270,  sky: 1.0, lift: true },
     { name: "Physics",            archive: "Physics.zip",            preview: "physics.png",    w: 1920, h: 1080, sky: 1.0, lift: true },
-    { name: "Showroom 2",         archive: "Showroom 2.zip",         preview: "showroom2.png",  w: 1280, h: 720,  sky: 1.0, lift: true },
+    { name: "Showroom",           archive: "Showroom.zip",           preview: "showroom.png",   w: 1280, h: 720,  sky: 1.0, lift: true },
     { name: "Mirror Room",        archive: "Mirror Room.zip",        preview: "mirrorroom.png", w: 1280, h: 720,  sky: 1.0, lift: true },
     { name: "Skeletal Animation", archive: "Skeletal Animation.zip", preview: "skeletal.png",   w: 1280, h: 720,  sky: 1.0, lift: true },
     // A cubemap environment, not a grey backdrop: the old gain was 0.527 of it.

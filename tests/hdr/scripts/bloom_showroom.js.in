@@ -1,7 +1,7 @@
 // hdr.bloom_showroom — NO FULL-WIDTH BAND IN SHOWROOM 2 (lane BLOOM-1; the app half of
 // hdr.bloom_isotropic). The defect (spikes/light-band-1): the old bloom blurred a fixed
 // 256x256 target 65 taps across and 11 down, so every highlight became a band across
-// the whole frame at its own height — Showroom 2, from its own camera, showed two (the
+// the whole frame at its own height — Showroom, from its own camera, showed two (the
 // torus' highlight, the spheres' tops), present with bloom and gone at bloomAmount 0.
 //
 // THE CLAIM: at both ends of EVERY row of the editor's own picture ("scene" grade), the
@@ -13,7 +13,7 @@
 // A halo is a disc; a band is a row. The disc's reach is the ladder's (measured by
 // hdr.bloom_isotropic at 960 wide: a saturated hot spot's halo stays >= 1 code out to
 // ~1/4 of the width); kHaloReach is set wider than that.
-// THE SECOND BAR (worstAll): that exemption is wide (Showroom 2 has ~76 hot grid points and
+// THE SECOND BAR (worstAll): that exemption is wide (Showroom has ~76 hot grid points and
 // it skips ~928 of the 1080 row ends), so a band or a widened halo on an exempt row would
 // pass it. EVERY row end - bar the ones sitting on a hot point itself (within kCoreReach,
 // where the highlight's own core legitimately moves) - over kWorstAllBar (4) codes is judged
@@ -43,8 +43,8 @@ var kWorstAllBar = 4;               // codes, every row end not on a highlight (
 var proj = project.create("Bloom Showroom " + Date.now());
 assert(proj.length > 10, "project.create");
 var imported = project.importArchive(SHOWROOM);
-assert(imported && imported.guid, "importArchive(Showroom 2)");
-assert(project.open(imported.guid) === true, "project.open(Showroom 2)");
+assert(imported && imported.guid, "importArchive(Showroom)");
+assert(project.open(imported.guid) === true, "project.open(Showroom)");
 editor.frame(60);
 assert(world.override({ id: "bloom", value: 1 }).value === 1, "bloom is on");
 world.postFx({ bloomAmount: 1 });

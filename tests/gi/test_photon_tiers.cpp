@@ -295,10 +295,10 @@ static void testProbeBudget()
     // engine, so it carries the node at the shipped High shadow settings — a 2048
     // atlas: the probe node at 512 with four focused maps (a 512 x 2816 D32 atlas)
     // plus its 256^2 x 6 R32F scratch cube — and gi_verbs.pcc_budget holds the
-    // engine's own figure to the texture manager's on Showroom 2.
+    // engine's own figure to the texture manager's on Showroom.
     const unsigned long long kNode = 512ull * 2816ull * 4ull + 6ull * 256ull * 256ull * 4ull;
     CHECK(kNode == 7340032ull, "the probe shadow node at a 2048 atlas is 7.0 MiB (was counted as 8 MiB)");
-    const unsigned long long measured = 838987760ull;   // PHOTON-F12-PCC, Showroom 2 at Epic
+    const unsigned long long measured = 838987760ull;   // PHOTON-F12-PCC, Showroom at Epic
     CHECK(giProbeGridBytes(512u, true, kNode, 32u) == measured,
           "the WHOLE grid from its real terms (array + each capture's depth + the node + cubes) is the "
           "F12-PCC measurement");

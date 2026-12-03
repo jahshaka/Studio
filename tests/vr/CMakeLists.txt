@@ -176,7 +176,7 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/broken-openxr-runtime.json"
 # 105 s of two capture bundles whose one assertion is a timing ratio — a measurement,
 # so `quiet-box` too: no scoped gate runs it on a shared box.
 set(JAH_VR_BUDGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/vr-budget-bundles")
-set(JAH_VR_BUDGET_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom 2.zip")
+set(JAH_VR_BUDGET_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/vr_frame_budget.js.in"
                "${CMAKE_CURRENT_BINARY_DIR}/vr_frame_budget.js" @ONLY)
 

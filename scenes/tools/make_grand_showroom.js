@@ -1,6 +1,7 @@
-// Builds the GRAND SHOWROOM sample archive — scenes/"Showroom 2.zip" — from
-// nothing, and shoots its preview. (Its half-size original, the "Showroom"
-// variant at S = 0.5, is retired: SPECS/LEGACY_FLAGS.md row 23.)
+// Builds the GRAND SHOWROOM sample archive — scenes/Showroom.zip — from
+// nothing, and shoots its preview. (It was "Showroom 2" beside a half-size
+// original, the variant at S = 0.5; the original is retired and this one took
+// the plain name: SPECS/LEGACY_FLAGS.md row 23.)
 //
 // ONE ROOM, TWO SIZES (owner, 2026-09-12: "scale the entire Grand Showroom 2x,
 // it's too small to fly around in ... keep the layout of everything but make
@@ -10,7 +11,7 @@
 // table is the only place the two differ. One run per archive:
 //
 //   TREE=<absolute path to the source tree>
-//   sed -e "s|@TREE@|$TREE|" -e "s|@SAMPLE@|Showroom 2|" \
+//   sed -e "s|@TREE@|$TREE|" -e "s|@SAMPLE@|Showroom|" \
 //       $TREE/scenes/tools/make_grand_showroom.js > /tmp/grand.js
 //   cd <a scratch dir>
 //   HOME=<a scratch home> JAHSHAKA_DATA_ROOT=<a scratch data root> DISPLAY=<your Xvfb> \
@@ -91,7 +92,7 @@ var SAMPLE = "@SAMPLE@";
 // THE VARIANT. `S` is the room scale (see the header); the rest is where the
 // run writes and what the project is called.
 var VARIANTS = {
-    "Showroom 2": { S: 1.0, archive: "Showroom 2.zip", preview: "showroom2.png", project: "Grand Showroom 2" }
+    "Showroom": { S: 1.0, archive: "Showroom.zip", preview: "showroom.png", project: "Grand Showroom" }
 };
 var V = VARIANTS[SAMPLE];
 if (!V) throw new Error("make_grand_showroom: unknown @SAMPLE@ '" + SAMPLE + "' (one of " +

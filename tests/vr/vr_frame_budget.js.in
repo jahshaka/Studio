@@ -115,13 +115,13 @@ var guid = project.create("VR frame budget " + Date.now());
 assert(guid.length > 10, "project.create -> " + guid);
 arm("default");
 
-// ---- ARM 2: Showroom 2, the most expensive shipped scene ----------------
+// ---- ARM 2: Showroom, the most expensive shipped scene ----------------
 var imported = project.importArchive(SHOWROOM);
 assert(imported && imported.guid && imported.guid.length > 10,
-       "importArchive(Showroom 2) -> " + (imported ? imported.guid : "null"));
-assert(project.open(imported.guid) === true, "project.open(Showroom 2)");
+       "importArchive(Showroom) -> " + (imported ? imported.guid : "null"));
+assert(project.open(imported.guid) === true, "project.open(Showroom)");
 assert(scene.nodes().length >= 5,
-       "Showroom 2 opened with its content (" + scene.nodes().length + " nodes)");
+       "Showroom opened with its content (" + scene.nodes().length + " nodes)");
 arm("showroom");
 
 log("done");

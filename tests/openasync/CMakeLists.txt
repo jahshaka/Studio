@@ -13,7 +13,7 @@
 #   * quitting with an open in flight terminates the process cleanly,
 #   * AND (OPEN-COVER-2b) THE STREAMING ARM: with the loading cover off — the
 #     default — a create blocks no frame over 300 ms and draws no cover, the
-#     Showroom 2 open's worst frame is printed against the same 300 and
+#     Showroom open's worst frame is printed against the same 300 and
 #     asserted at 600 until PCC-BUDGET-1 lands, the watchdog reports no stall
 #     at its default 2,000 ms, app.openTimings() carries the CREATE's ledger,
 #     and project.createAsync hands back a guid before the world is installed,

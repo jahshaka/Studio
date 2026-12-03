@@ -1058,7 +1058,7 @@ QListWidget *ProjectManager::buildSampleList(const QMap<QString, QString> &entri
     }
 
     // fixed size that fits the grid cleanly: three columns, as many rows as
-    // the samples need (eight since Showroom 2, 2026-09-12 — three rows, the
+    // the samples need (eight — three rows, the
     // last one two thirds full; a 4x2 dialog is 200 px wider and buys nothing).
     const int sampleColumns = 3;
     const int sampleRows = std::max(1, (sampleList->count() + sampleColumns - 1) / sampleColumns);
@@ -1092,9 +1092,9 @@ QDialog *ProjectManager::prepareSampleBrowser()
     samples.insert("preview/physics.png",    "Physics");
     samples.insert("preview/tornado.png",    "Tornado");   // TORNADO-1 (scenes/tools/make_tornado.js)
     // The Grand Showroom at 2x (owner, 2026-09-12: "too small to fly around
-    // in") — the same generator at S = 1 (scenes/tools/make_grand_showroom.js).
-    // The original beside it is retired (SPECS/LEGACY_FLAGS.md row 23).
-    samples.insert("preview/showroom2.png",  "Showroom 2");
+    // in") — the generator at S = 1 (scenes/tools/make_grand_showroom.js); it
+    // was "Showroom" until the original beside it was retired (LEGACY_FLAGS 23).
+    samples.insert("preview/showroom.png",   "Showroom");
 
     QDir dir(AppPaths::shipped(Constants::SAMPLES_FOLDER));
     QListWidget *sampleList = buildSampleList(samples, dir.absolutePath());

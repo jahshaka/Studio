@@ -359,7 +359,7 @@ void EngineRenderDriver::tick(bool fromPresent)
         // NAME THE CAUSE, DO NOT GUESS IT (OPEN_COVER_SPEC §7). This line
         // used to say "shader/PSO compilation is the usual cause on the
         // first frame of a world" on EVERY slow frame — and OPEN-COVER-2a
-        // measured that it is usually wrong: on Grand Showroom 2 the first
+        // measured that it is usually wrong: on Grand Showroom the first
         // frame's 1,025 ms was 673 ms of PROBE GRID and 57 of cascades,
         // with the compiles a distant third. The frame knows which it was:
         // a streaming frame spends exactly one stage of the lighting arm,

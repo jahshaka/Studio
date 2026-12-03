@@ -26,12 +26,12 @@ function assert(cond, msg) {
 var SHOWROOM = "@JAH_ONE_WRITER_SHOWROOM@";
 app.engineErrors(true);
 var imported = project.importArchive(SHOWROOM);
-assert(imported && imported.guid, "importArchive(Showroom 2)");
-assert(project.open(imported.guid) === true, "project.open(Showroom 2)");
+assert(imported && imported.guid, "importArchive(Showroom)");
+assert(project.open(imported.guid) === true, "project.open(Showroom)");
 editor.frame(180);
 var g0 = world.giStatus();
 assert(g0.live === true && g0.cascades.length >= 2,
-       "Showroom 2 runs a cascade chain [" + g0.cascades.length + " cascades]");
+       "Showroom runs a cascade chain [" + g0.cascades.length + " cascades]");
 var n = g0.cascades.length;
 var refusals0 = g0.chainInjectionRefusals;
 console.log("ONEWRITER boot: cascades " + n + ", refusals " + refusals0 +

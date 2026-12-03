@@ -5,7 +5,7 @@
 // saved at its clean quit (the set the one-launch row held in memory at its open), and nothing of the sample's own
 // permutations, which this open compiles - the one-launch row's open, on the same cache state. Never the tree's shared
 // cache (the row's subject is the cold path: JAHSHAKA_COLD_BY_SUBJECT).
-var SAMPLE = "Showroom 2";
+var SAMPLE = "Showroom";
 function assert(cond, msg) {
     if (!cond) throw new Error("assert failed: [" + SAMPLE + "] " + msg);
     console.log("ok: [" + SAMPLE + "] " + msg);

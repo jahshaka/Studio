@@ -12,7 +12,7 @@ For more information see the LICENSE file
 // vr.frame_budget (archived: archive/tests/vr) — THE 90 Hz BAR'S RIG ARMS (lane V1-RIG item 5;
 // SPECS/PHOTON_SPEC.md §11 item 8, MASTER_QUEUE §681-C).
 //
-// The READER half. `vr_frame_budget.js` renders the default scene and Showroom 2
+// The READER half. `vr_frame_budget.js` renders the default scene and Showroom
 // in an OpenXR session with the eye render forced to the Quest Pro's size
 // (2160x2376 per eye — 10.26 Mpx of stereo target, five times a desktop 1080p)
 // and records the monitor's per-frame rows; this reads them.
@@ -62,7 +62,7 @@ For more information see the LICENSE file
 //
 // The MAX is reported with its worst pass named and that pass's nominal cost,
 // because on this rig a single frame's first compute pass after the big opaque
-// pass absorbs a queue wait that is not work: on Showroom 2 the "HDR meter
+// pass absorbs a queue wait that is not work: on Showroom the "HDR meter
 // clear" — a 256-bin clear with no draws, median 0.172 ms — read 21.851 ms on
 // exactly one frame of 180 while the opaque pass beside it never moved from 7.2
 // (p50 7.217, max 7.363), with 0 cascade rebuilds, 0 probe captures and 0 shader

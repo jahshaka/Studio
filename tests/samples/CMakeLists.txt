@@ -31,7 +31,7 @@
 # where it runs per sample against the owner's real first run.
 
 set(SOURCE_DIR ${CMAKE_SOURCE_DIR})
-set(_samples "Matcaps" "Mirror Room" "Particles" "Physics" "Showroom 2" "Skeletal Animation" "Tornado" "World Background")
+set(_samples "Matcaps" "Mirror Room" "Particles" "Physics" "Showroom" "Skeletal Animation" "Tornado" "World Background")
 
 set(CLEANSTART_PART first-run)   # (cleanstart.js.in's PART: every sample's first run; the Mirror Room's selection row below)
 foreach(SAMPLE IN LISTS _samples)
@@ -61,7 +61,7 @@ foreach(SAMPLE IN LISTS _samples)
 endforeach()
 
 # samples.cold_open.import / .open / .clean — THE OWNER'S FIRST RUN AFTER A WIPE (URGENT #48's follow-up, the lead's ruling
-# (b)): the smallest shipped sample (Showroom 2) imported and opened from a VIRGIN home on a COLD shader cache, the open's
+# (b)): the smallest shipped sample (Showroom) imported and opened from a VIRGIN home on a COLD shader cache, the open's
 # law alone - imported, opened, 120 frames, no engine error the suite does not tolerate. SPLIT BY PROOF, ONE ROW A LAUNCH
 # (ORPHAN-REDS-1, 2026-11-03, URGENT #136's form): the one-launch row was 47.34 s quiet, 56.18 s at load, and TIMED OUT at
 # 60.08 s (§3667: the boot's cold compile at the cap). A fixture chain on one home:
@@ -100,7 +100,7 @@ jah_gpu_row(samples.cold_open.import CLASS app TIER document
          COMMAND ${_cenv} $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --clear-shader-cache
                  --script ${CMAKE_CURRENT_BINARY_DIR}/cold_open_import.js
          WORKING_DIRECTORY ${_chome}/run
-         DATA "samples/Showroom 2")
+         DATA "samples/Showroom")
 set_tests_properties(samples.cold_open.import PROPERTIES
     ENVIRONMENT "HOME=${_chome};JAHSHAKA_DATA_ROOT=${_chome}/.local/share/Jahshaka"
     LABELS "scripting"
@@ -112,7 +112,7 @@ set_tests_properties(samples.cold_open.import PROPERTIES
 jah_gpu_row(samples.cold_open.open CLASS app TIER document
          COMMAND ${_cenv} $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_BINARY_DIR}/cold_open_open.js
          WORKING_DIRECTORY ${_chome}/run
-         DATA "samples/Showroom 2")
+         DATA "samples/Showroom")
 set_tests_properties(samples.cold_open.open PROPERTIES
     ENVIRONMENT "HOME=${_chome};JAHSHAKA_DATA_ROOT=${_chome}/.local/share/Jahshaka"
     LABELS "scripting"
@@ -205,8 +205,8 @@ endif()
 if(TEST samples.cleanstart.Physics)
     set_property(TEST samples.cleanstart.Physics PROPERTY JAHSHAKA_TEST_FRAMES 1466)
 endif()
-if(TEST samples.cleanstart.Showroom_2)
-    set_property(TEST samples.cleanstart.Showroom_2 PROPERTY JAHSHAKA_TEST_FRAMES 1300)
+if(TEST samples.cleanstart.Showroom)
+    set_property(TEST samples.cleanstart.Showroom PROPERTY JAHSHAKA_TEST_FRAMES 1300)
 endif()
 if(TEST samples.cleanstart.Skeletal_Animation)
     set_property(TEST samples.cleanstart.Skeletal_Animation PROPERTY JAHSHAKA_TEST_FRAMES 1449)

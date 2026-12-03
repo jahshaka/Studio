@@ -145,14 +145,14 @@ set_tests_properties(scripting.e2e.editor_controls.timing PROPERTIES
     LABELS "scripting;measure")
 
 # gi_verbs.offscreen_contract — D4-PHOTON-TIERS §2.2: the declared offscreen picture table
-# (world.tierTable().offscreen) held against the renderer on Showroom 2 at High — the scene-grade
+# (world.tierTable().offscreen) held against the renderer on Showroom at High — the scene-grade
 # screenshot runs the tier's gather and traced reflections, the plain grade (declared lower)
 # runs neither. A pixel claim, in the Epic pool.
-set(JAH_OFFSCREEN_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom 2.zip")
+set(JAH_OFFSCREEN_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
 # gi_verbs.pcc_budget — PCC-BUDGET-1: the probe grid under the tier's WHOLE-grid VRAM budget on
-# Showroom 2 with the rays off (Epic keeps the measured 32, High cuts to its budget's 19), the
+# Showroom with the rays off (Epic keeps the measured 32, High cuts to its budget's 19), the
 # total asserted by the renderer's arithmetic and by the texture manager.
-set(JAH_PCC_BUDGET_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom 2.zip")
+set(JAH_PCC_BUDGET_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
 # gi_verbs.planar_records — PLANAR-RECORDS-1: the hit decode's list on the Mirror Room at Epic
 # and on a planar mirror floor under 30 movers — no record dropped, the counts printed.
 set(JAH_PLANAR_RECORDS_MIRROR "${CMAKE_SOURCE_DIR}/scenes/Mirror Room.zip")
@@ -456,10 +456,10 @@ set_tests_properties(scripting.e2e.tray_panel PROPERTIES
     TIMEOUT 60)
 
 # gi.one_writer — ONE WRITER PER VOXEL VOLUME (PHOTON-WRITER-1): a drag and a
-# lamp moving while the camera walks, on Showroom 2, read against the engine's
+# lamp moving while the camera walks, on Showroom, read against the engine's
 # own books (world.giStatus's chainInjectionRefusals / chainInjectionsPeakFrame).
 # A FRESH home per run (the sample is imported).
-set(JAH_ONE_WRITER_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom 2.zip")
+set(JAH_ONE_WRITER_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
 configure_file(scripts/gi_one_writer.js.in ${CMAKE_CURRENT_BINARY_DIR}/gi_one_writer.js @ONLY)
 set(_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-one_writer)
 # THE HOME VIRGIN, THE SHADER CACHE WARM (PHOTON-7 stage 11, the lead's ruling): the row's law is the one-writer rule,
@@ -479,21 +479,21 @@ set_tests_properties(gi.one_writer PROPERTIES
     TIMEOUT 60)
 
 # gi.pcc_mirror.ray_tier (archived: archive/tests/gi) — AT A RAY TIER THE PROBE GRID IS NOT BUILT (PHOTON-F12-PCC), on
-# Showroom 2 at Epic: no grid with rays on, the grid with rays off, gone again with rays back
+# Showroom at Epic: no grid with rays on, the grid with rays off, gone again with rays back
 # on, and the roughness-0 sphere's reflection A/B against the grid's answer. The engine's books
 # for the same rule are gi.pcc_mirror (archived: archive/tests/gi)'s arm (i). A FRESH home per run (the sample is imported).
-set(JAH_PCC_RAY_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom 2.zip")
+set(JAH_PCC_RAY_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
 set(_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-pcc_ray_tier)
 set(JAH_PCC_RAY_OUT "${_home}/run/")
 file(MAKE_DIRECTORY ${_home}/run)
 
 # gi.chain_converge_scenes (archived: archive/tests/gi) — ONE AT-REST SWEEP IS THE CHAIN'S FIXED POINT on the
-# default scene and Showroom 2 at High (PHOTON-WRITER-1 SWEEPS-3; the room half is
+# default scene and Showroom at High (PHOTON-WRITER-1 SWEEPS-3; the room half is
 # gi.chain_converge (archived: archive/tests/gi)): from a perturbed history a second sweep changes no byte of
 # any cascade's light (world.giVoxelStats's lightDigest). Fresh home per run.
 # STAGE-CLOSE (lane D6B-GATE-SHAPE; audit §3c, verdict STAGE-CLOSE): 80 s for the claim gi.chain_converge (archived: archive/tests/gi)
 # (9 s) holds at every push; an engine change still selects it in its own scoped gate.
-set(JAH_CONVERGE_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom 2.zip")
+set(JAH_CONVERGE_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
 set(_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-chain_converge_scenes)
 file(MAKE_DIRECTORY ${_home}/run)
 
@@ -919,7 +919,7 @@ jah_pool_arm(editor tier ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_pool_tier.js 3)
 # per pool plus its boot, at the arms' measured prices (scripts/gate-times.txt pool.X::arm). A family
 # over it is SPLIT into pools of <= 60 s of arms (gi_verbs/gi_verbs_b, editor_view/_b/_c,
 # shading_live/_b, world_sky/_b/_c — every arm keeps its name, its script, its assertions), and an
-# arm that measures a whole scene (a Showroom 2 / Mirror Room import) or alone runs over the
+# arm that measures a whole scene (a Showroom / Mirror Room import) or alone runs over the
 # budget moves to the family's `<pool>_stage` pool, labelled stage-close (the SHIP and the stage
 # close only). The suffix is an underscore, never a dot: the run log keys an arm as
 # <row>::<arm after the first dot>.
