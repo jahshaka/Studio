@@ -348,14 +348,14 @@ void checkComplete(const char *who, Scene *s)
 /// so a run that ended with the reflection's cold create in flight (~74 s in the driver, measured) left this exe's driver
 /// cache cold - its own cold-on prime included (warm_cold_rows.sh: NOT PRIMED, ABANDONED) - and every later run met the same
 /// cold create past kQuietCap: red for good. Joined here (Engine::waitForAsyncShaders joins the ray builds), after the
-/// laws are read, the prime stores them; a primed run has nothing left to join.
+/// laws are read, the prime stores them. A primed run may still hold builds at its end (ahead_picture joined 2 on a primed
+/// cache: spikes/reds-c5/repro-route-landing/r4) - landing from the cache, they cost it milliseconds, never a cold create.
 void joinBuildsInFlight(Engine *e)
 {
     const unsigned inFlight = e->published().shaders.rayBuildsInFlight;
     if (inFlight == 0u) return;
     e->waitForAsyncShaders();
-    std::printf("   the ray builds still in flight at the laws' end joined before the exit (%u pipelines; a cold driver "
-                "cache's prime)\n", inFlight);
+    std::printf("   the ray builds still in flight at the laws' end joined before the exit (%u pipelines)\n", inFlight);
 }
 
 void drop(Engine *e, Room &r)

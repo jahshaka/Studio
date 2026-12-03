@@ -930,7 +930,7 @@ driver_boot() {
 # cold_boot <boots left>: the cold rows not primed at the key, each once, uncapped, the driver's cache on, ONE AT A TIME,
 # each its own hold (warm_cold_rows.sh); each row the runner judged PRIMED gets its stamp, the rest are named
 cold_boot() {
-    local rest=$1 t0 rc wall log="$LOGS/cold-on.log" deadline todo names line row n
+    local rest=$1 t0 rc wall log="$LOGS/cold-on.log" deadline todo names line row n nobytes rs
     BUILT_KEY=$(built_key)
     todo=$(coldrows_left); names=$(printf '%s\n' "$todo" | cut -f1 | tr '\n' ' ' | sed 's/ *$//')
     room cold-on "$rest"
@@ -957,21 +957,31 @@ cold_boot() {
     wall=$(( $(date +%s) - t0 ))
     grep -E '^warm_cold_rows: ' "$log" | grep -v ': skipped (primed' | head -40
     RAN=1
-    mkdir -p "$COLD_SDIR"; n=0
+    mkdir -p "$COLD_SDIR"; n=0; nobytes=""
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         row=${line%%$'\t'*}
         if grep -qF "warm_cold_rows: $row: PRIMED" "$log"; then
             if ! row_carries "$line"; then   # (a stamp says warm only when the bytes it names exist: prime_carries)
-                echo "warm-app-cache: $row: PRIMED but NOT STAMPED - its prime carried no bytes (its own state: $(row_state "$line" |
-                     tr '\n' ' ' | sed 's/ $//; s/^$/none - no private driver cache, no seed/'))"
-                continue
+                rs=$(row_state "$line" | tr '\n' ' ' | sed 's/ $//')
+                echo "warm-app-cache: $row: PRIMED but NOT STAMPED - its prime carried no bytes (its own state:" \
+                     "${rs:-none - no private driver cache, no seed})"
+                nobytes="$nobytes $row"; continue
             fi
             cold_stamp "$line" > "$COLD_SDIR/$row.driver-key"; stamp_inputs "$COLD_SDIR/$row.driver-key" "$COLD_INPUTS"; n=$((n + 1))
             prime_publish "$row" "$line"
         fi
     done < "$COLDROWS"
     note_wall cold-on "$(grep -oE 'PRIMED - its run [0-9]+ s' "$log" | awk '{ s += $(NF - 1) } END { print s + 0 }')"
+    # A PRIME THAT CARRIED NO BYTES FAILS THE CALL, as an abandoned one does (REDS-C5's final read, the lead's ruling (a)): a cold
+    # line whose own state holds nothing - its private driver cache lost from its registration, the box's SHARED cache under
+    # it again - made nothing a later run can use, and a call that returned 0 over it re-primed it at every call unseen
+    if [ -n "$nobytes" ]; then
+        echo "warm-app-cache: the cold-on boot FAILED after ${wall} s - A PRIME CARRIED NO BYTES, NOT STAMPED:${nobytes}" \
+             "(a COLD row's own state - its exe's private driver cache, its seed - holds nothing: tests/CMakeLists.txt" \
+             "_jah_cold_driver_cache) - ${n} other row(s) primed and stamped; each row's log in $LOGS/cold-on"
+        return 1
+    fi
     if [ $rc = 1 ]; then
         echo "warm-app-cache: the cold-on boot FAILED after ${wall} s - A PRIME FAILED, NOT STAMPED: $(grep -E '^warm_cold_rows: .*: NOT PRIMED - (its run CRASHED|the seed is not fresh|its builds ABANDONED)' "$log" |
              sed -E 's/^warm_cold_rows: ([^:]*): NOT PRIMED - (its run CRASHED|the seed is not fresh after its run|its builds ABANDONED) \(([^)]*)\).*/\1 (\2: \3)/' | tr '\n' ';' | sed 's/;$//; s/;/; /g')" \
