@@ -118,15 +118,9 @@ struct McpClient
     int transferTimeoutMs = kTransferTimeoutMs;
 
     /// The app-side budget for one run_script call, sent as the tool's
-    /// `timeoutMs`. 0 means "transferTimeoutMs minus the margin", which is
-    /// what every suite wants; a case that deliberately shortens the transport
-    /// budget sets this by hand so the APP keeps working while the client
-    /// gives up (tests/shutdown/test_shutdown_order.cpp does exactly that).
-    int scriptTimeoutMs = 0;
-
+    /// `timeoutMs`: transferTimeoutMs minus the margin.
     int effectiveScriptTimeoutMs() const
     {
-        if (scriptTimeoutMs > 0) return scriptTimeoutMs;
         return qBound(1000, transferTimeoutMs - kScriptTimeoutMarginMs, 600000);
     }
 

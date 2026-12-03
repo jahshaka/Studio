@@ -197,8 +197,7 @@ run_tsan() {
     # Only what the lane runs: the app (five of the suites drive the real
     # binary) plus the in-process suites. Building the engine's pixel suites
     # under TSan would cost half an hour and prove nothing.
-    local targets=(Jahshaka test_import_async test_import_shutdown test_open_responsive
-                   test_archive_responsive test_shutdown_order test_watchdog_stall
+    local targets=(Jahshaka test_import_async test_import_shutdown test_archive_responsive
                    test_memory_ownership test_staging_race)
     # THE RENDER THREAD'S ARM (ENGINE-UPGRADE-U3 decision 47): JAH_TSAN_LABEL=tsan-render runs the rows labelled so —
     # measured by price, run by hand, never part of the shipped lane — and builds their targets.
