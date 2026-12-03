@@ -493,6 +493,25 @@ rm -f "$T/fx-fail"
     [ ! -e "$CS/f.part.driver-key" ] && [ ! -e "$T/fx-order" ] &&
     ok "F2: a setup that fails leaves its row NOT PRIMED - not run, no stamp, the call exit 1 naming the row and the setup" ||
     no "F2 a failed setup: rc $rc order [$(cat "$T/fx-order" 2>/dev/null)] '$(echo "$out" | tail -2)'"
+# F3 A SETUP THAT IS ITSELF A COLD ROW IS PRIMED BEFORE ITS DEPENDENTS, at a fresh key (the lead's ruling): a.part (requires Fq)
+# sorts before z.setup (its setup, itself a cold row); z.setup's ctest run fails until its own prime has warmed it (the
+# marker its prime writes, as a cold driver cache). The call primes z.setup first, then a.part (its setup now warm): both
+# PRIMED, exit 0. (red in file order: a.part's setup runs cold - NOT PRIMED, the call exit 1, at every new key)
+cat >> "$CB/CTestTestfile.cmake" <<CT
+add_test([=[z.setup]=] "/bin/sh" "-c" "[ -f $T/zwarm ] || exit 1; echo made > $T/zmade")
+set_tests_properties([=[z.setup]=] PROPERTIES FIXTURES_SETUP "Fq")
+add_test([=[a.part]=] "/bin/true")
+set_tests_properties([=[a.part]=] PROPERTIES FIXTURES_REQUIRED "Fq")
+CT
+printf '#!/bin/sh\n%s\necho z >> "%s/zorder"; : > "%s/zwarm"\nexit 0\n' "$DCW" "$T" "$T" > "$T/zfx"
+printf '#!/bin/sh\n%s\necho a >> "%s/zorder"\n[ -f "%s/zmade" ] || { echo "FAIL: its setup never ran"; exit 3; }\nexit 0\n' "$DCW" "$T" "$T" > "$T/afx"
+chmod +x "$T/zfx" "$T/afx"; CR3="$T/cold-rows-order"
+printf 'a.part\t%s\t\t%s\t%s\nz.setup\t%s\t\t%s\t%s\n' "$T/cwd" "$(dcl a.part)" "$T/afx" "$T/cwd" "$(dcl z.setup)" "$T/zfx" > "$CR3"
+rm -f "$T/zwarm" "$T/zmade" "$T/zorder"
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$CR3" --only cold-on); rc=$?
+[ $rc = 0 ] && [ "$(tr '\n' ' ' < "$T/zorder" 2>/dev/null)" = "z a " ] && [ -e "$CS/a.part.driver-key" ] && [ -e "$CS/z.setup.driver-key" ] &&
+    ok "F3: at a fresh key a setup that is itself a cold row is primed before its dependent (order z, a), both PRIMED, exit 0" ||
+    no "F3 the prime's order: rc $rc order [$(tr '\n' ' ' < "$T/zorder" 2>/dev/null)] '$(echo "$out" | grep -E '^warm_cold_rows|FAILED' | tr '\n' '|' | cut -c1-300)'"
 fi
 if want coldcall; then
 # THE CALL's OWN CASES (tooling.warm_cold_calls) start from every listed cold row primed - alone, its three rows listed first
