@@ -58,7 +58,12 @@ var shaders0 = app.asyncShaders();
 ok(project.openAsync(gB) === true, "project.openAsync started the open of B in place");
 var polls = 0, gone = false, sawNew = null, drawnUnder = 0, last = null, steady = null, cadenceBroken = 0;
 while (project.openState() === "opening" && ++polls < 200000) {
-    var s = app.openStats(), v = vr.state();
+    // THE SESSION FIRST, THEN THE OPEN (REDS-C6): the script runs beside the UI thread, which may reveal and draw a frame
+    // between two verbs. The host publishes the open's end BEFORE the cover drops (ProjectRunner::openStepTurn sets it,
+    // then stageReveal -> endSceneLoad lifts the cover), so a session read BEFORE an end still "" was read under the
+    // cover; read after it (the old order), a reveal and its first drawn frame between the two reads were judged under
+    // the cover (1 poll in 3 runs; 2 in 3 with 30 ms between the reads, 0 in 3 in this order).
+    var v = vr.state(), s = app.openStats();
     if (s.end !== "") break;   // revealed: the reads after the loop are the reveal's
     if (!v.active) { gone = true; continue; }   // A's session ended with A (the teardown)
     if (!gone) continue;                        // still A's
