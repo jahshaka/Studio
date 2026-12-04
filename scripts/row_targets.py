@@ -229,8 +229,11 @@ def uncovered(stamp_targets, needs, nj):
     return sorted(t for t in needs if t not in have and not ("all" in have and (t == "all" or t in nj.default)))
 
 
+# (never --test-dir: every caller hands _ctest_rows the test dir already resolved and runs `ctest -N` IN it - passing a relative
+# --test-dir again listed <dir>/<dir>, no rows, and `rig.sh run -- ctest --test-dir build-linux ...` built nothing and warmed
+# nothing: RLH1-S3's card run measured a STALE jahlab, ~10 min of card, 2026-12-04)
 CTEST_SELECT = {"-R", "--tests-regex", "-E", "--exclude-regex", "-L", "--label-regex", "-LE", "--label-exclude", "-I",
-                "--tests-information", "--test-dir", "-FA", "--fixture-exclude-any", "-FS", "--fixture-exclude-setup",
+                "--tests-information", "-FA", "--fixture-exclude-any", "-FS", "--fixture-exclude-setup",
                 "-FC", "--fixture-exclude-cleanup"}
 
 
@@ -266,7 +269,7 @@ def ensure(cmd, cwd, out=sys.stdout):
     jahlab was stale the same way): the rows a `ctest` in `cmd` selects (their targets, as row_targets) and every word of
     `cmd` that is an artefact of a build (an executable, or one handed to a script: its target, and the app it launches),
     built by `ninja` in their build dir (a current target costs ninja's no-op, ~0.1 s). (ok, lines); never refused for a
-    command that runs nothing a build makes."""
+    command that runs nothing a build makes; REFUSED for a `ctest` in a build whose selected rows cannot be read."""
     want = {}   # build dir -> set of targets
     words = [str(w) for w in cmd]
     for k, w in enumerate(words):
@@ -280,8 +283,10 @@ def ensure(cmd, cwd, out=sys.stdout):
                     bd = os.path.join(cwd, a.split("=", 1)[1])
             if os.path.isfile(os.path.join(bd, "build.ninja")):
                 rows = _ctest_rows(bd, args)
-                if rows:
-                    want.setdefault(os.path.realpath(bd), set()).update(row_targets(bd, rows)["targets"])
+                if not rows:   # (a ctest whose rows cannot be read is never run on binaries nobody checked: REFUSED, named)
+                    return False, [f"REFUSED (exit 2): the rows `ctest {' '.join(args)}` selects in {bd} cannot be read (ctest -N: "
+                                   "none) - their targets are unchecked; nothing run"]
+                want.setdefault(os.path.realpath(bd), set()).update(row_targets(bd, rows)["targets"])
             break
     for w in words:
         w = w.split("=", 1)[1] if w.startswith("-") and "=" in w else w

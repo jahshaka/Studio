@@ -13,6 +13,7 @@
 #   (g) the law's answer (row_boots.py <build>, rows on stdin): a COLD row cold-on alone, an unnamed row both pairs;
 #   (h) rig.sh run wraps its command in the step (row_boots.py --warm);
 #   (k) a cold row's cold-on is asked for the cold rows the run reaches alone (--cold-of; REDS-C2: one row primed all 37);
+#   (m) a RELATIVE ctest --test-dir names its rows (warmed and built), a selection that cannot be read is REFUSED;
 #   (l) rig.sh run --short warms BEFORE its hold (row_boots.py --warm-only): the short hold's span is the row alone; a long
 #       call's warm-up stays inside its hold; a refusing warm-up asks no hold.
 # Red once with the step removed (spikes/lane-c/red-once/tooling.rig_warm.txt); (l) red once on the rig.sh and row_boots.py
@@ -95,6 +96,22 @@ rig up > "$T/up.out" 2>&1 || bad "(l) rig.sh up on the fake server: $(tr '\n' '|
 [ $rc = 2 ] && [ "$(log)" = "warm $T/b --only engine-off,engine-on root=$T/store|" ] \
     && ok "(l) --short with a refusing warm-up: exit 2, no hold asked, no row" || bad "(l) --short refused: rc $rc, log '$(log)' $(tr '\n' '|' < "$T/out")"
 rig down > /dev/null 2>&1; read -r xp _ 2> /dev/null < "$T/tree/rig-xvfb.pid" && kill "$xp" 2> /dev/null   # (down kept it: its recorded pid)
+# (m) A RELATIVE --test-dir NAMES ITS ROWS (RLH1-S3, 2026-12-04: `rig.sh run -- ctest --test-dir build-linux -R ...` built nothing
+# and warmed nothing - row_targets' ctest -N ran IN the test dir with --test-dir again, <dir>/<dir>, no rows - and the card
+# measured a STALE jahlab): from the toy's root, `ctest --test-dir b -R '^e1$'` - its warm-up asked, then the row; and
+# row_targets.py --ensure on a build with build.ninja: the rows' targets built (ninja's own answer: current), and a selection
+# whose rows cannot be read REFUSED (exit 2, named), never run on unchecked binaries.
+: > "$L"; (cd "$T" && python3 "$RB" --warm -- ctest --test-dir b -R '^e1$' > "$T/out" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$(log)" = "warm $T/b --only engine-off,engine-on root=$T/store|row-e1|" ] \
+    && ok "(m) ctest --test-dir <relative>: its rows read, the warm-up asked, then the row" || bad "(m) --test-dir b: rc $rc, log '$(log)' $(tr '\n' '|' < "$T/out")"
+printf 'rule t\n  command = touch $out\nbuild stamp: t\nbuild all: phony stamp\ndefault all\n' > "$T/b/build.ninja"
+(cd "$T" && python3 "$T/tree/scripts/row_targets.py" --ensure -- ctest --test-dir b -R '^e1$' > "$T/en1.out" 2>&1); e1=$?
+(cd "$T" && python3 "$T/tree/scripts/row_targets.py" --ensure -- ctest --test-dir b -R '^nope$' > "$T/en2.out" 2>&1); e2=$?
+rm -f "$T/b/build.ninja" "$T/b/stamp" "$T/b/.ninja_log" "$T/b/.row-targets.pickle"
+[ $e1 = 0 ] && grep -q '^row_targets: the targets of what it runs (1: all) built first: REBUILT' "$T/en1.out" \
+    && [ $e2 = 2 ] && grep -q "^row_targets: REFUSED (exit 2): the rows .ctest --test-dir b -R ^nope\$. selects in $T/b cannot be read" "$T/en2.out" \
+    && ok "(m) --ensure with a relative --test-dir: the rows' targets built (all: REBUILT); rows that cannot be read REFUSED, nothing run" \
+    || bad "(m) --ensure: rc $e1/$e2 $(tr '\n' '|' < "$T/en1.out") $(tr '\n' '|' < "$T/en2.out")"
 # (i) THE LAW BY CLASS (#134's toy, moved here with the law from the lead's spec.py, URGENT #261): an engine row the engine pair,
 # an app row the app pair, a COLD row cold-on alone, a classless row none - unless it seeds a shared cache (fresh_home.sh --warm:
 # the app's; --cache engine: the engine's) or names a boot (JAH_BOOTS); an unknown class both pairs; a row the listing lacks both
