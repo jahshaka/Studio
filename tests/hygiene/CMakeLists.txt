@@ -288,6 +288,7 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME gate.selection_hash_order
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/gate_selection.py" --hash-order
                      "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}")
+    jah_ship_row(gate.selection_hash_order)   # THE SHIP SET (the lead promoted it, ROW-BUDGET-3 RULINGS.md 1)
     set_tests_properties(gate.selection_hash_order PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(gate.selection_hash_order)
     # source.shaders_spirv_valid (URGENT #89, PHOTON-7 10-4; rebuilt on the engine's own bytes, NONDET-1 F3, 2026-11-21) -
