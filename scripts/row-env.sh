@@ -7,16 +7,17 @@
 #                    ENVIRONMENT and ENVIRONMENT_MODIFICATION, TIMEOUT, class and the fixtures it requires.
 #   --run            RUNS it as ctest would: the registration's environment applied (ENVIRONMENT, then each
 #                    ENVIRONMENT_MODIFICATION op in order), in its working directory, at nice 10 on our CPUs (scripts/rig.sh
-#                    cpus); a GPU row (JAH_CLASS)
-#                    under this tree's scripts/gpu-exclusive.sh (at once inside a holder) and on an explicit DISPLAY
-#                    (never :0). A row that requires fixtures is REFUSED (their setups are ctest's: run `ctest -R`).
+#                    cpus); a GPU row (JAH_CLASS) only INSIDE A HOLD (JAH_GPU_LOCK_HELD=1) and on an explicit DISPLAY
+#                    (never :0) - outside one it is REFUSED with the one line that runs it, `scripts/rig.sh run row-env --
+#                    scripts/row-env.sh <build> <row> --run`, whose hold warms what the row needs first (URGENT #261).
+#                    A row that requires fixtures is REFUSED (their setups are ctest's: run `ctest -R`).
 #   --scratch <dir>  ...and WRITES NOTHING UNDER <build>: every path under <build>/tests in the command, the working
 #                    directory and the environment is mapped to <dir>/tests; a file the row names there is copied in (an
 #                    input), a directory starts empty (its outputs land in <dir>); a fresh_home.sh --warm row's shared cache
 #                    (<build>/tests/.shadercache[-<key>]) is COPIED with its stamps and the build's CMakeCache.txt, so the
 #                    home is warm exactly as the row's is - after this script checks the build's own warm stamp against
 #                    the build's key (URGENT #140's refusal, read at the real build: a cold cache is refused, never run).
-# exit: the row's own code; 2 refused (no such row, fixtures, no DISPLAY, a cold cache); 64 usage.
+# exit: the row's own code; 2 refused (no such row, fixtures, a GPU row outside a hold, no DISPLAY, a cold cache); 64 usage.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 [ "$#" -ge 2 ] || { echo "usage: row-env.sh <build> <row> [--run [--scratch <dir>]]" >&2; exit 64; }
@@ -56,6 +57,15 @@ if not run:
 if fixtures:
     print("row-env.sh: REFUSED - %s requires the fixtures %s, whose setups only ctest runs: `ctest --test-dir %s -R '^%s$'`"
           % (row, " ".join(fixtures), build, row), file=sys.stderr); sys.exit(2)
+# A GPU ROW BY HAND TAKES THE CARD THROUGH rig.sh run ONLY (URGENT #261, WARMUP-CLASS-1): its hold warms what the row's
+# registration needs before it (scripts/row_boots.py --warm reads this very command line); this script's own lock was a second
+# door with no warm-up - the row met a cold cache, fresh_home.sh refused, the warm-ups were ordered by hand. Inside a holder
+# (JAH_GPU_LOCK_HELD=1: rig.sh run, spec.sh) it runs at once.
+if gpu and os.environ.get("JAH_GPU_LOCK_HELD") != "1":
+    print("row-env.sh: REFUSED (exit 2) - a GPU row by hand runs inside a hold that warms it first: %s" % " ".join(
+          shlex.quote(a) for a in [os.path.join(here, "rig.sh"), "run", "row-env", "--", os.path.join(here, "row-env.sh"),
+                                   os.environ.get("ROW_ENV_GIVEN") or build, row, "--run"] + (["--scratch", scratch] if scratch else [])),
+          file=sys.stderr); sys.exit(2)
 # EVERY SPELLING OF THE BUILD (2026-11-20: a --scratch run in a tree configured under ~/Developer wrote into the tree's build -
 # <build> here is its REAL path (/mnt/work/...), the registration's paths carry the configured ~/Developer one, and nothing
 # matched): the real path, the path given and the spelling the build was configured under (CMakeCache's CMAKE_CACHEFILE_DIR)
@@ -88,10 +98,15 @@ if scratch:
         stamp = os.path.join(build, "tests", ".shadercache%s.warm-key" % ("-" + key if key else ""))
         have = open(stamp).readline().strip() if os.path.isfile(stamp) else ""
         if cur and have != cur:
-            print("row-env.sh: REFUSED - this build's %s cache is not warmed (%s, the build's key %s): run `spec.sh test` or "
-                  "`env -u DISPLAY %s %s --only %s-off` first (URGENT #195: no DISPLAY - it takes the tree's rig)" % (key or "app",
-                  have or "no warm-up recorded", cur, os.path.join(here, "warm-app-cache.sh"), build, key or "app"),
-                  file=sys.stderr); sys.exit(2)
+            # ONE command (URGENT #261): the warm-up at the root the rows read (JAH_SHADER_CACHE_ROOT, else the tree's recorded one)
+            try:
+                root = os.environ.get("JAH_SHADER_CACHE_ROOT", open(os.path.join(build, "tests", ".shadercache-root")).readline().strip())
+            except OSError:
+                root = ""
+            print("row-env.sh: REFUSED - this build's %s cache is not warmed (%s, the build's key %s): env -u DISPLAY %s%s %s "
+                  "--only %s-off" % (key or "app", have or "no warm-up recorded", cur,
+                  "JAH_SHADER_CACHE_ROOT=%s " % shlex.quote(root) if root else "", os.path.join(here, "warm-app-cache.sh"), build,
+                  key or "app"), file=sys.stderr); sys.exit(2)
         name = ".shadercache%s" % ("-" + key if key else "")
         src = os.path.join(build, "tests", name)
         if os.path.isdir(src):
@@ -132,11 +147,9 @@ if gpu:
     # A RIG DISPLAY ONLY (URGENT #195: scripts/display-guard.sh, the one definition - :0 was refused, :1 or :10.0 passed)
     if subprocess.run(["bash", os.path.join(here, "display-guard.sh"), "check", d]).returncode != 0:
         print("row-env.sh: REFUSED (exit 2) - a GPU row runs on a rig display (DISPLAY=:60-:99, your tree's Xvfb), never :0 "
-              "(got '%s'): %s up, then DISPLAY=$(%s display) %s" % (d, os.path.join(here, "rig.sh"), os.path.join(here, "rig.sh"),
-              " ".join(shlex.quote(a) for a in [os.path.join(here, "row-env.sh"), os.environ.get("ROW_ENV_GIVEN") or build, row,
-                                                 "--run"] + (["--scratch", scratch] if scratch else []))), file=sys.stderr); sys.exit(2)
-    if env.get("JAH_GPU_LOCK_HELD") != "1":
-        cmd = [os.path.join(here, "gpu-exclusive.sh"), "--label", "row-env " + row] + cmd
+              "(got '%s'): %s" % (d, " ".join(shlex.quote(a) for a in [os.path.join(here, "rig.sh"), "run", "row-env", "--",
+              os.path.join(here, "row-env.sh"), os.environ.get("ROW_ENV_GIVEN") or build, row, "--run"] +
+              (["--scratch", scratch] if scratch else []))), file=sys.stderr); sys.exit(2)
 # OUR CPUs (the box split with the Unreal session): the one setting, scripts/rig.sh cpus (WORKFLOW-STREAMLINE-1 5.8)
 rc = subprocess.run([os.path.join(here, "rig.sh"), "cpus"], capture_output=True, text=True)
 cpus = rc.stdout.strip()
