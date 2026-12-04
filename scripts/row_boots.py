@@ -21,7 +21,11 @@ never cold-on. Boots come in the warm-up's order.
                                   them now, nested in the hold, before any row) - then <cmd> is run. The cache root the rows
                                   read: JAH_SHADER_CACHE_ROOT when set, else the root the tree's warm-up recorded
                                   (<build>/tests/.shadercache-root, fresh_home.sh's own rule). A warm-up that fails or refuses:
-                                  its exit, its one line to run, and no row run."""
+                                  its exit, its one line to run, and no row run.
+  row_boots.py --warm-only -- <cmd>   BEFORE A SHORT HOLD (rig.sh run --short): the same warm-up, then exit with its code -
+                                  <cmd> not run. A short hold holds only its row (P1-NRC1-S5: a cold warm-up inside a --short 60
+                                  hold held the card 111 s, an OVERRUN charged to its caller); the cold boots each take the
+                                  card themselves, as warm-app-cache.sh does."""
 import json
 import os
 import re
@@ -112,7 +116,7 @@ def rows_of(cmd, cwd):
     return None, []
 
 
-def warm(cmd, cwd):
+def warm(cmd, cwd, where="inside this hold, before any row (URGENT #261; a cold boot runs now, nested in the hold)"):
     """The warm-up the rows of `cmd` need, run before them (rc 0: warm now, or nothing to warm)."""
     bd, rows = rows_of(cmd, cwd)
     if not rows:
@@ -133,8 +137,7 @@ def warm(cmd, cwd):
             root = ""
         if root:
             env["JAH_SHADER_CACHE_ROOT"] = root
-    print(f"rig.sh: the rows to run ({len(rows)}) need the warm-up {', '.join(boots)} - asked inside this hold, before any row "
-          f"(URGENT #261; a cold boot runs now, nested in the hold)", flush=True)
+    print(f"rig.sh: the rows to run ({len(rows)}) need the warm-up {', '.join(boots)} - asked {where}", flush=True)
     rc = subprocess.run([os.path.join(HERE, "warm-app-cache.sh"), bd, "--only", ",".join(boots)] + narrow, env=env,
                         cwd=cwd).returncode
     if rc:
@@ -143,6 +146,12 @@ def warm(cmd, cwd):
 
 
 def main(argv):
+    if argv[:1] == ["--warm-only"]:
+        cmd = argv[2:] if argv[1:2] == ["--"] else argv[1:]
+        if not cmd:
+            print(__doc__, file=sys.stderr)
+            return 64
+        return warm(cmd, os.getcwd(), "BEFORE the short hold (its cold boots each take the card themselves)")
     if argv[:1] == ["--warm"]:
         cmd = argv[2:] if argv[1:2] == ["--"] else argv[1:]
         if not cmd:

@@ -16,7 +16,9 @@
 #                            <cmd> on the tree's rig, holding the card: this tree's scripts/gpu-exclusive.sh --label <label>
 #                            (the ticket queue, the hold log, the hold's cgroup). --short S (1-90) DECLARES the hold short - one
 #                            row (`ctest -R '^<row>$'`), one trial: it passes a waiting long call at its row boundary (CODING_RULES
-#                            § 7); held past S it is logged an OVERRUN and this caller's later --short holds long. A LONG run
+#                            § 7); held past S it is logged an OVERRUN and this caller's later --short holds long. The
+#                            warm-up its rows need runs BEFORE a short hold (its cold boots on their own tickets), INSIDE a
+#                            long one (scripts/row_boots.py). A LONG run
 #                            of a `ctest` selecting many rows passes the card in turn: its rows run in chunks (ctest's -j rows,
 #                            a fixture's rows together) and between two a waiting short within the credits takes the card, the
 #                            run keeping its place (scripts/rig_rows.py, the lock's --yield door; URGENT #262). Then `taskset -c <our CPUs> nice -n 10` with
@@ -185,10 +187,11 @@ cmd_down() {   # <down|release>
 
 cmd_run() {
     local label=${1:-}; [ -n "$label" ] && [ "$label" != -- ] || usage; shift
-    local lockopts=()
+    local lockopts=() short=""
     while [ "$#" -gt 0 ]; do
         case "$1" in
-            --run-timeout|--wait-max|--short) lockopts+=("$1" "${2:?$1 needs seconds}"); shift 2 ;;
+            --short) short=1; lockopts+=("$1" "${2:?$1 needs seconds}"); shift 2 ;;
+            --run-timeout|--wait-max) lockopts+=("$1" "${2:?$1 needs seconds}"); shift 2 ;;
             --background) lockopts+=("$1"); shift ;;
             --) shift; break ;;
             *) break ;;
@@ -227,9 +230,20 @@ cmd_run() {
     # cache, fresh_home.sh refused, the agent ordered warm-ups by hand): scripts/row_boots.py, the one law of which boots a
     # row needs, asks the warm-up for them (warm: nothing booted; cold: booted now, nested). The hold is the rows' own, so
     # WARM-SHARE-1's refusal above (a warm-up queued for a hold of its own) does not apply to it.
-    run=(python3 "$here/row_boots.py" --warm -- "${run[@]}")
-    # THE RUN IS A USER of the rig for its own life (W1): a starter's down meanwhile keeps the rig; its end releases it
+    # A SHORT HOLD HOLDS ONLY ITS ROW (LANE-R-TOOLS-2, P1-NRC1-S5: a cold warm-up inside a `--short 60` hold held the card 111 s,
+    # an OVERRUN charged to its caller): with --short the warm-up runs BEFORE the hold (row_boots.py --warm-only), its cold boots
+    # each taking the card themselves as warm-app-cache.sh does; a refused or failed warm-up ends the call there, no hold asked.
+    # THE RUN IS A USER of the rig for its own life (W1), its warm-up included: a starter's down meanwhile keeps the rig; its end
+    # releases it
     local rc; ( exec 7> "$data/.rig.lock"; flock -x 7; JAH_RIG_USER=$$ enroll )
+    if [ -n "$short" ]; then
+        env -u DEBUGINFOD_URLS DISPLAY="$rdisp" HOME="$data/home" JAHSHAKA_VR=0 JAH_CPUS="$c" JAH_RIG_DATA="$data" \
+            JAH_GPU_CALLER="${JAH_GPU_CALLER:-$PPID}" taskset -c "$c" nice -n 10 python3 "$here/row_boots.py" --warm-only -- "${run[@]}"
+        rc=$?
+        [ "$rc" = 0 ] || { JAH_RIG_USER=$$ cmd_down release > /dev/null; return $rc; }
+    else
+        run=(python3 "$here/row_boots.py" --warm -- "${run[@]}")
+    fi
     # (DISPLAY is the rig's for the LOCK too, URGENT #195's guard: with the caller's inherited :0 the lock said "unset" on
     # every run - the command below always had the rig's)
     # (the CALLER a short hold's overrun is charged to: rig.sh's own caller - a loop of runs loses the class together)
