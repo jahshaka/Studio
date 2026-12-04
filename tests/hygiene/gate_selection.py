@@ -532,8 +532,13 @@ def seed_cases(source, build):
             if "\t" in line:
                 lane, rest = line.split("\t", 1)
                 lanes.setdefault(lane, {}).setdefault(rest, []).append(s)
-    check(len(lanes) > 0, "the seeds' processes answered %d lane(s) (the control: > 0)" % len(lanes))
-    for lane, answers in sorted(lanes.items()):
+    # THE CONTROL COUNTS LANES SELECTED, never a lane whose shas are not in the clone: an `unreadable` answer is the same under
+    # every seed, so a clone missing every recorded sha passed having selected nothing (ROW-BUDGET-3's final read, F1)
+    gone = sorted(lane for lane, answers in lanes.items() if "unreadable" in answers)
+    readable = [lane for lane in lanes if lane not in gone]
+    check(not gone, "every lane's recorded shas are in this clone (unreadable: %s - fetch d-build and irisgl's o3de)" % gone[:3])
+    check(len(readable) > 0, "the seeds' processes selected %d lane(s) (the control: > 0)" % len(readable))
+    for lane, answers in sorted((l, a) for l, a in lanes.items() if l in readable):
         check(len(answers) == 1, "%s: ONE answer under %d seeds (%s)" % (
             lane[:42], len(SEEDS), "; ".join("%s under seeds %s" % (a.replace("\t", " rows, sha "), sd)
                                               for a, sd in sorted(answers.items()))))
