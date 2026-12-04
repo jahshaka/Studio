@@ -309,8 +309,10 @@ moved_terms() {   # <stamp> [<inputs>]: " - moved: <term>, <term>" when its kept
             END { for (k in old) if (!(k in seen)) print k }' "$1.inputs" - | LC_ALL=C sort -u | tr '\n' ',' | sed 's/,$//; s/,/, /g')
     [ -n "$m" ] && echo " - moved: $m"
 }
-layer_keys() {   # the shared cache's per-layer keys (its manifest's last column), sorted, one line
-    [ -f "$1/cache-manifest.txt" ] && awk '$1 == "file" { print $NF }' "$1/cache-manifest.txt" | LC_ALL=C sort -u | tr '\n' ' '
+layer_keys() {   # the shared cache's per-layer keys (its manifest's FIFTH field, as fresh_home.sh keys_differ reads it; a
+    # version-3 manifest's sixth is the layer's raw length - read as the key, every same-key promotion that grew a layer read
+    # "replaced at another key since": ROW-BUDGET-3), sorted, one line
+    [ -f "$1/cache-manifest.txt" ] && awk '$1 == "file" { print $5 }' "$1/cache-manifest.txt" | LC_ALL=C sort -u | tr '\n' ' '
 }
 cold_why() {   # <shared> <stamp> [<sets digest>]: empty when warm at the key, else why not
     if [ ! -f "$2" ]; then echo "no warm-up recorded"

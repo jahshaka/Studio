@@ -147,6 +147,16 @@ printf '%s\n%s\n%s\n' "$key" "k1 k2 " "$SD" > "$T/.shadercache.warm-key"
 out=$("$W" "$BUILD" --check --tests-dir "$T" "${X[@]}" --only app-off); rc=$?
 [ $rc = 0 ] && [ "$out" = "warm at $key" ] && ok "--only app-off answers for that boot alone: warm, exit 0" ||
     no "--only app-off: '$out' rc $rc"
+# THE LAYER KEY IS THE MANIFEST's FIFTH FIELD (ROW-BUDGET-3): a version-3 manifest (SHADER-SYSTEM-1 7.10, the zstd layers) adds a
+# sixth, the layer's raw length. Read as the last field, every green row's promotion that grew a layer at the SAME key read
+# "replaced at another key since", and the take-back re-installed the warm-up's product over the row's promoted permutations:
+# gi.card_residency.walk compiled 14 in its frames on every run. The same stamp and keys with the sixth field added: still warm
+cp "$T/.shadercache/cache-manifest.txt" "$T/man.v2"
+sed -i 's/^\(file .*\)$/\1 777/' "$T/.shadercache/cache-manifest.txt"
+out=$("$W" "$BUILD" --check --tests-dir "$T" "${X[@]}" --only app-off); rc=$?
+mv "$T/man.v2" "$T/.shadercache/cache-manifest.txt"
+[ $rc = 0 ] && [ "$out" = "warm at $key" ] && ok "a version-3 manifest (a sixth field, the raw length) at the stamp's layer keys: warm, exit 0" ||
+    no "the v3 manifest's layer keys: '$out' rc $rc"
 out=$("$W" "$BUILD" --check --tests-dir "$T" "${X[@]}" --only app); rc=$?
 [ $rc = 3 ] && [ "$out" = "cold at $key: the app exe's driver cache (app-on): no driver-cache boot recorded" ] &&
     ok "the app's -off boot warm, its -on boot unstamped: the pair reads cold, exit 3" || no "app-on unstamped: '$out' rc $rc"
