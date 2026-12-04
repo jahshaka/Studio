@@ -721,6 +721,26 @@ jah_gpu_row(gi.share_law CLASS engine FRAMES 2 COMMAND test_gi_share_law
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.share_law PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 
+# gi.hit_on_plane (SKY-LEAK-1, the lead's ruling 12) - A HIT ON A TEXEL PLANE READS THE FACE'S OWN LIGHT; A HIT OFF IT READS
+# ITS OWN TEXEL: the hit's store read (jah_rq_hit.glsl, the shipped include) over gi.share_law's fixture job, mode 2 - a face
+# on a texel plane read from a float's breadth below it, and hits off the plane (test_gi_hit_on_plane.cpp says the laws).
+# The guard gi.hit_voxel was until TEST-CUT-1 stage 4. An engine fixture: one dispatch.
+add_executable(test_gi_hit_on_plane test_gi_hit_on_plane.cpp)
+set_target_properties(test_gi_hit_on_plane PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
+    INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_gi_hit_on_plane PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_gi_hit_on_plane PRIVATE JahshakaEngine)
+add_dependencies(test_gi_hit_on_plane JahshakaEngineMedia)
+jah_gpu_row(gi.hit_on_plane CLASS engine FRAMES 2 COMMAND test_gi_hit_on_plane
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.hit_on_plane PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
+
 # gi.feedback_closed_box.* and gi.feedback_facing_pair.* (BISTRO-REST-1, the owner's order 2026-11-02: "create a real test
 # and test it with that first") - PHOTON'S FEEDBACK AGAINST CLOSED FORMS AT THE RAY TIER, the voxel store read directly;
 # test_gi_feedback_closed_box.cpp derives each law. One step a row (the fixture's 10 s budget). Fixtures.
