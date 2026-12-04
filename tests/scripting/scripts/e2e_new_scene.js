@@ -15,7 +15,7 @@
 //      floor cubes, 5 x 5, edge to edge: 500 x 500 m.
 //   4. `{location}` — the project folder lands under the folder that was named.
 //   1b. THE DEFAULT LOOK (SKY-DEFAULTS-1): the sun 50 degrees up behind the
-//      default camera, an 18 % card at mid-grey, the Height Fog on — near
+//      default camera, an 18 % card at its derived grey, the Height Fog on — near
 //      surfaces untouched, the horizon smooth, the sky under it blue, the
 //      World's far edge fading.
 //   5. THE REFUSALS, BY NAME and BEFORE anything is written: a bad location, an
@@ -121,7 +121,7 @@ if (atomBasic.live && atomBasic.on) {
 
 // ---- 1b. THE DEFAULT LOOK (SKY-DEFAULTS-1) ------------------------------------
 // The owner's Unreal Basic level: the sun high and behind the default camera,
-// an 18 % card on the floor at the film's mid-grey, and the Exponential Height
+// an 18 % card on the floor at the grey its lobe derives, and the Exponential Height
 // Fog on — the world's medium, beyond 100 m, over the sky under the horizon.
 // Colours are measured in the PLAIN grade's float radiance (linear, no chain);
 // the grey card in the "tonemap" grade (the scene's exposure as a constant).
@@ -152,19 +152,42 @@ assert(hf.live && hf.live.on === true && hf.live.colourFromSky === true,
        "...the renderer draws it, coloured by the sky it captured (" + J(hf.live) + ")");
 var fogC = { r: hf.live.colour[0], g: hf.live.colour[1], b: hf.live.colour[2] };
 assert(fogC.b > fogC.r * 1.5, "...a sky BLUE (" + J(fogC) + ")");
-// THE GREY CARD: an 18 % card on the floor under the default lights develops at
-// the film's mid-grey (film output 0.18 = display code 118 through the sRGB
-// encode) within 1/3 of a stop of its input. The band is the OETF image of the
-// linear one (0.18 x 2^-1/3 .. 2^+1/3 = 37..58 linear codes = 107..131 display:
-// sRGB display encode (SRGB-ENCODE-1)).
+// THE GREY CARD (MATERIAL-ENERGY-1 stage 6): an 18 % card (#767676, linear
+// 0.1812, roughness 1, dielectric) on the floor under the default lights, seen
+// from the default pose, develops where the coupled lobe and the world grade
+// put it, within 1/3 of a stop of film input. DERIVED, never read off a picture
+// (the print: spikes/p1-me1-s6/card_lobe.cpp, on src/lab/ggx_albedo.h's
+// CoupledLobe - the suites' helper, never the shader's text):
+//   THE LIGHT, no lobe in it: the sun pi x 1 x sin 50 x its atmosphere tint
+//     0.946 (luminance, 50 degrees, haze 10: the Beer-Lambert model of
+//     tests/sky/test_sun_transmittance.cpp) = 2.277; the Sky Light pi x the
+//     sky's mean radiance at +Y, 0.1325 (cameralens.cpp:333-334) = 0.416.
+//   THE LOBE at the view mu_o 0.335 (the eye 4.98 m above the card, 14 m back)
+//     and the sun mu_i 0.766 in the view's azimuth: the coupled diffuse
+//     g = 0.9758 of Lambert's and the GGX specular f_s = 0.00578 (D 1/pi,
+//     Vis 0.454, F 0.04) under the sun; under the sky the environment's
+//     diffuse 1 - Es(mu_o) = 0.9717 and its specular Es(mu_o) = 0.0283 of a
+//     uniform field.
+//   L = 2.277 (0.1812 x 0.9758 / pi + 0.00578) + (0.416 / pi) (0.1812 x 0.9717
+//     + 0.0283) = 0.1684; the exposure e^(E-2) / 0.18 = pi / 2.036 (the world
+//     grade's key, cameralens.cpp:349-354); film input 0.2598 (+0.53 stop of
+//     0.18); through the film curve and the sRGB encode: CODE 137.6.
+//   THE BOUNCE: none. The card faces up 2 cm over the floor's plane: its
+//     hemisphere is the sky's alone (the owner's kept look, the matte room
+//     x1.595, is a closed room's bounce compounding - no term here).
+//   THE BAND: 1/3 stop of film input about it = codes 124.9..150.9 -> 125..150
+//     (the sky's specular field at x0.5..x1.5 moves the code 137.0..138.3).
+//   NOT 118: the key 1.653 + 0.383 was MEASURED through the lobe of its day
+//     (cameralens.cpp:336-347): 0.726 of the sun's 2.277 and 0.920 of the
+//     sky's 0.416; the coupled lobe returns more of the same light.
 var card = scene.addPrimitive("plane", { position: { x: 0, y: 0.02, z: 0 } });
 material.set(card, { baseColor: "#767676", roughness: 1.0, metallic: 0.0 });
 editor.selectNone();
 editor.frame(10, 1 / 60);
 var cardShot = editor.screenshot("new_scene_card.png", 480, 270, [{ x: 0.5, y: 0.5 }], "tonemap").probes[0];
 var cardCode = 0.2126 * cardShot.r + 0.7152 * cardShot.g + 0.0722 * cardShot.b;
-assert(cardCode >= 107 && cardCode <= 131,
-       "an 18% card on the Basic floor reads the film's mid-grey within 1/3 stop (" + cardCode.toFixed(1) + " of 107..131)");
+assert(cardCode >= 125 && cardCode <= 150,
+       "an 18% card on the Basic floor reads its derived grey, 137.6, within 1/3 stop (" + cardCode.toFixed(1) + " of 125..150)");
 // NEARER THAN THE START DISTANCE NOTHING MOVES: the card, fog on and off.
 var nearOn = plain("near_on", [{ x: 0.5, y: 0.5 }])[0].radiance;
 world.heightFog({ enabled: false });
