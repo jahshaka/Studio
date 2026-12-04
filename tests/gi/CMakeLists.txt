@@ -1667,7 +1667,8 @@ if(TARGET jahlab)
     # gi.walk_rough.seam (ROUGH-LOBE-HISTORY-1 2A, the lead's ruling) — THE SEAM LAW: a seam pixel (the RESIDUE's EDGE
     # mask) breaks the k rows' lag law no more often than an interior pixel of the class (3 SE of two proportions; derived
     # in rough_lag.sh's header), on the k14 and k28 rows' kept law.npz - no session of its own. RED-ONCE: the carry off
-    # (gather.roughArm=1): 10.02 / 10.17 %. DECLARED RED at plan 1.12 (2A: 5.15 / 5.80 % against 0.43 / 0.47 %).
+    # (gather.roughArm=1): 10.02 / 10.17 %. DECLARED RED at plan 1.12 (2A: 5.15 / 5.80 % against 0.43 / 0.47 %; stage 3:
+    # 0.106 / 0.115 % against 0.009 / 0.060 %, the residue at a strip's corner - rough_lag.sh's header).
     jah_gpu_row(gi.walk_rough.seam CLASS engine TOKENS 1 FRAMES 0
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough
                 seam ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k14 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k28
