@@ -1273,9 +1273,11 @@ def fresh_home_behaves(source):
         rw0 = subprocess.run(["sh", fh, "--warm", wh, "--", "sh", "-c", "touch " + ran], capture_output=True, text=True,
                              env=dict(env, JAH_WARM_CHECK="0"))
         check(rw.returncode == 1 and "this build's app-off is not warmed (warmed at 0000000000000000" in rw.stderr
-              and "spec.sh test" in rw.stderr and cold_s < 5.0 and rw0.returncode == 0 and os.path.exists(ran),
+              and "warm-app-cache.sh %s --only app-off" % wb in rw.stderr and "spec.sh test" not in rw.stderr
+              and cold_s < 5.0 and rw0.returncode == 0 and os.path.exists(ran),
               "fresh_home --warm: a cold shared cache (the warm-up's stamp at another key) REFUSED in %.1f s naming the boot "
-              "and the fix, the command never run; JAH_WARM_CHECK=0 (the warm-up's boots) runs it (%d %d %s)"
+              "and ONE command, its warm-up (URGENT #261), the command never run; JAH_WARM_CHECK=0 (the warm-up's boots) runs "
+              "it (%d %d %s)"
               % (cold_s, rw.returncode, rw0.returncode, rw.stderr[-160:]))
         # --promote (HARNESS-1): a WARM fixture's consumer - its setup seeds the home; a green consumer's grown cache is
         # promoted THROUGH HARD LINKS and the home keeps it whole; a red one promotes nothing and leaves the home as it is

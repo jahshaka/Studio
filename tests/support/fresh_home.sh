@@ -64,7 +64,8 @@
 #                   .shadercache.driver-key for the app cache, engine-off's .shadercache-engine.warm-key (and engine-on's
 #                   driver-key when the command runs jahlab) for --cache engine - against this build's key (`warm-app-cache.sh
 #                   <build> --key`, ~0.15 s; the same key spec.sh's warm-up reads), and REFUSES (exit 1, in a second) a cold one:
-#                   "this build's <boot> is not warmed ... run spec.sh test (it warms first) or warm-app-cache.sh --only <boot>".
+#                   "this build's <boot> is not warmed ...: env -u DISPLAY [JAH_SHADER_CACHE_ROOT=<root>] warm-app-cache.sh
+#                   <build> --only <boot>" - ONE command (URGENT #261).
 #                   spec.sh test, merge and sprint.sh ship warm first, so their rows pass it; the warm-up's own boots set
 #                   JAH_WARM_CHECK=0; a build whose key cannot be read (a toy) is not checked.)
 #   --used <file>   (with --warm) a GREEN run writes <file> BEFORE its promotion: the microcode keys THIS run's own launch
@@ -301,10 +302,10 @@ if [ "$promote" = 1 ]; then
     exit "$rc"
 fi
 # THE WARM-UP's STAMP (URGENT #140, the header): a cold shared cache refused in a second, never a row timed out at its cap
-warm_refuse() {   # <boot> <why>
+warm_refuse() {   # <boot> <why>: ONE command (URGENT #261) - the warm-up at the root the rows read (a row run through rig.sh run
+    # or spec.sh test is warmed by its hold first: a refusal there is that warm-up's failure, its own line above)
     echo "fresh_home.sh: this build's $1 is not warmed ($2) - a row on it compiles its pipelines under its 60-s cap and times" \
-         "out: run \`spec.sh test <spec>\` (it warms first) or \`env -u DISPLAY $srcroot/scripts/warm-app-cache.sh $(dirname "$tests_dir") --only $1\`" \
-         "(URGENT #140)" >&2
+         "out (URGENT #140): env -u DISPLAY ${root:+JAH_SHADER_CACHE_ROOT=$root }$srcroot/scripts/warm-app-cache.sh $(dirname "$tests_dir") --only $1" >&2
     exit 1
 }
 if [ "$warm" = 1 ] && [ -n "$tests_dir" ] && [ "${JAH_WARM_CHECK:-1}" != 0 ] && { [ -z "$key" ] || [ "$key" = engine ]; }; then
