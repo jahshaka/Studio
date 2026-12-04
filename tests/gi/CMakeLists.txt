@@ -1592,6 +1592,19 @@ if(TARGET jahlab)
     set_tests_properties(gi.light_is_world PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
 
+# gi.sealed_store_sky (SKY-LEAK-1 stage 3, the lead's P9 D3) — A SEALED ROOM's STORE IS THE SAME UNDER ANY SKY INSIDE THE
+# ROOM: every level-0 half of cascades 1-3 in a cell whose centre lies inside photon-sealed's room holds the same light
+# under two skies (its control: the shell's outer halves move). jahlab's `voxels <c> halves` door, three sessions (the
+# first sky twice: the store's first-frames noise) - sealed_store_sky.sh says the law, the bar and the base. 960x540;
+# FRAMES counted from the runs (LAB END 49 + 49 + 48, 2026-12-04).
+if(TARGET jahlab)
+    jah_gpu_row(gi.sealed_store_sky CLASS engine FRAMES 146
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/sealed_store_sky.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/sealed_store_sky
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(gi.sealed_store_sky PROPERTIES TIMEOUT 60 LABELS "engine")
+endif()
+
 # gi.walk_court / gi.walk_glass (PHOTON-7 stage 0, L6: THE WALK IS THE PRODUCT) — THE WALKING ROWS, ONE A SCENE (ONE ROW
 # PER PROOF, the lead's ruling 2026-10-28: the combined gi.walk's frames were already the fewest its laws need and its
 # wall reached 70-87 s on a loaded box): jahlab's stillness door on photon-court's 15 m crossing and on photon-glass's
