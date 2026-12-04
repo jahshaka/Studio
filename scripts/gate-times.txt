@@ -76,7 +76,7 @@ frame.streaming_picture 1.08  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at
 frame.monitor_pop 2.19  solo 2026-11-23 at 3c36d2053 (spec.sh reprice, run 20261123T211211-3c36d2053-p3539378)
 frame.interpolation 0.93  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T043614-e4427ba87, 1-min load 1.3; V2 plan 0.2)
 frame.record_determinism 2.22  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T043615-e4427ba87, 1-min load 1.3; V2 plan 0.2)
-gate.selection 16.02  solo -j1 2026-12-04 at b98680d4e (spec.sh reprice --call 2026-12-04T044811+0100-1109184, run 20261204T044844-b98680d4e-p1114271, load 2.4/28)
+gate.selection 6.77  solo 2026-12-04 at 06135ced1 (spec.sh reprice, run 20261204T090903-06135ced1-p1651972, load 1.56/28)
 gate.serve_red 0.03  solo 2026-11-23 at 92600b245 (spec.sh reprice, run 20261123T060329-92600b245-p2640327)
 gate.reach_cache 1.01  solo -j1 2026-12-04 at b98680d4e (spec.sh reprice --call 2026-12-04T044811+0100-1109184, run 20261204T044842-b98680d4e-p1114215, load 1.17/28)
 gi.card_sun_lift 1.09  jahshaka-raul RTX 5060 Ti 615.71.09, 2026-11-21 at e4427ba87: solo (alone in its own ctest call) (run 20261121T043637-e4427ba87, 1-min load 1.3; V2 plan 0.2)
