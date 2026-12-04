@@ -37,7 +37,10 @@
 #   (9) THE FACING CODE IS ONE FUNCTION, MIRRORED (stage 3): jah_probe_history.glsl's jahFacingCode (jahOctEncode, each
 #       axis `* 15.0 + 0.5`, y `<< 4u`) is called ONCE in the shader, the word `<byte> | ( jahFacingCode( pixelNormal ) << 8u )`
 #       is what every non-copy surface store writes; RoughLobeCarry.h's roughFacingCode has the same quantisation and its
-#       kRoughFacingCos is the shader's kFacingCos.# A NEGATIVE CONTROL runs first: the shader's bare form (the history blended as read, one evaluation) must fail every law.
+#       kRoughFacingCos is the shader's kFacingCos.
+#   (10) THE DIFFUSE READS THE SAME PICK (stage 3, the lead's ruling 4): the pick runs BEFORE the diffuse's history is used
+#       (above the young reach) and, where it moved off histAt, the diffuse's mean `prev` is re-read from the picked
+#       texel's word (`any( notEqual( roughAt, histAt ) )`) - its count stays histAt's (prevCount is never re-assigned).# A NEGATIVE CONTROL runs first: the shader's bare form (the history blended as read, one evaluation) must fail every law.
 import os, re, sys
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else '.'
@@ -207,6 +210,14 @@ def faults(src, history='', carry=''):
            and not (wn and re.match(r'\s*uvec4\s*\(\s*' + wn.group(1) + r'\s*\)', x))]
     if not wn or not stores or bad:
         out.append('(9) a surface store does not write the word (byte | facing << 8u): %s' % '; '.join(x.strip()[:40] for x in bad))
+    ys = re.search(r'\byoungFrames\b', code)
+    re_read = re.search(r'if\s*\(\s*any\s*\(\s*notEqual\s*\(\s*roughAt\s*,\s*histAt\s*\)\s*\)[^)]*\)[^;]*\)\s*\)?\s*'
+                        r'prev\s*=\s*clamp\s*\(', code)
+    if not pick or not re_read or not ys or not (pick[0].start() < re_read.start() < ys.start()):
+        out.append("(10) the diffuse's mean is not re-read at the pick's texel (if( any( notEqual( roughAt, histAt ) ) ... ) "
+                   "prev = clamp( ... )) before the young reach uses the history")
+    if len(re.findall(r'(?<!uint )\bprevCount\s*=(?!=)', code)) != 1:
+        out.append('(10) prevCount is assigned more than once (the count stays histAt\'s: one N)')
     h, c_ = strip(history), strip(carry)
     hb = body_of(h, 'jahFacingCode') if re.search(r'\buint\s+jahFacingCode\s*\(', h) else None
     if not hb or not re.search(r'jahOctEncode\s*\(\s*n\s*\)\s*\*\s*0\.5\s*\+\s*0\.5', hb) or \
@@ -277,7 +288,7 @@ def main():
         return 1
     history, carry = open(HISTORY, encoding='utf-8').read(), open(CARRY, encoding='utf-8').read()
     neg = faults(BARE, history, carry)
-    missed = [law for law in ('(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)')
+    missed = [law for law in ('(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)', '(10)')
               if not any(f.startswith(law) for f in neg)]
     if missed:
         print('FAIL: negative control: the bare form passed law(s) %s: %s' % (' '.join(missed), neg))
