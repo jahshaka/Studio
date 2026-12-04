@@ -832,3 +832,4 @@ tooling.warm_fake_boots 6.28  solo 2026-12-04 at 53fff3119 (spec.sh reprice, run
 gate.selection_hash_order 4.49  solo 2026-12-04 at 53fff3119 (spec.sh reprice, run 20261204T105104-53fff3119-p4010433, load 1.27/28)
 engine.ray_tier_latch 1.23  by hand (spec.sh reprice, 2026-12-04)
 gi.sealed_store_sky 6.91  solo 2026-12-04 at ec22fb1ba (spec.sh reprice, run 20261204T114622-ec22fb1ba-p758047, load 5.13/28)
+gi.hit_on_plane 0.86  solo 2026-12-04 at 559045664 (spec.sh reprice, run 20261204T124210-559045664-p2416234, load 3.64/28)
