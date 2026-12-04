@@ -1310,9 +1310,8 @@ QVariantMap WorldApi::photon(const QVariantMap &params)
 }
 
 /// The ray-query tier's reading as a plain map. Every field is what the
-/// renderer HOLDS; `available` is the device's answer and `enabled` ours, so the
-/// pair {true,false} is exactly "this GPU can trace and we told it not to" —
-/// the no-rays switch, which is the picture a machine without ray tracing gets.
+/// renderer HOLDS; `available` is the device's answer (there is no switch: a
+/// device without what the ray tier needs is refused at start-up, NO-RAY-CUT-1).
 static QVariantMap rayQueryToJs(const IEditorViewport::GiStatusInfo::RayQueryInfo &rq)
 {
     QVariantList hitViews;

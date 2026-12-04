@@ -1810,7 +1810,7 @@ bool Session::material(const Command &c)
 // through a TEE (Engine::openMonitorTee) so a host's own capture is never drained here. Nothing is drawn; the frames are
 // counted (the fixed 1/60 s grid). A row's time is its timestamp pair's: the begin written at TOP_OF_PIPE, the end at
 // BOTTOM_OF_PIPE, and only the DURATION comes back - so a row recorded behind a barrier opens while the work in front of it
-// still runs and its time ENCLOSES that wait (stage 7's no-ray resolve behind the integrate). The verb cannot split one
+// still runs and its time ENCLOSES that wait (as PHOTON-7 stage 7's resolve sat behind its integrate). The verb cannot split one
 // row's wait from its work with these timestamps; it measures the frame's double count instead - the OVERLAP: the
 // TOP-LEVEL passes and rows (CacheWork::topLevel; a row inside a pass is in its time, "nested-row:") and the unnamed
 // gaps summed, less the busy span - which bounds every such wait of the frame. (The split needs a row's absolute begin

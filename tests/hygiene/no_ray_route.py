@@ -36,10 +36,12 @@ voxel-ray fallback and its counters (`jah_vct_tlas`, `jahBounceRays`, `gJahRayHi
 `jah_screen_cone`. Quiet on what stays: `ssrMarchPhase`, `SsrHistoryDepth`, `jah_ssr_march`, the gather's own
 integrate (`rq_probe_integrate`, `integrateMs`).
 
-v4, the texts (NO-RAY-CUT-1 stage 5): no file under irisgl/engine (its media included) or src/ DESCRIBES a live no-ray
-route - the phrases "no-rays boot", "no-ray route", "rays off", "--no-ray-query" (any case) in code, comment or string:
-a text that tells a reader or a user (an error's sentence) the engine may run without rays is the same defect as the
-switch it described. Quiet on the spec's own name (NO-RAY-CUT-1).
+v4, the texts (NO-RAY-CUT-1 stage 5): no file under irisgl/engine (its media included), src/ or the fork's Vulkan render
+system DESCRIBES a live no-ray route, tier or pose - the class, any case, in code, comment or string: "no-ray" / "no-rays"
+followed by anything (a no-ray tier, route, integrate, specular, story, boot; --no-ray-query), "rays off", "without
+rays": a text that tells a reader or a user (an error's sentence) the engine may run without rays is the same defect as
+the switch it described (the final read's F2 widened the spec's four phrases to the class: the lead's ruling 3). Quiet on
+the spec's own name (NO-RAY-CUT-1), on "no rays-off route" (a true sentence) and on "a device without ray query".
 
 A guard of a deletion: red on the stage's base, where every token had its readers. The control: the lint is fed
 one hit of each token first and must red on each (a lint that matches nothing passes everything), and must not red on
@@ -77,9 +79,12 @@ V3_TOKENS = ["screenIntegrate", "ScreenIntegrate", "routeIntegrate", "ScreenArea
 V3_PATTERN = re.compile("|".join(re.escape(t) for t in V3_TOKENS))
 V3_EXEMPT = TEST_EXEMPT
 FORK_MEDIA_PATTERN = re.compile(r"\bjah_screen_cone\b")
-# v4 (irisgl/engine with its media, src/): the texts that describe a live no-ray route
-V4_PHRASES = ["no-rays boot", "no-ray route", "rays off", "--no-ray-query"]
-V4_PATTERN = re.compile("|".join(re.escape(t) for t in V4_PHRASES), re.IGNORECASE)
+# v4 (irisgl/engine with its media, src/, the fork's Vulkan render system): the texts that describe a live no-ray route
+V4_PATTERN = re.compile(r"no-rays?(?!-cut)|rays off|without rays", re.IGNORECASE)
+# each fed text and the match it must red on (lower case)
+V4_FED = [("the no-rays boot", "no-rays"), ("the NO-RAY SPECULAR", "no-ray"), ("at the no-ray tier", "no-ray"),
+          ("the no-ray integrate's", "no-ray"), ("--no-ray-query", "no-ray"), ("a device with rays OFF", "rays off"),
+          ("a chain without rays marches", "without rays")]
 V4_TOPS = ("irisgl/engine", "src")
 FAIL = []
 
@@ -229,21 +234,23 @@ def main(root):
         print("    %s:%d: %s" % (path, n, t), flush=True)
     check(not found, "the fork's Pbs media names no jah_screen_cone (%d hits)" % len(found))
 
-    for t in V4_PHRASES:
-        fed = pattern_hits({"irisgl/engine/media/fed.any": "int a;\n// a %s text\n" % t.upper()}, V4_PATTERN)
-        check(len(fed) == 1 and fed[0][2].lower() == t, "the v4 lint is fed one '%s' (upper case) and reds on it (%s)"
-              % (t, fed))
-    quiet = pattern_hits({"irisgl/engine/src/fed.cpp": "// NO-RAY-CUT-1 stage 5; no-ray-query device facts\n"
-                                                       "// every scene's lamp rays cleared first\n"}, V4_PATTERN)
+    for text, want in V4_FED:
+        fed = pattern_hits({"irisgl/engine/media/fed.any": "int a;\n// %s text\n" % text}, V4_PATTERN)
+        check(len(fed) == 1 and fed[0][2].lower() == want, "the v4 lint is fed '%s' and reds on it (%s)" % (text, fed))
+    quiet = pattern_hits({"irisgl/engine/src/fed.cpp": "// NO-RAY-CUT-1 stage 5; there is no rays-off route\n"
+                                                       "// every scene's lamp rays cleared first\n"
+                                                       "// a device without ray query is refused; rays or no rays\n"},
+                         V4_PATTERN)
     check(not quiet, "the v4 lint is quiet on the spec's name and on what is not a no-ray route (%s)" % quiet)
-    v4 = {p: t for p, t in list(engine.items()) + list(files.items())
-          if any(p.startswith(top + "/") for top in V4_TOPS)}
+    v4 = {p: t for p, t in list(engine.items()) + list(files.items()) + list(fork.items())
+          if any(p.startswith(top + "/") for top in V4_TOPS) or p in fork}
     check(any(p.startswith("irisgl/engine/media/") for p in v4) and any(p.startswith("src/") for p in v4),
           "premise: the v4 scan reads irisgl/engine's media and src/ (%d files)" % len(v4))
     found = pattern_hits(v4, V4_PATTERN)
     for path, n, t in found[:60]:
         print("    %s:%d: %s" % (path, n, t), flush=True)
-    check(not found, "no irisgl/engine (media included) or src/ file describes a live no-ray route (%d hits)" % len(found))
+    check(not found, "no irisgl/engine (media included), src/ or fork Vulkan render system file describes a live no-ray "
+          "route, tier or pose (%d hits)" % len(found))
     print("source.no_ray_route: %s" % ("FAILED (%d)" % len(FAIL) if FAIL else "PASSED"), flush=True)
     return 1 if FAIL else 0
 

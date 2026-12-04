@@ -715,6 +715,24 @@ add_dependencies(test_engine_ray_refusal JahshakaEngineMedia)
 jah_gpu_row(engine.ray_refusal CLASS engine FRAMES 0 COMMAND test_engine_ray_refusal
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.ray_refusal PROPERTIES TIMEOUT 60 LABELS "engine")
+# engine.ray_tier_latch — A FAILED RAY-TIER OPEN IS PUBLISHED ONCE AND LATCHED (NO-RAY-CUT-1 stage 5, the lead's ruling 2;
+# test_engine_ray_tier_latch.cpp says the laws): under the test door's tier name (JAHSHAKA_RAY_DENY=tier-open, set by the
+# fixture itself) the tier's open is attempted ONCE over 8 frames (RayQueryStatus::tierOpens), its error published, the
+# device still answering ray query; the control, the same frames without the deny, opens the tier once. An offscreen view.
+add_executable(test_engine_ray_tier_latch test_engine_ray_tier_latch.cpp)
+set_target_properties(test_engine_ray_tier_latch PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_ray_tier_latch PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_include_directories(test_engine_ray_tier_latch PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+target_link_libraries(test_engine_ray_tier_latch PRIVATE JahshakaEngine)
+add_dependencies(test_engine_ray_tier_latch JahshakaEngineMedia)
+jah_gpu_row(engine.ray_tier_latch CLASS engine FRAMES 16 COMMAND test_engine_ray_tier_latch
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.ray_tier_latch PROPERTIES TIMEOUT 60 LABELS "engine")
 # engine.device_vram — THE DEVICE's MEMORY (USAGE-STATS-1 stage 2, C3; test_engine_device_vram.cpp says the laws): an
 # offscreen view's device reports its device-local heaps' sum above 0; the control, a forked NULL-render-system engine,
 # reports 0. No frame is drawn.

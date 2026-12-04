@@ -71,7 +71,7 @@ lines ProcessExit.h 29
 fanout ProcessExit.h 0
 lines Published.h 394
 fanout Published.h 0
-lines RayQuery.h 322
+lines RayQuery.h 323
 fanout RayQuery.h 1
 lines Script.h 499
 fanout Script.h 0
@@ -91,9 +91,9 @@ lines VoxelReader.h 45
 fanout VoxelReader.h 0
 lines Vr.h 741
 fanout Vr.h 1
-reach Fog.h 273
-reach FrameInput.h 271
-reach GiParams.h 292
-reach Monitor.h 274
-reach Planar.h 274
-reach Sky.h 288
+reach Fog.h 274
+reach FrameInput.h 272
+reach GiParams.h 293
+reach Monitor.h 275
+reach Planar.h 275
+reach Sky.h 289

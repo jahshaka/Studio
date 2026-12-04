@@ -341,7 +341,7 @@ remains below is read ONCE (a boot or session latch). A new measuring switch is 
 | `JAHSHAKA_ATOM_DRAW_OFF` | OgreScene.cpp | the `--engine-selftest` hash A/B (no script can reach the selftest) | the Atom split off: every item through PBS |
 | `JAHSHAKA_ATOM_OCCLUSION_OFF` | OgreScene.cpp | the `--engine-selftest` hash A/B | the id pass frustum-only |
 | `JAHSHAKA_ATOM_TRACE` | OgreGpuScene.cpp | scale | the GPU scene's per-frame trace lines |
-| `JAHSHAKA_RAY_DENY` | OgreRayQuery.cpp | engine.ray_refusal, engine.cache_refused_device | denies one device fact of the ray predicate by its name (RayPredicate.h kRayFacts): the device is refused |
+| `JAHSHAKA_RAY_DENY` | OgreRayQuery.cpp | engine.ray_refusal, engine.cache_refused_device, engine.ray_tier_latch | denies one device fact of the ray predicate by its name (RayPredicate.h kRayFacts): the device is refused; `tier-open` (not a fact) fails the ray tier's own open instead |
 | `JAH_ORTHO_POSTFX` | OgreView.cpp | ssr.e2e | post effects on an orthographic view |
 | `JAH_TEXTURE_CACHE`, `JAH_TEXTURE_MULTILOAD`, `JAH_TEXTURE_SYNC_LOAD` | OgreEngine.cpp, OgreMaterials.cpp | scripts/threading/texture-ab.sh | the texture-load A/B arms |
 | `JAH_TEXTURE_WAIT_MS`, `JAH_TEXTURE_WAIT_FAULT`, `JAH_TEXTURE_DRAIN_ADVANCE_MS` | OgreEngine.cpp | threading.texture_wait_watchdog, app.* verbs (docs/SCRIPTING.md) | the texture wait budget and its fault hook |

@@ -85,8 +85,10 @@ int main()
               std::string("JAHSHAKA_RAY_DENY=") + kRayFacts[i].name + " denies that fact alone");
     }
     RayDeviceFacts unknown = every;
-    check(!denyRayFact(unknown, "no-such-fact") && !denyRayFact(unknown, nullptr) && rayQueryAnswer(false, unknown).available,
-          "a deny naming no fact denies nothing (THE CONTROL: the door is not a blanket refusal)");
+    check(!denyRayFact(unknown, "no-such-fact") && !denyRayFact(unknown, nullptr) &&
+              !denyRayFact(unknown, kRayDenyTierOpen) && rayQueryAnswer(false, unknown).available,
+          "a deny naming no fact denies nothing - nor does the door's tier name, \"tier-open\" (the tier's own open, "
+          "engine.ray_tier_latch's), which leaves the predicate whole (THE CONTROL: the door is not a blanket refusal)");
 
     if (gFail) std::printf("\nengine.ray_predicate: FAILED (%d)\n", gFail);
     else       std::printf("\nengine.ray_predicate: PASSED\n");
