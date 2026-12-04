@@ -38,9 +38,11 @@
 #       axis `* 15.0 + 0.5`, y `<< 4u`) is called ONCE in the shader, the word `<byte> | ( jahFacingCode( pixelNormal ) << 8u )`
 #       is what every non-copy surface store writes; RoughLobeCarry.h's roughFacingCode has the same quantisation and its
 #       kRoughFacingCos is the shader's kFacingCos.
-#   (10) THE DIFFUSE READS THE SAME PICK (stage 3, the lead's ruling 4): the pick runs BEFORE the diffuse's history is used
-#       (above the young reach) and, where it moved off histAt, the diffuse's mean `prev` is re-read from the picked
-#       texel's word (`any( notEqual( roughAt, histAt ) )`) - its count stays histAt's (prevCount is never re-assigned).# A NEGATIVE CONTROL runs first: the shader's bare form (the history blended as read, one evaluation) must fail every law.
+#   (10) THE DIFFUSE READS THE SAME PICK (stage 3, the lead's rulings 4 and 10): the pick runs BEFORE the diffuse's history
+#       is used (above the young reach) and, where it moved off histAt, the diffuse's mean `prev` is re-read from the picked
+#       texel's word (`any( notEqual( roughAt, histAt ) )`) - its count stays histAt's; where no texel is the own surface
+#       the history RESTARTS (`all( equal( roughAt, histAt ) )` -> prevCount = 0u): prevCount is otherwise never
+#       re-assigned.# A NEGATIVE CONTROL runs first: the shader's bare form (the history blended as read, one evaluation) must fail every law.
 import os, re, sys
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else '.'
@@ -216,8 +218,11 @@ def faults(src, history='', carry=''):
     if not pick or not re_read or not ys or not (pick[0].start() < re_read.start() < ys.start()):
         out.append("(10) the diffuse's mean is not re-read at the pick's texel (if( any( notEqual( roughAt, histAt ) ) ... ) "
                    "prev = clamp( ... )) before the young reach uses the history")
-    if len(re.findall(r'(?<!uint )\bprevCount\s*=(?!=)', code)) != 1:
-        out.append('(10) prevCount is assigned more than once (the count stays histAt\'s: one N)')
+    sets = [mm.start() for mm in re.finditer(r'(?<!uint )\bprevCount\s*=(?!=)', code)]
+    restart = re.search(r'if\s*\(\s*all\s*\(\s*equal\s*\(\s*roughAt\s*,\s*histAt\s*\)\s*\)\s*\)\s*\{\s*prevCount\s*=\s*0u\s*;', code)
+    if not restart or len(sets) != 2 or not any(restart.start() < x < restart.end() for x in sets):
+        out.append('(10) prevCount is not histAt\'s count but for the restart (if( all( equal( roughAt, histAt ) ) ) '
+                   '{ prevCount = 0u; ... }: one N, and no other surface\'s history)')
     h, c_ = strip(history), strip(carry)
     hb = body_of(h, 'jahFacingCode') if re.search(r'\buint\s+jahFacingCode\s*\(', h) else None
     if not hb or not re.search(r'jahOctEncode\s*\(\s*n\s*\)\s*\*\s*0\.5\s*\+\s*0\.5', hb) or \

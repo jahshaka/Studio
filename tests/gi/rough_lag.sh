@@ -65,7 +65,9 @@
 #   share <= p_i + 3 of it (p_i floored at 1/n_i). A seam that keeps another surface's history breaks more often: RED. Its
 #   TEETH: red with the carry off (gather.roughArm=1, the measuring arm: 10.02 / 10.17 % at k14 / k28). Its own row,
 #   gi.walk_rough.seam, on the k14 and k28 rows' pictures. DECLARED RED at plan 1.12 (OPEN_REDS): 2A halved the seams
-#   (5.15 / 5.80 % against 0.43 / 0.47 %), its next stage owns the rest.
+#   (5.15 / 5.80 %); stage 3 (the history read on the pixel's own surface, both halves, the restart where none is) took
+#   them to 0.106 / 0.115 % against 0.009 / 0.060 % (the interior 0.000 / 0.018 %) - the residue at a strip's CORNER (its
+#   side face AND the floor within 1 px), lane A's next item (spikes/rlh1-s3/RULINGS.md 12).
 # THE SHARE ACROSS SESSIONS (measured, stage 2C): the walk and the converged pictures are byte-identical whatever the
 # session's frame index (a second session, every session 30 frames later: |walk - conv| mean and p99 equal to the digit);
 # only the twelve raw frames are other draws, so sigma is. This law's share moved 0.8338 -> 0.8345 % (k14) and 0.9336 ->

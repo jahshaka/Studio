@@ -25,8 +25,10 @@
 //       with its own surface's texel (facing Nb) in the footprint: the carried mean's expectation is f( now ) within 3 SE;
 //       NEGATIVE CONTROL: 2A's form (the nearest always) errs by (1 - a)^n |f( Na ) - f( Nb )|, past that bound.
 //   (h) THE REST: the nearest texel the own surface -> the pick IS the nearest, for every word (an interior pixel is 2A
-//       bit for bit); no own-surface texel -> the nearest; never a texel that is not valid (off the eye's layer, no
-//       history, another surface); CONTROL: a valid own texel beside a foreign nearest is picked.
+//       bit for bit); no own-surface texel -> THE RESTART (-1: the count 0, the first frame whole - the mean IS this
+//       frame's lobe: a pixel never carries another surface's history, the lead's ruling 10); never a texel that is not
+//       valid (off the eye's layer, no history, another surface); CONTROL: a valid own texel beside a foreign nearest is
+//       picked.
 //   (i) THE CODE: the worst decode error over the sphere is under the 20-degree threshold (printed), so a normal 1e-3
 //       from the history's always matches (an axis normal with +-1e-3 of noise keeps its facing); a 90-degree pair never
 //       matches (a top against its side).
@@ -334,7 +336,7 @@ int main()
 
     // (h) THE REST: for every word (256 bytes x 256 facing codes, this pixel's normal the code's own decode) a nearest texel
     // that is the own surface IS the pick, whatever the other three hold (own-surface words nearer included: the nearest is
-    // never passed over); a footprint with no own-surface texel picks the nearest; the pick is the nearest or a VALID own
+    // never passed over); a footprint with no own-surface texel is the RESTART (-1); the pick is the nearest or a VALID own
     // texel, never another (a texel off the eye's layer is never valid). CONTROL: a valid own texel beside a foreign nearest
     // is picked.
     {
@@ -361,11 +363,12 @@ int main()
                 unsigned wf[4];
                 for (int i = 0; i < 4; ++i)
                     wf[i] = roughWord(b ^ 0x80u, c);
-                noneNearest = noneNearest && roughHistoryPick(wf, valid, dist2, nearest, wNow, nf.x, nf.y, nf.z) == nearest;
+                noneNearest = noneNearest && roughHistoryPick(wf, valid, dist2, nearest, wNow, nf.x, nf.y, nf.z) == -1;
                 // any footprint: the nearest, or a valid own texel
                 const int k = roughHistoryPick(word, valid, dist2, nearest, wNow, nf.x, nf.y, nf.z);
-                onlyValid = onlyValid && k >= 0 && k < 4 &&
-                            (k == nearest || (valid[k] && roughOwnSurface(word[k], wNow, nf.x, nf.y, nf.z)));
+                onlyValid = onlyValid && k >= -1 && k < 4 &&
+                            (k == -1 || (k == nearest && roughOwnSurface(word[k], wNow, nf.x, nf.y, nf.z)) ||
+                             (valid[k] && roughOwnSurface(word[k], wNow, nf.x, nf.y, nf.z)));
                 // CONTROL: a foreign nearest, one valid own texel
                 unsigned wc[4] = { roughWord(b ^ 0x80u, c), roughWord(b ^ 0x80u, c), roughWord(b ^ 0x80u, c),
                                    roughWord(b ^ 0x80u, c) };
@@ -375,8 +378,14 @@ int main()
                 control = control && roughHistoryPick(wc, vc, dist2, nearest, wNow, nf.x, nf.y, nf.z) == own;
             }
         check(nearestKept, "(h) every word: the nearest texel the own surface -> the pick IS the nearest (2A bit for bit)");
-        check(noneNearest, "(h) every word: no own-surface texel in the footprint -> the pick is the nearest");
-        check(onlyValid, "(h) the pick is the nearest or a valid own-surface texel, never another (per eye: never off the layer)");
+        check(noneNearest, "(h) every word: no own-surface texel in the footprint -> THE RESTART (-1)");
+        {
+            const float lobe = 0.4567f;
+            check(bits(roughLobeMean(0.0f, lobe, blendAt(0))) == bits(lobe),
+                  "(h) the restart: the count 0, the first frame whole - the mean IS this frame's lobe (no other surface's)");
+        }
+        check(onlyValid, "(h) the pick is the own nearest, a valid own-surface texel or the restart - never another texel "
+                         "(per eye: never off the layer)");
         check(control, "(h) CONTROL: a valid own-surface texel beside a foreign nearest is picked");
     }
 
