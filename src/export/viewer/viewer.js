@@ -234,8 +234,8 @@
         if (post.tonemap === "filmic") {
             renderer.toneMapping = THREE.CustomToneMapping;
             // THE MULTIPLIER, AS THE EXPORTER COMPUTED IT (EXPOSURE-1): the editor
-            // and the web read one number; the fallback is a default scene's.
-            renderer.toneMappingExposure = post.exposureMultiplier || 1.543064;
+            // and the web read one number (the exporter always writes it).
+            renderer.toneMappingExposure = post.exposureMultiplier;
             var film = post.film || {};
             var f = function (v, d) { return (typeof v === "number" ? v : d).toFixed(6); };
             if (THREE.ShaderChunk) {
