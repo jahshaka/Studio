@@ -36,6 +36,8 @@ int main()
     View *view = e->createOffscreenView("onplane", 64, 64, Colour(0, 0, 0), OffscreenContract::Live);
     Scene *scene = e->createScene("onplane");
     view->setScene(scene);
+    // THE ROUTE (R16): the view runs none - an empty scene; the law is the fixture job's, dispatched on its own
+    enginetest::declareRoutes(view, scene, enginetest::Routes());
     enginetest::frames(e, 2);   // (the ray tier opens in a frame)
 
     struct Case { float y; float want; const char *law; };
