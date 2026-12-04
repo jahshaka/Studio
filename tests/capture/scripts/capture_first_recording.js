@@ -35,8 +35,14 @@ var as0 = app.asyncShaders();
 var st = capture.start({ path: app.dataRoot().root + "/capture-first/first.mp4" });
 assert(st !== null, "the first recording of the process starts " + app.lastError());
 console.log("the click's own UI-thread time: " + st.startMs + " ms (VIDEO-REC-1's first click: 585 ms)");
+// THE ENCODER IS NAMED BY QT's OWN THREAD, NOT BY A FRAME COUNT (WARMUP-CLASS-1; the row's varying red "encoder '' (hardware
+// false), backend named: 'cuda'", 1 in 35 records since 2026-11-23): Qt's FFmpeg backend says which codec it opened when it opens
+// it, on its encoder thread (videorecorder.cpp spyHandler; status() reads it, :793) - wall-clock work. Measured at 30083f68a
+// (spikes/warmup-class-1/repro-capture/WINDOWS.txt, 6 trials): the name came 24-26 editor frames after the click and the
+// frames reached 10 at 27, a margin of 1-3 frames the old frame-count wait raced. So the wait is on the published state too: the
+// frames recorded AND the encoder named. The guard (200 frames, ~8x the measured 26) is the hang bound, never a bar.
 var guard = 0;
-while (capture.status().frames < 10 && guard++ < 200) editor.frame(1, 1 / 60);
+while ((capture.status().frames < 10 || !capture.status().encoder) && guard++ < 200) editor.frame(1, 1 / 60);
 var sc1 = app.shaderCache();
 var as1 = app.asyncShaders();
 var first = capture.status();
