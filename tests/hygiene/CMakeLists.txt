@@ -429,8 +429,9 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(tooling.gpu_lock_yield PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(tooling.gpu_lock_yield)
     # tooling.rig_warm — A ROW RUN BY HAND GETS ITS WARM-UPS INSIDE THE HOLD, BEFORE IT (URGENT #261): scripts/row_boots.py,
-    # the one law of the boots a row needs, and its --warm step rig.sh run puts in the hold - a toy tree and a fake warm-up,
-    # the order read from one log (rig_warm.sh says the cases).
+    # the one law of the boots a row needs, and its --warm step rig.sh run puts in the hold (a --short hold: BEFORE it,
+    # --warm-only, so the short hold holds the row alone) - a toy tree, a fake warm-up, a fake server and lock, the order read
+    # from one log (rig_warm.sh says the cases).
     add_test(NAME tooling.rig_warm COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/rig_warm.sh" "${CMAKE_SOURCE_DIR}/scripts")
     set_tests_properties(tooling.rig_warm PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(tooling.rig_warm)

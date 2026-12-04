@@ -12,8 +12,11 @@
 #   (f) JAH_SHADER_CACHE_ROOT set but empty (a box with none) is passed as is, never replaced by the recorded root;
 #   (g) the law's answer (row_boots.py <build>, rows on stdin): a COLD row cold-on alone, an unnamed row both pairs;
 #   (h) rig.sh run wraps its command in the step (row_boots.py --warm);
-#   (k) a cold row's cold-on is asked for the cold rows the run reaches alone (--cold-of; REDS-C2: one row primed all 37).
-# Red once with the step removed (spikes/lane-c/red-once/tooling.rig_warm.txt).
+#   (k) a cold row's cold-on is asked for the cold rows the run reaches alone (--cold-of; REDS-C2: one row primed all 37);
+#   (l) rig.sh run --short warms BEFORE its hold (row_boots.py --warm-only): the short hold's span is the row alone; a long
+#       call's warm-up stays inside its hold; a refusing warm-up asks no hold.
+# Red once with the step removed (spikes/lane-c/red-once/tooling.rig_warm.txt); (l) red once on the rig.sh and row_boots.py
+# before it (spikes/rig-short-warm-1/red-once/tooling.rig_warm.txt).
 # usage: rig_warm.sh <the tree's scripts directory>
 set -u
 S=${1:?scripts dir}
@@ -69,6 +72,29 @@ go ctest -R '^c1$'; rc=$?
     && ok "(k) a COLD row run by ctest: cold-on asked for THAT row alone (--cold-of c1), never every cold row" \
     || bad "(k) rc $rc, log '$(log)' (want cold-on --cold-of c1, then row-c1)"
 grep -q 'row_boots.py" --warm -- ' "$S/rig.sh" && ok "(h) rig.sh run puts the step inside its hold" || bad "(h) rig.sh has no row_boots.py --warm"
+# (l) A SHORT HOLD HOLDS ONLY ITS ROW (LANE-R-TOOLS-2; P1-NRC1-S5: a cold warm-up inside a `--short 60` hold held the card 111 s):
+# the tree's rig.sh run on a FAKE X server (a script named Xvfb on PATH, its lock files in a private JAH_RIG_XDIR) and a FAKE lock
+# (gpu-exclusive.sh logging the hold's begin and end around its command) - `--short 60` on a cold engine row: the warm-up, THEN
+# the hold holding the row alone; a long call (the control): the hold, the warm-up and the row inside it; `--short` with a
+# refusing warm-up: its exit, no hold asked, no row
+mkdir -p "$T/tree/scripts" "$T/x" "$T/bin"; cp "$S/rig.sh" "$T/tree/scripts/"
+printf '#!/bin/bash\nwhile [ "$#" -gt 0 ]; do case "$1" in --label) shift 2; break ;; *) shift ;; esac; done\necho hold-begin >> "%s"; "$@"; rc=$?; echo hold-end >> "%s"; exit $rc\n' "$L" "$L" > "$T/tree/scripts/gpu-exclusive.sh"
+printf '%s\n' '#!/bin/bash' 'n=${1#:}; d=${JAH_RIG_XDIR:?}' 'printf "%10d\n" $$ > "$d/.X$n-lock"; mkdir -p "$d/.X11-unix"; : > "$d/.X11-unix/X$n"' \
+    'trap '"'"'rm -f "$d/.X$n-lock" "$d/.X11-unix/X$n"; exit 0'"'"' TERM' 'while [ -e "$d/.X$n-lock" ]; do sleep 0.2; done' > "$T/bin/Xvfb"   # (its end: rig down, else the toy's rm of $T)
+chmod +x "$T/tree/scripts/gpu-exclusive.sh" "$T/bin/Xvfb"
+rig() { PATH=$T/bin:$PATH JAH_RIG_XDIR=$T/x JAH_CPUS=$(taskset -pc $$ | sed 's/.*: //; s/[-,].*//') "$T/tree/scripts/rig.sh" "$@"; }
+rig up > "$T/up.out" 2>&1 || bad "(l) rig.sh up on the fake server: $(tr '\n' '|' < "$T/up.out")"
+: > "$L"; rig run toy-short --short 60 -- "$T/tree/scripts/row-env.sh" "$T/b" e1 --run > "$T/out" 2>&1; rc=$?
+[ $rc = 0 ] && [ "$(log)" = "warm $T/b --only engine-off,engine-on root=$T/store|hold-begin|row-env e1|hold-end|" ] \
+    && ok "(l) --short on a cold row: the warm-up BEFORE the hold, the hold's span the row alone" \
+    || bad "(l) --short: rc $rc, log '$(log)' (want the warm-up, then hold-begin|row-env e1|hold-end) $(tr '\n' '|' < "$T/out")"
+: > "$L"; rig run toy-long -- "$T/tree/scripts/row-env.sh" "$T/b" e1 --run > "$T/out" 2>&1; rc=$?
+[ $rc = 0 ] && [ "$(log)" = "hold-begin|warm $T/b --only engine-off,engine-on root=$T/store|row-env e1|hold-end|" ] \
+    && ok "(l) a long call (control): the warm-up inside its hold, before the row" || bad "(l) long: rc $rc, log '$(log)' $(tr '\n' '|' < "$T/out")"
+: > "$L"; TOY_WARM_RC=2 rig run toy-short2 --short 60 -- "$T/tree/scripts/row-env.sh" "$T/b" e1 --run > "$T/out" 2>&1; rc=$?
+[ $rc = 2 ] && [ "$(log)" = "warm $T/b --only engine-off,engine-on root=$T/store|" ] \
+    && ok "(l) --short with a refusing warm-up: exit 2, no hold asked, no row" || bad "(l) --short refused: rc $rc, log '$(log)' $(tr '\n' '|' < "$T/out")"
+rig down > /dev/null 2>&1; read -r xp _ 2> /dev/null < "$T/tree/rig-xvfb.pid" && kill "$xp" 2> /dev/null   # (down kept it: its recorded pid)
 # (i) THE LAW BY CLASS (#134's toy, moved here with the law from the lead's spec.py, URGENT #261): an engine row the engine pair,
 # an app row the app pair, a COLD row cold-on alone, a classless row none - unless it seeds a shared cache (fresh_home.sh --warm:
 # the app's; --cache engine: the engine's) or names a boot (JAH_BOOTS); an unknown class both pairs; a row the listing lacks both
