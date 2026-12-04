@@ -15,8 +15,11 @@ added here. A seconds-long guard (TESTING-SIMPLE: six recorded diffs, within a C
   * GONE ROWS, TOOLING-ONLY DIFFS, IDENTIFIERS: the gone-row reader, a diff with no product path, the symbol reader.
 The replay needs the recorded shas (Studio and irisgl) and a BUILT build dir (ninja's deps log); a missing sha or an
 unbuilt dir is a failure, never a skip.
+THE HASH ORDER is its own row, gate.selection_hash_order (`--hash-order`: seed_cases), SPLIT BY PROOF (ROW-BUDGET-3, the
+lead's ruling 3): the two laws in one row cost 6.6 s warm on 28 CPUs, 9.6-10.8 s at a load of 3-5, and 16-56 s on a
+cold graph cache, where nine processes did the same cold reads at once.
 
-Run: gate_selection.py <source-dir> <build-dir>
+Run: gate_selection.py <source-dir> <build-dir>   |   gate_selection.py --hash-order <source-dir> <build-dir>
 """
 import copy
 import importlib.util
@@ -325,7 +328,6 @@ def main(source, build):
         return 2
     gs = load_tool(source)
     gg = gs.gate_graph
-    start_seeds(source, build)   # the hash-order guard's processes (seed_cases), beside every case below
     identifier_cases(gg)
 
     graph = gg.NinjaGraph.load(build)
@@ -480,7 +482,6 @@ def main(source, build):
     arm_cases(gs, graph, build, inv0)
     gone_cases(gs, graph, build, inv0)
     hunk_cases(gs, graph, build, inv0, cases)
-    seed_cases(source, build)
     if FAILURES:
         print("gate.selection: FAILED (%d)" % len(FAILURES))
         return 1
@@ -489,16 +490,6 @@ def main(source, build):
 
 
 SEEDS = range(8)
-_SEED_PROCS = {}
-
-
-def start_seeds(source, build):
-    """the --lane-digest processes, one per seed, started (seed_cases collects them)"""
-    for s in SEEDS:
-        _SEED_PROCS[s] = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--lane-digest", source, build],
-                                          env=dict(os.environ, PYTHONHASHSEED=str(s)), stdout=subprocess.PIPE,
-                                          stderr=subprocess.STDOUT, text=True)
-    return _SEED_PROCS
 
 
 def lane_digest(source, build):
@@ -527,7 +518,9 @@ def seed_cases(source, build):
     graph (gate_graph._reach_objects) selected BULLET-BATCHING-1's 365 rows under seeds 0, 3, 4 and 326 under 1, 2, 5 - one
     run of this row could pass by luck."""
     print("\nthe hash order (every lane under PYTHONHASHSEED %d..%d, separate processes):" % (SEEDS[0], SEEDS[-1]))
-    procs = _SEED_PROCS or start_seeds(source, build)   # (main starts them first: they run beside the other cases)
+    procs = {s: subprocess.Popen([sys.executable, os.path.abspath(__file__), "--lane-digest", source, build],
+                                 env=dict(os.environ, PYTHONHASHSEED=str(s)), stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True) for s in SEEDS}
     outs = {s: p.communicate()[0] for s, p in procs.items()}
     bad_exit = sorted(s for s, p in procs.items() if p.returncode != 0)
     check(not bad_exit, "every seed's process ran (failed: %s %s)" % (bad_exit, outs[bad_exit[0]][-300:] if bad_exit else ""))
@@ -546,9 +539,21 @@ def seed_cases(source, build):
                                               for a, sd in sorted(answers.items()))))
 
 
+def hash_order(source, build):
+    """`--hash-order`: the row gate.selection_hash_order - seed_cases alone, its verdict line."""
+    if not os.path.isfile(os.path.join(build, "CTestTestfile.cmake")):
+        print("gate_selection: %s is not a configured build dir" % build)
+        return 2
+    seed_cases(source, build)
+    print("gate.selection_hash_order: %s" % ("FAILED (%d)" % len(FAILURES) if FAILURES else "PASSED"))
+    return 1 if FAILURES else 0
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "--lane-digest":
         sys.exit(lane_digest(os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3])))
+    if len(sys.argv) == 4 and sys.argv[1] == "--hash-order":
+        sys.exit(hash_order(os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3])))
     if len(sys.argv) < 3:
         print(__doc__)
         sys.exit(2)

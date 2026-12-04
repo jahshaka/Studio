@@ -275,13 +275,21 @@ if(Python3_Interpreter_FOUND)
     # re-selected against this build's graph (gate_selection_cases.json): every REAL red of
     # theirs must be selected, no lane may fall back, and the graph's precision holds. Needs the
     # BUILT tree (ninja's deps log) and the recorded shas; a cold run pays ~1 min of `nm` once
-    # (cached in the build dir), a warm one ~15 s.
+    # (cached in the build dir), a warm one ~6 s (ROW-BUDGET-3, the hash order split off).
     add_test(NAME gate.selection
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/gate_selection.py"
                      "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}")
     jah_ship_row(gate.selection)   # THE SHIP SET (TEST-CUT-1)
     set_tests_properties(gate.selection PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(gate.selection)
+    # gate.selection_hash_order — THE SELECTOR'S ANSWER DOES NOT MOVE WITH PYTHON's STRING-HASH ORDER (NOQT-DOCUMENT-1 stage 6):
+    # every recorded lane re-selected in eight processes under PYTHONHASHSEED 0..7 gives ONE answer per lane. Split from
+    # gate.selection by proof (ROW-BUDGET-3: the two laws in one row ran 16 s in a solo pass against a CPU row's 10 s).
+    add_test(NAME gate.selection_hash_order
+             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/gate_selection.py" --hash-order
+                     "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}")
+    set_tests_properties(gate.selection_hash_order PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
+    jah_no_display(gate.selection_hash_order)
     # source.shaders_spirv_valid (URGENT #89, PHOTON-7 10-4; rebuilt on the engine's own bytes, NONDET-1 F3, 2026-11-21) -
     # EVERY MODULE THE ENGINE RAN IS VALID SPIR-V, not only what the driver accepts: every entry of the two warm microcode
     # caches (the app's and the engine rows', at the build's key: vertex, pixel AND compute) and the ray tier's built-in
@@ -1094,4 +1102,4 @@ jah_builds(none ROWS source.compute_pace_one_place)            # the engine's so
 # the whole default build: every test binary ctest runs (readelf), the build's whole dependency graph (its deps log)
 # (source.testing_rules: R5 classifies the compiled rows by the deps log - on a by-reach build a test binary not yet built
 # read as "no subject selects it": core.json, core.log, db.failed_opens at RIG-DEBUGINFOD-1 2f171e759, green on the whole build)
-jah_builds(all ROWS source.display_guard_linked gate.selection gate.reach_cache source.gate_scope_rules source.testing_rules)
+jah_builds(all ROWS source.display_guard_linked gate.selection gate.selection_hash_order gate.reach_cache source.gate_scope_rules source.testing_rules)
