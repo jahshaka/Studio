@@ -505,13 +505,18 @@ row_state() {   # <line>: the row's own state, one build-relative path a line - 
 }
 prime_entry() { echo "$STATE/cold/$(cold_stamp "$1" | sha256sum | cut -c1-32)"; }   # <line>
 path_entry() { echo "$STATE/cold-files/$(printf '%s\n%s\n%s\n' "$CKEY" "$BUILT_KEY" "$1" | sha256sum | cut -c1-32)"; }   # <path>
-entry_carries() {   # <entry>: one of its paths' stored copies holds bytes (an entry of no paths, or of empty ones, is a stamp
-    # alone: never taken, replaced)
-    local rel
+entry_carries() {   # <entry>: EVERY path it names has its stored copy and one of them holds bytes (an entry of no paths, or of
+    # empty ones, is a stamp alone: never taken, replaced). A PATH WHOSE STORED COPY IS GONE MAKES THE ENTRY TORN (WARMUP-CLASS-1:
+    # state_evict removes a path's copy by its own last use while the row entries naming it stay - shadercache.app.cold's entry
+    # kept its seed's copy and lost its driver cache's, so every tree at the key tried the copy, primed the row, and its publish
+    # kept the entry as whole: the copy was never stored again; spikes/warmup-class-1/repro-torn-entry/)
+    local rel some=1
     while IFS= read -r rel; do
-        [ -n "$rel" ] && prime_carries "$(path_entry "$rel")/files" "$rel" && return 0
+        [ -n "$rel" ] || continue
+        [ -e "$(path_entry "$rel")/files/$rel" ] || return 1
+        prime_carries "$(path_entry "$rel")/files" "$rel" && some=0
     done < "$1/paths"
-    return 1
+    return $some
 }
 state_evict() {   # the state over its cap (JAH_SHADER_STATE_CAP_MB, default 8192): the least recently used entries removed first
     # (the cold primes and the seeded templates only: the -off products under state/off keep their own cap, off_evict)

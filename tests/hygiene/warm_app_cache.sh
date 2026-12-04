@@ -812,6 +812,20 @@ rm -f "$T/share-ran"; out=$(SH "$T/h8c"); rc=$?
     [ "$(tr '\n' ' ' < "$T/h8c/build/tests/row/dc-shared/GLCache.bin")" = "own p8 q8 " ] &&
     ok "H8c: a tree whose driver cache holds bytes of its own takes nothing over them - its two rows prime into it" ||
     no "H8c own bytes kept: rc $rc ran [$(cat "$T/share-ran" 2>/dev/null | tr '\n' ' ')] [$(tr '\n' ' ' < "$T/h8c/build/tests/row/dc-shared/GLCache.bin" 2>/dev/null)] '$(echo "$out" | tail -1)'"
+# H9 AN ENTRY ONE OF WHOSE STORED PATHS IS GONE IS TORN (WARMUP-CLASS-1, 2026-12-04: state_evict removes a path's stored copy by
+# its own last use while the row entries naming it stay; shadercache.app.cold's entry kept its seed's copy, its app-driver-cache's
+# was gone - every tree at the key tried the take (`cp: cannot stat`), primed the row (79 s of card) and its publish kept the entry
+# as whole, so the copy was never stored again: spikes/warmup-class-1/repro-torn-entry/). A row entry of two paths, the stored
+# copy of its driver cache removed: a second tree takes nothing (no failed copy), primes the row, and its publish stores the
+# missing copy again; a third tree then takes it. (red on the old script: the copy tried and failed, the copy still missing)
+s_tree "$T/h9a" h9.js; SH "$T/h9a" > /dev/null 2>&1
+p9=$(pentry tests/row/dc-h9.js/GLCache.bin); [ -n "$p9" ] && rm -rf "${p9:?}"
+s_tree "$T/h9b" h9.js; rm -f "$T/share-ran"; out=$(SH "$T/h9b" 2>&1); rc=$?
+s_tree "$T/h9c" h9.js; out3=$(SH "$T/h9c" 2>&1); r3=$?
+[ -n "$p9" ] && [ $rc = 0 ] && [ "$(cat "$T/share-ran" 2>/dev/null)" = "$T/h9b/build/tests/row" ] && ! echo "$out" | grep -qE "TAKEN|cannot stat" &&
+    [ -s "$(stored tests/row/dc-h9.js/GLCache.bin)" ] && [ $r3 = 0 ] && echo "$out3" | grep -q "TAKEN from the box's state at the cold key .*: p.cold - no boot" &&
+    ok "H9: an entry whose stored driver cache was evicted is torn - never taken (no failed copy), the row primes and its publish stores the copy again; the next tree takes it" ||
+    no "H9 the evicted copy: [$p9] rc $rc ran [$(cat "$T/share-ran" 2>/dev/null)] stored [$(stored tests/row/dc-h9.js/GLCache.bin)] '$(echo "$out" | grep -E 'TAKEN|cannot stat' | head -2)' third rc $r3 '$(echo "$out3" | tail -1)'"
 fi
 if want store; then
 # THE BOX's ONE CACHE PER KIND AND ITS MEMO (WARM-SHARE-1 S2; URGENT #193's class): JAH_SHADER_CACHE_ROOT names the box root (the
