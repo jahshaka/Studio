@@ -36,11 +36,12 @@ voxel-ray fallback and its counters (`jah_vct_tlas`, `jahBounceRays`, `gJahRayHi
 `jah_screen_cone`. Quiet on what stays: `ssrMarchPhase`, `SsrHistoryDepth`, `jah_ssr_march`, the gather's own
 integrate (`rq_probe_integrate`, `integrateMs`).
 
-v4, the texts (NO-RAY-CUT-1 stage 5): no file under irisgl/engine (its media included), src/ or the fork's Vulkan render
-system DESCRIBES a live no-ray route, tier or pose - the class, any case, in code, comment or string: "no-ray" / "no-rays"
-followed by anything (a no-ray tier, route, integrate, specular, story, boot; --no-ray-query), "rays off", "without
+v4, the texts (NO-RAY-CUT-1 stage 5): no file under irisgl/engine (its media included), irisgl/document, src/ or the
+fork's Vulkan render system DESCRIBES a live no-ray route, tier or pose - the class, any case, in code, comment or
+string: "no-ray" / "no-rays" followed by anything (a no-ray tier, route, integrate, specular, story, boot; --no-ray-query), "rays off", "without
 rays": a text that tells a reader or a user (an error's sentence) the engine may run without rays is the same defect as
-the switch it described (the final read's F2 widened the spec's four phrases to the class: the lead's ruling 3). Quiet on
+the switch it described (the final read's F2 widened the spec's four phrases to the class: the lead's ruling 3; the
+document's scene.h joined the scan by ruling 7). Quiet on
 the spec's own name (NO-RAY-CUT-1), on "no rays-off route" (a true sentence) and on "a device without ray query".
 
 A guard of a deletion: red on the stage's base, where every token had its readers. The control: the lint is fed
@@ -79,13 +80,14 @@ V3_TOKENS = ["screenIntegrate", "ScreenIntegrate", "routeIntegrate", "ScreenArea
 V3_PATTERN = re.compile("|".join(re.escape(t) for t in V3_TOKENS))
 V3_EXEMPT = TEST_EXEMPT
 FORK_MEDIA_PATTERN = re.compile(r"\bjah_screen_cone\b")
-# v4 (irisgl/engine with its media, src/, the fork's Vulkan render system): the texts that describe a live no-ray route
+# v4 (irisgl/engine with its media, irisgl/document, src/, the fork's Vulkan render system): the texts that describe a
+# live no-ray route
 V4_PATTERN = re.compile(r"no-rays?(?!-cut)|rays off|without rays", re.IGNORECASE)
 # each fed text and the match it must red on (lower case)
 V4_FED = [("the no-rays boot", "no-rays"), ("the NO-RAY SPECULAR", "no-ray"), ("at the no-ray tier", "no-ray"),
           ("the no-ray integrate's", "no-ray"), ("--no-ray-query", "no-ray"), ("a device with rays OFF", "rays off"),
           ("a chain without rays marches", "without rays")]
-V4_TOPS = ("irisgl/engine", "src")
+V4_TOPS = ("irisgl/engine", "irisgl/document", "src")
 FAIL = []
 
 
@@ -244,13 +246,13 @@ def main(root):
     check(not quiet, "the v4 lint is quiet on the spec's name and on what is not a no-ray route (%s)" % quiet)
     v4 = {p: t for p, t in list(engine.items()) + list(files.items()) + list(fork.items())
           if any(p.startswith(top + "/") for top in V4_TOPS) or p in fork}
-    check(any(p.startswith("irisgl/engine/media/") for p in v4) and any(p.startswith("src/") for p in v4),
-          "premise: the v4 scan reads irisgl/engine's media and src/ (%d files)" % len(v4))
+    check(all(any(p.startswith(top) for p in v4) for top in ("irisgl/engine/media/", "irisgl/document/", "src/")),
+          "premise: the v4 scan reads irisgl/engine's media, irisgl/document and src/ (%d files)" % len(v4))
     found = pattern_hits(v4, V4_PATTERN)
     for path, n, t in found[:60]:
         print("    %s:%d: %s" % (path, n, t), flush=True)
-    check(not found, "no irisgl/engine (media included), src/ or fork Vulkan render system file describes a live no-ray "
-          "route, tier or pose (%d hits)" % len(found))
+    check(not found, "no irisgl/engine (media included), irisgl/document, src/ or fork Vulkan render system file "
+          "describes a live no-ray route, tier or pose (%d hits)" % len(found))
     print("source.no_ray_route: %s" % ("FAILED (%d)" % len(FAIL) if FAIL else "PASSED"), flush=True)
     return 1 if FAIL else 0
 
