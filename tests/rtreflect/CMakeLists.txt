@@ -469,12 +469,12 @@ if(TARGET jahlab)
     # of the first sky's lines; + the control: photon-glass, whose 1 m opening lets the sky in, must differ at k8; five
     # sessions, 16 frames each), .hold = the hold (`rest 1200 held`, two sessions: exact codes). Each session declares its
     # route through the lab's `routes` verb. 960x540. FRAMES counted from the runs (LAB END): .first 5 sessions x 17 = 85
-    # (2026-11-30); .hold 341 + 356 = 697 (each rest + 3; 2026-11-20).
+    # (2026-11-30); .hold 543 + 560 = 1103 (each rest + 3, the rest past its release: REDS-C8, 2026-12-04).
     jah_gpu_row(rtreflect.sky_invariant.first CLASS engine FRAMES 85
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/sky_invariant.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/sky_invariant_first first
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    jah_gpu_row(rtreflect.sky_invariant.hold CLASS engine FRAMES 697
+    jah_gpu_row(rtreflect.sky_invariant.hold CLASS engine FRAMES 1103
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/sky_invariant.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/sky_invariant_hold hold
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
@@ -513,4 +513,14 @@ if(TARGET jahlab)
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror_moving moving
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.flat_mirror.moving PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.release_no_pop (REDS-C8, the lead's rulings 1 and 4) - A REST's RELEASE DOES NOT POP: photon-sealed at
+    # sky_invariant's view, one stillness window from the stop; a rest that saw an input owed releases on the frame it would
+    # hold (every texel re-rests on the settled inputs), and across the release and the re-rest the shown picture moves by
+    # at most one code a frame (the held output's walk) - with its controls: a release ran, and the view holds after it in
+    # the window (release_no_pop.sh says the law). 960x540; one session, FRAMES counted from the run (LAB END).
+    jah_gpu_row(rtreflect.release_no_pop CLASS engine FRAMES 654
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/release_no_pop.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/release_no_pop
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.release_no_pop PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
