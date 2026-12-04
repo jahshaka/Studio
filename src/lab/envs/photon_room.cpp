@@ -3,7 +3,7 @@
 // Photon specs measure them (the stillness door reads them under motion).
 //
 // photon-room — AN ENCLOSED ROOM. An 8 m cube room (walls 0.3 m thick, inside x, z in [-4, 4], y in [0, 8]) with ONE
-// 1 x 1 m opening in its +Z wall, a lamp (kDefaultLampIntensity) 6 m up, every surface matte at albedo rho = 0.5.
+// 1 x 1 m opening in its +Z wall, a lamp (kFixtureLampIntensity, 8) 6 m up, every surface matte at albedo rho = 0.5.
 // THE EXPECTATION. (1) THE BOUNCE RESIDUAL (ENGINE.md PHOTON-5: "bounces run to a residual"): the light volume's energy
 // ratio between two passes r = E2 / E1 is, for an enclosed diffuse room, the fraction of each bounce's light that
 // lands on a wall again and is re-emitted: r = rho (1 - A_open / A_inside) = 0.5 x (1 - 1 / 384) = 0.4987, and the
@@ -13,7 +13,6 @@
 //
 #include "envbuild.h"
 
-#include "irisgl/document/scenegraph/cameralens.h"
 #include "irisgl/document/scenegraph/lightnode.h"
 #include "irisgl/document/scenegraph/scene.h"
 #include "irisgl/document/scenegraph/scenenode.h"
@@ -53,7 +52,7 @@ void roomShell(Builder &b, const iris::MeshPtr &unit, const iris::PbrMaterialPtr
     lamp->setName((QStringLiteral("lamp")).toStdString());
     b.built().doc->getRootNode()->addChild(lamp);
     lamp->setLocalPos(V(0, 6, 0));
-    lamp->setPropertyValue("intensity", iris::lens::kDefaultLampIntensity);
+    lamp->setPropertyValue("intensity", kFixtureLampIntensity);
     lamp->setPropertyValue("distance", 20.0f);
 }
 

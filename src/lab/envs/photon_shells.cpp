@@ -21,7 +21,7 @@
 //     Medium cascade 2's; Low cascade 1's), its shadow z in [-7.4, -5.6];
 //   THE PARTIAL OCCLUDER, a two-sided cut-out plane (Builder::cutout's leaf mask) at y 2.0 over x [3, 7], z [-2, 2]: t =
 //     2.58 m (Epic/High cascade 2), its shadow x in [3, 7], z in [-3.66, 0.34] - clear of A's and B's;
-//   THE LAMP, a point light of intensity 8 (iris::lens::kDefaultLampIntensity), range 1.5 m, at (-7, 1, 7): a cascade-0
+//   THE LAMP, a point light of intensity 8 (kFixtureLampIntensity), range 1.5 m, at (-7, 1, 7): a cascade-0
 //     box placed at (0, 1.6, 0) (x, z in [-5, 5]) misses its range sphere, one placed at (-2, 1.6, 2) holds it - the
 //     multiplier arm's two pins.
 // THE EXPECTATION (L1): the DIRECT term of a world voxel is the same at every placement of its cascade - within the
@@ -36,7 +36,6 @@
 // the lamps, the sun and the emission; the sky enters the total only) - the reference D_sun = 0 exactly, at every tier.
 #include "envbuild.h"
 
-#include "irisgl/document/scenegraph/cameralens.h"
 #include "irisgl/document/scenegraph/lightnode.h"
 #include "irisgl/document/scenegraph/scene.h"
 #include "irisgl/document/scenegraph/scenenode.h"
@@ -76,7 +75,7 @@ Built buildShells(unsigned seed, bool bake)
     lamp->setName((QStringLiteral("lamp")).toStdString());
     b.built().doc->getRootNode()->addChild(lamp);
     lamp->setLocalPos(V(-7, 1, 7));
-    lamp->setPropertyValue("intensity", iris::lens::kDefaultLampIntensity);
+    lamp->setPropertyValue("intensity", kFixtureLampIntensity);
     lamp->setPropertyValue("distance", 1.5f);
     return b.finish();
 }

@@ -14,6 +14,11 @@
 namespace lab {
 namespace envs {
 
+/// THE FIXTURES' LAMP (REDS-C7, the lead's ruling 3): a physics fixture's lamp is its OWN constant, never the editor's
+/// new-lamp default (iris::lens::kDefaultLampIntensity, re-derived with the exposure key): the rows on photon-room,
+/// photon-shells and photon-seam were measured with this lamp, and a product default never re-lights a fixture.
+constexpr float kFixtureLampIntensity = 8.0f;
+
 /// Plain arrays, the shape every generator writes (tests/meshbake meshFromArrays' input): positions xyz, normals xyz,
 /// uvs uv, triangle indices (counter-clockwise seen from outside — Ogre's front face).
 struct Arrays

@@ -591,19 +591,17 @@ void partB()
                   "...whatever the film (slope 1.2, toe 0.3, shoulder 0.5: %.6f)",
                   double(iris::lens::filmCurve(0.18f, steep)));
 
-            // (2) the default template's lights on its floor (SKY-DEFAULTS-1):
-            // the sun at 50 degrees and the Sky Light over the realistic sky,
-            // MEASURED through the renderer on an 18 % card — 1.653 + 0.383
-            // (IMAGE-1's re-measure, spikes/image-1/scripts/anchor.js).
-            const double sunAtFloor = 1.653, skyAtFloor = 0.383;
-            const double eKey = sunAtFloor + skyAtFloor;
-            CHECK(std::fabs(double(iris::lens::keyIrradiance(float(sunAtFloor / pi), 1.0f,
-                                                             float(skyAtFloor / pi))) - eKey)
+            // (2) the default template's lights on its floor (SKY-DEFAULTS-1), THE LIGHT ITSELF (REDS-C7, the owner's
+            // choice 2026-12-04): the sun pi x sin 50 x its atmosphere tint 0.94619 (luminance, haze 10) and the Sky
+            // Light pi x the sky's SH at +Y, 0.132679 (world.clouds().live.skyUp, measured: e2e_new_scene.js) -
+            // in keyIrradiance's own units (intensity x sin 50 x tint, and the sky's radiance).
+            const double sunAtFloor = std::sin(50.0 * pi / 180.0) * 0.94619, skyAtFloor = 0.132679;
+            const double eKey = pi * (sunAtFloor + skyAtFloor);
+            CHECK(std::fabs(double(iris::lens::keyIrradiance(float(sunAtFloor), 1.0f, float(skyAtFloor))) - eKey)
                       < 1e-4,
-                  "keyIrradiance(sun %.4f, sky light 1, sky %.4f) = %.5f", sunAtFloor / pi,
-                  skyAtFloor / pi, eKey);
-            CHECK(std::fabs(double(zero) - 0.71894) < 1e-4,
-                  "zero stops is chain E 0.71894 (the physical sky's grade, %.5f)", double(zero));
+                  "keyIrradiance(sun %.5f, sky light 1, sky %.6f) = %.5f", sunAtFloor, skyAtFloor, eKey);
+            CHECK(std::fabs(double(zero) - 0.43893) < 1e-4,
+                  "zero stops is chain E 0.43893 (the default lights' grade, %.5f)", double(zero));
 
             // (3) the exposure that develops an 18 % grey card under it at x*.
             const double byHand = 2.0 + std::log(xStar * pi / eKey);

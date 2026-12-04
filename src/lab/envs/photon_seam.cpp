@@ -18,7 +18,6 @@
 // hash), the feedback at rest, every reader held (gi.still_rest_epic). Nothing in it moves.
 #include "envbuild.h"
 
-#include "irisgl/document/scenegraph/cameralens.h"
 #include "irisgl/document/scenegraph/lightnode.h"
 #include "irisgl/document/scenegraph/scene.h"
 #include "irisgl/document/scenegraph/scenenode.h"
@@ -96,7 +95,7 @@ Built buildSeam(unsigned seed, bool bake)
     lamp->setName((QStringLiteral("lamp")).toStdString());
     b.built().doc->getRootNode()->addChild(lamp);
     lamp->setLocalPos(V(-16.5f, 17.0f, 5.0f));
-    lamp->setPropertyValue("intensity", iris::lens::kDefaultLampIntensity);
+    lamp->setPropertyValue("intensity", kFixtureLampIntensity);
     lamp->setPropertyValue("distance", 6.0f);
     return b.finish();
 }
