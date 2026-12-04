@@ -2258,17 +2258,18 @@ bool Session::voxels(const Command &c)
                     st.directDigest.c_str(), st.storeDigest.c_str(), waited);
         return true;
     }
-    if (kind.size() >= 5 && kind.compare(0, 3, "dir") == 0) {
+    // (the kind is `dir` then an axis letter: `direct` shares the prefix and is the level-0 door's below)
+    if (kind.size() >= 5 && kind.compare(0, 3, "dir") == 0 && kind.find_first_of("xyz", 3) == 3) {
         // THE DIRECTIONAL VOLUMES BY WORLD TEXEL (SKY-LEAK-1 (1)): `dir<x|y|z><level>` - axis a's directional level L
         // (GiVoxelVolume::directional, the whole door), a texel 2^(L+1) cells wide on every axis (level 0 is half the
         // cells: both signs packed along x). Per texel whose centre lies in the box (x fastest) its two halves, RGBA
         // float32 each: first the one a reader travelling +a reads (composited from the faces looking -a), then the one
         // a reader travelling -a reads (the faces looking +a) - (radiance x k, k) as the readers fetch it.
         const char ax = kind[3];
-        const int a = ax == 'x' ? 0 : ax == 'y' ? 1 : ax == 'z' ? 2 : -1;
+        const int a = ax == 'x' ? 0 : ax == 'y' ? 1 : 2;
         char *lend = nullptr;
         const long level = std::strtol(kind.c_str() + 4, &lend, 10);
-        if (a < 0 || !lend || *lend || level < 0) {
+        if (!lend || *lend || level < 0) {
             labFail("LAB REFUSED voxels: '%s' is not dir<x|y|z><level>\n", kind.c_str());
             return false;
         }
