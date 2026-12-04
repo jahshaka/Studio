@@ -191,7 +191,7 @@ assert(Math.abs(keyGrade / keyLight - 1) <= 0.01,
 //   THE BOUNCE: none. The card faces up 2 cm over the floor's plane: its
 //     hemisphere is the sky's alone (the owner's kept look, the matte room
 //     x1.595, is a closed room's bounce compounding - no term here).
-//   THE BAND: 1/3 stop of film input about it = codes 110.3..134.9 -> 110..135
+//   THE BAND: 1/3 stop of film input about it = codes 110.3..134.9 -> 111..134 (inward)
 //     (the sky's specular field at x0.5..x1.5 moves the code 121.7..122.8).
 var card = scene.addPrimitive("plane", { position: { x: 0, y: 0.02, z: 0 } });
 material.set(card, { baseColor: "#767676", roughness: 1.0, metallic: 0.0 });
@@ -199,8 +199,8 @@ editor.selectNone();
 editor.frame(10, 1 / 60);
 var cardShot = editor.screenshot("new_scene_card.png", 480, 270, [{ x: 0.5, y: 0.5 }], "tonemap").probes[0];
 var cardCode = 0.2126 * cardShot.r + 0.7152 * cardShot.g + 0.0722 * cardShot.b;
-assert(cardCode >= 110 && cardCode <= 135,
-       "an 18% card on the Basic floor reads its derived grey, 122.2, within 1/3 stop (" + cardCode.toFixed(1) + " of 110..135)");
+assert(cardCode >= 111 && cardCode <= 134,
+       "an 18% card on the Basic floor reads its derived grey, 122.2, within 1/3 stop (" + cardCode.toFixed(1) + " of 111..134)");
 // NEARER THAN THE START DISTANCE NOTHING MOVES: the card, fog on and off.
 var nearOn = plain("near_on", [{ x: 0.5, y: 0.5 }])[0].radiance;
 world.heightFog({ enabled: false });
@@ -280,13 +280,15 @@ assert(project.save() === true, "the empty project saves");
 assert(project.close() === true && project.open(empty) === true, "...closes and reopens");
 assert(String(world.get().sky.type) === "None",
        "...and its sky is still NONE after the reopen (" + J(world.get().sky) + ")");
-// 2b. THE NEW LAMP (IMAGE-1; re-derived by REDS-C7 with the key, the lead's rulings 1 and 5): a point light added to
-// a scene puts an 18 % card 3 m away, facing it, on the default key's light, by itself - in this Empty scene (no sun,
-// no sky: the grade falls back to the default lights' key, cameralens.cpp exposureForKeyIrradiance). THE LAMP's
-// RESPONSE MEASURED here every run (IMAGE-1's 0.2523, through today's lobe): the card's plain radiance under the
-// lamp at intensity 1, R = pi L / 0.1812 in the key's units (the bare light pi / 9 = 0.349); THE LAW: the new lamp's
-// own intensity x R is the key within 1 % (kDefaultLampIntensity = 2.69392 / 0.36764 = 7.3276 -> 7.33, cameralens.h),
-// and its card develops within 1/3 stop of the film's 0.18 (codes 105.95..130.05 -> 106..130).
+// 2b. THE NEW LAMP (IMAGE-1; re-derived by REDS-C7 under THE KEY's RULE, the lead's rulings 1, 5 and 10): a point light
+// added to a scene puts the key's BARE LIGHT on an 18 % card 3 m away, facing it - in this Empty scene (no sun, no sky:
+// the grade falls back to the default lights' key, cameralens.cpp exposureForKeyIrradiance) - so a LAMBERTIAN card under
+// it develops to 118, as under the default sun and sky. THE LAW: the new lamp's own intensity x the bare light at 3 m
+// (pi / 9: a lamp of intensity I lights a surface 1 m away as a sun of intensity I does) is the key within 1 %
+// (kDefaultLampIntensity = 9 x 2.69392 / pi = 7.7175 -> 7.72, cameralens.h). THE DRAWN RESPONSE MEASURED every run (IMAGE-1's
+// 0.2523, through today's lobe): the card's plain radiance at intensity 1, R = pi L / 0.1812 in the key's units - its
+// coupled lobe returns ~1.053 x the bare light, so the drawn card develops a little over 118: within 1/3 stop of the
+// film's 0.18 x R / (pi / 9) (the band rounded inward).
 var lampCard = scene.addPrimitive("plane", { position: { x: 0, y: 0, z: 0 } });
 material.set(lampCard, { baseColor: "#767676", roughness: 1.0, metallic: 0.0 });
 var lamp = scene.addLight("point", { position: { x: 0, y: 3, z: 0 } });
@@ -304,11 +306,15 @@ var lampKey = Math.PI / world.postFx().exposureMultiplier;
 console.log("the new lamp: intensity " + lampI + ", the response R " + lampR.toFixed(5) + " (IMAGE-1's 0.2523), the key " +
             lampKey.toFixed(5) + ", I x R " + (lampI * lampR).toFixed(5) + ", its card " + lampCode.toFixed(1));
 assert(lampR > 0, "(control) the lamp at intensity 1 lights the card (R " + lampR.toFixed(5) + ")");
-assert(Math.abs(lampI * lampR / lampKey - 1) <= 0.01,
-       "a NEW lamp puts the key's light on an 18% card 3 m away (" + lampI + " x " + lampR.toFixed(5) + " = " +
-       (lampI * lampR).toFixed(5) + " vs " + lampKey.toFixed(5) + ", within 1 %)");
-assert(lampCode >= 106 && lampCode <= 130,
-       "...and that card develops to the film's grey, 118, within 1/3 stop (" + lampCode.toFixed(1) + " of 106..130)");
+var bare = Math.PI / 9;
+assert(Math.abs(lampI * bare / lampKey - 1) <= 0.01,
+       "a NEW lamp puts the key's bare light on an 18% card 3 m away (" + lampI + " x pi/9 = " + (lampI * bare).toFixed(5) +
+       " vs " + lampKey.toFixed(5) + ", within 1 %)");
+// THE DRAWN CARD's BAND (spikes/reds-c7/exposure/lampband.cpp, the shipped film curve): film input I R 0.1812 / key =
+// 7.72 x 0.36764 x 0.1812 / 2.69392 = 0.1909 (+0.085 stop: its lobe; a Lambertian card 0.1813 -> 118.0) -> code 120.7;
+// 1/3 stop about it 108.9..133.3 -> 109..133 (inward)
+assert(lampCode >= 109 && lampCode <= 133,
+       "...and that card develops within 1/3 stop of its drawn grey, 120.7 (" + lampCode.toFixed(1) + " of 109..133)");
 node.remove(lamp);
 node.remove(lampCard);
 

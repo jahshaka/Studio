@@ -507,8 +507,8 @@ public:
     /// pixel suite asserts its exact linear values, and the engine keeps it
     /// linear by construction (an offscreen view that has not opted into the
     /// post chain is never display-encoded — ChainDesc::displayEncode). An 18 %
-    /// card at the default exposure reads 118 in the graded answers and on
-    /// screen.
+    /// Lambertian card under a new scene's own lights reads 118 in the graded
+    /// answers and on screen (its key is that light: iris::lens::defaultExposureChain).
     ///
     /// READ A PLAIN VALUE AS RADIANCE, then. `gradeEncoding()` below reports
     /// this per grade and every screenshot verb returns it beside the pixels,
