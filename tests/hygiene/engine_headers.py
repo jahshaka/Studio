@@ -37,6 +37,9 @@ The self-test runs first, always: one synthetic violation per law on a toy tree 
 Run: engine_headers.py <source-root> [--counts | --write | --reach <header>]   (--counts prints the ceilings file's lines as
      measured; --write rewrites engine_headers_ceilings.txt to them, its comment lines kept, and prints every line it moved;
      --reach the source files that reach a header of REACH; none of them fails)
+     --counts and --write REFUSE (exit 2, nothing written) a tree whose input is absent: no public header under INC (irisgl/
+     empty or missing - a `git worktree add` checks out no submodule) would measure every count as 0 or gone (GEN-REFUSE-1;
+     lane-r-tools-2's final read B1: the rebase's scratch wrote a ceilings file of 0 counts and exited 0)
 THE CEILINGS ARE GENERATED, NEVER HAND-MERGED (the lead, 2026-11-23: the split's re-read, finding (d)). After a rebase, a merge
 or a replay over the split - and whenever engine_headers_ceilings.txt conflicts - take either side of the file, run
 `engine_headers.py <tree> --write`, and commit THAT diff as its own commit, naming for each moved line the landing or the file
@@ -46,6 +49,7 @@ regenerating, the diff shown; never a number merged by hand.
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -341,6 +345,23 @@ def selftest():
         open(os.path.join(t, "src", "core", "math", "vec.h"), "w").write("#pragma once\n")
         open(p_a, "w").write('#include "core/math/vec.h"\n')
         check(not [g for g in judge(t) if g.startswith("H5")], "H5 quiet when the bare path is the Studio tree's own (src/core/...)")
+        # THE GENERATOR REFUSES AN ABSENT INPUT (GEN-REFUSE-1): --write on the toy writes its counts (the control: count lines,
+        # exit 0); with the public headers' directory gone, and then present but empty, it exits 2 and the file is untouched
+        def write():
+            p = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), t, "--write"], capture_output=True, text=True)
+            return p.returncode, open(p_c).read()
+        rc, got = write()
+        n = sum(1 for ln in got.splitlines() if ln.split()[:1] in (["lines"], ["fanout"], ["reach"]))
+        os.rename(d, d + ".away")
+        rc_gone, got_gone = write()
+        os.makedirs(d)
+        rc_empty, got_empty = write()
+        os.rmdir(d)
+        os.rename(d + ".away", d)
+        check(rc == 0 and n > 0 and rc_gone == 2 and got_gone == got and rc_empty == 2 and got_empty == got,
+              "--write refuses an absent input: the toy writes %d count lines (exit %d); its headers gone: exit %d, %s; their "
+              "directory empty: exit %d, %s" % (n, rc, rc_gone, "the file untouched" if got_gone == got else "THE FILE WRITTEN",
+                                                rc_empty, "the file untouched" if got_empty == got else "THE FILE WRITTEN"))
     finally:
         shutil.rmtree(t, ignore_errors=True)
 
@@ -350,6 +371,10 @@ if __name__ == "__main__":
         print(__doc__)
         sys.exit(2)
     root = os.path.realpath(sys.argv[1])
+    if ("--counts" in sys.argv or "--write" in sys.argv) and not headers(root):
+        print("engine_headers.py REFUSED (exit 2, nothing written): no public header under %s - its input (irisgl/) is absent "
+              "or empty, so every count would read 0" % os.path.join(root, INC))
+        sys.exit(2)
     if "--counts" in sys.argv:
         for h, (n, f) in sorted(measure(root).items()):
             print("lines %s %d\nfanout %s %d" % (h, n, h, f))
