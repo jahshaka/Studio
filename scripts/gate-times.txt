@@ -345,7 +345,7 @@ source.panel_rows_guarded 0.03  solo -j1 2026-12-04 at b98680d4e (spec.sh repric
 source.photon_never_pinned 0.06  solo -j1 2026-12-04 at b98680d4e (spec.sh reprice --call 2026-12-04T044811+0100-1109184, run 20261204T045120-b98680d4e-p1139121, load 1.23/28)
 source.row_budget 0.20  ship 3a0422b4e (2026-10-13)
 source.timeout_cap 0.05  solo -j1 2026-12-04 at b98680d4e (spec.sh reprice --call 2026-12-04T044811+0100-1109184, run 20261204T045155-b98680d4e-p1145412, load 1.01/28)
-tooling.warm_app_cache 10.50  solo -j1 2026-12-04 at b98680d4e (spec.sh reprice --call 2026-12-04T044811+0100-1109184, run 20261204T045240-b98680d4e-p1161590, load 0.93/28)
+tooling.warm_app_cache 3.55  solo 2026-12-04 at bfc054e78 (spec.sh reprice, run 20261204T091109-bfc054e78-p1677912, load 1.15/28)
 tooling.warm_cold_rows 6.51  solo -j1 2026-12-04 at b98680d4e (spec.sh reprice --call 2026-12-04T044811+0100-1109184, run 20261204T045259-b98680d4e-p1172072, load 0.77/28)
 tooling.warm_cold_calls 6.59  solo -j1 2026-12-04 at b98680d4e (spec.sh reprice --call 2026-12-04T044811+0100-1109184, run 20261204T045251-b98680d4e-p1169016, load 0.83/28)
 tooling.warm_key 3.28  solo -j1 2026-12-04 at b98680d4e (spec.sh reprice --call 2026-12-04T044811+0100-1109184, run 20261204T045314-b98680d4e-p1192169, load 0.8/28)
@@ -828,3 +828,4 @@ test_engine 12.57  QUIET SOLO, the lowest of record (TEST-STREAMLINE-1 TE7, 2026
 app.window_at_once 0.01  by hand (spec.sh reprice, 2026-12-03)
 engine.compute_key_lightings 3.27  by hand (spec.sh reprice, 2026-12-03)
 engine.compute_readset_order 3.84  by hand (spec.sh reprice, 2026-12-03)
+tooling.warm_fake_boots 6.22  solo 2026-12-04 at bfc054e78 (spec.sh reprice, run 20261204T091113-bfc054e78-p1680321, load 1.17/28)
