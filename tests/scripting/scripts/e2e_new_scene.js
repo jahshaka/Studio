@@ -11,6 +11,8 @@
 //      Sky Light and the REALISTIC real-time sky with the sun following the
 //      atmosphere.
 //   2. EMPTY — the root node and NOTHING ELSE: no floor, no lights, no sky.
+//   2b. THE NEW LAMP — a point light's own intensity puts the key's light on an
+//      18 % card 3 m away (its response measured every run: REDS-C7).
 //   3. WORLD — Basic's sky and lights on a group "World Floor" of 25 of Basic's
 //      floor cubes, 5 x 5, edge to edge: 500 x 500 m.
 //   4. `{location}` — the project folder lands under the folder that was named.
@@ -152,42 +154,53 @@ assert(hf.live && hf.live.on === true && hf.live.colourFromSky === true,
        "...the renderer draws it, coloured by the sky it captured (" + J(hf.live) + ")");
 var fogC = { r: hf.live.colour[0], g: hf.live.colour[1], b: hf.live.colour[2] };
 assert(fogC.b > fogC.r * 1.5, "...a sky BLUE (" + J(fogC) + ")");
-// THE GREY CARD (MATERIAL-ENERGY-1 stage 6): an 18 % card (#767676, linear
-// 0.1812, roughness 1, dielectric) on the floor under the default lights, seen
-// from the default pose, develops where the coupled lobe and the world grade
-// put it, within 1/3 of a stop of film input. DERIVED, never read off a picture
-// (the print: spikes/p1-me1-s6/card_lobe.cpp, on src/lab/ggx_albedo.h's
-// CoupledLobe - the suites' helper, never the shader's text):
-//   THE LIGHT, no lobe in it: the sun pi x 1 x sin 50 x its atmosphere tint
-//     0.946 (luminance, 50 degrees, haze 10: the Beer-Lambert model of
-//     tests/sky/test_sun_transmittance.cpp) = 2.277; the Sky Light pi x the
-//     sky's mean radiance at +Y, 0.1325 (cameralens.cpp:333-334) = 0.416.
+// THE KEY IS THE LIGHT (REDS-C7, the owner's choice 2026-12-04; the lead's ruling 4): the world grade's key - read
+// back as pi / exposureMultiplier (m = e^(E-2) / 0.18 = pi / E_key, iris::lens) - is the default lights' own
+// irradiance on the upward floor: the sun pi x sin 50 x its atmosphere tint 0.94619 (luminance, haze 10: the
+// Beer-Lambert model of tests/sky/test_sun_transmittance.cpp; spikes/p1-me1-s6/tint.py) = 2.27710, plus the Sky
+// Light pi x the sky's SH at +Y, MEASURED here every run through world.clouds().live.skyUp (cameralens.cpp
+// defaultKeyIrradiance holds 0.132679). Within 1 %: the measured sky term may drift that far before the constant is
+// stale (the sky is 15 % of the key: 1 % of the key is 7 % of the sky's term).
+var skyLive = world.clouds().live;
+assert(skyLive && skyLive.skyUp && skyLive.skyUp.length === 3, "the sky's SH at +Y is published (" + J(skyLive && skyLive.skyUp) + ")");
+var skyUpLum = 0.2126 * skyLive.skyUp[0] + 0.7152 * skyLive.skyUp[1] + 0.0722 * skyLive.skyUp[2];
+var keyLight = Math.PI * Math.sin(50 * Math.PI / 180) * 0.94619 + Math.PI * skyUpLum;
+var keyGrade = Math.PI / world.postFx().exposureMultiplier;
+console.log("the key: the light " + keyLight.toFixed(5) + " (the sky's +Y radiance " + skyUpLum.toFixed(6) + "), the grade's " +
+            keyGrade.toFixed(5));
+assert(Math.abs(keyGrade / keyLight - 1) <= 0.01,
+       "the world grade's key IS the default lights' irradiance, the sky measured (" + keyGrade.toFixed(5) + " vs " +
+       keyLight.toFixed(5) + ", within 1 %)");
+// THE GREY CARD (MATERIAL-ENERGY-1 stage 6; its key re-derived by REDS-C7): an 18 % card (#767676, linear
+// 0.1812, roughness 1, dielectric) on the floor under the default lights, seen from the default pose, develops
+// where the coupled lobe and the world grade put it, within 1/3 of a stop of film input. DERIVED, never read off a
+// picture (the print: spikes/reds-c7/exposure/card_lobe_key.cpp, P1-ME1-S6's card_lobe.cpp with the key the light,
+// on src/lab/ggx_albedo.h's CoupledLobe - the suites' helper, never the shader's text):
+//   THE LIGHT: the sun 2.27710, the Sky Light pi x 0.132679 = 0.41682 (above); THE KEY their sum, 2.69392.
 //   THE LOBE at the view mu_o 0.335 (the eye 4.98 m above the card, 14 m back)
 //     and the sun mu_i 0.766 in the view's azimuth: the coupled diffuse
 //     g = 0.9758 of Lambert's and the GGX specular f_s = 0.00578 (D 1/pi,
 //     Vis 0.454, F 0.04) under the sun; under the sky the environment's
 //     diffuse 1 - Es(mu_o) = 0.9717 and its specular Es(mu_o) = 0.0283 of a
 //     uniform field.
-//   L = 2.277 (0.1812 x 0.9758 / pi + 0.00578) + (0.416 / pi) (0.1812 x 0.9717
-//     + 0.0283) = 0.1684; the exposure e^(E-2) / 0.18 = pi / 2.036 (the world
-//     grade's key, cameralens.cpp:349-354); film input 0.2598 (+0.53 stop of
-//     0.18); through the film curve and the sRGB encode: CODE 137.6.
+//   L = 2.277 (0.1812 x 0.9758 / pi + 0.00578) + (0.417 / pi) (0.1812 x 0.9717
+//     + 0.0283) = 0.1684; the exposure pi / 2.69392; film input 0.1964 (+0.126
+//     stop of 0.18: what the coupled lobe returns over a Lambertian card, which
+//     develops to 0.1812 -> code 118.0); through the film curve and the sRGB
+//     encode: CODE 122.2.
 //   THE BOUNCE: none. The card faces up 2 cm over the floor's plane: its
 //     hemisphere is the sky's alone (the owner's kept look, the matte room
 //     x1.595, is a closed room's bounce compounding - no term here).
-//   THE BAND: 1/3 stop of film input about it = codes 124.9..150.9 -> 125..150
-//     (the sky's specular field at x0.5..x1.5 moves the code 137.0..138.3).
-//   NOT 118: the key 1.653 + 0.383 was MEASURED through the lobe of its day
-//     (cameralens.cpp:336-347): 0.726 of the sun's 2.277 and 0.920 of the
-//     sky's 0.416; the coupled lobe returns more of the same light.
+//   THE BAND: 1/3 stop of film input about it = codes 110.3..134.9 -> 110..135
+//     (the sky's specular field at x0.5..x1.5 moves the code 121.7..122.8).
 var card = scene.addPrimitive("plane", { position: { x: 0, y: 0.02, z: 0 } });
 material.set(card, { baseColor: "#767676", roughness: 1.0, metallic: 0.0 });
 editor.selectNone();
 editor.frame(10, 1 / 60);
 var cardShot = editor.screenshot("new_scene_card.png", 480, 270, [{ x: 0.5, y: 0.5 }], "tonemap").probes[0];
 var cardCode = 0.2126 * cardShot.r + 0.7152 * cardShot.g + 0.0722 * cardShot.b;
-assert(cardCode >= 125 && cardCode <= 150,
-       "an 18% card on the Basic floor reads its derived grey, 137.6, within 1/3 stop (" + cardCode.toFixed(1) + " of 125..150)");
+assert(cardCode >= 110 && cardCode <= 135,
+       "an 18% card on the Basic floor reads its derived grey, 122.2, within 1/3 stop (" + cardCode.toFixed(1) + " of 110..135)");
 // NEARER THAN THE START DISTANCE NOTHING MOVES: the card, fog on and off.
 var nearOn = plain("near_on", [{ x: 0.5, y: 0.5 }])[0].radiance;
 world.heightFog({ enabled: false });
@@ -267,6 +280,37 @@ assert(project.save() === true, "the empty project saves");
 assert(project.close() === true && project.open(empty) === true, "...closes and reopens");
 assert(String(world.get().sky.type) === "None",
        "...and its sky is still NONE after the reopen (" + J(world.get().sky) + ")");
+// 2b. THE NEW LAMP (IMAGE-1; re-derived by REDS-C7 with the key, the lead's rulings 1 and 5): a point light added to
+// a scene puts an 18 % card 3 m away, facing it, on the default key's light, by itself - in this Empty scene (no sun,
+// no sky: the grade falls back to the default lights' key, cameralens.cpp exposureForKeyIrradiance). THE LAMP's
+// RESPONSE MEASURED here every run (IMAGE-1's 0.2523, through today's lobe): the card's plain radiance under the
+// lamp at intensity 1, R = pi L / 0.1812 in the key's units (the bare light pi / 9 = 0.349); THE LAW: the new lamp's
+// own intensity x R is the key within 1 % (kDefaultLampIntensity = 2.69392 / 0.36764 = 7.3276 -> 7.33, cameralens.h),
+// and its card develops within 1/3 stop of the film's 0.18 (codes 105.95..130.05 -> 106..130).
+var lampCard = scene.addPrimitive("plane", { position: { x: 0, y: 0, z: 0 } });
+material.set(lampCard, { baseColor: "#767676", roughness: 1.0, metallic: 0.0 });
+var lamp = scene.addLight("point", { position: { x: 0, y: 3, z: 0 } });
+var lampI = node.property(lamp, "intensity");
+editor.selectNone();
+editor.setCamera({ position: { x: 0, y: 5, z: 14 }, lookAt: { x: 0, y: 0, z: 0 } });
+editor.frame(10, 1 / 60);
+var lampShot = editor.screenshot("new_scene_lamp_card.png", 480, 270, [{ x: 0.5, y: 0.5 }], "tonemap").probes[0];
+var lampCode = 0.2126 * lampShot.r + 0.7152 * lampShot.g + 0.0722 * lampShot.b;
+node.setProperty(lamp, "intensity", 1.0);
+editor.frame(10, 1 / 60);
+var lampL = lum(editor.screenshot("new_scene_lamp_unit.png", 480, 270, [{ x: 0.5, y: 0.5 }], "plain", { radiance: true }).probes[0].radiance);
+var lampR = Math.PI * lampL / 0.1812;
+var lampKey = Math.PI / world.postFx().exposureMultiplier;
+console.log("the new lamp: intensity " + lampI + ", the response R " + lampR.toFixed(5) + " (IMAGE-1's 0.2523), the key " +
+            lampKey.toFixed(5) + ", I x R " + (lampI * lampR).toFixed(5) + ", its card " + lampCode.toFixed(1));
+assert(lampR > 0, "(control) the lamp at intensity 1 lights the card (R " + lampR.toFixed(5) + ")");
+assert(Math.abs(lampI * lampR / lampKey - 1) <= 0.01,
+       "a NEW lamp puts the key's light on an 18% card 3 m away (" + lampI + " x " + lampR.toFixed(5) + " = " +
+       (lampI * lampR).toFixed(5) + " vs " + lampKey.toFixed(5) + ", within 1 %)");
+assert(lampCode >= 106 && lampCode <= 130,
+       "...and that card develops to the film's grey, 118, within 1/3 stop (" + lampCode.toFixed(1) + " of 106..130)");
+node.remove(lamp);
+node.remove(lampCard);
 
 // ---- 3. World ---------------------------------------------------------------
 var wp = project.create("New Scene World " + Date.now(), { template: "world" });
