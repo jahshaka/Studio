@@ -4,21 +4,22 @@
 # the engine rows' caches with the driver's cache off and each exe's driver cache after it (PHOTON-7 11-2; the two-boot
 # law #100/#102b; one boot a call, the card's wait bounded per boot, #106). On a scratch tests dir (--tests-dir), never
 # the tree's shared cache; the boot itself is the script's own (not a test: once, uncapped, when the key moved).
-# NINE ROWS, ONE SCRIPT (TEST-STREAMLINE-1: the whole ran 35.8 s quiet at 8a8503057 against a CPU row's 10-s budget and a
-# 6.48-s price line - split by proof): <part> = boots (tooling.warm_app_cache: the four boots' answers, the stamps, the
-# fake boots, the budget and the bounded wait), short (tooling.warm_short: the boot's own printed wall, the hold's label - split from
+# TEN ROWS, ONE SCRIPT (TEST-STREAMLINE-1: the whole ran 35.8 s quiet at 8a8503057 against a CPU row's 10-s budget and a
+# 6.48-s price line - split by proof): <part> = boots (tooling.warm_app_cache: the four boots' answers and the stamps, what
+# --check says without a boot), fake (tooling.warm_fake_boots: the fake boots, the budget and the bounded wait - split from
+# boots by proof, ROW-BUDGET-3), short (tooling.warm_short: the boot's own printed wall, the hold's label - split from
 # boots by proof, TE-WARM-C), cold (tooling.warm_cold_rows: the cold-on runner's rows - one at a time, the
 # crashed prime, the seeds), coldcall (tooling.warm_cold_calls: a call's own bounds - the held card, the deadline, the logs)
 # keys (tooling.warm_key: the key's terms, no top-up, the path-free stamps) or share (tooling.warm_cold_share: the cold rows'
 # primes shared by identity in the box's state) or store (tooling.warm_store: the box's warm store) or offmemo
 # (tooling.warm_off_first_memo: every promoted -off boot writes the memo and publishes its product) or offtake
 # (tooling.warm_off_taken: a tree whose box cache another key replaced takes its key's product back - no boot, no hold - and the
-# published products' own cap); none = all nine, a hand run.
-# usage: warm_app_cache.sh <source-dir> <build-dir> [boots|short|cold|coldcall|keys|share|store|offmemo|offtake]
+# published products' own cap); none = all ten, a hand run.
+# usage: warm_app_cache.sh <source-dir> <build-dir> [boots|fake|short|cold|coldcall|keys|share|store|offmemo|offtake]
 set -u
 # (the boots' DISPLAY is :99 - a RIG number, URGENT #195: warm-app-cache.sh refuses any other; the fakes connect to nothing)
 SRC=${1:?source}; BUILD=${2:?build}; PART=${3:-all}
-case "$PART" in all|boots|short|cold|coldcall|keys|share|store|offmemo|offtake) ;; *) echo "warm_app_cache.sh: <part> is boots, short, cold, coldcall, keys, share, store, offmemo or offtake, not $PART" >&2; exit 64 ;; esac
+case "$PART" in all|boots|fake|short|cold|coldcall|keys|share|store|offmemo|offtake) ;; *) echo "warm_app_cache.sh: <part> is boots, fake, short, cold, coldcall, keys, share, store, offmemo or offtake, not $PART" >&2; exit 64 ;; esac
 want() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
 W="$SRC/scripts/warm-app-cache.sh"
 T=${KEEP_T:-$(mktemp -d)}; [ -n "${KEEP_T:-}" ] || trap 'rm -rf "$T"' EXIT   # (KEEP_T=<dir>: a hand debug run keeps its toys)
@@ -70,6 +71,8 @@ cp "$T/app" "$T/app2"
 X=(--app "$T/app" --lab "$T/lab" --cold-rows "$T/cold-none")
 eid() { basename "$1"; }
 key=$("$W" "$BUILD" --key)   # the build's key (each part reads it; the boots part proves --check names it)
+# the app-off stamp's third line: the digest of the rows' test tiers (<build>/tests/test-boot-sets.txt)
+SD="sets $( [ -f "$BUILD/tests/test-boot-sets.txt" ] && sha256sum < "$BUILD/tests/test-boot-sets.txt" | cut -c1-16 || echo none)"
 # THE STAMP ONLY ON A PROMOTION (the lead's gap, #52): a FAKE app (--app; it compiles nothing, touches no card - the
 # lock is declared held - and needs no display) grows the home's cache; fresh_home's own rules promote it or not.
 # A scratch build-shaped dir: fresh_home shares a cache only under a `tests` dir beside a CMakeCache.txt.
@@ -117,7 +120,7 @@ printf 'x.cold\t%s\tJAH_TIER_X=epic photon\x1f-JAH_GONE_X\t%s\t%s\targ1\n' "$T/c
 C=(--app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$CR")
 printf '#!/bin/sh\n%s\necho "start $(basename "$PWD") $(date +%%s%%N)" >> "%s/order"; sleep 0.3; echo "end $(basename "$PWD") $(date +%%s%%N)" >> "%s/order"\nexit 0\n' "$DCW" "$T" "$T" > "$T/seqfx"
 chmod +x "$T/seqfx"; mkdir -p "$T/y" "$T/z"
-# THE OTHER BUILD's RECORD TOY (the boots part's P): a toy build warm at its key whose app cache's startup-pass record names
+# THE OTHER BUILD's RECORD TOY (the fake part's P): a toy build warm at its key whose app cache's startup-pass record names
 # pass aaaa.. while the build's pass id is bbbb.. (sets B4, k4, i4)
 b4_toy() {
     B4="$T/b4"; rm -rf "$B4"; mkdir -p "$B4/tests" "$B4/engine/generated" "$B4/generated" "$B4/bin/media"; echo "$OGRE_LINE" > "$B4/CMakeCache.txt"; toy_cache "$B4/tests/.shadercache" 1 2; fake_print "$B4"
@@ -136,8 +139,6 @@ key=$(echo "$out" | sed -n 's/^cold at \([0-9a-f]*\): .*/\1/p')
     ok "no stamp: cold at $key, every boot named, exit 3" || no "no stamp: '$out' rc $rc"
 [ "$("$W" "$BUILD" --check --tests-dir "$T" "${X[@]}" | sed -n 's/^cold at \([0-9a-f]*\):.*/\1/p')" = "$key" ] &&
     ok "the key is the build's, the same twice" || no "the key moved between two reads"
-# the app-off stamp's third line: the digest of the rows' test tiers (<build>/tests/test-boot-sets.txt)
-SD="sets $( [ -f "$BUILD/tests/test-boot-sets.txt" ] && sha256sum < "$BUILD/tests/test-boot-sets.txt" | cut -c1-16 || echo none)"
 printf '%s\n%s\n' "$key" "k1 k2 " > "$T/.shadercache.warm-key"
 out=$("$W" "$BUILD" --check --tests-dir "$T" "${X[@]}" --only app-off); rc=$?
 [ $rc = 3 ] && echo "$out" | grep -q "the rows' test tiers changed since" &&
@@ -209,6 +210,12 @@ out=$("$W" "$BUILD" --check --tests-dir "$T" "${X[@]}"); rc=$?
 [ $rc = 3 ] && echo "$out" | grep -q 'the shared cache is gone' && ok "no shared cache: cold, exit 3" || no "gone cache: '$out' rc $rc"
 "$W" "$BUILD" --check --tests-dir "$T" --only app-of > /dev/null 2>&1; rc=$?
 [ $rc = 64 ] && ok "a bad --only value: exit 64" || no "a bad --only: rc $rc"
+fi
+if want fake; then
+# THE FAKE BOOTS (tooling.warm_fake_boots; split from boots by proof, ROW-BUDGET-3: the two ran 9.3-12.6 s against a CPU row's
+# 10 s): what a call that BOOTS does - the promotion fresh_home makes or refuses, each process's compile report, the boot's own
+# list of modules, the tree's rig as the display, the walls, the budget, the card's bounded wait, no top-up, the pass record,
+# the coverage profile's prefix. The boots part above proves what --check answers without a boot.
 out=$(FAKE_RACE="$B/tests/.shadercache" DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${F[@]}"); rc=$?
 [ $rc = 0 ] && echo "$out" | grep -q 'NOT promoted' && [ ! -e "$B/tests/.shadercache.warm-key" ] &&
     ok "a promotion fresh_home does not make (its rule 3's merge refused - here no jahlab in the toy build: NOT merged): the boot passed, NO stamp" || no "skipped promotion: '$out' rc $rc"
