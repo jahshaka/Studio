@@ -21,6 +21,15 @@
 //   (e) THE REST WITH THE SURFACE: equal bytes and an unmoved eye -> no carry (the literal +0.0, the bare mix's bits); equal
 //       bytes -> the history side's roughness IS this pixel's, bit for bit; CONTROL: one byte apart opens the gate.
 //   (f) THE BYTE: round( y * 255 ), exact on every byte value's y and half a step around it, clamped; its decode monotone.
+//   (g) THE FACING STEP (stage 3): a top pixel whose nearest texel holds its side face's history (the same byte, facing Na)
+//       with its own surface's texel (facing Nb) in the footprint: the carried mean's expectation is f( now ) within 3 SE;
+//       NEGATIVE CONTROL: 2A's form (the nearest always) errs by (1 - a)^n |f( Na ) - f( Nb )|, past that bound.
+//   (h) THE REST: the nearest texel the own surface -> the pick IS the nearest, for every word (an interior pixel is 2A
+//       bit for bit); no own-surface texel -> the nearest; never a texel that is not valid (off the eye's layer, no
+//       history, another surface); CONTROL: a valid own texel beside a foreign nearest is picked.
+//   (i) THE CODE: the worst decode error over the sphere is under the 20-degree threshold (printed), so a normal 1e-3
+//       from the history's always matches (an axis normal with +-1e-3 of noise keeps its facing); a 90-degree pair never
+//       matches (a top against its side).
 // (Each eye's own previous camera and one call site a lobe evaluator are the shader's text: source.rough_lobe_transport.)
 #include <cmath>
 #include <cstdint>
@@ -251,6 +260,175 @@ int main()
         check(half, "(f) a y within half a step of a byte value stores that byte");
         check(roughByte(-0.5f) == 0u && roughByte(1.5f) == 255u, "(f) y outside [0, 1] is clamped");
         check(mono, "(f) the byte's decode rises with the byte");
+    }
+
+    // (g) THE FACING STEP (stage 3): a strip's top pixel (facing Nb) and its side face (facing Na), one box: the same byte.
+    // Both histories converge from frame 0 under a walk; at the step frame the top pixel's NEAREST texel is the face's
+    // (the footprint holds its own texel too), then its own again. The lobe is f( N ) + t dL + the taps' noise, both views
+    // on THIS pixel's normal (one N, the carry's delta dL). Stage 3 reads the own texel: the mean's expectation is f( now );
+    // 2A's form (the nearest always) keeps the face's history, (1 - a)^n ( f( Na ) - f( Nb ) ) n frames past the step.
+    {
+        auto f = [](float ny) { return 0.2f + 0.5f * ny; };   // a lobe of the normal: the side 0.2, the top 0.7
+        const float na[3] = { 1.0f, 0.0f, 0.0f }, nb[3] = { 0.0f, 1.0f, 0.0f };
+        const unsigned byte = roughByte(0.3f);
+        const unsigned wFace = roughWord(byte, roughFacingCode(na[0], na[1], na[2]));
+        const unsigned wTop = roughWord(byte, roughFacingCode(nb[0], nb[1], nb[2]));
+        constexpr int kStep = 60, kAfter = 12, kW = 4096;
+        static double s1[2][kAfter + 1], s2[2][kAfter + 1];
+        int picked[2] = { -1, -1 };
+        for (int form2A = 0; form2A < 2; ++form2A)
+            for (int w = 0; w < kW; ++w) {
+                Pcg rng(uint64_t(w) * 11u + 5u);
+                float top = 0.0f, face = 0.0f;
+                for (int t = 0; t <= kStep + kAfter; ++t) {
+                    const float n = kSigma * rng.n(), m = kSigma * rng.n();
+                    const bool history = t > 0;
+                    const float b = blendAt(t);
+                    // the top pixel: at the step its footprint is { the face's texel (nearest), its own }
+                    float stored = top;
+                    if (t == kStep) {
+                        const unsigned word[4] = { wFace, wTop, 0u, 0u };
+                        const bool valid[4] = { true, true, false, false };
+                        const float dist2[4] = { 0.1f, 0.4f, 0.6f, 0.9f };
+                        const int i = form2A ? 0 : roughHistoryPick(word, valid, dist2, 0, wTop, nb[0], nb[1], nb[2]);
+                        picked[form2A] = i;
+                        stored = i == 0 ? face : top;
+                    }
+                    const float lobeNow = f(nb[1]) + float(t) * kDL + n;
+                    const float delta = roughLobeDelta(lobeNow, f(nb[1]) + float(t - 1) * kDL + n,
+                                                       roughLobeCarryGate(history, true, byte, byte));
+                    top = roughLobeMean(history ? roughLobeCarried(stored, delta) : 0.0f, lobeNow, b);
+                    // the face's own pixel: its own history, every frame (after the top read last frame's)
+                    const float lobeFace = f(na[1]) + float(t) * kDL + m;
+                    face = roughLobeMean(history ? roughLobeCarried(face, roughLobeDelta(lobeFace, lobeFace - kDL, true))
+                                                 : 0.0f, lobeFace, b);
+                    if (t >= kStep) {
+                        const double e = double(top) - double(f(nb[1]) + float(t) * kDL);
+                        s1[form2A][t - kStep] += e;
+                        s2[form2A][t - kStep] += e * e;
+                    }
+                }
+            }
+        const double faceErr = std::fabs(double(f(na[1])) - double(f(nb[1])));
+        std::printf("facing step: the face's code %u, the top's %u (one byte %u): the pick at the step %d (2A's form %d); "
+                    "f(Na) - f(Nb) %.4f\n", wFace >> 8u, wTop >> 8u, byte, picked[0], picked[1], faceErr);
+        check(picked[0] == 1 && picked[1] == 0, "(g) the pick reads the own texel; 2A's form the nearest (the face's)");
+        for (int n : { 0, 1, 3, 10 }) {
+            const double decay = std::pow(1.0 - kAlpha, double(n + 1));
+            double m[2], se[2];
+            for (int s = 0; s < 2; ++s) {
+                m[s] = s1[s][n] / kW;
+                se[s] = std::sqrt(std::fmax(s2[s][n] / kW - m[s] * m[s], 0.0) / kW);
+            }
+            const double bound = 3.0 * se[0] + 1e-6;
+            std::printf("  %2d frames past the step: stage 3 E err %+.6f (3 SE %.6f) | 2A's form %+.6f (closed form %+.6f)\n",
+                        n, m[0], bound, m[1], -decay * faceErr);
+            char what[200];
+            std::snprintf(what, sizeof what, "(g) %d frames past a facing step: the mean's expectation is f( now ) within 3 SE", n);
+            check(std::fabs(m[0]) <= bound, what);
+            std::snprintf(what, sizeof what, "(g) %d frames past the step: NEGATIVE CONTROL - 2A's form errs by its closed form "
+                          "(1 - a)^n |f(Na) - f(Nb)| within 3 SE, past the bound", n);
+            check(std::fabs(m[1] + decay * faceErr) <= 3.0 * se[1] + 1e-6 && std::fabs(m[1]) > bound, what);
+        }
+    }
+
+    // (h) THE REST: for every word (256 bytes x 256 facing codes, this pixel's normal the code's own decode) a nearest texel
+    // that is the own surface IS the pick, whatever the other three hold (own-surface words nearer included: the nearest is
+    // never passed over); a footprint with no own-surface texel picks the nearest; the pick is the nearest or a VALID own
+    // texel, never another (a texel off the eye's layer is never valid). CONTROL: a valid own texel beside a foreign nearest
+    // is picked.
+    {
+        Pcg rng(77u);
+        bool nearestKept = true, noneNearest = true, onlyValid = true, control = true;
+        for (unsigned b = 0u; b < 256u; ++b)
+            for (unsigned c = 0u; c < 256u; ++c) {
+                const RoughFacing nf = roughFacingOf(c);
+                const unsigned wNow = roughWord(b, c);
+                const int nearest = int(rng.u() * 4.0f) & 3;
+                unsigned word[4];
+                bool valid[4];
+                float dist2[4];
+                for (int i = 0; i < 4; ++i) {
+                    word[i] = rng.u() < 0.5f ? wNow : roughWord(b ^ (1u + (unsigned(rng.u() * 255.0f) & 0xFEu)), c);
+                    valid[i] = rng.u() < 0.7f;
+                    dist2[i] = rng.u();
+                }
+                // the nearest own: the pick is the nearest
+                unsigned wn[4] = { word[0], word[1], word[2], word[3] };
+                wn[nearest] = wNow;
+                nearestKept = nearestKept && roughHistoryPick(wn, valid, dist2, nearest, wNow, nf.x, nf.y, nf.z) == nearest;
+                // no own texel (every byte another): the nearest
+                unsigned wf[4];
+                for (int i = 0; i < 4; ++i)
+                    wf[i] = roughWord(b ^ 0x80u, c);
+                noneNearest = noneNearest && roughHistoryPick(wf, valid, dist2, nearest, wNow, nf.x, nf.y, nf.z) == nearest;
+                // any footprint: the nearest, or a valid own texel
+                const int k = roughHistoryPick(word, valid, dist2, nearest, wNow, nf.x, nf.y, nf.z);
+                onlyValid = onlyValid && k >= 0 && k < 4 &&
+                            (k == nearest || (valid[k] && roughOwnSurface(word[k], wNow, nf.x, nf.y, nf.z)));
+                // CONTROL: a foreign nearest, one valid own texel
+                unsigned wc[4] = { roughWord(b ^ 0x80u, c), roughWord(b ^ 0x80u, c), roughWord(b ^ 0x80u, c),
+                                   roughWord(b ^ 0x80u, c) };
+                const int own = (nearest + 1 + int(rng.u() * 3.0f) % 3) & 3;
+                wc[own] = wNow;
+                const bool vc[4] = { true, true, true, true };
+                control = control && roughHistoryPick(wc, vc, dist2, nearest, wNow, nf.x, nf.y, nf.z) == own;
+            }
+        check(nearestKept, "(h) every word: the nearest texel the own surface -> the pick IS the nearest (2A bit for bit)");
+        check(noneNearest, "(h) every word: no own-surface texel in the footprint -> the pick is the nearest");
+        check(onlyValid, "(h) the pick is the nearest or a valid own-surface texel, never another (per eye: never off the layer)");
+        check(control, "(h) CONTROL: a valid own-surface texel beside a foreign nearest is picked");
+    }
+
+    // (i) THE CODE: the worst decode error over the sphere (a Fibonacci lattice of 1,000,000 directions) under the
+    // threshold's 20 degrees; a normal 1e-3 off the history's always matches; an axis normal with +-1e-3 of noise keeps its
+    // facing; a 90-degree pair (a top against its side) never matches
+    {
+        constexpr int kN = 1000000;
+        const double golden = 3.14159265358979323846 * (3.0 - std::sqrt(5.0));
+        const double thresholdDeg = std::acos(double(kRoughFacingCos)) * 180.0 / 3.14159265358979323846;
+        double worstDeg = 0.0;
+        bool nearAlways = true;
+        Pcg rng(91u);
+        for (int i = 0; i < kN; ++i) {
+            const double z = 1.0 - (2.0 * i + 1.0) / kN, r = std::sqrt(std::fmax(1.0 - z * z, 0.0)), ph = golden * i;
+            const float nx = float(r * std::cos(ph)), ny = float(r * std::sin(ph)), nz = float(z);
+            const RoughFacing d = roughFacingOf(roughFacingCode(nx, ny, nz));
+            const double c = std::fmin(std::fmax(double(d.x) * nx + double(d.y) * ny + double(d.z) * nz, -1.0), 1.0);
+            worstDeg = std::fmax(worstDeg, std::acos(c) * 180.0 / 3.14159265358979323846);
+            // a history 1e-3 away (its code may differ): it matches
+            float hx = nx + 1e-3f * rng.n(), hy = ny + 1e-3f * rng.n(), hz = nz + 1e-3f * rng.n();
+            const float l = std::sqrt(hx * hx + hy * hy + hz * hz);
+            hx /= l; hy /= l; hz /= l;
+            nearAlways = nearAlways && roughOwnSurface(roughWord(9u, roughFacingCode(hx, hy, hz)),
+                                                       roughWord(9u, roughFacingCode(nx, ny, nz)), nx, ny, nz);
+        }
+        std::printf("facing code: the worst decode error %.3f degrees over %d directions (the threshold %.3f; the named "
+                    "limit: surfaces under %.1f degrees apart may read as one)\n", worstDeg, kN, thresholdDeg,
+                    worstDeg + thresholdDeg);
+        check(worstDeg < thresholdDeg, "(i) the code's worst decode error over the sphere is under the 20-degree threshold");
+        check(nearAlways, "(i) a history normal 1e-3 off this pixel's always matches (its code equal or decoded within it)");
+        const float ax[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+        bool axisKeeps = true, rightNever = true;
+        for (int a = 0; a < 6; ++a)
+            for (int k = 0; k < 64; ++k) {
+                float v[3] = { ax[a][0] + 1e-3f * (rng.u() * 2.0f - 1.0f), ax[a][1] + 1e-3f * (rng.u() * 2.0f - 1.0f),
+                               ax[a][2] + 1e-3f * (rng.u() * 2.0f - 1.0f) };
+                const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+                v[0] /= l; v[1] /= l; v[2] /= l;
+                const unsigned wAxis = roughWord(40u, roughFacingCode(ax[a][0], ax[a][1], ax[a][2]));
+                const unsigned wNoisy = roughWord(40u, roughFacingCode(v[0], v[1], v[2]));
+                axisKeeps = axisKeeps && roughOwnSurface(wNoisy, wAxis, ax[a][0], ax[a][1], ax[a][2]) &&
+                            roughOwnSurface(wAxis, wNoisy, v[0], v[1], v[2]);
+                for (int o = 0; o < 6; ++o) {
+                    if (ax[a][0] * ax[o][0] + ax[a][1] * ax[o][1] + ax[a][2] * ax[o][2] != 0.0f)
+                        continue;   // (the four axes at 90 degrees)
+                    rightNever = rightNever && !roughOwnSurface(wNoisy, roughWord(40u, roughFacingCode(ax[o][0], ax[o][1], ax[o][2])),
+                                                                ax[o][0], ax[o][1], ax[o][2]);
+                }
+            }
+        check(axisKeeps, "(i) an axis normal with +-1e-3 of noise keeps its facing (both ways)");
+        check(rightNever, "(i) a 90-degree pair (a top against its side) never matches");
     }
 
     std::printf("%s\n", gFail ? "engine.rough_lobe_transport: FAILED" : "engine.rough_lobe_transport: PASSED");
