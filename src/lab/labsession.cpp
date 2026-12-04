@@ -2258,6 +2258,81 @@ bool Session::voxels(const Command &c)
                     st.directDigest.c_str(), st.storeDigest.c_str(), waited);
         return true;
     }
+    if (kind.size() >= 5 && kind.compare(0, 3, "dir") == 0) {
+        // THE DIRECTIONAL VOLUMES BY WORLD TEXEL (SKY-LEAK-1 (1)): `dir<x|y|z><level>` - axis a's directional level L
+        // (GiVoxelVolume::directional, the whole door), a texel 2^(L+1) cells wide on every axis (level 0 is half the
+        // cells: both signs packed along x). Per texel whose centre lies in the box (x fastest) its two halves, RGBA
+        // float32 each: first the one a reader travelling +a reads (composited from the faces looking -a), then the one
+        // a reader travelling -a reads (the faces looking +a) - (radiance x k, k) as the readers fetch it.
+        const char ax = kind[3];
+        const int a = ax == 'x' ? 0 : ax == 'y' ? 1 : ax == 'z' ? 2 : -1;
+        char *lend = nullptr;
+        const long level = std::strtol(kind.c_str() + 4, &lend, 10);
+        if (a < 0 || !lend || *lend || level < 0) {
+            labFail("LAB REFUSED voxels: '%s' is not dir<x|y|z><level>\n", kind.c_str());
+            return false;
+        }
+        GiVoxelVolume v;
+        if (!mScene->giVoxelVolume(int(ci), v) || !v.available) {
+            labFail("LAB VOXELS FAILED: no volume for cascade %ld\n", ci);
+            return false;
+        }
+        if (size_t(level) >= v.directional[a].size()) {
+            labFail("LAB VOXELS FAILED: cascade %ld's %c chain has %zu levels\n", ci, ax, v.directional[a].size());
+            return false;
+        }
+        const std::vector<float> &arr = v.directional[a][size_t(level)];
+        // the level's own size: the packed width (both signs) and the cascade's height and depth, each halved L + 1 times
+        const int packed = std::max(1, v.width >> int(level));
+        const int res[3] = { packed / 2, std::max(1, v.height >> int(level + 1)), std::max(1, v.depth >> int(level + 1)) };
+        if (res[0] < 1 || arr.size() != size_t(packed) * size_t(res[1]) * size_t(res[2]) * 4u) {
+            labFail("LAB VOXELS FAILED: cascade %ld's %s is %zu floats, not %dx%dx%d\n", ci, kind.c_str(), arr.size(), packed,
+                    res[1], res[2]);
+            return false;
+        }
+        const double cells = double(1u << unsigned(level + 1));
+        // (a texel's world place is origin + (first + i + 1/2) x texel: the origin is a multiple of the cell, not of the
+        // texel, so a placement-free join goes by the texel's world centre)
+        double texel[3];
+        int lo[3] = { 0, 0, 0 }, hi[3] = { res[0], res[1], res[2] };
+        for (int k = 0; k < 3; ++k) texel[k] = double(v.cell[k]) * cells;
+        if (c.args.size() > 3) {
+            std::vector<float> b;
+            std::string cur;
+            for (char ch : c.args[3] + ",") {
+                if (ch == ',') { if (!cur.empty()) b.push_back(float(std::strtod(cur.c_str(), nullptr))); cur.clear(); }
+                else cur += ch;
+            }
+            if (b.size() != 6) { labFail("LAB REFUSED voxels: '%s' is not x0,y0,z0,x1,y1,z1\n", c.args[3].c_str()); return false; }
+            for (int k = 0; k < 3; ++k) {
+                lo[k] = std::max(0, int(std::ceil((double(b[size_t(k)]) - v.origin[k]) / texel[k] - 0.5)));
+                hi[k] = std::min(res[k], int(std::floor((double(b[size_t(k + 3)]) - v.origin[k]) / texel[k] - 0.5)) + 1);
+                if (hi[k] <= lo[k]) { labFail("LAB REFUSED voxels: the box misses cascade %ld\n", ci); return false; }
+            }
+        }
+        QString path = QString::fromStdString(c.args.size() > 2 ? c.args[2] : "voxels-" + c.args[0] + "-" + kind + ".vox");
+        if (QFileInfo(path).isRelative()) path = QDir(mOpt.dataRoot).filePath(path);
+        std::ofstream out(path.toStdString(), std::ios::binary);
+        out.precision(9);
+        out << "{\"cascade\":" << ci << ",\"kind\":\"" << kind << "\",\"res\":[" << res[0] << "," << res[1] << "," << res[2]
+            << "],\"origin\":[" << v.origin[0] << "," << v.origin[1] << "," << v.origin[2] << "],\"texel\":[" << texel[0]
+            << "," << texel[1] << "," << texel[2] << "],\"first\":[" << lo[0] << "," << lo[1] << "," << lo[2]
+            << "],\"dims\":[" << hi[0] - lo[0] << "," << hi[1] - lo[1] << "," << hi[2] - lo[2] << "]}\n";
+        double peak = 0.0;
+        for (int z = lo[2]; z < hi[2]; ++z)
+            for (int y = lo[1]; y < hi[1]; ++y)
+                for (int x = lo[0]; x < hi[0]; ++x)
+                    for (int s = 0; s < 2; ++s) {
+                        const float *t = &arr[((size_t(z) * res[1] + y) * size_t(packed) + size_t(s * res[0] + x)) * 4u];
+                        out.write(reinterpret_cast<const char *>(t), 4 * sizeof(float));
+                        peak = std::max(peak, double(std::max(std::max(t[0], t[1]), t[2])));
+                    }
+        std::printf("LAB VOXELS cascade %ld %s origin %.4f,%.4f,%.4f texel %.6f res %dx%dx%d first %d,%d,%d dims %dx%dx%d "
+                    "peak %.6g (waited %d frames) -> %s\n",
+                    ci, kind.c_str(), v.origin[0], v.origin[1], v.origin[2], texel[0], res[0], res[1], res[2], lo[0], lo[1],
+                    lo[2], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], peak, waited, qPrintable(path));
+        return bool(out);
+    }
     // ONE ARRAY, ONE DOOR: `direct` and `light` read their own volume (Scene::giVoxelDirect / giVoxelLight) - the whole
     // door decodes some twenty-five volumes, about two seconds a dump in Debug since VOXEL-R13 (gi.light_is_world's 23
     // dumps had grown its wall to the 60-s cap, BISTRO-REST-1)
@@ -2273,7 +2348,8 @@ bool Session::voxels(const Command &c)
                                   : kind == "albedo" ? &v.albedo : kind == "covp" ? &v.coverageP : kind == "covn" ? &v.coverageN
                                   : kind == "posp" ? &v.positionP : kind == "posn" ? &v.positionN : nullptr;
     if (!arr) {
-        labFail("LAB REFUSED voxels: '%s' (direct|light|albedo|covp|covn|posp|posn|stats)\n", kind.c_str());
+        labFail("LAB REFUSED voxels: '%s' (direct|light|albedo|covp|covn|posp|posn|halves|dir<x|y|z><level>|stats)\n",
+                kind.c_str());
         return false;
     }
     const int res[3] = { v.width, v.height, v.depth };
