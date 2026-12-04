@@ -683,21 +683,24 @@ set_tests_properties(engine.chain_reflect_sources engine.reflect_chain_shape PRO
 jah_no_display(engine.chain_reflect_sources)
 jah_no_display(engine.reflect_chain_shape)
 
-# engine.ray_predicate — THE ONE RAY PREDICATE as a pure function (NO-RAY-CUT-1 stage 2; irisgl/engine/src/RayPredicate.h,
-# test_ray_predicate.cpp says the law): the device's answer alone - a device with ray query traces; the headless NULL
-# engine does not and is never refused; a rendering device without it is REFUSED with the one start-up sentence. The
-# header only: no device, no Ogre - a CPU code row.
+# engine.ray_predicate — THE ONE RAY PREDICATE as a pure function (NO-RAY-CUT-1 stages 2 and 5; irisgl/engine/src/
+# RayPredicate.h, test_ray_predicate.cpp says the law): the device's answer alone, every fact the ray tier needs - a
+# device holding them all traces; the headless NULL engine does not and is never refused; a rendering device failing
+# one is REFUSED with the start-up sentence naming that fact (one case per fact), and the test door denies the fact it
+# names alone. The header only: no device, no Ogre - a CPU code row.
 add_executable(test_ray_predicate test_ray_predicate.cpp)
 set_target_properties(test_ray_predicate PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(test_ray_predicate PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
 add_test(NAME engine.ray_predicate COMMAND test_ray_predicate)
 set_tests_properties(engine.ray_predicate PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.ray_predicate)
-# engine.ray_refusal — A RENDERING DEVICE WITHOUT RAY QUERY IS REFUSED ON EVERY PATH THAT MAKES IT (NO-RAY-CUT-1 stage 3,
-# R1; test_engine_ray_refusal.cpp says the laws): createView, createOffscreenView, createScene before a view and vrConnect
-# (by vrProbe) each refuse with the one sentence under the stage-2 fault injection (JAHSHAKA_RAY_DENY_STORAGE_FORMAT, set
-# by the fixture itself); the control, a forked child without the deny, makes the view, the offscreen view and the scene.
-# A window on the rig's display (frame.streaming_picture's Xlib unit). No frame is drawn.
+# engine.ray_refusal — A RENDERING DEVICE THAT FAILS A FACT THE RAY TIER NEEDS IS REFUSED ON EVERY PATH THAT MAKES IT
+# (NO-RAY-CUT-1 stages 3 and 5; test_engine_ray_refusal.cpp says the laws): createView, createOffscreenView, the POSTED
+# createOffscreenView (hostRecords: the app's path), createScene before a view and vrConnect (by vrProbe) each refuse
+# with the sentence naming the fact under the fault injection JAHSHAKA_RAY_DENY=<fact> (set by the fixture itself; the
+# storage formats, and the compute subgroup operations the tier's open used to refuse); the control, a forked child
+# without the deny, makes the view, the offscreen view, the scene and the posted view. A window on the rig's display
+# (frame.streaming_picture's Xlib unit). The posted arms draw one frame each (the drain that adopts or refuses).
 add_executable(test_engine_ray_refusal test_engine_ray_refusal.cpp streaming_picture_x11.cpp)
 set_target_properties(test_engine_ray_refusal PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON

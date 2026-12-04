@@ -8,8 +8,8 @@ moved", unlinked them all and published a manifest of nothing ("saved 0 files"),
 shared engine cache: the next engine rows booted with "pipeline=no microcode=0 hlms=0 compute=0" (engine.service_priority's
 red). THE DRIVER: the row's home holds the shared warm engine cache (fresh_home.sh --warm --cache engine links it); every
 file of it is read (name, length, sha256: the writer's lock aside), then `jahengine --script script_cache_refused_device.js`
-runs under the device fault injection JAHSHAKA_RAY_DENY_STORAGE_FORMAT=R32G32_UINT (the device cannot store the reflection's
-state texel: no ray query) - a scene before any view, refused - and exits, its engine torn down; the files are read again.
+runs under the device fault injection JAHSHAKA_RAY_DENY=storage-formats (the device cannot store the ray tier's history
+images: no ray query) - a scene before any view, refused - and exits, its engine torn down; the files are read again.
 THE LAWS:
   CONTROL: the home's cache was warm - its manifest names >= 1 layer file and the files are on disk (a law over an empty
            directory would pass with nothing to lose);
@@ -64,7 +64,7 @@ def main():
         pass
     check(named >= 1, "CONTROL: the home's cache was warm - %d file(s) on disk, %d layer file(s) its manifest names "
           "(>= 1; %s)" % (len(before), named, cache or "JAHSHAKA_SHADER_CACHE_DIR unset"))
-    env = dict(os.environ, JAHSHAKA_RAY_DENY_STORAGE_FORMAT="R32G32_UINT")
+    env = dict(os.environ, JAHSHAKA_RAY_DENY="storage-formats")
     run = subprocess.run([jahengine, "--script", script, "--name", ROW + ".engine"], env=env,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     sys.stdout.write(run.stdout)
