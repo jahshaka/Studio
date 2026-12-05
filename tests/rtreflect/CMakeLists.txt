@@ -517,7 +517,8 @@ if(TARGET jahlab)
     # sky_invariant's view, one stillness window from the stop; a rest that saw an input owed releases on the frame it would
     # hold (every texel re-rests on the settled inputs), and across the release and the re-rest the shown picture moves by
     # at most one code a frame (the held output's walk) - with its controls: a release ran, and the view holds after it in
-    # the window (release_no_pop.sh says the law). 960x540; one session, FRAMES counted from the run (LAB END).
+    # the window (release_no_pop.sh says the law). The picture judged is the AA's input (`row smaa -1`, the lead's
+    # ruling 7: SMAA's edge amplification is U.6's). 960x540; one session, FRAMES counted from the run (LAB END).
     jah_gpu_row(rtreflect.release_no_pop CLASS engine FRAMES 654
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/release_no_pop.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/release_no_pop
