@@ -10,6 +10,10 @@
 # it showed at rest, walked a code a frame to the live answer, rq_reflect_filter.comp jahShow; refineSlew's one code a
 # channel, exact at the 8-bit picture since a walked channel moves under one display code per frame). Judged on the door's
 # per-frame max change over every measured pixel (all_max), from the release's frame to the view's hold after it.
+# THE PICTURE JUDGED IS THE ANTI-ALIASING's INPUT (the lead's ruling 7, as RLH1-S4's ruling 1: a row guards the law it
+# names, never the AA after it): the world row `smaa -1`. SMAA's edge decision turns a <= 1-code input step at an edge into
+# up to half the edge's contrast (8 codes on the mirror's reflected edges here: spikes/reds-c8/b/ARMS.md) - U.6's, declared
+# in SPECS/OPEN_REDS.md ((finding) SMAA amplifies a small input step; rtreflect.still_after_stop.hold).
 # ITS CONTROLS: the window takes at least one release (the mechanism ran: a pass with no release proves nothing), and the
 # view HOLDS after the last release inside the window (the walk and the re-rest end: the settle's bound, FRAMES below).
 # The time from the release to that hold is printed (the release's cost, ruling 1). RED ONCE: the measuring arm
@@ -23,7 +27,7 @@ V=-1.2,1.8,3.4,0,0.5,-3
 # THE WINDOW: the release ~325 frames after the stop and the hold ~210 after it (spikes/reds-c8/hold/), + ~100 of margin
 N=640
 { for l in "$@"; do printf '%s\n' "$l"; done
-  printf 'routes gather reflection store\ncamera %s\nstillness teleport:%s/hold:12 %d out=rel\nquit\n' "$V" "$V" "$N"; } > "$WD/rel.lab"
+  printf 'row smaa -1\nroutes gather reflection store\ncamera %s\nstillness teleport:%s/hold:12 %d out=rel\nquit\n' "$V" "$V" "$N"; } > "$WD/rel.lab"
 "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/rel" --env photon-sealed --script "$WD/rel.lab" > "$WD/rel.log" 2>&1
 rc=$?
 grep -E '^LAB (ROUTES|END|FAILED|REFUSED)' "$WD/rel.log" | sed "s/^/  rel: /"
