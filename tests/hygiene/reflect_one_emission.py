@@ -16,8 +16,10 @@
 #       s.recEmission into both record writes; jah_rq_hit_record.glsl's kJahHitMaterialEmissionBit is 1u << 30u and
 #       jahHitWrite ORs it from `materialEmission`; HlmsAtom (Atom's 800.Atom_piece_ps.any) reads 0x40000000u into
 #       atomHitMaterialEmission and defines custom_ps_emissive taking the decode's own emissive back out under it.
-# A NEGATIVE CONTROL runs first: the shipped texts with the write-back's clamp restored, and with the record bit dropped -
-# each red. RED ONCE (spikes/reflect-estimator-1/red-once/source.reflect_one_emission.txt): the clamp restored in the tree.
+#   (5) every term of a record's delta carries its throughput (the composite adds the delta as it is): each `recDelta +=`
+#       names neeThroughB, corrB is formed with it, the NEE part with its own ray's neeThrough.
+# A NEGATIVE CONTROL runs first: the shipped texts with the write-back's clamp restored, with the record bit dropped and
+# with a delta term's throughput dropped - each red. RED ONCE (spikes/reflect-estimator-1/red-once/source.reflect_one_emission.txt): the clamp restored in the tree.
 # usage: reflect_one_emission.py <source root>
 import os
 import re
@@ -62,6 +64,17 @@ def judge(texts):
     if "const uint kJahHitMaterialEmissionBit = 1u << 30u;" not in h or \
             "( materialEmission ? kJahHitMaterialEmissionBit : 0u )" not in h:
         bad.append("(4) jah_rq_hit_record.glsl: the record's bit 30 is not kJahHitMaterialEmissionBit from materialEmission")
+    # (5) EVERY TERM OF A RECORD's DELTA CARRIES ITS THROUGHPUT (the re-read of a2ed369aa: the composite adds the delta as it
+    #     is - rq_hit_composite.comp - so each part brings its own): every `recDelta +=` names neeThroughB, corrB is
+    #     formed with neeThroughB, neePart with the NEE's own neeThrough
+    adds = re.findall(r"recDelta \+= [^;]*;", r)
+    if not adds or any("neeThroughB" not in x for x in adds):
+        bad.append("(5) rq_reflect.comp: a term added to recDelta carries no throughput: %s" %
+                   [x for x in adds if "neeThroughB" not in x])
+    if len(re.findall(r"corrB = -gainB \* \( 1\.0 - vb \) \* neeThroughB", r)) != 2:
+        bad.append("(5) rq_reflect.comp: corrB is not formed with neeThroughB (its two forms)")
+    if not re.search(r"neePart = \( 1\.0 - neeVouch \) \* neeThrough \*", r):
+        bad.append("(5) rq_reflect.comp: the NEE part does not carry its own ray's throughput")
     if "atomHitMaterialEmission = ( atomIds.x & 0x40000000u ) != 0u;" not in a:
         bad.append("(4) 800.Atom_piece_ps.any: the decode does not read the record's bit 30")
     if not re.search(r"@piece\( custom_ps_emissive \).*?if\( atomHitMaterialEmission \).*?finalColour -= emissiveCol\.xyz;"
@@ -86,7 +99,10 @@ def main():
     restored = dict(texts, composite=texts["composite"].replace("vec4( gain * fogged + delta,",
                                                                     "vec4( max( gain * fogged + delta, vec3( 0.0 ) ),"))
     dropped = dict(texts, record=texts["record"].replace("( materialEmission ? kJahHitMaterialEmissionBit : 0u )", "0u"))
-    for what, t in (("the write-back's clamp restored", restored), ("the record bit dropped", dropped)):
+    lost = dict(texts, reflect=texts["reflect"].replace("( blend ? 1.0 - blendVouch : 1.0 ) * neeThroughB * recLobe",
+                                                        "( blend ? 1.0 - blendVouch : 1.0 ) * recLobe"))
+    for what, t in (("the write-back's clamp restored", restored), ("the record bit dropped", dropped),
+                    ("a delta term's throughput dropped", lost)):
         ok = bool(judge(t))
         print(("  ok: " if ok else "  FAIL: ") + "the negative control - %s is red" % what, flush=True)
         fails += 0 if ok else 1
