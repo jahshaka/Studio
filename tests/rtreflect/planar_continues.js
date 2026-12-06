@@ -5,8 +5,8 @@
 // Run by jahengine (--test-doors: the arms reflect.screenOff and reflect.restReference).
 // THE FIXTURE (stage 1's B2, spikes/reflect-estimator-1/s1/b2.js): a glossy metal floor (roughness 0.15: the camera's
 // surface, its reflection traced), a ROUGH METAL PLATE (0.5) standing at the floor's far end facing the camera, a MIRROR
-// CEILING (metal, roughness 0, a thin plate) over the floor and a point lamp under it; the rest's 4,096-sample reference
-// (reflect.restReference: raw samples averaged unfiltered), the rays alone (reflect.screenOff). THREE scenes, one view
+// CEILING (metal, roughness 0, a thin plate) over the floor and a point lamp under it; the rest's reference
+// (reflect.restReference: raw samples averaged unfiltered; 1,200 frames - the fewest the law needs: its red reads -26 SE), the rays alone (reflect.screenOff). THREE scenes, one view
 // each, rendered together (each view's reference is its own): the mirror ARMED, the mirror DISARMED, NO MIRROR.
 // THE LAW, in radiance (the views' float readback), over TWO REGIONS - the plate SEEN IN THE FLOOR (the reflection's C2
 // runs at the plate: its lobe goes up to the mirror) and the plate SEEN DIRECTLY (above the reflection's cutoff 0.4: the
@@ -18,7 +18,7 @@
 // RED ONCE (spikes/reflect-estimator-1/red-once/rtreflect.planar_continues.txt): the planar branches put back (C2's draw
 // and the continuation answering none at a planar hit; the gather's planar hit decoded) - stage 1 measured the armed
 // mirror 26.9 % dark in the floor's plate (-85 SE) and 11.5 % at the plate seen directly.
-const W = 320, H = 180, FRAMES = 4400;
+const W = 320, H = 180, FRAMES = 1200;
 host.check({ok: engine.arm({name: "reflect.screenOff", value: 1}), what: "the rays alone (reflect.screenOff)"});
 host.check({ok: engine.arm({name: "reflect.restReference", value: 1}), what: "the rest reference"});
 function build(name, mirrorOn, armed) {

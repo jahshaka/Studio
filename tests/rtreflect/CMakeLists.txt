@@ -237,8 +237,10 @@ set_tests_properties(rtreflect.composed_read_letterbox PROPERTIES TIMEOUT 60 LAB
 # three scenes rendered together - the mirror ARMED (engine.planar.setReflector), DISARMED, and NONE - each view's
 # 4,096-sample rest reference, the rays alone; the armed and disarmed references agree in radiance within 4 x their
 # paired SE over the plate seen in the floor (C2 at the plate) and the plate seen directly (the probes' rays); CONTROL:
-# the disarmed against no mirror differs by more than 4 SE in both (planar_continues.js). 4,400 frames.
-jah_gpu_row(rtreflect.planar_continues CLASS engine FRAMES 4400
+# the disarmed against no mirror differs by more than 4 SE in both (planar_continues.js). 1,200 frames (the fewest its law
+# needs: at 4,400 the row ran 12.04 s over the engine class's 10; at 1,200 the red reads -25.96 / -38.44 SE, the controls
+# +32.26 / +67.03).
+jah_gpu_row(rtreflect.planar_continues CLASS engine FRAMES 1200
          COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/planar_continues.js" --test-doors --name rtreflect.planar_continues
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(rtreflect.planar_continues PROPERTIES TIMEOUT 60 LABELS "engine")
