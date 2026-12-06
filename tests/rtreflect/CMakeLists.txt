@@ -223,6 +223,14 @@ jah_gpu_row(rtreflect.odd_size CLASS engine FRAMES 90
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(rtreflect.odd_size PROPERTIES TIMEOUT 60 LABELS "engine")
 
+# rtreflect.composed_read_letterbox (REFLECT-ESTIMATOR-1 stage 0d; the M3 leftover) — A LETTERBOXED VIEW's REFLECTION NEVER
+# READS THE COMPOSED PICTURE, THE SAME VIEW WITHOUT BARS DOES: what recordReflect's one call of the M3 rule DID, read from
+# the published RayQueryStatus::HitListView::composedRead (engine.chain_reflect_sources tests the rule's function, never
+# its call). composed_read_letterbox.js run by jahengine; 16 frames (8 unboxed - the control - and 8 letterboxed).
+jah_gpu_row(rtreflect.composed_read_letterbox CLASS engine FRAMES 16
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/composed_read_letterbox.js" --name rtreflect.composed_read_letterbox
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(rtreflect.composed_read_letterbox PROPERTIES TIMEOUT 60 LABELS "engine")
 
 # rtreflect.walk_world / rtreflect.walk_world_hybrid (PHOTON-7 stage 6 commit 7; the lead's rulings: two arms after
 # REFLECT-MOVING-1, round 5's measures; PHOTON-7-9A: the hybrid - screen first, then rays - is the one shape) — THE REFLECTION'S

@@ -1011,6 +1011,7 @@ public:
             struct HitListView {
                 int     eyes = 1;
                 bool    photonTerm = false;   ///< the view's built chain carries the Photon term view (PHOTON-7-9A M4)
+                bool    composedRead = false; ///< its reflection bound the composed picture (REFLECT-ESTIMATOR-1 0d)
                 int     eyeWidth = 0, eyeHeight = 0;
                 quint64 firstCapacity = 0, capacity = 0, records = 0, dropped = 0;
             };

@@ -52,11 +52,8 @@ static int sources()
     check(reflectComposedRead(false), "a plain chain's stop reads the composed picture (frame t-1's displayed pixel)");
     check(!reflectComposedRead(true), "a LETTERBOXED chain's stop declines it (the prologue filled it): the term alone, "
                                       "stricter, never looser");
-    // NEGATIVE CONTROL: the stage-2 text read the composite on every chain ("the stand-in reads 0" was assumed, never
-    // made) - that rule differs from this one on a letterboxed chain, so the check above can fail
-    const auto alwaysRead = [](bool) { return true; };
-    check(alwaysRead(true) != reflectComposedRead(true),
-          "negative control: reading the composite on every chain is NOT the rule (it differs on a letterboxed chain)");
+    // (the rule's ONE CALL - recordReflect - is the card row rtreflect.composed_read_letterbox's: what the call DID,
+    // published per view as HitListView::composedRead; REFLECT-ESTIMATOR-1 0d)
     // NEGATIVE CONTROL: the deleted mode's 'Rays' (no screen on a mono ray chain) differs from the rule - the check can fail
     const auto raysMode = [](int ssr, bool stereo, bool rays) { return ssr > 0 && !stereo && !rays; };
     check(raysMode(2, false, true) != reflectScreenSources(2, false),
