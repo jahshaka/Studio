@@ -11,6 +11,11 @@
 #   words (ast: the words skipped the same way) whose program is `cmake` with `--build`, or `ninja` - except ninja's read-only
 #   forms (`-n`, `-t` deps/query/inputs/targets/commands/graph/browse/compdb/missingdeps/rules/msvc). A routed build's program
 #   is build-slot.sh (or the script's own `slot` helper): its build command is an ARGUMENT, never counted.
+# THE PLACE IS FOR A BUILD DIR ANOTHER PROCESS CAN SHARE (the lead's ruling 27 (c)): a tree's build-linux, a sanitizer's, the
+# fork's - what two calls can both build. A toy's PRIVATE scratch build (a dir it made in its own temp, which nothing else
+# knows) shares nothing and needs no place: not counted, so the census reads scripts/ and irisgl/scripts/ only. The 14 such
+# under tests/hygiene (FINAL-READ-641a4a2b9.md R2), each its toy's own temp dir: built_from_heals.py:58,65,69,208,221,242,
+# 265,272,274,277; gate_scope_rules.py:410,476; display_guard.sh:147; display_guard_linked.py:80.
 # NOT CAUGHT (the residual): a build whose program word is a variable (`"$NINJA" -C ...`, a python list starting with a name),
 # a build assembled as a string and passed to `sh -c` outside a slot, a build in a file of another type. 0 such at this commit.
 # FIRST, THE NEGATIVE CONTROL: a fixture of every shape - bare builds (counted: the control reads ABOVE zero) beside the routed,
