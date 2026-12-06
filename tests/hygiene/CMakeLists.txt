@@ -604,6 +604,19 @@ if(Python3_Interpreter_FOUND)
     jah_no_display(source.ray_loops_bounded)
 endif()
 
+# source.reflect_one_emission — REFLECT-ESTIMATOR-1 rulings 11' / 11'': the reflection's NEE and its BRDF draw split ONE
+# emission (jahHitMaterial's: a card hit's emitted part swapped for it, a decode record's carried in its delta under the
+# record's bit 30 while HlmsAtom's custom_ps_emissive drops the decode's own) and no sample is clamped (the combination in
+# rq_reflect.comp, the record write-back in rq_hit_composite.comp). The decode route's guard by the code's identity - no
+# fixture reaches a decode-answered emitter (the lead's YELLOW finding at 1.9). Red once with the write-back's clamp
+# restored. Its negative control first. See the script's header.
+if(Python3_Interpreter_FOUND)
+    add_test(NAME source.reflect_one_emission
+             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/reflect_one_emission.py" "${CMAKE_SOURCE_DIR}")
+    set_tests_properties(source.reflect_one_emission PROPERTIES TIMEOUT 60 LABELS "hygiene")
+    jah_no_display(source.reflect_one_emission)
+endif()
+
 # source.view_ray_origin — GATHER-HANG-1 stage 3: every ray that starts on a point the view drew takes the one view-ray
 # origin (jah_ray_origin.glsl jahViewRayOrigin: the float bound, the point's error and the drawn surface's bound); every
 # other jahRayOrigin( caller is a named hit or cache ray, and a new caller is red until it says which. Red on the base:
@@ -1083,7 +1096,7 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.atom_no_registries source.no_fixed_gi_volume source.shell_boundaries source.half_store_rounded
     source.rough_lobe_transport source.gate_pace source.test_arms_unreachable source.webgpu_census source.ray_seam
     source.display_guard_toy source.on_demand_rows source.on_demand_toy source.no_box_paths source.brick_list_bounded
-    source.feedback_wake_rule source.feedback_pending_carry source.scene_time_one_meaning source.ray_views_cached source.card_report_layout source.ray_loops_bounded
+    source.feedback_wake_rule source.feedback_pending_carry source.scene_time_one_meaning source.ray_views_cached source.card_report_layout source.ray_loops_bounded source.reflect_one_emission
     source.view_ray_origin source.engine_headers source.script_names source.no_ray_route source.one_lighting_model
     source.mirror_prune)
 jah_builds(none ROWS source.abandon_line_pinned)   # the sources and <build>/tests/test-cold-rows.txt (written at generate time)
