@@ -14,8 +14,9 @@
 #       is carried WHERE IT IS READ (roughHistoryPrev at roughAt, the pick's texel, + the delta: roughLobeCarried,
 #       unclamped), and the blend takes the carried history (roughLobeMean's mix).
 #   (4) AT REST NOTHING IS EVALUATED TWICE: the carry is gated on a history AND on the eye's view's BITS (eyeViewMoved,
-#       floatBitsToUint) OR the surface's byte (stage 2A: prevCount > 0u && ( eyeViewMoved( now, before ) || <the bytes
-#       differ> ): RoughLobeCarry.h roughLobeCarryGate) - never on two evaluations agreeing; the bits are exactly those the
+#       floatBitsToUint) OR the history's surface (RLH1-S4: prevCount > 0u && ( eyeViewMoved( now, before ) || <the stored
+#       word >> 8u, its normal and widened byte, differs from this word's> ): RoughLobeCarry.h roughLobeCarryGate) - never on
+#       two evaluations agreeing; the bits are exactly those the
 #       view vector reads (the position for a perspective eye, the forward for an orthographic one), so a PURE TURN keeps
 #       the literal +0.0.
 #   (5) THE SURFACE RIDES WITH THE HISTORY (2A): every rough-history store (imageStore( roughHistoryCur ) has a surface
@@ -25,9 +26,10 @@
 #       `prevCount > 0u ? imageLoad( roughSurfPrev, ivec3( histAt, eye ) ).x : <this word>` (the texel the history was
 #       validated at), or inside the pick's loop at `ivec3( <its footprint texel>, eye )` under `prevCount > 0u &&` - both on
 #       the dispatch's eye's layer - or copied through at `at` by a hold (imageStore( roughSurfCur, at, imageLoad(
-#       roughSurfPrev, at ) )); nowhere else. The byte the gate compares is the word's low byte.
-#   (7) THE HISTORY SIDE's ROUGHNESS IS roughLobeHistRough's SELECT (2A): `<bytes differ> ? <the byte's decode> :
-#       roughness` - this pixel's own roughness where the bytes are equal (a walk without a seam is stage 1's evaluation),
+#       roughSurfPrev, at ) )); nowhere else. The gate compares the word >> 8u (the normal and the widened byte).
+#   (7) THE HISTORY SIDE's ROUGHNESS IS roughLobeHistRough's SELECT (2A; RLH1-S4): `( <stored> >> 24u ) != <this widened
+#       byte> ? <its decode> : roughness` - the widened alpha the history was blended at, this pixel's own where the widened
+#       bytes are equal (a walk without a normal map is stage 1's evaluation),
 #       passed to roughLobeNow beside roughness; inside, the evaluation's roughness is a SELECT on the loop's counter
 #       (`k == 0 ? roughPrev : roughness`: never an array indexed by it, CODING_RULES § 2).
 #   (8) THE PICK's LOOP (stage 3): one loop over the 2 x 2 footprint with the literal bound 4, its texel
@@ -35,20 +37,38 @@
 #       counter (CODING_RULES § 2), every imageLoad in it at `ivec3( <texel>, eye )` (the eye's own layer), and the
 #       pick read only under a history (`prevCount > 0u &&`).
 #   (9) THE FACING CODE IS ONE FUNCTION, MIRRORED (stage 3): jah_probe_history.glsl's jahFacingCode (jahOctEncode, each
-#       axis `* 15.0 + 0.5`, y `<< 4u`) is called ONCE in the shader, the word `<byte> | ( jahFacingCode( pixelNormal ) << 8u )`
-#       is what every non-copy surface store writes; RoughLobeCarry.h's roughFacingCode has the same quantisation and its
+#       axis `* 255.0 + 0.5`, y `<< 8u`) is called ONCE in the shader, the word `<own byte> | ( jahFacingCode( pixelNormal )
+#       << 8u ) | ( <widened byte> << 24u )` is what every non-copy surface store writes; RoughLobeCarry.h's roughFacingCode
+#       has the same quantisation and its
 #       kRoughFacingCos is the shader's kFacingCos.
 #   (10) THE DIFFUSE READS THE SAME PICK (stage 3, the lead's rulings 4 and 10): the pick runs BEFORE the diffuse's history
 #       is used (above the young reach) and, where it moved off histAt, the diffuse's mean `prev` is re-read from the picked
 #       texel's word (`any( notEqual( roughAt, histAt ) )`) - its count stays histAt's; where no texel is the own surface
 #       the history RESTARTS (`all( equal( roughAt, histAt ) )` -> prevCount = 0u): prevCount is otherwise never
-#       re-assigned.# A NEGATIVE CONTROL runs first: the shader's bare form (the history blended as read, one evaluation) must fail every law.
+#       re-assigned.
+#   (11) A STILL PIXEL NEVER RESTARTS AT REST (RLH1-S4, the lead's ruling 14 of spikes/rlh1-s3/RULINGS.md): the restart
+#       lies INSIDE the block of `if( prevCount > 0u && !jahRoughOwnSurface( <the stored word>, <this word>, pixelNormal ) )`
+#       - the stored word (6)'s read at histAt - so at rest, where histAt is the pixel itself and its word is unchanged
+#       (the own byte and the facing are the surface's), the test holds and no restart is reached.
+#   (12) THE WORD's BYTE IS THE SURFACE's OWN ROUGHNESS (RLH1-S4, the lead's ruling 4 of spikes/rlh1-s4/RULINGS.md): the
+#       word's low byte is read from the prepass's own-roughness target (gBufOwnRough, a sampler2DArray: the eye's layer)
+#       and never from the shadow / roughness target, whose alpha the geometric specular AA widened by the view; the host
+#       piece (JahOwnRough_piece_ps.any) writes that target from pixelData.roughness in custom_ps_posSampleNormal, and the
+#       fork's body inserts that hook AFTER SampleRoughnessMap and BEFORE the widening (its jahKernel).
+#   (13) THE HISTORY SIDE's NORMAL (RLH1-S4, the lead's rulings 7 and 13: the lobe's history TRANSPORTED, never refused):
+#       `( <stored surface> & 0xFFFFu ) != ( ( <this word> >> 8u ) & 0xFFFFu ) ? jahFacingOf( <it> ) : pixelNormal`, passed as
+#       roughLobeNow's Nprev; inside, the evaluation's normal is a SELECT on the loop's counter (`k == 0 ? Nprev : N`) and
+#       no evaluator is called with N directly - so a normal-mapped history is carried to this pixel's normal.
+# A NEGATIVE CONTROL runs first: the shader's bare form (the history blended as read, one evaluation) must fail every law.
 import os, re, sys
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else '.'
 SHADER = os.path.join(ROOT, 'irisgl', 'engine', 'src', 'rayquery', 'rq_probe_integrate.comp')
 HISTORY = os.path.join(ROOT, 'irisgl', 'engine', 'src', 'rayquery', 'include', 'jah_probe_history.glsl')
 CARRY = os.path.join(ROOT, 'irisgl', 'engine', 'src', 'RoughLobeCarry.h')
+OWN_PIECE = os.path.join(ROOT, 'irisgl', 'engine', 'media', 'Hlms', 'Jahshaka', 'JahOwnRough_piece_ps.any')
+PBS_BODY = os.path.join(ROOT, 'irisgl', 'thirdparty', 'ogre-next', 'Samples', 'Media', 'Hlms', 'Pbs', 'Any', 'Main',
+                        '800.PixelShader_piece_ps.any')
 
 
 def strip(text):
@@ -108,9 +128,51 @@ def block_of(text, i):
     return text[a:]
 
 
-def faults(src, history='', carry=''):
-    code = strip(src)
+def open_of(text, i):
+    """the index of the { that opens the innermost block around position i, or -1"""
+    depth = 0
+    for j in range(i, -1, -1):
+        if text[j] == '}':
+            depth += 1
+        elif text[j] == '{':
+            if depth == 0:
+                return j
+            depth -= 1
+    return -1
+
+
+WORD = (r'\buint\s+(\w+)\s*=\s*(\w+)\s*\|\s*\(\s*jahFacingCode\s*\(\s*pixelNormal\s*\)\s*<<\s*8u\s*\)\s*\|\s*\(\s*(\w+)\s*<<\s*24u'
+        r'\s*\)\s*;')   # the word: <own byte> | ( <the normal's code> << 8u ) | ( <the widened byte> << 24u )
+
+
+def own_byte_faults(code, piece, body):
+    """(12): the word's byte from gBufOwnRough; the host piece writes it before the fork's widening"""
     out = []
+    wn = re.search(WORD, code)
+    sd = re.search(r'\buint\s+' + wn.group(2) + r'\s*=([^;]*);', code) if wn else None
+    if not re.search(r'\buniform\s+sampler2DArray\s+gBufOwnRough\s*;', code) or not sd or \
+            not re.fullmatch(r'\s*uint\s*\(\s*clamp\s*\(\s*texture\s*\(\s*gBufOwnRough\s*,\s*uv\s*\)\s*\.x\s*,\s*0\.0\s*,\s*1\.0\s*\)'
+                             r'\s*\*\s*255\.0\s*\+\s*0\.5\s*\)\s*', sd.group(1)):
+        out.append("(12) the word's byte is not uint( clamp( texture( gBufOwnRough, uv ).x, 0.0, 1.0 ) * 255.0 + 0.5 ) "
+                   "(the own-roughness target, a sampler2DArray)")
+    p = strip(piece)
+    hook = re.search(r'@piece\(\s*custom_ps_posSampleNormal\s*\)(.*?)@end', p, re.S)
+    if not hook or not re.search(r'\boutPs_ownRough\s*=[^;]*\bpixelData\.roughness\b', hook.group(1)) or \
+            not re.search(r'@property\(\s*hlms_prepass\b', p):
+        out.append('(12) JahOwnRough_piece_ps.any does not write outPs_ownRough from pixelData.roughness in '
+                   'custom_ps_posSampleNormal under hlms_prepass')
+    a = body.find('@insertpiece( SampleRoughnessMap )')
+    b = body.find('@insertpiece( custom_ps_posSampleNormal )')
+    c = body.find('jahKernel')
+    if not (0 <= a < b < c):
+        out.append("(12) the fork's body does not insert custom_ps_posSampleNormal after SampleRoughnessMap and before the "
+                   "widening (jahKernel): %d, %d, %d" % (a, b, c))
+    return out
+
+
+def faults(src, history='', carry='', piece='', pbs_body=''):
+    code = strip(src)
+    out = own_byte_faults(code, piece, pbs_body)
     for fn in ('probeLobe', 'probeLobeBrute'):
         defs = len(re.findall(r'\bvec3\s+' + fn + r'\s*\(', code))
         calls = len(re.findall(r'\b' + fn + r'\s*\(', code)) - defs
@@ -143,25 +205,39 @@ def faults(src, history='', carry=''):
             out.append("(2) the carry's gate is not eyeViewMoved( %s, %s )" % (now, before))
         gate = re.search(r'prevCount\s*>\s*0u\s*&&\s*\(\s*eyeViewMoved\s*\(\s*' + now + r'\s*,\s*' + before +
                          r'\s*\)\s*\|\|\s*(\w+)\s*\)', args)
-        moved_ = re.search(r'\bbool\s+' + gate.group(1) + r'\s*=\s*(\w+)\s*!=\s*(\w+)\s*;', code) if gate else None
-        if not gate or not moved_:
-            out.append("(4) the carry is not gated on a history (prevCount > 0u) and ( the moved view || the surface's byte "
-                       "differs )")
+        # (4) the gate's second term: the history's surface (its word >> 8u: the normal and the widened byte) against this
+        # pixel's; (6) the stored word read with a history at histAt; (7) the history side's roughness the stored widened
+        # byte's decode where it differs, else this roughness; (13) the history side's normal the stored code's decode
+        # where it differs, else this normal - each from the stored word (6) and this pixel's word (WORD)
+        wn = re.search(WORD, code)
+        moved_ = re.search(r'\bbool\s+' + gate.group(1) + r'\s*=\s*(\w+)\s*!=\s*\(\s*(\w+)\s*>>\s*8u\s*\)\s*;', code) \
+            if gate else None
+        surf = re.search(r'\buint\s+' + moved_.group(1) + r'\s*=\s*(\w+)\s*>>\s*8u\s*;', code) if moved_ else None
+        if not gate or not moved_ or not surf or not wn or moved_.group(2) != wn.group(1):
+            out.append("(4) the carry is not gated on a history (prevCount > 0u) and ( the moved view || the history's "
+                       "surface - its word >> 8u: the normal and the widened byte - differs from this word's )")
         else:
-            hist, now_ = moved_.group(1), moved_.group(2)
-            low = re.search(r'\buint\s+' + hist + r'\s*=\s*(\w+)\s*&\s*0xFFu\s*;', code)
-            wnow = re.search(r'\buint\s+(\w+)\s*=\s*' + now_ + r'\s*\|\s*\(\s*jahFacingCode\s*\(\s*pixelNormal\s*\)\s*<<\s*8u\s*\)\s*;',
-                             code)
-            if not low or not wnow or not re.search(
-                    r'\buint\s+' + low.group(1) + r'\s*=\s*prevCount\s*>\s*0u\s*\?\s*imageLoad\s*\(\s*roughSurfPrev\s*,'
-                    r'\s*ivec3\s*\(\s*histAt\s*,\s*eye\s*\)\s*\)\s*\.x\s*:\s*' + wnow.group(1) + r'\s*;', code):
+            stored, hist = surf.group(1), moved_.group(1)
+            if not re.search(r'\buint\s+' + stored + r'\s*=\s*prevCount\s*>\s*0u\s*\?\s*imageLoad\s*\(\s*roughSurfPrev\s*,'
+                             r'\s*ivec3\s*\(\s*histAt\s*,\s*eye\s*\)\s*\)\s*\.x\s*:\s*' + wn.group(1) + r'\s*;', code):
                 out.append("(6) the stored word is not read as prevCount > 0u ? imageLoad( roughSurfPrev, ivec3( histAt, "
-                           "eye ) ).x : <this word>, the gate's byte its low byte")
-            sel = re.search(r'\bfloat\s+(\w+)\s*=\s*' + gate.group(1) + r'\s*\?[^;:]*\b' + hist + r'\b[^;:]*:\s*roughness\s*;',
-                            code)
+                           "eye ) ).x : <this word>, the gate's surface its word >> 8u")
+            sel = re.search(r'\bfloat\s+(\w+)\s*=\s*\(\s*' + stored + r'\s*>>\s*24u\s*\)\s*!=\s*' + wn.group(3) +
+                            r'\s*\?[^;:]*\b' + stored + r'\s*>>\s*24u[^;:]*:\s*roughness\s*;', code)
             if not sel or not re.search(r'\broughness\s*,\s*' + sel.group(1) + r'\s*,', args):
-                out.append("(7) the history side's roughness is not the select <bytes differ> ? <decode> : roughness, "
-                           "passed beside roughness")
+                out.append("(7) the history side's roughness is not the select <the stored widened byte differs> ? <its "
+                           "decode> : roughness, passed beside roughness")
+            nsel = re.search(r'\bvec3\s+(\w+)\s*=\s*\(\s*' + hist + r'\s*&\s*0xFFFFu\s*\)\s*!=\s*\(\s*\(\s*' + wn.group(1) +
+                             r'\s*>>\s*8u\s*\)\s*&\s*0xFFFFu\s*\)\s*\?\s*jahFacingOf\s*\(\s*' + hist +
+                             r'\s*&\s*0xFFFFu\s*\)\s*:\s*pixelNormal\s*;', code)
+            if not nsel or not re.match(r'\s*pixelNormal\s*,\s*' + nsel.group(1) + r'\s*,', args):
+                out.append("(13) the history side's normal is not the select <the stored code differs> ? jahFacingOf( "
+                           "<it> ) : pixelNormal, passed as roughLobeNow's Nprev")
+    if not re.search(r'\bvec3\s+roughLobeNow\s*\(\s*vec3\s+N\s*,\s*vec3\s+Nprev\s*,', code) or \
+            not re.search(r'\bvec3\s+(\w+)\s*=\s*\w+\s*==\s*0\s*\?\s*Nprev\s*:\s*N\s*;', body) or \
+            re.search(r'\bprobeLobe(?:Brute)?\s*\(\s*N\s*,', body):
+        out.append("(13) roughLobeNow does not evaluate the history side at Nprev and now at N (the select k == 0 ? Nprev : "
+                   "N, the evaluators called with it)")
     # (8) the pick's loop: the one literal-bound loop of four that reads roughSurfPrev
     pick = None
     for m in re.finditer(r'\bfor\s*\(\s*int\s+(\w+)\s*=\s*0\s*;\s*\1\s*<\s*(\w+)\s*;', code):
@@ -206,12 +282,12 @@ def faults(src, history='', carry=''):
     calls = re.findall(r'\bjahFacingCode\s*\(', code)
     if len(calls) != 1:
         out.append('(9) jahFacingCode is called %d times in the shader (one: the word)' % len(calls))
-    wn = re.search(r'\buint\s+(\w+)\s*=\s*\w+\s*\|\s*\(\s*jahFacingCode\s*\(\s*pixelNormal\s*\)\s*<<\s*8u\s*\)\s*;', code)
+    wn = re.search(WORD, code)
     stores = re.findall(r'imageStore\s*\(\s*roughSurfCur\s*,\s*at\s*,([^;]*);', code)
     bad = [x for x in stores if 'roughSurfPrev' not in x and not re.match(r'\s*uvec4\s*\(\s*0u\s*\)', x)
            and not (wn and re.match(r'\s*uvec4\s*\(\s*' + wn.group(1) + r'\s*\)', x))]
     if not wn or not stores or bad:
-        out.append('(9) a surface store does not write the word (byte | facing << 8u): %s' % '; '.join(x.strip()[:40] for x in bad))
+        out.append('(9) a surface store does not write the word (own | normal << 8u | widened << 24u): %s' % '; '.join(x.strip()[:40] for x in bad))
     ys = re.search(r'\byoungFrames\b', code)
     re_read = re.search(r'if\s*\(\s*any\s*\(\s*notEqual\s*\(\s*roughAt\s*,\s*histAt\s*\)\s*\)[^)]*\)[^;]*\)\s*\)?\s*'
                         r'prev\s*=\s*clamp\s*\(', code)
@@ -223,15 +299,27 @@ def faults(src, history='', carry=''):
     if not restart or len(sets) != 2 or not any(restart.start() < x < restart.end() for x in sets):
         out.append('(10) prevCount is not histAt\'s count but for the restart (if( all( equal( roughAt, histAt ) ) ) '
                    '{ prevCount = 0u; ... }: one N, and no other surface\'s history)')
+    # (11) the restart inside the guard: the if that opens the restart's enclosing block is the own-surface test on the
+    # stored word at histAt (6) against this pixel's word
+    stored = re.search(r'\buint\s+(\w+)\s*=\s*prevCount\s*>\s*0u\s*\?\s*imageLoad\s*\(\s*roughSurfPrev\s*,\s*ivec3\s*\(\s*histAt'
+                       r'\s*,\s*eye\s*\)\s*\)\s*\.x\s*:\s*(\w+)\s*;', code)
+    o = open_of(code, restart.start() - 1) if restart else -1
+    head = code[:o].rstrip() if o > 0 else ''
+    k = head.rfind('if')
+    guard = re.fullmatch(r'if\s*\(\s*prevCount\s*>\s*0u\s*&&\s*!\s*jahRoughOwnSurface\s*\(\s*(\w+)\s*,\s*(\w+)\s*,\s*pixelNormal'
+                         r'\s*\)\s*\)', head[k:]) if k >= 0 else None
+    if not restart or not stored or not guard or guard.group(1) != stored.group(1) or guard.group(2) != stored.group(2):
+        out.append('(11) the restart is not inside if( prevCount > 0u && !jahRoughOwnSurface( <the stored word at histAt>, '
+                   '<this word>, pixelNormal ) ): a still pixel could restart at rest')
     h, c_ = strip(history), strip(carry)
     hb = body_of(h, 'jahFacingCode') if re.search(r'\buint\s+jahFacingCode\s*\(', h) else None
     if not hb or not re.search(r'jahOctEncode\s*\(\s*n\s*\)\s*\*\s*0\.5\s*\+\s*0\.5', hb) or \
-            not re.search(r'\*\s*15\.0\s*\+\s*0\.5', hb) or not re.search(r'<<\s*4u', hb):
-        out.append("(9) jah_probe_history.glsl's jahFacingCode is not the octahedral code, * 15.0 + 0.5 an axis, y << 4u")
+            not re.search(r'\*\s*255\.0\s*\+\s*0\.5', hb) or not re.search(r'<<\s*8u', hb):
+        out.append("(9) jah_probe_history.glsl's jahFacingCode is not the octahedral code, * 255.0 + 0.5 an axis, y << 8u")
     cb = re.search(r'roughFacingCode\s*\([^)]*\)\s*\{(.*?)\n\}', c_, re.S)
     if not cb or not re.search(r'\*\s*0\.5f\s*\+\s*0\.5f', cb.group(1)) or \
-            not re.search(r'\*\s*15\.0f\s*\+\s*0\.5f', cb.group(1)) or not re.search(r'<<\s*4u', cb.group(1)):
-        out.append("(9) RoughLobeCarry.h's roughFacingCode does not quantise as the shader (* 15 + 0.5 an axis, y << 4u)")
+            not re.search(r'\*\s*255\.0f\s*\+\s*0\.5f', cb.group(1)) or not re.search(r'<<\s*8u', cb.group(1)):
+        out.append("(9) RoughLobeCarry.h's roughFacingCode does not quantise as the shader (* 255 + 0.5 an axis, y << 8u)")
     kh = re.search(r'\bkFacingCos\s*=\s*([0-9.]+)', h)
     kc = re.search(r'\bkRoughFacingCos\s*=\s*([0-9.]+)f', c_)
     if not kh or not kc or float(kh.group(1)) != float(kc.group(1)):
@@ -288,18 +376,20 @@ void main()
 
 
 def main():
-    if not os.path.exists(SHADER) or not os.path.exists(HISTORY) or not os.path.exists(CARRY):
-        print('FAIL: %s, %s or %s is missing' % (SHADER, HISTORY, CARRY))
+    inputs = (SHADER, HISTORY, CARRY, OWN_PIECE, PBS_BODY)
+    if not all(os.path.exists(f) for f in inputs):
+        print('FAIL: missing: %s' % ', '.join(f for f in inputs if not os.path.exists(f)))
         return 1
     history, carry = open(HISTORY, encoding='utf-8').read(), open(CARRY, encoding='utf-8').read()
-    neg = faults(BARE, history, carry)
-    missed = [law for law in ('(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)', '(10)')
+    piece, body = open(OWN_PIECE, encoding='utf-8').read(), open(PBS_BODY, encoding='utf-8', newline='').read()
+    neg = faults(BARE, history, carry, piece, body)
+    missed = [law for law in ('(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)', '(10)', '(11)', '(12)', '(13)')
               if not any(f.startswith(law) for f in neg)]
     if missed:
         print('FAIL: negative control: the bare form passed law(s) %s: %s' % (' '.join(missed), neg))
         return 1
     print('ok: negative control - the bare form is refused (%d faults)' % len(neg))
-    found = faults(open(SHADER, encoding='utf-8').read(), history, carry)
+    found = faults(open(SHADER, encoding='utf-8').read(), history, carry, piece, body)
     for f in found:
         print('FAIL: rq_probe_integrate.comp: ' + f)
     print('source.rough_lobe_transport: %s' % ('FAILED' if found else 'PASSED'))

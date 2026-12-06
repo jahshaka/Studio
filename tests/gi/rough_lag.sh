@@ -63,11 +63,20 @@
 #   count and slope are already in its allowance). With n_e seam and n_i interior rough pixels and the interior's rate p_i,
 #   the seam share under that null has the two-proportion spread sqrt(p_i (1 - p_i) (1/n_e + 1/n_i)); THE BAR: the seam
 #   share <= p_i + 3 of it (p_i floored at 1/n_i). A seam that keeps another surface's history breaks more often: RED. Its
-#   TEETH: red with the carry off (gather.roughArm=1, the measuring arm: 10.02 / 10.17 % at k14 / k28). Its own row,
-#   gi.walk_rough.seam, on the k14 and k28 rows' pictures. DECLARED RED at plan 1.12 (OPEN_REDS): 2A halved the seams
-#   (5.15 / 5.80 %); stage 3 (the history read on the pixel's own surface, both halves, the restart where none is) took
-#   them to 0.106 / 0.115 % against 0.009 / 0.060 % (the interior 0.000 / 0.018 %) - the residue at a strip's CORNER (its
-#   side face AND the floor within 1 px), lane A's next item (spikes/rlh1-s3/RULINGS.md 12).
+#   TEETH (RLH1-S4, read before SMAA): red with the OWN-SURFACE PICK off (the nearest texel always, no restart: a scratch
+#   arm) - 4.80 / 4.55 % against 0.28 / 0.39 % (spikes/rlh1-s4/red-once/gi.walk_rough.seam.txt). The carry off (2A's teeth,
+#   10.02 / 10.17 % then) no longer reddens it: since the pick, a seam's history is its own surface's (0.0000 / 0.0000 %,
+#   spikes/rlh1-s4/card-seam-teeth-carryoff-GREEN.log) - the carry's law is the k rows'. Its own row,
+#   gi.walk_rough.seam, on the k14 and k28 rows' pictures. 2A halved the seams (5.15 / 5.80 %); stage 3 (the history read
+#   on the pixel's own surface, both halves, the restart where none is) took them to 0.106 / 0.115 % against 0.009 /
+#   0.060 %, the residue at a strip's CORNER (its side face AND the floor within 1 px) - which was NO HISTORY: the post AA.
+# THE LAWS READ THE GI's OWN PICTURE, BEFORE THE POST AA (RLH1-S4, the lead's ruling 1 of spikes/rlh1-s4/RULINGS.md): every
+#   session here runs `row smaa -1`. The lag and the seam laws are laws of the gather's history (which surface a pixel
+#   remembers, how far its mean lags); SMAA runs after it on the tonemapped picture and decides its edges by a luma
+#   THRESHOLD - a step in its input - so the walk and the converged pictures, 1-2 codes apart at a three-surface edge of ~40
+#   codes, took different edge blends and differed by 10-18 codes at the corner pixels (spikes/rlh1-s4/MEASURE.md 1: the
+#   integrate's probe taps, the young reach's and the probe filter's each moved no corner pixel; SMAA off: 0.0000 / 0.0000 %).
+#   The bars are untouched; SMAA's own motion law is its own row (U.6, AA-PROFILES-1).
 # THE SHARE ACROSS SESSIONS (measured, stage 2C): the walk and the converged pictures are byte-identical whatever the
 # session's frame index (a second session, every session 30 frames later: |walk - conv| mean and p99 equal to the digit);
 # only the twelve raw frames are other draws, so sigma is. This law's share moved 0.8338 -> 0.8345 % (k14) and 0.9336 ->
@@ -103,7 +112,15 @@
 #   THE WALK's ARM DOOR (ROUGH-LOBE-HISTORY-1 stage 2A, the lead's open call 1): ROUGH_LAG_WALK_ARM=<name>=<value> in the
 #   environment hands `--arm <name>=<value>` to the WALK session's jahlab only (a measuring arm acts where the history is
 #   walked; the k rows' converged poses stay shipped) - run the rows through ctest, never with -FS (it skips the walk).
+# THE NORMAL-MAPPED WALK (RLH1-S4, the lead's rulings 8 / 15 / 13): gi.walk_rough.nm `rough_lag.sh <jahlab> <walk dir> nm
+#   <work dir>` runs the walk and the k = 14 law (the same law, the same bars) on photon-rough-nm - the strips carry a strong
+#   normal map, so the gather's history is read across texels of another shading normal and another specular-AA-widened
+#   roughness: it holds only when the lobe's history is TRANSPORTED to this pixel's normal and roughness (the word's normal
+#   and widened byte, rq_probe_integrate.comp). RED on the R8 key alone (k14 2.71 %, spikes/rlh1-s4/MEASURE-R8.md).
+#   One row (walk ~11 s + the law ~15 s); `--env <name>` (first) names the walk's environment for both parts.
 set -u
+ENV_NAME=photon-rough
+if [ "${1:-}" = --env ]; then ENV_NAME=${2:?the env}; shift 2; fi
 # THE HISTORY's COUNT CEILING is READ from the shader's own constant (LAW_PY's KCOUNT_MAX), never a hand copy
 export JAH_HISTORY_GLSL="$(dirname "$0")/../../irisgl/engine/src/rayquery/include/jah_probe_history.glsl"
 # THE LAW's ARITHMETIC (the one copy: the self-check below runs it; the header derives it)
@@ -283,7 +300,7 @@ PY
 )"
     exit $?
 fi
-LAB=${1:?jahlab}; WALK=${2:?the walk dir}; PART=${3:?walk, 14, 28, 59 or seam}
+LAB=${1:?jahlab}; WALK=${2:?the walk dir}; PART=${3:?walk, 14, 28, 59, seam or nm}
 if [ "$PART" = seam ]; then
     # gi.walk_rough.seam: THE SEAM LAW on the k rows' kept pictures (law.npz: the walk, the converged poses, sigma, the
     # count, the classes, the edge mask, h and R) - each k's breakers recomputed by the same LAW_PY, then seam_law
@@ -320,13 +337,20 @@ PY
     exit $?
 fi
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
+if [ "$PART" = nm ]; then   # gi.walk_rough.nm: the normal-mapped walk, then its k = 14 law (the header)
+    NMWD=${4:?the work dir}
+    bash "$0" --env photon-rough-nm "$LAB" "$WALK" walk || { echo "gi.walk_rough.nm: FAILED (1)"; exit 1; }
+    bash "$0" --env photon-rough-nm "$LAB" "$WALK" 14 "$NMWD" || { echo "gi.walk_rough.nm: FAILED (1)"; exit 1; }
+    echo "gi.walk_rough.nm: PASSED"
+    exit 0
+fi
 case $PART in
 walk) WD=$WALK ;;
 14|28|59) WD=${4:?the work dir} ;;
 *) echo "FAIL: the part is walk, 14, 28 or 59, not '$PART'"; exit 2 ;;
 esac
 rm -rf "$WD"; mkdir -p "$WD"
-SRC="--data-root $WD/data --env photon-rough --tier epic"
+SRC="--data-root $WD/data --env $ENV_NAME --tier epic"
 ARM=()   # (the walk's arm door, the header: the walk session only)
 [ "$PART" = walk ] && [ -n "${ROUGH_LAG_WALK_ARM:-}" ] && ARM=(--arm "$ROUGH_LAG_WALK_ARM") && echo "gi.walk_rough.walk: ARM $ROUGH_LAG_WALK_ARM"
 session() {   # name (the script is $WD/<name>.lab)
@@ -338,7 +362,7 @@ session() {   # name (the script is $WD/<name>.lab)
 DUMP=$WALK/data/stillness/dump-rough-walk
 if [ "$PART" = walk ]; then
     S=0,1.6,2.4; T=0,0,-3; E=0,1.6,0.4
-    printf 'row reflectionRoughnessCutoff 0\nroutes gather reflection field cards store\ncamera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=rough-walk out=rough-walk\nquit\n' \
+    printf 'row reflectionRoughnessCutoff 0\nrow smaa -1\nroutes gather reflection field cards store\ncamera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=rough-walk out=rough-walk\nquit\n' \
         "$S" "$T" "$S" "$T" "$E" "$T" > "$WD/walk.lab"
     session walk
     # the dump pruned to the three frames the k rows read (each frame ~2.6 MB; the trail writes ~130)
@@ -376,7 +400,7 @@ KB=$((K - HH))
 [ "$KB" -ge 0 ] || { echo "FAIL: walk frame $K is younger than the history's floor $HH: no converged pose $KB"; exit 1; }
 echo "gi.walk_rough.k$K: the history's floor h = $HH (the rest mean's length R = $RLEN); the slope's pose k - h = $KB"
 {
-    printf 'row reflectionRoughnessCutoff 0\nroutes gather reflection field cards store\n'
+    printf 'row reflectionRoughnessCutoff 0\nrow smaa -1\nroutes gather reflection field cards store\n'
     for k in $KB $K; do
         python3 -I -c "
 s=(0.0,1.6,2.4); e=(0.0,1.6,0.4); k=$k/60.0

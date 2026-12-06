@@ -273,8 +273,8 @@ int main()
         auto f = [](float ny) { return 0.2f + 0.5f * ny; };   // a lobe of the normal: the side 0.2, the top 0.7
         const float na[3] = { 1.0f, 0.0f, 0.0f }, nb[3] = { 0.0f, 1.0f, 0.0f };
         const unsigned byte = roughByte(0.3f);
-        const unsigned wFace = roughWord(byte, roughFacingCode(na[0], na[1], na[2]));
-        const unsigned wTop = roughWord(byte, roughFacingCode(nb[0], nb[1], nb[2]));
+        const unsigned wFace = roughWord(byte, roughFacingCode(na[0], na[1], na[2]), byte);
+        const unsigned wTop = roughWord(byte, roughFacingCode(nb[0], nb[1], nb[2]), byte);
         constexpr int kStep = 60, kAfter = 12, kW = 4096;
         static double s1[2][kAfter + 1], s2[2][kAfter + 1];
         int picked[2] = { -1, -1 };
@@ -345,13 +345,18 @@ int main()
         for (unsigned b = 0u; b < 256u; ++b)
             for (unsigned c = 0u; c < 256u; ++c) {
                 const RoughFacing nf = roughFacingOf(c);
-                const unsigned wNow = roughWord(b, c);
+                const unsigned wNow = roughWord(b, c, b);
                 const int nearest = int(rng.u() * 4.0f) & 3;
                 unsigned word[4];
                 bool valid[4];
                 float dist2[4];
                 for (int i = 0; i < 4; ++i) {
-                    word[i] = rng.u() < 0.5f ? wNow : roughWord(b ^ (1u + (unsigned(rng.u() * 255.0f) & 0xFEu)), c);
+                    if (rng.u() < 0.5f) {
+                        word[i] = wNow;
+                    } else {
+                        const unsigned other = b ^ (1u + (unsigned(rng.u() * 255.0f) & 0xFEu));
+                        word[i] = roughWord(other, c, other);
+                    }
                     valid[i] = rng.u() < 0.7f;
                     dist2[i] = rng.u();
                 }
@@ -362,7 +367,7 @@ int main()
                 // no own texel (every byte another): the nearest
                 unsigned wf[4];
                 for (int i = 0; i < 4; ++i)
-                    wf[i] = roughWord(b ^ 0x80u, c);
+                    wf[i] = roughWord(b ^ 0x80u, c, b ^ 0x80u);
                 noneNearest = noneNearest && roughHistoryPick(wf, valid, dist2, nearest, wNow, nf.x, nf.y, nf.z) == -1;
                 // any footprint: the nearest, or a valid own texel
                 const int k = roughHistoryPick(word, valid, dist2, nearest, wNow, nf.x, nf.y, nf.z);
@@ -370,8 +375,8 @@ int main()
                             (k == -1 || (k == nearest && roughOwnSurface(word[k], wNow, nf.x, nf.y, nf.z)) ||
                              (valid[k] && roughOwnSurface(word[k], wNow, nf.x, nf.y, nf.z)));
                 // CONTROL: a foreign nearest, one valid own texel
-                unsigned wc[4] = { roughWord(b ^ 0x80u, c), roughWord(b ^ 0x80u, c), roughWord(b ^ 0x80u, c),
-                                   roughWord(b ^ 0x80u, c) };
+                unsigned wc[4] = { roughWord(b ^ 0x80u, c, b ^ 0x80u), roughWord(b ^ 0x80u, c, b ^ 0x80u), roughWord(b ^ 0x80u, c, b ^ 0x80u),
+                                   roughWord(b ^ 0x80u, c, b ^ 0x80u) };
                 const int own = (nearest + 1 + int(rng.u() * 3.0f) % 3) & 3;
                 wc[own] = wNow;
                 const bool vc[4] = { true, true, true, true };
@@ -409,8 +414,8 @@ int main()
             float hx = nx + 1e-3f * rng.n(), hy = ny + 1e-3f * rng.n(), hz = nz + 1e-3f * rng.n();
             const float l = std::sqrt(hx * hx + hy * hy + hz * hz);
             hx /= l; hy /= l; hz /= l;
-            nearAlways = nearAlways && roughOwnSurface(roughWord(9u, roughFacingCode(hx, hy, hz)),
-                                                       roughWord(9u, roughFacingCode(nx, ny, nz)), nx, ny, nz);
+            nearAlways = nearAlways && roughOwnSurface(roughWord(9u, roughFacingCode(hx, hy, hz), 9u),
+                                                       roughWord(9u, roughFacingCode(nx, ny, nz), 9u), nx, ny, nz);
         }
         std::printf("facing code: the worst decode error %.3f degrees over %d directions (the threshold %.3f; the named "
                     "limit: surfaces under %.1f degrees apart may read as one)\n", worstDeg, kN, thresholdDeg,
@@ -425,14 +430,14 @@ int main()
                                ax[a][2] + 1e-3f * (rng.u() * 2.0f - 1.0f) };
                 const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
                 v[0] /= l; v[1] /= l; v[2] /= l;
-                const unsigned wAxis = roughWord(40u, roughFacingCode(ax[a][0], ax[a][1], ax[a][2]));
-                const unsigned wNoisy = roughWord(40u, roughFacingCode(v[0], v[1], v[2]));
+                const unsigned wAxis = roughWord(40u, roughFacingCode(ax[a][0], ax[a][1], ax[a][2]), 40u);
+                const unsigned wNoisy = roughWord(40u, roughFacingCode(v[0], v[1], v[2]), 40u);
                 axisKeeps = axisKeeps && roughOwnSurface(wNoisy, wAxis, ax[a][0], ax[a][1], ax[a][2]) &&
                             roughOwnSurface(wAxis, wNoisy, v[0], v[1], v[2]);
                 for (int o = 0; o < 6; ++o) {
                     if (ax[a][0] * ax[o][0] + ax[a][1] * ax[o][1] + ax[a][2] * ax[o][2] != 0.0f)
                         continue;   // (the four axes at 90 degrees)
-                    rightNever = rightNever && !roughOwnSurface(wNoisy, roughWord(40u, roughFacingCode(ax[o][0], ax[o][1], ax[o][2])),
+                    rightNever = rightNever && !roughOwnSurface(wNoisy, roughWord(40u, roughFacingCode(ax[o][0], ax[o][1], ax[o][2]), 40u),
                                                                 ax[o][0], ax[o][1], ax[o][2]);
                 }
             }
