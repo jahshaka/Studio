@@ -65,6 +65,11 @@ const std::vector<VerbDoc> &verbs()
           "cascade 0's surface voxels as the ray tier's sides' gather last left them (PHOTON-7 11-2 (6), the openings' "
           "instrument): one line a written voxel - its cell, its world centre, the largest half's escape share and the "
           "halves' coverage-weighted mean (Scene::giVoxelSideShares) - to <file>" },
+        { "gatherhits", "gatherhits x y frames file", 4, 4,
+          "THE GATHER's RAYS AT A PIXEL (REFLECT-ESTIMATOR-1 T5, the probes' radiance against the reflection's): the "
+          "screen-probe gather's per-ray records (the arm gather.hitsReadback, GatherStatus::rays) of the probe cell holding "
+          "pixel (x, y), over `frames` frames (at most 120) - each ray's frame, octahedral texel, what answered it, its "
+          "distance, hit point and normal, the radiance it returned and its re-weight - one line a ray to <file>" },
         { "pick", "pick x y frames file", 4, 4,
           "THE PICK (PHOTON-7 11-2, the reds' instrument): the reflection's trace texel holding full-resolution pixel (x, y) "
           "kept over `frames` frames (at most 60) - each frame's sample (its direction, hit distance and slot, the traced "

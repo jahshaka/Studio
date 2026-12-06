@@ -1210,6 +1210,38 @@ bool Session::exec(const Command &c)
             ok = false;
             labFail("LAB FAILED sideshares: cannot write %s\n", a0.c_str());
         }
+    } else if (c.verb == "gatherhits") {
+        const int px = std::atoi(c.args[0].c_str()), py = std::atoi(c.args[1].c_str());
+        const int n = std::min(std::max(std::atoi(c.args[2].c_str()), 1), 120);
+        mEngine->request([&](Engine &e) { ok = e.setArm("gather.hitsReadback", 1.0); });
+        const bool armed = ok;
+        FILE *f = armed ? std::fopen(verbFile(c.args[3]).c_str(), "w") : nullptr;
+        if (!f) {
+            ok = false;
+            labFail("LAB FAILED gatherhits: %s\n", armed ? "cannot write the file" : "no arm gather.hitsReadback");
+        } else {
+            std::fprintf(f, "# frame cellX cellY ray source cascade dist  hit.xyz  n.xyz  radiance.rgb  weight sun  (stride octRes)\n");
+            unsigned last = 0u, rays = 0u, frames = 0u;
+            for (int i = 0; i < n + 4 && !mQuit; ++i) {
+                frame();
+                const GatherStatus g = mScene->published().gi.gather;
+                if (g.rays.empty() || !g.stride || g.raysFrame == last) continue;
+                last = g.raysFrame;
+                ++frames;
+                const unsigned cx = unsigned(px) / g.stride, cy = unsigned(py) / g.stride;
+                for (const GatherRay &r : g.rays) {
+                    if (r.cellX != cx || r.cellY != cy || r.source == 0) continue;
+                    std::fprintf(f, "%u %u %u %u %u %u %.5f  %.4f %.4f %.4f  %.3f %.3f %.3f  %.6f %.6f %.6f  %.5f %.3f  %u %u\n",
+                                 g.raysFrame, r.cellX, r.cellY, r.ray, r.source, r.cascade, r.distance, r.hitPos[0],
+                                 r.hitPos[1], r.hitPos[2], r.hitNormal[0], r.hitNormal[1], r.hitNormal[2], r.radiance[0],
+                                 r.radiance[1], r.radiance[2], r.weight, r.sunVisibility, g.stride, g.octRes);
+                    ++rays;
+                }
+            }
+            std::fclose(f);
+            mEngine->request([&](Engine &e) { e.setArm("gather.hitsReadback", 0.0); });
+            std::printf("LAB GATHERHITS (%d, %d) %u frames %u rays -> %s\n", px, py, frames, rays, verbFile(c.args[3]).c_str());
+        }
     } else if (c.verb == "pick") {
         const int px = std::atoi(c.args[0].c_str()), py = std::atoi(c.args[1].c_str());
         const int n = std::min(std::max(std::atoi(c.args[2].c_str()), 1), 60);
