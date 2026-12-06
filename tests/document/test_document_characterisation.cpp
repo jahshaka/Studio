@@ -39,6 +39,7 @@
 #include <functional>
 #include "irisgl/irisglfwd.h"
 #include "irisgl/document/scenegraph/scene.h"
+#include "jahshaka/engine/PostFx.h"
 #include "irisgl/document/scenegraph/scenenode.h"
 #include "irisgl/document/scenegraph/lightnode.h"
 #include "irisgl/document/scenegraph/meshnode.h"
@@ -85,11 +86,12 @@ int main(int argc, char **argv)
     CHECK(!!scene->getRootNode(), "scene has a root node");
     CHECK(scene->skyType == iris::SkyType::SINGLE_COLOR, "sky defaults to single colour (document field)");
     // THE DOCUMENT'S ANTI-ALIASING PROFILE (AA-PROFILES-1 stage 1, THE DOMAIN's defaults): SMAA on both outputs at
-    // the Epic column's quality, when no World Mode tier has decided one. Pinned here because it is the value a
+    // the engine's default quality, when no World Mode tier has decided one. Pinned here because it is the value a
     // reader's absent-key fallback has to agree with (SceneReader passes THIS value, sceneformat::readAa).
     CHECK(scene->aaDesktop == iris::AaMethod::Smaa && scene->aaHeadset == iris::AaMethod::Smaa,
           "a fresh document anti-aliases both outputs with SMAA");
-    CHECK(scene->aaQuality == 3, "at the Epic column's quality (3) until a tier writes its own");
+    CHECK(scene->aaQuality == jahshaka::engine::PostFxDesc().aaQuality,
+          "at the engine's default quality (PostFxDesc::aaQuality) until a tier writes its own");
 
     // --- LightNode: previously created a ShadowMap -> QOpenGLTexture in its ctor
     auto light = iris::LightNode::create();

@@ -361,7 +361,7 @@ void CameraPostFxPropertyWidget::rebuild()
                 "A camera can turn the anti-aliasing off, but the METHOD stays the world's (and its "
                 "quality the tier's): a per-camera method would rebuild the chain on every cut."));
         } else {
-            const worldmodes::Row *r = worldmodes::row(key.toStdString());
+            const worldmodes::Row *r = worldmodes::postKeyRow(key.toStdString());
             int current = 0;
             if (r) {
                 const std::vector<worldmodes::ComboItem> items =
