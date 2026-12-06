@@ -35,20 +35,23 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # run on every build) was judged more machinery than the fault deserves.
     execute_process(COMMAND git rev-parse --absolute-git-dir WORKING_DIRECTORY "${SRC}" OUTPUT_VARIABLE _jah_gd
                     OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE _jah_grc)
-    if(_jah_grc EQUAL 0 AND EXISTS "${_jah_gd}/jah-check.pid")
-        execute_process(COMMAND sh -c [=[
-pid=$(cut -d' ' -f1 "$1"); case "$pid" in ''|*[!0-9]*) exit 0 ;; esac
-[ "$pid" -gt 1 ] && kill -0 "$pid" 2>/dev/null || exit 0
-p=$$
-while [ -n "$p" ] && [ "$p" -gt 1 ]; do [ "$p" = "$pid" ] && exit 0; p=$(awk '/^PPid:/ {print $2}' "/proc/$p/status" 2>/dev/null); done
-cat "$1"]=] sh "${_jah_gd}/jah-check.pid" OUTPUT_VARIABLE _jah_live OUTPUT_STRIP_TRAILING_WHITESPACE)
-        if(_jah_live)
+    if(_jah_grc EQUAL 0)   # (no EXISTS gate: CMake's EXISTS reads an unreadable mark as absent - mark_live judges it, fail closed)
+        # (the Studio tree's ONE liveness, scripts/mark_live.py: the mark's pid alive AT its start, not this build's ancestor - exit
+        # 0; 3 no live check, 4 this build's own check; any other: the mark could not be judged - the build fails closed:
+        # MARK-STRICT-1)
+        execute_process(COMMAND sh -c [=[exec python3 -I "$0" "$1" $$]=] "${SRC}/scripts/mark_live.py" "${_jah_gd}/jah-check.pid"
+                        OUTPUT_VARIABLE _jah_live OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE _jah_lrc)   # (the asker: this
+                        # step's own process, whose ancestors are the build's - a check's own build runs under its pid)
+        if(NOT _jah_lrc MATCHES "^[034]$")
+            file(REMOVE "${OUT}")
+            message(FATAL_ERROR "BUILT_FROM: REFUSED - the check mark ${_jah_gd}/jah-check.pid could not be judged "
+                                "(scripts/mark_live.py: ${_jah_lrc}) - nothing is stamped; fail closed (MARK-STRICT-1)")
+        endif()
+        if(_jah_lrc EQUAL 0)
             file(REMOVE "${OUT}")
             message(FATAL_ERROR "BUILT_FROM: REFUSED - a spec.sh test check runs in this tree (its mark ${_jah_gd}/jah-check.pid: "
                                 "${_jah_live}); a build now voids it (DEV_ERRORS 70, the errors audit B5). Nothing is stamped: build "
-                                "after it ends (`spec.sh test <SPEC> --list` says when a check runs). A STALE mark (that pid is not a "
-                                "spec.sh check: a reused pid of a check that died) is removed by the tree's own lane: check `ps -p <pid> "
-                                "-o args`, then rm ${_jah_gd}/jah-check.pid")
+                                "after it ends (`spec.sh test <SPEC> --list` says when a check runs; a dead or reused pid is no check)")
         endif()
     endif()
     # _jah_head(<dir> <out sha> <out dirty>)

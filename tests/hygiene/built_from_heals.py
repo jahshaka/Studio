@@ -37,6 +37,12 @@ T = tempfile.mkdtemp(prefix="built-from-heals-")
 fails = []
 
 
+def start_of(pid):
+    """/proc/<pid>/stat field 22 (start ticks): the mark's second field (MARK-STRICT-1)."""
+    st = open(f"/proc/{pid}/stat").read()
+    return int(st[st.rindex(")") + 2:].split()[19])
+
+
 def want(name, cond, why=""):
     print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" ({why})"), flush=True)
     if not cond:
@@ -80,6 +86,8 @@ try:
     os.makedirs(os.path.join(S, "cmake")); os.makedirs(os.path.join(F, "Media")); os.makedirs(INST)
     for f in ("BuiltFrom.cmake", "built_from.py"):
         shutil.copy2(os.path.join(src, "cmake", f), os.path.join(S, "cmake", f))
+    os.makedirs(os.path.join(S, "scripts"), exist_ok=True)   # (the mark's one liveness, MARK-STRICT-1: BuiltFrom asks it)
+    shutil.copy2(os.path.join(src, "scripts", "mark_live.py"), os.path.join(S, "scripts", "mark_live.py"))
     open(os.path.join(S, "CMakeLists.txt"), "w").write(
         "cmake_minimum_required(VERSION 3.20)\nproject(toy NONE)\nfind_package(Python3 COMPONENTS Interpreter REQUIRED)\n"
         "list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake)\n"
@@ -245,18 +253,33 @@ try:
     # 13 (the errors audit B5; DEV_ERRORS 70) A BUILD UNDER A RUNNING CHECK FAILS AND CLAIMS NOTHING: the tree's git dir carries a
     # check's mark (spec.py CheckMark: jah-check.pid) naming a LIVE pid that is not this build's ancestor (a stand-in, alive until
     # killed by its pid) -> the build exits non-zero, names the check, and leaves NO stamp; a mark naming this process (the
-    # check's own build: an ancestor) builds and stamps; a dead mark is no check (red on the old stamp: the build went through)
+    # check's own build: an ancestor) builds and stamps; a dead mark is no check (red on the old stamp: the build went through).
+    # MARK-STRICT-1: the mark is `<pid> <start ticks> <time>` and read by scripts/mark_live.py - 13b: a LIVE pid at ANOTHER start
+    # (a reused pid) and an older two-field mark are no check (built, stamped); a mark that cannot be judged (unreadable) fails
+    # the build closed, no stamp (red on the reader before: the reused pid and the two-field mark refused the build, the
+    # unreadable mark ignored)
     mark = os.path.join(git(S, "rev-parse", "--absolute-git-dir").strip(), "jah-check.pid")
     sp = subprocess.Popen(["sleep", "infinity"])
     try:
-        open(mark, "w").write(f"{sp.pid} 2026-11-23T00:00:00+01:00\n")
+        open(mark, "w").write(f"{sp.pid} {start_of(sp.pid)} 2026-11-23T00:00:00+01:00\n")
         r = subprocess.run(["cmake", "--build", B], capture_output=True, text=True)
         gone = not os.path.exists(os.path.join(B, "BUILT_FROM"))
-        open(mark, "w").write(f"{os.getpid()} 2026-11-23T00:00:00+01:00\n")
+        open(mark, "w").write(f"{os.getpid()} {start_of(os.getpid())} 2026-11-23T00:00:00+01:00\n")
         rc2, out2, st2 = build()
+        # (13b reads the stamp's presence itself: a refused build leaves none)
+        stamped = lambda r: (r.returncode, os.path.exists(os.path.join(B, "BUILT_FROM")))
+        open(mark, "w").write(f"{sp.pid} 1 2026-11-23T00:00:00+01:00\n")   # 13b: a reused pid
+        rc4, st4 = stamped(subprocess.run(["cmake", "--build", B], capture_output=True, text=True))
+        open(mark, "w").write(f"{sp.pid} 2026-11-23T00:00:00+01:00\n")   # 13b: an older two-field mark
+        rc5, st5 = stamped(subprocess.run(["cmake", "--build", B], capture_output=True, text=True))
+        open(mark, "w").write(f"{sp.pid} {start_of(sp.pid)} 2026-11-23T00:00:00+01:00\n")
+        os.chmod(mark, 0)                                                       # 13b: a mark that cannot be judged
+        r6 = subprocess.run(["cmake", "--build", B], capture_output=True, text=True)
+        gone6 = not os.path.exists(os.path.join(B, "BUILT_FROM"))
+        os.chmod(mark, 0o644)
     finally:
         sp.kill(); sp.wait()
-    open(mark, "w").write(f"{sp.pid} 2026-11-23T00:00:00+01:00\n")
+    open(mark, "w").write(f"{sp.pid} 1 2026-11-23T00:00:00+01:00\n")
     rc3, out3, st3 = build()
     os.remove(mark)
     want("13 a build under a LIVE check's mark (not its ancestor) fails, names the check and leaves NO stamp; the check's own build "
@@ -264,6 +287,11 @@ try:
          r.returncode != 0 and "a spec.sh test check runs in this tree" in r.stdout + r.stderr and gone
          and rc2 == 0 and st2.get("studio") and rc3 == 0 and st3.get("studio"),
          f"rc {r.returncode} gone {gone} / {rc2} / {rc3} {(r.stdout + r.stderr)[-300:]}")
+    want("13b a reused pid and an older two-field mark are no check (built, stamped); an unjudgeable mark fails the build "
+         "closed, no stamp (MARK-STRICT-1)",
+         rc4 == 0 and st4 and rc5 == 0 and st5
+         and r6.returncode != 0 and "could not be judged" in r6.stdout + r6.stderr and gone6,
+         f"reused {rc4} two-field {rc5} unjudged {r6.returncode} gone {gone6} {(r6.stdout + r6.stderr)[-200:]}")
 finally:
     shutil.rmtree(T, ignore_errors=True)
 print("tooling.built_from_heals: " + ("PASS" if not fails else f"FAIL ({len(fails)})"), flush=True)
