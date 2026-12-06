@@ -118,6 +118,16 @@
 #   roughness: it holds only when the lobe's history is TRANSPORTED to this pixel's normal and roughness (the word's normal
 #   and widened byte, rq_probe_integrate.comp). RED on the R8 key alone (k14 2.71 %, spikes/rlh1-s4/MEASURE-R8.md).
 #   One row (walk ~11 s + the law ~15 s); `--env <name>` (first) names the walk's environment for both parts.
+# THE STARTS (RLH1-S4, the lead's ruling 15: VR first - the restart storm, 109,251 a frame, was the stage's worst defect):
+#   gi.walk_rough.nm_starts `rough_lag.sh <jahlab> <work dir> starts`: ONE session on photon-rough-nm - the walk, then its
+#   CONTROL in the same session (`material rough-<r> normalmap off` on the four strips, the same walk) - each walk's
+#   own-surface restarts a frame read from the stillness record's own_restarts (GatherStatus::ownSurfaceRestarts, the
+#   integrate's counter word 5). THE BAR, derived: the restarts a walk legitimately makes are the geometry's - the seams
+#   and the disocclusions the own-surface test meets - and a normal map changes no geometry (no depth, no edge), so the
+#   normal-mapped walk's mean a moving frame is the control's in expectation; the bar is the control's ORDER, twice its
+#   mean (a factor, not a spread: the frame-to-frame count is not Poisson - one edge's pixels restart together), against
+#   which the storm read ~2,700 x. A control that counts nothing fails (the counter must read). Red once with the old key
+#   (the word's byte from the widened alpha): spikes/rlh1-s4/red-once/gi.walk_rough.nm_starts.txt.
 set -u
 ENV_NAME=photon-rough
 if [ "${1:-}" = --env ]; then ENV_NAME=${2:?the env}; shift 2; fi
@@ -300,7 +310,7 @@ PY
 )"
     exit $?
 fi
-LAB=${1:?jahlab}; WALK=${2:?the walk dir}; PART=${3:?walk, 14, 28, 59, seam or nm}
+LAB=${1:?jahlab}; WALK=${2:?the walk dir}; PART=${3:?walk, 14, 28, 59, seam, nm or starts}
 if [ "$PART" = seam ]; then
     # gi.walk_rough.seam: THE SEAM LAW on the k rows' kept pictures (law.npz: the walk, the converged poses, sigma, the
     # count, the classes, the edge mask, h and R) - each k's breakers recomputed by the same LAW_PY, then seam_law
@@ -343,6 +353,47 @@ if [ "$PART" = nm ]; then   # gi.walk_rough.nm: the normal-mapped walk, then its
     bash "$0" --env photon-rough-nm "$LAB" "$WALK" 14 "$NMWD" || { echo "gi.walk_rough.nm: FAILED (1)"; exit 1; }
     echo "gi.walk_rough.nm: PASSED"
     exit 0
+fi
+if [ "$PART" = starts ]; then   # gi.walk_rough.nm_starts (the header): one session, the normal-mapped walk, then its control
+    WD=$WALK; rm -rf "$WD"; mkdir -p "$WD"
+    S=0,1.6,2.4; T=0,0,-3; E=0,1.6,0.4
+    {
+        printf 'row reflectionRoughnessCutoff 0\nrow smaa -1\nroutes gather reflection field cards store\n'
+        printf 'camera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 out=nm-walk\n' "$S" "$T" "$S" "$T" "$E" "$T"
+        for s in 45 55 65 75; do printf 'material rough-%s normalmap off\n' "$s"; done
+        printf 'camera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 out=ctl-walk\nquit\n' "$S" "$T" "$S" "$T" "$E" "$T"
+    } > "$WD/starts.lab"
+    "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-rough-nm --tier epic \
+        --script "$WD/starts.lab" > "$WD/starts.log" 2>&1
+    rc=$?
+    [ $rc -eq 0 ] || { echo "FAIL: jahlab (starts) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR|stillness:' "$WD/starts.log" | head -5
+                       echo "gi.walk_rough.nm_starts: FAILED (1)"; exit 1; }
+    python3 -I - "$WD/data/stillness/nm-walk.tsv" "$WD/data/stillness/ctl-walk.tsv" <<'PY'
+import csv, math, sys
+def starts(p):
+    try:
+        rows = [r for r in csv.DictReader(open(p), delimiter='\t') if r['window'] == 'walk-move']
+        return [int(r['own_restarts']) for r in rows]
+    except (OSError, KeyError, ValueError) as e:
+        print('FAIL: the walk record %s is unreadable (%s)' % (p, e)); sys.exit(1)
+nm, ctl = starts(sys.argv[1]), starts(sys.argv[2])
+if len(nm) < 30 or len(ctl) < 30:
+    print('FAIL: a walk recorded %d / %d moving frames (60 each)' % (len(nm), len(ctl))); sys.exit(1)
+mn, mc = sum(nm) / len(nm), sum(ctl) / len(ctl)
+bar = 2.0 * mc
+print('LAW nm_starts.mean %.1f <= %.1f (2 x the control %.1f; %d / %d moving frames; max %d / %d)'
+      % (mn, bar, mc, len(nm), len(ctl), max(nm), max(ctl)))
+fails = []
+if mc < 1.0:
+    fails.append('the control counts no restart (%.2f a frame): the counter reads nothing' % mc)
+elif mn > bar:
+    fails.append('the normal-mapped walk restarts %.1f histories a frame against the control\'s %.1f: its key moves '
+                 'with the view' % (mn, mc))
+for f in fails: print('FAIL: ' + f)
+print('gi.walk_rough.nm_starts: %s' % ('FAILED (%d)' % len(fails) if fails else 'PASSED'))
+sys.exit(1 if fails else 0)
+PY
+    exit $?
 fi
 case $PART in
 walk) WD=$WALK ;;
