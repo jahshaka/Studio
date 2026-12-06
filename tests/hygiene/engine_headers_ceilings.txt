@@ -27,7 +27,7 @@ lines Fwd.h 206
 fanout Fwd.h 3
 lines GiCards.h 415
 fanout GiCards.h 3
-lines GiGather.h 316
+lines GiGather.h 319
 fanout GiGather.h 6
 lines GiModes.h 147
 fanout GiModes.h 7
@@ -85,7 +85,7 @@ lines Snapshot.h 117
 fanout Snapshot.h 0
 lines Stats.h 402
 fanout Stats.h 2
-lines Stillness.h 403
+lines Stillness.h 405
 fanout Stillness.h 0
 lines VoxelReader.h 45
 fanout VoxelReader.h 0
