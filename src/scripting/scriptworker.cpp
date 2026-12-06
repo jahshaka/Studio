@@ -226,7 +226,7 @@ VerbOutcome VerbDispatcher::dispatch(const QString &moduleName, const QString &v
             // JS `null` IS a value, and QVariant::convert refuses to turn it
             // into an int, a bool or a map — where V4 coerced it to 0 / false /
             // empty. Twenty int-typed verbs take it (editor.frame, the drawer
-            // ids, setAntiAliasing, setShadowResolution) and an agent passes
+            // ids, setShadowResolution) and an agent passes
             // null for "no opinion" all the time. Treat it as `undefined`:
             // the parameter's own default, which is what an omitted argument
             // and a C++ default argument both give.

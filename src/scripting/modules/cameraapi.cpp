@@ -949,8 +949,9 @@ QVariantMap CameraApi::postFx(const QString &id, const QVariant &options)
         } else if (!next || !cam->setPostOverride(name, *next)) {
             if (key == QLatin1String("aa")) {
                 fail(QStringLiteral("camera.postFx: a camera may switch the anti-aliasing off (\"none\") but not "
-                                    "pick a method (%1) — a per-camera method would rebuild the chain on every cut. "
-                                    "The method stays the world's (world.setAntiAliasing).").arg(value.toString()));
+                                    "pick a method ('%1') — a per-camera method would rebuild the chain on every cut. "
+                                    "The method stays the world's (world.setAntiAliasing).")
+                         .arg(normalizeJs(it.value()).toString()));
             } else {
                 fail(QStringLiteral("camera.postFx: '%1' cannot hold %2")
                          .arg(key, value.toString()));

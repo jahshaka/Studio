@@ -25,7 +25,7 @@ For more information see the LICENSE file
 //     rate, a camera's exposure) -> SetNodePropertyCommand, through the node's
 //     own reflection — the same call node.setProperty makes, so the panel and
 //     the verb are one code path;
-//   * a QUALITY-REGISTRY row (msaa, shadow resolution, sky detail, ambient
+//   * a QUALITY-REGISTRY row (the AA profile, shadow resolution, sky detail, ambient
 //     from sky, the Photon rows, the post-process on/off rows) ->
 //     WorldModeCommand, because those rows write a backing field AND pin
 //     themselves against the tier, and an undo that restored the value without

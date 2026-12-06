@@ -91,7 +91,7 @@ solo retry: JAH_POOL_ARMS=gi_verbs.gi_bounds ctest -R '^pool\.gi_verbs$'
 
 **THE POOL'S DECLARATION** (TEST-TIER-1, TEST-NEEDS-1; `tests/support/test_boot.cmake`). Every
 engine-up pool — like every row that starts the app — declares what its process boots,
-`jah_add_pool(<pool> TIER <low|medium|high|epic> NEEDS <photon bloom ssao smaa planar…>|NONE …)` or
+`jah_add_pool(<pool> TIER <low|medium|high|epic> NEEDS <photon bloom ssao aa planar…>|NONE …)` or
 `TIER document`, and it is the PROCESS's, never the document's:
 
 - `TIER low NEEDS NONE` — JAHSHAKA_TEST_TIER=low / JAHSHAKA_TEST_NEEDS=none (`services/testtier.h`):

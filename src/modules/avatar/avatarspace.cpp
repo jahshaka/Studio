@@ -243,6 +243,7 @@ void pinWorkspaceGrade(const iris::ScenePtr &scene)
     scene->exposureMode = iris::ExposureMode::Manual;
     scene->ssaoEnabled = false;
     scene->aaDesktop   = iris::AaMethod::None;
+    scene->aaHeadset   = iris::AaMethod::None;
     scene->ssrMode     = 0;
 }
 

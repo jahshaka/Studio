@@ -16,7 +16,7 @@ For more information see the LICENSE file
 // refresh defect, 2026-09-06).
 //
 // Picking a tier is the single widest edit the World panel can make: setMode()
-// writes THIRTEEN backing fields at once (MSAA, HDR, bloom, SSAO, SMAA, SSR,
+// writes the tier's backing fields at once (the AA quality, HDR, bloom, SSAO, SSR,
 // refractions, shadow resolution and filter, GI mode and quality, sky bake
 // resolution, ambient-from-sky) plus the tier itself, skipping only the rows the
 // user pinned. Before this, none of it was undoable — going Epic -> High to see

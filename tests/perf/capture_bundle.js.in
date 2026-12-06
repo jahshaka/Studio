@@ -78,9 +78,9 @@ editor.frame(8);
 // A PERMUTATION NOTHING HAS SEEN YET -> a shader compile inside the window.
 // Measured 2026-09-12: fog alone compiled NOTHING here, because the startup
 // warm-up had already produced the fog variants — the suite asks for something
-// the warm-up cannot have covered, and asks three ways (a chain rebuild without
-// its anti-aliasing - the window's sample count is no setting since AA-PROFILES-1 -,
-// fog, a particle system).
+// the warm-up cannot have covered, and asks three ways (fog, a particle system,
+// and - since AA-PROFILES-1 removed the MSAA count - a chain rebuild without its
+// anti-aliasing, which is UNPROVED to compile anything: it removes passes).
 world.setAntiAliasing({ desktop: "none" });
 editor.frame(8);
 world.fog({ enabled: true, density: 0.02 });

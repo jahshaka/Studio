@@ -18,9 +18,9 @@ For more information see the LICENSE file
 // stops) and its own tri-state overrides over the world's post chain — bloom in
 // particular, which is the row the owner asked for by name ("it's better
 // there"). What it CANNOT do, and this panel says so in its tooltips rather
-// than by omission, is pick an SMAA preset or an MSAA count: both are shader
-// recompiles, so a per-camera one would hitch on every cut and they stay
-// world-level.
+// than by omission, is pick an anti-aliasing method: a per-camera one would
+// rebuild the chain on every cut, so the method stays the world's and its
+// quality the tier's.
 //
 // GENERATED FROM THE SAME TWO TABLES the World > Post Process section is built
 // from (irisgl/document/scenegraph/worldmodes.h — rows() filtered by postFxRowIds(), and

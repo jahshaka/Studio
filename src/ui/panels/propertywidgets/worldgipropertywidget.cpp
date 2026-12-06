@@ -409,7 +409,7 @@ void WorldGiPropertyWidget::rebuild()
     refreshReflectionsRow();
 }
 
-// THE ACHIEVED READING, exactly like the MSAA section's "Driver Delivers" row:
+// THE ACHIEVED READING, like world.shadowResolution's ("the renderer beats the request"):
 // what the renderer DID, not what the document asked for. The row exists from
 // the start and hides itself when there is nothing to say (no viewport, GI off,
 // or a technique that has no probe arm at all) rather than being added and
@@ -448,8 +448,8 @@ void WorldGiPropertyWidget::refreshReflectionsRow()
 // renderer's probes SAW when they were placed — and the panel hears about none
 // of that: rebuild() runs on setScene and after a World-GI edit only, so adding
 // four walls to an open scene left the row saying "Sky" while the grid was
-// already live, which is exactly the row a puzzled author would be reading. Same shape as the MSAA
-// section's achieved row (one cheap read of the viewport's status struct), with
+// already live, which is exactly the row a puzzled author would be reading. Same shape as the
+// shadows' achieved reading (one cheap read of the viewport's status struct), with
 // a timer because the input is not an edit this panel can connect to.
 //
 // It costs nothing while the panel is closed: the timer only runs between show
@@ -594,7 +594,7 @@ void WorldGiPropertyWidget::editRegistry(const QString &text, const std::functio
     panelundo::runWorldModeEdit(services, scene, text, edit, [self]() {
         if (!self) return;
         // Apply first, so the read-only Reflections row rebuild() fills reports
-        // what the renderer did with THIS edit (the MSAA section's pattern).
+        // what the renderer did with THIS edit.
         self->rebuild();
         // ...and again once the next two frames have drawn it (U3 stage 2: the post-edit render is deleted).
         if (self->sceneView && self->sceneView->isInitialized())

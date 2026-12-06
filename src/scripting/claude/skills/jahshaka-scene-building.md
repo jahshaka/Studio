@@ -198,7 +198,7 @@ world.gi({ mode: "vct", quality: "medium", bounces: 2 });
 world.get();                                  // read everything back
 ```
 
-Quality tiers, MSAA and the post chain live in the
+Quality tiers, the anti-aliasing profile and the post chain live in the
 `jahshaka-world` skill.
 
 ## Materials (quick path)

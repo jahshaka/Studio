@@ -1139,3 +1139,19 @@ endif()
 
 # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binary on its command line (jah_builds, tests/CMakeLists.txt): nothing.
 jah_builds(none ROWS scripting.e2e.clip_ref scripting.e2e.tex_ref scripting.e2e.clipboard_budget)
+
+# scripting.e2e.aa_profile (AA-PROFILES-1 stage 1, the final read's B1) — THE ANTI-ALIASING PROFILE's VERBS BY NAME:
+# world.antiAliasing / setAntiAliasing (the answer's shape, a set and its pin, an unknown output and an unknown method
+# each refused by name with nothing moved) and camera.postFx's `aa` ("none" taken by name, "smaa" refused).
+# e2e_aa_profile.js says the laws. Document verbs only -> --headless, a fresh home.
+set(_aaHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-aa_profile)
+jah_fresh_home_fixture(scripting.e2e.aa_profile.fresh_home aaProfileHome "${_aaHome}" LABELS "scripting")   # NULL render system (--headless): no shader cache - no warm-up product (TEST-STREAMLINE-1 1b)
+file(MAKE_DIRECTORY ${_aaHome}/run)
+add_test(NAME scripting.e2e.aa_profile
+         COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_aa_profile.js --headless
+         WORKING_DIRECTORY ${_aaHome}/run)
+set_tests_properties(scripting.e2e.aa_profile PROPERTIES
+    ENVIRONMENT "HOME=${_aaHome};JAHSHAKA_DATA_ROOT=${_aaHome}/.local/share/Jahshaka"
+    FIXTURES_REQUIRED aaProfileHome
+    LABELS "scripting"
+    TIMEOUT 60)

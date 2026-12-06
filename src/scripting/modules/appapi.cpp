@@ -889,7 +889,7 @@ QVector<VerbInfo> AppApi::verbs() const
           "on — a new scene or an opened one, after the reader, through the same call world.mode "
           "makes, so rows the scene pinned with world.override survive — or '' when the process "
           "has none and each scene keeps its own tier (the product's behaviour). `needs` is the "
-          "list of switchable features the process keeps ('photon', 'bloom', 'ssao', 'smaa', "
+          "list of switchable features the process keeps ('photon', 'bloom', 'ssao', 'aa', "
           "'planar'; [] for 'none'): every one it does not name is switched OFF on each bound "
           "scene (a pinned row stays), and a named Photon runs at the tier's own Photon tier. Set "
           "per PROCESS by `--test-tier <mode>` or JAHSHAKA_TEST_TIER (the flag wins) and "

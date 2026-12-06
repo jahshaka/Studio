@@ -1,6 +1,6 @@
 ---
 name: jahshaka-world
-description: Drive Jahshaka's World Modes — the low/medium/high/epic quality tiers, per-row overrides for MSAA, HDR, bloom, ambient occlusion, SMAA, shadows, GI, sky and planar reflections, plus the post-chain tuning. Use when the user asks to make the scene faster or prettier, or asks about quality, anti-aliasing, shadows, GI or post-processing settings.
+description: Drive Jahshaka's World Modes — the low/medium/high/epic quality tiers, per-row overrides for HDR, bloom, ambient occlusion, shadows, GI, sky and planar reflections, plus the anti-aliasing profile (a method per output) and the post-chain tuning. Use when the user asks to make the scene faster or prettier, or asks about quality, anti-aliasing, shadows, GI or post-processing settings.
 version: 1
 ---
 

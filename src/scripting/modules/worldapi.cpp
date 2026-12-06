@@ -710,7 +710,7 @@ QVector<VerbInfo> WorldApi::verbs() const
           "Every World Mode row and its RESOLVED value. 'source' is \"override\" (pinned by the user), \"mode\" (the row holds the picked mode's value) or \"custom\" (no tier is applied, or the row was moved off its tier value — the photon row after world.photon picked another tier). 'valueId' is the script-facing spelling the override verb takes; 'tierValue' is what the picked mode gives the row; 'available' is false for rows declared but not yet implemented by the renderer.",
           Needs::Document },
         { "override", "world.override({id, value}) -> object",
-          "Pins one quality row to a value, whatever the mode says: world.override({id: \"msaa\", value: \"4x\"}). Values may be given as the row's id spelling (\"4x\", \"vct\", \"off\") or as the raw number. The pin survives mode switches until world.clearOverride drops it — except the 'photon' row, which is never pinned: it is set, and the next World Mode pick snaps it back to the mode's tier. Returns the row's new state, as in world.settings(). Undoable.",
+          "Pins one quality row to a value, whatever the mode says: world.override({id: \"ssr\", value: \"hq\"}). Values may be given as the row's id spelling (\"4x\", \"vct\", \"off\") or as the raw number. The pin survives mode switches until world.clearOverride drops it — except the 'photon' row, which is never pinned: it is set, and the next World Mode pick snaps it back to the mode's tier. Returns the row's new state, as in world.settings(). Undoable.",
           Needs::Document },
         { "clearOverride", "world.clearOverride({id}) -> object",
           "Drops one pinned row and puts the current mode's value back. Returns the row's new state. Undoable.",
