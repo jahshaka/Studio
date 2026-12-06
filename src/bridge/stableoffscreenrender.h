@@ -125,14 +125,17 @@ struct PictureRequest {
     /// the selftest's settled shots): B1 held 677 frames after giAtRest, poses 1 / 2 / motion at giAtRest (+0); 677 x 1.5 =
     /// 1,016, up to the power of two 1,024 - the margin for a later input moving B1's hold by up to +51 % (the five are
     /// deterministic at an equal input, so their spread at one build is 0) - THE REST's CLASS BOUND, kRestHoldFrames.
-    /// THE RELEASE (REDS-C8, the lead's ruling 15): a rest that ran while an input was owed RE-RESTS ONCE when it would
-    /// hold (ruling 1: once per still pose), and a re-rest is a whole rest no slower than the first
-    /// (rtreflect.release_no_pop's law (2)) - so a held shot may need the rest PLUS that one re-rest: the bound is TWO rest
-    /// bounds, 2 x 1,024 = 2,048 (measured once, cold: B1 releases at +678 after giAtRest at +39 - its re-rest took 3,836
-    /// frames before the tail ramp's restart at the release - and now holds ~+1,425 after giAtRest, 1,466 settle frames: a
-    /// margin of ~620 frames, +44 %, inside the settle's own cap of 2,000 frames in all - spikes/reds-c8/rerest/). The mover's still scene does not hold within it: its
-    /// reflection's stop law has no sample cap by design and its last texel is past 1,850 rest frames (OPEN_REDS 32, 1.9) -
-    /// a hold with no bound would be that law's tail, never a shot's.
+    /// THE RELEASE (REDS-C8, the lead's rulings 15-16): a rest that ran while an input was owed RE-RESTS ONCE when it
+    /// would hold (ruling 1: once per still pose), so a held shot may need the rest PLUS that one re-rest: the bound is TWO
+    /// rest bounds, 2 x 1,024 = 2,048. A re-rest MAY BE SLOWER than its first rest: B1's took ~747 frames against its first
+    /// rest's 639 (+17 %; the held output's walk at ~2 frames a display code outlasting the re-rest - INFERRED from the
+    /// settle counts, spikes/reds-c8/rerest/five15.log), while on photon-sealed it is faster (rtreflect.release_no_pop's law
+    /// (2): 147 against 225). THE BINDING LIMIT IS THE SETTLE's CAP, not this bound: the hold loop below also stops at
+    /// settleCap (2,000 frames in all, the rest's wait included), so a shot holds within 2,000 - giAtRest frames. Measured
+    /// once, cold: B1 at giAtRest +39 releases at +678 and holds at 1,466 settle frames - a margin of 534 frames to the cap
+    /// (+36 %). The mover's still scene does not hold within it: its reflection's stop law has no sample cap by design and
+    /// its last texel is past 1,850 rest frames (OPEN_REDS 32, 1.9) - a hold with no bound would be that law's tail, never
+    /// a shot's.
     static constexpr unsigned kRestHoldFrames = 1024u;
     static constexpr unsigned kShotHoldFrames = 2u * kRestHoldFrames;
     unsigned holdBound = kShotHoldFrames;
