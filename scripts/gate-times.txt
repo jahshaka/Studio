@@ -842,4 +842,4 @@ engine.reflect_white_furnace 3.48  solo 2026-12-06 at 9619bf02b (spec.sh reprice
 rtreflect.nee_pair 35.44  solo 2026-12-06 at 9619bf02b (spec.sh reprice, run 20261206T034920-9619bf02b-p2223795, load 1.58/28)
 rtreflect.c2_pair 35.30  by hand (spec.sh reprice, 2026-12-06)
 rtreflect.composed_read_letterbox 1.49  by hand (spec.sh reprice, 2026-12-06)
-rtreflect.planar_continues 12.04  solo 2026-12-06 at efc80e541 (spec.sh reprice, run 20261206T084225-efc80e541-p1650911, load 3.64/28)
+rtreflect.planar_continues 4.01  solo 2026-12-06 at 28ba547ab (spec.sh reprice, run 20261206T085306-28ba547ab-p2262526, load 4.56/28)
