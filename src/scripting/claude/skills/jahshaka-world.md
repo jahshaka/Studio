@@ -63,8 +63,8 @@ The rows, with their value spellings:
 
 | group | id | values |
 |---|---|---|
-| Rendering | `aaDesktop` | `none`, `smaa` (the author's: no tier writes it) |
-| Rendering | `aaHeadset` | `none`, `smaa` (the author's: no tier writes it) |
+| Rendering | `aaDesktop` | `none`, `smaa`, `smaaSmoothed` (the author's: no tier writes it) |
+| Rendering | `aaHeadset` | `none`, `smaa`, `smaaSmoothed` (the author's: no tier writes it) |
 | Rendering | `hdr` | `on` / `off` |
 | Rendering | `bloom` | `on` / `off` |
 | Rendering | `ssao` | `off`, `half`, `full` |
@@ -82,8 +82,9 @@ number. Always confirm with the returned row state rather than assuming.
 ## Two traps worth knowing
 
 1. **The anti-aliasing is a method per output, its quality the tier's.**
-   `world.setAntiAliasing({ desktop: "smaa", headset: "none" })` picks the
-   method of each output; the World Mode decides SMAA's quality. SMAA does not
+   `world.setAntiAliasing({ desktop: "smaaSmoothed", headset: "none" })` picks the
+   method of each output (`smaaSmoothed`: SMAA whose edges hold still while the
+   view does); the World Mode decides SMAA's quality. SMAA does not
    reach the headset's eyes yet (its passes are not per eye).
 2. **Bloom needs HDR.** It rides the HDR chain and does nothing without it.
 3. **`ssr` only reflects what is ON SCREEN.** It fills the gap probes cannot —
@@ -129,7 +130,7 @@ The anti-aliasing profile has its own verbs, and the shadow resolution reports
 the ACHIEVED value when the engine is live, not the requested one:
 
 ```js
-world.antiAliasing();        // {desktop: "smaa", headset: "smaa"} - the method per output
+world.antiAliasing();        // {desktop: "smaaSmoothed", headset: "smaa"} - the method per output
 world.shadowResolution();    // 0 = Auto with no shadow caster yet
 ```
 

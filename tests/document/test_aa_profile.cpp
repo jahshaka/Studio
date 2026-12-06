@@ -28,7 +28,7 @@ static int failures = 0;
 #define CHECK(cond, ...) do { if (cond) { std::printf("ok:   "); std::printf(__VA_ARGS__); std::printf("\n"); } \
     else { std::printf("FAIL: "); std::printf(__VA_ARGS__); std::printf("\n"); ++failures; } std::fflush(stdout); } while (0)
 
-static const iris::AaMethod kMethods[] = { iris::AaMethod::None, iris::AaMethod::Smaa };
+static const iris::AaMethod kMethods[] = { iris::AaMethod::None, iris::AaMethod::Smaa, iris::AaMethod::SmaaSmoothed };
 
 static void kind()
 {
@@ -70,8 +70,9 @@ static void roundTrip()
         CHECK(why.isEmpty() && rd == fresh->aaDesktop && rh == fresh->aaHeadset && q == fresh->aaQuality,
               "absent keys read the constructor's: desktop %s, headset %s, quality %d", iris::aaMethodName(rd),
               iris::aaMethodName(rh), q);
-        CHECK(fresh->aaDesktop == iris::AaMethod::Smaa && fresh->aaHeadset == iris::AaMethod::Smaa,
-              "the constructor's profile is SMAA on both outputs (the domain's stage-1 defaults)");
+        CHECK(fresh->aaDesktop == iris::AaMethod::SmaaSmoothed && fresh->aaHeadset == iris::AaMethod::Smaa,
+              "the constructor's profile is the smoothed SMAA on the desktop, SMAA on the headset (the domain's "
+              "stage-3 defaults)");
     }
     // AN UNKNOWN NAME IS REFUSED BY NAME and moves nothing.
     {

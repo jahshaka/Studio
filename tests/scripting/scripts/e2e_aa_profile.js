@@ -19,7 +19,7 @@ assert(project.create("aa profile " + Date.now()).length > 10, "a fresh project"
 
 // 1. the answer's shape
 var p = world.antiAliasing();
-assert(p.desktop === "smaa" && p.headset === "smaa", "the fresh profile is smaa on both outputs " + J(p));
+assert(p.desktop === "smaaSmoothed" && p.headset === "smaa", "the fresh profile is smaaSmoothed on the desktop, smaa on the headset " + J(p));
 
 // 2. a set by name, its answer and its pin
 p = world.setAntiAliasing({ desktop: "none" });

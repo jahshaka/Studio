@@ -85,11 +85,12 @@ int main(int argc, char **argv)
     CHECK(!!scene, "iris::Scene constructed without GL");
     CHECK(!!scene->getRootNode(), "scene has a root node");
     CHECK(scene->skyType == iris::SkyType::SINGLE_COLOR, "sky defaults to single colour (document field)");
-    // THE DOCUMENT'S ANTI-ALIASING PROFILE (AA-PROFILES-1 stage 1, THE DOMAIN's defaults): SMAA on both outputs at
-    // the engine's default quality, when no World Mode tier has decided one. Pinned here because it is the value a
-    // reader's absent-key fallback has to agree with (SceneReader passes THIS value, sceneformat::readAa).
-    CHECK(scene->aaDesktop == iris::AaMethod::Smaa && scene->aaHeadset == iris::AaMethod::Smaa,
-          "a fresh document anti-aliases both outputs with SMAA");
+    // THE DOCUMENT'S ANTI-ALIASING PROFILE (AA-PROFILES-1 stage 3, THE DOMAIN's defaults): the smoothed SMAA on the
+    // desktop and SMAA on the headset, at the engine's default quality, when no World Mode tier has decided one. Pinned
+    // here because it is the value a reader's absent-key fallback has to agree with (SceneReader passes THIS value,
+    // sceneformat::readAa).
+    CHECK(scene->aaDesktop == iris::AaMethod::SmaaSmoothed && scene->aaHeadset == iris::AaMethod::Smaa,
+          "a fresh document anti-aliases the desktop with the smoothed SMAA and the headset with SMAA");
     CHECK(scene->aaQuality == jahshaka::engine::PostFxDesc().aaQuality,
           "at the engine's default quality (PostFxDesc::aaQuality) until a tier writes its own");
 
