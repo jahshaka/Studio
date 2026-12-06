@@ -41,8 +41,18 @@
 // their bars (+ 1e-6 of the value: float). ab = int( D G2 / ( 4 mu ) ) is a separate quadrature in double over the GGX
 // distribution's own uniforms ( xi, phi ) (tan^2 theta_h = alpha^2 xi / ( 1 - xi ): D cos theta_h dw_h = dxi dphi / 2 pi),
 // with dw_L = 4 V.H dw_h: ab = int G2( V, L( H ) ) V.H / ( mu cos theta_h ) dxi dphi / ( 2 pi ), its bar the same rule's.
+// (k) THE PICK OVER EVERY KIND (REFLECT-ESTIMATOR-1 stage 3, a CASE of (m)): the table holds an emitter (cone 8 degrees,
+//     12 degrees off R in the plane of incidence), a portal (12 degrees, 6 off on the other side: the two overlap) and a
+//     lamp's image (6 degrees, 9 off R out of the plane; its lamp on x's side of its mirror: it counts), and the field
+//     along L is the emitter's Le where its cone holds L (it stands in front), else the image's lamp lobe, else the
+//     portal's sky, else 0. The shipped jahReflectNeePick draws among all three by lmax Omega / W, and each kind's
+//     component pairs with the BRDF draw at its own density (the emitters' p_E, the portals' p_P, the image's p_k =
+//     lmax_k / W: jahImagePdfAt), rq_reflect.comp's combination modelled: E[ NEE + MIS ] = E[ BRDF only ] at every
+//     (alpha, mu) of (m)'s grid; E[ NEE ] = the sum over the targets of P( i ) x the cone draw's quadrature with the pick
+//     inside i's interval (the pick is piecewise constant in u.x). CONTROL: each kind's pick adds above 0 somewhere.
 // RED ONCE (spikes/reflect-estimator-1/red-once/): (m) with the gate put back to `vndf`; (f) with the folded density's
-// p( R L ) term dropped from the shipped text. CONTROL of (m): P_below > 1e-3 at mu 0.05, alpha 0.6 (the red's size).
+// p( R L ) term dropped from the shipped text; (k) with the BRDF direction's portal density dropped from the shipped pick
+// (engine.reflect_mis_expectation.kinds.txt). CONTROL of (m): P_below > 1e-3 at mu 0.05, alpha 0.6 (the red's size).
 // usage: test_reflect_mis mis|furnace
 #include <cmath>
 #include <cstdio>
@@ -54,7 +64,7 @@
 namespace jahglsl {
 // THE INCLUDER's DECLARATIONS (what rq_reflect.comp's includes give the texts): the hit table's section of ONE target
 const uint kJahHitLightWords = 32u;   // (jah_rq_card_lights.glsl: the images' lamp read - no image in this table)
-uint gTable[32];
+uint gTable[96];
 struct JahHitTableRef {
     const uint *u;
     explicit JahHitTableRef(uvec2) : u(gTable) {}
@@ -150,8 +160,8 @@ vec3 lobeDraw(const Setting &s, float u0, float u1, bool &vndf)
     return L;
 }
 
-// THE PAIR's TWO PARTS, the gate and the combination as rq_reflect.comp:912-926, :1250-1260, :1280-1296 write them
-// (modelled). THE GATE: 0b's `neeArm && !centre` - the NEE drawn on every lobe draw (kGateIsVndf false); the gate before
+// THE PAIR's TWO PARTS, the gate and the combination as rq_reflect.comp's NEE block, its trace and its corrB write them
+// (modelled; the pick the shipped jahReflectNeePick - one emitter in this table, so each kind's density is the emitters'). THE GATE: 0b's `neeArm && !centre` - the NEE drawn on every lobe draw (kGateIsVndf false); the gate before
 // 0b, `neeArm && vndf`, is kGateIsVndf true (the RED ONCE's arm, never committed)
 const bool kGateIsVndf = false;
 // the BRDF draw's share of the pair after its balance weight (its gain x E x w_b)
@@ -162,13 +172,12 @@ double lobePartOf(const Setting &s, float u0, float u1, unsigned &flags)
     const vec3 L = lobeDraw(s, u0, u1, vndf);
     const float lobeAlpha = max(s.alpha, 1e-4);
     const float gainB = vndf ? jahReflectGain(s.N, s.g, s.V, L, lobeAlpha, s.ab) : 0.0f;
-    const vec3 R = reflect(-s.V, s.N);
     JahNeePick nee;
     nee.ok = false; nee.W = 0.0f; nee.pdfB = 0.0f; nee.L = s.g; nee.pdfL = 0.0f; nee.slot = 0xFFFFFFFFu;
     float neeQB = 0.0f;
     const bool gate = gateIsVndf ? vndf : true;   // (the centre ray is not this law's: !centre always here)
     if (gate) {
-        nee = jahNeePick(s.x, s.g, R, lobeAlpha, L, true, vec3(0.5f, 0.5f, 0.5f), kJahNeeKindEmitters);
+        nee = jahReflectNeePick(s.x, s.g, L, vec3(0.5f, 0.5f, 0.5f));
         if (nee.W > 0.0f && vndf) neeQB = jahReflectFoldedPdf(s.N, s.g, s.V, L, lobeAlpha);
     }
     const bool neeActive = gateIsVndf ? nee.W > 0.0f && neeQB > 0.0f : nee.W > 0.0f;
@@ -190,7 +199,7 @@ double neePartOf(const Setting &s, float u1, float u2, unsigned &flags)
 {
     const float lobeAlpha = max(s.alpha, 1e-4);
     const vec3 R = reflect(-s.V, s.N);
-    const JahNeePick nee = jahNeePick(s.x, s.g, R, lobeAlpha, R, true, vec3(0.5f, u1, u2), kJahNeeKindEmitters);
+    const JahNeePick nee = jahReflectNeePick(s.x, s.g, R, vec3(0.5f, u1, u2));
     const float neeQL = nee.ok ? jahReflectFoldedPdf(s.N, s.g, s.V, nee.L, lobeAlpha) : 0.0f;
     flags |= neeQL > 0.0f ? kFlagAbove : 0u;
     if (!(nee.ok && neeQL > 0.0f)) return 0.0;   // (neeTrace false: a draw under the surface is a sample of 0, no ray)
@@ -271,6 +280,159 @@ int furnace()
     return gFail ? 1 : 0;
 }
 
+// ---- (k) THE PICK OVER EVERY KIND (stage 3): a table of an emitter, a portal and a lamp's image ----
+// The field along a direction L from x: inside the emitter's cone the emitter (it stands in front of all: E = kLeE), else
+// inside the image's cone its mirror (the image's lamp lobe g = kLeI), else inside the portal's cone an escape (the sky
+// kLeP), else a black hit. Each kind's component is that one function on both strategies (rq_reflect.comp's model).
+const float kLeE = 1.0f, kLeP = 0.6f, kLeI = 3.0f;
+const unsigned kFlagE = 4u, kFlagI = 8u, kFlagP = 16u;
+struct Kinds {
+    JahEmitterCone cE, cP, cI;
+    unsigned idxI;
+};
+// the table: [0] the emitter (slot 7), [1] the portal (kJahPortalSlot), [2] the image (kJahImageSlot: mirror slot 9,
+// lamp 0, its weight word 4); the light table at word 64 (one lamp, its position)
+void setKinds(vec3 cE, float rE, vec3 cP, float rP, vec3 cI, float rI, vec3 lamp, float weightI)
+{
+    std::memset(gTable, 0, sizeof gTable);
+    gTable[2] = 64u;   // the light table
+    gTable[5] = 8u;
+    gTable[6] = 3u;
+    const float e[12] = { cE.x, cE.y, cE.z, rE, kLeE, kLeE, kLeE, 0.0f, cE.x, cE.y, cE.z, rE };
+    const float pt[12] = { cP.x, cP.y, cP.z, rP, kLeP, kLeP, kLeP, 0.0f, cP.x, cP.y, cP.z, rP };
+    const float im[12] = { cI.x, cI.y, cI.z, rI, weightI, 0.0f, 0.0f, 0.0f, cI.x, cI.y, cI.z, rI };
+    for (int i = 0; i < 12; ++i) {
+        gTable[8 + i] = floatBitsToUint(e[i]);
+        gTable[20 + i] = floatBitsToUint(pt[i]);
+        gTable[32 + i] = floatBitsToUint(im[i]);
+    }
+    gTable[8 + 7] = 7u;
+    gTable[20 + 7] = kJahPortalSlot;
+    gTable[32 + 5] = 9u;   // the mirror's instance slot
+    gTable[32 + 6] = 0u;   // the lamp's index in the light table
+    gTable[32 + 7] = kJahImageSlot;
+    gTable[64] = floatBitsToUint(lamp.x);
+    gTable[65] = floatBitsToUint(lamp.y);
+    gTable[66] = floatBitsToUint(lamp.z);
+}
+// the field's three components at L from the setting's x (each is ONE function on both strategies)
+struct Field { double E = 0.0, I = 0.0, P = 0.0; unsigned flags = 0u; };
+Field fieldAt(const Setting &s, const Kinds &k, vec3 L)
+{
+    Field f;
+    const bool inE = jahEmitterConeHolds(k.cE, s.g, L), inI = jahEmitterConeHolds(k.cI, s.g, L),
+               inP = jahEmitterConeHolds(k.cP, s.g, L);
+    f.flags = (inE ? kFlagE : 0u) | (inI ? kFlagI : 0u) | (inP ? kFlagP : 0u);
+    if (inE) f.E = kLeE;
+    else if (inI) f.I = kLeI;
+    else if (inP) f.P = kLeP;
+    return f;
+}
+// THE BRDF DRAW's PART (rq_reflect.comp's combination, modelled): its answer less each component's ( 1 - w_b ) share
+double kindsLobePart(const Setting &s, const Kinds &k, float u0, float u1, unsigned &flags)
+{
+    bool vndf = false;
+    const vec3 L = lobeDraw(s, u0, u1, vndf);
+    const float lobeAlpha = max(s.alpha, 1e-4);
+    const float gainB = vndf ? jahReflectGain(s.N, s.g, s.V, L, lobeAlpha, s.ab) : 0.0f;
+    const JahNeePick nee = jahReflectNeePick(s.x, s.g, L, vec3(0.5f, 0.5f, 0.5f));
+    const float q = nee.W > 0.0f && vndf ? jahReflectFoldedPdf(s.N, s.g, s.V, L, lobeAlpha) : 0.0f;
+    const auto wB = [q](float p) { return q + p > 0.0f ? double(q) / double(q + p) : 1.0; };
+    const Field f = fieldAt(s, k, L);
+    flags |= f.flags | (vndf ? kFlagAbove : 0u);
+    const double pI = jahImagePdfAt(k.idxI, s.x, s.g, L, nee.W);
+    const double whole = f.E + f.I + f.P;
+    if (!(nee.W > 0.0f)) return double(gainB) * whole;
+    return double(gainB) * (whole - (1.0 - wB(nee.pdfB)) * f.E - (1.0 - wB(nee.pdfBSky)) * f.P - (1.0 - wB(float(pI))) * f.I);
+}
+// THE PICK's PART at its draw u = ( the pick, the cone's two ): the chosen kind's component at q / ( q + p_c ) x gain
+double kindsNeePart(const Setting &s, const Kinds &k, float ux, float u1, float u2, unsigned &flags)
+{
+    const float lobeAlpha = max(s.alpha, 1e-4);
+    const JahNeePick nee = jahReflectNeePick(s.x, s.g, s.g, vec3(ux, u1, u2));
+    const float qL = nee.ok ? jahReflectFoldedPdf(s.N, s.g, s.V, nee.L, lobeAlpha) : 0.0f;
+    flags |= qL > 0.0f ? kFlagAbove : 0u;
+    if (!(nee.ok && qL > 0.0f)) return 0.0;
+    const Field f = fieldAt(s, k, nee.L);
+    flags |= f.flags;
+    const double c = nee.slot == kJahImageSlot ? f.I : nee.slot == kJahPortalSlot ? f.P : f.E;
+    return c * (double(qL) / (double(qL) + double(nee.pdfL))) * jahReflectGain(s.N, s.g, s.V, nee.L, lobeAlpha, s.ab);
+}
+// a rotation of a by deg about the unit axis (Rodrigues)
+vec3 rotated(vec3 a, vec3 axis, double deg)
+{
+    const float c = float(std::cos(deg * kPi / 180.0)), s = float(std::sin(deg * kPi / 180.0));
+    return a * c + cross(axis, a) * s + axis * (dot(axis, a) * (1.0f - c));
+}
+// (k): E[ NEE + MIS ] = E[ BRDF only ] with the pick over every kind, at every (alpha, mu) of the grid
+void kindsCase(double &ctlE, double &ctlP, double &ctlI)
+{
+    const float alphas[] = { 0.01f, 0.1f, 0.3f, 0.6f }, mus[] = { 0.05f, 0.3f, 0.7f, 1.0f };
+    for (float alpha : alphas)
+        for (float mu : mus) {
+            Setting s = settingAt(alpha, mu, 0.0f);
+            s.ab = float(trueAb(alpha, mu).sum);
+            const vec3 R = reflect(-s.V, s.N);
+            const vec3 y(0.0f, 1.0f, 0.0f), side = normalize(cross(R, y) + vec3(1e-6f, 0.0f, 0.0f));
+            const float d = 2.0f;
+            const vec3 cE = rotated(R, y, 12.0) * d, cP = rotated(R, y, -6.0) * d, cI = rotated(R, side, 9.0) * d;
+            const float rE = float(d * std::sin(8.0 * kPi / 180.0)), rP = float(d * std::sin(12.0 * kPi / 180.0)),
+                        rI = float(d * std::sin(6.0 * kPi / 180.0));
+            setKinds(cE, rE, cP, rP, cI, rI, cI * 0.3f, 0.5f);
+            Kinds k;
+            JahEmitter e;
+            e.c = cE; e.r = rE; k.cE = jahEmitterConeFrom(e, s.x);
+            e.c = cP; e.r = rP; k.cP = jahEmitterConeFrom(e, s.x);
+            e.c = cI; e.r = rI; k.cI = jahEmitterConeFrom(e, s.x);
+            k.idxI = 2u;
+            const float lobeAlpha = max(alpha, 1e-4);
+            // E[ BRDF only ]: the field whole at the BRDF draw's gain
+            const Quad only = quad([&](float u0, float u1, unsigned &fl) -> float {
+                bool vndf = false;
+                const vec3 L = lobeDraw(s, u0, u1, vndf);
+                const Field f = fieldAt(s, k, L);
+                fl |= f.flags | (vndf ? kFlagAbove : 0u);
+                const float gainB = vndf ? jahReflectGain(s.N, s.g, s.V, L, lobeAlpha, s.ab) : 0.0f;
+                return float(gainB * (f.E + f.I + f.P));
+            });
+            const Quad lobe = quad([&](float u0, float u1, unsigned &fl) -> float {
+                return float(kindsLobePart(s, k, u0, u1, fl));
+            });
+            // E[ NEE ] = sum over the counting targets of P( i ) x the cone draw's quadrature at a pick inside i's interval
+            double W = 0.0;
+            for (uint i = 0u; i < 3u; ++i) {
+                const JahTarget t = jahTargetAt(i, s.x, s.g);
+                if (t.counts) W += double(t.lmax) * double(t.k.omega);
+            }
+            double nee = 0.0, neeBar = 0.0, acc = 0.0;
+            double share[3] = { 0.0, 0.0, 0.0 };
+            for (uint i = 0u; i < 3u; ++i) {
+                const JahTarget t = jahTargetAt(i, s.x, s.g);
+                if (!t.counts || !(W > 0.0)) continue;
+                const double w = double(t.lmax) * double(t.k.omega);
+                const float ux = float((acc + 0.5 * w) / W);
+                acc += w;
+                const Quad qi = quad([&](float u1, float u2, unsigned &fl) -> float {
+                    return float(kindsNeePart(s, k, ux, u1, u2, fl));
+                });
+                share[i] = (w / W) * qi.sum;
+                nee += share[i];
+                neeBar += (w / W) * qi.bar;
+            }
+            ctlE = std::fmax(ctlE, share[0]);
+            ctlP = std::fmax(ctlP, share[1]);
+            ctlI = std::fmax(ctlI, share[2]);
+            const double eMis = lobe.sum + nee;
+            const double bar = only.bar + lobe.bar + neeBar + 1e-6 * std::fabs(only.sum);
+            char what[260];
+            std::snprintf(what, sizeof what,
+                          "(k) alpha %.2f mu %.2f: E[ NEE + MIS ] %.6f (the picks' E / P / I %.6f / %.6f / %.6f) = E[ BRDF only ] "
+                          "%.6f within %.1e",
+                          alpha, mu, eMis, share[0], share[1], share[2], only.sum, bar);
+            check(std::fabs(eMis - only.sum) <= bar, what);
+        }
+}
+
 int mis()
 {
     const float alphas[] = { 0.01f, 0.1f, 0.3f, 0.6f }, mus[] = { 0.05f, 0.3f, 0.7f, 1.0f };
@@ -307,7 +469,7 @@ int mis()
                 fl |= vndf ? kFlagAbove : 0u;
                 return vndf ? 0.0f : 1.0f;
             });
-            const bool reaches = jahNeePick(s.x, s.g, R, max(alpha, 1e-4), R, true, vec3(0.5f), kJahNeeKindEmitters).W > 0.0f;
+            const bool reaches = jahReflectNeePick(s.x, s.g, R, vec3(0.5f)).W > 0.0f;
             const double open = reaches ? (kGateIsVndf ? 1.0 - below.sum : 1.0) : 0.0;
             const double openBar = reaches && kGateIsVndf ? below.bar : 0.0;
             const Quad nee = quad([&](float u1, float u2, unsigned &fl) -> float { return float(neePartOf(s, u1, u2, fl)); });
@@ -325,6 +487,12 @@ int mis()
     char ctl[120];
     std::snprintf(ctl, sizeof ctl, "(m) CONTROL: P_below > 1e-3 at mu 0.05, alpha 0.6 (%.4f)", pBelowCtl);
     check(pBelowCtl > 1e-3, ctl);
+    double ctlE = 0.0, ctlP = 0.0, ctlI = 0.0;
+    kindsCase(ctlE, ctlP, ctlI);
+    char ctk[160];
+    std::snprintf(ctk, sizeof ctk, "(k) CONTROL: each kind's pick adds above 0 somewhere (E %.5f, P %.5f, I %.5f)", ctlE, ctlP,
+                  ctlI);
+    check(ctlE > 1e-4 && ctlP > 1e-4 && ctlI > 1e-4, ctk);
     std::printf("engine.reflect_mis_expectation: %s\n", gFail ? "FAILED" : "PASSED");
     return gFail ? 1 : 0;
 }
