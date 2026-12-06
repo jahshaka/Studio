@@ -1913,9 +1913,9 @@ bool Session::monitor(const Command &c)
         labFail("LAB REFUSED monitor: '%s' is not x,y,z,tx,ty,tz\n", c.args[2].c_str());
         return false;
     }
-    // (the data root's file, opened only after the tee's check passed: a failed call leaves none - LAB-PATHS-2, ruling 17)
+    // (the tee is never 0: Engine::openMonitorTee's contract; the data root's file, opened after the checks - a failed call
+    // leaves none: LAB-PATHS-2, ruling 17)
     const unsigned tee = mEngine->openMonitorTee();
-    if (!tee) { labFail("LAB FAILED monitor: the engine opened no monitor tee\n"); return false; }
     const std::string path = verbFile(c.args[1]);
     std::FILE *out = std::fopen(path.c_str(), "w");
     if (!out) { mEngine->closeMonitorTee(tee); labFail("LAB FAILED monitor: cannot write %s\n", path.c_str()); return false; }
@@ -2127,13 +2127,15 @@ bool Session::monitor(const Command &c)
     line("frame:overlap", overlapAll);
     for (const auto &kv : per) line(kv.first, kv.second);
     std::fclose(out);
-    std::printf("LAB MONITOR %d of %d frames (tail %d) -> %s\n", index, int(measured.size()), tail, path.c_str());
-    std::fflush(stdout);
     if (index != int(measured.size())) {
-        labFail("LAB FAILED monitor: %d of the %d frames' records came back within %d tail frames\n", index,
+        // (a failed call leaves no file - a partial one read as a measurement: LAB-PATHS-3, the lab class's rule)
+        std::remove(path.c_str());
+        labFail("LAB FAILED monitor: %d of the %d frames' records came back within %d tail frames (no file left)\n", index,
                 int(measured.size()), kTailCap);
         return false;
     }
+    std::printf("LAB MONITOR %d of %d frames (tail %d) -> %s\n", index, int(measured.size()), tail, path.c_str());
+    std::fflush(stdout);
     return true;
 }
 
