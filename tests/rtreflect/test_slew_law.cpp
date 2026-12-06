@@ -16,7 +16,7 @@
 //       variation in its largest-moving channel, V = the sum over the segment of max_k |dc_k| (sampled at 512 log-spaced
 //       fractions, the walk's own search axis; V >= the end points' largest channel distance - the binding channel can
 //       change along the way: a saturated red's green binds early, measured). kProgress, derived: a frame's step aims
-//       its largest channel at 1 - kWalkMargin = 0.875 codes; the log bisection of its 14 evaluations resolves the
+//       its largest channel at 1 - the margin = 0.875 codes (the host's walkMarginOf at the default grade: 0.125); the log bisection of its 14 evaluations resolves the
 //       fraction to 0.4 % of itself, and the store's rounding toward D gives back at most the margin's 0.118 - so a frame
 //       covers at least 0.875 x 0.996 - 0.118 = 0.75 of V; kProgress = 0.65.
 //   CONTROL (a pass of small steps is no proof): the largest move over the grid reads at least 0.85 codes (the walk
