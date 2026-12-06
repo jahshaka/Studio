@@ -239,8 +239,10 @@ identity_inputs() {   # the build's own app prints them (never --app: a guard ro
 # the engine-off boot - jahlab's - stamped the box store warm at the app's identity with the OLD ray SPIR-V): the app (whose
 # identity is the key), the app and jahlab it boots - each only when it is an artefact of this build (a guard row's fake is
 # not) - by scripts/row_targets.py --ensure (a current target is ninja's no-op). A read-only call builds nothing, and nor does
-# a TOY's call (any of --tests-dir/--app/--lab/--cold-rows: it boots its fakes, and its build dir may be a real tree's)
-if [ "$RO" = 0 ] && [ -z "$FAKED" ]; then
+# a TOY's call (any of --tests-dir/--app/--lab/--cold-rows: it boots its fakes, and its build dir may be a real tree's). Nor does
+# a call INSIDE A CARD's HOLD whose binaries were built before it (JAH_BUILT_FIRST=1: rig.sh run's warm-up, row_boots.py
+# --build-first; the lead's ruling 27 (b) - a build inside the hold asked a build place with the card held and idle)
+if [ "$RO" = 0 ] && [ -z "$FAKED" ] && [ "${JAH_BUILT_FIRST:-}" != 1 ]; then
     python3 "$SRC/scripts/row_targets.py" --ensure -- "$BUILD/bin/Jahshaka" "${APP:-$BUILD/bin/Jahshaka}" "${LAB:-$BUILD/bin/jahlab}" \
         | sed 's/^row_targets: /warm-app-cache: /' >&2
     [ "${PIPESTATUS[0]}" = 0 ] || { echo "warm-app-cache: REFUSED (exit 2): the binaries it boots did not build - nothing booted" >&2; exit 2; }
