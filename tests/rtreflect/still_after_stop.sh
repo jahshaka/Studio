@@ -292,8 +292,12 @@ if rows:
             if tok.startswith("rq.reflect.trace:"):
                 return float(tok.split(":")[1]) / frame if frame > 0.0 else -1.0
         return -1.0
+    # (THE RELEASE SPLITS IT - the lead's ruling 18: a release re-rests every texel from v = 0 (ruling 1), so the frames
+    # after it are the re-rest's TILE frames again, never the first rest's compact tail; the rest judged ends there)
+    relAt = next((i for i in range(restStart + 1, end)
+                  if int(rows[i].get("refl_releases", "0") or 0) > int(rows[i - 1].get("refl_releases", "0") or 0)), end)
     rest = [(int(r["refl_rest_frames"]), traceMs(r), int(r["refl_rest_active"]) if r["refl_rest_active"] not in ("-", "") else -1)
-            for r in rows[restStart:end] if r["refl_rest_frames"] not in ("-", "")]
+            for r in rows[restStart:relAt] if r["refl_rest_frames"] not in ("-", "")]
     rest = [x for x in rest if x[0] >= 2 and x[1] > 0.0]
     take = next((i for i, x in enumerate(rest) if 0 <= x[2] <= 16384), len(rest))
     tile, tail = rest[:take], rest[take:]

@@ -171,13 +171,21 @@ def settle_start(rows, end):
     (refl_rest_movers rising: a listed region or a live brick mask). The old start, the rest's alone, stood on the premise
     that the GI's relights break the reflection's rest; under B2 they break it per texel, the rest begins while the cards
     still relight, and the readers' code-a-frame follow of that estimate is not the rest's settle (measured: eref's glossy
-    0.13-0.37 codes a frame while cards_visible climbed 79 -> 124, rounds 13 -> 17, its decay after 159)."""
+    0.13-0.37 codes a frame while cards_visible climbed 79 -> 124, rounds 13 -> 17, its decay after 159).
+    ...AND A RELEASE IS A REST START (REDS-C8, the lead's ruling 18 on ruling 1): a rest that ran while an input was owed
+    re-rests every texel ONCE on its settled inputs (OgreRayQuery.cpp recordReflect, THE RELEASE: knobs2.z) - its texels
+    restart from v = 0 and the shown pixel walks a code a frame to the new picture (rq_reflect_walk.comp), so the change
+    the law watches starts again there, by construction; the release moves neither column above (its `listed` is set after
+    the crossings are counted), so it is read by its own: refl_releases rising (the door's column, RayQueryStatus::
+    reflectRestReleases). Measured: rtreflect.still_after_stop.hold's glossy mean 0.0000 -> 0.25 at its release frame
+    290, rtreflect.lamp_step_held.ref's at 380 (spikes/reds-c8/walk17/NOTES.md)."""
     def col(i, k):
         v = rows[i].get(k, "")
         return int(v) if v not in ("", "-") else 0
     rest = max([i for i in range(1, end) if col(i, "refl_rest_frames") <= 1] or [1])
     inputs = max([i for i in range(2, end) if col(i, "cards_visible") > col(i - 1, "cards_visible") or
-                  col(i, "refl_rest_movers") > col(i - 1, "refl_rest_movers")] or [1])
+                  col(i, "refl_rest_movers") > col(i - 1, "refl_rest_movers") or
+                  col(i, "refl_releases") > col(i - 1, "refl_releases")] or [1])
     return max(rest, inputs) + 16
 
 

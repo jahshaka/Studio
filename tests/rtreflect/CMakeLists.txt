@@ -76,10 +76,11 @@ set_tests_properties(rtreflect.history_detectors PROPERTIES ENVIRONMENT "QT_QPA_
 set_tests_properties(rtreflect.history_detectors PROPERTIES JAHSHAKA_TEST_FRAMES 578)
 jah_ship_row(rtreflect.history_detectors)   # THE SHIP SET: PHOTON-5's end-to-end row (the lead's promotion at the merge)
 
-# rtreflect.slew_law (REDS-C8, the lead's ruling 8') - THE REFLECTION's CODE-A-FRAME SLEW MOVES WHAT IS SHOWN BY AT MOST ONE
-# DISPLAY CODE A FRAME, AND ARRIVES: the shipped refineSlew (jah_reflect_rest.glsl: the held output's walk and B2's
-# refinement) through Engine::giLaw's test-only job (rq_slew_law.comp), walked frame by frame on the half store against the
-# exact display code of a grey (test_slew_law.cpp says the laws). An engine fixture: one dispatch a frame of the walks.
+# rtreflect.slew_law (REDS-C8, the lead's rulings 8' and 19) - THE SHOWN PIXEL's WALK MOVES WHAT IS SHOWN BY AT MOST ONE
+# DISPLAYED CODE A FRAME IN EVERY CHANNEL, AND ARRIVES: the shipped jahWalkStep (jah_reflect_walk.glsl, the walk's) through
+# Engine::giLaw's test-only job (rq_slew_law.comp), walked frame by frame on the half store against the tonemap pass's
+# colour path ported as the oracle, greys and colours (test_slew_law.cpp says the laws). An engine fixture: one dispatch
+# a frame of the walks.
 add_executable(test_slew_law test_slew_law.cpp)
 set_target_properties(test_slew_law PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -537,7 +538,7 @@ if(TARGET jahlab)
     # NO SLOWER THAN THE REST: photon-sealed at sky_invariant's view, one stillness window from the stop, two cases (the room
     # as built; the lamp at 100x with the mirror white); a rest that saw an input owed releases on the frame it would hold
     # (every texel re-rests on the settled inputs), across the release and the re-rest the shown picture moves by at most
-    # one code a frame (the held output's walk), and the re-rest takes no more frames than the rest it replaces - with its
+    # one code a frame (the shown pixel's walk), and the re-rest takes no more frames than the rest it replaces - with its
     # controls: a release ran, and the view holds after it in the window (release_no_pop.sh says the laws). The picture
     # judged is the AA's input (`row smaa -1`, the lead's ruling 7: SMAA's edge amplification is U.6's). 960x540; two
     # sessions, FRAMES counted from the run (LAB END: 654 + 814).
@@ -546,4 +547,15 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/release_no_pop
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.release_no_pop PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.walk_real_change (REDS-C8, the lead's rulings 17 (i) and 17'') - A REAL CHANGE IS NEVER LAGGED BY THE SHOWN
+    # PIXEL's WALK (rq_reflect_walk.comp): photon-sealed at sky_invariant's view, two cases - the lamp stepped 4x mid-walk
+    # shows on the mirror in its first frame (> 1 code; the walk ran the frame before and the change ended it), and a
+    # particle emitter playing before the mirror at rest is never walked nor smeared (every rest frame moves the mirror
+    # > 1 code; OgreScene::rasterChangeSerial) - walk_real_change.sh says the laws and controls. The AA's input judged
+    # (`row smaa -1`). 960x540; two sessions, FRAMES counted from the run.
+    jah_gpu_row(rtreflect.walk_real_change CLASS engine FRAMES 454
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_real_change.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.walk_real_change PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
