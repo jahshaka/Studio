@@ -86,6 +86,8 @@ void check(bool ok, const std::string &what)
 }
 const double kPi = 3.14159265358979323846;
 const int kN = 512;            // the grids' cells per axis
+const int kNMax = 512;         // (the corner arrays' size; (k) runs at kNKinds)
+const int kNKinds = 192;       // case (k)'s grid: its 4 x 16 quadratures inside the CPU row's 10 s (its bar is the rule's own at that grid)
 const float kLe = 1.0f;        // the sphere's radiance
 const double kConeDeg = 10.0;  // its cone's half-angle
 
@@ -105,24 +107,24 @@ struct Quad {
     double bar = 0.0;   // its own error bound (THE QUADRATURES above)
 };
 // THE MIDPOINT RULE WITH ITS BOUND over [0,1)^2: f(u, v, flags&) returns the integrand and ORs its membership flags
-template <class F> Quad quad(F f)
+template <class F> Quad quad(F f, int n = kN)
 {
-    static float corner[kN + 1][kN + 1];
-    static unsigned cornerFlags[kN + 1][kN + 1];
-    for (int j = 0; j <= kN; ++j)
-        for (int i = 0; i <= kN; ++i) {
+    static float corner[kNMax + 1][kNMax + 1];
+    static unsigned cornerFlags[kNMax + 1][kNMax + 1];
+    for (int j = 0; j <= n; ++j)
+        for (int i = 0; i <= n; ++i) {
             unsigned fl = 0u;
             // (a corner on the unit square's edge is taken a hair inside: the draws' inputs are [0, 1))
-            const float u = std::fmin(float(i) / kN, 1.0f - 1e-7f), v = std::fmin(float(j) / kN, 1.0f - 1e-7f);
+            const float u = std::fmin(float(i) / n, 1.0f - 1e-7f), v = std::fmin(float(j) / n, 1.0f - 1e-7f);
             corner[j][i] = f(u, v, fl);
             cornerFlags[j][i] = fl;
         }
     Quad q;
-    const double area = 1.0 / (double(kN) * kN);
-    for (int j = 0; j < kN; ++j)
-        for (int i = 0; i < kN; ++i) {
+    const double area = 1.0 / (double(n) * n);
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
             unsigned fl = 0u;
-            const double m = f((i + 0.5f) / kN, (j + 0.5f) / kN, fl);
+            const double m = f((i + 0.5f) / n, (j + 0.5f) / n, fl);
             q.sum += m * area;
             const double c4[4] = { corner[j][i], corner[j][i + 1], corner[j + 1][i], corner[j + 1][i + 1] };
             const unsigned f4[4] = { cornerFlags[j][i], cornerFlags[j][i + 1], cornerFlags[j + 1][i], cornerFlags[j + 1][i + 1] };
@@ -369,6 +371,8 @@ vec3 rotated(vec3 a, vec3 axis, double deg)
     return a * c + cross(axis, a) * s + axis * (dot(axis, a) * (1.0f - c));
 }
 // (k): E[ NEE + MIS ] = E[ BRDF only ] with the pick over every kind, at every (alpha, mu) of the grid
+// (k)'s quadratures, at its own grid
+template <class F> Quad quadK(F f) { return quad(f, kNKinds); }
 void kindsCase(double &ctlE, double &ctlP, double &ctlI, double &gateOut, bool &gateIn)
 {
     const float alphas[] = { 0.01f, 0.1f, 0.3f, 0.6f }, mus[] = { 0.05f, 0.3f, 0.7f, 1.0f };
@@ -391,7 +395,7 @@ void kindsCase(double &ctlE, double &ctlP, double &ctlI, double &gateOut, bool &
             k.idxI = 2u;
             const float lobeAlpha = max(alpha, 1e-4);
             // E[ BRDF only ]: the field whole at the BRDF draw's gain
-            const Quad only = quad([&](float u0, float u1, unsigned &fl) -> float {
+            const Quad only = quadK([&](float u0, float u1, unsigned &fl) -> float {
                 bool vndf = false;
                 const vec3 L = lobeDraw(s, u0, u1, vndf);
                 const Field f = fieldAt(s, k, L);
@@ -399,7 +403,7 @@ void kindsCase(double &ctlE, double &ctlP, double &ctlI, double &gateOut, bool &
                 const float gainB = vndf ? jahReflectGain(s.N, s.g, s.V, L, lobeAlpha, s.ab) : 0.0f;
                 return float(gainB * (f.E + f.I + f.P));
             });
-            const Quad lobe = quad([&](float u0, float u1, unsigned &fl) -> float {
+            const Quad lobe = quadK([&](float u0, float u1, unsigned &fl) -> float {
                 return float(kindsLobePart(s, k, u0, u1, fl));
             });
             // E[ NEE ] = sum over the counting targets of P( i ) x the cone draw's quadrature at a pick inside i's interval
@@ -416,7 +420,7 @@ void kindsCase(double &ctlE, double &ctlP, double &ctlI, double &gateOut, bool &
                 const double w = double(t.lmax) * double(t.k.omega);
                 const float ux = float((acc + 0.5 * w) / W);
                 acc += w;
-                const Quad qi = quad([&](float u1, float u2, unsigned &fl) -> float {
+                const Quad qi = quadK([&](float u1, float u2, unsigned &fl) -> float {
                     return float(kindsNeePart(s, k, ux, u1, u2, fl));
                 });
                 share[i] = (w / W) * qi.sum;
@@ -426,7 +430,7 @@ void kindsCase(double &ctlE, double &ctlP, double &ctlI, double &gateOut, bool &
             // THE GATE's CONTROL: at alpha 0.01 the image's cone misses the lobe cone (it does not count: its light is the
             // BRDF draw's alone, and that light is there), at 0.10 it counts
             if (alpha == 0.01f && !jahTargetAt(2u, s.x, s.g, R, lobeAlpha).counts)
-                gateOut = std::fmax(gateOut, quad([&](float u0, float u1, unsigned &fl) -> float {
+                gateOut = std::fmax(gateOut, quadK([&](float u0, float u1, unsigned &fl) -> float {
                                          bool vndf = false;
                                          const vec3 L = lobeDraw(s, u0, u1, vndf);
                                          const Field f = fieldAt(s, k, L);
