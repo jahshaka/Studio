@@ -1180,7 +1180,7 @@ bool Session::exec(const Command &c)
              sh.width == vol.width && sh.height == vol.height && sh.depth == vol.depth;
         if (!ok) {
             labFail("LAB FAILED sideshares: no cascade-0 volume or shares (or their grids differ)\n");
-        } else if (FILE *f = std::fopen(a0.c_str(), "w")) {
+        } else if (FILE *f = std::fopen(verbFile(a0).c_str(), "w")) {
             std::fprintf(f, "# x y z  cx cy cz  most mean  (cell %.4f %.4f %.4f)\n", vol.cell[0],
                          vol.cell[1], vol.cell[2]);
             unsigned n = 0u;
@@ -1197,7 +1197,7 @@ bool Session::exec(const Command &c)
                         ++n;
                     }
             std::fclose(f);
-            std::printf("LAB SIDESHARES %u voxels -> %s (grid %dx%dx%d)\n", n, a0.c_str(), vol.width, vol.height, vol.depth);
+            std::printf("LAB SIDESHARES %u voxels -> %s (grid %dx%dx%d)\n", n, verbFile(a0).c_str(), vol.width, vol.height, vol.depth);
         } else {
             ok = false;
             labFail("LAB FAILED sideshares: cannot write %s\n", a0.c_str());
@@ -1211,13 +1211,12 @@ bool Session::exec(const Command &c)
             renderFrames(n + 4);   // (+ the ring's frames in flight: the last n slots have landed)
             const RayQueryStatus rq = mScene->published().rayQuery;
             mEngine->request([&](Engine &e) { e.setArm("reflect.pick", 0.0); });
-            QString pickPath = QString::fromStdString(c.args[3]);   // (relative: the data root's, as every verb's file)
-            if (QFileInfo(pickPath).isRelative()) pickPath = QDir(mOpt.dataRoot).filePath(pickPath);
-            FILE *f = std::fopen(pickPath.toStdString().c_str(), "w");
-            if (!f || rq.reflectPick.size() < 64u * 64u || rq.reflectPickFrames.size() < 64u) {
+            // (the file opened only after the check passes: a failed pick leaves none - LAB-PATHS-1)
+            const bool ring = rq.reflectPick.size() >= 64u * 64u && rq.reflectPickFrames.size() >= 64u;
+            FILE *f = ring ? std::fopen(verbFile(c.args[3]).c_str(), "w") : nullptr;
+            if (!f) {
                 ok = false;
-                labFail("LAB FAILED pick: %s\n", f ? "no ring published (no ray tier's reflection?)" : "cannot write the file");
-                if (f) std::fclose(f);
+                labFail("LAB FAILED pick: %s\n", ring ? "cannot write the file" : "no ring published (no ray tier's reflection?)");
             } else {
                 // (this pick's frames alone: the newest n + 4 dispatches - an older slot is an earlier pick's, never this texel's)
                 uint32_t newest = 0u;
@@ -1247,19 +1246,20 @@ bool Session::exec(const Command &c)
                     std::fprintf(f, "\n");
                 }
                 std::fclose(f);
-                std::printf("LAB PICK (%d, %d) %zu frames -> %s\n", px, py, order.size(), c.args[3].c_str());
+                std::printf("LAB PICK (%d, %d) %zu frames -> %s\n", px, py, order.size(), verbFile(c.args[3]).c_str());
             }
         } else {
             labFail("LAB REFUSED pick: no arm reflect.pick\n");
         }
     } else if (c.verb == "colourpick") {
         const RayQueryStatus rq = mScene->published().rayQuery;
-        FILE *f = std::fopen(a0.c_str(), "w");
         constexpr unsigned kSlots = 256u, kWords = 128u, kRec = 31u;
-        if (!f || rq.colourPick.size() < size_t(kSlots) * kWords || rq.colourPickFrames.size() < kSlots) {
+        // (the data root's file, opened only after the check passes: a failed call leaves none - LAB-PATHS-1)
+        const bool ring = rq.colourPick.size() >= size_t(kSlots) * kWords && rq.colourPickFrames.size() >= kSlots;
+        FILE *f = ring ? std::fopen(verbFile(a0).c_str(), "w") : nullptr;
+        if (!f) {
             ok = false;
-            labFail("LAB FAILED colourpick: %s\n", f ? "no ring published (the arm colour.pick off, or no ray tier)" : "cannot write the file");
-            if (f) std::fclose(f);
+            labFail("LAB FAILED colourpick: %s\n", ring ? "cannot write the file" : "no ring published (the arm colour.pick off, or no ray tier)");
         } else {
             std::vector<unsigned> order;
             for (unsigned i = 0; i < kSlots; ++i)
@@ -1290,15 +1290,16 @@ bool Session::exec(const Command &c)
                 }
             }
             std::fclose(f);
-            std::printf("LAB COLOURPICK %zu frames, %u fragments -> %s\n", order.size(), lines, a0.c_str());
+            std::printf("LAB COLOURPICK %zu frames, %u fragments -> %s\n", order.size(), lines, verbFile(a0).c_str());
         }
     } else if (c.verb == "histdump") {
         const RayQueryStatus rq = mScene->published().rayQuery;
-        FILE *f = std::fopen(a0.c_str(), "w");
-        if (!f || rq.reflectHistoryCount.empty() || !rq.reflectHistoryW) {
+        // (the data root's file, opened only after the check passes: a failed call leaves none - LAB-PATHS-1)
+        const bool copy = !rq.reflectHistoryCount.empty() && rq.reflectHistoryW;
+        FILE *f = copy ? std::fopen(verbFile(a0).c_str(), "w") : nullptr;
+        if (!f) {
             ok = false;
-            labFail("LAB FAILED histdump: %s\n", f ? "no history copy (arm reflect.historyReadback 1 first)" : "cannot write");
-            if (f) std::fclose(f);
+            labFail("LAB FAILED histdump: %s\n", copy ? "cannot write" : "no history copy (arm reflect.historyReadback 1 first)");
         } else {
             std::fprintf(f, "%u %u %u\n", rq.reflectHistoryW, rq.reflectHistoryH, rq.reflectHistoryFrame);
             for (unsigned y = 0; y < rq.reflectHistoryH; ++y) {
@@ -1307,7 +1308,7 @@ bool Session::exec(const Command &c)
                 std::fprintf(f, "\n");
             }
             std::fclose(f);
-            std::printf("LAB HISTDUMP %ux%u frame %u -> %s\n", rq.reflectHistoryW, rq.reflectHistoryH, rq.reflectHistoryFrame, a0.c_str());
+            std::printf("LAB HISTDUMP %ux%u frame %u -> %s\n", rq.reflectHistoryW, rq.reflectHistoryH, rq.reflectHistoryFrame, verbFile(a0).c_str());
         }
     } else if (c.verb == "cards") {
         std::vector<CardRadiance> cards;
@@ -2452,6 +2453,14 @@ bool Session::jsLoad(const std::string &path, const std::string &place)
     std::printf("LAB JS LOADED %s (%s)\n", mJsPath.c_str(), mJsPlace.c_str());
     showJs();
     return true;
+}
+
+std::string Session::verbFile(const std::string &arg) const
+{
+    // THE DATA ROOT's, NEVER THE CWD's (LAB-PATHS-1, the lead's ruling 13; REDS-C8: `colourpick <file>` wrote into the Studio
+    // tree, an untracked file that stamps the build dirty): a relative file lands where every verb's does
+    const QString path = QString::fromStdString(arg);
+    return (QFileInfo(path).isRelative() ? QDir(mOpt.dataRoot).filePath(path) : path).toStdString();
 }
 
 std::string Session::jsFolder() const
