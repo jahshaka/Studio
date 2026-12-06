@@ -14,6 +14,7 @@
 #   (h) rig.sh run wraps its command in the step (row_boots.py --warm);
 #   (k) a cold row's cold-on is asked for the cold rows the run reaches alone (--cold-of; REDS-C2: one row primed all 37);
 #   (m) a RELATIVE ctest --test-dir names its rows (warmed and built), a selection that cannot be read is REFUSED;
+#   (n) a RELATIVE direct binary path builds its target; a program path that resolves to nothing is REFUSED;
 #   (l) rig.sh run --short warms BEFORE its hold (row_boots.py --warm-only): the short hold's span is the row alone; a long
 #       call's warm-up stays inside its hold; a refusing warm-up asks no hold.
 # Red once with the step removed (spikes/lane-c/red-once/tooling.rig_warm.txt); (l) red once on the rig.sh and row_boots.py
@@ -112,6 +113,20 @@ rm -f "$T/b/build.ninja" "$T/b/stamp" "$T/b/.ninja_log" "$T/b/.row-targets.pickl
     && [ $e2 = 2 ] && grep -q "^row_targets: REFUSED (exit 2): the rows .ctest --test-dir b -R ^nope\$. selects in $T/b cannot be read" "$T/en2.out" \
     && ok "(m) --ensure with a relative --test-dir: the rows' targets built (all: REBUILT); rows that cannot be read REFUSED, nothing run" \
     || bad "(m) --ensure: rc $e1/$e2 $(tr '\n' '|' < "$T/en1.out") $(tr '\n' '|' < "$T/en2.out")"
+# (n) A RELATIVE DIRECT BINARY PATH IS BUILT FIRST (LAB-PATHS-1, the lead's ruling 12; REDS-C8: `rig.sh run` of a relative
+# binary path ran it STALE - row_targets looked up absolute words only): from the toy's root, `--ensure -- b/bin/toolx --x`
+# builds its target toolx (a phony edge names the artefact, as CMake writes; ninja: REBUILT); a program path that resolves
+# to nothing is REFUSED (exit 2, named),
+# never run unchecked. (red on row_targets before: (n) nothing built, exit 0 - the stale binary would have run)
+mkdir -p "$T/b/bin"; : > "$T/b/bin/toolx"
+printf 'rule t\n  command = touch $out\nbuild bin/toolx: t\nbuild toolx: phony bin/toolx\nbuild all: phony toolx\ndefault all\n' > "$T/b/build.ninja"
+(cd "$T" && python3 "$T/tree/scripts/row_targets.py" --ensure -- b/bin/toolx --x > "$T/en3.out" 2>&1); e3=$?
+(cd "$T" && python3 "$T/tree/scripts/row_targets.py" --ensure -- b/bin/nosuch --x > "$T/en4.out" 2>&1); e4=$?
+rm -rf "$T/b/build.ninja" "$T/b/bin" "$T/b/.ninja_log" "$T/b/.row-targets.pickle"
+[ $e3 = 0 ] && grep -q '^row_targets: the targets of what it runs (1: toolx) built first: REBUILT' "$T/en3.out" \
+    && [ $e4 = 2 ] && grep -q "^row_targets: REFUSED (exit 2): the program .b/bin/nosuch. resolves to nothing from $T" "$T/en4.out" \
+    && ok "(n) --ensure with a RELATIVE binary path: its target built (toolx: REBUILT); a program path that resolves to nothing REFUSED, nothing run" \
+    || bad "(n) --ensure: rc $e3/$e4 $(tr '\n' '|' < "$T/en3.out") $(tr '\n' '|' < "$T/en4.out")"
 # (i) THE LAW BY CLASS (#134's toy, moved here with the law from the lead's spec.py, URGENT #261): an engine row the engine pair,
 # an app row the app pair, a COLD row cold-on alone, a classless row none - unless it seeds a shared cache (fresh_home.sh --warm:
 # the app's; --cache engine: the engine's) or names a boot (JAH_BOOTS); an unknown class both pairs; a row the listing lacks both
