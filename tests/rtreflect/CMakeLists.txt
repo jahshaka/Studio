@@ -547,15 +547,19 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/release_no_pop
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.release_no_pop PROPERTIES TIMEOUT 60 LABELS "engine")
-    # rtreflect.walk_real_change (REDS-C8, the lead's rulings 17 (i) and 17'') - A REAL CHANGE IS NEVER LAGGED BY THE SHOWN
-    # PIXEL's WALK (rq_reflect_walk.comp): photon-sealed at sky_invariant's view, two cases - the lamp stepped 4x mid-walk
-    # shows on the mirror in its first frame (> 1 code; the walk ran the frame before and the change ended it), and a
-    # particle emitter playing before the mirror at rest is never walked nor smeared (every rest frame moves the mirror
-    # > 1 code; OgreScene::rasterChangeSerial) - walk_real_change.sh says the laws and controls. The AA's input judged
-    # (`row smaa -1`). 960x540; two sessions, FRAMES counted from the run.
-    jah_gpu_row(rtreflect.walk_real_change CLASS engine FRAMES 454
+    # rtreflect.walk_real_change.step / .particles (REDS-C8, the lead's rulings 17 (i), 17'' and 20 (a)) - A REAL CHANGE IS
+    # NEVER LAGGED BY THE SHOWN PIXEL's WALK (rq_reflect_walk.comp), one case a row: .step - the lamp stepped 4x mid-walk
+    # shows on the mirror in its first frame (> 1 code) and the walk stays off until the rest stops again; .particles - an
+    # emitter playing before the mirror at rest (the bloom off) is never walked nor smeared (OgreScene::rasterChangeSerial).
+    # walk_real_change.sh says the laws and controls. The AA's input judged (`row smaa -1`). 960x540; FRAMES from the runs.
+    jah_gpu_row(rtreflect.walk_real_change.step CLASS engine FRAMES 793
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_real_change.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change
+                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change_step step
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.walk_real_change PROPERTIES TIMEOUT 60 LABELS "engine")
+    jah_gpu_row(rtreflect.walk_real_change.particles CLASS engine FRAMES 613
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_real_change.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change_particles particles
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.walk_real_change.step rtreflect.walk_real_change.particles PROPERTIES TIMEOUT 60
+                         LABELS "engine")
 endif()
