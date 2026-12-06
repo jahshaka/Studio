@@ -479,6 +479,20 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
         std::fprintf(stderr, "engine-selftest: pose 1 sha256 %s (%s)\n",
                      qPrintable(hash1), qPrintable(outPng));
         if (!differs) return 1;
+        // THE READ PICTURE IS OPAQUE (REDS-C8, the lead's ruling 22''): a picture read back carries no alpha of the
+        // composite's (OgreView::readPixels forces 255, as the frame capture does) - the default scene's blended pixels
+        // read 191 before it (215 of pose 1's), and the walk's coverage mark rides that channel.
+        {
+            const QImage rgba = img.convertToFormat(QImage::Format_RGBA8888);
+            long long translucent = 0;
+            for (int y = 0; y < rgba.height(); ++y) {
+                const uchar *row = rgba.constScanLine(y);
+                for (int x = 0; x < rgba.width(); ++x) translucent += row[x * 4 + 3] != 255u;
+            }
+            std::fprintf(stderr, "engine-selftest: pose 1 alpha: %lld pixel(s) below 255 (the presented frame is "
+                                 "opaque) -> %s\n", translucent, translucent == 0 ? "PASS" : "FAIL");
+            if (translucent != 0) return 1;
+        }
 
         // ---- THE SECOND POSE (lane ENGINE-SMALL-B item 5) ----------------------
         //
