@@ -547,6 +547,13 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/release_no_pop
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.release_no_pop PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.release_no_pop.pane (REDS-C8, the lead's ruling 23) - the release behind a plain alpha-blended box (a = 0.25)
+    # is walked: a blended surface keeps the composite's alpha (only particles and billboards mark coverage).
+    jah_gpu_row(rtreflect.release_no_pop.pane CLASS engine FRAMES 683
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/release_no_pop.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/release_no_pop_pane pane
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.release_no_pop.pane PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.walk_real_change.step / .particles (REDS-C8, the lead's rulings 17 (i), 17'' and 20 (a)) - A REAL CHANGE IS
     # NEVER LAGGED BY THE SHOWN PIXEL's WALK (rq_reflect_walk.comp), one case a row: .step - the lamp stepped 4x mid-walk
     # shows on the mirror in its first frame (> 1 code) and the walk stays off until the rest stops again; .particles - an
