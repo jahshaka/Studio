@@ -1178,6 +1178,20 @@ set_tests_properties(engine.feedback_rest_law PROPERTIES TIMEOUT 60 LABELS "engi
 jah_no_display(engine.feedback_rest_law)
 jah_builds(test_feedback_rest_law ROWS engine.feedback_rest_law)
 
+# engine.portal_codec (REFLECT-ESTIMATOR-1 stage 0a) — THE SIDE-SHARE WORD's FACING ROUND-TRIPS: the six halves the voxel
+# sides' gather writes (bits 17-19) decode through irisgl/engine/src/PortalCodec.h to six distinct facings, the writer's
+# shift and mask and the halves' convention read from the shaders by expression (the laws in test_portal_codec.cpp). The
+# header and the two shader texts its input: a CPU code row.
+add_executable(test_portal_codec test_portal_codec.cpp)
+set_target_properties(test_portal_codec PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_portal_codec PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+add_test(NAME engine.portal_codec COMMAND test_portal_codec
+    ${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/rq_voxel_sides.comp
+    ${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_voxel_halves.glsl)
+set_tests_properties(engine.portal_codec PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.portal_codec)
+jah_builds(test_portal_codec ROWS engine.portal_codec)
+
 # engine.feedback_budget_law — THE FEEDBACK'S BUDGET LAW as pure functions (MATERIAL-SWAP-1 stage 3; the laws in
 # test_feedback_budget_law.cpp): the count, the floors, the pool and the age bound the selection runs, over a sweep of
 # chains and shares, and the shader's age bound and bin tail read by expression. The header only, the feedback shader and
