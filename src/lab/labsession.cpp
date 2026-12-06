@@ -685,28 +685,6 @@ bool Session::shot(const std::string &nameIn)
     std::printf("LAB SHOT %s %ux%u colours %zu frame %llu%s\n", qPrintable(path), img.width, img.height,
                 colours.size(), mFrames,
                 extra ? (" (+" + std::to_string(extra) + " frames for the capture)").c_str() : "");
-    // THE LINEAR SHOT (REFLECT-ESTIMATOR-1 stage 1, a MEASURING arm, reverted): after `hdr`, the same frame's scene
-    // radiance (View::readPixelsHdr, before the grade) beside the PNG as <name>.pfm (RGB float32, bottom row first)
-    if (mHdrReadback) {
-        ImageF hdr;
-        if (!mView->readPixelsHdr(hdr) || !hdr.width || !hdr.height) {
-            labFail("LAB SHOT FAILED %s: the float readback: %s\n", qPrintable(path), mEngine->lastError().c_str());
-            return false;
-        }
-        QString pfm = path;
-        pfm.chop(4);
-        pfm += QStringLiteral(".pfm");
-        std::ofstream out(pfm.toStdString(), std::ios::binary);
-        out << "PF\n" << hdr.width << " " << hdr.height << "\n-1.0\n";
-        for (unsigned y = hdr.height; y-- > 0;)
-            for (unsigned x = 0; x < hdr.width; ++x)
-                out.write(reinterpret_cast<const char *>(&hdr.rgba[(size_t(y) * hdr.width + x) * 4u]), 3 * sizeof(float));
-        if (!out) {
-            labFail("LAB SHOT FAILED %s: cannot write\n", qPrintable(pfm));
-            return false;
-        }
-        std::printf("LAB SHOT %s %ux%u linear\n", qPrintable(pfm), hdr.width, hdr.height);
-    }
     std::fflush(stdout);
     return true;
 }
@@ -1495,10 +1473,6 @@ bool Session::exec(const Command &c)
             mScene->setPhotonView(PhotonView(mode));
             std::printf("LAB PHOTON %s\n", a0.c_str());
         }
-    } else if (c.verb == "hdr") {
-        // THE LINEAR SHOT's readback on from the next frame (REFLECT-ESTIMATOR-1 stage 1's measuring arm, reverted)
-        mHdrReadback = true;
-        std::printf("LAB HDR on\n");
     } else if (c.verb == "arm") {
         // A MEASURING ARM, asked on the engine's side (Engine::request: the affinity law)
         const double v = std::strtod(c.args[1].c_str(), nullptr);
