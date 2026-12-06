@@ -41,6 +41,9 @@ const std::vector<VerbDoc> &verbs()
           "stillness door's `freeze` requires; giAtRest's reflection term is its hand-over, not its hold); at least one "
           "frame; prints LAB REST after n frames; past the cap (default 1200) the run is REFUSED - a cap, never a wait" },
         { "shot", "shot [name]", 0, 1, "a PNG of the frame to <data-root>/shots/<name>.png (headless: readPixels; window: the frame capture)" },
+        { "hdr", "hdr", 0, 0,
+          "THE LINEAR SHOT (REFLECT-ESTIMATOR-1 ruling 6: rtreflect.c2_pair reads its law in radiance): the view's float readback on from the next "
+          "frame; every later `shot` also writes <name>.pfm, the scene's radiance before the grade" },
         { "status", "status [file]", 0, 1,
           "the engine's AtomDrawStatus + RenderStats + the lab's state as ONE JSON line, appended to <file> (stdout without one)" },
         { "save", "save [file.jlab]", 0, 1, "the session as a .jlab (file or env, camera, tier, view, gi, occlusion, sun)" },

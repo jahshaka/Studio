@@ -52,27 +52,42 @@ un = (2.0 * (xs + 0.5) / W - 1.0) * tanX; vn = (1.0 - 2.0 * (ys + 0.5) / H) * ta
 world = e[None, None, :] + (f[None, None, :] + r[None, None, :] * un[..., None] + u[None, None, :] * vn[..., None]) * dist[..., None]
 mirror = ((np.fromfile(base + '.cls', dtype=np.uint8).reshape(H, W) == 4) & (world[..., 1] < 1.2) &
           (np.abs(world[..., 0]) > 0.3))
-def img(name):
+def png(name):
     return np.asarray(Image.open(os.path.join(data, 'shots', name)).convert('RGB')).astype(np.float64)
-A, B = img('ref-on.png'), img('ref-off.png')
+def pfm(name):   # the lab's linear shot: RGB float32, bottom row first
+    with open(os.path.join(data, 'shots', name), 'rb') as fh:
+        assert fh.readline().strip() == b'PF'
+        w, h = map(int, fh.readline().split())
+        scale = float(fh.readline())
+        a = np.frombuffer(fh.read(), dtype='<f4' if scale < 0 else '>f4').reshape(h, w, 3)
+    return np.flipud(a).astype(np.float64)
 inner = mirror & np.roll(mirror, 1, 0) & np.roll(mirror, -1, 0) & np.roll(mirror, 1, 1) & np.roll(mirror, -1, 1)
-def sePx(R):
-    nb = (np.roll(R, 1, 0) + np.roll(R, -1, 0) + np.roll(R, 1, 1) + np.roll(R, -1, 1)) / 4.0
-    return float(np.std((R - nb).mean(axis=2)[inner]) / math.sqrt(1.25))
 n = int(inner.sum())
-sA, sB = sePx(A), sePx(B)
-a, b = float(A[inner].mean()), float(B[inner].mean())
-bar = 4.0 * math.sqrt((sA * sA + sB * sB) / max(n, 1))
-print('  the references (4,096 raw samples a texel): pixel SE picks %.2f / BRDF alone %.2f codes' % (sA, sB), flush=True)
-check(n > 500 and abs(a - b) <= bar,
-      '(c) the pane in the mirror (%d px): C2 with its picks %.3f against its BRDF draw alone %.3f codes, %+.3f within 4 SE %.3f' %
-      (n, a, b, a - b, bar))
+def pair(A, B):   # the two means over the mask, each pixel's SE (against its four neighbours' mean) and 4 x the combined SE
+    def sePx(R):
+        nb = (np.roll(R, 1, 0) + np.roll(R, -1, 0) + np.roll(R, 1, 1) + np.roll(R, -1, 1)) / 4.0
+        return float(np.std((R - nb).mean(axis=2)[inner]) / math.sqrt(1.25))
+    sA, sB = sePx(A), sePx(B)
+    return float(A[inner].mean()), float(B[inner].mean()), sA, sB, math.sqrt((sA * sA + sB * sB) / max(n, 1))
+# (the codes form, printed beside the law: the display curve's Jensen gap between two unbiased arms of unequal noise)
+a, b, sA, sB, se = pair(png('ref-on.png'), png('ref-off.png'))
+print('  (not the law) DISPLAY CODES: picks %.3f, BRDF alone %.3f, %+.3f = %+.2f x the combined SE %.4f (pixel SE %.2f / %.2f)' %
+      (a, b, a - b, (a - b) / se if se else 0.0, se, sA, sB), flush=True)
+a, b, sA, sB, se = pair(pfm('ref-on.pfm'), pfm('ref-off.pfm'))
+print('  the references (4,096 raw samples a texel): pixel SE picks %.5f / BRDF alone %.5f (radiance)' % (sA, sB), flush=True)
+check(n > 500 and abs(a - b) <= 4.0 * se,
+      '(c) the pane in the mirror (%d px), IN RADIANCE: C2 with its picks %.6f against its BRDF draw alone %.6f, %+.6f '
+      '(%+.2f x the combined SE %.6f) within 4 SE' % (n, a, b, a - b, (a - b) / se if se else 0.0, se))
 
-# CONTROL: C2's portal part at the pick (the c2hit field's portal.r)
-parts = []
+# CONTROLS: C2's portal part and its image part at the pick (the c2hit field's portal.r; c2.r - brdf.r - portal.r)
+portal, image = [], []
 for line in open(os.path.join(data, 'pick.txt')):
     m = re.search(r' c2hit (-?\d+) ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)', line)
-    if m: parts.append(float(m.group(4)))
-check(any(p > 0.0 for p in parts), 'CONTROL: C2\'s portal part at the pick > 0 in some frame (%s)' %
-      ', '.join('%.5f' % p for p in parts))
+    if m:
+        portal.append(float(m.group(4)))
+        image.append(float(line.split('|')[0].split()[11]) - float(m.group(3)) - float(m.group(4)))
+check(any(p > 0.0 for p in portal), 'CONTROL: C2\'s portal part at the pick > 0 in some frame (%s)' %
+      ', '.join('%.5f' % p for p in portal))
+check(any(p > 1e-6 for p in image), 'CONTROL: C2\'s image part at the pick > 0 in some frame (%s)' %
+      ', '.join('%.5f' % p for p in image))
 sys.exit(1 if fails else 0)

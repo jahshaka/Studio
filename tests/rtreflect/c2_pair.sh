@@ -5,20 +5,27 @@
 # Epic, the rays alone (reflect.screenOff 1; cutoff 100), both floor panes made ROUGH METAL (roughness 1: C2's lobe at a
 # pane hit is wide and a large share of its draws leaves the surface), the camera high, looking down at the mirror, whose
 # centre ray meets a pane steeply: C2 runs at the pane hit and its portal pick draws toward the opening. The sky at its
-# brightest (10: the portal's part large against the references' noise) and THE LAMP OFF: the lamp's image in the planar
-# mirror is C2's other pick, and a BRDF draw that meets a planar mirror answers none (jah_rq_hit_radiance.glsl: the
-# store does not hold it) - the two strategies do not estimate the same quantity there (a finding of this stage, to the
-# lead), so the image's component is kept out of this law: the pair here is the PORTALS' alone.
+# brightest (10: the portal's part large against the references' noise) and THE LAMP ON (the env's own): the lamp's image
+# in the mirror (a plate-like instance: the image table's geometric gate) is C2's other pick, so the pair holds BOTH picks
+# (REFLECT-ESTIMATOR-1 stage 1: photon-glass's mirror is no planar reflector, and its BRDF draws answer the mirror's card).
 # THE LAWS:
 #   (p) THE PORTALS (call 4): photon-glass publishes at least one portal whose sphere holds the opening's centre
 #       (0, 4, 4.15); photon-sealed (the same shell closed) publishes none - the zero arm.
-#   (c) THE PAIR: the rest's 4,096-sample reference (reflect.restReference) with reflect.c2Picks 1 (shipped: the portal
-#       pick by the balance heuristic) and 0 (C2's BRDF draw alone - the pair's reference) agree over THE PANES SEEN IN
-#       THE MIRROR (c2_pair.py's mask) within 4 x the two references' combined SE of the mean (nee_pair.sh's estimate).
-# CONTROL above zero: at a pixel of the pane seen in the mirror, C2's portal part (the pick's c2hit portal.r) > 0 in some
-# frame with the picks on (the pick taken once the portal has landed, frame 300).
-# RED (spikes/reflect-estimator-1/red-once/rtreflect.c2_pair.txt): C2's return before its picks on a draw that left the
-# surface - the picks' parts lost there, the shipped arm darker.
+#   (c) THE PAIR, IN RADIANCE (the lead's ruling 6): the rest's 4,096-sample reference (reflect.restReference) with
+#       reflect.c2Picks 1 (shipped: the portal and image picks by the balance heuristic) and 0 (C2's BRDF draw alone - the
+#       pair's reference), each read LINEAR (`hdr`: the scene's radiance before the grade, ref-<arm>.pfm), agree over THE
+#       PANES SEEN IN THE MIRROR (c2_pair.py's mask) within 4 x the two references' combined SE of the mean. THE BAR'S
+#       DERIVATION: both arms are unbiased estimators of ONE radiance, so their MEANS agree in radiance; their variances
+#       differ (the BRDF draw alone is the noisier: stage 1, pixel SE 0.021 against 0.0013 with the lamp on), and the display
+#       curve is concave, so E[ curve( X ) ] < curve( E[ X ] ) by more for the noisier arm (Jensen) - a gap in DISPLAY CODES
+#       between two unbiased arms (stage 1 B1: +8.4 SE in codes, -0.30 SE in radiance) is no bias, and a codes law would
+#       red on it. In radiance the gap of the two means is normal with the combined SE sqrt( sA^2 + sB^2 ) / sqrt( n )
+#       (each pixel's SE from its own noise against its four neighbours' mean, / sqrt( 1.25 ); the pixels' noise
+#       independent: 4,096 raw samples a texel, no filter), and 4 SE passes a true pair but 6e-5 of the time.
+# CONTROLS above zero: at a pixel of the pane seen in the mirror, C2's portal part (the pick's c2hit portal.r) and its
+# image part (c2 - BRDF - portal) > 0 in some frame with the picks on (the pick taken once the portal has landed, frame 300).
+# RED (spikes/reflect-estimator-1/red-once/rtreflect.c2_pair.linear.txt): C2's return before its picks on a draw that left
+# the surface - the picks' parts lost there, the shipped arm darker in radiance; and the codes form's false gap printed beside.
 # THE FRAMES: the arms are set from the first frame and the portal lands about frame 250 (a new hit table breaks the
 # rest once), so a session's 4,400 frames hold more than 4,096 rest frames after it. Three sessions, about 9,100 frames.
 # usage: c2_pair.sh <jahlab> <work dir>
@@ -46,10 +53,10 @@ frames 270
 pick 252 146 8 pick.txt
 frames 4100"
     cat > "$WD/$run.lab" <<EOF
+hdr
 material pane-r0.3 roughness 1
 material pane-r0.1 roughness 1
 sky brightness 10
-lamp lamp intensity 0
 routes gather reflection
 row reflectionRoughnessCutoff 100
 arm reflect.screenOff 1

@@ -389,10 +389,10 @@ if(TARGET jahlab)
     set_tests_properties(rtreflect.nee_pair PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.c2_pair (REFLECT-ESTIMATOR-1 stage 0c; the lead's calls E and 4) - THE HIT's OWN SPECULAR WITH ITS PICKS
     # HAS ITS BRDF DRAW's EXPECTATION, AND THE PORTALS ARE PUBLISHED WHERE THE ROOM IS OPEN: photon-glass 480x270 (both
-    # panes roughened to 1 and seen in the mirror, the sky at 10, the lamp off), the rest's 4,096-sample reference with
-    # reflect.c2Picks 1 and 0 - the panes' mean within 4 x the references' combined SE; photon-glass publishes a portal holding the opening's
-    # centre, photon-sealed none; CONTROL: C2's portal part > 0 at a pane pixel's pick (c2_pair.sh). Three jahlab
-    # sessions, about 9,100 frames.
+    # panes roughened to 1 and seen in the mirror, the sky at 10, the lamp on), the rest's 4,096-sample reference with
+    # reflect.c2Picks 1 and 0 - the panes' mean IN RADIANCE (the linear shot; the lead's ruling 6) within 4 x the
+    # references' combined SE; photon-glass publishes a portal holding the opening's centre, photon-sealed none; CONTROLS:
+    # C2's portal and image parts > 0 at a pane pixel's pick (c2_pair.sh). Three jahlab sessions, about 9,100 frames.
     jah_gpu_row(rtreflect.c2_pair CLASS engine FRAMES 9100
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/c2_pair.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/c2_pair
