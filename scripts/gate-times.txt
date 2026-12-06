@@ -835,7 +835,7 @@ gi.sealed_store_sky 6.91  solo 2026-12-04 at ec22fb1ba (spec.sh reprice, run 202
 gi.hit_on_plane 0.83  solo 2026-12-04 at 7e6353622 (spec.sh reprice, run 20261204T134609-7e6353622-p4061727, load 1.49/28)
 gi.walk_rough.nm 23.91  by hand (spec.sh reprice, 2026-12-06)
 gi.walk_rough.nm_starts 14.96  by hand (spec.sh reprice, 2026-12-06)
-lab.verb_files 3.51  solo 2026-12-06 at 888db1d00 (spec.sh reprice, run 20261206T084821-888db1d00-p2028115, load 6.45/28)
+lab.verb_files 3.62  solo 2026-12-06 at 6ba054f93 (spec.sh reprice, run 20261206T115935-6ba054f93-p3929057, load 4.35/28)
 engine.portal_codec 0.00  solo 2026-12-06 at 587de10ca (spec.sh reprice, run 20261206T030050-587de10ca-p1941283, load 2.33/28)
 engine.reflect_mis_expectation 7.07  solo 2026-12-06 at 36517e64c (spec.sh reprice, run 20261206T091515-36517e64c-p2817292, load 2.57/28)
 engine.reflect_white_furnace 3.48  solo 2026-12-06 at 9619bf02b (spec.sh reprice, run 20261206T034149-9619bf02b-p2209922, load 1.8/28)
