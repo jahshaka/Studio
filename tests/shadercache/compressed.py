@@ -36,6 +36,11 @@ import sys
 ROW = "shadercache.compressed"
 LINE = re.compile(r"COMPRESSED compiled=(\d+) microcode=(\d) hlms=(\d+) compute=(\d+) notLoaded=(\S+)")
 FAILS = []
+# A COLD PRIME WAITS FOR THE ENGINE's OWN EXIT (the lead's ruling 27 (a), FINAL-READ-641a4a2b9.md B1: the prime of this row cut
+# its own engine at the bound, so a cold driver stored 15 s of compiles a run - REDS-C8's warm-up NOT PRIMED three runs in a row):
+# under JAH_COLD_PRIME=1 (tests/support/warm_cold_rows.sh, its row's or its setup's run in the prime) no bound of the row's own -
+# the prime's deadline bounds the run (warm_cold_rows.sh's `timeout`; a setup's, its ctest TIMEOUT). The row's own run keeps it.
+BOUND_S = None if os.environ.get("JAH_COLD_PRIME") == "1" else 15
 
 
 def law(ok, what):
@@ -57,10 +62,10 @@ def boot(jahengine, script, what, env):
     try:
         run = subprocess.run([jahengine, "--script", script, "--name", ROW + "." + what.split()[1].rstrip(",")],
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=env,
-                             timeout=15)
+                             timeout=BOUND_S)
     except subprocess.TimeoutExpired as e:
         sys.stdout.write((e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or ""))
-        law(False, "%s: jahengine did not exit within its bound (15 s)" % what)
+        law(False, "%s: jahengine did not exit within its bound (%d s)" % (what, BOUND_S))
         return None
     sys.stdout.write(run.stdout)
     m = None

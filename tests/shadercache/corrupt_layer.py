@@ -51,7 +51,11 @@ import sys
 ROW = "shadercache.corrupt_layer"
 BOOT0 = "corrupt-layer-boot0"   # the chain's one cache (beside it BOOT0 + ".count": boot 0's compiled count), cwd-relative
 LINE = re.compile(r"COMPRESSED compiled=(\d+) microcode=(\d) hlms=(\d+) compute=(\d+) notLoaded=(\S+)")
-BOUND_S = 15
+# A COLD PRIME WAITS FOR THE ENGINE's OWN EXIT (the lead's ruling 27 (a), FINAL-READ-641a4a2b9.md B1: the prime of this row cut
+# its own engine at the bound, so a cold driver stored 15 s of compiles a run - REDS-C8's warm-up NOT PRIMED three runs in a row):
+# under JAH_COLD_PRIME=1 (tests/support/warm_cold_rows.sh, its row's or its setup's run in the prime) no bound of the row's own -
+# the prime's deadline bounds the run (warm_cold_rows.sh's `timeout`; a setup's, its ctest TIMEOUT). The row's own run keeps it.
+BOUND_S = None if os.environ.get("JAH_COLD_PRIME") == "1" else 15
 FAILS = []
 
 
