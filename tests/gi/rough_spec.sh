@@ -1,6 +1,6 @@
 #!/bin/bash
 # THE ROUGH SPECULAR'S TWO LAWS (PHOTON-7 stage 7, 7-3; the lead's ruling: the split sum on the probes, B + history).
-# jahlab on photon-rough (its four rough metal strips, 0.45 - 0.75), Epic, 960x540, the walk's start pose 0,1.6,2.4 ->
+# jahlab on photon-rough (its four rough metal strips, 0.45 - 0.75), Epic, 960x540 (--reference: 640x360, below), the walk's start pose 0,1.6,2.4 ->
 # 0,0,-3, the reflection's cutoff 0 (no traced reflection: the strips' environment term is the probes' lobe whole), the
 # strips' masks from the stillness door's geometry dump (the class map and the view distance at the pose).
 #   --quadrature  gi.rough_lobe_quadrature - THE SPLIT SUM KEEPS THE ENERGY: the shipped read (the prefiltered levels
@@ -28,6 +28,10 @@
 #                 mean multiplied by the split DFG, where the lobe and its brute-force quadrature weigh the probe map by
 #                 D G2; a grazing view's VNDF mean leans to the darker horizon. With reflect.nee 0 the reference reads
 #                 1.5 codes brighter on the strips than with NEE on (the emitter table's MIS against the BRDF-only).
+#                 THE SIZE (REFLECT-ESTIMATOR-1 stage 1, the lead's ruling 3: one law, so the row is cut to the pixels its
+#                 law needs, never split): 640x360 for BOTH sessions - the frames are the law's (4,096 rest samples), the
+#                 pixels are not: a strip keeps ~13,600 px, its mean's SE ~0.01 codes against the 1-code bar (0.006 at
+#                 960x540); the masks are the same geometry dump's at that size.
 # usage: rough_spec.sh <jahlab> <work dir> --quadrature|--reference
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}; MODE=${3:?--quadrature|--reference}
@@ -35,8 +39,9 @@ LAB=${1:?jahlab}; WD=${2:?work dir}; MODE=${3:?--quadrature|--reference}
 HERE=$(cd "$(dirname "$0")" && pwd)
 rm -rf "$WD"; mkdir -p "$WD/data"
 P="0,1.6,2.4,0,0,-3"; E="0,1.6,0.4,0,0,-3"
+SIZE=960x540; [ "$MODE" = "--reference" ] && SIZE=640x360
 session() {   # name - the script is $WD/<name>.lab
-    "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-rough --tier epic \
+    "$LAB" --headless --no-stdin --size "$SIZE" --data-root "$WD/data" --env photon-rough --tier epic \
         --script "$WD/$1.lab" > "$WD/$1.log" 2>&1
     local rc=$?
     [ $rc -eq 0 ] || { echo "FAIL: jahlab ($1) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR' "$WD/$1.log" | head -5; tail -3 "$WD/$1.log"; exit 1; }
