@@ -1649,6 +1649,19 @@ jah_no_display(engine.reflect_mis_expectation)
 jah_no_display(engine.reflect_white_furnace)
 jah_builds(test_reflect_mis ROWS engine.reflect_mis_expectation engine.reflect_white_furnace)
 
+# engine.hit_shading_normal (FLAT-MIRROR-1 stage 3) — A RAY's HIT IS SHADED BY ITS MESH's VERTEX NORMALS: the shipped
+# jah_shading_normal.glsl (jahHitShadingNormal's arithmetic: the interpolation, the inverse transpose, the facing, the
+# view's floor) compiled as C++ (the shim), against closed forms on a known triangle; the laws in
+# test_hit_shading_normal.cpp. CPU only.
+add_executable(test_hit_shading_normal test_hit_shading_normal.cpp)
+set_target_properties(test_hit_shading_normal PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+jah_glsl_as_cpp(test_hit_shading_normal OUT jah_shading_normal_text.h
+    PIECES "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_shading_normal.glsl"
+    OUT_PARAMS 0 ARRAYS 0 OUT_VEC3 1)
+add_test(NAME engine.hit_shading_normal COMMAND test_hit_shading_normal)
+set_tests_properties(engine.hit_shading_normal PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.hit_shading_normal)
+
 # lobe_picture (MATERIAL-ENERGY-1 stage 0; a TOOL, no row) — the owner's before/after PNG of the lobe, rendered through
 # engine.lobe_energy's own code path (tests/support/lobe_energy.h) and the viewport's display chain (thumbnailgrade.h).
 # Run by hand: lobe_picture <out.png>
