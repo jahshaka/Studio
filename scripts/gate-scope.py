@@ -303,6 +303,8 @@ OGRE_VIEW_FUNCTIONS = {
     **{f: ["engine", "gizmo"] for f in ("overlaysAllowed", "setOverlay", "overlay", "setHelpersVisible")},
     **{f: ["vr"] for f in ("setVrHelpersVisible", "setStereo", "setHiddenAreaMask")},
     "setVrSsrOverride": ["vr"] + _REFL,
+    # AA-PROFILES-1 stage 3: the smoothed SMAA's per-eye gate (its rows: engine.smaa_smooth_*)
+    "smaaSmoothGates": _CHAIN + ["engine"],
     # PHOTON-7 stage 0's read R1: the hit list's creation size, every build's (chainDesc asks for it)
     "hitListCreateRows": _CHAIN + ["gi", "vr"],
     **{f: ["engine", "perf"] for f in ("framesPresented", "notePresented", "blankFramesPresented")},
