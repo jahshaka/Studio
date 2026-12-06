@@ -453,7 +453,8 @@ lock="${JAH_GPU_LOCK:-$card_lock}"
 # ctest --test-dir <build>` set none, so a builder found its tree free and relinked bin/Jahshaka 4 min into a 6-min re-price -
 # every row after it ran a dirty build, the call void. When the command is a ctest (the first word named ctest, after any
 # nice/env/timeout/VAR= words) whose test dir (--test-dir, else the cwd) is inside a git tree, this script writes that tree's
-# <gitdir>/jah-check.pid ("<pid> <time>", spec.py CheckMark's format: the pre-commit hook and the builders read it) from
+# <gitdir>/jah-check.pid ("<pid> <start ticks> <time>", spec.py CheckMark's format: the lead tools' one liveness, calls.mark_live,
+# reads the pid AT that start time - MARK-CLAIM-1; the pre-commit hook and the builders read it) from
 # before its wait to its exit, and removes it then - only its own: a mark a live pid already holds (an outer check) is kept.
 # ONE CHECK A TREE, TAKEN ATOMICALLY (the landing audit's LOW, 2026-11-04: check-then-write let two marked ctests starting
 # together both write it, and the first one's release removed it under the second): the take runs under a flock of
@@ -482,10 +483,11 @@ mark_take() {
     g=$(git -C "$d" rev-parse --absolute-git-dir 2> /dev/null) || return 0
     local f="$g/jah-check.pid" r
     r=$(exec 7> "$g/jah-check.lock" && flock -x 7 || exit 0
-        if { read -r p _ < "$f"; } 2> /dev/null && [ -n "$p" ] && kill -0 "$p" 2> /dev/null; then
+        # (live = its pid alive AT the start the mark names - a reused pid is no check: MARK-CLAIM-1, the lead's ruling 19)
+        if { read -r p ps _ < "$f"; } 2> /dev/null && [ -n "$p" ] && [ -n "$ps" ] && [ "$(starttime "$p")" = "$ps" ]; then
             is_ancestor "$p" && echo outer || echo "other $(cat "$f" 2> /dev/null)"; exit 0
         fi
-        echo "$$ $(date '+%FT%T%z')" > "$f.$$" && mv -f "$f.$$" "$f" && echo taken)
+        echo "$$ $(starttime $$) $(date '+%FT%T%z')" > "$f.$$" && mv -f "$f.$$" "$f" && echo taken)
     case "$r" in
         taken) mark=$f ;;
         other*) echo "gpu-lock: REFUSED (exit 2): another check is running in this tree - $f holds '${r#other }' (one check" \
@@ -562,6 +564,31 @@ if [ "${JAH_GPU_LOCK_HELD:-}" = 1 ]; then   # a holder holds the card (util.Card
     hold_run "jahgpu-n$$-$(date +%s%N)" "${bound[@]}" "$@"
     exit $?
 fi
+# A PRICE CLAIM HOLDS A NEW CARD HOLD (MARK-CLAIM-1; the lead's rulings 18, 18', 19): while the lead tools' `spec.sh reprice`
+# claim stands (<local>/load/price, scripts/price_claim.py: the oldest live placed ticket; an absent directory = no claim), a
+# hold whose lineage is not the claim's own call nor a call it found running waits for the claim's end (its pid: tail --pid, an
+# event) BEFORE its ticket - within what --wait-max allows (past it: nothing ran, exit 75); a claim that cannot be judged
+# refuses (exit 2: fail closed). A hold inside a hold never reaches here (the nested path above).
+pdir="${JAH_LOCAL_ROOT:-$(getent passwd "$(id -u)" | cut -d: -f6)/Developer/local}/load/price"
+claim_t0=$(date +%s)
+while [ -d "$pdir" ]; do
+    cl=$(python3 -I "$here/price_claim.py" "$pdir" $$); crc=$?
+    [ $crc = 3 ] && break
+    if [ $crc != 0 ]; then
+        echo "gpu-lock: REFUSED (exit 2): the price claim in $pdir could not be judged (price_claim.py exit $crc) - fail closed" >&2
+        exit 2
+    fi
+    cpid=${cl%% *}; left=""
+    if [ -n "${wm:-}" ]; then
+        left=$(( wm - ($(date +%s) - claim_t0) ))
+        if [ "$left" -le 0 ]; then
+            echo "gpu-lock: a PRICE CLAIM (pid ${cl}) held this hold past --wait-max ${wm} s - nothing ran (exit 75)"
+            exit 75
+        fi
+    fi
+    echo "gpu-lock: a PRICE CLAIM waits (pid ${cl}) - no new card hold until its price ran; waiting for its end"
+    if [ -n "$left" ]; then timeout "$left" tail --pid="$cpid" -f /dev/null; else tail --pid="$cpid" -f /dev/null; fi
+done
 exec 9>>"$lock"
 # THE TICKET (URGENT #113): the number and the ticket file under the queue's own lock, so a lower ticket always exists
 # before a higher one is seen

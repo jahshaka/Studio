@@ -407,9 +407,11 @@ elif PART == "log":
     check(rc == 1 and labels == ["width-w1-p1"] and "VOID before width 2 part 1" in out and ".ninja_log moved" in out
           and "ADOPT" not in out, f"rebuilt: a build mid-run voids it before the next hold, exit 1 (rc {rc}, holds {labels})")
 
-    # 18. ANOTHER CHECK's LIVE MARK in the tree refuses the run before any hold (this test's own pid: alive)
+    # 18. ANOTHER CHECK's LIVE MARK in the tree refuses the run before any hold (this test's own pid, alive at its start: the
+    #     mark's three fields, MARK-CLAIM-1)
     with open(MARK, "w") as fh:
-        fh.write(f"{os.getpid()} 2026-11-03T00:00:00\n")
+        st = open(f"/proc/{os.getpid()}/stat").read()
+        fh.write(f"{os.getpid()} {st[st.rindex(')') + 2:].split()[19]} 2026-11-03T00:00:00\n")
     rc, out, labels, recs = run(b1, "--display", ":71", "--order", "1,2")
     check(rc == 2 and "another check is running in this tree" in out and not labels and not recs,
           f"mark: a live mark of another check refuses the run, no hold (rc {rc})")
