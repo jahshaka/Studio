@@ -132,6 +132,8 @@ private:
     void giveViewBack();
     /// THE SCRIPTS FOLDER `js next` walks (labscripts.h): the loaded script's, else --js-dir's, else <data root>/scripts.
     std::string jsFolder() const;
+    /// A verb's output file: as given when absolute, else under the data root (never the process's cwd: the tree).
+    std::string verbFile(const std::string &arg) const;
     /// The script's state on the strip and the overlay, now.
     void showJs();
     void nameEngineNodes();
