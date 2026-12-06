@@ -232,6 +232,17 @@ jah_gpu_row(rtreflect.composed_read_letterbox CLASS engine FRAMES 16
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(rtreflect.composed_read_letterbox PROPERTIES TIMEOUT 60 LABELS "engine")
 
+# rtreflect.planar_continues (REFLECT-ESTIMATOR-1 stage 3b; the lead's ruling 8 (b) on stage 1's B2) — A PLANAR MIRROR
+# REFLECTS FOR EVERY READER: stage 1's B2 fixture (a glossy floor, a rough metal plate, a mirror ceiling and a lamp) in
+# three scenes rendered together - the mirror ARMED (engine.planar.setReflector), DISARMED, and NONE - each view's
+# 4,096-sample rest reference, the rays alone; the armed and disarmed references agree in radiance within 4 x their
+# paired SE over the plate seen in the floor (C2 at the plate) and the plate seen directly (the probes' rays); CONTROL:
+# the disarmed against no mirror differs by more than 4 SE in both (planar_continues.js). 4,400 frames.
+jah_gpu_row(rtreflect.planar_continues CLASS engine FRAMES 4400
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/planar_continues.js" --test-doors --name rtreflect.planar_continues
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(rtreflect.planar_continues PROPERTIES TIMEOUT 60 LABELS "engine")
+
 # rtreflect.walk_world / rtreflect.walk_world_hybrid (PHOTON-7 stage 6 commit 7; the lead's rulings: two arms after
 # REFLECT-MOVING-1, round 5's measures; PHOTON-7-9A: the hybrid - screen first, then rays - is the one shape) — THE REFLECTION'S
 # WALKING BARS: gi.walk_glass's walk with THE WORLD HELD (gi.freeze = 2: no cache work, the gather held, the reflections
