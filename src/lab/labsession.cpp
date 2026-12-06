@@ -957,8 +957,13 @@ bool Session::exec(const Command &c)
             int animated = 0, tracks = 0, clips = 0, emitters = 0;
             std::function<void(iris::SceneNode *)> walk = [&](iris::SceneNode *n) {
                 if (!n) return;
-                // (a particle system plays on the clock too - REDS-C8: `particles`)
+                // (a particle system plays on the clock too - REDS-C8: `particles`; so does a scrolling material:
+                // `material <object> scroll`)
                 if (n->getSceneNodeType() == iris::SceneNodeType::ParticleSystem) ++emitters;
+                if (n->getSceneNodeType() == iris::SceneNodeType::Mesh)
+                    if (const auto pbr = std::dynamic_pointer_cast<iris::PbrMaterial>(
+                            static_cast<iris::MeshNode *>(n)->getMaterial()))
+                        if (pbr->textureVelocityU != 0.0f || pbr->textureVelocityV != 0.0f) ++emitters;
                 if (const iris::AnimationPtr a = n->getAnimation()) {
                     ++animated;
                     if (a->hasPropertyAnim((QStringLiteral("position")).toStdString()) || a->hasPropertyAnim((QStringLiteral("rotation")).toStdString()) ||
@@ -980,7 +985,7 @@ bool Session::exec(const Command &c)
                 mPlaying = v;
                 mDoc->setPlaying(v);
                 std::printf("LAB PLAY %s: %d nodes carry an animation (%d with a property track), %d clips in all, %d "
-                            "particle systems\n", v ? "on" : "off", animated, tracks, clips, emitters);
+                            "particle systems or scrolling materials\n", v ? "on" : "off", animated, tracks, clips, emitters);
             }
         }
     } else if (c.verb == "overlay") {
@@ -1925,7 +1930,17 @@ bool Session::material(const Command &c)
         mat->setNormalMap(nullptr);
         return true;
     }
-    labFail("LAB REFUSED material: '%s' (colour | roughness | normalmap)\n", c.args[1].c_str());
+    if (c.args[1] == "scroll") {   // (REDS-C8 ruling 22': a CLOCKED material - its maps move with the scene clock)
+        iris::Vec3 uv, unused;
+        if (!parsePose(c.args[2] + ",0,0,0,0", uv, unused)) {
+            labFail("LAB REFUSED material: '%s' is not u,v (UV units a second)\n", c.args[2].c_str());
+            return false;
+        }
+        mat->setValue("textureVelocityU", float(uv.x()));
+        mat->setValue("textureVelocityV", float(uv.y()));
+        return true;
+    }
+    labFail("LAB REFUSED material: '%s' (colour | roughness | normalmap | scroll)\n", c.args[1].c_str());
     return false;
 }
 
