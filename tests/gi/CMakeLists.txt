@@ -1723,6 +1723,14 @@ if(TARGET jahlab)
                 nm ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_nm_k14
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(gi.walk_rough.nm PROPERTIES TIMEOUT 60 LABELS "engine")
+    # gi.walk_rough.nm_starts (RLH1-S4, the lead's ruling 15) — THE OWN-SURFACE RESTARTS of the normal-mapped walk within
+    # the control's order (2 x its mean; derived in rough_lag.sh's header), the control in the same session (the strips'
+    # normal maps taken off). RED with the old key (the widened byte): spikes/rlh1-s4/red-once/gi.walk_rough.nm_starts.txt.
+    jah_gpu_row(gi.walk_rough.nm_starts CLASS engine TOKENS 8 FRAMES 700
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_starts
+                starts
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(gi.walk_rough.nm_starts PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
 # gi.walk_rough.law (ROUGH-LOBE-HISTORY-1 stage 2C) — THE LAG LAW's ARITHMETIC IS THE EMA's: `rough_lag.sh law` runs the
 # k rows' own allowance (LAW_PY, derived in its header) on synthetic ramps through the shader's history rule - the closed

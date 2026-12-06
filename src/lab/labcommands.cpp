@@ -120,9 +120,10 @@ const std::vector<VerbDoc> &verbs()
           "its rayleighScale (the molecular density: the sky's COLOUR, and the sun's through the air) written in the "
           "document, a number in 0..10 (the document's own range; outside it is REFUSED, never clamped); refused on a "
           "scene whose sky is not the realistic one; the mirror pushes it on the next frame" },
-        { "material", "material <object> colour r,g,b | material <object> roughness <v>", 3, 3,
+        { "material", "material <object> colour r,g,b | material <object> roughness <v> | material <object> normalmap off", 3, 3,
           "a material edit (PHOTON-2 fix F5): the named object's PBR base colour (0..1 each) or roughness written in "
-          "the document (the mirror pushes it on the next frame); no frame is drawn" },
+          "the document, or its normal map taken off (RLH1-S4: a walk's control arm in the same session) (the mirror "
+          "pushes it on the next frame); no frame is drawn" },
         { "slide", "slide <object> dx,dy,dz N", 3, 3,
           "A MOVER's MOTION (PHOTON-7 stage 8B): the named object's position moved by dx,dy,dz metres over N frames in "
           "the document (equal steps, one a frame, the last exactly at the end; N = 0 = one frame drawn at the end) - "

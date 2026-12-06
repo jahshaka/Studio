@@ -1799,7 +1799,15 @@ bool Session::material(const Command &c)
         mat->setValue("roughness", float(v));
         return true;
     }
-    labFail("LAB REFUSED material: '%s' (colour | roughness)\n", c.args[1].c_str());
+    if (c.args[1] == "normalmap") {   // (RLH1-S4: the control arm of gi.walk_rough.nm_starts, in its own session)
+        if (c.args[2] != "off") {
+            labFail("LAB REFUSED material: normalmap '%s' (off)\n", c.args[2].c_str());
+            return false;
+        }
+        mat->setNormalMap(nullptr);
+        return true;
+    }
+    labFail("LAB REFUSED material: '%s' (colour | roughness | normalmap)\n", c.args[1].c_str());
     return false;
 }
 
