@@ -28,9 +28,16 @@
 # reflect.heldOutputOff (neither held nor walked: the release shows the re-rest's picture at once); (2) the ramp's V kept
 # at the release - both
 # kept in spikes/reds-c8/red-once/.
-# usage: release_no_pop.sh <jahlab> <work dir> [<lab line>...]   (the lines go before both cases' own)
+# THE PANE CASE (its own row, rtreflect.release_no_pop.pane; the lead's ruling 23): the same room with a plain alpha-blended
+# box (glTF BLEND, a = 0.25: the mover slid before the mirror) - a blended surface KEEPS the composite's alpha (only a
+# particle or a billboard marks coverage, OgreParticles.cpp markCoverage), so the walk runs behind it and the release moves
+# the mirror seen through it at most a code a frame: the same laws. RED ONCE: the pane's blendblock writing the alpha
+# (the composite's alpha 0.8125 behind it: the walk skipped it, the release unwalked).
+# usage: release_no_pop.sh <jahlab> <work dir> [pane] [<lab line>...]   (the lines go before each case's own)
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}; shift 2
+CASES="base white"
+if [ "${1:-}" = pane ]; then CASES=pane; shift; fi
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
 rm -rf "$WD"; mkdir -p "$WD"
 V=-1.2,1.8,3.4,0,0.5,-3
@@ -47,15 +54,21 @@ run_case() {   # <name> <frames> <lab line>...
     [ $rc -eq 0 ] || { echo "FAIL: $name: jahlab exited $rc"; tail -5 "$WD/$name.log"; fail=$((fail + 1)); }
 }
 PRE=("$@")
-run_case base 640
-run_case white 800 "lamp lamp intensity 800" "material mirror colour 1,1,1"
-python3 -I - "$WD" "$fail" <<'PY'
+for c in $CASES; do
+    case $c in
+        base)  run_case base 640 ;;
+        white) run_case white 800 "lamp lamp intensity 800" "material mirror colour 1,1,1" ;;
+        pane)  run_case pane 640 "material mover blend 0.25" "slide mover -3.0,1.1,-3.1 30" ;;
+    esac
+done
+python3 -I - "$WD" "$fail" $CASES <<'PY'
 import csv, os, sys
 wd = sys.argv[1]
 fails = ["%s jahlab run(s) failed" % sys.argv[2]] if sys.argv[2] != "0" else []
+cases = sys.argv[3:]
 def i(r, k):
     return int(float(r[k]))
-for case in ("base", "white"):
+for case in cases:
     try:
         rows = [r for r in csv.DictReader(open(os.path.join(wd, case, "stillness", "rel.tsv")), delimiter='\t')
                 if r['window'] in ('walk', 'teleport')]
@@ -96,6 +109,7 @@ for case in ("base", "white"):
                      % (case, len(rows) - 1 - rel[-1], rest))
 for f in fails:
     print("FAIL:", f, flush=True)
-print("rtreflect.release_no_pop: %s" % ("FAILED (%d)" % len(fails) if fails else "PASSED"), flush=True)
+print("rtreflect.release_no_pop%s: %s" % (".pane" if cases == ["pane"] else "", "FAILED (%d)" % len(fails) if fails else "PASSED"),
+      flush=True)
 sys.exit(1 if fails else 0)
 PY

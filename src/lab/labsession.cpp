@@ -1940,7 +1940,18 @@ bool Session::material(const Command &c)
         mat->setValue("textureVelocityV", float(uv.y()));
         return true;
     }
-    labFail("LAB REFUSED material: '%s' (colour | roughness | normalmap | scroll)\n", c.args[1].c_str());
+    if (c.args[1] == "blend") {   // (REDS-C8 ruling 23: a plain alpha-blended surface - glTF BLEND - of that alpha)
+        char *end = nullptr;
+        const double v = std::strtod(c.args[2].c_str(), &end);
+        if (!end || *end || v < 0.0 || v > 1.0) {
+            labFail("LAB REFUSED material: '%s' is not an alpha in 0..1\n", c.args[2].c_str());
+            return false;
+        }
+        mat->setValue("alphaMode", 2);   // (the document's Blend: scenemirror.cpp toPbrParams maps 2 -> PbrAlphaMode::Blend)
+        mat->setValue("alpha", float(v));
+        return true;
+    }
+    labFail("LAB REFUSED material: '%s' (colour | roughness | normalmap | scroll | blend)\n", c.args[1].c_str());
     return false;
 }
 
