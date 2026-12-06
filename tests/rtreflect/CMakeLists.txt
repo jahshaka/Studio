@@ -76,6 +76,26 @@ set_tests_properties(rtreflect.history_detectors PROPERTIES ENVIRONMENT "QT_QPA_
 set_tests_properties(rtreflect.history_detectors PROPERTIES JAHSHAKA_TEST_FRAMES 578)
 jah_ship_row(rtreflect.history_detectors)   # THE SHIP SET: PHOTON-5's end-to-end row (the lead's promotion at the merge)
 
+# rtreflect.slew_law (REDS-C8, the lead's ruling 8') - THE REFLECTION's CODE-A-FRAME SLEW MOVES WHAT IS SHOWN BY AT MOST ONE
+# DISPLAY CODE A FRAME, AND ARRIVES: the shipped refineSlew (jah_reflect_rest.glsl: the held output's walk and B2's
+# refinement) through Engine::giLaw's test-only job (rq_slew_law.comp), walked frame by frame on the half store against the
+# exact display code of a grey (test_slew_law.cpp says the laws). An engine fixture: one dispatch a frame of the walks.
+add_executable(test_slew_law test_slew_law.cpp)
+set_target_properties(test_slew_law PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
+    INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_slew_law PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_slew_law PRIVATE JahshakaEngine)
+add_dependencies(test_slew_law JahshakaEngineMedia)
+jah_gpu_row(rtreflect.slew_law CLASS engine FRAMES 2 COMMAND test_slew_law
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(rtreflect.slew_law PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
+
 # rtreflect.emitters — THE EMITTER TABLE (PHOTON-7 stage 11, 11-1a): the reflection's NEE targets as the hit table carries
 # them - seven emissive pillars are seven targets (their row's radiance bit for bit, their world box's sphere, ordered by
 # slot); a move is no new set; the pillars dark are zero (the negative control); the tier's cap keeps the brightest and
