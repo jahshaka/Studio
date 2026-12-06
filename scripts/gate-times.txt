@@ -833,3 +833,4 @@ gate.selection_hash_order 4.49  solo 2026-12-04 at 53fff3119 (spec.sh reprice, r
 engine.ray_tier_latch 1.23  by hand (spec.sh reprice, 2026-12-04)
 gi.sealed_store_sky 6.91  solo 2026-12-04 at ec22fb1ba (spec.sh reprice, run 20261204T114622-ec22fb1ba-p758047, load 5.13/28)
 gi.hit_on_plane 0.83  solo 2026-12-04 at 7e6353622 (spec.sh reprice, run 20261204T134609-7e6353622-p4061727, load 1.49/28)
+lab.verb_files 3.28  solo 2026-12-06 at 67b2f0fea (spec.sh reprice, run 20261206T042124-67b2f0fea-p2614182, load 1.77/28)
