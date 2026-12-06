@@ -256,8 +256,6 @@ public:
         if (const auto *row = mEngine->published().view(view()->id())) return *row;
         return std::nullopt;
     }
-    int sampleCount() const override
-    { const auto pv = publishedView(); return pv ? int(pv->sampleCount) : 1; }
     bool isOffscreen() const override
     { return view() ? view()->isOffscreen() : true; }
     /// The size of what is actually being rendered into, in pixels — View::

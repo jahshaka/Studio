@@ -152,9 +152,8 @@ void SceneWriter::writeScene(QJsonObject& projectObj, iris::ScenePtr scene)
     sceneObj["fogHeightFalloff"] = scene->fogHeightFalloff;
     sceneObj["fogHeightLevel"] = scene->fogHeightLevel;
 
-    // Anti-aliasing: the REQUESTED MSAA sample count (1 = off). The achieved
-    // count is a per-machine runtime fact and is never serialized.
-    sceneObj["antiAliasing"] = scene->antiAliasing;
+    // THE ANTI-ALIASING PROFILE (AA-PROFILES-1): a method per output by name, the tier's quality.
+    sceneformat::writeAa(sceneObj, scene->aaDesktop, scene->aaHeadset, scene->aaQuality);
 
     // Shadow-map atlas base resolution; 0 = Auto (derive from the lights).
     sceneObj["shadowResolution"] = scene->shadowResolution;
@@ -166,7 +165,7 @@ void SceneWriter::writeScene(QJsonObject& projectObj, iris::ScenePtr scene)
     sceneObj["atomPixelError"] = scene->atomPixelError;
     sceneObj["particleTimeScale"] = scene->particleTimeScale;
     // Post-processing chain (POST_CHAIN_SPEC §§3-7). Engine-viewport settings,
-    // so they live beside antiAliasing rather than anywhere near the materials.
+    // so they live beside the anti-aliasing profile rather than anywhere near the materials.
     sceneObj["hdrEnabled"] = scene->hdrEnabled;
     // EXPOSURE (EXPOSURE-1): a mode and three STOPS values. The `*Ev` spelling
     // is what tells an old file's chain-unit `exposure` apart from this one —
@@ -191,7 +190,6 @@ void SceneWriter::writeScene(QJsonObject& projectObj, iris::ScenePtr scene)
     sceneObj["ssaoScale"] = scene->ssaoScale;
     sceneObj["ssaoPower"] = scene->ssaoPower;
     sceneObj["ssaoRadius"] = scene->ssaoRadius;
-    sceneObj["smaaPreset"] = scene->smaaPreset;
     sceneObj["ssrMode"] = scene->ssrMode;
     sceneObj["ssrMarch"] = scene->ssrMarch;
     sceneObj["reflectionResolution"] = scene->reflectionResolution;
@@ -232,7 +230,7 @@ void SceneWriter::writeScene(QJsonObject& projectObj, iris::ScenePtr scene)
                                 : QStringLiteral("custom");
     sceneObj["worldOverrides"] = qtstd::toQJsonValue(scene->worldOverrides);
     // Realistic-sky bake width (VISUAL_PARITY item 1): a scene-wide render
-    // setting, not a sky *parameter*, so it lives beside antiAliasing rather
+    // setting, not a sky *parameter*, so it lives beside the anti-aliasing profile rather
     // than inside skyData.
 
     // Global illumination (world panel). Mode/quality are written as stable

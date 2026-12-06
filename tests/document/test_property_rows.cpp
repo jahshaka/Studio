@@ -509,10 +509,10 @@ static void testCameraOverrides()
           "RULED E (2): a Toggle key takes a Bool and the Int 0 / 1");
     const iris::Value before = cam->postOverrides;
     CHECK(!cam->setPostOverride("bloom", iris::Value(2)) && !cam->setPostOverride("bloom", iris::Value("on")) &&
-          !cam->setPostOverride("bloomThreshold", iris::Value("0.5")) && !cam->setPostOverride("smaa", iris::Value(2)) &&
-          !cam->setPostOverride("smaa", iris::Value(-1.0)) && !cam->setPostOverride("looks", iris::Value(1)) &&
+          !cam->setPostOverride("bloomThreshold", iris::Value("0.5")) && !cam->setPostOverride("aa", iris::Value(1)) &&
+          !cam->setPostOverride("aa", iris::Value(0.0)) && !cam->setPostOverride("looks", iris::Value(1)) &&
           cam->postOverrides == before,
-          "every other kind refused (a Toggle's 2, a string, an SMAA preset, an integral Number into the Enum, a "
+          "every other kind refused (a Toggle's 2, a string, an AA method, an integral Number into the Enum, a "
           "non-array stack), nothing moved");
     const QVariantList stack{ QVariantMap{ { "id", QStringLiteral("desaturate") } } };
     const auto stackValue = post("looks", QVariant(stack));

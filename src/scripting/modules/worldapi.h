@@ -88,8 +88,9 @@ public:
     Q_INVOKABLE bool refreshShadows();
     /// What the shadow atlas ACHIEVED (SHADOW_TOOLING_SPEC.md §7).
     Q_INVOKABLE QVariantMap shadowStatus();
-    Q_INVOKABLE int antiAliasing();
-    Q_INVOKABLE int setAntiAliasing(int samples);
+    /// THE ANTI-ALIASING PROFILE (AA-PROFILES-1): a method per output, by name.
+    Q_INVOKABLE QVariantMap antiAliasing();
+    Q_INVOKABLE QVariantMap setAntiAliasing(const QVariantMap &profile);
     Q_INVOKABLE int shadowResolution();
     Q_INVOKABLE int setShadowResolution(int pixels);
     /// THE SCENE'S SKYLIGHT, resolved (SKY_LIGHT_SPEC.md §2).

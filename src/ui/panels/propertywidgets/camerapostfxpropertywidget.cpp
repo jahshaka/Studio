@@ -45,15 +45,14 @@ iris::ScenePtr sceneOf(const std::shared_ptr<iris::CameraNode> &camera)
 bool rowAvailable(const QString &key)
 {
     const worldmodes::ParamRow *p = worldmodes::postFxParam(key.toStdString());
-    const QString rowId = p ? QString::fromStdString(p->ownerRowId) : key;
-    const worldmodes::Row *r = worldmodes::row(rowId.toStdString());
+    const worldmodes::Row *r = p ? worldmodes::row(p->ownerRowId) : worldmodes::postKeyRow(key.toStdString());
     return r ? r->available : true;
 }
 
 QString labelFor(const QString &key)
 {
     if (const worldmodes::ParamRow *p = worldmodes::postFxParam(key.toStdString())) return QString::fromStdString(p->label);
-    if (const worldmodes::Row *r = worldmodes::row(key.toStdString())) return QString::fromStdString(r->label);
+    if (const worldmodes::Row *r = worldmodes::postKeyRow(key.toStdString())) return QString::fromStdString(r->label);
     // The looks stack has no World Mode row and never will: looks are an art
     // choice, not a scalability tier (POST_LOOKS_SPEC §7 R10).
     if (key == QLatin1String("looks")) return QStringLiteral("Looks");
@@ -63,7 +62,7 @@ QString labelFor(const QString &key)
 QString tooltipFor(const QString &key)
 {
     if (const worldmodes::ParamRow *p = worldmodes::postFxParam(key.toStdString())) return QString::fromStdString(p->doc);
-    if (const worldmodes::Row *r = worldmodes::row(key.toStdString())) return QString::fromStdString(r->cost);
+    if (const worldmodes::Row *r = worldmodes::postKeyRow(key.toStdString())) return QString::fromStdString(r->cost);
     return QString();
 }
 
@@ -100,7 +99,7 @@ QString CameraPostFxPropertyWidget::inheritedText(const QString &key) const
     if (!scene) return QStringLiteral("world");
     if (const worldmodes::ParamRow *p = worldmodes::postFxParam(key.toStdString()))
         return p->get ? QString::number(p->get(scene), 'f', p->decimals) : QStringLiteral("world");
-    if (const worldmodes::Row *r = worldmodes::row(key.toStdString())) {
+    if (const worldmodes::Row *r = worldmodes::postKeyRow(key.toStdString())) {
         const int v = worldmodes::resolved(scene, *r);
         if (r->type == worldmodes::RowType::Bool) return v ? QStringLiteral("on") : QStringLiteral("off");
         const std::vector<worldmodes::ComboItem> items = worldmodes::comboItems(*r, scene);
@@ -352,16 +351,15 @@ void CameraPostFxPropertyWidget::rebuild()
             combo->addItem(QStringLiteral("On"), 1);
             combo->addItem(QStringLiteral("Off"), 0);
             combo->setCurrentIndex(!own.isValid() ? 0 : (own.toInt() != 0 ? 1 : 2));
-        } else if (key == QLatin1String("smaa")) {
-            // A camera may switch SMAA OFF (compositor shape, free) but not
-            // pick a PRESET: that is a shader recompile and would hitch on
-            // every cut. Recorded here in the tooltip, and refused by the
-            // document, so the two cannot drift apart.
-            combo->addItem(QStringLiteral("Off"), -1);
+        } else if (key == QLatin1String("aa")) {
+            // A camera may switch the anti-aliasing OFF but not pick a method:
+            // that would rebuild the chain on every cut. Recorded here in the
+            // tooltip, and refused by the document, so the two cannot drift apart.
+            combo->addItem(QStringLiteral("None"), int(iris::AaMethod::None));
             combo->setCurrentIndex(own.isValid() ? 1 : 0);
             combo->setToolTip(QStringLiteral(
-                "A camera can turn SMAA off, but the PRESET (and MSAA) stay world-level: "
-                "both are shader recompiles, so a per-camera value would hitch on every cut."));
+                "A camera can turn the anti-aliasing off, but the METHOD stays the world's (and its "
+                "quality the tier's): a per-camera method would rebuild the chain on every cut."));
         } else {
             const worldmodes::Row *r = worldmodes::row(key.toStdString());
             int current = 0;

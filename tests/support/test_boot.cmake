@@ -3,7 +3,7 @@
 # EVERY ROW THAT STARTS THE APP DECLARES WHAT IT BOOTS (owner 2026-10-09: "a test suite passes
 # variables for what it needs; if you don't need Photon, run Low"): `TIER <low|medium|high|epic>`
 # — the World Mode the process puts every scene it binds on (JAHSHAKA_TEST_TIER) — and
-# `NEEDS <photon bloom ssao smaa planar…>|NONE` — the switchable features it keeps
+# `NEEDS <photon bloom ssao aa planar…>|NONE` — the switchable features it keeps
 # (JAHSHAKA_TEST_NEEDS); the app switches every one not named OFF (worldmodes::applyTestTier).
 # NONE is explicit: the row keeps none of them ("this row reads no switchable feature").
 # `TIER document` (and no NEEDS) is the one declaration with no test tier: the process honours
@@ -13,7 +13,7 @@
 # ctest would run without them.
 
 set(JAH_TEST_TIERS low medium high epic document)
-set(JAH_TEST_NEEDS_WORDS photon bloom ssao smaa planar)
+set(JAH_TEST_NEEDS_WORDS photon bloom ssao aa planar)
 
 function(jah_test_boot_check _who _tier)
     set(_needs ${ARGN})

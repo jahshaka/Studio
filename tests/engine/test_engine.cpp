@@ -985,7 +985,7 @@ void letterbox_post_chain_runs_on_the_shot_only() {
     fx.exposure = 0.0f;
     fx.bloom = true;
     fx.bloomThreshold = 1.0f;    // low, so the emitter blooms hard
-    fx.smaaPreset = 2;
+    fx.aa = AaMethod::Smaa; fx.aaQuality = 2;
     // Old Movie (vignette, scratches, grain) + Posterize: the old movie is the
     // look that visibly graded the bars; the posterize is a second stage after
     // it. (The film grade that stood here was folded into the image block,
@@ -1208,7 +1208,7 @@ void pip_and_letterbox_over_the_post_chain() {
     fxDesc.hdr = true;
     fxDesc.bloom = true;
     fxDesc.ssao = true;
-    fxDesc.smaaPreset = 2;
+    fxDesc.aa = AaMethod::Smaa; fxDesc.aaQuality = 2;
     v->setPostFx(fxDesc);
     render(e, 4);
     const std::string errBefore = e->lastError();
@@ -4931,7 +4931,8 @@ void vr_view_policy_keeps_the_project_and_drops_what_has_no_per_eye_form() {
     world.meterHighPercent = 80.0f;
     world.bloom = true;
     world.ssao = true;
-    world.smaaPreset = 2;
+    world.aa = AaMethod::Smaa;
+    world.aaQuality = 2;
     world.ssr = 1;
     world.refractions = true;
     world.distortion = true;
@@ -4954,7 +4955,8 @@ void vr_view_policy_keeps_the_project_and_drops_what_has_no_per_eye_form() {
     // ---- what has no per-eye form yet --------------------------------------
     CHECK_MSG(!eye.bloom, "bloom is dropped (the grade reads one bloom texture for both eyes)");
     CHECK_MSG(!eye.ssao, "SSAO is dropped (its passes are not per layer)");
-    CHECK_MSG(eye.smaaPreset < 0, "SMAA is dropped (its passes are not per layer)");
+    CHECK_MSG(eye.aa == AaMethod::None && eye.aaQuality == world.aaQuality,
+              "SMAA becomes None (its passes are not per layer; the method, not the quality, is the policy's)");
     CHECK_MSG(!eye.refractions, "refractions are dropped (their copy is not per layer)");
     CHECK_MSG(!eye.distortion, "distortion is dropped for the same reason");
     CHECK_MSG(!eye.hzb, "the depth pyramid is dropped (its compute is not per layer)");
@@ -5030,7 +5032,7 @@ void postfx_is_ignored_offscreen_unless_asked() {
     const unsigned genBefore = v->published().workspaceGeneration;
 
     PostFxDesc fxDesc;
-    fxDesc.hdr = true; fxDesc.bloom = true; fxDesc.ssao = true; fxDesc.smaaPreset = 1;
+    fxDesc.hdr = true; fxDesc.bloom = true; fxDesc.ssao = true; fxDesc.aa = AaMethod::Smaa; fxDesc.aaQuality = 1;
     v->setPostFx(fxDesc);
     render(fx.e, 1);   // the snapshot moves at a frame's close (U3 stage 2b)
     CHECK_MSG(v->published().workspaceGeneration == genBefore,
@@ -5490,7 +5492,7 @@ void smaa_smooths_edges() {
     v->setPostFx(fxDesc);
     render(fx.e, 3); Image aliased; REQUIRE(v->readPixels(aliased));
 
-    fxDesc.smaaPreset = 3;   // Ultra: the strongest, and the least ambiguous test
+    fxDesc.aa = AaMethod::Smaa; fxDesc.aaQuality = 3;   // Ultra: the strongest, and the least ambiguous test
     v->setPostFx(fxDesc);
     render(fx.e, 4);
     if (!fx.e->lastError().empty())
@@ -5616,7 +5618,7 @@ void postfx_epic_shape_with_msaa() {
 
     // And SMAA on top of all of it (Medium's shape stacked on Epic's) — the
     // preset recompile is the part that has to survive being combined.
-    fxDesc.smaaPreset = 1;
+    fxDesc.aa = AaMethod::Smaa; fxDesc.aaQuality = 1;
     v->setPostFx(fxDesc);
     settleExposure(fx.e, v);
     REQUIRE(v->readPixels(img));
@@ -5744,7 +5746,8 @@ void sky_stays_smooth_under_the_post_chain() {
         PostFxDesc d;
         d.allowOffscreen = true;
         d.refractions = true;   // the pane above; cause (1) needs this pass
-        d.hdr = hdr; d.bloom = bloom; d.ssao = ssao; d.smaaPreset = smaa;
+        d.hdr = hdr; d.bloom = bloom; d.ssao = ssao;
+        d.aa = smaa >= 0 ? AaMethod::Smaa : AaMethod::None; d.aaQuality = smaa >= 0 ? smaa : 0;
         d.ssaoScale = 1.0f; d.ssaoRadius = 2.0f; d.ssaoPower = 1.5f;
         return d;
     };

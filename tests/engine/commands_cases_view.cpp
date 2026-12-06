@@ -64,7 +64,7 @@ void casesView(Fixture &f)
     fx.hdr = true; fx.exposure = 1.5f; fx.exposureMin = -1; fx.exposureMax = 1; fx.meterPattern = ExposureMeterPattern::Spot;
     fx.meterLowPercent = 5; fx.meterHighPercent = 95; fx.bloom = true; fx.bloomThreshold = 3; fx.bloomKnee = 1;
     fx.bloomAmount = 1.5f; fx.ssao = true; fx.ssaoScale = 0.5f; fx.ssaoPower = 2; fx.ssaoRadius = 1; fx.ditherOff = true;
-    fx.smaaPreset = 2; fx.ssr = 2; fx.ssrMaxDistance = 10; fx.ssrSteps = 64; fx.ssrThickness = 0.25f; fx.ssrIntensity = 0.5f;
+    fx.aa = AaMethod::Smaa; fx.aaQuality = 2; fx.ssr = 2; fx.ssrMaxDistance = 10; fx.ssrSteps = 64; fx.ssrThickness = 0.25f; fx.ssrIntensity = 0.5f;
     fx.ssrMarchPhase = 1; fx.reflectionRoughnessCutoff = 0.5f; fx.refractions = true; fx.distortion = true;
     fx.distortionStrength = 2; fx.tonemapFixed = true; fx.exposureScale = 0.75f; fx.looks = {look, LookDesc{}};
     fx.hzb = true; fx.hzbFarthest = false; fx.allowOffscreen = true; fx.hdrReadback = true; fx.image = grade;

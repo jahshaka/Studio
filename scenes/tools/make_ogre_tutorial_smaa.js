@@ -30,13 +30,10 @@ assert(project.create("SMAA").length > 0, "created the project");
 ogrePbsBase({ sky: "realistic", sunDir: [-1, -1, -1], sunPower: 1.0, skyLight: 1.0 });
 photonOff();
 
-// THE TWO ROWS THAT ARE THE SAMPLE: SMAA on at its highest preset, and MSAA
-// OFF — the comparison SMAA exists to win is against no multisampling at all,
-// and leaving 4x MSAA on underneath would hide the edges it is fixing.
-assert(world.override({ id: "smaa", value: "ultra" }).valueId === "ultra", "SMAA Ultra");
-assert(world.override({ id: "msaa", value: "off" }).valueId === "off",
-       "MSAA off — SMAA is the whole anti-aliasing budget here");
-assert(world.antiAliasing() === 1, "the renderer really is at 1x (" + world.antiAliasing() + ")");
+// THE SAMPLE: SMAA on the desktop, at the project's tier's quality (the tier decides
+// it: Epic's is Ultra); the scene renders at 1x underneath, so SMAA is the whole
+// anti-aliasing budget here.
+assert(world.setAntiAliasing({ desktop: "smaa" }).desktop === "smaa", "SMAA on the desktop");
 
 // Closer than the default pose: SMAA is judged on edges, and edges need pixels.
 ogreCamera([0, 4, 9], [0, 2, 0], 45);

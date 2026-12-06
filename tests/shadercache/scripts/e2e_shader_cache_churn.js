@@ -25,8 +25,7 @@ function step(label) {
 
 var ROWS = [["ssr",         ["off", "half", "hq"]],
             ["ssao",        ["off", "half", "full"]],
-            ["msaa",        ["off", "2x", "4x"]],
-            ["smaa",        ["off", "medium", "ultra"]],
+            ["aaDesktop",   ["none", "smaa"]],
             ["refractions", ["off", "on"]],
             ["bloom",       ["off", "on"]],
             ["hdr",         ["off", "on"]]];

@@ -149,7 +149,7 @@ void setFx(bool allowOffscreen, bool hdr, int smaa)
     fx.tonemapFixed = true;
     fx.exposureScale = 1.0f;           // the tonemapper's input IS the radiance
     fx.bloom = false;
-    fx.smaaPreset = smaa;
+    fx.aa = smaa >= 0 ? AaMethod::Smaa : AaMethod::None; fx.aaQuality = smaa >= 0 ? smaa : 0;
     gView->setPostFx(fx);
 }
 

@@ -209,7 +209,6 @@ int main(int argc, char **argv)
     doc->bloomEnabled   = true;
     doc->bloomThreshold = 5.0f;
     doc->ssaoEnabled    = false;                  // AO is a separate lane's pixel gate
-    doc->antiAliasing   = 1;                      // offscreen views stay 1x either way
 
     auto light = iris::LightNode::create();
     light->setLightType(iris::LightType::Directional);

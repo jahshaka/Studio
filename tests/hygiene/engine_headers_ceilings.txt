@@ -65,7 +65,7 @@ lines Pictures.h 82
 fanout Pictures.h 1
 lines Planar.h 90
 fanout Planar.h 2
-lines PostFx.h 631
+lines PostFx.h 630
 fanout PostFx.h 4
 lines ProcessExit.h 29
 fanout ProcessExit.h 0
@@ -91,9 +91,9 @@ lines VoxelReader.h 45
 fanout VoxelReader.h 0
 lines Vr.h 741
 fanout Vr.h 1
-reach Fog.h 275
-reach FrameInput.h 273
-reach GiParams.h 294
-reach Monitor.h 276
-reach Planar.h 276
-reach Sky.h 290
+reach Fog.h 276
+reach FrameInput.h 274
+reach GiParams.h 295
+reach Monitor.h 277
+reach Planar.h 277
+reach Sky.h 291

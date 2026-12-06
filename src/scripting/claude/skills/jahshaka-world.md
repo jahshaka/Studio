@@ -25,8 +25,8 @@ world.settings();   // every row, resolved
 `world.settings()` returns one entry per row:
 
 ```js
-{ msaa: { value: 1, valueId: "off", label: "Off",
-          source: "mode", tierValue: 1, available: true }, ... }
+{ ssao: { value: 0, valueId: "off", label: "Off",
+          source: "mode", tierValue: 0, available: true }, ... }
 ```
 
 - `source` — `"override"` (the user pinned it), `"mode"` (from the tier) or
@@ -53,9 +53,9 @@ point of a pin. If a tier switch appears to do nothing to a setting, look for
 ## Pinning one row
 
 ```js
-world.override({ id: "msaa", value: "4x" });
+world.override({ id: "ssr", value: "hq" });
 world.override({ id: "giMode", value: "vct" });
-world.clearOverride({ id: "msaa" });   // back to the mode's value
+world.clearOverride({ id: "ssr" });    // back to the mode's value
 world.clearOverrides();                // drop every pin, re-apply the mode
 ```
 
@@ -63,11 +63,11 @@ The rows, with their value spellings:
 
 | group | id | values |
 |---|---|---|
-| Rendering | `msaa` | `off`, `2x`, `4x`, `8x` |
+| Rendering | `aaDesktop` | `none`, `smaa` (the author's: no tier writes it) |
+| Rendering | `aaHeadset` | `none`, `smaa` (the author's: no tier writes it) |
 | Rendering | `hdr` | `on` / `off` |
 | Rendering | `bloom` | `on` / `off` |
 | Rendering | `ssao` | `off`, `half`, `full` |
-| Rendering | `smaa` | `on` / `off` |
 | Rendering | `ssr` | `off`, `half`, `hq` |
 | Rendering | `refractions` | `off`, `auto`, `on` |
 | Shadows | `shadowResolution` | pixel sizes, or Auto |
@@ -76,15 +76,15 @@ The rows, with their value spellings:
 | Global Illumination | `giQuality` | `low`, `medium`, `high` |
 | Reflections | `planarBudget` | how many mirror planes may render |
 
-Values may be given as the id spelling (`"4x"`, `"vct"`, `"off"`) or as the raw
+Values may be given as the id spelling (`"smaa"`, `"vct"`, `"off"`) or as the raw
 number. Always confirm with the returned row state rather than assuming.
 
 ## Two traps worth knowing
 
-1. **MSAA and the post chain do not combine.** With HDR or ambient occlusion
-   on, hardware MSAA is ignored — anti-aliasing comes from `smaa` instead.
-   Every tier ships `msaa: off` for that reason. Setting `msaa` to `4x` on a
-   scene with the post chain on buys nothing; recommend `smaa` instead.
+1. **The anti-aliasing is a method per output, its quality the tier's.**
+   `world.setAntiAliasing({ desktop: "smaa", headset: "none" })` picks the
+   method of each output; the World Mode decides SMAA's quality. SMAA does not
+   reach the headset's eyes yet (its passes are not per eye).
 2. **Bloom needs HDR.** It rides the HDR chain and does nothing without it.
 3. **`ssr` only reflects what is ON SCREEN.** It fills the gap probes cannot —
    things that MOVE — but it fades out at the edges of the frame, on rough
@@ -125,11 +125,11 @@ world.planarReflections();
 world.setPlanarReflections({ budget: 2, resolution: 512, shadows: false });
 ```
 
-And the two settings that also exist as plain verbs report the ACHIEVED value
-when the engine is live, not the requested one:
+The anti-aliasing profile has its own verbs, and the shadow resolution reports
+the ACHIEVED value when the engine is live, not the requested one:
 
 ```js
-world.antiAliasing();        // the driver may clamp what was asked for
+world.antiAliasing();        // {desktop: "smaa", headset: "smaa"} - the method per output
 world.shadowResolution();    // 0 = Auto with no shadow caster yet
 ```
 

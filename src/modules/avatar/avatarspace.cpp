@@ -242,7 +242,7 @@ void pinWorkspaceGrade(const iris::ScenePtr &scene)
     // silently make this surface breathe.)
     scene->exposureMode = iris::ExposureMode::Manual;
     scene->ssaoEnabled = false;
-    scene->smaaPreset  = -1;
+    scene->aaDesktop   = iris::AaMethod::None;
     scene->ssrMode     = 0;
 }
 

@@ -389,7 +389,7 @@ int main()
     // ---- 5. looks compose with SMAA (§7 R4) --------------------------------
     {
         PostFxDesc smaaOnly = baseFx();
-        smaaOnly.smaaPreset = 2;
+        smaaOnly.aa = AaMethod::Smaa; smaaOnly.aaQuality = 2;
         fx.v->setPostFx(smaaOnly);
         render(fx.e, 4);
         Image smaa;
@@ -397,7 +397,7 @@ int main()
         writePpm(smaa, "looks-smaa.ppm");
 
         PostFxDesc both = baseFx();
-        both.smaaPreset = 2;
+        both.aa = AaMethod::Smaa; both.aaQuality = 2;
         both.looks.push_back(look(LookKind::Desaturate, 1.0f));
         fx.v->setPostFx(both);
         render(fx.e, 4);

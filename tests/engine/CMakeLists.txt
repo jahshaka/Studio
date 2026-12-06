@@ -1639,3 +1639,15 @@ jah_gpu_row(engine.cache_refused_device CLASS engine FRAMES 0
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.cache_refused_device PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_builds(jahengine ROWS engine.cache_refused_device)
+
+# engine.aa_profile_chain.passthrough (AA-PROFILES-1 stage 1, the spec's row (a): the chain's half; its document half is
+# engine.aa_profile_chain.kind, the stereo x method half U.8's stage 2) - EACH METHOD BUILDS ITS CHAIN, AND THE
+# PASSTHROUGH's SCENE IS THE PROFILE's, NEVER THE WINDOW's: aa_profile_chain.js on the lab's WINDOW (its samples the
+# mirror's fixed 2) says the laws. The lab's 2 frames, then the script's 6.
+if(TARGET jahlab)
+    jah_gpu_row(engine.aa_profile_chain.passthrough CLASS engine FRAMES 8
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/aa_profile_chain.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/aa_profile_chain
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(engine.aa_profile_chain.passthrough PROPERTIES TIMEOUT 60 LABELS "engine")
+endif()

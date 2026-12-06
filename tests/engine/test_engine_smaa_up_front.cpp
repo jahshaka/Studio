@@ -1,5 +1,5 @@
 // engine.smaa_up_front — NO SMAA PROGRAM IS COMPILED IN A FRAME (SHADER-SYSTEM-1 7a, the SMAA item). The SMAA preset is
-// a DOCUMENT's setting (iris::Scene::smaaPreset), unknowable when the engine is created. Each preset is its own set of
+// a DOCUMENT's setting (iris::Scene::aaQuality), unknowable when the engine is created. Each preset is its own set of
 // materials and programs with its defines fixed at creation (chain::createSmaaPresets, where the engine parses the
 // materials: R3), and the chain's SMAA passes name the preset's set - a preset asked later compiles nothing and reloads
 // nothing. (Before: one set reloaded with the preset's defines at the top of a frame - six glslang compiles INSIDE the
@@ -113,11 +113,11 @@ static int pictureMode()
         enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
         PostFxDesc fx;
         fx.allowOffscreen = true;
-        fx.smaaPreset = r.first;
+        fx.aa = r.first >= 0 ? AaMethod::Smaa : AaMethod::None; fx.aaQuality = r.first >= 0 ? r.first : 0;
         v->setPostFx(fx);
         enginetest::frames(e, 4);
         const bool readA = v->readPixels(r.a);
-        fx.smaaPreset = r.second;
+        fx.aa = r.second >= 0 ? AaMethod::Smaa : AaMethod::None; fx.aaQuality = r.second >= 0 ? r.second : 0;
         v->setPostFx(fx);
         enginetest::frames(e, 4);
         const bool readB = v->readPixels(r.b);
@@ -224,7 +224,7 @@ int main(int argc, char **argv)
     struct Ask { int preset; const char *name; };
     const Ask asks[] = { { 2, "B (preset 2, High)" }, { 0, "C (preset 0, Low)" } };
     for (const Ask &ask : asks) {
-        fx.smaaPreset = ask.preset;
+        fx.aa = ask.preset >= 0 ? AaMethod::Smaa : AaMethod::None; fx.aaQuality = ask.preset >= 0 ? ask.preset : 0;
         view->setPostFx(fx);
         const PhaseCounts p = runPhase(e);
         std::printf("    phase %s: %d frames, quiet %d (pending %u, ray builds %u); SMAA PIPELINES BUILT IN FRAMES: %llu, "

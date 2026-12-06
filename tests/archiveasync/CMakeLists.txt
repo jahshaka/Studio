@@ -45,7 +45,7 @@ jah_no_display(archive.responsive.part_usage)
 foreach(_part roundtrip lifecycle)
     set(_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-archive-${_part})
     file(MAKE_DIRECTORY ${_home}/run)
-    jah_gpu_row(archive.responsive.${_part} WARM_HOME "${_home}" SHIP CLASS app TIER epic NEEDS photon bloom ssao smaa planar
+    jah_gpu_row(archive.responsive.${_part} WARM_HOME "${_home}" SHIP CLASS app TIER epic NEEDS photon bloom ssao aa planar
                 COMMAND test_archive_responsive --part ${_part} WORKING_DIRECTORY ${_home}/run)
     set_tests_properties(archive.responsive.${_part} PROPERTIES
         ENVIRONMENT "HOME=${_home};JAHSHAKA_DATA_ROOT=${_home}/.local/share/Jahshaka"
@@ -57,7 +57,7 @@ foreach(_part roundtrip lifecycle)
     set(_thome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-archive-timing-${_part})
     file(MAKE_DIRECTORY ${_thome}/run)
     jah_gpu_exclusive_test(NAME archive.responsive.timing.${_part} WARM_HOME "${_thome}" SHIP CLASS app TIER epic
-        NEEDS photon bloom ssao smaa planar RUN_TIMEOUT 60 COMMAND test_archive_responsive --part ${_part}
+        NEEDS photon bloom ssao aa planar RUN_TIMEOUT 60 COMMAND test_archive_responsive --part ${_part}
         WORKING_DIRECTORY ${_thome}/run)
     set_tests_properties(archive.responsive.timing.${_part} PROPERTIES
         ENVIRONMENT "HOME=${_thome};JAHSHAKA_DATA_ROOT=${_thome}/.local/share/Jahshaka;JAHSHAKA_TIMING_BARS=1"

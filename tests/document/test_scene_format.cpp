@@ -9,7 +9,8 @@
 //                stored as a pin), each with S's value; and storedOf of the rebuilt scene is the same record (the fixed
 //                point). With Photon OFF every Photon-tiered value is stored plainly and none is a pin (the lead's
 //                ruling (B): readers see them with Photon off). A `photon` id in `pinned` installs no pin. CONTROL: a scene at a plain tier with Photon at the
-//                same tier stores ZERO World-tiered values and exactly the 4 untiered rows (the derivation is real).
+//                same tier stores ZERO World-tiered values and exactly the 6 untiered rows (the derivation is real;
+//                AA-PROFILES-1 added the two anti-aliasing profile rows).
 //  material_list_order  (document.material_list_order) every PbrMaterial List row's labels equal the frozen list (the
 //                file stores the INDEX: CALL 6). CONTROL: the List rows compared.
 //  scene_roundtrip  (document.scene_roundtrip) D = every node type with EVERY field off its default; D0 = the same shape
@@ -231,7 +232,7 @@ static int caseWorldStored()
         const iris::format::WorldStored st = iris::format::storedOf(s);
         int tiered = 0;
         for (const auto &v : st.values) tiered += worldmodes::row(v.first)->tierSpace != TierSpace::None;
-        SAY(tiered == 0 && int(st.values.size()) == untiered && untiered == 4 && st.pinned.empty(),
+        SAY(tiered == 0 && int(st.values.size()) == untiered && untiered == 6 && st.pinned.empty(),
             "CONTROL: %s stores %d tiered value(s), %zu value(s) in all (the %d untiered rows), %zu pin(s)",
             worldmodes::modeName(m).c_str(), tiered, st.values.size(), untiered, st.pinned.size());
     }

@@ -10,35 +10,15 @@ For more information see the LICENSE file
 *************************************************************************/
 
 #include "ui/panels/propertywidgets/worldaapropertywidget.h"
-#include "ui/panels/propertywidgets/panelrefresh.h"
-#include <QPointer>
 #include "ui/panels/propertyrows.h"
 
 #include "irisgl/document/scenegraph/scene.h"
 
 #include "ui/controls/comboboxwidget.h"
-#include "ui/controls/labelwidget.h"
-#include "viewport/ieditorviewport.h"
 #include "irisgl/document/scenegraph/worldmodes.h"
 #include "ui/panels/propertywidgets/panelundo.h"
 
 #include <QSignalBlocker>
-
-namespace {
-// Combo rows in display order -> MSAA sample counts.
-const int kAaSamples[] = { 1, 2, 4, 8 };
-const int kAaRowCount = int(sizeof(kAaSamples) / sizeof(kAaSamples[0]));
-int aaRowFor(int samples)
-{
-    for (int i = 0; i < kAaRowCount; ++i)
-        if (kAaSamples[i] == samples) return i;
-    return 0;
-}
-QString aaName(int samples)
-{
-    return samples <= 1 ? QStringLiteral("Off") : QStringLiteral("%1x").arg(samples);
-}
-}
 
 WorldAaPropertyWidget::WorldAaPropertyWidget()
 {
@@ -55,67 +35,46 @@ void WorldAaPropertyWidget::setScene(std::shared_ptr<iris::Scene> scene)
     }
 }
 
-void WorldAaPropertyWidget::setSceneView(IEditorViewport *sceneView)
-{
-    this->sceneView = sceneView;
-}
-
 void WorldAaPropertyWidget::build()
 {
-    if (samplesSelector) return;   // the rows are built once and refilled
-
-    samplesSelector = this->addComboBox("MSAA");
-    PropertyRows::identify(samplesSelector, QStringLiteral("world.msaa"),
-                           { QStringLiteral("aa"), QStringLiteral("anti-aliasing"),
-                             QStringLiteral("antialiasing"), QStringLiteral("samples") });
-    for (int i = 0; i < kAaRowCount; ++i)
-        samplesSelector->addItem(aaName(kAaSamples[i]));
-    connect(samplesSelector, QOverload<int>::of(&ComboBoxWidget::currentIndexChanged),
-            this, &WorldAaPropertyWidget::onSamplesChanged);
-
-    // The driver may clamp the request (Vulkan guarantees only 1x and 4x): the
-    // row exists from the start and is hidden while the request was honoured,
-    // rather than being added and removed — a row that comes and goes is what
-    // makes a panel rebuild itself, which is what this lane is removing.
-    achievedRow = this->addLabel("Driver Delivers", QString());
-    PropertyRows::identify(achievedRow, QStringLiteral("world.msaaAchieved"),
-                           { QStringLiteral("msaa"), QStringLiteral("aa") });
-    if (achievedRow) PropertyRows::setPanelVisible(achievedRow, false);
+    if (methodSelectors[0]) return;   // the rows are built once and refilled
+    // ONE COMBO A PROFILE ROW, its entries the row's own options (worldmodes: aaDesktop, aaHeadset).
+    for (int i = 0; i < 2; ++i) {
+        const worldmodes::Row *r = worldmodes::row(kRowIds[i]);
+        if (!r) continue;
+        ComboBoxWidget *combo = this->addComboBox(QString::fromStdString(r->label));
+        PropertyRows::identify(combo, QStringLiteral("world.") + QLatin1String(kRowIds[i]),
+                               { QStringLiteral("aa"), QStringLiteral("anti-aliasing"), QStringLiteral("antialiasing"),
+                                 QStringLiteral("smaa") });
+        combo->setToolTip(QString::fromStdString(r->cost));
+        for (const worldmodes::EnumOption &o : r->options)
+            combo->addItem(QString::fromStdString(o.label), o.value);
+        connect(combo, QOverload<int>::of(&ComboBoxWidget::currentIndexChanged), this,
+                [this, i](int index) { onMethodChanged(i, index); });
+        methodSelectors[i] = combo;
+    }
 }
 
 void WorldAaPropertyWidget::refreshRows()
 {
-    if (!scene || !samplesSelector) return;
+    if (!scene) return;
     loading = true;
-    {
-        const QSignalBlocker quiet(samplesSelector);
-        samplesSelector->setCurrentIndex(aaRowFor(scene->antiAliasing));
-    }
-    const int achieved = (sceneView && sceneView->isInitialized()) ? sceneView->sampleCount()
-                                                                   : scene->antiAliasing;
-    if (achievedRow) {
-        const bool clamped = achieved != scene->antiAliasing;
-        achievedRow->setText(aaName(achieved));
-        PropertyRows::setPanelVisible(achievedRow, clamped);
+    for (int i = 0; i < 2; ++i) {
+        const worldmodes::Row *r = worldmodes::row(kRowIds[i]);
+        if (!methodSelectors[i] || !r || !r->get) continue;
+        const QSignalBlocker quiet(methodSelectors[i]);
+        methodSelectors[i]->setCurrentIndex(methodSelectors[i]->findData(r->get(scene)));
     }
     loading = false;
 }
 
-void WorldAaPropertyWidget::onSamplesChanged(int row)
+void WorldAaPropertyWidget::onMethodChanged(int which, int index)
 {
-    if (loading || !scene || row < 0 || row >= kAaRowCount) return;
-    const int samples = kAaSamples[row];
-    // THROUGH THE REGISTRY: the write AND the pin, as one undo step
-    // (POST_CHAIN_SPEC §9.1 — a direct edit of a backing field is a pin, and an
-    // undo that dropped the value but kept the pin would lie about the tier).
-    panelundo::runWorldModeEdit(services, scene, tr("MSAA"),
-        [this, samples]() { worldmodes::setRowValue(scene, (QStringLiteral("msaa")).toStdString(), samples); },
-        [this]() {
-            // The achieved count the row reads back is the snapshot's, two frames on (U3 stage 2).
-            refreshRows();
-            if (sceneView && sceneView->isInitialized())
-                panelrefresh::afterFrames(this, sceneView, 2, [self = QPointer<WorldAaPropertyWidget>(this)]() {
-                    if (self) self->refreshRows();
-                });
-        });
+    if (loading || !scene || index < 0 || !methodSelectors[which]) return;
+    const int value = methodSelectors[which]->getItemData(index).toInt();
+    const std::string id = kRowIds[which];
+    // THROUGH THE REGISTRY: the write AND the pin, as one undo step (POST_CHAIN_SPEC §9.1).
+    panelundo::runWorldModeEdit(services, scene, tr("Anti-Aliasing"),
+        [this, id, value]() { worldmodes::setRowValue(scene, id, value); },
+        [this]() { refreshRows(); });
 }

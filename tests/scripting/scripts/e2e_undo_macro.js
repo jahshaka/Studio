@@ -43,8 +43,8 @@ assert(node.property(light, "intensity") > 4.2, "and wrote the document");
 assert(pushes() === beforeNode + 1, "node.setProperty recorded exactly ONE step");
 
 var beforeRow = pushes();
-assert(world.override({ id: "msaa", value: 2 }), "world.override(msaa) accepted");
-assert(world.settings()["msaa"].source === "override", "and PINNED the row");
+assert(world.override({ id: "aaDesktop", value: "none" }), "world.override(aaDesktop) accepted");
+assert(world.settings()["aaDesktop"].source === "override", "and PINNED the row");
 assert(pushes() === beforeRow + 1, "a quality-row edit is ONE step (value AND pin)");
 
 // The Photon dial, through the verb that records one (world.photon -> applyPhoton).

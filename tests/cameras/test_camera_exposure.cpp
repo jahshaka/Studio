@@ -784,7 +784,7 @@ void partC()
                 ? iris::Value(iris::Value::Array{})
                 : (table[i].type == iris::CameraPostKeyType::Number
                        ? iris::Value(1.25)
-                       : (key == "smaa" ? iris::Value(-1) : iris::Value(1)));
+                       : (key == "aa" ? iris::Value(0) : iris::Value(1)));
         if (!cam->setPropertyValue("postFx." + key, value)) allRoundTrip = false;
         if (cam->getPropertyValue("postFx." + key).isNull()) allRoundTrip = false;
         if (!cam->setPropertyValue("postFx." + key, iris::Value())) allRoundTrip = false;
@@ -796,10 +796,10 @@ void partC()
     // The two refusals the table cannot express.
     CHECK(!cam->setPostOverride("exposure", 1.0),
           "a camera's exposure is its own block, not an override slot");
-    CHECK(!cam->setPostOverride("smaa", 2),
-          "a camera may not pick an SMAA PRESET (that is a shader recompile)");
-    CHECK(cam->setPostOverride("smaa", -1),
-          "…but it may switch SMAA off, which is compositor shape and free");
+    CHECK(!cam->setPostOverride("aa", 1),
+          "a camera may not pick an anti-aliasing METHOD (a chain rebuild on every cut)");
+    CHECK(cam->setPostOverride("aa", 0),
+          "…but it may switch the anti-aliasing off");
 
     // The exposure window stays ordered, whichever end is written first.
     cam->setPropertyValue("exposureMin", 2.0f);

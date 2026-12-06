@@ -67,7 +67,7 @@ inline void apply(jahshaka::engine::PostFxDesc &fx, bool enabled, float exposure
     fx.exposure     = exposure;
     fx.bloom        = false;
     fx.ssao         = false;
-    fx.smaaPreset   = -1;
+    fx.aa           = jahshaka::engine::AaMethod::None;
     fx.ssr          = 0;
     fx.allowOffscreen = enabled;
 }

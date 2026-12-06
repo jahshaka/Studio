@@ -7,7 +7,7 @@ A process with no test tier honours the DOCUMENT's tier — Epic, the whole chai
 row that declares nothing boots a picture its claim never named. The declaration is two words on
 the registration (jah_gpu_row / jah_gpu_exclusive_test CLASS app|vr, jah_add_pool; the lookup and
 the vocabulary are tests/support/test_boot.cmake): `TIER <low|medium|high|epic>` and
-`NEEDS <photon bloom ssao smaa planar…>|NONE`, which the helpers put on the row as
+`NEEDS <photon bloom ssao aa planar…>|NONE`, which the helpers put on the row as
 ENVIRONMENT_MODIFICATION `JAHSHAKA_TEST_TIER=set:<tier>` / `JAHSHAKA_TEST_NEEDS=set:<list|none>`
 — or, for `TIER document` (no test tier: the process honours each scene's own tier, for a claim
 about the document's World state), both `unset:`.
@@ -58,7 +58,7 @@ MCP_PIXEL = '"screenshot"'   # the MCP server's screenshot TOOL, named by a C++ 
 SCRIPT_RX = re.compile(r"\.(js|js\.in|sh|py)$")
 NAMED_JS = re.compile(r"[\w./${}@-]+\.js(?:\.in)?")
 UNSET = "<document>"   # `TIER document`: both variables `unset:` — the process honours each scene's own tier
-WORDS = ("photon", "bloom", "ssao", "smaa", "planar")
+WORDS = ("photon", "bloom", "ssao", "aa", "planar")
 
 
 def declared(props):

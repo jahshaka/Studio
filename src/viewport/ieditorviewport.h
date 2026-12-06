@@ -630,11 +630,6 @@ public:
                                                : QStringLiteral("display");
     }
 
-    /// The ACHIEVED anti-aliasing (MSAA) sample count of the viewport's render
-    /// target — the driver may clamp what scene->antiAliasing requested. Only
-    /// the engine viewport reports it; the legacy viewport has no MSAA (1).
-    virtual int sampleCount() const { return 1; }
-
     /// True when the viewport renders to an offscreen texture rather than to the
     /// widget's own native window — i.e. the widget area stays blank. Document-only
     /// stand-in viewports are always offscreen; the engine viewport reports what it
@@ -660,7 +655,7 @@ public:
 
     /// How many planar-reflection planes actually RENDERED last frame — the
     /// achieved number against the scene's budget, in the same "the renderer
-    /// beats the request" spirit as sampleCount() and shadowResolution(). A
+    /// beats the request" spirit as shadowResolution(). A
     /// plane off screen is culled and does not count. 0 means reflections are
     /// off, nothing has rendered yet, or there is no engine to ask.
     virtual int activePlanarReflectors() const { return 0; }

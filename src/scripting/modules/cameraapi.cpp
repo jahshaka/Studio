@@ -405,7 +405,7 @@ QVector<VerbInfo> CameraApi::verbs() const
           "editor.frame(1) after moving the rig before reading it.",
           Needs::Document },
         { "postFx", "camera.postFx(id, {hdr?, bloom?, bloomAmount?, bloomThreshold?, bloomKnee?, ssao?, ssaoPower?, "
-                    "ssaoRadius?, smaa?, ssr?, refractions?, looks?, contrast?, saturation?, shadows?, "
+                    "ssaoRadius?, aa?, ssr?, refractions?, looks?, contrast?, saturation?, shadows?, "
                     "highlights?, whiteTemperature?, whiteTint?, vignette?, filmSlope?, filmToe?, "
                     "filmShoulder?, filmBlackClip?, filmWhiteClip?}?) -> "
                     "{id, overrides, resolved, available}",
@@ -436,9 +436,8 @@ QVector<VerbInfo> CameraApi::verbs() const
           "no looks\" over a world that does; null clears it back to inheriting. Unknown look "
           "ids, duplicates and out-of-range parameters are dropped or clamped exactly as "
           "world.addLook does. "
-          "SMAA takes only -1 (off): the PRESET is a shader recompile and a per-camera one "
-          "would hitch on every cut, so it stays world-level (world.setAntiAliasing), and so "
-          "does MSAA. "
+          "AA (the anti-aliasing method) takes only \"none\": a per-camera METHOD would rebuild the chain "
+          "on every cut, so the method stays the world's (world.setAntiAliasing) and its quality the tier's. "
           "REFRACTIONS is the one row whose override is not purely local: a refractive "
           "material must be offered refractions by EVERY view drawing the scene or the engine "
           "downgrades it to plain glass for all of them (the interlock in "
@@ -876,7 +875,7 @@ QVariant worldPostValue(const iris::ScenePtr &scene, const QString &key)
         return qtstd::toVariant(iris::normalizeLookStack(scene->looks));
     if (const worldmodes::ParamRow *p = worldmodes::postFxParam(key.toStdString()))
         return p->get ? QVariant(p->get(scene)) : QVariant();
-    if (const worldmodes::Row *r = worldmodes::row(key.toStdString()))
+    if (const worldmodes::Row *r = worldmodes::postKeyRow(key.toStdString()))
         return QVariant(worldmodes::resolved(scene, *r));
     return QVariant();
 }
@@ -887,8 +886,7 @@ QVariant worldPostValue(const iris::ScenePtr &scene, const QString &key)
 bool postKeyAvailable(const QString &key)
 {
     const worldmodes::ParamRow *p = worldmodes::postFxParam(key.toStdString());
-    const QString rowId = p ? QString::fromStdString(p->ownerRowId) : key;
-    const worldmodes::Row *r = worldmodes::row(rowId.toStdString());
+    const worldmodes::Row *r = p ? worldmodes::row(p->ownerRowId) : worldmodes::postKeyRow(key.toStdString());
     return r ? r->available : true;
 }
 
@@ -932,7 +930,13 @@ QVariantMap CameraApi::postFx(const QString &id, const QVariant &options)
     UndoService *undo = host.services ? host.services->undo : nullptr;
     for (auto it = params.constBegin(); it != params.constEnd(); ++it) {
         const QString key = it.key();
-        const QVariant value = normalizeJs(it.value());
+        QVariant value = normalizeJs(it.value());
+        // THE METHOD BY NAME (AA-PROFILES-1): `aa` takes "none" (the document holds its ordinal and refuses any other)
+        if (key == QLatin1String("aa") && value.typeId() == QMetaType::QString) {
+            bool ok = false;
+            const iris::AaMethod m = iris::aaMethodFromName(value.toString().toUtf8().constData(), &ok);
+            if (ok) value = int(m);
+        }
         const std::string name = key.toStdString();
         const std::string property = "postFx." + name;
         const iris::Value before = cam->getPropertyValue(property);
@@ -943,10 +947,10 @@ QVariantMap CameraApi::postFx(const QString &id, const QVariant &options)
         if (next && next->isNull()) {
             if (!cam->clearPostOverride(name)) continue;   // was not overridden: nothing to record
         } else if (!next || !cam->setPostOverride(name, *next)) {
-            if (key == QLatin1String("smaa")) {
-                fail("camera.postFx: a camera may switch SMAA OFF (-1) but not to another "
-                     "PRESET — the preset is a shader recompile, so a per-camera one would "
-                     "hitch on every cut. The preset stays world-level (world.setAntiAliasing).");
+            if (key == QLatin1String("aa")) {
+                fail(QStringLiteral("camera.postFx: a camera may switch the anti-aliasing off (\"none\") but not "
+                                    "pick a method (%1) — a per-camera method would rebuild the chain on every cut. "
+                                    "The method stays the world's (world.setAntiAliasing).").arg(value.toString()));
             } else {
                 fail(QStringLiteral("camera.postFx: '%1' cannot hold %2")
                          .arg(key, value.toString()));

@@ -192,3 +192,26 @@ find_package(Python3 COMPONENTS Interpreter QUIET)
 # be "one file is parsed once" is now "one asset is baked once"
 # (meshbake.primitives_baked (archived: archive/tests/meshbake)).)
 
+
+# THE ANTI-ALIASING PROFILE's DOCUMENT HALF (AA-PROFILES-1 stage 1; test_aa_profile.cpp says the laws), a row per proof:
+# engine.aa_profile_chain.kind (the view's output picks its profile: iris::aaMethodFor), document.aa_profile_round_trip
+# (the file's keys by name, absent = the constructor's, an unknown name refused by name, the quality the tier's) and
+# camera.aa_override (a camera's `aa` takes none and refuses every method). CPU only: the headless engine (NULL render
+# system, no display).
+add_executable(test_aa_profile test_aa_profile.cpp)
+set_target_properties(test_aa_profile PROPERTIES AUTOMOC OFF)
+target_include_directories(test_aa_profile PRIVATE ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/irisgl
+    ${CMAKE_SOURCE_DIR}/irisgl/thirdparty/bullet3/src)
+target_link_libraries(test_aa_profile PRIVATE IrisGL Qt6::Gui)
+jah_document_graph(test_aa_profile)
+add_test(NAME engine.aa_profile_chain.kind COMMAND test_aa_profile kind WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+add_test(NAME document.aa_profile_round_trip COMMAND test_aa_profile round_trip
+         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+add_test(NAME camera.aa_override COMMAND test_aa_profile camera WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(engine.aa_profile_chain.kind document.aa_profile_round_trip camera.aa_override PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen" LABELS "document" TIMEOUT 60)
+jah_no_display(engine.aa_profile_chain.kind)
+jah_no_display(document.aa_profile_round_trip)
+jah_no_display(camera.aa_override)

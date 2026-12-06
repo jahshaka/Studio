@@ -71,7 +71,7 @@
 #   on the pixel's own surface, both halves, the restart where none is) took them to 0.106 / 0.115 % against 0.009 /
 #   0.060 %, the residue at a strip's CORNER (its side face AND the floor within 1 px) - which was NO HISTORY: the post AA.
 # THE LAWS READ THE GI's OWN PICTURE, BEFORE THE POST AA (RLH1-S4, the lead's ruling 1 of spikes/rlh1-s4/RULINGS.md): every
-#   session here runs `row smaa -1`. The lag and the seam laws are laws of the gather's history (which surface a pixel
+#   session here runs `row aaDesktop 0` (the desktop's AA method None). The lag and the seam laws are laws of the gather's history (which surface a pixel
 #   remembers, how far its mean lags); SMAA runs after it on the tonemapped picture and decides its edges by a luma
 #   THRESHOLD - a step in its input - so the walk and the converged pictures, 1-2 codes apart at a three-surface edge of ~40
 #   codes, took different edge blends and differed by 10-18 codes at the corner pixels (spikes/rlh1-s4/MEASURE.md 1: the
@@ -358,7 +358,7 @@ if [ "$PART" = starts ]; then   # gi.walk_rough.nm_starts (the header): one sess
     WD=$WALK; rm -rf "$WD"; mkdir -p "$WD"
     S=0,1.6,2.4; T=0,0,-3; E=0,1.6,0.4
     {
-        printf 'row reflectionRoughnessCutoff 0\nrow smaa -1\nroutes gather reflection field cards store\n'
+        printf 'row reflectionRoughnessCutoff 0\nrow aaDesktop 0\nroutes gather reflection field cards store\n'
         printf 'camera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 out=nm-walk\n' "$S" "$T" "$S" "$T" "$E" "$T"
         for s in 45 55 65 75; do printf 'material rough-%s normalmap off\n' "$s"; done
         printf 'camera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 out=ctl-walk\nquit\n' "$S" "$T" "$S" "$T" "$E" "$T"
@@ -413,7 +413,7 @@ session() {   # name (the script is $WD/<name>.lab)
 DUMP=$WALK/data/stillness/dump-rough-walk
 if [ "$PART" = walk ]; then
     S=0,1.6,2.4; T=0,0,-3; E=0,1.6,0.4
-    printf 'row reflectionRoughnessCutoff 0\nrow smaa -1\nroutes gather reflection field cards store\ncamera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=rough-walk out=rough-walk\nquit\n' \
+    printf 'row reflectionRoughnessCutoff 0\nrow aaDesktop 0\nroutes gather reflection field cards store\ncamera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=rough-walk out=rough-walk\nquit\n' \
         "$S" "$T" "$S" "$T" "$E" "$T" > "$WD/walk.lab"
     session walk
     # the dump pruned to the three frames the k rows read (each frame ~2.6 MB; the trail writes ~130)
@@ -451,7 +451,7 @@ KB=$((K - HH))
 [ "$KB" -ge 0 ] || { echo "FAIL: walk frame $K is younger than the history's floor $HH: no converged pose $KB"; exit 1; }
 echo "gi.walk_rough.k$K: the history's floor h = $HH (the rest mean's length R = $RLEN); the slope's pose k - h = $KB"
 {
-    printf 'row reflectionRoughnessCutoff 0\nrow smaa -1\nroutes gather reflection field cards store\n'
+    printf 'row reflectionRoughnessCutoff 0\nrow aaDesktop 0\nroutes gather reflection field cards store\n'
     for k in $KB $K; do
         python3 -I -c "
 s=(0.0,1.6,2.4); e=(0.0,1.6,0.4); k=$k/60.0

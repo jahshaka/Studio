@@ -24,7 +24,7 @@
 # first stage-close batch the churn twins took 1008 / 1159 s, over the old TIMEOUT 900: they passed only through the
 # hidden +900 s every gpu row's TIMEOUT carried for the admission wait — deleted by TESTING-CLEANUP-2B (the wait left
 # the clock: tests/cmake/vram_rows.cmake), so 2100 / 1950 is now the twins' whole bound.
-jah_gpu_row(shadow.cutout_caster SHIP CLASS app TIER epic NEEDS photon bloom ssao smaa planar
+jah_gpu_row(shadow.cutout_caster SHIP CLASS app TIER epic NEEDS photon bloom ssao aa planar
          COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/shadow_casters.sh cutout
                  $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts/shadow_casters.js.in
@@ -49,7 +49,7 @@ set_tests_properties(shadow.cutout_caster PROPERTIES LABELS "engine" TIMEOUT 60)
 set(_soak_timeout_primitives 60)
 set(_soak_timeout_tornado 60)
 foreach(_part primitives tornado)
-    jah_gpu_row(gpu.cutout_soak.${_part} CLASS app TIER epic NEEDS photon bloom ssao smaa planar
+    jah_gpu_row(gpu.cutout_soak.${_part} CLASS app TIER epic NEEDS photon bloom ssao aa planar
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gpu_cutout_soak.sh
                      $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
                      ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gpu_cutout_soak.js.in

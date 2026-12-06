@@ -81,7 +81,7 @@ scene.addPrimitive("Sphere");
 project.save();
 
 // A graphics setting change (the substitute for the "quality tier" row, §5).
-world.setAntiAliasing(1);
+world.setAntiAliasing({ desktop: "none" });
 
 // PLAY START / PLAY STOP, through the verbs the UI buttons also call.
 editor.play();

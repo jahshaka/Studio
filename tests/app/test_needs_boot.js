@@ -29,17 +29,20 @@ function check(tag) {
     var p = world.photon();
     var st = world.settings();
     console.log(tag + " photon " + J({ enabled: p.enabled, tier: p.tier }) + " bloom " + st.bloom.value +
-                " ssao " + st.ssao.value + " smaa " + st.smaa.value + " planar " + st.planarBudget.value);
+                " ssao " + st.ssao.value + " aa " + st.aaDesktop.value + "/" + st.aaHeadset.value + " planar " + st.planarBudget.value);
     if (named("photon")) {
         assert(p.enabled === true, tag + ": Photon is ON (named)");
         assert(p.tier === tier, tag + ": Photon runs at the World Mode's own tier (" + p.tier + " === " + tier + ")");
     } else {
         assert(p.enabled === false, tag + ": Photon is OFF (not named)");
     }
-    var rows = [["bloom", "bloom", 0], ["smaa", "smaa", -1], ["planar", "planarBudget", 0]];
+    // (the profile rows are no tier's: named, they keep the document's smaa, 1)
+    var rows = [["bloom", "bloom", 0], ["aa", "aaDesktop", 0], ["aa", "aaHeadset", 0], ["planar", "planarBudget", 0]];
     for (var i = 0; i < rows.length; i++) {
         var w = rows[i][0], id = rows[i][1], off = rows[i][2], r = st[id];
-        if (named(w))
+        if (named(w) && w === "aa")
+            assert(r.value === 1, tag + ": " + id + " is the document's smaa (" + r.value + ")");
+        else if (named(w))
             assert(r.value === r.tierValue, tag + ": " + w + " is the tier's column (" + r.value + " === " + r.tierValue + ")");
         else
             assert(r.value === off, tag + ": " + w + " is OFF (" + r.value + " === " + off + ")");

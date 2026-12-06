@@ -436,15 +436,15 @@ int main()
     {
         PostFxDesc fx = jahshaka::engine::inspect::view(gView)->postFx();
         fx.ditherOff = true;
-        fx.smaaPreset = -1;
+        fx.aa = AaMethod::None;
         gView->setPostFx(fx);
         Image noSmaa;
         if (!shoot(noSmaa, 4)) { std::printf("FAIL: readPixels (SMAA off)\n"); return 1; }
-        fx.smaaPreset = 3;                      // Ultra: the tier the editor ships at
+        fx.aa = AaMethod::Smaa; fx.aaQuality = 3;                      // Ultra: the tier the editor ships at
         gView->setPostFx(fx);
         Image withSmaa;
         if (!shoot(withSmaa, 6)) { std::printf("FAIL: readPixels (SMAA on)\n"); return 1; }
-        fx.smaaPreset = -1; fx.ditherOff = false;
+        fx.aa = AaMethod::None; fx.ditherOff = false;
         gView->setPostFx(fx);
 
         size_t differ = 0; int worst = 0;

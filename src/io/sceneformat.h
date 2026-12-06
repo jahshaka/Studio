@@ -18,6 +18,8 @@ For more information see the LICENSE file
 #include <QVector>
 #include <QtGlobal>
 
+#include "irisgl/document/scenegraph/aamethod.h"
+
 // -----------------------------------------------------------------------------
 // THE SCENE FILE FORMAT — version 2 (SPECS/SCENEGRAPH_SPEC.md §3 step 4).
 //
@@ -116,6 +118,39 @@ inline QString versionRefusal(const QJsonObject &projectObj)
 inline int readReflectionRoughnessCutoff(const QJsonObject &sceneObj)
 {
     return qBound(5, sceneObj.value(QStringLiteral("reflectionRoughnessCutoff")).toInt(40), 100);
+}
+
+/// THE ANTI-ALIASING PROFILE (AA-PROFILES-1) out of a scene object: `aaDesktop` and `aaHeadset` by NAME
+/// (iris::aaMethodName), `aaQuality` (the render tier's SMAA preset, 0..3) clamped where read. ABSENT = the value the
+/// caller passes in, which is the constructor's (the reader-defaults trap; document.aa_profile_round_trip asserts
+/// both). AN UNKNOWN NAME IS REFUSED BY NAME: the field keeps the value passed in and the refusal is returned ("" when
+/// there is none) - a file never picks a method this build does not have. SceneReader calls exactly this.
+inline QString readAa(const QJsonObject &sceneObj, iris::AaMethod &desktop, iris::AaMethod &headset, int &quality)
+{
+    QString refused;
+    const auto method = [&](const char *key, iris::AaMethod &field) {
+        if (!sceneObj.contains(QLatin1String(key))) return;
+        const QString name = sceneObj.value(QLatin1String(key)).toString();
+        bool ok = false;
+        const iris::AaMethod m = iris::aaMethodFromName(name.toUtf8().constData(), &ok);
+        if (ok) field = m;
+        else refused += QStringLiteral("%1%2 '%3' is not a method (%4)")
+                            .arg(refused.isEmpty() ? QString() : QStringLiteral("; "), QLatin1String(key), name,
+                                 QLatin1String(iris::aaMethodNames()));
+    };
+    method("aaDesktop", desktop);
+    method("aaHeadset", headset);
+    quality = qBound(0, sceneObj.value(QStringLiteral("aaQuality")).toInt(quality), 3);
+    return refused;
+}
+
+/// The profile into a scene object: the two methods by NAME, the quality as the tier wrote it. SceneWriter calls
+/// exactly this.
+inline void writeAa(QJsonObject &sceneObj, iris::AaMethod desktop, iris::AaMethod headset, int quality)
+{
+    sceneObj[QStringLiteral("aaDesktop")] = QLatin1String(iris::aaMethodName(desktop));
+    sceneObj[QStringLiteral("aaHeadset")] = QLatin1String(iris::aaMethodName(headset));
+    sceneObj[QStringLiteral("aaQuality")] = quality;
 }
 
 } // namespace sceneformat

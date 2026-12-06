@@ -542,15 +542,13 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
             scene->giTier = ok ? int(t) : scene->giTier;
         }
     }
-    // Anti-aliasing: absent (a document written before the key existed) reads
-    // the CONSTRUCTOR's default — the fallback IS scene->antiAliasing rather
-    // than a second literal, so the reader-defaults trap (an absent-key
-    // fallback drifting away from the ctor, which is how five samples once
-    // shipped at exposure 0) cannot happen to this field again. Anything odd
-    // is rounded down to the nearest supported step (1/2/4/8).
+    // THE ANTI-ALIASING PROFILE (AA-PROFILES-1): the two methods by name and the tier's quality; an absent key keeps
+    // the CONSTRUCTOR's value (the reader-defaults trap), an unknown name is refused by name and keeps it too.
     {
-        const int aa = sceneObj.value("antiAliasing").toInt(scene->antiAliasing);
-        scene->antiAliasing = aa >= 8 ? 8 : aa >= 4 ? 4 : aa >= 2 ? 2 : 1;
+        const QString refused =
+            sceneformat::readAa(sceneObj, scene->aaDesktop, scene->aaHeadset, scene->aaQuality);
+        if (!refused.isEmpty())
+            qWarning("SceneReader: %s - the scene keeps its default", qPrintable(refused));
     }
     // Shadow-map resolution: absent or <= 0 means Auto (derive from the lights);
     // anything else is clamped to the engine's own [256, 8192] window.
@@ -653,7 +651,6 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
     scene->ssaoPower = float(qBound(0.1, sceneObj.value("ssaoPower").toDouble(scene->ssaoPower), 8.0));
     scene->ssaoRadius =
         float(qBound(0.05, sceneObj.value("ssaoRadius").toDouble(scene->ssaoRadius), 64.0));
-    scene->smaaPreset = qBound(-1, sceneObj.value("smaaPreset").toInt(scene->smaaPreset), 3);
     scene->ssrMode = qBound(0, sceneObj.value("ssrMode").toInt(scene->ssrMode), 2);
     scene->ssrMarch = qBound(0, sceneObj.value("ssrMarch").toInt(scene->ssrMarch), 2);
     scene->reflectionResolution =

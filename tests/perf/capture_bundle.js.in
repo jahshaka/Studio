@@ -76,13 +76,12 @@ world.refreshGi();
 editor.frame(8);
 
 // A PERMUTATION NOTHING HAS SEEN YET -> a shader compile inside the window.
-// MSAA IS A SHADER PROPERTY (HlmsBaseProp::MsaaSamples, set from the target's
-// sample description — SHADER_CACHE_SPEC's warm-up shape exists because of it),
-// so changing the sample count recompiles every material's shader. Measured
-// 2026-09-12: fog alone compiled NOTHING here, because the startup warm-up had
-// already produced the fog variants — the suite asks for something the warm-up
-// cannot have covered, and asks three ways (MSAA, fog, a particle system).
-world.setAntiAliasing(4);
+// Measured 2026-09-12: fog alone compiled NOTHING here, because the startup
+// warm-up had already produced the fog variants — the suite asks for something
+// the warm-up cannot have covered, and asks three ways (a chain rebuild without
+// its anti-aliasing - the window's sample count is no setting since AA-PROFILES-1 -,
+// fog, a particle system).
+world.setAntiAliasing({ desktop: "none" });
 editor.frame(8);
 world.fog({ enabled: true, density: 0.02 });
 scene.addPrimitive("sphere", { position: { x: 2, y: 1, z: 0 } });

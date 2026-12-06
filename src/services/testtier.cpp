@@ -89,8 +89,8 @@ void applyTestTier(const iris::ScenePtr &scene)
     } else if (m != Mode::Custom) {
         setPhoton(scene, true, PhotonTier(int(m)));
     }
-    // THE FOUR CHAIN FEATURES: each word switches ONE World row to its Off value (the value
-    // every Low column holds). A row the scene PINNED (world.override, an Advanced edit saved
+    // THE CHAIN FEATURES: each word switches its World rows to their Off value (the value
+    // every Low column holds; `aa` both outputs' methods to none). A row the scene PINNED (world.override, an Advanced edit saved
     // with it) is the document's choice and stays — the same rule setMode keeps. SSAO is 0 in
     // every column already (SSAO-DOUBLE-1: every tier is a GI tier), so `ssao` matters only for
     // a scene that pinned it.
@@ -98,7 +98,8 @@ void applyTestTier(const iris::ScenePtr &scene)
     static const Feature kFeatures[] = {
         { "bloom",  "bloom",        0 },
         { "ssao",   "ssao",         0 },
-        { "smaa",   "smaa",        -1 },
+        { "aa",     "aaDesktop",    0 },   // (iris::AaMethod::None)
+        { "aa",     "aaHeadset",    0 },
         { "planar", "planarBudget", 0 },
     };
     for (const Feature &f : kFeatures) {

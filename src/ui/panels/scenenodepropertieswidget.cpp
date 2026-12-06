@@ -944,7 +944,6 @@ void SceneNodePropertiesWidget::bindScene(const std::shared_ptr<iris::Scene> &sc
     worldGiPropView->setScene(scene);
     worldPostFxPropView->setSceneView(sceneView);
     worldPostFxPropView->setScene(scene);
-    worldAaPropView->setSceneView(sceneView);
     worldAaPropView->setScene(scene);
     worldShadowPropView->setSceneView(sceneView);
     worldShadowPropView->setScene(scene);

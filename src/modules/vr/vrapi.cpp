@@ -198,7 +198,9 @@ QVariantMap postFxMap(const View &view, const ViewFrames &pv)
         m[QStringLiteral("image")] = img;
     }
     m[QStringLiteral("ssao")] = fx.ssao;
-    m[QStringLiteral("smaaPreset")] = fx.smaaPreset;
+    // (the engine's AaMethod has the document's ordinals: its name is the document's)
+    m[QStringLiteral("aa")] = QLatin1String(iris::aaMethodName(iris::AaMethod(int(fx.aa))));
+    m[QStringLiteral("aaQuality")] = fx.aaQuality;
     m[QStringLiteral("ssr")] = fx.ssr;
     m[QStringLiteral("reflectionRoughnessCutoff")] = fx.reflectionRoughnessCutoff;
     m[QStringLiteral("refractions")] = fx.refractions;
@@ -603,8 +605,8 @@ QVector<VerbInfo> VrApi::verbs() const
           "meter pattern, looks and reflection row alike — except for the VR POLICY list a "
           "side-by-side stereo target cannot carry: `bloom` (the grade's multiview arm reads "
           "one bloom texture for both eyes, so one eye's highlights would glow in the other), `ssao` "
-          "(one projection for two eyes), `smaaPreset` (its search walks up to 16 texels "
-          "across the seam), `refractions` and "
+          "(one projection for two eyes), `aa` SMAA (its passes are not per eye yet: the eyes draw without "
+          "anti-aliasing whatever the project's headset method), `refractions` and "
           "`distortion` (both READ the target at an offset coordinate and fall back only at "
           "the FRAME's edges, so a refractor at an eye's nasal edge shows the other eye), "
           "`hzb`, and the looks whose geometry is measured from the frame's centre — which in "

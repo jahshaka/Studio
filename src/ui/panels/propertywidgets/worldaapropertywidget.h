@@ -17,17 +17,13 @@ For more information see the LICENSE file
 #include "irisgl/irisglfwd.h"
 
 class ComboBoxWidget;
-class LabelWidget;
-class IEditorViewport;
 struct StudioServices;
 
 /**
- * World-panel "Anti-Aliasing" section (WORLD_AA_SPEC.md phase 1): hardware
- * MSAA for the scene's viewport, Off / 2x / 4x / 8x. The choice lives on the
- * document (scene->antiAliasing, saved with the scene) and SceneMirror pushes
- * it to the engine each frame — the exact path world.setAntiAliasing() takes.
- * The driver may clamp the request (Vulkan guarantees only 1x and 4x), so when
- * the engine viewport reports a different ACHIEVED count, a row shows it.
+ * World-panel "Anti-Aliasing" section (AA-PROFILES-1): THE PROFILE, one method per output - the desktop's (every view
+ * a person looks at on the computer) and the headset's (the VR eye pair): None or SMAA. The choice lives on the
+ * document (scene->aaDesktop / aaHeadset, saved with the scene), edited through the World rows `aaDesktop` and
+ * `aaHeadset` - the exact path world.setAntiAliasing() takes. The method's quality is the render tier's: no row here.
  */
 class WorldAaPropertyWidget : public AccordianBladeWidget
 {
@@ -36,29 +32,22 @@ class WorldAaPropertyWidget : public AccordianBladeWidget
 public:
     WorldAaPropertyWidget();
     void setScene(std::shared_ptr<iris::Scene> scene);
-    /// The live viewport, for the achieved-count readback. Nullable (legacy
-    /// viewport / headless): without it the widget simply shows the request.
-    void setSceneView(IEditorViewport *sceneView);
-    /// The undo stack: MSAA is a quality-registry row, so its edits are
-    /// WorldModeCommand steps (value + pin). Nullable.
+    /// The undo stack: the profile rows are quality-registry rows, so their edits are WorldModeCommand steps (value +
+    /// pin). Nullable.
     void setServices(StudioServices *s) { services = s; }
 
-protected slots:
-    void onSamplesChanged(int row);
-
 private:
-    /// The rows, built ONCE. Selecting a scene and undoing an edit both go
-    /// through refreshRows() instead of rebuilding the blade (debt L6): the
-    /// combo the user just used is never deleted under its own signal.
+    /// The rows, built ONCE. Selecting a scene and undoing an edit both go through refreshRows() instead of rebuilding
+    /// the blade (debt L6): the combo the user just used is never deleted under its own signal.
     void build();
     void refreshRows();
+    void onMethodChanged(int which, int index);
 
+    static constexpr const char *kRowIds[2] = { "aaDesktop", "aaHeadset" };
     std::shared_ptr<iris::Scene> scene;
-    IEditorViewport *sceneView = nullptr;
     StudioServices *services = nullptr;
     bool loading = false;
-    ComboBoxWidget *samplesSelector = nullptr;
-    LabelWidget *achievedRow = nullptr;
+    ComboBoxWidget *methodSelectors[2] = { nullptr, nullptr };
 };
 
 #endif // WORLDAAPROPERTYWIDGET_H

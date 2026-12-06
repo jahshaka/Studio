@@ -1570,7 +1570,6 @@ GltfExporter::Result GltfExporter::exportScene(const iris::ScenePtr &scene, cons
         skyLight["tint"] = qtstd::toQColor(sky->color).name();
         jahScene["skyLight"] = skyLight;
     }
-    jahScene["antiAliasing"] = scene->antiAliasing;
     if (scene->giMode != iris::GiMode::OFF)
         jahScene["gi"] = QStringLiteral("engine-only (mode %1)").arg(int(scene->giMode));
     if (!scene->ambientMusicGuid.empty() && !musicPath.isEmpty()) {

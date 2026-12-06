@@ -96,7 +96,7 @@ inline QStringList needs()
 inline bool needs(const QString &what) { return needs().contains(what.toLower()); }
 
 /// THE FIVE SWITCHABLE FEATURES (TEST-NEEDS-1): every one a test-tier process boots OFF unless
-/// JAHSHAKA_TEST_NEEDS names it — Photon, bloom, SSAO, SMAA and the planar mirrors
+/// JAHSHAKA_TEST_NEEDS names it — Photon, bloom, SSAO, the anti-aliasing (`aa`) and the planar mirrors
 /// (worldmodes::applyTestTier holds the row each word switches). Shadows, the sun and Atom are
 /// never switchable: they are the scene, not a feature of the chain. `none` is the explicit
 /// empty list — "this process reads no picture" — and stands alone. Every app-binary ctest row
@@ -106,7 +106,7 @@ inline bool needs(const QString &what) { return needs().contains(what.toLower())
 inline QStringList switchable()
 {
     return { QStringLiteral("photon"), QStringLiteral("bloom"), QStringLiteral("ssao"),
-             QStringLiteral("smaa"), QStringLiteral("planar") };
+             QStringLiteral("aa"), QStringLiteral("planar") };
 }
 constexpr const char *kNoNeeds = "none";
 /// "" when `words` is a valid declaration, else what is wrong with it.
@@ -128,7 +128,7 @@ inline QString needsError(const QStringList &words)
 
 namespace worldmodes {
 /// THE PROCESS'S TEST TIER on a scene (src/services/testtier.cpp): setMode to the tier, then every
-/// switchable feature JAHSHAKA_TEST_NEEDS does not name OFF — Photon, bloom, SSAO, SMAA, the
+/// switchable feature JAHSHAKA_TEST_NEEDS does not name OFF — Photon, bloom, SSAO, the anti-aliasing, the
 /// planar mirrors (TEST-NEEDS-1; WORLD-MODE-1 began it with the first two) — and Photon ON at
 /// the tier's own Photon tier when it is named. A pinned row is the document's and stays — the
 /// switch writes neither it nor its backing field (a pin on giMode leaves Photon as the
