@@ -1575,6 +1575,28 @@ add_test(NAME engine.gather_nee_uniform COMMAND test_gather_nee_uniform)
 set_tests_properties(engine.gather_nee_uniform PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.gather_nee_uniform)
 
+# engine.reflect_mis_expectation / engine.reflect_white_furnace (REFLECT-ESTIMATOR-1 stage 0b) — THE REFLECTION's LOBE
+# ESTIMATOR IS UNBIASED: E[ NEE + MIS ] = E[ BRDF only ] over alpha 0.01-0.6 x mu 0.05-1 at one cone target, and the draw's
+# gain integrates a white field to 1 (g = N and a geometric normal tilted 15 degrees): the shipped jah_reflect_draw.glsl,
+# jah_gather_nee.glsl and jah_rq_emitters.glsl compiled as C++ (the shim), rq_reflect.comp's gate and combination modelled;
+# the laws and the quadratures' own bound in test_reflect_mis.cpp. CPU only (-O2: the quadratures draw millions of times).
+add_executable(test_reflect_mis test_reflect_mis.cpp)
+set_target_properties(test_reflect_mis PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_compile_options(test_reflect_mis PRIVATE -O2)
+# (jah_rq_emitters.glsl includes jah_gather_nee.glsl by name: found here, its guard already defined by the shim's text)
+target_include_directories(test_reflect_mis PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include)
+jah_glsl_as_cpp(test_reflect_mis OUT jah_reflect_mis_texts.h
+    PIECES "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_reflect_draw.glsl"
+           "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_gather_nee.glsl"
+           "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_rq_emitters.glsl"
+    OUT_PARAMS 1 ARRAYS 0 OUT_VEC3 2 OUT_BOOL 2)
+add_test(NAME engine.reflect_mis_expectation COMMAND test_reflect_mis mis)
+add_test(NAME engine.reflect_white_furnace COMMAND test_reflect_mis furnace)
+set_tests_properties(engine.reflect_mis_expectation engine.reflect_white_furnace PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.reflect_mis_expectation)
+jah_no_display(engine.reflect_white_furnace)
+jah_builds(test_reflect_mis ROWS engine.reflect_mis_expectation engine.reflect_white_furnace)
+
 # lobe_picture (MATERIAL-ENERGY-1 stage 0; a TOOL, no row) — the owner's before/after PNG of the lobe, rendered through
 # engine.lobe_energy's own code path (tests/support/lobe_energy.h) and the viewport's display chain (thumbnailgrade.h).
 # Run by hand: lobe_picture <out.png>

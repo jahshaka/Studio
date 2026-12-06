@@ -368,6 +368,16 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/nee_firefly
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.nee_firefly PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.nee_pair (REFLECT-ESTIMATOR-1 stage 0b) - THE NEE + MIS HAS THE BRDF-ONLY ESTIMATOR's EXPECTATION, the
+    # card guard of the shipped gate (engine.reflect_mis_expectation models it): photon-rough 480x270, the rays alone,
+    # the rest's 4,096-sample reference with reflect.nee 1 and 0 - every strip's mean within 4 x the two references'
+    # combined SE; CONTROL: NEE rays drawn and meeting the emitter on, none off (nee_pair.sh). Two jahlab sessions,
+    # about 8,700 frames.
+    jah_gpu_row(rtreflect.nee_pair CLASS engine FRAMES 8700
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/nee_pair.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/nee_pair
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.nee_pair PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.contact (PHOTON-7 stage 6, AB E15 / ONE_PICTURE C3; READ_A findings 1-2) - THE CONTACT MEETS ITS
     # REFLECTION AND NO RAY HITS ITS OWN SURFACE: the post foot's reflection starts at the contact line and its top edge
     # lies where the mirror puts it (the lifted mirror), within 1 px, from
