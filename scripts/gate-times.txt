@@ -835,3 +835,4 @@ gi.sealed_store_sky 6.91  solo 2026-12-04 at ec22fb1ba (spec.sh reprice, run 202
 gi.hit_on_plane 0.83  solo 2026-12-04 at 7e6353622 (spec.sh reprice, run 20261204T134609-7e6353622-p4061727, load 1.49/28)
 gi.walk_rough.nm 23.91  by hand (spec.sh reprice, 2026-12-06)
 gi.walk_rough.nm_starts 14.96  by hand (spec.sh reprice, 2026-12-06)
+lab.verb_files 3.28  solo 2026-12-06 at 67b2f0fea (spec.sh reprice, run 20261206T042124-67b2f0fea-p2614182, load 1.77/28)
