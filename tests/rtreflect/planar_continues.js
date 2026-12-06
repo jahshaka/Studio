@@ -1,6 +1,6 @@
 // rtreflect.planar_continues (REFLECT-ESTIMATOR-1 stage 3b; the lead's ruling 8 (b) on stage 1's B2) — A PLANAR MIRROR
-// REFLECTS FOR EVERY READER: a ray that meets an ARMED planar mirror (engine.planar.setReflector: the instance's
-// kGpuPlanar) is answered as at the same mirror DISARMED - the store at the hit and one mirror ray (jahHitRadianceStore's
+// REFLECTS FOR EVERY READER: a ray that meets an ARMED planar mirror (engine.planar.setReflector: Ogre's planar
+// reflector - no ray reads it since 3b deleted its instance flag) is answered as at the same mirror DISARMED - the store at the hit and one mirror ray (jahHitRadianceStore's
 // near-mirror continuation) - whoever shot it: the reflection's C2 draw, the gather's probe rays, the continuation.
 // Run by jahengine (--test-doors: the arms reflect.screenOff and reflect.restReference).
 // THE FIXTURE (stage 1's B2, spikes/reflect-estimator-1/s1/b2.js): a glossy metal floor (roughness 0.15: the camera's

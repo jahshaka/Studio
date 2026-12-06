@@ -235,7 +235,7 @@ set_tests_properties(rtreflect.composed_read_letterbox PROPERTIES TIMEOUT 60 LAB
 # rtreflect.planar_continues (REFLECT-ESTIMATOR-1 stage 3b; the lead's ruling 8 (b) on stage 1's B2) — A PLANAR MIRROR
 # REFLECTS FOR EVERY READER: stage 1's B2 fixture (a glossy floor, a rough metal plate, a mirror ceiling and a lamp) in
 # three scenes rendered together - the mirror ARMED (engine.planar.setReflector), DISARMED, and NONE - each view's
-# 4,096-sample rest reference, the rays alone; the armed and disarmed references agree in radiance within 4 x their
+# rest reference (1,200 frames: not complete - the two streams' own noise stays in the paired SE), the rays alone; the armed and disarmed references agree in radiance within 4 x their
 # paired SE over the plate seen in the floor (C2 at the plate) and the plate seen directly (the probes' rays); CONTROL:
 # the disarmed against no mirror differs by more than 4 SE in both (planar_continues.js). 1,200 frames (the fewest its law
 # needs: at 4,400 the row ran 12.04 s over the engine class's 10; at 1,200 the red reads -25.96 / -38.44 SE, the controls
@@ -244,6 +244,16 @@ jah_gpu_row(rtreflect.planar_continues CLASS engine FRAMES 1200
          COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/planar_continues.js" --test-doors --name rtreflect.planar_continues
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(rtreflect.planar_continues PROPERTIES TIMEOUT 60 LABELS "engine")
+
+# rtreflect.nee_pane_pair (REFLECT-ESTIMATOR-1 ruling 11, the final read's F1) — THE REFLECTION's NEE AND ITS BRDF DRAW
+# ESTIMATE ONE LIGHT BEHIND A PANE: a glossy floor reflecting a small bright emitter through a fade pane (T 0.5), three
+# views one after another (NEE on, NEE off, NEE on without the pane), each its own rest reference, the rays alone; NEE
+# on = off in radiance within 4 x their paired SE over the floor's band; CONTROL: without the pane the band reads brighter
+# by more than 4 SE (nee_pane_pair.js). 3 x 1,200 frames.
+jah_gpu_row(rtreflect.nee_pane_pair CLASS engine FRAMES 3600
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/nee_pane_pair.js" --test-doors --name rtreflect.nee_pane_pair
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(rtreflect.nee_pane_pair PROPERTIES TIMEOUT 60 LABELS "engine")
 
 # rtreflect.walk_world / rtreflect.walk_world_hybrid (PHOTON-7 stage 6 commit 7; the lead's rulings: two arms after
 # REFLECT-MOVING-1, round 5's measures; PHOTON-7-9A: the hybrid - screen first, then rays - is the one shape) — THE REFLECTION'S
