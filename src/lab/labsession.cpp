@@ -1346,13 +1346,15 @@ bool Session::exec(const Command &c)
         o << "LAB CARDS TOTAL " << cards.size() << " cards on " << by.size() << " objects (cache frame " << cacheFrame
           << "; @N = frames since the face was last read)\n";
         if (a0.empty()) std::printf("%s", o.str().c_str());
-        else {
-            QString path = QString::fromStdString(a0);
-            if (QFileInfo(path).isRelative()) path = QDir(mOpt.dataRoot).filePath(path);
-            std::ofstream out(path.toStdString(), std::ios::app);
+        else if (!ok) {
+            // (no file before the check passes - the read failed: LAB-PATHS-2, ruling 17)
+            labFail("LAB FAILED cards: no card radiance read back (no file written)\n");
+        } else {
+            const std::string path = verbFile(a0);
+            std::ofstream out(path, std::ios::app);
             out << o.str();
-            ok = ok && bool(out);
-            std::printf("LAB CARDS -> %s\n", qPrintable(path));
+            ok = bool(out);
+            std::printf("LAB CARDS -> %s\n", path.c_str());
         }
     } else if (c.verb == "save") {
         Jlab j = mJlab;
@@ -1853,13 +1855,12 @@ bool Session::monitor(const Command &c)
         labFail("LAB REFUSED monitor: '%s' is not x,y,z,tx,ty,tz\n", c.args[2].c_str());
         return false;
     }
-    // (a relative file is the data root's, as every other verb's that writes one - it used to land in the cwd)
-    QString path = QString::fromStdString(c.args[1]);
-    if (QFileInfo(path).isRelative()) path = QDir(mOpt.dataRoot).filePath(path);
-    std::FILE *out = std::fopen(path.toStdString().c_str(), "w");
-    if (!out) { labFail("LAB FAILED monitor: cannot write %s\n", qPrintable(path)); return false; }
+    // (the data root's file, opened only after the tee's check passed: a failed call leaves none - LAB-PATHS-2, ruling 17)
     const unsigned tee = mEngine->openMonitorTee();
-    if (!tee) { std::fclose(out); labFail("LAB FAILED monitor: the engine opened no monitor tee\n"); return false; }
+    if (!tee) { labFail("LAB FAILED monitor: the engine opened no monitor tee\n"); return false; }
+    const std::string path = verbFile(c.args[1]);
+    std::FILE *out = std::fopen(path.c_str(), "w");
+    if (!out) { mEngine->closeMonitorTee(tee); labFail("LAB FAILED monitor: cannot write %s\n", path.c_str()); return false; }
     // THE LEVEL AS THE HOST LAST SET IT (Engine::frameMonitor), never the published frame's: on the calling thread a
     // request applies at the call, and the published record says so only after the next frame - a second `monitor`
     // right after the first read the first one's Review there, never switched the monitor on and got no record
@@ -2068,7 +2069,7 @@ bool Session::monitor(const Command &c)
     line("frame:overlap", overlapAll);
     for (const auto &kv : per) line(kv.first, kv.second);
     std::fclose(out);
-    std::printf("LAB MONITOR %d of %d frames (tail %d) -> %s\n", index, int(measured.size()), tail, qPrintable(path));
+    std::printf("LAB MONITOR %d of %d frames (tail %d) -> %s\n", index, int(measured.size()), tail, path.c_str());
     std::fflush(stdout);
     if (index != int(measured.size())) {
         labFail("LAB FAILED monitor: %d of the %d frames' records came back within %d tail frames\n", index,

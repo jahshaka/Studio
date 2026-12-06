@@ -47,9 +47,10 @@ jah_gpu_row(lab.script_stops CLASS engine FRAMES 3
 set_tests_properties(lab.script_stops PROPERTIES TIMEOUT 60 LABELS "lab")
 
 # lab.verb_files (LAB-PATHS-1, the lead's ruling 13) — A VERB's FILE IS THE DATA ROOT's AND EXISTS ONLY WHEN THE VERB ANSWERED:
-# from an empty cwd, colourpick and histdump whose checks fail leave no file anywhere; sideshares (the control) writes
-# <data root>/ss.txt, never the cwd's (verb_files.sh). One session of 2 frames on photon-contact at 320x180.
-jah_gpu_row(lab.verb_files CLASS engine FRAMES 2
+# from an empty cwd, colourpick and histdump whose checks fail leave no file anywhere; sideshares, pick, and colourpick and
+# histdump with their arms on (LAB-PATHS-2) write under the data root, never the cwd (verb_files.sh). One session of 13
+# frames on photon-contact at 320x180.
+jah_gpu_row(lab.verb_files CLASS engine FRAMES 13
     COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/verb_files.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/verb_files
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(lab.verb_files PROPERTIES TIMEOUT 60 LABELS "lab")
