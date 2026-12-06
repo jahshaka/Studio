@@ -550,8 +550,9 @@ if(TARGET jahlab)
     # rtreflect.walk_real_change.step / .particles (REDS-C8, the lead's rulings 17 (i), 17'' and 20 (a)) - A REAL CHANGE IS
     # NEVER LAGGED BY THE SHOWN PIXEL's WALK (rq_reflect_walk.comp), one case a row: .step - the lamp stepped 4x mid-walk
     # shows on the mirror in its first frame (> 1 code) and the walk stays off until the rest stops again; .particles - an
-    # emitter playing before the mirror at rest (the bloom off) is never walked nor smeared (OgreScene::rasterChangeSerial);
-    # its control session, the same without the emitter, walks the glossy panes.
+    # emitter playing before the mirror at rest (the bloom off) is never walked nor smeared and the release fires under it
+    # (the coverage mark, ruling 22'); a frozen session measures the step a cover leaves unwalked; .clocked - a scrolling
+    # material keeps the wait (the walk never runs, the release waits).
     # walk_real_change.sh says the laws and controls. The AA's input judged (`row smaa -1`). 960x540; FRAMES from the runs.
     jah_gpu_row(rtreflect.walk_real_change.step CLASS engine FRAMES 793
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_real_change.sh $<TARGET_FILE:jahlab>
@@ -561,6 +562,10 @@ if(TARGET jahlab)
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_real_change.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change_particles particles
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.walk_real_change.step rtreflect.walk_real_change.particles PROPERTIES TIMEOUT 60
-                         LABELS "engine")
+    jah_gpu_row(rtreflect.walk_real_change.clocked CLASS engine FRAMES 713
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_real_change.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change_clocked clocked
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.walk_real_change.step rtreflect.walk_real_change.particles
+                         rtreflect.walk_real_change.clocked PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
