@@ -22,45 +22,59 @@
 #              OgreScene::rasterChangeSerial): `particles` before the mirror, the clock running (`play on`), the view still,
 #              the bloom off (`row bloom 0`: it runs after the walk and spreads the bright quads' glow over the mirror
 #              every frame - measured 3-6 codes on ~20,000 mirror pixels a frame with the walk running: a post the walk
-#              never bounds, as the AA), and the floor panes rough (roughness 1: past the reflection's gate) - a glossy
-#              pane's screen-traced reflection sees the quads in the last frame's picture, so its texels never stop and the
-#              walk's window never opens (measured: 2,860 texels still active at frame 600) - the serial would be unasked;
-#              the mirror's own rays leave the screen toward the camera and read the rays alone. THE LAW: the walk never runs (refl_walk 0) and on every rest frame the mirror
-#              moves by more than one code (the particles shown as they move). CONTROLS: the view rests on at least 50
-#              frames AND its rest stops inside the window (the read-back active count 0) - the walk's window would open.
+#              never bounds, as the AA). The floor panes keep their own roughness (0.1 and 0.3, under the reflection's ray
+#              cutoff, PostFx::reflectionRoughnessCutoff 0.4: REFLECTION-ANSWERED, the walk's pixels) and the hybrid's
+#              screen half is off (`arm reflect.screenOff 1`, in both sessions): a glossy pane's screen half reads the
+#              quads in the last frame's picture, so its texels never stop within a row (measured: 373 still active at
+#              frame 1,500) and the walk would be held off by the REST, the serial unasked; the rays read no particle.
+#              THE LAW: the walk never runs (refl_walk 0) and on every rest frame the mirror moves by more than one code
+#              (the particles shown as they move). CONTROLS: the view rests on at least 50 frames, and its rest stops
+#              inside the window (the read-back active count 0: the window would open); and A SECOND SESSION, the same
+#              without the particles, where the walk RUNS on the panes - a walk frame with glossy pixels moving
+#              (glossy_changed > 0, CODING_RULES § 6: a zero pass carries an arm that reads non-zero).
 # RED ONCE (spikes/reds-c8/red-once/rtreflect.walk_real_change.*.txt): step - the walk left running across a real change
 # and its window never closed; particles - the raster-change serial off.
-# usage: walk_real_change.sh <jahlab> <work dir> step|particles [<lab line>...]   (the lines go before the case's own)
+# usage: walk_real_change.sh <jahlab> <work dir> step|particles [<lab line>...]   (the lines go before each session's own)
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}; CASE=${3:?step or particles}; shift 3
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
 rm -rf "$WD"; mkdir -p "$WD"
 V=-1.2,1.8,3.4,0,0.5,-3
 K=380   # the step's window frame: after the release (~312 frames after the stop) and before its hold (~457)
+CONTROL=()
 case "$CASE" in
     step)      N=$((K + 400)); LINES=("atframe $K lamp lamp intensity 32") ;;
-    particles) N=600; LINES=("row bloom 0" "material pane-r0.1 roughness 1" "material pane-r0.3 roughness 1"
-                             "particles 0,1.4,-3.5" "play on") ;;
+    particles) N=700; LINES=("arm reflect.screenOff 1" "row bloom 0" "particles 0,1.4,-3.5" "play on")
+               CONTROL=("arm reflect.screenOff 1" "row bloom 0") ;;
     *) echo "FAIL: case '$CASE' (step | particles)"; exit 1 ;;
 esac
-{ for l in "$@" "${LINES[@]}"; do printf '%s\n' "$l"; done
-  printf 'row smaa -1\nroutes gather reflection store\ncamera %s\nstillness teleport:%s/hold:12 %d out=rel\nquit\n' "$V" "$V" "$N"; } > "$WD/$CASE.lab"
-"$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/$CASE" --env photon-sealed --script "$WD/$CASE.lab" > "$WD/$CASE.log" 2>&1
-rc=$?
-grep -E '^LAB (ROUTES|END|FAILED|REFUSED|ATFRAME|PARTICLES|PLAY)' "$WD/$CASE.log" | sed "s/^/  $CASE: /"
-[ $rc -eq 0 ] || { echo "FAIL: $CASE: jahlab exited $rc"; tail -5 "$WD/$CASE.log"; }
-python3 -I - "$WD" "$CASE" "$K" "$rc" <<'PY'
+session() {   # <name> <lab line>...
+    local name=$1; shift
+    { for l in "${PRE[@]}" "$@"; do printf '%s\n' "$l"; done
+      printf 'row smaa -1\nroutes gather reflection store\ncamera %s\nstillness teleport:%s/hold:12 %d out=rel\nquit\n' "$V" "$V" "$N"; } > "$WD/$name.lab"
+    "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/$name" --env photon-sealed --script "$WD/$name.lab" > "$WD/$name.log" 2>&1
+    local rc=$?
+    grep -E '^LAB (ROUTES|END|FAILED|REFUSED|ATFRAME|PARTICLES|PLAY)' "$WD/$name.log" | sed "s/^/  $name: /"
+    [ $rc -eq 0 ] || { echo "FAIL: $name: jahlab exited $rc"; tail -5 "$WD/$name.log"; }
+    RCS="$RCS $rc"
+}
+PRE=("$@"); RCS=""
+session "$CASE" "${LINES[@]}"
+[ "$CASE" = particles ] && session control "${CONTROL[@]}"
+python3 -I - "$WD" "$CASE" "$K" $RCS <<'PY'
 import csv, os, sys
-wd, case, K, rc = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
-fails = ["jahlab exited %s" % rc] if rc != "0" else []
+wd, case, K, rcs = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4:]
+fails = ["jahlab exited %s" % rc for rc in rcs if rc != "0"]
 def i(r, k):
     return int(float(r[k]))
-rows = None
-try:
-    rows = [r for r in csv.DictReader(open(os.path.join(wd, case, "stillness", "rel.tsv")), delimiter='\t')
-            if r['window'] in ('walk', 'teleport')]
-except OSError as e:
-    fails.append("the stillness door wrote no table (%s)" % e)
+def table(name):
+    try:
+        return [r for r in csv.DictReader(open(os.path.join(wd, name, "stillness", "rel.tsv")), delimiter='\t')
+                if r['window'] in ('walk', 'teleport')]
+    except OSError as e:
+        fails.append("the stillness door wrote no table for %s (%s)" % (name, e))
+        return None
+rows = table(case)
 if rows is not None and (len(rows) < 2 or i(rows[1], 'mirror_px') == 0):   # (frame 0, the stop, is the baseline)
     fails.append("(control) no mirror pixel measured in the window")
     rows = None
@@ -108,6 +122,14 @@ if rows is not None and case == "particles":
         fails.append("the walk ran while particles played at frames %s (the raster change missed)" % walked[:8])
     if smeared:
         fails.append("the mirror moved at most one code at rest frames %s: the particles are smeared" % smeared[:8])
+    ctl = table("control")
+    if ctl is not None:
+        walking = [k for k in range(1, len(ctl)) if i(ctl[k], 'refl_walk') == 1 and i(ctl[k], 'glossy_changed') > 0]
+        print("particles: (control) without the particles the walk ran on %d frames with the panes' pixels moving, from %s "
+              "(%s glossy pixels on its first)" % (len(walking), walking[:1], i(ctl[walking[0]], 'glossy_changed')
+                                                   if walking else 0), flush=True)
+        if not walking:
+            fails.append("(control) without the particles the walk never ran on the panes: the case proves nothing")
 for f in fails:
     print("FAIL:", f, flush=True)
 name = "rtreflect.walk_real_change.%s" % case
