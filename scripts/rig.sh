@@ -242,6 +242,11 @@ cmd_run() {
         rc=$?
         [ "$rc" = 0 ] || { JAH_RIG_USER=$$ cmd_down release > /dev/null; return $rc; }
     else
+        # (ITS BUILD BEFORE THE HOLD, the lead's ruling 27 (b): the warm-up's binaries, when the rows need a boot, built here -
+        # the warm-up inside the hold builds nothing; a failed build ends the call, no hold asked)
+        env -u DEBUGINFOD_URLS JAH_CPUS="$c" taskset -c "$c" python3 "$here/row_boots.py" --build-first -- "${run[@]}"
+        rc=$?
+        [ "$rc" = 0 ] || { JAH_RIG_USER=$$ cmd_down release > /dev/null; return $rc; }
         run=(python3 "$here/row_boots.py" --warm -- "${run[@]}")
     fi
     # (DISPLAY is the rig's for the LOCK too, URGENT #195's guard: with the caller's inherited :0 the lock said "unset" on

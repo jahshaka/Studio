@@ -21,7 +21,11 @@ never cold-on. Boots come in the warm-up's order.
                                   them now, nested in the hold, before any row) - then <cmd> is run. The cache root the rows
                                   read: JAH_SHADER_CACHE_ROOT when set, else the root the tree's warm-up recorded
                                   (<build>/tests/.shadercache-root, fresh_home.sh's own rule). A warm-up that fails or refuses:
-                                  its exit, its one line to run, and no row run.
+                                  its exit, its one line to run, and no row run. It BUILDS NOTHING (JAH_BUILT_FIRST to the
+                                  warm-up): its binaries were built by --build-first before the hold.
+  row_boots.py --build-first -- <cmd>   BEFORE A LONG HOLD (rig.sh run; the lead's ruling 27 (b)): when the rows <cmd> runs
+                                  need any boot, the warm-up's binaries (the app, jahlab) built under the box's place
+                                  (row_targets.ensure) - never inside the card's hold. exit 0, 2 a build failed.
   row_boots.py --warm-only -- <cmd>   BEFORE A SHORT HOLD (rig.sh run --short): the same warm-up, then exit with its code -
                                   <cmd> not run. A short hold holds only its row (P1-NRC1-S5: a cold warm-up inside a --short 60
                                   hold held the card 111 s, an OVERRUN charged to its caller); the cold boots each take the
@@ -116,19 +120,43 @@ def rows_of(cmd, cwd):
     return None, []
 
 
-def warm(cmd, cwd, where="inside this hold, before any row (URGENT #261; a cold boot runs now, nested in the hold)"):
-    """The warm-up the rows of `cmd` need, run before them (rc 0: warm now, or nothing to warm)."""
+def needs(cmd, cwd):
+    """(build dir, rows, the ctest listing, the boots they need - () none, None the listing unread) of `cmd`'s rows"""
     bd, rows = rows_of(cmd, cwd)
     if not rows:
-        return 0
+        return bd, rows, None, ()
     doc = row_targets.ctest_doc(bd)
-    boots = boots_for(rows, row_boots(bd, doc) if doc is not None else None)
+    return bd, rows, doc, boots_for(rows, row_boots(bd, doc) if doc is not None else None)
+
+
+def build_first(cmd, cwd):
+    """THE WARM-UP's BUILD, BEFORE THE CARD's HOLD (the lead's ruling 27 (b), FINAL-READ-641a4a2b9.md R1: the warm-up rig.sh
+    asks inside its hold built its binaries there - a build place asked, on a full box WAITED for, with the card held and idle):
+    when the rows of `cmd` need any boot, the binaries warm-app-cache.sh keys on and boots - the app, jahlab - are built here
+    (row_targets.ensure, under the box's place), and the warm-up inside the hold is told so (JAH_BUILT_FIRST: it builds
+    nothing). rc 0 built or nothing to build, 2 a build failed."""
+    bd, rows, _, boots = needs(cmd, cwd)
+    if boots == ():
+        return 0
+    exes = [e for e in (os.path.join(bd, "bin", "Jahshaka"), os.path.join(bd, "bin", "jahlab")) if os.path.exists(e)]
+    if not exes:   # (none there: nothing of this build to check - the warm-up says what it lacks, as before)
+        return 0
+    ok, lines = row_targets.ensure(exes, cwd)
+    for ln in lines:
+        print(f"rig.sh: the warm-up's binaries, before the hold - {ln}", flush=True)
+    return 0 if ok else 2
+
+
+def warm(cmd, cwd, where="inside this hold, before any row (URGENT #261; a cold boot runs now, nested in the hold)", built=False):
+    """The warm-up the rows of `cmd` need, run before them (rc 0: warm now, or nothing to warm). `built`: its binaries were
+    built before the hold (build_first) - the warm-up builds nothing."""
+    bd, rows, doc, boots = needs(cmd, cwd)
     if boots == ():
         return 0
     # cold-on FOR THE COLD ROWS THIS RUN REACHES (--cold-of), never every cold row of the tree; the listing unread: every one
     narrow = ["--cold-of", ",".join(cold_of(bd, rows, doc))] if boots and "cold-on" in boots else []
     boots = boots or BOOTS
-    env = dict(os.environ)
+    env = dict(os.environ, **({"JAH_BUILT_FIRST": "1"} if built else {}))
     if "JAH_SHADER_CACHE_ROOT" not in env:
         try:
             with open(os.path.join(bd, "tests", ".shadercache-root"), errors="replace") as f:
@@ -152,12 +180,18 @@ def main(argv):
             print(__doc__, file=sys.stderr)
             return 64
         return warm(cmd, os.getcwd(), "BEFORE the short hold (its cold boots each take the card themselves)")
+    if argv[:1] == ["--build-first"]:
+        cmd = argv[2:] if argv[1:2] == ["--"] else argv[1:]
+        if not cmd:
+            print(__doc__, file=sys.stderr)
+            return 64
+        return build_first(cmd, os.getcwd())
     if argv[:1] == ["--warm"]:
         cmd = argv[2:] if argv[1:2] == ["--"] else argv[1:]
         if not cmd:
             print(__doc__, file=sys.stderr)
             return 64
-        rc = warm(cmd, os.getcwd())
+        rc = warm(cmd, os.getcwd(), built=True)   # (rig.sh ran --build-first before the hold)
         if rc:
             return rc
         sys.stdout.flush()
