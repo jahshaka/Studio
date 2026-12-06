@@ -848,7 +848,15 @@ std::string Session::statusJson()
           << ",\"restCapped\":" << rq.reflectRestCapped << ",\"emitters\":" << rq.reflectEmitters << ",\"portals\":" << rq.reflectPortals
           << ",\"emittersOver\":" << rq.reflectEmittersOver << ",\"neeRays\":" << rq.reflectNeeRays
           << ",\"neeHits\":" << rq.reflectNeeHits << ",\"restNeedMax\":" << rq.reflectRestNeedMax
-          << ",\"restStopVMax\":" << rq.reflectRestStopVMax << "}";
+          << ",\"restStopVMax\":" << rq.reflectRestStopVMax;
+        // ...and THE SKY's PORTALS (RayQueryStatus::reflectPortalTable; REFLECT-ESTIMATOR-1 0c: rtreflect.c2_pair's case)
+        // - each its sphere's centre and radius, [x, y, z, r]
+        o << ",\"portalTable\":[";
+        for (size_t i = 0; i < rq.reflectPortalTable.size(); ++i) {
+            const RayQueryStatus::ReflectEmitter &e = rq.reflectPortalTable[i];
+            o << (i ? "," : "") << "[" << e.centre[0] << "," << e.centre[1] << "," << e.centre[2] << "," << e.radius << "]";
+        }
+        o << "]}";
     }
     o << "}";
     return o.str();

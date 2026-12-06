@@ -30,6 +30,7 @@ frames 30
 stillness teleport:$P/hold:1 30 age=1 trail=1 dump=geo out=geo"
     cat > "$WD/$run.lab" <<EOF
 $geo
+routes gather reflection
 row reflectionRoughnessCutoff 100
 arm reflect.screenOff 1
 arm reflect.restReference 1
