@@ -469,4 +469,38 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/sky_invariant_hold hold
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.sky_invariant.first rtreflect.sky_invariant.hold PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.flat_mirror (FLAT-MIRROR-1 stage 2; the lead's rulings spikes/flat-mirror-1/RULINGS.md 1 and 3) - A FLAT
+    # MIRROR's IMAGE IS THE MIRRORED CAMERA's PICTURE: jahlab's flat-mirror at 480x270, the real view against the camera
+    # reflected about the panel's plane, flipped in x (flat_mirror.sh says the derivations, flat_mirror.py the laws).
+    # SPLIT BY PROOF (RULINGS.md 3): .held SETS UP the fixture - one session holding both views twice, the second time on
+    # the lobe draw's seed 7919 (8,561 frames, LAB END); .image (the share over 2 codes within the same run's noise pair),
+    # .edges (the mirrored checker off its analytic edges) and .sparkles (LAW 1's family-wise max at rest) each REQUIRE it
+    # and read its pictures, booting nothing; .clean (no card) removes them after every part that ran. .moving stands
+    # alone: the walk's seed twins (two sessions). (each part by name: a loop's variable sends the selector to the whole
+    # directory - HARNESS-2's rule)
+    jah_gpu_row(rtreflect.flat_mirror.held CLASS engine FRAMES 8561
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror held
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.flat_mirror.held PROPERTIES TIMEOUT 60 LABELS "engine"
+                         FIXTURES_SETUP rtreflect_flat_mirror_held)
+    jah_gpu_row(rtreflect.flat_mirror.image CLASS engine FRAMES 0
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror image
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    jah_gpu_row(rtreflect.flat_mirror.edges CLASS engine FRAMES 0
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror edges
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    jah_gpu_row(rtreflect.flat_mirror.sparkles CLASS engine FRAMES 0
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror sparkles
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.flat_mirror.image rtreflect.flat_mirror.edges rtreflect.flat_mirror.sparkles PROPERTIES
+                         TIMEOUT 60 LABELS "engine" FIXTURES_REQUIRED rtreflect_flat_mirror_held)
+    add_test(NAME rtreflect.flat_mirror.clean
+             COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh - ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror clean)
+    set_tests_properties(rtreflect.flat_mirror.clean PROPERTIES TIMEOUT 60 LABELS "engine"
+                         FIXTURES_CLEANUP rtreflect_flat_mirror_held)
+    jah_no_display(rtreflect.flat_mirror.clean)
+    jah_gpu_row(rtreflect.flat_mirror.moving CLASS engine FRAMES 3012
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror_moving moving
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.flat_mirror.moving PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
