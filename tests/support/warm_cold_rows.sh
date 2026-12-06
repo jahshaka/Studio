@@ -32,12 +32,6 @@
 # (tests/support/cold_setups.py), run INSIDE the row's hold before its command, through ctest itself (`ctest -R ^(<setups>)$
 # -FC .*`: their own setups included, no cleanup - the setup's product is what the row reads); a setup that fails leaves the
 # row NOT PRIMED ("its fixture's setup FAILED": exit 1 below, the row named). Without the variable (a toy) none is looked for.
-# A SETUP's FIRST RUN IN A COLD PRIME IS NO VERDICT (the lead's item 25, 2026-12-06; CODING_RULES § 5 "a TIMEOUT on a cold cache
-# is NO VERDICT": REDS-C8's warm-up ended exit 1 when shadercache.corrupt_layer.cold, the setup of .ceiling and .count, hit its own
-# 15-s jahengine bound on a cold driver cache - reds-c8 tests/warm-logs/20261206T134424-3822229-cold-on/cold-on.log:31-32): a
-# setup that fails is run ONCE more in the same hold (the first run stored its compiles), and only that second result counts.
-# ctest says Failed for a row's own bound as for any red (no result tells a timeout from it), so any first failure gets the one
-# warm run; a setup red on its warm run leaves the row NOT PRIMED as before.
 # EXIT: 0 every row run PRIMED; 1 a prime CRASHED, ABANDONED its builds or its fixture's setup FAILED (a defect: the row's own, never environmental); 75
 # the card stayed held past a row's wait or the call's end came - the rows left are named and the next call primes them.
 # THE STARTUP SEEDS' OWN FRESHNESS (URGENT #139): a seed row (its command `... --seed [--seed-dir <name>]`) keys its seed on
@@ -116,11 +110,8 @@ while IFS= read -r -u 3 line; do
           bash -c 'dl=$1; su=$2; cdir=$3; shift 3
               if [ -n "$su" ]; then
                   echo "cold-setup: $su"
-                  re="^($(printf "%s" "$su" | sed "s/[.]/[.]/g"))\$"
-                  ctest --test-dir "$cdir" -R "$re" -FC ".*" --output-on-failure || {
-                      echo "cold-setup: its first run FAILED COLD (ctest exit $?) - NO VERDICT: run ONCE more, warm; its second result counts"
-                      ctest --test-dir "$cdir" -R "$re" -FC ".*" --output-on-failure ||
-                          { echo "cold-setup: FAILED (ctest exit $?)"; exit 1; }; }
+                  ctest --test-dir "$cdir" -R "^($(printf "%s" "$su" | sed "s/[.]/[.]/g"))\$" -FC ".*" --output-on-failure ||
+                      { echo "cold-setup: FAILED (ctest exit $?)"; exit 1; }
               fi
               b=$(( dl - $(date +%s) )); [ "$b" -ge 1 ] || b=1; exec timeout --kill-after=10 "$b" "$@"' \
           cold-bound "$DEADLINE" "$su" "${JAH_COLD_CTEST_DIR:-}" "${cmd[@]}" ) < /dev/null > "$log" 2>&1
