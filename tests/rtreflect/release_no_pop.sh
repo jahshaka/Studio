@@ -9,9 +9,10 @@
 # recordReflect, knobs2.z), so its held mean is a function of the scene and the eye, never of the inputs' path.
 # THE LAWS, each case:
 #   (1) NO POP (the owner's no-flicker law, on what is SHOWN): a still eye's picture never jumps - across the release and
-#       the re-rest the shown picture moves by AT MOST ONE 8-bit CODE a frame on every pixel (the held output: the filter
-#       shows what it showed at rest, walked toward the live answer, rq_reflect_filter.comp jahShow; refineSlew steps to the
-#       display curve's code nodes - rtreflect.slew_law holds the step). Judged on the door's per-frame max change over
+#       the re-rest the shown picture moves by AT MOST ONE 8-bit CODE a frame on every pixel (the shown pixel's walk: the
+#       composite held at rest and walked toward the live one, rq_reflect_walk.comp - after the composite, before the AA,
+#       REDS-C8 ruling 17; jahWalkStep bounds the DISPLAYED colour, ruling 19 - rtreflect.slew_law holds the step; a real
+#       change ends the walk at once - rtreflect.walk_real_change). Judged on the door's per-frame max change over
 #       every measured pixel (all_max), from the release's frame to the view's hold after it.
 #   (2) THE RE-REST IS NO SLOWER THAN THE REST (ruling 15): the frames from the release to the hold are at most the rest's
 #       own frames at the release (refl_rest_frames there). The re-rest traces the same texels from v = 0 on inputs that
@@ -24,7 +25,8 @@
 # in SPECS/OPEN_REDS.md ((finding) SMAA amplifies a small input step; rtreflect.still_after_stop.hold).
 # ITS CONTROLS, each case: the window takes at least one release (the mechanism ran: a pass with no release proves
 # nothing), and the view HOLDS after the last release inside the window (FRAMES below). RED ONCE: (1) the measuring arm
-# reflect.heldOutputOff (the release shows the re-rest's answer at once); (2) the ramp's V kept at the release - both
+# reflect.heldOutputOff (neither held nor walked: the release shows the re-rest's picture at once); (2) the ramp's V kept
+# at the release - both
 # kept in spikes/reds-c8/red-once/.
 # usage: release_no_pop.sh <jahlab> <work dir> [<lab line>...]   (the lines go before both cases' own)
 set -u

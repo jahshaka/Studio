@@ -165,6 +165,13 @@ const std::vector<VerbDoc> &verbs()
           "a WORLD ROW set on the document through the World panel's own setter (irisgl worldmodes::row - e.g. "
           "reflectionRoughnessCutoff 100, in the row's own units); the mirror pushes it with the next frame; no frame is "
           "drawn" },
+        { "particles", "particles x,y,z", 1, 1,
+          "a particle system at a point (the document's emitter, slow and small: untextured white quads; it draws while "
+          "`play on` runs the clock) - REDS-C8's raster change no reflection ray reads; no frame is drawn" },
+        { "atframe", "atframe <K> <line>", 2, 12,
+          "THE NEXT stillness runs <line> (any lab line, e.g. `lamp lamp intensity 32`) just before it draws its window "
+          "frame K (K >= 1: the door reads frame K's change against frame K - 1, so a scene change lands inside the "
+          "measured window - REDS-C8's real change at rest); once; a K past the window refuses the stillness" },
         { "stillness", "stillness <script|@file> <frames> [path] [age=N] [trail=N] [restarts] [dump=<name>|dumprgb=<name>] [freeze|freeze=world] [out=<name>]", 2, 9,
           "THE STILLNESS DOOR (PHOTON-2; irisgl Stillness.h): the move script (teleport:x,y,z,tx,ty,tz / "
           "walk:x,y,z,tx,ty,tz:N / hold:N, '/'-separated, or @file), the stop, then <frames> frames measured: the "
@@ -326,6 +333,7 @@ bool parse(const std::string &lineIn, Command &out, std::string &error)
         if (out.verb == "move" && !number(1, 0, true)) return false;
         if (out.verb == "slide" && !number(2, 0, true)) return false;
         if (out.verb == "stillness" && !number(1, 2, true)) return false;
+        if (out.verb == "atframe" && !number(0, 1, true)) return false;
         if (out.verb == "arm" && !number(1, -1e9, false)) return false;
         // js: one of its four words; `load` takes the REST OF THE LINE as the path (a path may hold spaces), the others
         // nothing more

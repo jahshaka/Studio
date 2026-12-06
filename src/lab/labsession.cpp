@@ -9,6 +9,7 @@
 #include "irisgl/document/materials/pbrmaterial.h"
 #include "irisgl/document/scenegraph/lightnode.h"
 #include "irisgl/document/scenegraph/meshnode.h"
+#include "irisgl/document/scenegraph/particlesystemnode.h"
 #include "irisgl/document/scenegraph/scene.h"
 #include "irisgl/document/scenegraph/scenenode.h"
 #include "irisgl/document/scenegraph/worldmodes.h"
@@ -953,9 +954,11 @@ bool Session::exec(const Command &c)
         else {
             // what plays: the nodes carrying an animation, and how many of them a property track (position, rotation,
             // scale: the document's own) moves - a skeletal clip is the engine's (the mirror pushes the clock)
-            int animated = 0, tracks = 0, clips = 0;
+            int animated = 0, tracks = 0, clips = 0, emitters = 0;
             std::function<void(iris::SceneNode *)> walk = [&](iris::SceneNode *n) {
                 if (!n) return;
+                // (a particle system plays on the clock too - REDS-C8: `particles`)
+                if (n->getSceneNodeType() == iris::SceneNodeType::ParticleSystem) ++emitters;
                 if (const iris::AnimationPtr a = n->getAnimation()) {
                     ++animated;
                     if (a->hasPropertyAnim((QStringLiteral("position")).toStdString()) || a->hasPropertyAnim((QStringLiteral("rotation")).toStdString()) ||
@@ -969,15 +972,15 @@ bool Session::exec(const Command &c)
             // A VERB THAT MOVES NOTHING FAILS (URGENT #110: gi.rest_oracle_mover passed for a day on `play on` in an
             // environment with no animation - "0 nodes" printed, nothing moved): a row that wants an object to move
             // uses `slide`, and nothing here is a silent no-op
-            if (animated == 0 && clips == 0) {
+            if (animated == 0 && clips == 0 && emitters == 0) {
                 ok = false;
                 labFail("LAB REFUSED play %s: nothing in the scene carries an animation (0 nodes, 0 clips) - it would move "
                         "nothing (slide <object> dx,dy,dz N moves an object)\n", a0.c_str());
             } else {
                 mPlaying = v;
                 mDoc->setPlaying(v);
-                std::printf("LAB PLAY %s: %d nodes carry an animation (%d with a property track), %d clips in all\n",
-                            v ? "on" : "off", animated, tracks, clips);
+                std::printf("LAB PLAY %s: %d nodes carry an animation (%d with a property track), %d clips in all, %d "
+                            "particle systems\n", v ? "on" : "off", animated, tracks, clips, emitters);
             }
         }
     } else if (c.verb == "overlay") {
@@ -1502,6 +1505,29 @@ bool Session::exec(const Command &c)
                         << "\n";
             }
         }
+    } else if (c.verb == "particles") {
+        // A PARTICLE SYSTEM at a point (REDS-C8 ruling 17'': a raster change no ray reads): the document's emitter with
+        // its defaults but slow (0.3 m/s, 2 s lives: a cloud of untextured white quads around the point - the mirror
+        // pushes no texture), drawn while the clock runs (`play on`)
+        iris::Vec3 at, unused;
+        if (!parsePose(a0 + ",0,0,0", at, unused)) {
+            ok = false;
+            labFail("LAB REFUSED particles: '%s' is not x,y,z\n", a0.c_str());
+        } else {
+            const iris::ParticleSystemNodePtr ps = iris::ParticleSystemNode::create();
+            ps->setName("lab-particles");
+            ps->setSpeed(0.3f);
+            ps->setLife(2.0f);
+            ps->setParticleScale(0.15f);
+            mDoc->getRootNode()->addChild(ps);
+            ps->setLocalPos(at);
+            std::printf("LAB PARTICLES at %s\n", a0.c_str());
+        }
+    } else if (c.verb == "atframe") {
+        mAtFrame = unsigned(std::atoi(a0.c_str()));
+        mAtLine.clear();
+        for (size_t i = 1; i < c.args.size(); ++i) mAtLine += (i > 1 ? " " : "") + c.args[i];
+        std::printf("LAB ATFRAME %u %s\n", mAtFrame, mAtLine.c_str());
     } else if (c.verb == "stillness") {
         ok = stillness(c);
     } else if (c.verb == "lamp") {
@@ -1690,10 +1716,33 @@ bool Session::stillness(const Command &c)
     // but no line of the lab can start a monitor capture inside the run (a key or a strip click runs its line, and none
     // runs `monitor`) - the restore would take one for the run's own and switch it off.
     const double t0 = msSinceStart();
+    // THE LINE AT A WINDOW FRAME (`atframe`): the script's frames are the plan's first (a teleport one, a walk or a hold
+    // its N); the stop is the last of them, window frame 0 - so window frame K is drawn at the script's frames - 1 + K
+    std::string atLine;
+    atLine.swap(mAtLine);
+    unsigned atDraw = 0;
+    if (!atLine.empty()) {
+        std::vector<StillnessMove> moves;
+        std::string perr;
+        unsigned scriptFrames = 0;
+        if (parseStillnessScript(script, moves, perr))
+            for (const StillnessMove &mv : moves) scriptFrames += mv.kind == StillnessMove::Kind::Teleport ? 1u : mv.frames;
+        if (!scriptFrames || mAtFrame > spec.frames) {
+            labFail("LAB REFUSED stillness: atframe %u is not a frame of this window (1..%u)\n", mAtFrame, spec.frames);
+            return false;
+        }
+        atDraw = scriptFrames - 1u + mAtFrame;
+    }
     Vec3 eye, target;
+    unsigned drawn = 0;
     while (!mQuit && run.nextPose(eye, target)) {
+        if (!atLine.empty() && drawn == atDraw) {
+            if (!execLine(atLine, "script")) { labFail("LAB STILLNESS FAILED atframe: %s\n", atLine.c_str()); return false; }
+            atLine.clear();
+        }
         mCamera.set(iris::Vec3(eye.x, eye.y, eye.z), iris::Vec3(target.x, target.y, target.z));
         frame();
+        ++drawn;
         if (!run.frameDone(err)) { labFail("LAB STILLNESS FAILED %s\n", err.c_str()); return false; }
     }
     StillnessReport rep;
