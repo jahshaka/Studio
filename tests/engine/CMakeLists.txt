@@ -1504,6 +1504,25 @@ jah_no_display(engine.ray_input_guard)
 # (tests/support/glsl_as_cpp.*: the engine's own unwrap step, two counted rewrites), the table #included; the laws and their
 # derivation in test_lobe_energy.cpp. CPU only.
 include(${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake)
+# THE SHIM's COUNTED REWRITES, CHECKED AT CONFIGURE (REFLECT-ESTIMATOR-1 0-shim; no row): the shipped
+# jah_reflect_draw.glsl takes its two `out vec3` and two `out bool` at their counts; the same text at a miscount, and a text
+# holding an `out vec2` (a type the shim has no rewrite for), are REFUSED - a shim that took either would feed a row a text
+# it never read whole.
+function(jah_glsl_as_cpp_case expect what in vec3s bools)
+    execute_process(COMMAND ${CMAKE_COMMAND} "-DIN=${in}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/glsl_as_cpp_case.h"
+                            -DOUT_PARAMS=0 -DARRAYS=0 "-DOUT_VEC3=${vec3s}" "-DOUT_BOOL=${bools}"
+                            -P "${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake"
+                    RESULT_VARIABLE _rc OUTPUT_QUIET ERROR_QUIET)
+    if((expect STREQUAL "takes" AND NOT _rc EQUAL 0) OR (expect STREQUAL "refuses" AND _rc EQUAL 0))
+        message(FATAL_ERROR "glsl_as_cpp: the shim no longer ${expect} ${what} (exit ${_rc})")
+    endif()
+endfunction()
+set(_jah_draw "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_reflect_draw.glsl")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_jah_draw}")   # (an edit of the text re-checks it)
+jah_glsl_as_cpp_case(takes "jah_reflect_draw.glsl at 2 out vec3 and 2 out bool" "${_jah_draw}" 2 2)
+jah_glsl_as_cpp_case(refuses "jah_reflect_draw.glsl at 1 out vec3 (a miscount)" "${_jah_draw}" 1 2)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/glsl_as_cpp_vec2.glsl" "void jahCase( vec3 a, out vec2 b ) { b = a.xy; }\n")
+jah_glsl_as_cpp_case(refuses "an out vec2 (no rewrite for it)" "${CMAKE_CURRENT_BINARY_DIR}/glsl_as_cpp_vec2.glsl" 0 0)
 set(JAH_LOBE_PIECES
     "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahBrdf_piece_all.any"
     "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahSpecularAlbedo_piece_all.any")

@@ -4,8 +4,10 @@
 // THE CHAIN, one text from the fork to the row (tests/support/glsl_as_cpp.cmake, jah_glsl_as_cpp()):
 //   1. the ENGINE's own unwrap step (irisgl/cmake/WrapHlmsPiece.cmake -DUNWRAP=1, the one engine/CMakeLists.txt runs for
 //      the ray jobs' glslang): the piece header and end dropped, any other directive mark refused;
-//   2. TWO COUNTED REWRITES, each failing the build on a miscount (the only GLSL that is not C++ in the text):
+//   2. COUNTED REWRITES, each failing the build on a miscount (the only GLSL that is not C++ in the text):
 //        `out float `   ->  `float & `          (a GLSL out parameter is a C++ reference)
+//        `out vec3 `    ->  `vec3 & `           (REFLECT-ESTIMATOR-1 0-shim: jah_reflect_draw.glsl's frame)
+//        `out bool `    ->  `bool & `           (... and its draw's two flags)
 //        `float[N](`    ->  `JAH_GLSL_ARRAY(`   (a GLSL array constructor; the macro below makes it a brace list)
 //      and any other `out` / `inout` parameter refused;
 //   3. the result #included INSIDE namespace jahglsl, after this header, so every call the text makes resolves to the
@@ -20,6 +22,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstring>
 
 #define JAH_GLSL_ARRAY(...) { __VA_ARGS__ }
 
@@ -50,6 +53,30 @@ struct mat3 {
     vec3 c[3];
     mat3(vec3 a, vec3 b, vec3 d) : c{ a, b, d } {}
     vec3 operator[](int i) const { return c[i]; }
+};
+// (REFLECT-ESTIMATOR-1 0-shim: the reflection's draw and the emitter table's pick - jah_reflect_draw.glsl,
+// jah_rq_emitters.glsl - read a pixel, a hash and the table's words)
+using uint = unsigned int;
+struct vec2 {
+    float x, y;
+    vec2() : x(0.0f), y(0.0f) {}
+    explicit vec2(float s) : x(s), y(s) {}
+    vec2(float a, float b) : x(a), y(b) {}
+};
+struct ivec2 {
+    int x, y;
+    ivec2() : x(0), y(0) {}
+    ivec2(int a, int b) : x(a), y(b) {}
+};
+struct uvec2 {
+    uint x, y;
+    uvec2() : x(0u), y(0u) {}
+    uvec2(uint a, uint b) : x(a), y(b) {}
+};
+struct uvec3 {
+    uint x, y, z;
+    uvec3() : x(0u), y(0u), z(0u) {}
+    uvec3(uint a, uint b, uint c) : x(a), y(b), z(c) {}
 };
 
 inline vec3 operator+(vec3 a, vec3 b) { return vec3(a.x + b.x, a.y + b.y, a.z + b.z); }
@@ -90,5 +117,35 @@ inline float mix(float a, float b, float t) { return a + (b - a) * t; }
 inline vec3 mix(vec3 a, vec3 b, float t) { return a + (b - a) * t; }
 inline bvec3 greaterThan(vec3 a, vec3 b) { return { a.x > b.x, a.y > b.y, a.z > b.z }; }
 inline vec3 mix(vec3 a, vec3 b, bvec3 t) { return vec3(t.x ? b.x : a.x, t.y ? b.y : a.y, t.z ? b.z : a.z); }   // (GLSL: a selection)
+
+// (REFLECT-ESTIMATOR-1 0-shim: what jah_reflect_draw.glsl and jah_rq_emitters.glsl call)
+inline vec2 operator+(vec2 a, vec2 b) { return vec2(a.x + b.x, a.y + b.y); }
+inline vec2 operator-(vec2 a, vec2 b) { return vec2(a.x - b.x, a.y - b.y); }
+inline vec2 operator-(vec2 a, float s) { return vec2(a.x - s, a.y - s); }
+inline vec2 operator*(vec2 a, float s) { return vec2(a.x * s, a.y * s); }
+inline vec2 operator*(float s, vec2 a) { return a * s; }
+inline float abs(float x) { return std::fabs(x); }
+inline float inversesqrt(float x) { return 1.0f / std::sqrt(x); }
+inline float smoothstep(float e0, float e1, float x)
+{
+    const float t = clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+inline vec3 reflect(vec3 i, vec3 n) { return i - n * (2.0f * dot(n, i)); }
+inline uint min(uint a, uint b) { return b < a ? b : a; }
+inline uint floatBitsToUint(float f)
+{
+    uint u;
+    static_assert(sizeof(u) == sizeof(f), "a GLSL uint is 32 bits");
+    std::memcpy(&u, &f, sizeof(u));
+    return u;
+}
+inline float uintBitsToFloat(uint u)
+{
+    float f;
+    std::memcpy(&f, &u, sizeof(f));
+    return f;
+}
+inline vec3 uintBitsToFloat(uvec3 u) { return vec3(uintBitsToFloat(u.x), uintBitsToFloat(u.y), uintBitsToFloat(u.z)); }
 
 }   // namespace jahglsl
