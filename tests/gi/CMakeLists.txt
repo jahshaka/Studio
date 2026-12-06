@@ -1699,9 +1699,9 @@ if(TARGET jahlab)
                          FIXTURES_REQUIRED gi_walk_rough_dump DEPENDS gi.walk_rough.walk FIXTURES_SETUP gi_walk_rough_k)
     # gi.walk_rough.seam (ROUGH-LOBE-HISTORY-1 2A, the lead's ruling) — THE SEAM LAW: a seam pixel (the RESIDUE's EDGE
     # mask) breaks the k rows' lag law no more often than an interior pixel of the class (3 SE of two proportions; derived
-    # in rough_lag.sh's header), on the k14 and k28 rows' kept law.npz - no session of its own. RED-ONCE: the carry off
-    # (gather.roughArm=1): 10.02 / 10.17 %. DECLARED RED at plan 1.12 (2A: 5.15 / 5.80 % against 0.43 / 0.47 %; stage 3:
-    # 0.106 / 0.115 % against 0.009 / 0.060 %, the residue at a strip's corner - rough_lag.sh's header).
+    # in rough_lag.sh's header), on the k14 and k28 rows' kept law.npz - no session of its own. RED-ONCE (RLH1-S4, the
+    # pictures read before SMAA): the own-surface pick off, 4.80 / 4.55 % (spikes/rlh1-s4/red-once/). The strip
+    # corner's residue (stage 3: 0.106 / 0.115 %) was SMAA's, not the history's: read before it, 0.0000 / 0.0000 %.
     jah_gpu_row(gi.walk_rough.seam CLASS engine TOKENS 1 FRAMES 0
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough
                 seam ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k14 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k28
@@ -1714,6 +1714,15 @@ if(TARGET jahlab)
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(gi.walk_rough.k59 PROPERTIES TIMEOUT 60 LABELS "engine"
                          FIXTURES_REQUIRED gi_walk_rough_dump DEPENDS gi.walk_rough.walk)
+    # gi.walk_rough.nm (RLH1-S4, the lead's rulings 8 / 13 / 15) — THE SAME LAG LAW ON A NORMAL-MAPPED WALK (photon-rough-nm:
+    # the strips' strong normal map): the walk and its k = 14 law in one row, its own dirs. It holds only where the lobe's
+    # history is transported to this pixel's normal and widened roughness (rough_lag.sh's header); RED on the R8 key alone
+    # (spikes/rlh1-s4/red-once/gi.walk_rough.nm.txt).
+    jah_gpu_row(gi.walk_rough.nm CLASS engine TOKENS 8 FRAMES 804
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_nm
+                nm ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_nm_k14
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(gi.walk_rough.nm PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
 # gi.walk_rough.law (ROUGH-LOBE-HISTORY-1 stage 2C) — THE LAG LAW's ARITHMETIC IS THE EMA's: `rough_lag.sh law` runs the
 # k rows' own allowance (LAW_PY, derived in its header) on synthetic ramps through the shader's history rule - the closed

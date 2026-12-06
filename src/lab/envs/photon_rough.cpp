@@ -15,8 +15,12 @@
 #include "irisgl/document/scenegraph/lightnode.h"
 #include "irisgl/document/scenegraph/scene.h"
 #include "irisgl/document/scenegraph/scenenode.h"
+#include "irisgl/document/assets/livetextures.h"
+#include "irisgl/document/assets/texture2d.h"
+#include "irisgl/document/materials/pbrmaterial.h"
 
 #include <cmath>
+#include <string>
 
 namespace lab {
 namespace envs {
@@ -25,20 +29,54 @@ namespace {
 
 constexpr float kRho = 0.5f;
 
-Built buildRough(unsigned seed, bool bake)
+// THE BUMP CELL (photon-rough-nm, RLH1-S4): one cell a tile, the normal tilted up to 40 degrees (a slope of tan 40 at its
+// steepest), a live 256 x 256 texture made once per run
+iris::Texture2DPtr bumpNormalMap()
 {
-    Builder b("photon-rough", seed, bake);
+    const int res = 256;
+    const std::string guid = "jahlab-photon-rough-nm-bumps";
+    iris::Texture2DPtr tex = iris::LiveTextures::find(guid);
+    if (tex) return tex;
+    tex = iris::LiveTextures::create(guid, "photon-rough-nm bumps", res, res, true);
+    if (!tex) return tex;
+    iris::Image img = iris::Image::filled(res, res, 128, 128, 255, 255);
+    const float k = std::tan(40.0f * 3.14159265f / 180.0f), tau = 6.2831853f;
+    for (int y = 0; y < res; ++y)
+        for (int x = 0; x < res; ++x) {
+            const float s = (x + 0.5f) / res, t = (y + 0.5f) / res;
+            float nx = -k * std::cos(tau * s) * std::sin(tau * t), ny = -k * std::sin(tau * s) * std::cos(tau * t), nz = 1.0f;
+            const float l = std::sqrt(nx * nx + ny * ny + nz * nz);
+            nx /= l; ny /= l; nz /= l;
+            unsigned char *px = &img.rgba[(size_t(y) * size_t(res) + size_t(x)) * 4u];
+            px[0] = (unsigned char)std::lround((nx * 0.5f + 0.5f) * 255.0f);
+            px[1] = (unsigned char)std::lround((ny * 0.5f + 0.5f) * 255.0f);
+            px[2] = (unsigned char)std::lround((nz * 0.5f + 0.5f) * 255.0f);
+        }
+    tex->writeLive(img);
+    return tex;
+}
+
+Built buildRoughStrips(const char *name, bool bumps, unsigned seed, bool bake)
+{
+    Builder b(name, seed, bake);
     const iris::MeshPtr unit = unitBox(b);
     roomShell(b, unit, b.material(kRho, kRho, kRho, 1.0f));
     using V = iris::Vec3;
     for (int i = 0; i < 4; ++i) {
         const float x0 = -1.2f + 0.6f * float(i);
-        fixedBox(b, unit, QStringLiteral("rough-%1").arg(45 + 10 * i), V(x0, 0, -3.6f), V(x0 + 0.59f, 0.02f, 1.6f),
-                 b.material(0.9f, 0.9f, 0.9f, 0.45f + 0.1f * float(i), 1.0f));
+        iris::PbrMaterialPtr m = b.material(0.9f, 0.9f, 0.9f, 0.45f + 0.1f * float(i), 1.0f);
+        if (bumps) {
+            m->setNormalMap(bumpNormalMap());
+            m->setTextureScale(15.0f, 130.0f);   // ~4 x 4 cm a cell over a strip's 0.59 x 5.2 m top: 6-8 px at 4 m, 960x540
+        }
+        fixedBox(b, unit, QStringLiteral("rough-%1").arg(45 + 10 * i), V(x0, 0, -3.6f), V(x0 + 0.59f, 0.02f, 1.6f), m);
     }
     fixedBox(b, unit, "edge", V(-3.9f, 3.3f, -3.99f), V(3.9f, 7.9f, -3.95f), b.emitter(1.0f));
     return b.finish();
 }
+
+Built buildRough(unsigned seed, bool bake) { return buildRoughStrips("photon-rough", false, seed, bake); }
+Built buildRoughNm(unsigned seed, bool bake) { return buildRoughStrips("photon-rough-nm", true, seed, bake); }
 
 void stopRough(double, iris::Vec3 &eye, iris::Vec3 &target)
 {
@@ -59,9 +97,18 @@ std::string describeRough()
            "Predicts THE KEEP RULE only: every probe sees >= 2 faces, all kept.";
 }
 
+std::string describeRoughNm()
+{
+    return "photon-rough-nm: photon-rough with a STRONG NORMAL MAP on its four strips (one bump cell a tile, tilted up to "
+           "40 degrees, ~4 cm a cell: 6-8 px at 4 m) - the gather's history walked across a normal map, whose shading "
+           "normal and specular-AA-widened roughness change texel to texel (RLH1-S4, gi.walk_rough.nm). "
+           "Predicts THE KEEP RULE only: every probe sees >= 2 faces, all kept.";
+}
+
 }   // namespace
 
 Env photonRough() { return Env{ "photon-rough", describeRough, buildRough, stopRough, expectRough, 500.0f, false }; }
+Env photonRoughNm() { return Env{ "photon-rough-nm", describeRoughNm, buildRoughNm, stopRough, expectRough, 500.0f, false }; }
 
 // photon-firefly - THE REFLECTION's FIREFLY FIXTURE (PHOTON-7 stage 11, 11-1b: next-event estimation toward emitters).
 // photon-room's sealed shell and lamp, a ROUGH METAL FLOOR PLATE (perceptual roughness 0.30: under the ray tiers' cutoff,

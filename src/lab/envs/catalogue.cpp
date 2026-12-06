@@ -18,6 +18,7 @@ Env photonRamp();
 Env photonShells();
 Env photonRoof();
 Env photonRough();
+Env photonRoughNm();
 Env photonFirefly();
 Env photonGlint();
 Env photonArea();
@@ -29,7 +30,7 @@ const std::vector<Env> &catalogue()
     static const std::vector<Env> c = { atomStreet(), atomArcade(), atomForest(), atomOcclusion(),
                                         atomSmall(),  atomFlat(),   photonRoom(), photonCourt(),
                                         photonGlass(), photonSealed(), photonRamp(), photonShells(), photonRoof(), photonRough(),
-                                        photonFirefly(), photonGlint(),
+                                        photonRoughNm(), photonFirefly(), photonGlint(),
                                         photonArea(), photonContact(), photonSeam() };
     return c;
 }
