@@ -246,6 +246,13 @@ if(Python3_Interpreter_FOUND)
              COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/gpu_table_strides.py" "${CMAKE_SOURCE_DIR}")
     set_tests_properties(source.gpu_table_strides PROPERTIES TIMEOUT 60 LABELS "hygiene")
     jah_no_display(source.gpu_table_strides)
+    # source.build_place — BUILD-PLACE-1 (URGENT #66, the lead's ruling 25): every build a script of ours starts (scripts/,
+    # irisgl/scripts/) runs under the box's `build-slot.sh --run` - its place for the build's life, one ninja a build dir, at
+    # most two builds; a census of bare `cmake --build` / building `ninja` commands, 0 (6 before); its negative control first.
+    add_test(NAME source.build_place
+             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/build_place.py" "${CMAKE_SOURCE_DIR}")
+    set_tests_properties(source.build_place PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
+    jah_no_display(source.build_place)
     # source.startup_pass_closure — TEST-STREAMLINE-1 (the stage-1 audit's finding 5): the startup pass's key hashes its whole
     # dependency closure - every file the compiler reads for shaderbuildgate.cpp, their sources, the named extras.
     add_test(NAME source.startup_pass_closure
@@ -1084,7 +1091,7 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.panel_rows_guarded source.bake_key_guard source.no_engine_transform_reads source.one_readfile
     source.assimp_import_only source.one_material_resolve source.photon_never_pinned source.material_page_identity
     source.no_live_read_at_write source.db_error_looks source.sqlite_one_door source.no_raw_sheets source.shader_cache_key source.bake_key_versioned
-    source.gpu_table_strides source.code_rows gate.serve_red source.row_budget source.timeout_cap
+    source.gpu_table_strides source.build_place source.code_rows gate.serve_red source.row_budget source.timeout_cap
     tooling.gpu_lock_fifo tooling.row_lock_env tooling.gpu_lock_sweep tooling.gpu_lock_holds tooling.gpu_lock_mark tooling.gpu_lock_yield
     tooling.rig_warm tooling.evidence_cap source.debug_hot_loops tooling.width_pair.plan tooling.width_pair.judge tooling.width_pair.refuse
     tooling.width_pair.bars tooling.width_pair.gain tooling.width_pair.reds tooling.width_pair.log tooling.width_pair.budget

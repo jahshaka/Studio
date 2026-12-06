@@ -263,13 +263,23 @@ def _ctest_rows(bd, args):
     return re.findall(r"^\s*Test\s+#\d+: (\S+)", p.stdout, re.M) if p.returncode == 0 else []
 
 
+def slot():
+    """the box's build-slot.sh (the lead repo's tool, as rig.sh finds the box root: JAH_LEAD_ROOT, else the user's own
+    ~/Developer - never $HOME, a rig call's data root)"""
+    import pwd
+    root = os.environ.get("JAH_LEAD_ROOT") or os.path.join(pwd.getpwuid(os.getuid()).pw_dir, "Developer")
+    return os.path.join(root, "scripts", "lead", "build-slot.sh")
+
+
 def ensure(cmd, cwd, out=sys.stdout):
     """THE TARGETS OF WHAT A COMMAND RUNS, BUILT BEFORE IT RUNS (URGENT #248: a GPU fixture's row ran twice on a STALE
     test_gi_feedback_closed_box after `spec.sh test --code` - which builds the code rows' targets only - and a warm-up's
     jahlab was stale the same way): the rows a `ctest` in `cmd` selects (their targets, as row_targets) and every word of
     `cmd` that is an artefact of a build (an executable, or one handed to a script: its target, and the app it launches),
-    built by `ninja` in their build dir (a current target costs ninja's no-op, ~0.1 s). (ok, lines); never refused for a
-    command that runs nothing a build makes; REFUSED for a `ctest` in a build whose selected rows cannot be read."""
+    built by `ninja` in their build dir (a current target costs ninja's no-op, ~0.1 s) UNDER THE BOX's PLACE (BUILD-PLACE-1;
+    URGENT #66: two ninjas in one build dir lose its .ninja_deps; the lead's ruling 25): `build-slot.sh --run`, its place held
+    for the build's life, its width appended (slot()). (ok, lines); never refused for a command that runs nothing a build
+    makes; REFUSED for a `ctest` in a build whose selected rows cannot be read, or a build-slot.sh that is not there."""
     want = {}   # build dir -> set of targets
     words = [str(w) for w in cmd]
     for k, w in enumerate(words):
@@ -307,18 +317,22 @@ def ensure(cmd, cwd, out=sys.stdout):
             if os.path.realpath(w) in nj.drives:
                 want[os.path.realpath(bd)].add(nj.drives[os.path.realpath(w)])
     lines, ok = [], True
+    if want and not os.path.isfile(slot()):
+        return False, [f"REFUSED (exit 2): no build-slot.sh at {slot()} - the box's lead tools place every build (JAH_LEAD_ROOT); "
+                       "nothing built, nothing run"]
+    tree = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for bd, tg in sorted(want.items()):
         tg = sorted(tg)
         # (a pass that re-ran CMake may end with steps left - GATE_AND_RIG "A Debug build can stop silently after a CMake
         # re-run": another pass, three at most, as the lead tools' build does)
         worked = False
         for _ in range(3):
-            p = subprocess.run(["nice", "-n", "19", "ionice", "-c", "3", "ninja", "-C", bd, *tg], capture_output=True,
-                               text=True, errors="replace")
+            p = subprocess.run(["bash", slot(), tree, "--build", bd, "--run", "nice", "-n", "19", "ionice", "-c", "3", "ninja", "-C",
+                                bd, *tg], capture_output=True, text=True, errors="replace")
             worked = worked or "ninja: no work to do." not in p.stdout
             if p.returncode or not re.search(r"^\[\d+/\d+\] Re-running CMake", p.stdout, re.M):
                 break
-        tail = [l for l in p.stdout.splitlines() if l.strip()][-6:]
+        tail = [l for l in (p.stdout + p.stderr).splitlines() if l.strip()][-6:]
         if p.returncode:
             ok = False
             lines.append(f"REFUSED (exit 2): the targets of what it runs did not build in {bd} ({', '.join(tg[:12])}): rc "

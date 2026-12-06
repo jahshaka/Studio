@@ -96,7 +96,10 @@ want "$([ $r0 = 2 ] && grep -q 'smoke.sh --desktop --env atom-street' "$T/s0.out
      "(6) smoke.sh under DISPLAY=:0: refused without --desktop (exit $r0, the line with the flag printed), run with it (exit $r1)"
 # (7) rig.sh run from a shell that inherited DISPLAY=:0: the command runs on the rig's display and the lock sees the rig's
 # too - no "unset" line (red on 31a0f1a16's rig.sh: the lock said it on every run)
-JR=(env PATH="$T/bin:$PATH" JAH_RIG_XDIR="$T/x" JAH_CPUS=0 HOME="$T" JAH_GPU_LOCK="$T/lock7")
+# (the box's build-slot.sh a STUB - a toy never reads the live box: it logs its call and runs the build it places, BUILD-PLACE-1)
+mkdir -p "$T/lead/scripts/lead"
+printf '#!/bin/bash\necho "slot $*" >> "%s"\nwhile [ $# -gt 0 ] && [ "$1" != --run ]; do shift; done\nshift\nexec "$@"\n' "$T/slot.log" > "$T/lead/scripts/lead/build-slot.sh"
+JR=(env PATH="$T/bin:$PATH" JAH_RIG_XDIR="$T/x" JAH_CPUS=0 HOME="$T" JAH_GPU_LOCK="$T/lock7" JAH_LEAD_ROOT="$T/lead")
 "${JR[@]}" bash "$T/rt/scripts/rig.sh" up > "$T/r7up.out" 2>&1
 r7=$(DISPLAY=:0 "${JR[@]}" bash "$T/rt/scripts/rig.sh" run dg7 -- sh -c 'echo "ran on $DISPLAY"' 2>&1)
 # (7b) A WARM-UP UNDER rig.sh run's HOLD IS REFUSED (WARM-SHARE-1, DEV_ERRORS 63: a hold waited 1952.9 s for a warm-up that
@@ -152,9 +155,10 @@ echo 'int main(void){ return nope; }' > "$B9/toy.c"; touch -d '+6 seconds' "$B9/
 o9c=$("${JR[@]}" bash "$T/rt/scripts/rig.sh" run dg9c -- sh "$T/run9.sh" "$B9/toyx" 2>&1); r9c=$?
 "${JR[@]}" bash "$T/rt/scripts/rig.sh" down > /dev/null 2>&1
 want "$(grep -q 'toyx v2' <<< "$o9a" && grep -q 'built first: REBUILT' <<< "$o9a" && grep -q 'toyx v3' <<< "$o9b" \
+        && grep -q -- "--build .*/b9 --run nice -n 19 ionice -c 3 ninja -C .*/b9 toyx$" "$T/slot.log" \
         && [ $r9c = 2 ] && grep -q 'REFUSED: the targets of what it runs did not build' <<< "$o9c" && ! grep -q 'toyx v' <<< "$o9c" \
         && ! grep -q 'dg9c' "$T/lock7.holds" 2>/dev/null && echo 1)" \
-     "(9) rig.sh run builds the targets of what it runs first: the ctest row ran v2, the script's artefact v3, a broken source refused (exit $r9c) ($(grep -m1 'toyx v\|REFUSED' <<< "$o9a$o9b" | cut -c1-80))"
+     "(9) rig.sh run builds the targets of what it runs first, under the build's place (build-slot.sh --run): the ctest row ran v2, the script's artefact v3, a broken source refused (exit $r9c) ($(grep -m1 'toyx v\|REFUSED' <<< "$o9a$o9b" | cut -c1-80))"
 # (10) A LIVE SERVER WITH NO FILES IS TAKEN (SUGGESTIONS R16: rig.sh up judged a display by its two files; a live Xvfb whose
 # /tmp files were cleaned still listens on its ABSTRACT socket): a fake X world whose unix-socket table names :60's abstract
 # socket and holds no file of it - `rig.sh up` takes :61, `rig.sh up 60` is REFUSED (exit 2) naming the abstract socket
