@@ -71,7 +71,7 @@ lines ProcessExit.h 29
 fanout ProcessExit.h 0
 lines Published.h 394
 fanout Published.h 0
-lines RayQuery.h 323
+lines RayQuery.h 324
 fanout RayQuery.h 1
 lines Script.h 499
 fanout Script.h 0
