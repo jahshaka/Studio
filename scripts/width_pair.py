@@ -234,7 +234,7 @@ def tree_of(build):
 
 
 def _start_of(pid):
-    """/proc/<pid>/stat field 22 (start ticks since boot), None when there is no such process (the mark's liveness: MARK-CLAIM-1)."""
+    """/proc/<pid>/stat field 22 (start ticks since boot), None when there is no such process (the mark's second field: MARK-CLAIM-1)."""
     try:
         s = open(f"/proc/{pid}/stat").read()
     except OSError:
@@ -245,8 +245,8 @@ def _start_of(pid):
 class CheckMark:
     """URGENT #153's mark (scripts/lead/lib/spec.py CheckMark: `<pid> <start ticks> <time>` in jah-check.pid of the tree's git
     dir - the lead tools' one liveness reads the pid AT that start time: MARK-CLAIM-1), held for the run: spec.sh test refuses a
-    second check beside it and the pre-commit hook refuses a commit. A live mark of another process (alive at its start: a reused
-    pid is none) refuses this run (SystemExit 2)."""
+    second check beside it and the pre-commit hook refuses a commit. A live mark of another process refuses this run (SystemExit
+    2) - read by its pid alone, both forms, until MARK-STRICT-1 (the lead's ruling 19')."""
 
     def __init__(self, tree):
         p = subprocess.run(["git", "-C", tree, "rev-parse", "--absolute-git-dir"], capture_output=True, text=True)
@@ -257,10 +257,11 @@ class CheckMark:
     def __enter__(self):
         try:
             words = open(self.path).read().split()
-            other, ost = int(words[0]), int(words[1])
-            if other != os.getpid() and _start_of(other) == ost:
+            other = int(words[0])
+            os.kill(other, 0)
+            if other != os.getpid():
                 die(f"REFUSED: another check is running in this tree (pid {other}, since "
-                    f"{words[2] if len(words) > 2 else '?'}; its mark {self.path}) - the width run measures alone in its tree")
+                    f"{words[-1] if len(words) > 1 else '?'}; its mark {self.path}) - the width run measures alone in its tree")
         except (OSError, ValueError, IndexError):
             pass
         with open(self.path, "w") as f:

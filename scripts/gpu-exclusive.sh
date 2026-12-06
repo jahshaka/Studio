@@ -454,7 +454,8 @@ lock="${JAH_GPU_LOCK:-$card_lock}"
 # every row after it ran a dirty build, the call void. When the command is a ctest (the first word named ctest, after any
 # nice/env/timeout/VAR= words) whose test dir (--test-dir, else the cwd) is inside a git tree, this script writes that tree's
 # <gitdir>/jah-check.pid ("<pid> <start ticks> <time>", spec.py CheckMark's format: the lead tools' one liveness, calls.mark_live,
-# reads the pid AT that start time - MARK-CLAIM-1; the pre-commit hook and the builders read it) from
+# reads the pid AT that start time - MARK-CLAIM-1; this script's own reader takes the pid alone, so it honours both forms, until
+# MARK-STRICT-1 makes the Studio readers strict by one rule - the lead's ruling 19') from
 # before its wait to its exit, and removes it then - only its own: a mark a live pid already holds (an outer check) is kept.
 # ONE CHECK A TREE, TAKEN ATOMICALLY (the landing audit's LOW, 2026-11-04: check-then-write let two marked ctests starting
 # together both write it, and the first one's release removed it under the second): the take runs under a flock of
@@ -483,8 +484,7 @@ mark_take() {
     g=$(git -C "$d" rev-parse --absolute-git-dir 2> /dev/null) || return 0
     local f="$g/jah-check.pid" r
     r=$(exec 7> "$g/jah-check.lock" && flock -x 7 || exit 0
-        # (live = its pid alive AT the start the mark names - a reused pid is no check: MARK-CLAIM-1, the lead's ruling 19)
-        if { read -r p ps _ < "$f"; } 2> /dev/null && [ -n "$p" ] && [ -n "$ps" ] && [ "$(starttime "$p")" = "$ps" ]; then
+        if { read -r p _ < "$f"; } 2> /dev/null && [ -n "$p" ] && kill -0 "$p" 2> /dev/null; then
             is_ancestor "$p" && echo outer || echo "other $(cat "$f" 2> /dev/null)"; exit 0
         fi
         echo "$$ $(starttime $$) $(date '+%FT%T%z')" > "$f.$$" && mv -f "$f.$$" "$f" && echo taken)
