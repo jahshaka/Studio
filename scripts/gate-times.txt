@@ -840,3 +840,5 @@ engine.portal_codec 0.00  solo 2026-12-06 at 587de10ca (spec.sh reprice, run 202
 engine.reflect_mis_expectation 3.71  solo 2026-12-06 at 9619bf02b (spec.sh reprice, run 20261206T034145-9619bf02b-p2209796, load 1.79/28)
 engine.reflect_white_furnace 3.48  solo 2026-12-06 at 9619bf02b (spec.sh reprice, run 20261206T034149-9619bf02b-p2209922, load 1.8/28)
 rtreflect.nee_pair 35.44  solo 2026-12-06 at 9619bf02b (spec.sh reprice, run 20261206T034920-9619bf02b-p2223795, load 1.58/28)
+rtreflect.c2_pair 35.30  by hand (spec.sh reprice, 2026-12-06)
+rtreflect.composed_read_letterbox 1.49  by hand (spec.sh reprice, 2026-12-06)
