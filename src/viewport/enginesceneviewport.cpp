@@ -3581,9 +3581,12 @@ QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrad
     mShotRadianceW = mShotRadianceH = 0;
     // Offscreen render of the same engine scene at the requested size, then readback.
     if (!mEngine || !mEngineScene || width <= 0 || height <= 0) return QImage();
+    // ONE PICTURE (PictureHistory::SingleShot, AA-PROFILES-1 stage 3): nothing earlier to smooth - plain SMAA.
     View *shot = mEngine->createOffscreenView("screenshot-" + std::to_string(++mViewSerial),
                                              unsigned(width), unsigned(height),
-                                             Colour(0.10f, 0.11f, 0.14f), jahshaka::engine::OffscreenContract::StillPicture);
+                                             Colour(0.10f, 0.11f, 0.14f), jahshaka::engine::OffscreenContract::StillPicture,
+                                             jahshaka::engine::TargetFormat::Rgba8Unorm,
+                                             jahshaka::engine::PictureHistory::SingleShot);
     if (!shot) return QImage();
     // A STILL PICTURE (View::setOffscreenContract): it gathers, and the settle
     // below waits for giAtRest before the readback.
