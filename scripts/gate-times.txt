@@ -851,3 +851,4 @@ camera.aa_override 0.02  solo 2026-12-06 at c85e923a6 (spec.sh reprice, run 2026
 engine.aa_profile_chain.passthrough 1.82  solo 2026-12-06 at c85e923a6 (spec.sh reprice, run 20261206T124933-c85e923a6-p1481311, load 4.31/28)
 scripting.e2e.aa_profile 2.38  solo 2026-12-06 at 82258e8dd (spec.sh reprice, run 20261206T133301-82258e8dd-p3327509, load 1.38/28)
 scripting.e2e.aa_profile.fresh_home 0.19  solo 2026-12-06 at 82258e8dd (spec.sh reprice, run 20261206T133301-82258e8dd-p3327509, load 1.38/28)
+source.build_place 0.12  solo 2026-12-06 at 522fcdc09 (spec.sh reprice, run 20261206T155439-522fcdc09-p3360143, load 0.93/28)
