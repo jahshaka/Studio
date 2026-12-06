@@ -233,20 +233,12 @@ def tree_of(build):
     return None
 
 
-def _start_of(pid):
-    """/proc/<pid>/stat field 22 (start ticks since boot), None when there is no such process (the mark's second field: MARK-CLAIM-1)."""
-    try:
-        s = open(f"/proc/{pid}/stat").read()
-    except OSError:
-        return None
-    return int(s[s.rindex(")") + 2:].split()[19])
-
-
 class CheckMark:
     """URGENT #153's mark (scripts/lead/lib/spec.py CheckMark: `<pid> <start ticks> <time>` in jah-check.pid of the tree's git
     dir - the lead tools' one liveness reads the pid AT that start time: MARK-CLAIM-1), held for the run: spec.sh test refuses a
     second check beside it and the pre-commit hook refuses a commit. A live mark of another process refuses this run (SystemExit
-    2) - read by its pid alone, both forms, until MARK-STRICT-1 (the lead's ruling 19')."""
+    2) - read by the Studio tree's ONE liveness, scripts/mark_live.py (the pid alive AT its start; a mark it cannot judge
+    refuses too: MARK-STRICT-1)."""
 
     def __init__(self, tree):
         p = subprocess.run(["git", "-C", tree, "rev-parse", "--absolute-git-dir"], capture_output=True, text=True)
@@ -255,17 +247,17 @@ class CheckMark:
         self.path = os.path.join(p.stdout.strip(), "jah-check.pid")
 
     def __enter__(self):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # (python3 -I: the script's own dir is not on the path)
+        import mark_live
         try:
-            words = open(self.path).read().split()
-            other = int(words[0])
-            os.kill(other, 0)
-            if other != os.getpid():
-                die(f"REFUSED: another check is running in this tree (pid {other}, since "
-                    f"{words[-1] if len(words) > 1 else '?'}; its mark {self.path}) - the width run measures alone in its tree")
-        except (OSError, ValueError, IndexError):
-            pass
+            m = mark_live.live(self.path)
+        except Exception as e:   # (a mark that cannot be judged: fail closed)
+            die(f"REFUSED: the check mark {self.path} could not be judged ({e}) - fail closed (MARK-STRICT-1)")
+        if m and m[0] != os.getpid():
+            die(f"REFUSED: another check is running in this tree (pid {m[0]}, since {m[1]}; its mark {self.path}) - the width "
+                "run measures alone in its tree")
         with open(self.path, "w") as f:
-            f.write(f"{os.getpid()} {_start_of(os.getpid())} {time.strftime('%Y-%m-%dT%H:%M:%S')}\n")
+            f.write(f"{os.getpid()} {mark_live.start_of(os.getpid())} {time.strftime('%Y-%m-%dT%H:%M:%S')}\n")
         return self
 
     def __exit__(self, *exc):

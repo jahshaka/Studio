@@ -454,8 +454,8 @@ lock="${JAH_GPU_LOCK:-$card_lock}"
 # every row after it ran a dirty build, the call void. When the command is a ctest (the first word named ctest, after any
 # nice/env/timeout/VAR= words) whose test dir (--test-dir, else the cwd) is inside a git tree, this script writes that tree's
 # <gitdir>/jah-check.pid ("<pid> <start ticks> <time>", spec.py CheckMark's format: the lead tools' one liveness, calls.mark_live,
-# reads the pid AT that start time - MARK-CLAIM-1; this script's own reader takes the pid alone, so it honours both forms, until
-# MARK-STRICT-1 makes the Studio readers strict by one rule - the lead's ruling 19') from
+# reads the pid AT that start time; this script reads it by the Studio tree's ONE liveness, scripts/mark_live.py - the same rule:
+# a reused pid, a dead one or an older form is no check; a mark it cannot judge refuses: MARK-STRICT-1) from
 # before its wait to its exit, and removes it then - only its own: a mark a live pid already holds (an outer check) is kept.
 # ONE CHECK A TREE, TAKEN ATOMICALLY (the landing audit's LOW, 2026-11-04: check-then-write let two marked ctests starting
 # together both write it, and the first one's release removed it under the second): the take runs under a flock of
@@ -463,15 +463,6 @@ lock="${JAH_GPU_LOCK:-$card_lock}"
 # (spec.sh test's, width_pair's: the check this call runs inside) is kept and the call runs; a live mark of any OTHER process
 # is a second check in the tree - REFUSED, exit 2, before any wait, the mark untouched.
 mark=""
-is_ancestor() {   # <pid>: is it this script or one of its parents (/proc/<p>/status PPid, no fork)
-    local p=$$ k v
-    while [ -n "$p" ] && [ "$p" -gt 1 ]; do
-        [ "$p" = "$1" ] && return 0
-        v=""; while read -r k v _; do [ "$k" = PPid: ] && break; v=""; done < "/proc/$p/status" 2> /dev/null
-        p=$v
-    done
-    return 1
-}
 mark_take() {
     local a d="" seen="" g
     for a in "$@"; do
@@ -484,8 +475,14 @@ mark_take() {
     g=$(git -C "$d" rev-parse --absolute-git-dir 2> /dev/null) || return 0
     local f="$g/jah-check.pid" r
     r=$(exec 7> "$g/jah-check.lock" && flock -x 7 || exit 0
-        if { read -r p _ < "$f"; } 2> /dev/null && [ -n "$p" ] && kill -0 "$p" 2> /dev/null; then
-            is_ancestor "$p" && echo outer || echo "other $(cat "$f" 2> /dev/null)"; exit 0
+        if [ -e "$f" ]; then
+            lv=$(python3 -I "$here/mark_live.py" "$f" $$); lrc=$?
+            case $lrc in
+                4) echo outer; exit 0 ;;
+                0) echo "other $lv"; exit 0 ;;
+                3) ;;
+                *) echo "unjudged $lrc"; exit 0 ;;
+            esac
         fi
         echo "$$ $(starttime $$) $(date '+%FT%T%z')" > "$f.$$" && mv -f "$f.$$" "$f" && echo taken)
     case "$r" in
@@ -493,6 +490,9 @@ mark_take() {
         other*) echo "gpu-lock: REFUSED (exit 2): another check is running in this tree - $f holds '${r#other }' (one check" \
                      "a tree, URGENT #153; wait for it or run in another tree)" >&2
                 rm -f "$ticket"; exit 2 ;;
+        unjudged*) echo "gpu-lock: REFUSED (exit 2): the check mark $f could not be judged (mark_live.py exit ${r#unjudged })" \
+                        "- fail closed (MARK-STRICT-1)" >&2
+                   rm -f "$ticket"; exit 2 ;;
     esac
 }
 mark_release() {
@@ -569,7 +569,10 @@ fi
 # hold whose lineage is not the claim's own call nor a call it found running waits for the claim's end (its pid: tail --pid, an
 # event) BEFORE its ticket - within what --wait-max allows (past it: nothing ran, exit 75); a claim that cannot be judged
 # refuses (exit 2: fail closed). A hold inside a hold never reaches here (the nested path above).
-pdir="${JAH_LOCAL_ROOT:-$(getent passwd "$(id -u)" | cut -d: -f6)/Developer/local}/load/price"
+# (a TOY lock - JAH_GPU_LOCK other than the card's - keeps its claims BESIDE it, as its hold log: a toy never reads the live box's
+# claims, CODING_RULES § 6 - MARK-STRICT-1)
+if [ "$lock" != "$card_lock" ]; then pdir="$lock.price"
+else pdir="${JAH_LOCAL_ROOT:-$(getent passwd "$(id -u)" | cut -d: -f6)/Developer/local}/load/price"; fi
 claim_t0=$(date +%s)
 while [ -d "$pdir" ]; do
     cl=$(python3 -I "$here/price_claim.py" "$pdir" $$); crc=$?
