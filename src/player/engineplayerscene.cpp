@@ -384,9 +384,12 @@ QImage EnginePlayerScene::takeScreenshot(int width, int height, int grade)
     if (!cam) return QImage();
 
     static unsigned serial = 0;
+    // ONE PICTURE (PictureHistory::SingleShot, AA-PROFILES-1 stage 3): nothing earlier to smooth - plain SMAA.
     View *shot = engine->createOffscreenView("player-screenshot-" + std::to_string(++serial),
                                              unsigned(width), unsigned(height),
-                                             Colour(0.10f, 0.11f, 0.14f), jahshaka::engine::OffscreenContract::StillPicture);
+                                             Colour(0.10f, 0.11f, 0.14f), jahshaka::engine::OffscreenContract::StillPicture,
+                                             jahshaka::engine::TargetFormat::Rgba8Unorm,
+                                             jahshaka::engine::PictureHistory::SingleShot);
     if (!shot) return QImage();
     // A PICTURE OF THE PLAYER, so it hides what the player hides: the grid, the
     // wires and icons, the gizmo, the selection shell (ChainDesc::helpers).

@@ -265,8 +265,10 @@ bool EngineThumbnailRenderer::ensureResources(QSize size)
         // process (borrow()), so nothing else can be holding "thumbs". When
         // this DID fail — a second instance — it failed silently, which is the
         // defect THUMBS-1 fixed; it now says what the engine said.
+        // ONE PICTURE a thumbnail (PictureHistory::SingleShot, AA-PROFILES-1 stage 3): plain SMAA.
         View *own = engine->createOffscreenView("thumbs", unsigned(size.width()), unsigned(size.height()),
-                                                backgroundColour(), OffscreenContract::StillPicture);
+                                                backgroundColour(), OffscreenContract::StillPicture,
+                                                TargetFormat::Rgba8Unorm, PictureHistory::SingleShot);
         if (!own) {
             failed(QStringLiteral("the offscreen view could not be created: %1")
                        .arg(QString::fromStdString(engine->lastError())));

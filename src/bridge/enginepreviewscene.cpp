@@ -139,8 +139,10 @@ QImage EnginePreviewScene::renderOffscreen(const char *tag, int width, int heigh
 {
     auto engine = mEngine.lock();
     if (!engine || width <= 0 || height <= 0) return QImage();
+    // ONE PICTURE (PictureHistory::SingleShot, AA-PROFILES-1 stage 3): nothing earlier to smooth - plain SMAA.
     View *shot = engine->createOffscreenView(uniqueName(tag, this) + "-" + std::to_string(++mShotSerial),
-                                             unsigned(width), unsigned(height), background, OffscreenContract::StillPicture);
+                                             unsigned(width), unsigned(height), background, OffscreenContract::StillPicture,
+                                             TargetFormat::Rgba8Unorm, PictureHistory::SingleShot);
     if (!shot) return QImage();
     // A STORED SNAPSHOT: a still picture (View::setOffscreenContract) — it
     // gathers where the preview's scene does and settles below.
