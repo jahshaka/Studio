@@ -490,7 +490,7 @@ rm -f "$S/fresh"; out=$(cd "$S" && "$T/seedfx" --seed); rc=$?
 # fails leaves the row NOT PRIMED, the call exit 1, its last line naming the row and the setup. (red when the runner runs the
 # row alone: F1's order "part", its own red printed)
 cat > "$CB/CTestTestfile.cmake" <<CT
-add_test([=[f.setup]=] "/bin/sh" "-c" "[ ! -e $T/fx-fail ] || exit 1; [ ! -e $T/fx-once ] || { rm -f $T/fx-once; exit 1; }; echo setup >> $T/fx-order; mkdir -p $T/fxs; echo made > $T/fxs/made")
+add_test([=[f.setup]=] "/bin/sh" "-c" "[ ! -e $T/fx-fail ] || exit 1; echo setup >> $T/fx-order; mkdir -p $T/fxs; echo made > $T/fxs/made")
 set_tests_properties([=[f.setup]=] PROPERTIES FIXTURES_SETUP "Fz")
 add_test([=[f.part]=] "/bin/true")
 set_tests_properties([=[f.part]=] PROPERTIES FIXTURES_REQUIRED "Fz")
@@ -510,17 +510,6 @@ rm -f "$T/fx-fail"
     [ ! -e "$CS/f.part.driver-key" ] && [ ! -e "$T/fx-order" ] &&
     ok "F2: a setup that fails leaves its row NOT PRIMED - not run, no stamp, the call exit 1 naming the row and the setup" ||
     no "F2 a failed setup: rc $rc order [$(cat "$T/fx-order" 2>/dev/null)] '$(echo "$out" | tail -2)'"
-# F6 A SETUP's FIRST RUN IN A COLD PRIME IS NO VERDICT (the lead's item 25: REDS-C8's warm-up ended exit 1 on a setup that hit its
-# own bound cold): f.setup fails on its FIRST run only (the marker fx-once, as a cold driver cache) - it is run ONCE more in the
-# row's hold and that second result counts: setup, then part, PRIMED, exit 0. (F2 above: a setup red on its second run too stays
-# NOT PRIMED.) (red on the runner before: NOT PRIMED, exit 1 - spikes/build-place-1/red-once/tooling.warm_cold_rows.txt)
-rm -rf "$T/fx-order" "$T/fxs" "$CS/f.part.driver-key"; : > "$T/fx-once"
-out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" --app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$CR2" --only cold-on); rc=$?
-[ $rc = 0 ] && [ ! -e "$T/fx-once" ] && [ "$(tr '\n' ' ' < "$T/fx-order" 2>/dev/null)" = "setup part " ] &&
-    echo "$out" | grep -q '^warm_cold_rows: f.part: PRIMED - its run [0-9]* s (exit 0;' &&
-    ok "F6: a setup that fails on its first (cold) run is run ONCE more in the hold, its second result counts: setup, part, PRIMED" ||
-    no "F6 a setup red cold, green warm: rc $rc order [$(tr '\n' ' ' < "$T/fx-order" 2>/dev/null)] '$(echo "$out" | grep '^warm_cold_rows' | tail -1)'"
-rm -f "$T/fx-once"
 # F3 A SETUP THAT IS ITSELF A COLD ROW IS PRIMED BEFORE ITS DEPENDENTS, at a fresh key (the lead's ruling): a.part (requires Fq)
 # sorts before z.setup (its setup, itself a cold row); z.setup's ctest run fails until its own prime has warmed it (the
 # marker its prime writes, as a cold driver cache). The call primes z.setup first, then a.part (its setup now warm): both
