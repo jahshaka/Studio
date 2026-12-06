@@ -127,15 +127,14 @@ struct PictureRequest {
     /// deterministic at an equal input, so their spread at one build is 0) - THE REST's CLASS BOUND, kRestHoldFrames.
     /// THE RELEASE (REDS-C8, the lead's rulings 15-16): a rest that ran while an input was owed RE-RESTS ONCE when it
     /// would hold (ruling 1: once per still pose), so a held shot may need the rest PLUS that one re-rest: the bound is TWO
-    /// rest bounds, 2 x 1,024 = 2,048. A re-rest MAY BE SLOWER than its first rest: B1's took ~747 frames against its first
-    /// rest's 639 (+17 %; the held output's walk at ~2 frames a display code outlasting the re-rest - INFERRED from the
-    /// settle counts, spikes/reds-c8/rerest/five15.log), while on photon-sealed it is faster (rtreflect.release_no_pop's law
-    /// (2): 147 against 225). THE BINDING LIMIT IS THE SETTLE's CAP, not this bound: the hold loop below also stops at
-    /// settleCap (2,000 frames in all, the rest's wait included), so a shot holds within 2,000 - giAtRest frames. Measured
-    /// once, cold: B1 at giAtRest +39 releases at +678 and holds at 1,466 settle frames - a margin of 534 frames to the cap
-    /// (+36 %). The mover's still scene does not hold within it: its reflection's stop law has no sample cap by design and
-    /// its last texel is past 1,850 rest frames (OPEN_REDS 32, 1.9) - a hold with no bound would be that law's tail, never
-    /// a shot's.
+    /// rest bounds, 2 x 1,024 = 2,048. A re-rest is not bounded by its first rest: on photon-sealed it is faster
+    /// (rtreflect.release_no_pop's law (2): 145 against 217 frames), and no law makes it so on every scene. THE BINDING
+    /// LIMIT IS THE SETTLE's CAP, not this bound: the hold loop below also stops at settleCap (2,000 frames in all, the
+    /// rest's wait included), so a shot holds within 2,000 - giAtRest frames. Measured once, cold, at REDS-C8's tip on
+    /// PHOTON-7 4d12c14f1 (spikes/reds-c8/walk17/five20.log): B1 holds at 1,544 settle frames - a margin of 456 frames to
+    /// the cap (+30 %). The mover's still scene does not hold within it: its reflection's stop law has no sample cap by
+    /// design and its last texel is past 1,850 rest frames (spikes/m2/mover-hold/; OPEN_REDS' filter edge-share finding,
+    /// plan 1.9) - a hold with no bound would be that law's tail, never a shot's.
     static constexpr unsigned kRestHoldFrames = 1024u;
     static constexpr unsigned kShotHoldFrames = 2u * kRestHoldFrames;
     unsigned holdBound = kShotHoldFrames;
