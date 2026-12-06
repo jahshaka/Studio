@@ -288,9 +288,16 @@ def ensure(cmd, cwd, out=sys.stdout):
                                    "none) - their targets are unchecked; nothing run"]
                 want.setdefault(os.path.realpath(bd), set()).update(row_targets(bd, rows)["targets"])
             break
+    # A RELATIVE PATH IS AN ARTEFACT TOO (LAB-PATHS-1, the lead's ruling 12; REDS-C8: `rig.sh run` of a relative direct binary path
+    # ran it STALE - only absolute words were looked up): each word is resolved against the command's cwd; the program itself
+    # (the first word) named by a path that resolves to nothing is REFUSED - it cannot be checked, so it is never run
+    if words and "/" in words[0] and not os.path.exists(os.path.join(cwd, words[0])):
+        return False, [f"REFUSED (exit 2): the program `{words[0]}` resolves to nothing from {cwd} - its build cannot be checked; "
+                       "nothing run"]
     for w in words:
         w = w.split("=", 1)[1] if w.startswith("-") and "=" in w else w
-        if not os.path.isabs(w) or not os.path.exists(w):
+        w = os.path.join(cwd, w) if w and not os.path.isabs(w) else w
+        if not w or not os.path.exists(w):
             continue
         bd = _build_dir_of(w)
         nj = Ninja.load(bd) if bd else None
