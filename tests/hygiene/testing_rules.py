@@ -749,8 +749,10 @@ def target_sources(build):
 def _binary_of(row, cmd):
     """The executable a row runs: the last argument that is a path to a file named like a target (no `=`, not the row's
     own home, which fresh_home.sh names after the row, not a script it hands a host: .sh, .py, and the .js an engine
-    script row hands jahengine - SCRIPT-IN-ENGINE-1 2f, the first script twin, atom.component_asan)."""
-    c = [a for a in cmd if "=" not in a and "/" in a and os.path.basename(a) != row and not a.endswith((".sh", ".py", ".js"))]
+    script row hands jahengine - SCRIPT-IN-ENGINE-1 2f, the first script twin, atom.component_asan). A path is ABSOLUTE (ctest
+    lists every command word it resolved so): an argument holding a slash, `--part 1/2`, is no binary."""
+    c = [a for a in cmd if "=" not in a and a.startswith("/") and os.path.basename(a) != row
+         and not a.endswith((".sh", ".py", ".js"))]
     return os.path.basename(c[-1]) if c else None
 
 
@@ -1006,6 +1008,13 @@ def the_rules_catch():
                     dict(src, test_l_asan={"/s/l.cpp", "/s/extra_law.cpp"}))
     unread = r17_bad([A("l.e", "test_l", ["engine"]), A("l.e_asan", "test_l_asan", ["engine", "long"], [asan])],
                      {"test_l": {"/s/l.cpp"}})
+    # A TWIN WITH ARGUMENTS (test_engine.part1_asan: `--part 1/2`): its binary is the last absolute path, never "1/2"
+    PA = lambda name, exe, labels, env=(): dict(A(name, exe, labels, list(env)),
+                                               command=["sh", "fresh_home.sh", "/b/homes/" + name, "--", "/b/" + exe, "--part", "1/2"])
+    parted = r17_bad([PA("t.part1", "test_t", ["engine"]), PA("t.part1_asan", "test_t_asan", ["engine", "long"], [asan])],
+                     {"test_t": {"/s/t.cpp"}, "test_t_asan": {"/s/t.cpp"}})
+    check(not parted, "R17 reads a twin's binary past its arguments - `--part 1/2` is no path - and passes the exact twin (%s)"
+          % parted)
     check(not same and len(other) == 1 and "built from other sources" in other[0] and "extra_law.cpp" in other[0]
           and len(unread) == 1 and "sources unread" in unread[0],
           "R17 flags a twin whose _asan binary compiles other sources than its plain row's binary, or whose sources are "
