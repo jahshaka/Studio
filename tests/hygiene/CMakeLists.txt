@@ -266,6 +266,12 @@ if(Python3_Interpreter_FOUND)
                      "${CMAKE_BINARY_DIR}" "${CMAKE_COMMAND}")
     set_tests_properties(source.ray_spirv_id PROPERTIES TIMEOUT 60 LABELS "hygiene")
     jah_no_display(source.ray_spirv_id)
+    # source.build_graph_reads — ITEM 33: what a build made is read from the build's own record (build.ninja's outputs, ctest's
+    # subdirs() chain, the CMake version CMakeCache.txt names), never a listing of its directory - toys, a stale file beside each.
+    add_test(NAME source.build_graph_reads
+             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/build_graph_reads.py" "${CMAKE_SOURCE_DIR}")
+    set_tests_properties(source.build_graph_reads PROPERTIES TIMEOUT 60 LABELS "hygiene")
+    jah_no_display(source.build_graph_reads)
     # source.code_rows — TEST-STREAMLINE-1 1b: the `code` label (tests/CMakeLists.txt jah_code_label_pass, derived) is exactly
     # the rows that take no card - `spec.sh test --code` runs them with no lock and no warm-up (code_rows.py says the rule).
     add_test(NAME source.code_rows
@@ -925,6 +931,7 @@ add_test(NAME source.usage_boundaries
 set_tests_properties(source.usage_boundaries PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.usage_boundaries)
 jah_builds(none ROWS source.usage_boundaries)   # it reads the source tree only
+jah_builds(none ROWS source.build_graph_reads)   # its toys' own build dirs only
 
 add_test(NAME source.engine_headers
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/engine_headers.py" "${CMAKE_SOURCE_DIR}")

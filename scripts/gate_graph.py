@@ -767,6 +767,34 @@ class NinjaGraph:
         return s
 
 
+def outputs(build):
+    """{build-relative path} of every file build.ninja's edges OUTPUT (explicit and implicit outputs; `${cmake_ninja_workdir}`
+    and absolute spellings under the build made relative) - WHAT THIS BUILD MAKES, from its own graph (ITEM 33, URGENT #240's
+    class: a row that listed a build directory counted a stale file another build left there - QUEUE-72's two REDS-C8 SPIR-V
+    headers). A directory listing is never the answer to "what did this build make"."""
+    bd = os.path.realpath(build)
+    out = set()
+    with open(os.path.join(build, "build.ninja"), errors="replace") as fh:
+        text = fh.read().replace("$\n", "")
+    for line in text.split("\n"):
+        if not line.startswith("build "):
+            continue
+        body = line[6:]
+        c = _find_unescaped(body, ":")
+        if c < 0:
+            continue
+        outs_s = body[:c]
+        bar = _find_unescaped(outs_s, "|")
+        for o in _split_ninja(outs_s[:bar] if bar >= 0 else outs_s) + (_split_ninja(outs_s[bar + 1:]) if bar >= 0 else []):
+            o = o.replace("${cmake_ninja_workdir}", "")
+            if os.path.isabs(o):
+                if not o.startswith(bd + os.sep):
+                    continue
+                o = os.path.relpath(o, bd)
+            out.add(os.path.normpath(o))
+    return out
+
+
 def ctest_testfiles(build):
     """[(dir relative to `build`, mtime_ns, size)] of EXACTLY the CTestTestfile.cmake files ctest reads: the build's top
     one and every `subdirs("...")` it names, recursively - never an os.walk of the tree (2026-11-04, ROUTE-ROWS-1: a

@@ -142,23 +142,11 @@ def prices(path):
 
 def inventory(build):
     """[(name, {property: value})] of the build, listed in a COPY of its CTestTestfile tree (a listing in the build truncates
-    a running ctest's LastTest.log): the tree's scripts/gate_graph.ctest_inventory when present, else ctest in a copy."""
+    a running ctest's LastTest.log): the tree's scripts/gate_graph.ctest_inventory, beside this file (its walk-the-build-dir
+    fallback for a tree without gate_graph deleted: ctest's subdirs() chain is the inventory, URGENT #166; ITEM 33)."""
     sys.path.insert(0, HERE)
-    try:
-        import gate_graph  # noqa: E402
-        raw, rc = gate_graph.ctest_inventory(build)
-    except ImportError:
-        import shutil
-        import tempfile
-        tmp = tempfile.mkdtemp(prefix="width-inv-")
-        for dp, _, fs in os.walk(build):
-            if "CTestTestfile.cmake" in fs:
-                d = os.path.join(tmp, os.path.relpath(dp, build))
-                os.makedirs(d, exist_ok=True)
-                shutil.copy(os.path.join(dp, "CTestTestfile.cmake"), d)
-        p = subprocess.run(["ctest", "--show-only=json-v1"], cwd=tmp, capture_output=True, text=True)
-        raw, rc = p.stdout, p.returncode
-        shutil.rmtree(tmp, ignore_errors=True)
+    import gate_graph  # noqa: E402
+    raw, rc = gate_graph.ctest_inventory(build)
     if rc != 0:
         die(f"cannot list the rows of {build} (ctest --show-only rc {rc})")
     rows = []

@@ -294,6 +294,20 @@ def _first(path, rx):
         return None
 
 
+def configured_cxx(build):
+    """"<id> <version>" of the C++ compiler THIS configure of `build` detected, or None: CMakeFiles/<the CMake version
+    CMakeCache.txt names>/CMakeCXXCompiler.cmake - never a listing of CMakeFiles/, where an older CMake's directory stays and
+    sorts after a newer one ("3.9.0" > "3.28.3"): ITEM 33, the build's own record over a directory listing. (The env
+    fingerprint's compiler field; its own function so a toy reads it without the live box.)"""
+    cache = os.path.join(build or "", "CMakeCache.txt")
+    ver = [_first(cache, r"^CMAKE_CACHE_%s_VERSION:INTERNAL=(\d+)$" % k) for k in ("MAJOR", "MINOR", "PATCH")]
+    if not build or not all(ver):
+        return None
+    c = os.path.join(build, "CMakeFiles", ".".join(ver), "CMakeCXXCompiler.cmake")
+    i, v = _first(c, r'^set\(CMAKE_CXX_COMPILER_ID "([^"]*)"\)'), _first(c, r'^set\(CMAKE_CXX_COMPILER_VERSION "([^"]*)"\)')
+    return f"{i} {v}" if v else None
+
+
 def _driver():
     v = _first("/proc/driver/nvidia/version", _NVRM.pattern)
     if v is None:
@@ -346,12 +360,7 @@ def env_fields(build):
         f = {k: got.get(k, "-") for k in ENV_FIELDS}
     else:
         cache = os.path.join(build or "", "CMakeCache.txt")
-        comp = None
-        for p in sorted(os.listdir(os.path.join(build, "CMakeFiles"))) if build and os.path.isdir(os.path.join(build, "CMakeFiles")) else ():
-            c = os.path.join(build, "CMakeFiles", p, "CMakeCXXCompiler.cmake")
-            i, v = _first(c, r'^set\(CMAKE_CXX_COMPILER_ID "([^"]*)"\)'), _first(c, r'^set\(CMAKE_CXX_COMPILER_VERSION "([^"]*)"\)')
-            if v:
-                comp = f"{i} {v}"
+        comp = configured_cxx(build)
         qd = _first(cache, r"^Qt6_DIR:PATH=(.*)$")
         qt = None
         for n in ("Qt6ConfigVersionImpl.cmake", "Qt6ConfigVersion.cmake"):
