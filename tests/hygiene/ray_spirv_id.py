@@ -113,25 +113,18 @@ finally:
 # 5: the build's own wiring - THE GENERATED LIST IS THE BUILD GRAPH's (URGENT #240's class, 2026-12-07: QUEUE-72 red "43
 # generated: missing rq_reflect_walk_spv.h, rq_slew_law_spv.h" - two headers ANOTHER candidate's build left in the queue tree's
 # build dir; a directory glob counted them): every *_spv.h build.ninja OUTPUTS under engine/generated/rayquery/ (an edge's
-# explicit or implicit outputs), never what the directory happens to hold
-SPV_OUT = re.compile(r"(?:^|\s)(\S*engine/generated/rayquery/([^\s/$]+_spv\.h))(?=\s|$)")
-
-
-def graph_spv(ninja):
-    """The *_spv.h names build.ninja's edges output under engine/generated/rayquery/ (sorted)."""
-    out = set()
-    for ln in ninja.splitlines():
-        if ln.startswith("build "):
-            outs = re.split(r"(?<!\$):", ln[6:], maxsplit=1)[0]
-            out.update(m.group(2) for m in SPV_OUT.finditer(outs))
-    return sorted(out)
+# explicit or implicit outputs: scripts/gate_graph.outputs, the tree's ONE reader of what a build makes - item 34), never what the
+# directory happens to hold
+sys.path.insert(0, os.path.join(src, "scripts"))
+import gate_graph  # noqa: E402
 
 
 def wiring(build):
     """[(ok, text)] of law 5 over the build dir `build` (its build.ninja and its generated header)."""
     gen = os.path.join(build, "engine", "generated")
     ninja = open(os.path.join(build, "build.ninja"), errors="replace").read()
-    spv = graph_spv(ninja)
+    spv = sorted(os.path.basename(o) for o in gate_graph.outputs(build)
+                 if os.path.dirname(o) == os.path.join("engine", "generated", "rayquery") and o.endswith("_spv.h"))
     m = re.search(r"^build [^\n]*jahshaka_engine_build_id\.h[^\n]*: CUSTOM_COMMAND ([^\n]*)\n(?:  [^\n]*\n)*?  COMMAND = ([^\n]*)",
                   ninja, re.M)
     if not m:

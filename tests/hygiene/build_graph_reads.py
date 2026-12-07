@@ -13,6 +13,8 @@ file of another build beside the build's own:
      key (the old glob read two levels), a stale one in a dropped directory does not (URGENT #166's rule)
   G5 scripts/gate_runlog.configured_cxx: the compiler of the CMake version CMakeCache.txt names - never an older CMake's
      directory that sorts after it ("3.9.0" > "3.28.3")
+  G6 scripts/gate-scope.py binary_dirs: the build directories of a source directory are the graph's `# Folder:` sections - a
+     stale directory a removed add_subdirectory left, its cmake_install.cmake naming that source, never one (item 34 (b))
 usage: build_graph_reads.py <source dir>"""
 import os
 import shutil
@@ -96,6 +98,20 @@ try:
         'set(CMAKE_CXX_COMPILER_ID "GNU")\nset(CMAKE_CXX_COMPILER_VERSION "9.4.0")\n')
     cc = gate_runlog.configured_cxx(gb)
     law(cc == "GNU 15.2.0", "G5 gate_runlog.configured_cxx: the cache's CMake version's compiler, never the stale dir's (%s)" % cc)
+
+    import importlib.util  # noqa: E402
+    import types  # noqa: E402
+    spec_ = importlib.util.spec_from_file_location("gate_scope", os.path.join(src, "scripts", "gate-scope.py"))
+    gs = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(gs)
+    sb = os.path.join(tmp, "folders")
+    for sub, srcdir in (("", ""), ("engine", "irisgl/engine"), ("old", "irisgl/engine/gone")):   # (old: a stale directory)
+        put(os.path.join(sb, sub, "cmake_install.cmake"), "# Install script for directory: %s\n" % os.path.join(gs.ROOT, srcdir))
+    put(os.path.join(sb, "build.ninja"), "# Folder: %s\n\n# Folder: %s\n" % (sb, os.path.join(sb, "engine")))
+    me = types.SimpleNamespace(graph=types.SimpleNamespace(build=sb))
+    got = [os.path.relpath(b, sb) for b in gs.Selection.binary_dirs(me, "irisgl/engine")]
+    law(got == ["engine"], "G6 gate-scope binary_dirs: the graph's folders only - the stale `old` (its source irisgl/engine/gone) "
+        "never a build dir of irisgl/engine (%s)" % got)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
