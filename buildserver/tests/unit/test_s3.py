@@ -192,10 +192,10 @@ class CardJob(unittest.TestCase):
 
     def test_the_card_command_passes_no_class_and_its_junit(self):
         j = job(1, "card", ["--short", "40", "--", "ctest", "--test-dir", "build-linux", "-R", "^a$"])
-        cmd = jobs.card_cmd("/t", j)
+        cmd = jobs.card_cmd("/t", j, "/t/build-linux")   # (its own --test-dir: kept as given)
         self.assertEqual(cmd, ["/t/scripts/rig.sh", "run", f"job-{j['id']}", "--", "ctest", "--test-dir", "build-linux", "-R", "^a$"])
         self.assertEqual(jobs.junit_of(cmd, "/spool/j.junit.xml", "/t"), "/spool/j.junit.xml")   # (the service adds it)
-        self.assertEqual(jobs.junit_of(cmd + ["--output-junit", "r.xml"], "/x", "/t"), "/t/r.xml")
+        self.assertEqual(jobs.junit_of(cmd + ["--output-junit", "r.xml"], "/x", "/t"), "/t/build-linux/r.xml")   # (ctest writes it in its test dir)
         self.assertIsNone(jobs.junit_of(["/t/scripts/rig.sh", "run", "x", "--", "true"], "/x", "/t"))
         for bad in (["--short", "91", "--", "x"], ["--short", "5"], []):
             with self.assertRaises(ValueError):

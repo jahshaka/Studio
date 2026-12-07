@@ -773,7 +773,7 @@ class Service:
         fork = j["kind"] == "build" and jobs.build_targets(j["args"]) is None
         blog = os.path.join(tree, "build-ogre.log") if fork else os.path.join(self.S, "logs", j["id"] + ".build.log")
         rlog = os.path.join(self.S, "logs", j["id"] + ".rows-build.log")
-        listing = jobs.rows_listing(j, LEAD, j.get("spec") or "")
+        listing = jobs.rows_listing(j, LEAD, j.get("spec") or "", util.build_dir_of(tree))
         step, body = "fork" if fork else "build", []
         while step:
             if step == "fork":
@@ -783,8 +783,11 @@ class Service:
                 rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-child", tree, blog, *tg], log,
                                 tree).wait()
             elif step == "rows":
-                rc, said = self.rows_step(j, log, tree, listing, rlog)
+                rc, said, rows = self.rows_step(j, log, tree, listing, rlog)
                 body += said
+                nv = jobs.rows_verdict(j, rows)   # (a ctest card job whose selection lists zero rows: nothing to run)
+                if nv:
+                    return nv, body + [f"rows: {os.path.join(self.S, 'logs', j['id'] + '.rows.out')}"]
             elif step == "warm":
                 rc = self.spawn(j, jobs.warm_cmd(tree, util.build_dir_of(tree), local.warm_store() or ""), log, tree).wait()
                 body += [f"warm-up: exit {rc} (the call's own warm-up asks again)"] if rc else []
@@ -805,7 +808,7 @@ class Service:
     def rows_step(self, j, log, tree, listing, blog, as_job=None):
         """THE ROWS' OWN TARGETS ON THE BUILD WORKER (FINAL-READ-S3-r2's carry: an on-demand `*_asan` row's target compiled in the
         card phase, or read RED when nothing built it): the listing of what the card phase will run (jobs.rows_listing), then
-        `build-rows` of those rows. (rc, [lines]): a listing that answers nothing is said and the job goes on (the card phase's
+        `build-rows` of those rows. (rc, [lines], the rows listed | None): a listing that answers nothing is said and the job goes on (the card phase's
         own build asks again); a failed build of the rows' targets is the phase's RED."""
         out = os.path.join(self.S, "logs", j["id"] + ".rows.out")
         rc = self.spawn(j, listing, log, tree, out=out).wait()
@@ -815,14 +818,14 @@ class Service:
             text = ""
         rows = jobs.rows_listed(as_job or j, text, lambda f: open(f, errors="replace").read()) if rc == 0 else None
         if rows is None:
-            return 0, [f"rows' targets: the listing answered none (exit {rc}): the card phase's own build asks again"]
+            return 0, [f"rows' targets: the listing answered none (exit {rc}): the card phase's own build asks again"], None
         if not rows:
-            return 0, []
+            return 0, [], rows
         rf = os.path.join(self.S, "logs", j["id"] + ".rows")
         with open(rf, "w") as f:
             f.write("\n".join(rows) + "\n")
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-rows", tree, blog, rf], log, tree).wait()
-        return rc, ([f"rows' targets: {len(rows)} row(s), build exit {rc} ({blog})"] if rc else [])
+        return rc, ([f"rows' targets: {len(rows)} row(s), build exit {rc} ({blog})"] if rc else []), rows
 
     def card(self, j, log):
         """THE CARD JOB: `<cmd>` on the tree's own rig (`rig.sh up --env`, `rig.sh run job-<id> -- <cmd>`, then its own `down` - or
@@ -835,7 +838,8 @@ class Service:
         if up.returncode:
             return f"NO VERDICT: rig.sh up exit {up.returncode}", (up.stderr or up.stdout).strip().splitlines()[-3:], False
         started = "RIG_STARTED=1" in up.stdout
-        cmd = jobs.card_cmd(tree, j)
+        import util
+        cmd = jobs.card_cmd(tree, j, util.build_dir_of(tree))
         junit = jobs.junit_of(cmd, os.path.join(self.S, "logs", j["id"] + ".junit.xml"), tree)   # (a ctest's RESULT, its own file)
         if junit and "--output-junit" not in cmd:
             cmd += ["--output-junit", junit]
@@ -941,7 +945,7 @@ class Service:
                     # THE CHECK's ROWS' OWN TARGETS ON THE BUILD WORKER, still held (S4: an on-demand `*_asan` row of the check
                     # built here, never in its card phase); a failure is the check's own build's to say again
                     as_check = dict(j, kind="test", args=[])
-                    _, said = self.rows_step(j, log, tree, jobs.rows_listing(as_check, LEAD, spec),
+                    _, said, _ = self.rows_step(j, log, tree, jobs.rows_listing(as_check, LEAD, spec),
                                              os.path.join(self.S, "logs", j["id"] + ".rows-build.log"), as_check)
                     j.setdefault("said", []).extend(said)
                 if w:

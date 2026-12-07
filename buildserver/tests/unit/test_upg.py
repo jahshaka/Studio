@@ -152,5 +152,92 @@ class TheBuildObjectionAtTheDryRun(unittest.TestCase):
         self.assertEqual((body, state), ([], None))
 
 
+class AZeroPassIsNoVerdict(unittest.TestCase):
+    """THE FALSE PASS (card job 20261207T232824.662952Z-3282842, found by the TEST-COST-1 lane): `card -- ctest -j1 -R "^(...)$"`
+    ran with the TREE as ctest's cwd - "No tests were found!!!", exit 0, and an empty junit - and answered PASS. (1) a job whose
+    ctest ran ZERO rows, or whose selection lists zero, is NO VERDICT; (2) the card kind runs ctest in the tree's build dir."""
+    # the false PASS's own junit result, byte for byte (the spool's logs/20261207T232824.662952Z-3282842.junit.xml)
+    EMPTY = ('<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="(empty)"\n\ttests="0"\n\tfailures="0"\n\tdisabled="0"\n'
+             '\tskipped="0"\n\thostname=""\n\ttime="0"\n\ttimestamp="2026-12-08T00:28:43"/>\n')
+
+    def test_a_ctest_with_zero_rows_is_no_verdict(self):
+        T = tempfile.mkdtemp(prefix="upg-junit-")
+        self.addCleanup(shutil.rmtree, T, True)
+        p = os.path.join(T, "j.xml")
+        with open(p, "w") as f:
+            f.write(self.EMPTY)
+        cases = jobd.junit_cases(p)
+        self.assertEqual(cases, [])
+        head, _ = jobs.card_verdict(0, cases, True)
+        self.assertTrue(head.startswith("NO VERDICT: ctest exit 0 and its junit result holds ZERO rows"), head)
+        self.assertTrue(jobs.card_verdict(0, None, True)[0].startswith("NO VERDICT: ctest exit 0 and no junit result"))
+        # control: a ctest that ran a row passes; a command that is not a ctest is its exit
+        self.assertEqual(jobs.card_verdict(0, [("a.row", "run", "")], True), ("PASS", []))
+        self.assertEqual(jobs.card_verdict(0, None, False), ("PASS", []))
+
+    def test_a_ctest_selection_listing_zero_rows_is_no_verdict(self):
+        card = jobs.new_job("J1", "card", "/t", {"studio": "s" * 40}, ["--", "ctest", "-R", "^nope$"], "toy", "at")
+        self.assertEqual(jobs.rows_listed(card, '{"tests": []}', None), [])
+        self.assertTrue(jobs.rows_verdict(card, []).startswith("NO VERDICT: the ctest's selection lists ZERO rows"))
+        self.assertIsNone(jobs.rows_verdict(card, ["a.row"]))
+        self.assertIsNone(jobs.rows_verdict(card, None))   # (no listing: the card phase's junit answers)
+        test = jobs.new_job("J2", "test", "/t", {"studio": "s" * 40}, [], "toy", "at")
+        self.assertIsNone(jobs.rows_verdict(test, []))   # (a check whose rows are all served: its call record answers)
+
+    def test_a_call_that_answered_zero_rows_is_no_verdict(self):
+        # a test, check, six, code-whole (a land step) or full slice: the call record's ran and served both 0
+        rec = {"id": "x-1", "exit": 0, "mode": "check", "ran": 0, "served": 0}
+        for proof in (False, True):
+            head, _ = jobs.test_verdict(0, rec, proof=proof)
+            self.assertTrue(head.startswith("NO VERDICT: the call answered ZERO rows"), head)
+        self.assertEqual(jobs.land_turn("check", 0, {"rec": rec})[0][:10], "NO VERDICT")
+        # control: one row ran, or one was served, passes; a --list call runs none by design; a --repeat names its rows
+        self.assertEqual(jobs.test_verdict(0, dict(rec, ran=1))[0], "PASS")
+        self.assertEqual(jobs.test_verdict(0, dict(rec, served=38))[0], "PASS")
+        self.assertEqual(jobs.test_verdict(0, dict(rec, mode="list"))[0], "PASS")
+        self.assertEqual(jobs.test_verdict(0, dict(rec, mode="repeat 4", repeat={"a.row": {"runs": 4, "fails": 0}}))[0], "PASS")
+
+    def test_the_card_kind_runs_ctest_in_the_build_dir(self):
+        j = jobs.new_job("J3", "card", "/t", {"studio": "s" * 40}, ["--", "ctest", "-j1", "-R", "^a$"], "toy", "at")
+        cmd = jobs.card_cmd("/t", j, "/t/build-linux")
+        self.assertEqual(cmd[cmd.index("--") + 1:], ["ctest", "--test-dir", "/t/build-linux", "-j1", "-R", "^a$"])
+        self.assertEqual(jobs.rows_listing(j, "/L", "", "/t/build-linux"),
+                         ["ctest", "--test-dir", "/t/build-linux", "-j1", "-R", "^a$", "-N", "--show-only=json-v1"])
+        # its own --test-dir is kept as given; a command that is not a ctest is untouched
+        own = jobs.new_job("J4", "card", "/t", {"studio": "s" * 40}, ["--", "ctest", "--test-dir=b2", "-R", "^a$"], "toy", "at")
+        self.assertEqual(jobs.card_cmd("/t", own, "/t/build-linux")[4:], ["ctest", "--test-dir=b2", "-R", "^a$"])
+        sh = jobs.new_job("J5", "card", "/t", {"studio": "s" * 40}, ["--", "sh", "-c", "true"], "toy", "at")
+        self.assertEqual(jobs.card_cmd("/t", sh, "/t/build-linux")[4:], ["sh", "-c", "true"])
+        # a relative --output-junit is where ctest writes it: in its test dir (measured, ctest 4.2.3)
+        self.assertEqual(jobs.junit_of(cmd + ["--output-junit", "r.xml"], "/x", "/t"), "/t/build-linux/r.xml")
+
+    def test_the_service_passes_the_build_dir_to_the_card_command_and_its_listing(self):
+        S = tempfile.mkdtemp(prefix="upg-spool-")
+        self.addCleanup(shutil.rmtree, S, True)
+        jobd.ensure(S)
+        svc = jobd.Service(S)
+        self.addCleanup(os.close, svc.r)
+        self.addCleanup(os.close, svc.w)
+        ran = []
+
+        class Child:
+            def wait(self):
+                return 0
+
+        def spawn(job, cmd, log, cwd, out=None):
+            ran.append(cmd)
+            if out:
+                with open(out, "w") as f:
+                    f.write('{"tests": []}')
+            return Child()
+        svc.spawn = spawn
+        import util
+        j = jobs.new_job("J6", "card", "/t", {"studio": "s" * 40}, ["--", "ctest", "-R", "^nope$"], "toy", "at")
+        with mock.patch.object(util, "build_dir_of", return_value="/t/build-linux"):
+            head, body = svc.build_phase(j, os.path.join(S, "logs", "x.log"), "/t", True)
+        self.assertTrue(head.startswith("NO VERDICT: the ctest's selection lists ZERO rows"), head)
+        self.assertEqual(ran[-1], ["ctest", "--test-dir", "/t/build-linux", "-R", "^nope$", "-N", "--show-only=json-v1"])
+
+
 if __name__ == "__main__":
     unittest.main()

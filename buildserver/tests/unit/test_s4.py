@@ -44,8 +44,8 @@ class CarriedBuilds(unittest.TestCase):   # the two builds stage 3 left outside 
         self.assertEqual(jobs.rows_listing(job(6, "test", ["--inventory"]), "/L", "S")[-3:], ["--inventory", "--list", "--names"])
         self.assertEqual(jobs.rows_listing(dict(job(7, "land"), kind="test", args=[]), "/L", "S")[-2:], ["--list", "--names"])
         self.assertIsNone(jobs.rows_listing(job(8, "test", ["--code"]), "/L", "S"))
-        self.assertEqual(jobs.rows_listing(job(9, "card", ["--", "ctest", "-R", "x_asan"]), "/L", ""),
-                         ["ctest", "-R", "x_asan", "-N", "--show-only=json-v1"])
+        self.assertEqual(jobs.rows_listing(job(9, "card", ["--", "ctest", "-R", "x_asan"]), "/L", "", "/b"),
+                         ["ctest", "--test-dir", "/b", "-R", "x_asan", "-N", "--show-only=json-v1"])
         self.assertIsNone(jobs.rows_listing(job(10, "card", ["--", "sh", "-c", "true"]), "/L", ""))
         self.assertEqual(jobs.build_steps(True, rows=True), ["build", "rows", "warm", "index"])
         self.assertEqual(jobs.build_turn("rows", 1, True, True), (None, "RED"))
