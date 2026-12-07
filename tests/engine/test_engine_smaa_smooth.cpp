@@ -41,11 +41,22 @@
 //               input arm) equals the
 //               plain arm in that frame; the rest keeps its history (CONTROL: cube A's pixels still differ from plain).
 //               RED ONCE: the dead-band removed (every pixel smoothing whatever its input did).
+//   mover       engine.smaa_smooth_mover - A MOVED OBJECT SHOWS AT ONCE (the lead's ruling on the queue's BACK): the camera
+//               still, NINE white cubes 2 degrees off square slide along their long edges one pixel a frame for 20
+//               frames, then stop (nine: more than an eye's 8 reset rects, so the WHOLESALE path is this row's proof):
+//               on every frame of the slide and the two after it the smoothed picture is within SMAA's dead-band (12
+//               codes at preset 2) of plain SMAA. The pixel test alone misses the run's middle (its luma
+//               holds while the run's ends move its weights: JahSmaaSmooth_ps.glsl); the scene's real change resets it
+//               (OgreView::smaaSmoothGates) - here wholesale: nine movers, more than the rects hold.
+//   mover_rect  engine.smaa_smooth_mover_rect - the same law with ONE mover: its swept box the list's one entry a frame,
+//               reset as a RECT (the per-region path; the rect in the upper half, so an upside-down rect misses it).
+//               CONTROL: the plain picture moves every frame. RED ONCE: the reset removed (Studio b6693df4d's code).
 //   shot        engine.smaa_smooth_shot - A SINGLE SHOT IS PLAIN SMAA (the spec's (d), [R 11]): a view born
 //               PictureHistory::SingleShot asking SmaaSmoothed equals the plain arm on every frame through the one-code
 //               step. CONTROL: a Frames view asking SmaaSmoothed differs from the plain arm in the same frames. RED ONCE:
 //               the single shot smoothing (OgreView::chainDesc's line removed).
 #include "jahshaka/engine/Engine.h"
+#include "jahshaka/engine/GiStatus.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Pictures.h"
 #include "../support/enginetesthelpers.h"
@@ -409,6 +420,102 @@ static int shot()
     return failures ? 1 : 0;
 }
 
+// ---- mover -----------------------------------------------------------------------------------------------------------
+// `rects` false: NINE movers, one more than the rects an eye holds (K = 8) - the reset's WHOLESALE path; true: ONE mover
+// (no sun, no GI: the list holds its one swept box a frame) - the PER-REGION path, the rect placed in the upper half so
+// a rect placed upside down misses it.
+static int mover(bool rects)
+{
+    const char *row = rects ? "engine.smaa_smooth_mover_rect" : "engine.smaa_smooth_mover";
+    std::printf("== %s: a moved object shows at once - camera still, %s along its edge\n", row,
+                rects ? "one mover slides" : "nine movers slide");
+    Engineered x;
+    if (!boot(x, rects ? "test-engine-smaa-smooth-mover-rect-ogre.log" : "test-engine-smaa-smooth-mover-ogre.log")) return 1;
+    const MeshId cube = x.s->createMesh(enginetest::unitCubeMesh());
+    PbrParams glow;
+    glow.albedo = Colour(0, 0, 0);
+    glow.emissive = Colour(1, 1, 1);
+    const MaterialId mat = x.s->createPbrMaterial(glow);
+    const Quat tilt(0, 0, 0.0174524f, 0.9998477f);   // 2 degrees: long near-horizontal runs
+    const Vec3 size = rects ? Vec3(0.8f, 0.4f, 0.4f) : Vec3(0.36f, 0.16f, 0.16f);
+    const int kMovers = rects ? 1 : 9;
+    NodeId movers[9] = {};
+    float atX = rects ? -0.5f : -0.75f;
+    bool built = true;
+    const auto place = [&]() {
+        for (int m = 0; m < kMovers; ++m)
+            x.s->setNodeTransform(movers[m], rects ? Vec3(atX, 0.5f, 0)
+                                                   : Vec3(atX + 0.6f * float(m % 3), 0.55f - 0.5f * float(m / 3), 0),
+                                  tilt, size);
+    };
+    for (int m = 0; m < kMovers; ++m) {
+        movers[m] = x.s->createNode();
+        built = built && x.s->attachMesh(movers[m], cube, mat);
+    }
+    place();
+    View *sv = makeView(x, "smooth", AaMethod::SmaaSmoothed, 0);
+    View *pv = makeView(x, "plain", AaMethod::Smaa, 0);
+    if (!built || !sv || !pv) return 1;
+    for (View *v : { sv, pv }) enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    enginetest::frames(x.e, kSettleFrames);
+    Image si, pi;
+    if (!read(sv, si) || !read(pv, pi)) { std::printf("FAIL: read\n"); return 1; }
+    CHECK(differing(si, pi) == 0, "settled still: smoothed equals plain (%d px differ)", differing(si, pi));
+    // THE SLIDE: along x, the cube's long edges' direction, one pixel of its distance (3 m) a frame - the run's ends
+    // move and its middle keeps its luma (the pixel test's blind spot). Then still for two frames.
+    const float pixel = 2.0f * 3.0f * std::tan(22.5f * 3.14159265f / 180.0f) / float(kSize);
+    // THE LAW: the smoothed picture within the dead-band of plain SMAA on every frame of the slide and the frames after
+    // the stop (a real change shows at once: SMAA's threshold 0.1 / 2 at preset 2 = 12.75 codes, a whole code 12).
+    constexpr int kDeadBandCodes = 12;
+    int worst = 0, worstAfter = 0, moved = int(kSize * kSize), regionsSeen = 0, othersSeen = 0;
+    bool listAvailable = false;
+    Image pPrev = pi;
+    for (int t = 1; t <= 22; ++t) {
+        if (t <= 20) {
+            atX += pixel;
+            place();
+        }
+        enginetest::frames(x.e, 1);
+        if (!read(sv, si) || !read(pv, pi)) { std::printf("FAIL: read at frame %d\n", t); return 1; }
+        GiChangedRegions list;
+        if (t <= 20 && x.s->giChangedRegions(list) && list.available) {
+            listAvailable = true;
+            int movesListed = 0;
+            for (const GiChangedRegion &r : list.regions) {
+                movesListed += r.kind == GiRegionKind::Mover ? 1 : 0;
+                othersSeen += r.kind == GiRegionKind::Mover ? 0 : 1;
+            }
+            othersSeen += list.overflow || list.restart ? 1 : 0;
+            regionsSeen = t == 1 ? movesListed : (rects ? std::max(regionsSeen, movesListed) : std::min(regionsSeen, movesListed));
+        }
+        int w = 0;
+        for (unsigned py = 0; py < kSize; ++py)
+            for (unsigned px = 0; px < kSize; ++px) w = std::max(w, stepAt(si, pi, px, py));
+        if (t <= 20) { worst = std::max(worst, w); moved = std::min(moved, differing(pi, pPrev)); }
+        else worstAfter = std::max(worstAfter, w);
+        if (t == 1 || t == 10 || t == 20 || t > 20)
+            std::printf("    frame %d%s: smoothed vs plain worst %d codes (%d px differ)\n", t, t > 20 ? " (still)" : "",
+                        w, differing(si, pi));
+        pPrev = pi;
+    }
+    std::printf("    the scene's changed-region list: %s, %s %d mover box(es) a frame of the slide, %d other entries\n",
+                listAvailable ? "available" : "none", rects ? "at most" : "at least", regionsSeen, othersSeen);
+    if (rects)
+        CHECK(listAvailable && regionsSeen == 1 && othersSeen == 0, "the instrument: the PER-REGION path - the list holds "
+              "the mover's one swept box a frame and nothing else (%d, %d others)", regionsSeen, othersSeen);
+    else
+        CHECK(!listAvailable || regionsSeen > 8, "the instrument: the WHOLESALE path - more movers a frame than an eye's 8 "
+              "rects (%d), or no list", regionsSeen);
+    CHECK(moved > 0, "the instrument: the plain picture moves on every frame of the slide (at least %d px)", moved);
+    CHECK(worst <= kDeadBandCodes, "every frame of the slide within the dead-band of plain SMAA (worst %d codes, bar %d)",
+          worst, kDeadBandCodes);
+    CHECK(worstAfter <= kDeadBandCodes, "the frames after the stop within the dead-band of plain SMAA (worst %d codes, "
+          "bar %d)", worstAfter, kDeadBandCodes);
+    shutdown(x);
+    std::printf("%s: %s\n", row, failures ? "FAIL" : "PASS");
+    return failures ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *mode = argc > 1 ? argv[1] : "";
@@ -416,6 +523,8 @@ int main(int argc, char **argv)
     if (std::strcmp(mode, "motion") == 0) return motion();
     if (std::strcmp(mode, "pixel_gate") == 0) return pixelGate();
     if (std::strcmp(mode, "shot") == 0) return shot();
-    std::printf("usage: test_engine_smaa_smooth hold|motion|pixel_gate|shot\n");
+    if (std::strcmp(mode, "mover") == 0) return mover(false);
+    if (std::strcmp(mode, "mover_rect") == 0) return mover(true);
+    std::printf("usage: test_engine_smaa_smooth hold|motion|pixel_gate|shot|mover|mover_rect\n");
     return 2;
 }

@@ -291,7 +291,9 @@ set_tests_properties(engine.smaa_preset_picture PROPERTIES TIMEOUT 60 LABELS "en
 # one-code input step's output step <= ceil(F_w / 16) + dIn + 1, and the hold equals plain SMAA within 194 frames;
 # engine.smaa_smooth_motion - a moving eye takes plain SMAA on every frame; engine.smaa_smooth_pixel_gate - a pixel whose
 # input moves past the dead-band takes plain SMAA in that frame, the rest keeps its history; engine.smaa_smooth_shot - a
-# view born PictureHistory::SingleShot asking the smoothed SMAA draws plain SMAA.
+# view born PictureHistory::SingleShot asking the smoothed SMAA draws plain SMAA; engine.smaa_smooth_mover - a mover
+# sliding along its edge, camera still, stays within the dead-band of plain SMAA on every frame and after the stop (nine
+# movers: the wholesale path; engine.smaa_smooth_mover_rect, one mover: the per-region path).
 add_executable(test_engine_smaa_smooth test_engine_smaa_smooth.cpp)
 set_target_properties(test_engine_smaa_smooth PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
@@ -318,6 +320,14 @@ jah_gpu_row(engine.smaa_smooth_shot CLASS engine FRAMES 9
          COMMAND test_engine_smaa_smooth shot
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.smaa_smooth_shot PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.smaa_smooth_mover CLASS engine FRAMES 28
+         COMMAND test_engine_smaa_smooth mover
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.smaa_smooth_mover PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.smaa_smooth_mover_rect CLASS engine FRAMES 28
+         COMMAND test_engine_smaa_smooth mover_rect
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.smaa_smooth_mover_rect PROPERTIES TIMEOUT 60 LABELS "engine")
 # engine.custom_piece_cached (SHADER-REDS, the in-frame compile class) - A GRAPH MATERIAL's PERMUTATIONS COME BACK FROM
 # THE SHADER CACHE: two engines on the fixture's own cache (emptied at its start), a lit cube, then a custom piece set on
 # its material; the second engine's frames compile 0 of the piece's permutations (the entries its load kept aside come
