@@ -1645,7 +1645,7 @@ if(TARGET jahlab)
     # fit one row: a fixture chain on one work dir - .live (the prime + the live walk; its clocks alone) -> .frozen (the
     # frozen walk + M1) -> .frozen2 (the second frozen walk + L1). Not SHIP (draft B keeps gi.walk_court as gi's row). Run one alone with
     # `ctest -R gi.walk_glass.frozen2`. The parts boot on ONE cache's bytes (the live part's primed cache, restored) and
-    # start on ONE frame count (the live part's rest + 4, replayed) - L2 read 2,712 px without the first. Frames at
+    # start each from ITS OWN published hold + 4 (WALK-HOLD-1: a replayed count was a 3-frame margin). Frames at
     # photon-7 188268ffc: the rest 828, each walk 903 (the live part + the prime's 7) - the whole row was 2,020.
     jah_gpu_row(gi.walk_glass.live CLASS engine TOKENS 8 FRAMES 910
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_glass
