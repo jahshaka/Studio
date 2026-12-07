@@ -6,8 +6,8 @@ WHAT IT STILL CALLS IN THE LEAD REPO (until stage 4 removes the span), reached t
 user's own ~/Developer (the passwd home's, never $HOME: a rig call's HOME is its data root): `spec.sh test|stop`, `queue.sh
 land-step|full-step`, lib/queue.py (`report --landings`, `revert`), `where.sh <tree> index`, and the libraries local (the box-local
 root: the spool, the specs' records, the owner's pid file, the call records), util (the build, the canonical spelling, the
-integration tree), buildslot (the width), builddigest (a failed build's line) - imported from <JAH_LEAD_ROOT>/scripts/lead/lib,
-never copied.
+integration tree), buildslot (the width), builddigest (a failed build's line), gate and reds (lead main's committed declared reds:
+a test or six job is never RED for one - declared_reds) - imported from <JAH_LEAD_ROOT>/scripts/lead/lib, never copied.
 
 THE SPOOL <local>/jobs/: pending/ running/ done/ <id>.json, done/<id>.result, logs/<id>.log, tmp/ (a file is written there and
 RENAMED in: never half a file), jobd.pid (`<pid> <start>` of the live service), status.json (why each pending job waits). The
@@ -730,14 +730,15 @@ class Service:
                 return head, pre, False
             if not self.take(j, "card"):
                 return None, [], True
-        head, body, rc = self.call(j, log, tree, st["spec"], j["args"] if j["kind"] == "test" else ["--six"])
+        head, body, rc = self.call(j, log, tree, st["spec"], j["args"] if j["kind"] == "test" else ["--six"], judge_declared=True)
         if rc == STOPPED and self.stopping:
             return None, [], True
         return head, pre + body, False
 
-    def call(self, j, log, tree, spec, args):
+    def call(self, j, log, tree, spec, args, judge_declared=False):
         """ONE `spec.sh test <SPEC> <args>` of the job: (head, body, exit) - judged by its call RECORD (jobs.test_verdict); the
-        record kept in j["rec"] for the caller."""
+        record kept in j["rec"] for the caller. `judge_declared` (a test or six job): a red lead main's committed table declares is
+        not the job's red (declared_reds)."""
         p = self.spawn(j, jobs.test_cmd(LEAD, spec, args), log, tree)
         rc = p.wait()
         calls = local.path("calls", spec.lower() + ".jsonl", lead=LEAD)
@@ -746,8 +747,11 @@ class Service:
         except OSError:
             rec = None
         logs = call_logs(tree, rec)
-        head, words = jobs.test_verdict(rc, rec)   # (the RECORD decides; a digest only gives a failed build's line below)
+        dec = declared_reds() if judge_declared and rc == 1 and rec and rec.get("reds") else None
+        head, words = jobs.test_verdict(rc, rec, declared=dec)   # (the RECORD decides; a digest only gives a failed build's line below)
         body = [f"call: {rec['id']} ({calls})"] if rec else []
+        if judge_declared and rc == 1 and rec and rec.get("reds") and dec is None:
+            body.append("declared reds: lead main's committed SPECS/OPEN_REDS.md could not be read - every red is judged the job's")
         if head == "RED" and rec.get("build_failed"):
             import builddigest
             blogs = [lg for lg in logs + [os.path.join(tree, "build.log")] if os.path.isfile(lg) and ".stamp" not in lg
@@ -759,7 +763,7 @@ class Service:
                 body.append("build: " + builddigest.line(blog).strip().lstrip("|").strip())
         body += words
         j["rec"] = rec
-        return head, body + (red_lines(tree, rec) if head == "RED" else []), rc
+        return head, body + (red_lines(tree, rec, dec or ()) if head == "RED" else []), rc
 
     def build_phase(self, j, log, tree, card_follows):
         """THE BUILD WORKER's PHASE (jobs.build_steps): util.build of the tree (a build job: its --targets; `--fork`: THE FORK
@@ -976,10 +980,20 @@ def junit_cases(path):
     return out
 
 
-def red_lines(tree, rec):
-    """A RED call's rows: `<row>: <its first FAIL line>` (served red: said) and the log it is in - from the call's own logs."""
+def declared_reds():
+    """The rows declared red in lead main's COMMITTED SPECS/OPEN_REDS.md - the land gate's own reader (gate.committed: `git archive`
+    of lead main, never the working copy; reds.declared: the one table by exact name), or None when lead main cannot be read."""
+    import gate
+    import reds
+    with gate.committed(LEAD) as r:
+        return set(reds.declared(r)) if r else None
+
+
+def red_lines(tree, rec, skip=()):
+    """A RED call's rows: `<row>: <its first FAIL line>` (served red: said) and the log it is in - from the call's own logs; the
+    rows of `skip` (declared: their line is the verdict's) left out."""
     out, logs = [], call_logs(tree, rec)
-    for row in (rec or {}).get("reds") or []:
+    for row in [r for r in (rec or {}).get("reds") or [] if r not in skip]:
         line, where_ = None, None
         for lg in logs:
             try:

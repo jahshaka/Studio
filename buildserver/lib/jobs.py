@@ -443,12 +443,16 @@ def record_of(lines, pid, since):
     return rec
 
 
-def test_verdict(rc, rec, proof=False):
+def test_verdict(rc, rec, proof=False, declared=None):
     """(head, why lines) of a `test`/`six` job from `spec.sh test`'s exit code and the call's RECORD alone (walk step 2):
     exit 0 PASS; exit 1 with `reds` or `build_failed` (the record's failed build) RED; exit 1 with neither NO VERDICT (a no-verdict
     or not-run row, a bad batch); exit 2 / 3 / 75 / any other, `void` or no record: NO VERDICT with the record's own words.
     `proof` (a LAND job's --code --whole and check, judged as the land gate judges a feature end, gate.judge_record): a stopped
     call, or one with a row of no verdict or not run (but behind a red), is no proof either - NO VERDICT, never a red (S2's read).
+    `declared` (a TEST or SIX job: the rows lead main's COMMITTED SPECS/OPEN_REDS.md declares; None = not judged so - a land step,
+    a full slice): a red that is declared is NOT the job's red - named as declared; the job is RED only for an undeclared red or a
+    failed build (SERVER-UPG-1 (1): job 20261207T220346.296117Z-2778501 was RED on three declared atom rows alone); every red
+    declared and a row with no verdict left: NO VERDICT, as an exit 1 with no red is.
     Never a log line: a build digest only supplies a RED's lines (jobd)."""
     if rec is None:
         return f"NO VERDICT: spec.sh test exit {rc} and no call record", []
@@ -471,6 +475,16 @@ def test_verdict(rc, rec, proof=False):
     d = [f"deferred: {len(d)} row(s) need the whole build (`--code --whole`): " + ", ".join(d)] if d else []
     if rc == 0:
         return "PASS", d
+    if rc == 1 and rec.get("reds") and declared is not None and not rec.get("build_failed"):
+        reds = list(rec["reds"])
+        said = [f"{r}: red, DECLARED in lead main's committed SPECS/OPEN_REDS.md - not this job's red" for r in reds if r in declared]
+        if any(r not in declared for r in reds):
+            return "RED", words + said + d
+        open_ = sorted(set(rec.get("no_verdict") or {}) | {r for r, b in (rec.get("not_run") or {}).items() if not set(b or []) & set(reds)})
+        if open_:
+            return (f"NO VERDICT: exit 1, every red declared, and {len(open_)} row(s) with no verdict ({', '.join(open_[:8])})",
+                    words + said + d)
+        return "PASS", words + said + d
     if rc == 1 and (rec.get("reds") or rec.get("build_failed")):
         return "RED", words + d
     if rc == 1:
