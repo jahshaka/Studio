@@ -8,12 +8,15 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 - The service `jah-build` (a systemd user unit) runs `buildserver/lib/jobd.py serve` FROM THE TRUNK's INTEGRATION TREE. ONE build
   worker (one build at a time on the box) and ONE card worker (one card user at a time). It never cuts a running row and never
   kills anything it did not start.
-- Its state is the SPOOL alone: `jobs/` under the lead repo's box-local root (`<JAH_LEAD_ROOT>/local/jobs/`: `pending/`,
-  `running/`, `done/<id>.result`, `logs/`). A crash re-queues what ran; a restart loses nothing.
+- Its state is the SPOOL alone: `$JAH_JOBS_ROOT`, else `jobs/` under the box-local root (`$JAH_LOCAL_ROOT`, else `local/` beside
+  the lead repo's MAIN checkout - a worktree of it has none of its own): `pending/`, `running/`, `done/<id>.result`, `logs/`. A
+  crash re-queues what ran; a restart loses nothing.
 - What it still CALLS in the lead repo (until BUILD-SERVER-1 stage 4 removes it): `spec.sh test|stop`, `queue.sh
   land-step|full-step`, `lib/queue.py` (report --landings, revert), `where.sh <tree> index`, and the libraries `local`, `util`,
   `buildslot`, `builddigest` - all reached through ONE variable, `JAH_LEAD_ROOT`, else the user's own `~/Developer`.
-- The client is `buildserver/job.sh` of any Studio tree (below: `job.sh`). `job.sh --help` prints every verb.
+- THE CLIENT IS THE TRUNK's: `<the integration tree>/buildserver/job.sh` (below: `job.sh`; the lead tools' own calls use it,
+  util.Paths.job_cmd). A lane's tree holds a copy frozen at its base: after a change of the spool's format it would write the
+  old record - never call it. `job.sh --help` prints every verb.
 
 ## 2. The verbs
 | verb | who | what |
@@ -32,7 +35,7 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 | kind | args | workers |
 |---|---|---|
 | `build` | none (the tree's default build) · `--targets a,b` · `--fork` (the fork's install alone: build-ogre.sh) | build |
-| `test` | `--code`, `--code --whole`, `--list` (build only) · `--subsystem <s>`, `--inventory`, none = the check | build, then card |
+| `test` | `--code`, `--code --whole`, `--list` (build only) · `--subsystem <s>`, `--inventory`, `--repeat <n> --rows <row>[,<row>...]` (the named rows n times, never served: the intermittent law), none = the check | build, then card |
 | `six` | none: the selftest's five hash lines (the flag keeps its old name) | build, then card |
 | `card` | `[--short <s>] -- <cmd>` (`s` = the row's price x 2 + 10, at most 90): a command on the tree's rig | build (a ctest's rows' targets), then card |
 | `land` | `[--fixes <seq>]`: dry-run, rebase, `--code --whole`, the check, `spec.sh land`, the warm-up | build and card, the landing |
