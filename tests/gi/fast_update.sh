@@ -44,6 +44,7 @@ LAB=${1:?jahlab}; WD=${2:?work dir}; MODE=${3:-gi}
 rm -rf "$WD"; mkdir -p "$WD"
 {
   echo "envcam 0"
+  echo "routes gather reflection store"   # the route it measures, asserted on the next frame (R16)
   [ "$MODE" = smoothed ] || echo "row aaDesktop 0"
   echo "photon diffuse"
   echo "frames 300"
