@@ -6,8 +6,8 @@ WHAT IT STILL CALLS IN THE LEAD REPO (until stage 4 removes the span), reached t
 user's own ~/Developer (the passwd home's, never $HOME: a rig call's HOME is its data root): `spec.sh test|stop`, `queue.sh
 land-step|full-step`, lib/queue.py (`report --landings`, `revert`), `where.sh <tree> index`, and the libraries local (the box-local
 root: the spool, the specs' records, the owner's pid file, the call records), util (the build, the canonical spelling, the
-integration tree), buildslot (the width), builddigest (a failed build's line), gate and reds (lead main's committed declared reds:
-a test or six job is never RED for one - declared_reds) - imported from <JAH_LEAD_ROOT>/scripts/lead/lib, never copied.
+integration tree), buildslot (the width), builddigest (a failed build's line), gate and reds (lead main's committed declared reds and
+the land gate's judgement of one: a test or six job is never RED for one it passes - declared_judged) - imported from <JAH_LEAD_ROOT>/scripts/lead/lib, never copied.
 
 THE SPOOL <local>/jobs/: pending/ running/ done/ <id>.json, done/<id>.result, logs/<id>.log, tmp/ (a file is written there and
 RENAMED in: never half a file), jobd.pid (`<pid> <start>` of the live service), status.json (why each pending job waits). The
@@ -738,7 +738,7 @@ class Service:
     def call(self, j, log, tree, spec, args, judge_declared=False):
         """ONE `spec.sh test <SPEC> <args>` of the job: (head, body, exit) - judged by its call RECORD (jobs.test_verdict); the
         record kept in j["rec"] for the caller. `judge_declared` (a test or six job): a red lead main's committed table declares is
-        not the job's red (declared_reds)."""
+        not the job's red when the land gate's own judgement passes it (declared_judged)."""
         p = self.spawn(j, jobs.test_cmd(LEAD, spec, args), log, tree)
         rc = p.wait()
         calls = local.path("calls", spec.lower() + ".jsonl", lead=LEAD)
@@ -747,7 +747,7 @@ class Service:
         except OSError:
             rec = None
         logs = call_logs(tree, rec)
-        dec = declared_reds() if judge_declared and rc == 1 and rec and rec.get("reds") else None
+        dec = declared_judged(tree, rec) if judge_declared and rc == 1 and rec and rec.get("reds") else None
         head, words = jobs.test_verdict(rc, rec, declared=dec)   # (the RECORD decides; a digest only gives a failed build's line below)
         body = [f"call: {rec['id']} ({calls})"] if rec else []
         if judge_declared and rc == 1 and rec and rec.get("reds") and dec is None:
@@ -763,7 +763,7 @@ class Service:
                 body.append("build: " + builddigest.line(blog).strip().lstrip("|").strip())
         body += words
         j["rec"] = rec
-        return head, body + (red_lines(tree, rec, dec or ()) if head == "RED" else []), rc
+        return head, body + (red_lines(tree, rec, {r for r, w in (dec or {}).items() if w is None}) if head == "RED" else []), rc
 
     def build_phase(self, j, log, tree, card_follows):
         """THE BUILD WORKER's PHASE (jobs.build_steps): util.build of the tree (a build job: its --targets; `--fork`: THE FORK
@@ -984,13 +984,25 @@ def junit_cases(path):
     return out
 
 
-def declared_reds():
-    """The rows declared red in lead main's COMMITTED SPECS/OPEN_REDS.md - the land gate's own reader (gate.committed: `git archive`
-    of lead main, never the working copy; reds.declared: the one table by exact name), or None when lead main cannot be read."""
+def declared_judged(tree, rec):
+    """{red: None | why} - each red of the call record `rec` DECLARED in lead main's COMMITTED SPECS/OPEN_REDS.md (the land gate's
+    own reader: gate.committed - `git archive` of lead main, never the working copy; reds.declared - the one table by exact name),
+    judged by THE LAND GATE's OWN judgement (gate.judge_declared: a banded row inside its band at the record it ran red in, the
+    tree's tip or the one it was served red from): None passes, a why is the member's own red. None when lead main cannot be
+    read (the lead's ruling on FINAL-READ-a601cd083 point 1: never a second, name-only copy)."""
     import gate
     import reds
+    import util
     with gate.committed(LEAD) as r:
-        return set(reds.declared(r)) if r else None
+        decl = reds.declared(r) if r else None
+    if decl is None:
+        return None
+    P, tip, out = util.Paths(), tips(tree)["studio"], {}
+    for red in rec.get("reds") or []:
+        if red in decl:
+            ok, line = gate.judge_declared(P, red, decl, tree, tip, (rec.get("sreds") or {}).get(red))
+            out[red] = None if ok else line.strip()
+    return out
 
 
 def red_lines(tree, rec, skip=()):

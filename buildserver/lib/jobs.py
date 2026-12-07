@@ -399,8 +399,15 @@ def card_verdict(rc, cases, ctest):
         return f"NO VERDICT: ctest exit {rc} and no junit result", []
     if not cases:
         return f"NO VERDICT: ctest exit {rc} and its junit result holds ZERO rows - nothing ran (a zero pass is no proof)", []
+    # A SKIPPED ROW RAN NOTHING (the FINAL read of a601cd083: a row exiting its SKIP_RETURN_CODE - a VR row with no XR runtime -
+    # is `notrun` in the junit and ctest exits 0): every selected row skipped or not run is NO VERDICT; some ran: each skipped
+    # row named, never a green (spec.py print_skipped's law)
+    skipped = [c for c in cases if c[1] in ("notrun", "disabled")]
+    said = [f"{c[0]}: SKIPPED / not run - not a red, not a green (what it guards is NOT proved here)" for c in skipped]
+    if len(skipped) == len(cases):
+        return f"NO VERDICT: ctest exit {rc} and every selected row ({len(cases)}) was skipped or not run - none ran", said
     if rc == 0:
-        return "PASS", []
+        return "PASS", said
     failed = [c for c in cases if c[1] == "fail" and c[2] != "Timeout"]
     timed = [c for c in cases if c[1] == "fail" and c[2] == "Timeout"]
     notrun = [c for c in cases if c[1] in ("notrun", "disabled")]
@@ -481,10 +488,10 @@ def zero_rows(rec):
     false PASS): its record names none ran and none served. None: not so (a `--list` call runs no row by design; a `--repeat`
     call's `repeat` result names its rows; a record that counts neither counted nothing). "unreached": the diff REACHED NO ROW -
     the call's reach (`selected`, spec.py's record) is empty: a PASS that says so. "unrun": rows were SELECTED (or the record
-    names no reach) and none answered - NO VERDICT, never PASS (CODING_RULES section 6: a zero pass is no proof)."""
+    names no reach) and none answered - a SKIPPED row (the record's `skipped`) answered nothing - NO VERDICT, never PASS (CODING_RULES section 6: a zero pass is no proof)."""
     if "list" in str(rec.get("mode") or "").split() or rec.get("repeat") or "ran" not in rec or "served" not in rec:
         return None
-    if rec["ran"] or rec["served"]:
+    if rec["ran"] or rec["served"]:   # (`ran` counts no SKIPPED row - spec.py's record, the read of a601cd083)
         return None
     return "unreached" if rec.get("selected") == [] else "unrun"
 
@@ -495,10 +502,12 @@ def test_verdict(rc, rec, proof=False, declared=None):
     or not-run row, a bad batch); exit 2 / 3 / 75 / any other, `void` or no record: NO VERDICT with the record's own words.
     `proof` (a LAND job's --code --whole and check, judged as the land gate judges a feature end, gate.judge_record): a stopped
     call, or one with a row of no verdict or not run (but behind a red), is no proof either - NO VERDICT, never a red (S2's read).
-    `declared` (a TEST or SIX job: the rows lead main's COMMITTED SPECS/OPEN_REDS.md declares; None = not judged so - a land step,
-    a full slice): a red that is declared is NOT the job's red - named as declared; the job is RED only for an undeclared red or a
-    failed build (SERVER-UPG-1 (1): job 20261207T220346.296117Z-2778501 was RED on three declared atom rows alone); every red
-    declared and a row with no verdict left: NO VERDICT, as an exit 1 with no red is.
+    `declared` (a TEST or SIX job: {red: None | why} - each red of the record that lead main's COMMITTED SPECS/OPEN_REDS.md
+    declares, judged by THE LAND GATE's OWN judgement (gate.judge_declared, jobd.declared_judged): None passes as declared, a why
+    (outside its band, its law unpublished, its Band unparsed) is the member's own red; None = not judged so - a land step, a
+    full slice): a red that passes as declared is NOT the job's red - named as declared; the job is RED only for an undeclared
+    red, a declared red the judgement refuses, or a failed build (SERVER-UPG-1 (1): job 20261207T220346.296117Z-2778501 was RED
+    on three declared atom rows alone); every red passed and a row with no verdict left: NO VERDICT, as an exit 1 with no red is.
     Never a log line: a build digest only supplies a RED's lines (jobd)."""
     if rec is None:
         return f"NO VERDICT: spec.sh test exit {rc} and no call record", []
@@ -519,6 +528,8 @@ def test_verdict(rc, rec, proof=False, declared=None):
             return f"NO VERDICT: {len(open_)} row(s) with no verdict ({', '.join(open_[:8])}) - not a proof", words
     d = rec.get("deferred") or []   # (a by-reach --code's rows that need the whole build: NAMED, never dropped - RULINGS 17)
     d = [f"deferred: {len(d)} row(s) need the whole build (`--code --whole`): " + ", ".join(d)] if d else []
+    d += [f"{r}: SKIPPED ({w}) - not a red, not a green (what it guards is NOT proved here)"
+          for r, w in sorted((rec.get("skipped") or {}).items())]
     z = zero_rows(rec) if rc == 0 else None
     if z == "unrun":
         n = len(rec.get("selected") or [])
@@ -530,8 +541,10 @@ def test_verdict(rc, rec, proof=False, declared=None):
         return "PASS", d
     if rc == 1 and rec.get("reds") and declared is not None and not rec.get("build_failed"):
         reds = list(rec["reds"])
-        said = [f"{r}: red, DECLARED in lead main's committed SPECS/OPEN_REDS.md - not this job's red" for r in reds if r in declared]
-        if any(r not in declared for r in reds):
+        passed = [r for r in reds if r in declared and declared[r] is None]
+        said = ([f"{r}: red, DECLARED in lead main's committed SPECS/OPEN_REDS.md - not this job's red" for r in passed]
+                + [f"{r}: red, declared but its judgement refuses it: {declared[r]}" for r in reds if declared.get(r)])
+        if len(passed) < len(reds):
             return "RED", words + said + d
         open_ = sorted(set(rec.get("no_verdict") or {}) | {r for r, b in (rec.get("not_run") or {}).items() if not set(b or []) & set(reds)})
         if open_:

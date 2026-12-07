@@ -13,7 +13,7 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
   crash re-queues what ran; a restart loses nothing.
 - What it still CALLS in the lead repo (until BUILD-SERVER-1 stage 4 removes it): `spec.sh test|stop`, `queue.sh
   land-step|full-step`, `lib/queue.py` (report --landings, revert), `where.sh <tree> index`, and the libraries `local`, `util`,
-  `buildslot`, `builddigest`, `gate` and `reds` (lead main's committed declared reds) - all reached through ONE variable, `JAH_LEAD_ROOT`, else the user's own `~/Developer`.
+  `buildslot`, `builddigest`, `gate` and `reds` (lead main's committed declared reds, judged by `gate.judge_declared`) - all reached through ONE variable, `JAH_LEAD_ROOT`, else the user's own `~/Developer`.
 - THE CLIENT IS THE TRUNK's: `<the integration tree>/buildserver/job.sh` (below: `job.sh`; the lead tools' own calls use it,
   util.Paths.job_cmd). A lane's tree holds a copy frozen at its base: after a change of the spool's format it would write the
   old record - never call it. `job.sh --help` prints every verb.
@@ -53,7 +53,8 @@ the diff`.
 ## 5. What to do with each answer
 - `PASS`: go on (a `land` PASS = landed: hand back).
 - `RED`: fix the named row of YOUR code; the fix's diff re-read; submit again. (A `test` or `six` job is never RED for a row
-  declared in lead main's committed `SPECS/OPEN_REDS.md`: such a row is named `DECLARED` in a PASS.)
+  declared in lead main's committed `SPECS/OPEN_REDS.md` that the land gate's own judgement passes - inside its Band: such a
+  row is named `DECLARED` in a PASS. A SKIPPED row is not a run row: a selection whose every row skipped is NO VERDICT.)
 - `NO VERDICT: the tree moved (...)`: you committed while it waited - submit again. Any other NO VERDICT (the owner's instance
   lives, the service is down, a timeout cold) is NOT a red: carry on with what needs no job and write it in your `SERVER:` line.
 - `REFUSED: CODE ...`: fix your code, `land` again. `REFUSED: PAPERWORK ...`: hand back - the lead fixes it in place and

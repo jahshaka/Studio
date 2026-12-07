@@ -17,6 +17,8 @@ if not os.environ.get("JAH_LOCAL_ROOT"):   # (a toy local root: never the box's)
     _LOCAL = tempfile.mkdtemp(prefix="upg-local-")
     atexit.register(shutil.rmtree, _LOCAL, True)
     os.environ["JAH_LOCAL_ROOT"] = _LOCAL
+    with open(os.path.join(_LOCAL, "box.md"), "w") as _f:   # (a toy box: util.Paths asks for one)
+        _f.write("# The box toy (a toy)\n## Answered by hand\n" + "".join(f"- {k}: a toy\n" for k in jobd.local.hand_fields()))
 
 # the first real use's record (job 20261207T220346.296117Z-2778501: RED on three declared atom rows alone)
 ATOM = ["atom.cut_closed.multi_mesh", "atom.no_pop.corner", "atom.no_pop.every_tier"]
@@ -28,24 +30,24 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
     only for an undeclared red or a failed build"""
 
     def test_every_red_declared_passes_and_names_them(self):
-        head, words = jobs.test_verdict(1, REC, declared=set(ATOM) | {"x.other"})
+        head, words = jobs.test_verdict(1, REC, declared=dict.fromkeys(ATOM))
         self.assertEqual(head, "PASS")
         self.assertEqual([w.split(":")[0] for w in words], ATOM)
         self.assertTrue(all("DECLARED in lead main's committed SPECS/OPEN_REDS.md" in w for w in words), words)
 
     def test_one_undeclared_red_is_red(self):
-        head, words = jobs.test_verdict(1, dict(REC, reds=ATOM + ["gi.mine"]), declared=set(ATOM))
+        head, words = jobs.test_verdict(1, dict(REC, reds=ATOM + ["gi.mine"]), declared=dict.fromkeys(ATOM))
         self.assertEqual(head, "RED")
         self.assertEqual(len([w for w in words if "DECLARED" in w]), 3)   # (the declared ones still named so)
 
     def test_a_failed_build_is_red_whatever_is_declared(self):
-        self.assertEqual(jobs.test_verdict(1, dict(REC, build_failed=True), declared=set(ATOM))[0], "RED")
+        self.assertEqual(jobs.test_verdict(1, dict(REC, build_failed=True), declared=dict.fromkeys(ATOM))[0], "RED")
 
     def test_every_red_declared_and_a_row_with_no_verdict_is_no_verdict(self):
-        head, words = jobs.test_verdict(1, dict(REC, no_verdict={"a.row": "TIMEOUT cold"}), declared=set(ATOM))
+        head, words = jobs.test_verdict(1, dict(REC, no_verdict={"a.row": "TIMEOUT cold"}), declared=dict.fromkeys(ATOM))
         self.assertTrue(head.startswith("NO VERDICT: exit 1, every red declared, and 1 row(s) with no verdict (a.row)"), head)
         # (a row NOT RUN behind a declared red is that red's: the job still passes)
-        self.assertEqual(jobs.test_verdict(1, dict(REC, not_run={"b.row": [ATOM[0]]}), declared=set(ATOM))[0], "PASS")
+        self.assertEqual(jobs.test_verdict(1, dict(REC, not_run={"b.row": [ATOM[0]]}), declared=dict.fromkeys(ATOM))[0], "PASS")
 
     def test_not_judged_so_stays_red(self):
         # (control: a land step, a full slice - `declared` None - and an unreadable table keep every red the job's)
@@ -75,14 +77,14 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
             return Child()
         svc.spawn = spawn
         j = jobs.new_job("J1", "test", "/nonexistent-tree", {"studio": "s" * 40}, ["--code"], "toy", "at")
-        with mock.patch.object(jobd, "declared_reds", return_value=set(ATOM)):
+        with mock.patch.object(jobd, "declared_judged", return_value=dict.fromkeys(ATOM)):
             head, body, rc = svc.call(j, os.path.join(S, "logs", "x.log"), "/nonexistent-tree", "LANE-X", ["--code"],
                                       judge_declared=True)
             self.assertEqual((head, rc), ("PASS", 1))
             self.assertEqual(len([b for b in body if "DECLARED" in b]), 3, body)
             # a full slice is not judged so: the stage's close reports every red
             self.assertEqual(svc.call(j, os.path.join(S, "logs", "x.log"), "/nonexistent-tree", "LANE-X", ["--code"])[0], "RED")
-        with mock.patch.object(jobd, "declared_reds", return_value=None):   # (lead main unreadable: said, every red the job's)
+        with mock.patch.object(jobd, "declared_judged", return_value=None):   # (lead main unreadable: said, every red the job's)
             head, body, _ = svc.call(j, os.path.join(S, "logs", "x.log"), "/nonexistent-tree", "LANE-X", ["--code"],
                                      judge_declared=True)
             self.assertEqual(head, "RED")
@@ -106,6 +108,14 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
                 svc.work(jobs.new_job("J" + kind, kind, "/t", tips, args, "toy", "at"), os.path.join(S, "logs", "x.log"))
         self.assertEqual(asked, [("test", True), ("six", True)])
 
+    def test_a_declared_red_its_judgement_refuses_is_red(self):
+        # (the lead's ruling on FINAL-READ-a601cd083 point 1: the land gate's own judgement - outside its band is the member's red)
+        why = "REFUSE row: atom.no_pop.corner moved out of its band luma 0.1..0.2 ratio: 0.35"
+        head, words = jobs.test_verdict(1, REC, declared=dict(dict.fromkeys(ATOM), **{ATOM[1]: why}))
+        self.assertEqual(head, "RED")
+        self.assertIn(f"{ATOM[1]}: red, declared but its judgement refuses it: {why}", words)
+        self.assertEqual(len([w for w in words if "DECLARED in lead main" in w]), 2)
+
     def test_declared_reds_reads_lead_mains_commit_never_the_working_copy(self):
         import reds
         L = tempfile.mkdtemp(prefix="upg-lead-")
@@ -125,12 +135,12 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
         g("add", "-A")
         g("commit", "-q", "-m", "toy")
         table(ATOM[0], ATOM[1], ATOM[2])   # (the working copy declares a third: not committed, not read)
-        with mock.patch.object(jobd, "LEAD", L):
-            self.assertEqual(jobd.declared_reds(), {ATOM[0], ATOM[1]})
+        with mock.patch.object(jobd, "LEAD", L), mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}):
+            self.assertEqual(jobd.declared_judged("/nonexistent", REC), {ATOM[0]: None, ATOM[1]: None})
         E = tempfile.mkdtemp(prefix="upg-nolead-")
         self.addCleanup(shutil.rmtree, E, True)
         with mock.patch.object(jobd, "LEAD", E):   # (no lead main: None, never an empty set that would read as "none declared")
-            self.assertIsNone(jobd.declared_reds())
+            self.assertIsNone(jobd.declared_judged("/nonexistent", REC))
 
 
 class TheBuildObjectionAtTheDryRun(unittest.TestCase):
@@ -174,6 +184,38 @@ class AZeroPassIsNoVerdict(unittest.TestCase):
         # control: a ctest that ran a row passes; a command that is not a ctest is its exit
         self.assertEqual(jobs.card_verdict(0, [("a.row", "run", "")], True), ("PASS", []))
         self.assertEqual(jobs.card_verdict(0, None, False), ("PASS", []))
+
+    # a row that SKIPPED itself (exit its SKIP_RETURN_CODE, 77; ctest 4.2.3 exits 0) - the junit ctest wrote for it, byte for byte
+    SKIP = ('<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="(empty)"\n\ttests="1"\n\tfailures="0"\n\tdisabled="0"\n'
+            '\tskipped="1"\n\thostname=""\n\ttime="0"\n\ttimestamp="2026-12-08T00:51:16"\n\t>\n'
+            '\t<testcase name="vr.mirror_live" classname="vr.mirror_live" time="0.00144618" status="notrun">\n'
+            '\t\t<skipped message="SKIP_RETURN_CODE=77"/>\n\t\t<properties/>\n\t\t<system-out></system-out>\n\t</testcase>\n'
+            '</testsuite>\n')
+
+    def test_a_ctest_whose_every_row_skipped_is_no_verdict_some_ran_names_the_skips(self):
+        # (FINAL-READ-a601cd083's BACK: `card -- ctest -R '^vr\\.mirror_live$'` with no XR runtime answered PASS - ran 0)
+        T = tempfile.mkdtemp(prefix="upg-junit-")
+        self.addCleanup(shutil.rmtree, T, True)
+        p = os.path.join(T, "j.xml")
+        with open(p, "w") as f:
+            f.write(self.SKIP)
+        cases = jobd.junit_cases(p)
+        self.assertEqual([c[:2] for c in cases], [("vr.mirror_live", "notrun")])
+        head, body = jobs.card_verdict(0, cases, True)
+        self.assertTrue(head.startswith("NO VERDICT: ctest exit 0 and every selected row (1) was skipped or not run"), head)
+        self.assertEqual(body, ["vr.mirror_live: SKIPPED / not run - not a red, not a green (what it guards is NOT proved here)"])
+        head, body = jobs.card_verdict(0, cases + [("a.row", "run", "")], True)   # (one ran: PASS, the skip named, never green)
+        self.assertEqual((head, len(body)), ("PASS", 1))
+
+    def test_a_call_whose_every_selected_row_skipped_is_no_verdict(self):
+        # (the record side: spec.py counts no SKIPPED row in `ran` and writes `skipped`)
+        rec = {"id": "x-3", "exit": 0, "mode": "check", "ran": 0, "served": 0, "selected": ["vr.mirror_live"],
+               "skipped": {"vr.mirror_live": "no XR runtime"}}
+        head, words = jobs.test_verdict(0, rec)
+        self.assertTrue(head.startswith("NO VERDICT: the call answered ZERO rows of 1 selected"), head)
+        self.assertIn("vr.mirror_live: SKIPPED (no XR runtime) - not a red, not a green (what it guards is NOT proved here)", words)
+        head, words = jobs.test_verdict(0, dict(rec, ran=1, selected=["vr.mirror_live", "a.row"]))   # (one ran: PASS, skip named)
+        self.assertEqual((head, len(words)), ("PASS", 1))
 
     def test_a_ctest_selection_listing_zero_rows_is_no_verdict(self):
         card = jobs.new_job("J1", "card", "/t", {"studio": "s" * 40}, ["--", "ctest", "-R", "^nope$"], "toy", "at")
