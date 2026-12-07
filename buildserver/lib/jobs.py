@@ -262,15 +262,43 @@ def build_turn(step, rc, card_follows, rows=False, fork=False):
     return (steps[i] if i < len(steps) else None), None
 
 
-def rows_listing(job, lead, spec):
+def in_test_dir(cmd, build_dir):
+    """A CARD JOB's ctest RUNS IN THE TREE's BUILD DIR (SERVER-UPG-1, the false PASS of card job 20261207T232824.662952Z-3282842:
+    rig.sh ran `ctest -R ...` with the TREE as its cwd - "No tests were found!!!", exit 0, read PASS): `--test-dir <build_dir>`
+    after `ctest` unless the command names its own; any other command as given."""
+    if not cmd or os.path.basename(cmd[0]) != "ctest" or any(a == "--test-dir" or a.startswith("--test-dir=") for a in cmd):
+        return list(cmd)
+    return [cmd[0], "--test-dir", build_dir, *cmd[1:]]
+
+
+def test_dir_of(cmd, tree):
+    """the directory a ctest command runs its rows in: its `--test-dir` (relative: the tree's, the job's cwd), else the tree"""
+    for i, a in enumerate(cmd):
+        d = cmd[i + 1] if a == "--test-dir" and i + 1 < len(cmd) else a.split("=", 1)[1] if a.startswith("--test-dir=") else None
+        if d:
+            return d if os.path.isabs(d) else os.path.join(tree, d)
+    return tree
+
+
+def rows_listing(job, lead, spec, build_dir=None):
     """THE LISTING OF THE ROWS a job's CARD PHASE will run, asked on the build worker (None: the job runs no rows): a check, a
     --subsystem or an --inventory test, the full job - `spec.sh test <SPEC> [--inventory] --list --names` (it never builds; its RESULT is the
-    file it names); a ctest card job - its own ctest with `-N --show-only=json-v1` (ctest's listing of exactly its selection)."""
+    file it names); a ctest card job - its own ctest IN `build_dir` (in_test_dir) with `-N --show-only=json-v1` (ctest's listing
+    of exactly its selection)."""
     if job["kind"] == "full" or (job["kind"] == "test" and "card" in phases(job)):
         inv = job["kind"] == "full" or "--inventory" in (job.get("args") or [])
         return test_cmd(lead, spec, (["--inventory"] if inv else []) + ["--list", "--names"])
     if is_ctest(job):
-        return card_split(job.get("args"))[1] + ["-N", "--show-only=json-v1"]
+        return in_test_dir(card_split(job.get("args"))[1], build_dir) + ["-N", "--show-only=json-v1"]
+    return None
+
+
+def rows_verdict(job, rows):
+    """None, or the NO VERDICT of a ctest card job whose selection LISTS ZERO ROWS (rows_listed: []) - nothing to run is no proof
+    (CODING_RULES section 6: a zero pass carries an arm that must read above zero); a test's listing of zero rows TO RUN is its
+    served rows' answer, judged by its call record (test_verdict)."""
+    if is_ctest(job) and rows == []:
+        return "NO VERDICT: the ctest's selection lists ZERO rows - nothing run (a zero pass is no proof)"
     return None
 
 
@@ -337,37 +365,42 @@ def width_cmd(cmd, width):
 
 
 # ---- THE CARD JOB (S3; parked in S1: spikes/build-server-1/parked-card-kind/) ------------------------------------------------------
-def card_cmd(tree, job, label=None):
+def card_cmd(tree, job, build_dir, label=None):
     """The card job's command: `<cmd>` on the tree's own rig, through the tree's lock (scripts/rig.sh run -> gpu-exclusive.sh,
-    first come first served: no class is passed - a short job's turn is the SERVER's, pick)."""
-    return [os.path.join(tree, "scripts", "rig.sh"), "run", label or f"job-{job['id']}", "--", *card_split(job.get("args"))[1]]
+    first come first served: no class is passed - a short job's turn is the SERVER's, pick); a ctest IN `build_dir` (in_test_dir)."""
+    return [os.path.join(tree, "scripts", "rig.sh"), "run", label or f"job-{job['id']}", "--",
+            *in_test_dir(card_split(job.get("args"))[1], build_dir)]
 
 
 def junit_of(cmd, default, tree):
-    """A card job's ctest RESULT file: the path its own `--output-junit` names (relative: the tree's), else `default` (the
-    service adds it: Studio's rig_rows.py writes one junit PER CHUNK and merges them there); None for a command that is not a
-    ctest (its exit is its only result)."""
+    """A card job's ctest RESULT file: the path its own `--output-junit` names (relative: ctest writes it in its test dir -
+    test_dir_of; measured, ctest 4.2.3), else `default` (the service adds it: Studio's rig_rows.py writes one junit PER CHUNK and
+    merges them there); None for a command that is not a ctest (its exit is its only result)."""
     user = cmd[cmd.index("--") + 1:] if "--" in cmd else cmd
     if not user or os.path.basename(user[0]) != "ctest":
         return None
     if "--output-junit" in user[:-1]:
         given = user[user.index("--output-junit") + 1]
-        return given if os.path.isabs(given) else os.path.join(tree, given)
+        return given if os.path.isabs(given) else os.path.join(test_dir_of(user, tree), given)
     return default
 
 
 def card_verdict(rc, cases, ctest):
-    """(head, body) of a card job: exit 0 PASS; 2 / 64 / 75 NO VERDICT (rig.sh or the lock did not run or hold it); a ctest's
-    verdict from its junit RESULT `cases` [(row, status, message)]: a FAILED row RED; a row that only TIMED OUT or was not run is
-    NO VERDICT, never RED (CODING_RULES section 5); a ctest with no result NO VERDICT; any other command's non-zero exit RED."""
-    if rc == 0:
-        return "PASS", []
+    """(head, body) of a card job: a ctest's verdict from its junit RESULT `cases` [(row, status, message)] - no result, or a
+    result of ZERO rows (ctest's "No tests were found", exit 0: card job 20261207T232824.662952Z-3282842's false PASS), is NO
+    VERDICT, never PASS (CODING_RULES section 6: a zero pass is no proof); a FAILED row RED; a row that only TIMED OUT or was
+    not run is NO VERDICT, never RED (CODING_RULES section 5); exit 0 with rows PASS. 2 / 64 / 75 NO VERDICT (rig.sh or the
+    lock did not run or hold it). Any other command: exit 0 PASS, any other exit RED."""
     if rc in (2, 64, 75):
         return f"NO VERDICT: the card command was not run or not held (exit {rc}: rig.sh / gpu-exclusive.sh)", []
     if not ctest:
-        return "RED", [f"the command exit {rc}"]
+        return ("PASS", []) if rc == 0 else ("RED", [f"the command exit {rc}"])
     if cases is None:
         return f"NO VERDICT: ctest exit {rc} and no junit result", []
+    if not cases:
+        return f"NO VERDICT: ctest exit {rc} and its junit result holds ZERO rows - nothing ran (a zero pass is no proof)", []
+    if rc == 0:
+        return "PASS", []
     failed = [c for c in cases if c[1] == "fail" and c[2] != "Timeout"]
     timed = [c for c in cases if c[1] == "fail" and c[2] == "Timeout"]
     notrun = [c for c in cases if c[1] in ("notrun", "disabled")]
@@ -443,6 +476,15 @@ def record_of(lines, pid, since):
     return rec
 
 
+def zero_rows(rec):
+    """A CALL THAT ANSWERED ZERO ROWS (SERVER-UPG-1, the coordinator's ruling after card job 20261207T232824.662952Z-3282842's
+    false PASS): its record names none ran and none served - a `--list` call (it runs no row by design) and a `--repeat`
+    call (its `repeat` result names its rows) excepted; a record that counts neither (no `ran`, no `served`) counted nothing."""
+    if "list" in str(rec.get("mode") or "").split() or rec.get("repeat") or "ran" not in rec or "served" not in rec:
+        return False
+    return not rec["ran"] and not rec["served"]
+
+
 def test_verdict(rc, rec, proof=False, declared=None):
     """(head, why lines) of a `test`/`six` job from `spec.sh test`'s exit code and the call's RECORD alone (walk step 2):
     exit 0 PASS; exit 1 with `reds` or `build_failed` (the record's failed build) RED; exit 1 with neither NO VERDICT (a no-verdict
@@ -473,6 +515,9 @@ def test_verdict(rc, rec, proof=False, declared=None):
             return f"NO VERDICT: {len(open_)} row(s) with no verdict ({', '.join(open_[:8])}) - not a proof", words
     d = rec.get("deferred") or []   # (a by-reach --code's rows that need the whole build: NAMED, never dropped - RULINGS 17)
     d = [f"deferred: {len(d)} row(s) need the whole build (`--code --whole`): " + ", ".join(d)] if d else []
+    if rc == 0 and zero_rows(rec):
+        return ("NO VERDICT: the call answered ZERO rows (none ran, none served) - a zero pass is no proof (CODING_RULES section "
+                "6)"), words + d
     if rc == 0:
         return "PASS", d
     if rc == 1 and rec.get("reds") and declared is not None and not rec.get("build_failed"):
