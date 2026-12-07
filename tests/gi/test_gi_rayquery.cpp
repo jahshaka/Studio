@@ -1,4 +1,4 @@
-// gi.rayquery (archived: archive/tests/gi) — THE HARDWARE RAY-QUERY TIER (SPECS/PHOTON_SPEC.md §7 R1).
+// gi.rayquery and its sanitised twin gi.rayquery_asan — THE HARDWARE RAY-QUERY TIER (SPECS/PHOTON_SPEC.md §7 R1).
 //
 // The tier keeps a ray-traceable copy of the scene: one bottom-level
 // acceleration structure per mesh, one top-level structure over the instances,
@@ -171,6 +171,11 @@ int main(int argc, char **argv)
     View *view = e->createOffscreenView("rayquery", kSize, kSize, Colour(0, 0, 0), jahshaka::engine::OffscreenContract::Live);
     Scene *scene = e->createScene("rayquery");
     view->setScene(scene);
+    // THE ROUTES EVERY VIEW HERE RUNS (URGENT #146, source.testing_rules R16): the chain runs neither the gather nor the ray
+    // reflection - GI stays at its default Off and no view sets PostFxDesc::ssr - and the scene's cards are built (each
+    // view's frame 1 read {cards}, TEST-COST-1 stage C). The suite's subject is the tier's structures, read through
+    // Scene::traceRays and RayQueryStatus, never a view's picture. Asserted on each view's first frame against its own record.
+    enginetest::declareRoutes(view, scene, enginetest::Routes().cards(), "the editor view");
     scene->setAmbient(Colour(0.3f, 0.3f, 0.35f), Colour(0.2f, 0.2f, 0.25f));
     enginetest::addDirectionalLight(scene, Vec3(-0.4f, -0.8f, -0.45f), 3.0f);
 
@@ -359,6 +364,7 @@ int main(int argc, char **argv)
         CHECK(pv && ps, "a second view and scene exist");
         if (pv && ps) {
             pv->setScene(ps);
+            enginetest::declareRoutes(pv, ps, enginetest::Routes().cards(), "the preview view");
             ps->setAmbient(Colour(0.3f, 0.3f, 0.3f), Colour(0.2f, 0.2f, 0.2f));
             const NodeId a = enginetest::addTestCube(ps, Colour(0.2f, 0.4f, 0.9f), 0.0f, 0.5f);
             enginetest::setNodePosition(ps, a, Vec3(0.0f, 0.0f, 0.0f));
@@ -411,7 +417,7 @@ int main(int argc, char **argv)
             CHECK(scene->traceRays(r2, h2) && h2.size() == 4u && hitAt(h2, 0).hit &&
                       std::fabs(hitAt(h2, 0).distance - 9.0f) < 0.001f,
                   "...and the editor scene still answers 9 m");
-            if (pv) e->destroyView(pv);
+            if (pv) enginetest::destroyView(e, pv);
             render(e, 3);
         }
     }
@@ -474,6 +480,7 @@ int main(int argc, char **argv)
         CHECK(pv && ps, "a parked view and scene exist");
         if (pv && ps) {
             pv->setScene(ps);
+            enginetest::declareRoutes(pv, ps, enginetest::Routes().cards(), "the parked view");
             ps->setAmbient(Colour(0.3f, 0.3f, 0.3f), Colour(0.2f, 0.2f, 0.2f));
             PbrParams heavy;
             heavy.albedo = Colour(0.3f, 0.6f, 0.9f);
@@ -584,6 +591,7 @@ int main(int argc, char **argv)
             CHECK(cv && cs, "a control view and scene exist");
             if (cv && cs) {
                 cv->setScene(cs);
+                enginetest::declareRoutes(cv, cs, enginetest::Routes().cards(), "the control view");
                 cs->setAmbient(Colour(0.3f, 0.3f, 0.3f), Colour(0.2f, 0.2f, 0.2f));
                 addGrids(cs);
                 cv->setCamera(enginetest::testCameraDescLookAt(Vec3(0, 3, 10), Vec3(0, 0, 0)));
@@ -625,7 +633,7 @@ int main(int argc, char **argv)
                 cv->setScene(nullptr);
             }
             if (cs) e->destroyScene(cs);
-            if (cv) e->destroyView(cv);
+            if (cv) enginetest::destroyView(e, cv);
 
             // Destroying the parked scene hands its slots back, and everything
             // keeps working.
@@ -637,7 +645,7 @@ int main(int argc, char **argv)
             CHECK(scene->traceRays(r2, h2) && h2.size() == 4u && hitAt(h2, 0).hit &&
                       std::fabs(hitAt(h2, 0).distance - 9.0f) < 0.001f,
                   "...and after the parked scene is destroyed");
-            if (pv) e->destroyView(pv);
+            if (pv) enginetest::destroyView(e, pv);
             render(e, 3);
         }
     }

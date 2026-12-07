@@ -107,7 +107,7 @@ sky.atmosphere
 sky.emits_what_it_shows
 sky.sun_transmittance_asan
 ssr.engine
-test_engine_asan.part1
+test_engine.part1_asan
 test_engine_recreate
 threading.staging_race
 thumbnails.studio_env

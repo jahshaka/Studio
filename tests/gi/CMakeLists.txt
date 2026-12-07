@@ -146,6 +146,29 @@ if(JAHSHAKA_ASAN AND TARGET JahshakaEngineAsan)
     set_tests_properties(gi.cascades.still_asan PROPERTIES JAHSHAKA_TEST_FRAMES 243)
 endif()
 
+# gi.rayquery — THE HARDWARE RAY-QUERY TIER (PHOTON_SPEC §7 R1; restored by TEST-COST-1 stage C from archive/tests/gi): the
+# plain row every landing runs; its sanitised twin below runs the same laws at the stage close. Its fixture declares its
+# views' routes (R16).
+add_executable(test_gi_rayquery test_gi_rayquery.cpp)
+set_target_properties(test_gi_rayquery PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
+    INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_gi_rayquery PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/"
+    JAH_RQ_LOG_TAG="plain")
+target_link_libraries(test_gi_rayquery PRIVATE JahshakaEngine)
+add_dependencies(test_gi_rayquery JahshakaEngineMedia)
+jah_gpu_row(gi.rayquery CLASS engine COMMAND test_gi_rayquery
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.rayquery PROPERTIES TIMEOUT 60 LABELS "engine"
+    RESOURCE_LOCK gi_chain COST ${JAH_COST_GI_CHAIN})
+# 180 + case 10's control: at most 30 frames (its settle's bound)
+set_tests_properties(gi.rayquery PROPERTIES JAHSHAKA_TEST_FRAMES 210)
+
 # THE SANITISED TWIN, WITH THE RAYS ON (PHOTON_SPEC §7 R1). The tier is the
 # newest code in the engine and it hand-manages Vulkan memory, so it is exactly
 # what a sanitizer is for. It runs at all only because `protect_shadow_gap=0`
@@ -171,7 +194,8 @@ if(JAHSHAKA_ASAN)
     target_link_options(test_gi_rayquery_asan PRIVATE -fsanitize=address)
     jah_gpu_row(gi.rayquery_asan CLASS engine COMMAND test_gi_rayquery_asan
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    set_tests_properties(gi.rayquery_asan PROPERTIES TIMEOUT 60 LABELS "engine"
+    # `long` (TEST-COST-1 stage C): the stage-close full job runs it; gi.rayquery at every landing
+    set_tests_properties(gi.rayquery_asan PROPERTIES TIMEOUT 60 LABELS "engine;long"
         RESOURCE_LOCK gi_chain COST ${JAH_COST_GI_CHAIN}
         ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}")
     # 180 + case 10's control: at most 30 frames (its settle's bound)

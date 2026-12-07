@@ -1362,10 +1362,9 @@ jah_data_pass("${CMAKE_CURRENT_SOURCE_DIR}")
 # served. A guard is never lost for its price: a row rewritten to its budget leaves this list (its line in gate-times.txt
 # from its own solo run).
 # THE SANITIZER ROWS ARE GUARDS, NOT MEASURES (URGENT #59, 2026-10-25): a sanitizer row (`*_asan`) is deterministic and
-# guards named behaviour under the sanitizer - in this list no master check ever reached one, and memory bugs (and the
-# laws only the twin carried: gi.cascades existed as the gi.cascades_asan.* rows alone until ROUTE-ROWS-1 stage 3) surfaced only at the ship. They are reached
-# and served like any guard, in their own budget class (source.row_budget: a sanitizer row 60 s). The timing measures -
-# soaks, scale, determinism - stay here.
+# guards named behaviour under the sanitizer, in its own budget class (source.row_budget: a sanitizer row 60 s). Each is
+# the `long` twin of a plain row that carries the same laws at every landing (source.testing_rules R17); the twin runs in
+# the stage-close full job (TEST-COST-1 stage C). The timing measures - soaks, scale, determinism - stay here.
 set(JAH_MEASURE_ROWS
     archive.responsive.timing.roundtrip.fresh_home
     archive.responsive.timing.lifecycle.fresh_home
@@ -1373,9 +1372,6 @@ set(JAH_MEASURE_ROWS
     gpu.cutout_soak.tornado
     usage.note_cost
 )
-if(NOT JAHSHAKA_ASAN)   # the plain test_engine row exists only where its sanitised twin does not (tests/engine/CMakeLists.txt)
-    list(APPEND JAH_MEASURE_ROWS test_engine)
-endif()
 set_property(GLOBAL PROPERTY JAH_MEASURE_SEEN "")
 function(jah_measure_pass _dir)
     get_property(_tests DIRECTORY "${_dir}" PROPERTY TESTS)

@@ -5,7 +5,7 @@
 # links JahshakaEngine only. Same runtime requirements as tests/ssr and
 # tests/gi: a reachable DISPLAY and a Vulkan driver.
 #
-# The traced picture (`gi.rt_reflect_asan`, the sanitised entry). No rays-off picture is supported (CODING_RULES § 1):
+# The traced picture (`gi.rt_reflect`, and `gi.rt_reflect_asan` the sanitised entry). No rays-off picture is supported (CODING_RULES § 1):
 # a machine without ray queries FAILS every row here by name (enginetest::requireRays), never skips.
 function(jahshaka_rt_reflect_test target)
     add_executable(${target} test_rt_reflect.cpp)
@@ -21,6 +21,15 @@ function(jahshaka_rt_reflect_test target)
     add_dependencies(${target} JahshakaEngineMedia)
 endfunction()
 
+# gi.rt_reflect — THE PLAIN ROW (restored by TEST-COST-1 stage C from archive/tests/gi): every landing runs the traced
+# picture's laws here; its sanitised twin below runs them at the stage close.
+jahshaka_rt_reflect_test(test_rt_reflect)
+target_link_libraries(test_rt_reflect PRIVATE JahshakaEngine)
+jah_gpu_row(gi.rt_reflect CLASS engine COMMAND test_rt_reflect
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.rt_reflect PROPERTIES TIMEOUT 60 LABELS "engine")
+set_tests_properties(gi.rt_reflect PROPERTIES JAHSHAKA_TEST_FRAMES 951)
+
 if(JAHSHAKA_ASAN)
     # THE SANITISED TWIN for the new pass. `protect_shadow_gap=0` is already in
     # JAH_ASAN_ENGINE_OPTIONS and is load-bearing here: the NVIDIA driver
@@ -35,8 +44,9 @@ if(JAHSHAKA_ASAN)
     target_link_options(test_rt_reflect_asan PRIVATE -fsanitize=address)
     jah_gpu_row(gi.rt_reflect_asan CLASS engine COMMAND test_rt_reflect_asan
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    # `long` (TEST-COST-1 stage C): the stage-close full job runs it; gi.rt_reflect at every landing
     set_tests_properties(gi.rt_reflect_asan PROPERTIES
-                         TIMEOUT 60 LABELS "engine"
+                         TIMEOUT 60 LABELS "engine;long"
                          ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}")
     set_tests_properties(gi.rt_reflect_asan PROPERTIES JAHSHAKA_TEST_FRAMES 951)
 endif()

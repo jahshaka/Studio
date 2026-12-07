@@ -89,10 +89,10 @@ tree and the build's registration, each with its name in the failure line:
      ratchet: never a name its copy at the merge-base with main lacks; a listed row that declares now, or is gone, is
      stale). WHY: BISTRO-REST-1's gi.feedback_closed_box rows measured the SCREEN INTEGRATE of a Live offscreen view as
      "the gather", with GI paused, and their output never said it.
-  R17 A ROW OUT OF FAST LOSES NO LAW THERE (TEST-STREAMLINE-1 5b, 2026-11-03). A row labelled `long` (FAST drops it; a
-     feature's end runs it when its diff reaches it, and LONG) is the `_asan` twin of a registered guard every pass runs,
-     with the same argv but the binary's `_asan`, the same environment but the sanitizer's options and the same frames -
-     one source's laws, so FAST runs them once (the plain twin) and the reached feature end and LONG add the sanitizer.
+  R17 A ROW OUT OF THE LANDINGS LOSES NO LAW THERE (TEST-STREAMLINE-1 5b, 2026-11-03; TEST-COST-1 stage C). A row labelled
+     `long` (no landing selects it; the stage-close full job runs it) is the `_asan` twin of a registered guard every pass
+     runs, with the same argv but the binary's `_asan`, the same environment but the sanitizer's options and the same
+     frames - one source's laws, so every landing runs them once (the plain twin) and the full job adds the sanitizer.
   R18 THE CARD-WIDTH-2 LIST NAMES REAL ROWS AT HALF THE CARD (the landing audit's F2, 2026-11-04). Every name in
      tests/support/card-width-2-rows.txt - read by the list's ONE parse rule (width2_rows: a line stripped of its whitespace
      is a row unless empty or starting with '#'; tests/cmake/vram_rows.cmake and the lead's lib/sprint.py width2 read it so)
@@ -765,8 +765,8 @@ def _unguarded(cmd):
 
 
 def r17_bad(tests, sources=None):
-    """R17 (TEST-STREAMLINE-1 5b): [`row (why)`] for every row labelled `long` (FAST drops it; the feature end, when reached,
-    and LONG run it) that is not the sanitizer TWIN of a guard every pass runs - its name <plain>_asan; <plain> registered and
+    """R17 (TEST-STREAMLINE-1 5b): [`row (why)`] for every row labelled `long` (no landing selects it; the stage-close full
+    job runs it) that is not the sanitizer TWIN of a guard every pass runs - its name <plain>_asan; <plain> registered and
     neither `long` nor `measure`; the same argv but the binary's `_asan`; the same environment but the sanitizer's options;
     the same frames; and (item 5, the 4-5 audit's residue) its binary BUILT FROM THE SAME SOURCES as the plain row's
     (`sources`: target_sources of the build - a twin target that compiles another file set carries other laws). Then the
@@ -1502,7 +1502,7 @@ def main(source, build):
     bad = (r17_bad(tests, srcs) if srcs is not None else ["compile_commands.json unread (R17 reads the twins' sources)"]) \
         if rc == 0 else ["ctest --show-only failed (%d)" % rc]
     longs = sorted(t["name"] for t in tests if LONG in _list(_props(t).get("LABELS"))) if rc == 0 else []
-    check(not bad, "R17 every `long` row (out of FAST) is the sanitizer twin of a guard every pass runs - one argv, "
+    check(not bad, "R17 every `long` row (out of the landings) is the sanitizer twin of a guard every pass runs - one argv, "
           "one environment, one frame count, one source set (%d long: %s; %d not: %s)" % (len(longs), longs, len(bad), bad[:12]))
     wl = os.path.join(source, WIDTH2_LIST)
     listed = width2_rows(open(wl, errors="replace").read()) if os.path.isfile(wl) else []

@@ -645,10 +645,9 @@ TOOLING_PATHS = re.compile(r"^(scripts/|testing/|tests/hygiene/|tests/support/|"
                            r"tests/CMakeLists\.txt$|tests/cmake/|\.claude/)")
 TOOLING_LABELS = {"hygiene", "tooling"}
 # A ROW THAT MEASURES (label `measure`: a timing, soak, churn or scale row) is never selected: it runs at the sprint's
-# ship only (DOCS/PROCESS.md, Testing). (A `long` row - a sanitizer twin whose laws are its plain row's, TEST-STREAMLINE-1
-# 5b - IS selected: a feature's end runs it whenever its diff reaches it, URGENT #59's lesson; only FAST drops it,
-# lib/sprint.py the_set.)
-NEVER_SELECTED = {"measure"}
+# ship only (DOCS/PROCESS.md, Testing). A `long` row - a sanitizer twin whose laws are its plain row's (source.testing_rules
+# R17) - runs only in the stage-close full job (TEST-COST-1 stage C): its plain twin carries its laws at every landing.
+NEVER_SELECTED = {"measure", "long"}
 
 
 def sh(cmd, cwd=None):
@@ -3486,7 +3485,7 @@ def main():
     if S.skipped_ubiquitous:
         print(f"\n(modules called by >40% of scripts select nothing on their own: {sorted(S.skipped_ubiquitous)})")
     if R["never_selected"]:
-        print(f"\n(reached, never selected — measure / target rows, the sprint's ship runs them: {R['never_selected']})")
+        print(f"\n(reached, never selected — measure / long rows, the stage-close full job runs them: {R['never_selected']})")
     sx = R["six"]
     print(("\nTHE SIX: REACHED (they run) - " + "; ".join(f"{x['path']}: {x['why']}" for x in sx["why"][:3])
            + (f"; +{len(sx['why']) - 3} more" if len(sx["why"]) > 3 else "")) if sx["reached"] else

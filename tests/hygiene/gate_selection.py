@@ -268,9 +268,10 @@ def tooling_cases(gs, graph, build, inv0):
           % (len(hyg), product(S)[:6]))
     lints = {n for n in inv0 if n.startswith("source.") and not (inv0[n]["labels"] & gs.NEVER_SELECTED)}
     S = sel(["tests/gi/test_gi_rayquery.cpp"])
-    check(S.tooling_only and set(S.selected) - lints == {"gi.rayquery_asan"},
-          "a test source alone selects its row and the lints, nothing else — no smoke pair, no other tooling row (%s)"
-          % sorted(set(S.selected) - lints)[:6])
+    kept = {n for n in S.selected if not (inv0[n]["labels"] & gs.NEVER_SELECTED)}
+    check(S.tooling_only and kept - lints == {"gi.rayquery"},
+          "a test source alone selects its row and the lints, nothing else — no smoke pair, no other tooling row, its "
+          "`long` twin never (%s)" % sorted(kept - lints)[:6])
     # THE LINTS RIDE EVERY DIFF (TOOLING-2): R2 and the row budget among them, for a one-line test change too
     check(lints and lints <= set(S.selected) and {"source.testing_rules", "source.row_budget"} <= set(S.selected),
           "a one-line test change selects every source.* lint (%d), source.testing_rules and source.row_budget among them"
@@ -308,8 +309,8 @@ def tooling_cases(gs, graph, build, inv0):
           "a LAW helper alone (tests/support/rise_law.py): every row whose wrapper imports it (%s), no one-per-class collapse "
           "(missing %s)" % (len(set(SL.selected) - tools), sorted(law - set(SL.selected))))
     S2 = sel(["tests/support/fresh_home.sh", "tests/gi/test_gi_rayquery.cpp"])
-    check("gi.rayquery_asan" in S2.selected and set(getattr(S2, "harness_picks", {}).values()) <= set(S2.selected),
-          "...with a row's OWN file beside it: that row selected as before (gi.rayquery_asan), the classes' picks too")
+    check("gi.rayquery" in S2.selected and set(getattr(S2, "harness_picks", {}).values()) <= set(S2.selected),
+          "...with a row's OWN file beside it: that row selected as before (gi.rayquery), the classes' picks too")
     S3 = sel(["tests/support/fresh_home.sh", "src/services/vrworld.cpp"])
     check(not S3.tooling_only and not getattr(S3, "harness_picks", None) and len(S3.selected) > len(S.selected) + 50,
           "...with ONE product path: today's reach, no collapse (%d rows)" % len(S3.selected))

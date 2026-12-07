@@ -18,8 +18,7 @@
 # JAHSHAKA_ASAN=ON adds a second, sanitised build of the suite (test_engine_asan)
 # compiled straight from the backend sources, leaving the app's engine library alone.
 
-# THE SUITE's BINARY (no row of its own: the plain row is archived, TEST-ARCHIVE-1 T2; the sanitised twin's rows are the
-# `--part k/2` pair below).
+# THE SUITE's BINARY (its rows: the `--part k/2` pair below, and the sanitised twin's pair under JAHSHAKA_ASAN).
 function(jahshaka_engine_test target)
     add_executable(${target} test_engine.cpp ${ARGN})
     # Never Qt: the root sets CMAKE_AUTOMOC ON globally.
@@ -39,18 +38,15 @@ endfunction()
 option(JAHSHAKA_ASAN "Also build the engine tests with AddressSanitizer" OFF)   # (its sanitised twin: below)
 jahshaka_engine_test(test_engine)
 target_link_libraries(test_engine PRIVATE JahshakaEngine)
-# ONE ROW PER PROOF IN EVERY CONFIGURATION (TEST-ARCHIVE-1 T2; the lead's ruling 3 of its final read): the suite's 96 cases
-# are a row EXACTLY ONCE - as the sanitised twin's two parts (test_engine_asan.part1/.part2, below) when JAHSHAKA_ASAN=ON,
-# and as this plain row when it is OFF (the option's default); where the twin exists the plain row is archived
-# (archive/tests/TEST-ARCHIVE-1). The BINARY is built either way: its single-case filter is a developer's tool.
-# `measure` by its price where it is registered (tests/CMakeLists.txt JAH_MEASURE_ROWS: 12.57 s over the fixture's 10 s).
-if(NOT JAHSHAKA_ASAN)
-    jah_gpu_row(test_engine CLASS engine COMMAND test_engine
+# THE SUITE's 96 CASES, TWO ROWS IN EVERY CONFIGURATION (TEST-COST-1 stage C): `--part k/2` runs the k-th contiguous half in
+# the list's order (part 2 ends with teardown_is_clean), each half a fixture under its 10 s; every landing runs them. Their
+# sanitised twins (test_engine.part1_asan/.part2_asan, below, label `long`) run the same halves at the stage close.
+foreach(_part 1 2)
+    jah_gpu_row(test_engine.part${_part} SHIP CLASS engine COMMAND test_engine --part ${_part}/2
              # The backend writes its log to the working directory.
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    set_tests_properties(test_engine PROPERTIES TIMEOUT 60 LABELS "engine")
-    jah_ship_row(test_engine)   # THE SHIP SET (TEST-CUT-1)
-endif()
+    set_tests_properties(test_engine.part${_part} PROPERTIES TIMEOUT 60 LABELS "engine")
+endforeach()
 
 # Create/destroy/create in one process — needs the OgreVulkanDevice.cpp patch (OGRE_PLATFORM_DEPS.md).
 add_executable(test_engine_recreate test_engine_recreate.cpp)
@@ -62,8 +58,8 @@ target_compile_definitions(test_engine_recreate PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}" JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_engine_recreate PRIVATE JahshakaEngine)
 add_dependencies(test_engine_recreate JahshakaEngineMedia)
-# THE ENGINE's ROW IN FAST (the lead, TEST-STREAMLINE-1 4a): test_engine's cases run in the card check (test_engine_asan's
-# two parts), so FAST would carry no engine row; this one runs the engine's whole lifecycle end to end -
+# THE ENGINE's LIFECYCLE ROW IN FAST (the lead, TEST-STREAMLINE-1 4a): test_engine's cases run one engine per half
+# (test_engine.part1/.part2); this one runs the engine's whole lifecycle end to end -
 # create -> render -> destroy, three times in one process (the startup order and the teardown that mirrors it) - at 4.18 s.
 jah_gpu_row(test_engine_recreate SHIP CLASS engine COMMAND test_engine_recreate WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 # meshbake.shadow_vao_alias (archived: archive/tests/meshbake) — THE SHADOW-VAO LIST OF A LOD CHAIN (ATOM P1's AT-A11;
@@ -630,7 +626,7 @@ set_tests_properties(engine.gpuscene_identity PROPERTIES TIMEOUT 60 LABELS "engi
     JAHSHAKA_TEST_FRAMES 18)   # 1 + 6 warm + 10 + 1
 jah_tsan_render(engine.gpuscene_identity)
 
-if(JAHSHAKA_ASAN)   # (the option: declared above test_engine, whose plain row it decides)
+if(JAHSHAKA_ASAN)   # (the option: declared above test_engine)
     # A private, sanitised copy of the backend: the app's JahshakaEngine stays clean. OUT OF THE DEFAULT BUILD (ENGINE-HEADERS-1
     # stage 0: 53 of the 376 objects an edit of Types.h recompiled): built through the `*_asan` executables' on-demand targets.
     add_library(JahshakaEngineAsan STATIC EXCLUDE_FROM_ALL ${JAHSHAKA_ENGINE_SOURCES})   # (the script host: its own archive)
@@ -666,22 +662,18 @@ if(JAHSHAKA_ASAN)   # (the option: declared above test_engine, whose plain row i
     # TWO ROWS, HALF THE CASES EACH (TEST-CUT-1; CLAUDE.md Testing: every row at most 60 s). THE LAW is test_engine's own
     # 96 cases, every one under AddressSanitizer — a use-after-free or an overflow in the backend is a red — and it needs
     # every case once, not one process: each case builds what it reads on the shared engine and tears it down, which is
-    # what makes test_engine's single-case filter work. `--part k/2` runs the k-th contiguous half in the list's order
-    # (part 2 ends with teardown_is_clean). The FRAMES are each half's (its plain twin's, counted once per part by
-    # spikes/testing-speed-b3/framecount: 490 + 2,416); the price is each part's own solo run: 9.3 / 18.1 s.
+    # what makes test_engine's single-case filter work. The halves are the plain pair's (test_engine.part1/.part2, above);
+    # the FRAMES each half's (counted once per part by spikes/testing-speed-b3/framecount: 490 + 2,416).
+    # `long` (TEST-COST-1 stage C): the stage-close full job runs the twins; every landing runs the plain pair.
     foreach(_part 1 2)
-        jah_gpu_row(test_engine_asan.part${_part} SHIP CLASS engine COMMAND test_engine_asan --part ${_part}/2
+        jah_gpu_row(test_engine.part${_part}_asan CLASS engine COMMAND test_engine_asan --part ${_part}/2
                  WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
     # LeakSanitizer is OFF: the only leaks it finds (6 allocations, ~4 KB) are inside
     # libdbus-1, reached from the Vulkan loader's Mesa device-select layer — not ours.
     # Use-after-free / overflow detection is the point here and stays on.
-    # TESTING-CLEANUP-2B item 2: TIMEOUT 60 (URGENT #48: was 430) = 6 x the run log's quiet median 71.1 s (40 quiet PASS runs since 2026-10-01, worst 88.4 s);
-    # declared 420 was below the policy, honest only with the +900 s widening (now deleted).
-    # STAGE-CLOSE (TESTING-SPEED-B3): an ASAN twin keeps its row and moves to the stage close; test_engine
-    # (the same suite, uninstrumented) is the merge tier's.
         # TIMEOUT 60 (URGENT #48: was 120) = the floor (6 x the solo runs 9.3 / 18.1 s are under it; TEST-CUT-1 stage 3, 2026-10-20)
-        set_tests_properties(test_engine_asan.part${_part} PROPERTIES
-            ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}" TIMEOUT 60 LABELS "engine")
+        set_tests_properties(test_engine.part${_part}_asan PROPERTIES
+            ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}" TIMEOUT 60 LABELS "engine;long")
     endforeach()
     target_compile_options(test_engine_asan PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_engine_asan PRIVATE -fsanitize=address)
@@ -838,9 +830,11 @@ jah_no_display(engine.route_declarations.exit)
 # Ogre::Root::_fireFrameEnded, summed over the row's processes); 0 = a row that renders nothing.
 foreach(_row_frames
         "decals.engine=60"
-        "test_engine=2907"              # (registered only with JAHSHAKA_ASAN=OFF) +4: a never-bound presented view's case (SHADER-SYSTEM-1 7.2)
-        "test_engine_asan.part1=490"    # TEST-CUT-1: its plain twin's half (test_engine --part 1/2, the meter, 2026-10-20)
-        "test_engine_asan.part2=2441"   # (test_engine --part 2/2: the heavy-frame and the monitor cases are here; +4 7.2's)
+        "test_engine.part1=490"         # TEST-CUT-1: the first half (test_engine --part 1/2, the meter, 2026-10-20)
+        "test_engine.part2=2441"        # (test_engine --part 2/2: the heavy-frame and the monitor cases are here; +4: a
+                                        # never-bound presented view's case, SHADER-SYSTEM-1 7.2)
+        "test_engine.part1_asan=490"    # (each sanitised half: its plain half's)
+        "test_engine.part2_asan=2441"
         "test_engine_recreate=48"
         )
     string(REPLACE "=" ";" _rf "${_row_frames}")

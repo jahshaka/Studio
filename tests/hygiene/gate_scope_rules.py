@@ -321,8 +321,8 @@ def speed_cases(source, build):
     # 10. a row registered through a helper (jah_gpu_row's add_test is in tests/CMakeLists.txt) is its CALL SITE's: a
     # change to a test source selects its own row
     S = sel(["tests/gi/test_gi_rayquery.cpp"])
-    check("gi.rayquery_asan" in S.selected,
-          "10. tests/gi/test_gi_rayquery.cpp selects its own row gi.rayquery_asan (%d rows)" % len(S.selected))
+    check("gi.rayquery" in S.selected,
+          "10. tests/gi/test_gi_rayquery.cpp selects its own row gi.rayquery (%d rows)" % len(S.selected))
     # 11. THE SUBJECTS SELECT THEIR GUARDS (the suites audit's S1/S2)
     # (TEST-CUT-1: the archived guards left the tuples — OgreChain.cpp's engine.atom_*, meshbake.cpp's atom.cluster_* and
     # engine.lod_rule_parity (archived: archive/tests/engine), projectarchiver.cpp's archive.responsive (archived: archive/tests/archive); the archive's kept row is a `measure` row, which
@@ -333,18 +333,19 @@ def speed_cases(source, build):
         S = sel([path])
         for r in rows:
             check(r in inv0 and r in S.selected and not S.fallback, "11. %s selects %s" % (path, r))
-    # 27. A SANITIZER TWIN IS REACHED, NEVER IN FAST (TEST-STREAMLINE-1 5b, the lead's ruling: URGENT #59's lesson): a change
-    # to the twins' one source reaches BOTH the plain row and its `long` twin at the feature end; FAST (the `ship` label, and
-    # lib/sprint.py drops `long`) holds the plain row alone
+    # 27. A SANITIZER TWIN RUNS ONLY IN THE STAGE-CLOSE FULL JOB (TEST-COST-1 stage C; its laws are its plain row's, R17): a
+    # change to the twins' one source reaches the plain row, which is selected; its `long` twin is reached and NEVER
+    # selected; FAST (the `ship` label) holds the plain row alone
     for src_, plain_ in (("tests/ssr/test_ssr.cpp", "ssr.engine"), ("tests/looks/test_looks.cpp", "looks.engine"),
-                         ("tests/distortion/test_distortion.cpp", "distortion.engine")):
+                         ("tests/distortion/test_distortion.cpp", "distortion.engine"),
+                         ("tests/planar/test_planar.cpp", "engine.planar")):
         R = gs.reach([src_], None, build)
         twin_ = plain_ + "_asan"
-        check(twin_ in inv0 and "long" in inv0[twin_]["labels"] and plain_ in R["rows"] and twin_ in R["rows"]
-              and twin_ not in R["never_selected"] and "ship" in inv0[plain_]["labels"]
+        check(twin_ in inv0 and "long" in inv0[twin_]["labels"] and plain_ in R["rows"] and twin_ not in R["rows"]
+              and twin_ in R["never_selected"] and "ship" in inv0[plain_]["labels"]
               and "ship" not in inv0[twin_]["labels"],
-              "27. %s reaches %s AND its long twin %s at the feature end; FAST holds %s alone (rows %d; never selected %s)"
-              % (src_, plain_, twin_, plain_, len(R["rows"]), R["never_selected"][:4]))
+              "27. %s selects %s; its long twin %s is reached and never selected (the full job's); FAST holds %s alone "
+              "(rows %d; never selected %s)" % (src_, plain_, twin_, plain_, len(R["rows"]), R["never_selected"][:4]))
     # 24. a fallback is its directory's subsystem, never the tier
     S = sel(["tests/gi/tsa_new_dir/input.bin"])
     gi_rows = [n for n, t in inv0.items() if t["dir"] == "gi"]

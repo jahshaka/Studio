@@ -23,6 +23,12 @@ function(jahshaka_hdr_test target source)
     add_dependencies(${target} JahshakaEngineMedia)
 endfunction()
 
+# THE PLAIN ROWS (restored by TEST-COST-1 stage C from archive/tests/hdr): every landing runs each suite's laws through its
+# plain row; each `_asan` twin (label `long`) runs the same laws under AddressSanitizer at the stage close. hdr.drag_stable
+# has no plain row yet: its plain run measured 14.8 s solo and warm, over the fixture's 10 s, so it comes back as a session of
+# two verdicts (drag, rest) in TEST-COST-1 stage B2 (the lead's ruling, 2026-12-08); until then its sanitised row below runs
+# its law at every landing (no `long` label).
+
 if(JAHSHAKA_ASAN)
     jahshaka_hdr_test(test_hdr_drag_asan test_hdr_drag.cpp)
     target_link_libraries(test_hdr_drag_asan PRIVATE JahshakaEngineAsan)
@@ -42,6 +48,12 @@ endif()
 # above: that one asserts the grade is STEADY, this one asserts it is RIGHT, in
 # absolute terms, against numbers computed on paper from a frame of known
 # radiance. See the file header.
+jahshaka_hdr_test(test_hdr_meter test_hdr_meter.cpp)
+target_link_libraries(test_hdr_meter PRIVATE JahshakaEngine)
+jah_gpu_row(hdr.meter CLASS engine COMMAND test_hdr_meter
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(hdr.meter PROPERTIES TIMEOUT 60 LABELS "engine")
+set_tests_properties(hdr.meter PROPERTIES JAHSHAKA_TEST_FRAMES 5038)
 
 if(JAHSHAKA_ASAN)
     jahshaka_hdr_test(test_hdr_meter_asan test_hdr_meter.cpp)
@@ -51,7 +63,7 @@ if(JAHSHAKA_ASAN)
     target_link_options(test_hdr_meter_asan PRIVATE -fsanitize=address)
     jah_gpu_row(hdr.meter_asan CLASS engine COMMAND test_hdr_meter_asan
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    set_tests_properties(hdr.meter_asan PROPERTIES TIMEOUT 60 LABELS "engine"
+    set_tests_properties(hdr.meter_asan PROPERTIES TIMEOUT 60 LABELS "engine;long"
                          ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}")
     set_tests_properties(hdr.meter_asan PROPERTIES JAHSHAKA_TEST_FRAMES 5038)
 endif()
@@ -73,6 +85,12 @@ endif()
 # D (the ratio, which is what a scale applied inside the UNORM blur ladder or
 # ahead of the composite's fromSRGB square would fail) and F (the workspace
 # generation, which is what makes it a dial a person can drag).
+jahshaka_hdr_test(test_hdr_bloom_amount test_hdr_bloom_amount.cpp)
+target_link_libraries(test_hdr_bloom_amount PRIVATE JahshakaEngine)
+jah_gpu_row(hdr.bloom_amount CLASS engine COMMAND test_hdr_bloom_amount
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(hdr.bloom_amount PROPERTIES TIMEOUT 60 LABELS "engine")
+set_tests_properties(hdr.bloom_amount PROPERTIES JAHSHAKA_TEST_FRAMES 26)
 
 if(JAHSHAKA_ASAN)
     jahshaka_hdr_test(test_hdr_bloom_amount_asan test_hdr_bloom_amount.cpp)
@@ -82,10 +100,18 @@ if(JAHSHAKA_ASAN)
     target_link_options(test_hdr_bloom_amount_asan PRIVATE -fsanitize=address)
     jah_gpu_row(hdr.bloom_amount_asan CLASS engine COMMAND test_hdr_bloom_amount_asan
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    set_tests_properties(hdr.bloom_amount_asan PROPERTIES TIMEOUT 60 LABELS "engine"
+    set_tests_properties(hdr.bloom_amount_asan PROPERTIES TIMEOUT 60 LABELS "engine;long"
                          ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}")
     set_tests_properties(hdr.bloom_amount_asan PROPERTIES JAHSHAKA_TEST_FRAMES 26)
 endif()
+
+# THE DITHER (DITHER-1, above): its plain row, then its sanitised twin.
+jahshaka_hdr_test(test_hdr_dither test_hdr_dither.cpp)
+target_link_libraries(test_hdr_dither PRIVATE JahshakaEngine)
+jah_gpu_row(hdr.dither CLASS engine COMMAND test_hdr_dither
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(hdr.dither PROPERTIES TIMEOUT 60 LABELS "engine")
+set_tests_properties(hdr.dither PROPERTIES JAHSHAKA_TEST_FRAMES 30)
 
 if(JAHSHAKA_ASAN)
     jahshaka_hdr_test(test_hdr_dither_asan test_hdr_dither.cpp)
@@ -95,7 +121,7 @@ if(JAHSHAKA_ASAN)
     target_link_options(test_hdr_dither_asan PRIVATE -fsanitize=address)
     jah_gpu_row(hdr.dither_asan CLASS engine COMMAND test_hdr_dither_asan
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    set_tests_properties(hdr.dither_asan PROPERTIES TIMEOUT 60 LABELS "engine"
+    set_tests_properties(hdr.dither_asan PROPERTIES TIMEOUT 60 LABELS "engine;long"
                          ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}")
     set_tests_properties(hdr.dither_asan PROPERTIES JAHSHAKA_TEST_FRAMES 30)
 endif()
