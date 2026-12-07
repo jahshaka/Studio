@@ -253,6 +253,14 @@ if(Python3_Interpreter_FOUND)
              COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/build_place.py" "${CMAKE_SOURCE_DIR}")
     set_tests_properties(source.build_place PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(source.build_place)
+    # source.buildserver_unit — BUILD-SERVER-1 stage 2b (the build server's home is buildserver/, buildserver/README.md): the
+    # server's own unit tests (buildserver/tests/unit: the spool, the scheduler, the land / full / card jobs' decisions, the
+    # install from the trunk's integration tree, the four scripts' repo-relative build-run) - fed inputs and temp dirs, seconds,
+    # no card, no build. The lead repo the server still calls is imported from JAH_LEAD_ROOT, else the user's own ~/Developer.
+    add_test(NAME source.buildserver_unit
+             COMMAND ${Python3_EXECUTABLE} -I -B -m unittest discover -s "${CMAKE_SOURCE_DIR}/buildserver/tests/unit")
+    set_tests_properties(source.buildserver_unit PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
+    jah_no_display(source.buildserver_unit)
     # source.startup_pass_closure — TEST-STREAMLINE-1 (the stage-1 audit's finding 5): the startup pass's key hashes its whole
     # dependency closure - every file the compiler reads for shaderbuildgate.cpp, their sources, the named extras.
     add_test(NAME source.startup_pass_closure
