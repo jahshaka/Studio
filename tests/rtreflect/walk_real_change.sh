@@ -8,7 +8,7 @@
 # once - the live picture shows in its first frame (what moves, moves) - and the walk stays OFF until the rest has
 # stopped again: the convergence toward a changed truth shows at the estimator's own pace (ruling 20 (a)).
 # jahlab on photon-sealed at rtreflect.sky_invariant's view (the glossy panes, the pillars, the mirror on the far wall, the
-# lamp), 960x540, the AA's input judged (`row smaa -1`, as rtreflect.release_no_pop: SMAA's edge amplification is U.6's).
+# lamp), 960x540, the AA's input judged (`row aaDesktop 0`, as rtreflect.release_no_pop: SMAA's edge amplification is U.6's).
 # Judged on the MIRROR class (the stillness door: every mirror pixel is answered by the reflection, a metal of roughness 0).
 # ONE CASE A ROW (one row per proof):
 #   step       A LIGHT CHANGED MID-WALK SHOWS IN ITS FIRST FRAME AND IS NEVER WALKED UNTIL THE REST STOPS AGAIN: the lamp
@@ -58,7 +58,7 @@ esac
 session() {   # <name> <lab line>...
     local name=$1; shift
     { for l in "${PRE[@]}" "$@"; do printf '%s\n' "$l"; done
-      printf 'row smaa -1\nroutes gather reflection store\ncamera %s\nstillness teleport:%s/hold:12 %d out=rel\nquit\n' "$V" "$V" "$N"; } > "$WD/$name.lab"
+      printf 'row aaDesktop 0\nroutes gather reflection store\ncamera %s\nstillness teleport:%s/hold:12 %d out=rel\nquit\n' "$V" "$V" "$N"; } > "$WD/$name.lab"
     "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/$name" --env photon-sealed --script "$WD/$name.lab" > "$WD/$name.log" 2>&1
     local rc=$?
     grep -E '^LAB (ROUTES|END|FAILED|REFUSED|ATFRAME|PARTICLES|PLAY)' "$WD/$name.log" | sed "s/^/  $name: /"

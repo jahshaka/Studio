@@ -20,7 +20,7 @@
 #       needs no more frames than the rest that ran while they moved. Measured: base 147 against 226, white ~190 against
 #       292; with the first rest's V kept (the ramp held at the tile's k) the white re-rest was still running at +415.
 # THE PICTURE JUDGED IS THE ANTI-ALIASING's INPUT (the lead's ruling 7, as RLH1-S4's ruling 1: a row guards the law it
-# names, never the AA after it): the world row `smaa -1`. SMAA's edge decision turns a <= 1-code input step at an edge into
+# names, never the AA after it): the world row `aaDesktop 0` (the desktop's AA method None, AA-PROFILES-1). SMAA's edge decision turns a <= 1-code input step at an edge into
 # up to half the edge's contrast (8 codes on the mirror's reflected edges here: spikes/reds-c8/b/ARMS.md) - U.6's, declared
 # in SPECS/OPEN_REDS.md ((finding) SMAA amplifies a small input step; rtreflect.still_after_stop.hold).
 # ITS CONTROLS, each case: the window takes at least one release (the mechanism ran: a pass with no release proves
@@ -47,7 +47,7 @@ fail=0
 run_case() {   # <name> <frames> <lab line>...
     local name=$1 n=$2; shift 2
     { for l in "${PRE[@]}" "$@"; do printf '%s\n' "$l"; done
-      printf 'row smaa -1\nroutes gather reflection store\ncamera %s\nstillness teleport:%s/hold:12 %d out=rel\nquit\n' "$V" "$V" "$n"; } > "$WD/$name.lab"
+      printf 'row aaDesktop 0\nroutes gather reflection store\ncamera %s\nstillness teleport:%s/hold:12 %d out=rel\nquit\n' "$V" "$V" "$n"; } > "$WD/$name.lab"
     "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/$name" --env photon-sealed --script "$WD/$name.lab" > "$WD/$name.log" 2>&1
     local rc=$?
     grep -E '^LAB (ROUTES|END|FAILED|REFUSED)' "$WD/$name.log" | sed "s/^/  $name: /"

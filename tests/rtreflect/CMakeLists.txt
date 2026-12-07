@@ -540,7 +540,7 @@ if(TARGET jahlab)
     # (every texel re-rests on the settled inputs), across the release and the re-rest the shown picture moves by at most
     # one code a frame (the shown pixel's walk), and the re-rest takes no more frames than the rest it replaces - with its
     # controls: a release ran, and the view holds after it in the window (release_no_pop.sh says the laws). The picture
-    # judged is the AA's input (`row smaa -1`, the lead's ruling 7: SMAA's edge amplification is U.6's). 960x540; two
+    # judged is the AA's input (`row aaDesktop 0`, the lead's ruling 7: SMAA's edge amplification is U.6's). 960x540; two
     # sessions, FRAMES counted from the run (LAB END: 654 + 814).
     jah_gpu_row(rtreflect.release_no_pop CLASS engine FRAMES 1468
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/release_no_pop.sh $<TARGET_FILE:jahlab>
@@ -560,7 +560,7 @@ if(TARGET jahlab)
     # emitter playing before the mirror at rest (the bloom off) is never walked nor smeared and the release fires under it
     # (the coverage mark, ruling 22'); a frozen session measures the step a cover leaves unwalked; .clocked - a scrolling
     # material keeps the wait (the walk never runs, the release waits).
-    # walk_real_change.sh says the laws and controls. The AA's input judged (`row smaa -1`). 960x540; FRAMES from the runs.
+    # walk_real_change.sh says the laws and controls. The AA's input judged (`row aaDesktop 0`). 960x540; FRAMES from the runs.
     jah_gpu_row(rtreflect.walk_real_change.step CLASS engine FRAMES 793
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_real_change.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change_step step

@@ -47,8 +47,9 @@ static constexpr double kHoldForever = 100000.0;
 /// spikes/reds-c3/repro-engine.build_sets_live/), past these frames: the cold prime reads (2) held red and pays the
 /// compile at the end's join (below).
 static constexpr int kCreateCap = 90000;
-/// The kAheadPipelines sum (irisgl engine/src/OgreRayQuery.cpp): 6 + 1 + 1 + 1 + 2 + 10.
-static constexpr unsigned kRayPipelines = 21u;
+/// The kAheadPipelines sum (irisgl engine/src/OgreRayQuery.cpp): 7 + 1 + 1 + 1 + 2 + 10 (the reflection's 7: the shown
+/// pixel's walk, REDS-C8).
+static constexpr unsigned kRayPipelines = 22u;
 /// The hang guard of each wait (never a bar).
 static constexpr int kFrameCap = 1200;
 enum { kMaterials = 0, kRays = 2 };
