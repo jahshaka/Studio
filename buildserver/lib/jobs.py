@@ -477,12 +477,16 @@ def record_of(lines, pid, since):
 
 
 def zero_rows(rec):
-    """A CALL THAT ANSWERED ZERO ROWS (SERVER-UPG-1, the coordinator's ruling after card job 20261207T232824.662952Z-3282842's
-    false PASS): its record names none ran and none served - a `--list` call (it runs no row by design) and a `--repeat`
-    call (its `repeat` result names its rows) excepted; a record that counts neither (no `ran`, no `served`) counted nothing."""
+    """A CALL THAT ANSWERED ZERO ROWS (SERVER-UPG-1, the coordinator's rulings after card job 20261207T232824.662952Z-3282842's
+    false PASS): its record names none ran and none served. None: not so (a `--list` call runs no row by design; a `--repeat`
+    call's `repeat` result names its rows; a record that counts neither counted nothing). "unreached": the diff REACHED NO ROW -
+    the call's reach (`selected`, spec.py's record) is empty: a PASS that says so. "unrun": rows were SELECTED (or the record
+    names no reach) and none answered - NO VERDICT, never PASS (CODING_RULES section 6: a zero pass is no proof)."""
     if "list" in str(rec.get("mode") or "").split() or rec.get("repeat") or "ran" not in rec or "served" not in rec:
-        return False
-    return not rec["ran"] and not rec["served"]
+        return None
+    if rec["ran"] or rec["served"]:
+        return None
+    return "unreached" if rec.get("selected") == [] else "unrun"
 
 
 def test_verdict(rc, rec, proof=False, declared=None):
@@ -515,9 +519,13 @@ def test_verdict(rc, rec, proof=False, declared=None):
             return f"NO VERDICT: {len(open_)} row(s) with no verdict ({', '.join(open_[:8])}) - not a proof", words
     d = rec.get("deferred") or []   # (a by-reach --code's rows that need the whole build: NAMED, never dropped - RULINGS 17)
     d = [f"deferred: {len(d)} row(s) need the whole build (`--code --whole`): " + ", ".join(d)] if d else []
-    if rc == 0 and zero_rows(rec):
-        return ("NO VERDICT: the call answered ZERO rows (none ran, none served) - a zero pass is no proof (CODING_RULES section "
-                "6)"), words + d
+    z = zero_rows(rec) if rc == 0 else None
+    if z == "unrun":
+        n = len(rec.get("selected") or [])
+        return (f"NO VERDICT: the call answered ZERO rows of {n or 'its'} selected (none ran, none served) - a zero pass is no "
+                "proof (CODING_RULES section 6)"), words + d
+    if z == "unreached":
+        return "PASS", ["no row reached by the diff (the whole build and the six still decide a landing)"] + d
     if rc == 0:
         return "PASS", d
     if rc == 1 and rec.get("reds") and declared is not None and not rec.get("build_failed"):
