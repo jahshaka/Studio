@@ -26,6 +26,7 @@ for run in on off; do
     v=1; [ "$run" = off ] && v=0
     printf 'routes gather reflection\narm reflect.nee %s\ncamera %s\nframes 230\nstillness teleport:%s/hold:1 %s out=nee-%s\nstatus\nquit\n' \
         "$v" "$POSE" "$POSE" "$WIN" "$run" > "$WD/$run.lab"
+    sed -i '1i row aaDesktop 0' "$WD/$run.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
     "$LAB" --headless --no-stdin --size 480x270 --data-root "$WD/data" --env photon-firefly --script "$WD/$run.lab" \
         > "$WD/$run.log" 2>&1
     rc=$?

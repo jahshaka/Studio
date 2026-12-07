@@ -63,6 +63,7 @@ case "$MODE" in --glass-frozen|--glass-frozen2) mkdir -p "$WD" ;;   # (the chain
                 *) rm -rf "$WD"; mkdir -p "$WD" ;; esac
 session() {   # name, the scene's source flags... (the script is $WD/<name>.lab)
     local name=$1; shift
+    sed -i '1i row aaDesktop 0' "$WD/$name.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
     "$LAB" --headless --no-stdin --size 960x540 "$@" --script "$WD/$name.lab" > "$WD/$name.log" 2>&1
     rc=$?
     [ $rc -eq 0 ] || { echo "FAIL: jahlab ($name) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR|stillness:' "$WD/$name.log" | head -5; tail -3 "$WD/$name.log"; exit 1; }

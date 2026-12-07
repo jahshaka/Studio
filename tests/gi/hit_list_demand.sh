@@ -27,6 +27,7 @@ run() {   # name cap
     { printf 'arm gather.decodeHits 1\ncamera %s\nframes 120\n' "$POSE"
       [ "$2" -gt 0 ] && printf 'arm rq.hitListCap %s\n' "$2"
       printf '%s\nstatus %s/%s.json\nshot %s\nquit\n' "$TRUCK" "$WD" "$1" "$1"; } > "$WD/$1.lab"
+    sed -i '1i row aaDesktop 0' "$WD/$1.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
     "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-room --script "$WD/$1.lab" \
         > "$WD/$1.log" 2>&1
     rc=$?

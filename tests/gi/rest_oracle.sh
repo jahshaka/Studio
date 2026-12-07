@@ -42,6 +42,7 @@ status sb.json
 shot b
 quit
 S
+sed -i '1i row aaDesktop 0' "$WD/o.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
 "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env "$ENV" --script "$WD/o.lab" > "$WD/o.log" 2>&1
 rc=$?
 [ $rc -eq 0 ] || { echo "FAIL: the oracle run exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR' "$WD/o.log" | head; tail -5 "$WD/o.log"; exit 1; }
