@@ -123,6 +123,7 @@ quit
 S
 fi
 for run in run; do
+    [ "$PART" = path ] && sed -i '1i row aaDesktop 0' "$WD/$run.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
     "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-glass --script "$WD/$run.lab" \
         > "$WD/$run.log" 2>&1
     rc=$?

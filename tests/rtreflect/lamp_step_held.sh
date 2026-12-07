@@ -56,6 +56,7 @@ printf 'routes gather reflection store\ncamera %s\nrest 1200\nlamp lamp intensit
 printf 'routes gather reflection store\ncamera %s\nlamp lamp intensity 8.16\nstillness teleport:%s/hold:20 %s out=eref\nshot e-ref\nstatus\nquit\n' \
     "$POSE" "$POSE" "$WIN" > "$WD/ref.lab"
 for run in $PART; do
+    sed -i '1i row aaDesktop 0' "$WD/$run.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
     "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-glass --script "$WD/$run.lab" \
         > "$WD/$run.log" 2>&1
     rc=$?

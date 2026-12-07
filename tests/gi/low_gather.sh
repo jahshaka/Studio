@@ -25,6 +25,7 @@ session() {   # name, tier, the script's lines
     local n=$1 t=$2
     shift 2
     printf '%s\n' "$@" quit > "$WD/$n.lab"
+    sed -i '1i row aaDesktop 0' "$WD/$n.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
     "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-court --tier "$t" \
         --script "$WD/$n.lab" > "$WD/$n.log" 2>&1
     local rc=$?

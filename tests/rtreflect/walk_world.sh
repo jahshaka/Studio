@@ -44,6 +44,7 @@ case "$PART" in all|frozen) rm -rf "$WD"; mkdir -p "$WD" ;; worldA|worldB) mkdir
                *) echo "FAIL: the part '$PART' (frozen|worldA|worldB)"; exit 1 ;; esac
 SRC="--data-root $WD/data --env photon-glass"
 session() {   # name (the script is $WD/<name>.lab)
+    sed -i '1i row aaDesktop 0' "$WD/$1.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
     "$LAB" --headless --no-stdin --size 960x540 $SRC --script "$WD/$1.lab" > "$WD/$1.log" 2>&1
     rc=$?
     grep -E '^LAB REST' "$WD/$1.log" | sed "s/^/  $1: /"

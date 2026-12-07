@@ -28,6 +28,11 @@
 # 2139/2138/2138/2139/2135 - a max over a brick's 512 voxels is not the hit's change. Lumen's own input (moved slot,
 # posed skin) alone: 187 fast and a 6-frame settle (not halved). The exact input is the HIT VOXEL's own absolute change
 # this frame (a per-voxel word): the spec's leftover.
+# THE GI's OWN PICTURE, BEFORE THE AA (RLH1-S4's ruling 1, applied at AA-PROFILES-1 stage 3): the session runs
+# `row aaDesktop 0`. The document's desktop default is the smoothed SMAA (U.6 stage 3), whose blend weights move 1/16 a
+# frame at rest: after the slide the mover's edge weights would settle over ~20 frames by the AA's own law (37/255 at the
+# motion's end, 20 frames to the bar; plain SMAA or none: 8/255, 2 frames - spikes/aa-profiles-1/repro-gi.fast_update/),
+# and this row's law is the GI's settle, not the AA's.
 # usage: fast_update.sh <jahlab> <work dir>
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}
@@ -35,6 +40,7 @@ LAB=${1:?jahlab}; WD=${2:?work dir}
 rm -rf "$WD"; mkdir -p "$WD"
 {
   echo "envcam 0"
+  echo "row aaDesktop 0"
   echo "photon diffuse"
   echo "frames 300"
   echo "slide mover -1.5,0,0 60"

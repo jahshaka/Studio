@@ -41,6 +41,7 @@ rm -rf "$WD"; mkdir -p "$WD/data"
 P="0,1.6,2.4,0,0,-3"; E="0,1.6,0.4,0,0,-3"
 SIZE=960x540; [ "$MODE" = "--reference" ] && SIZE=640x360
 session() {   # name - the script is $WD/<name>.lab
+    sed -i '1i row aaDesktop 0' "$WD/$1.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
     "$LAB" --headless --no-stdin --size "$SIZE" --data-root "$WD/data" --env photon-rough --tier epic \
         --script "$WD/$1.lab" > "$WD/$1.log" 2>&1
     local rc=$?

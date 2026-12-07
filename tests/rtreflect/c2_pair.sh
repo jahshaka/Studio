@@ -36,6 +36,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 rm -rf "$WD"; mkdir -p "$WD/data"
 P="0.3,3.0,0.8,0.3,0.8,-4"
 session() {   # name env size
+    sed -i '1i row aaDesktop 0' "$WD/$1.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
     "$LAB" --headless --no-stdin --size "$3" --data-root "$WD/data" --env "$2" --tier epic --script "$WD/$1.lab" \
         > "$WD/$1.log" 2>&1
     local rc=$?

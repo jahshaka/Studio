@@ -49,6 +49,7 @@ rm -rf "$WD"; mkdir -p "$WD"
     done
     echo 'quit'
 } > "$WD/pan.lab"
+sed -i '1i row aaDesktop 0' "$WD/pan.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
 "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-glass --script "$WD/pan.lab" \
     > "$WD/pan.log" 2>&1
 rc=$?
