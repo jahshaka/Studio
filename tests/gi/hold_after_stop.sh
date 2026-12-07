@@ -164,12 +164,16 @@ if part == "room":   # gi.hold_after_stop (URGENT #147: the room's two sessions)
     over = [(int(r["frame"]), int(r["plaster_max"])) for r in w[1:] if int(r["plaster_max"]) > 1]
     oj = owed_rows.judge(w)   # tests/support/owed_rows.py: the law, one implementation for both rows (read by name)
     owed, stray, last = oj.owed, oj.stray, oj.last
+    # (2) IS THE GATHER's LAW, read on the GATHER's OWN hold - its last hold run's start, as (c) reads it (PHOTON-7 stage
+    # 10's contract: the view holds when EVERY reader holds, so the view's hold - `held`, printed - is at or after it; the
+    # reflection's own costs, its release's one re-rest per relit still pose (REDS-C8 ruling 1), are not the gather's)
+    hg = last_held_from(w, "gather_held")
     C = converge_after(w, last)
-    M = handover_after(w, last, h)
-    print("room sub-cell: post-stop rows owed by the motion %s; stray %s; held from frame %s (the last owed row %d + C %d + 17 + the hand-over M %d = %d); plaster frames over a code: %s"
-          % (owed or "none", stray or "none", h, last, C, M, last + C + 17 + M, over[:6]))
+    M = handover_after(w, last, hg)
+    print("room sub-cell: post-stop rows owed by the motion %s; stray %s; the gather held from frame %s (the last owed row %d + C %d + 17 + the hand-over M %d = %d), the view from %s; plaster frames over a code: %s"
+          % (owed or "none", stray or "none", hg, last, C, M, last + C + 17 + M, h, over[:6]))
     if stray: fails.append("(1) room sub-cell: every post-stop GI row owed by the motion within its bound: %s" % stray[:4])
-    if h is None or h > last + C + 17 + M: fails.append("(2) room sub-cell: the gather held by the last owed row + C + 17 + M: %s > %d" % (h, last + C + 17 + M))
+    if hg is None or hg > last + C + 17 + M: fails.append("(2) room sub-cell: the gather held by the last owed row + C + 17 + M: %s > %d" % (hg, last + C + 17 + M))
     if over: fails.append("room sub-cell: the plaster <= 1 code a frame from frame 1: %s" % over[:6])
     # ROOM, the lamp step (f)
     w = window("room-lamp")

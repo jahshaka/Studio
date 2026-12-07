@@ -56,7 +56,10 @@ if [ "$PART" = walk ]; then
     # THE ROUTE (URGENT #177): each session declares it; the 6-frame prime the chain only (the store has until frame 16)
     printf 'routes gather reflection\n'"$ARMS"'camera %s,%s\nframes 3\ncamera %s,%s\nframes 3\nquit\n' "$S" "$T" "$E" "$T" > "$WD/prime.lab"
     session prime
-    printf 'routes gather reflection store\n'"$ARMS"'camera %s,%s\nframes 640\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=glass-world freeze=world out=glass-world\nquit\n' \
+    # (the walk starts from THE VIEW's PUBLISHED HOLD - every reader held, the freeze's precondition - plus the
+    # predicate's read-back lag, never a frame count: CODING_RULES § 5; the reflection's release re-rests once per relit
+    # still pose, REDS-C8 ruling 1, and 640 frames no longer reached it)
+    printf 'routes gather reflection store\n'"$ARMS"'camera %s,%s\nrest 1200 held\nframes 4\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=glass-world freeze=world out=glass-world\nquit\n' \
         "$S" "$T" "$S" "$T" "$E" "$T" > "$WD/walk.lab"
     session walk
     rc=0
