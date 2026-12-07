@@ -12,8 +12,9 @@ THE LAWS (CPU; cmake -P on toy files, the build's own build.ninja and header; no
   2  the CONTROL: the same bytes under another directory give the same ids (content, never a path: #154)
   3  no ray tier (an empty list) writes "none"
   4  the startup pass's key folds it: engine_terms of two headers that differ only in the ray id differ (equal ones equal)
-  5  the build's wiring: every generated *_spv.h of the build is in the build-id command's list AND an input of its edge
-     (ninja re-runs it when one moves), and the build's header holds the id of exactly those bytes (not "none")
+  5  the build's wiring: every *_spv.h the build GRAPH outputs (build.ninja's edges, never the directory: a stale file of
+     another build counts for nothing) is in the build-id command's list AND an input of its edge (ninja re-runs it when one
+     moves), and the build's header holds the id of exactly those bytes (not "none"); 5t its toy build, green and red
 usage: ray_spirv_id.py <source dir> <build dir> <cmake>"""
 import hashlib
 import os
@@ -109,29 +110,80 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
-# 5: the build's own wiring
-gen = os.path.join(build, "engine", "generated")
-rq = os.path.join(gen, "rayquery")
-spv = sorted(f for f in os.listdir(rq) if f.endswith("_spv.h")) if os.path.isdir(rq) else []
-ninja = open(os.path.join(build, "build.ninja"), errors="replace").read()
-m = re.search(r"^build [^\n]*jahshaka_engine_build_id\.h[^\n]*: CUSTOM_COMMAND ([^\n]*)\n(?:  [^\n]*\n)*?  COMMAND = ([^\n]*)",
-              ninja, re.M)
-if not m:
-    law(False, "5  build.ninja has the build id's edge")
-else:
+# 5: the build's own wiring - THE GENERATED LIST IS THE BUILD GRAPH's (URGENT #240's class, 2026-12-07: QUEUE-72 red "43
+# generated: missing rq_reflect_walk_spv.h, rq_slew_law_spv.h" - two headers ANOTHER candidate's build left in the queue tree's
+# build dir; a directory glob counted them): every *_spv.h build.ninja OUTPUTS under engine/generated/rayquery/ (an edge's
+# explicit or implicit outputs), never what the directory happens to hold
+SPV_OUT = re.compile(r"(?:^|\s)(\S*engine/generated/rayquery/([^\s/$]+_spv\.h))(?=\s|$)")
+
+
+def graph_spv(ninja):
+    """The *_spv.h names build.ninja's edges output under engine/generated/rayquery/ (sorted)."""
+    out = set()
+    for ln in ninja.splitlines():
+        if ln.startswith("build "):
+            outs = re.split(r"(?<!\$):", ln[6:], maxsplit=1)[0]
+            out.update(m.group(2) for m in SPV_OUT.finditer(outs))
+    return sorted(out)
+
+
+def wiring(build):
+    """[(ok, text)] of law 5 over the build dir `build` (its build.ninja and its generated header)."""
+    gen = os.path.join(build, "engine", "generated")
+    ninja = open(os.path.join(build, "build.ninja"), errors="replace").read()
+    spv = graph_spv(ninja)
+    m = re.search(r"^build [^\n]*jahshaka_engine_build_id\.h[^\n]*: CUSTOM_COMMAND ([^\n]*)\n(?:  [^\n]*\n)*?  COMMAND = ([^\n]*)",
+                  ninja, re.M)
+    if not m:
+        return [(False, "5  build.ninja has the build id's edge")]
     inputs, command = m.group(1), m.group(2)
     arg = re.search(r"-DJAH_RAY_SPIRV=([^ \"]*)", command.replace('"', ""))
     listed = arg.group(1).split("|") if arg and arg.group(1) else []
     names = [os.path.basename(p) for p in listed]
-    law(bool(spv) == bool(listed) and sorted(names) == spv,
-        "5  the build-id command's list is every generated *_spv.h of the build (%d listed, %d generated%s)"
-        % (len(names), len(spv), "" if sorted(names) == spv else ": missing " + ",".join(sorted(set(spv) - set(names)))))
-    law(all(("rayquery/" + n) in inputs for n in spv), "5  ...each an input of the build id's edge (ninja re-hashes on a move)")
     have = ids_of(open(os.path.join(gen, "jahshaka_engine_build_id.h")).read()).get("JAHSHAKA_RAY_SPIRV_ID")
     blob = "".join(hashlib.sha256(open(p, "rb").read()).hexdigest() + ";" for p in listed)
     want = hashlib.sha256(blob.encode()).hexdigest() if listed else "none"
-    law(have == want and (have != "none") == bool(spv),
-        "5  the build's header holds the id of those bytes (%s; recomputed %s)" % (have, want))
+    return [(bool(spv) == bool(listed) and sorted(names) == spv,
+             "5  the build-id command's list is every *_spv.h the build GRAPH outputs (%d listed, %d in build.ninja%s)"
+             % (len(names), len(spv), "" if sorted(names) == spv else ": missing " + ",".join(sorted(set(spv) - set(names)))
+                + (", not an output " + ",".join(sorted(set(names) - set(spv))) if set(names) - set(spv) else ""))),
+            (all(("rayquery/" + n) in inputs for n in spv), "5  ...each an input of the build id's edge (ninja re-hashes on a move)"),
+            (have == want and (have != "none") == bool(spv),
+             "5  the build's header holds the id of those bytes (%s; recomputed %s)" % (have, want))]
+
+
+# 5t: THE TOY BUILD (the law's own proof): a build.ninja whose graph outputs rq_a_spv.h and rq_b_spv.h (one an implicit output),
+# the id command listing both, the header holding their id; a STALE rq_c_spv.h in the directory (another build's) - GREEN; the
+# graph outputting rq_c_spv.h too, the list unchanged - RED, rq_c named missing (red on the glob before: the stale file red)
+def toy_build(root, graph, listed):
+    rq = os.path.join(root, "engine", "generated", "rayquery")
+    os.makedirs(rq, exist_ok=True)
+    for n in ("rq_a_spv.h", "rq_b_spv.h", "rq_c_spv.h"):
+        open(os.path.join(rq, n), "w").write("const uint32_t k%s[] = { 0x07230203 };\n" % n[:-2])
+    paths = [os.path.join(rq, n) for n in listed]
+    blob = "".join(hashlib.sha256(open(p, "rb").read()).hexdigest() + ";" for p in paths)
+    open(os.path.join(root, "engine", "generated", "jahshaka_engine_build_id.h"), "w").write(
+        '#define JAHSHAKA_RAY_SPIRV_ID "%s"\n' % hashlib.sha256(blob.encode()).hexdigest())
+    edges = "".join("build engine/generated/rayquery/%s: GLSL_SPV ../src/%s.comp\n" % (n, n[:-6]) for n in graph[:1])
+    edges += "".join("build engine/x.o | engine/generated/rayquery/%s: CXX ../src/x.cpp\n" % n for n in graph[1:])
+    edges += ("build engine/generated/jahshaka_engine_build_id.h: CUSTOM_COMMAND %s\n  COMMAND = cmake -DJAH_RAY_SPIRV=%s "
+              "-P EngineBuildId.cmake\n" % (" ".join("engine/generated/rayquery/" + n for n in graph), "|".join(paths)))
+    open(os.path.join(root, "build.ninja"), "w").write(edges)
+    return root
+
+
+toy = tempfile.mkdtemp(prefix="ray_spirv_id.build.")
+try:
+    g = wiring(toy_build(os.path.join(toy, "g"), ["rq_a_spv.h", "rq_b_spv.h"], ["rq_a_spv.h", "rq_b_spv.h"]))
+    law(all(ok for ok, _ in g), "5t a STALE *_spv.h in the directory, no edge outputs it: counts for nothing (%s)"
+        % " / ".join(t for ok, t in g if not ok))
+    r = wiring(toy_build(os.path.join(toy, "r"), ["rq_a_spv.h", "rq_b_spv.h", "rq_c_spv.h"], ["rq_a_spv.h", "rq_b_spv.h"]))
+    law(not r[0][0] and "missing rq_c_spv.h" in r[0][1], "5t CONTROL: a graph output missing from the id's list is RED (%s)" % r[0][1])
+finally:
+    shutil.rmtree(toy, ignore_errors=True)
+
+for ok, text in wiring(build):
+    law(ok, text)
 
 print("source.ray_spirv_id: " + ("PASSED" if not fails else "FAILED (%d)" % len(fails)))
 sys.exit(1 if fails else 0)
