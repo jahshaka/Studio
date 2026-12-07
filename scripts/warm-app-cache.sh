@@ -721,7 +721,7 @@ box_needed() {
 # root named, is REFUSED (exit 2) with the line to run; `--no-store` says so on purpose (a box with none, a cold warm-up wanted)
 if [ -z "${JAH_SHADER_CACHE_ROOT:-}" ] && [ "$NOSTORE" != 1 ] && { [ -z "$FAKED" ] || [ "${JAH_CACHE_ROOT_ALLOW_FAKES:-}" = 1 ]; } \
    && box_needed; then
-    echo "warm-app-cache: REFUSED (exit 2) - this call would boot cold ($FIRST_WHY) with NO box cache root named (JAH_SHADER_CACHE_ROOT unset), so the box's cache at $KEY is never read. Name the box's root - the lead tools' \`cache.sh status <tree>\` prints the line with it: JAH_SHADER_CACHE_ROOT=<the box's root> ${ARGV[*]} - or, a box with none or a cold warm-up on purpose: ${ARGV[*]} --no-store" >&2
+    echo "warm-app-cache: REFUSED (exit 2) - this call would boot cold ($FIRST_WHY) with NO box cache root named (JAH_SHADER_CACHE_ROOT unset), so the box's cache at $KEY is never read. Name the box's root (the lead tools' box datum WARM_STORE holds it; the build server's warm-up names it itself): JAH_SHADER_CACHE_ROOT=<the box's root> ${ARGV[*]} - or, a box with none or a cold warm-up on purpose: ${ARGV[*]} --no-store" >&2
     exit 2
 fi
 if [ -n "$MEMO" ] && box_needed; then
