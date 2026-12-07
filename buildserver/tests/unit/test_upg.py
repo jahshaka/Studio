@@ -184,13 +184,26 @@ class AZeroPassIsNoVerdict(unittest.TestCase):
         test = jobs.new_job("J2", "test", "/t", {"studio": "s" * 40}, [], "toy", "at")
         self.assertIsNone(jobs.rows_verdict(test, []))   # (a check whose rows are all served: its call record answers)
 
-    def test_a_call_that_answered_zero_rows_is_no_verdict(self):
-        # a test, check, six, code-whole (a land step) or full slice: the call record's ran and served both 0
-        rec = {"id": "x-1", "exit": 0, "mode": "check", "ran": 0, "served": 0}
+    def test_rows_selected_and_none_answered_is_no_verdict(self):
+        # (a) a test, check, six, code-whole (a land step) or full slice whose reach SELECTED rows: ran and served both 0
+        rec = {"id": "x-1", "exit": 0, "mode": "check", "ran": 0, "served": 0, "selected": ["a.row", "b.row"]}
         for proof in (False, True):
             head, _ = jobs.test_verdict(0, rec, proof=proof)
-            self.assertTrue(head.startswith("NO VERDICT: the call answered ZERO rows"), head)
+            self.assertTrue(head.startswith("NO VERDICT: the call answered ZERO rows of 2 selected"), head)
         self.assertEqual(jobs.land_turn("check", 0, {"rec": rec})[0][:10], "NO VERDICT")
+        # (a record that names no reach: no proof either)
+        self.assertTrue(jobs.test_verdict(0, {k: v for k, v in rec.items() if k != "selected"})[0].startswith("NO VERDICT"))
+
+    def test_a_diff_that_reached_no_row_passes_and_says_so(self):
+        # (b) the reach selected NO row (a docs-only change): PASS with its line - the whole build and the six decide a landing
+        rec = {"id": "x-2", "exit": 0, "mode": "code", "ran": 0, "served": 0, "selected": []}
+        for proof in (False, True):
+            self.assertEqual(jobs.test_verdict(0, rec, proof=proof),
+                             ("PASS", ["no row reached by the diff (the whole build and the six still decide a landing)"]))
+        self.assertEqual(jobs.land_turn("code-whole", 0, {"rec": rec}), (None, [], None))
+
+    def test_a_call_that_answered_rows_is_not_judged_zero(self):
+        rec = {"id": "x-1", "exit": 0, "mode": "check", "ran": 0, "served": 0, "selected": ["a.row"]}
         # control: one row ran, or one was served, passes; a --list call runs none by design; a --repeat names its rows
         self.assertEqual(jobs.test_verdict(0, dict(rec, ran=1))[0], "PASS")
         self.assertEqual(jobs.test_verdict(0, dict(rec, served=38))[0], "PASS")

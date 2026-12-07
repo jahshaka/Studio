@@ -46,8 +46,9 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with
 its first FAIL line and its log; a failed build's first error; the rows a PASS deferred; the call's id); the LAST line is the job's
 log path. `job.sh wait` / `result` exit 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT. A NO VERDICT is never a red. A job that
-answered ZERO rows (a ctest that ran none or whose selection lists none; a call that ran and served none) is NO VERDICT, never
-PASS.
+SELECTED rows and answered ZERO (a ctest that ran none or whose selection lists none; a call whose reach selected rows and
+that ran and served none) is NO VERDICT, never PASS; a call whose diff REACHED NO ROW passes with the line `no row reached by
+the diff`.
 
 ## 5. What to do with each answer
 - `PASS`: go on (a `land` PASS = landed: hand back).
