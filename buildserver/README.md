@@ -1,0 +1,82 @@
+# THE BUILD SERVER — the one page an agent reads to use it
+
+Every build, test, check and landing of a Studio tree is a JOB of the build server. You submit it, you wait for it, you read ONE
+result file. Nothing else: no build, check or landing by hand, no log, no polling. Every rule file and agent definition points
+here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVER_1_SPEC.md`.)
+
+## 1. What it is, where it runs
+- The service `jah-build` (a systemd user unit) runs `buildserver/lib/jobd.py serve` FROM THE TRUNK's INTEGRATION TREE. ONE build
+  worker (one build at a time on the box) and ONE card worker (one card user at a time). It never cuts a running row and never
+  kills anything it did not start.
+- Its state is the SPOOL alone: `jobs/` under the lead repo's box-local root (`<JAH_LEAD_ROOT>/local/jobs/`: `pending/`,
+  `running/`, `done/<id>.result`, `logs/`). A crash re-queues what ran; a restart loses nothing.
+- What it still CALLS in the lead repo (until BUILD-SERVER-1 stage 4 removes it): `spec.sh test|stop`, `queue.sh
+  land-step|full-step`, `lib/queue.py` (report --landings, revert), `where.sh <tree> index`, and the libraries `local`, `util`,
+  `buildslot`, `builddigest` - all reached through ONE variable, `JAH_LEAD_ROOT`, else the user's own `~/Developer`.
+- The client is `buildserver/job.sh` of any Studio tree (below: `job.sh`). `job.sh --help` prints every verb.
+
+## 2. The verbs
+| verb | who | what |
+|---|---|---|
+| `job.sh submit <tree> <kind> [args]` | the lane | queues a job, prints its id (exit 3: the service is down, nothing queued) |
+| `job.sh wait <id>` | the lane | ends when the result exists (an event, not a timer) and prints it; run it in the harness's BACKGROUND |
+| `job.sh result <id>` | anyone | prints a finished job's result file |
+| `job.sh status` | anyone | what runs and WHY each pending job waits - for a question, never in a loop |
+| `job.sh cancel <id>` | the submitter | removes a PENDING job (a running one is never cut: exit 2) |
+| `job.sh retry <id>` | the lead | a done job again at the tree's tips now (after a PAPERWORK fix) |
+| `job.sh report [--since <day>]`, `report --landings`, `revert <seq> <member>` | the lead | the spool's monitor; the landings' records; the undo of a landing |
+| `job.sh install` | the lead | after a server change LANDS: installs and RESTARTS the service from the trunk's integration tree |
+| `job.sh build-run <tree> [--build <dir>] -- <cmd>` | a Studio script | NOT a job: waits while another ninja builds that dir, then runs `<cmd>` with the box's width appended |
+
+## 3. The kinds
+| kind | args | workers |
+|---|---|---|
+| `build` | none (the tree's default build) · `--targets a,b` · `--fork` (the fork's install alone: build-ogre.sh) | build |
+| `test` | `--code`, `--code --whole`, `--list` (build only) · `--subsystem <s>`, `--inventory`, none = the check | build, then card |
+| `six` | none: the selftest's five hash lines (the flag keeps its old name) | build, then card |
+| `card` | `[--short <s>] -- <cmd>` (`s` = the row's price x 2 + 10, at most 90): a command on the tree's rig | build (a ctest's rows' targets), then card |
+| `land` | `[--fixes <seq>]`: dry-run, rebase, `--code --whole`, the check, `spec.sh land`, the warm-up | build and card, the landing |
+| `full` | none: every row once and the five, at a STAGE's CLOSE - THE LEAD's only | build, then card in slices |
+`--fixes <red>` on any kind: A RED's FIXER, first in its worker's queue. A job runs at the tips it was SUBMITTED at.
+
+## 4. The result file (all you read)
+Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with
+its first FAIL line and its log; a failed build's first error; the rows a PASS deferred; the call's id); the LAST line is the job's
+log path. `job.sh wait` / `result` exit 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT. A NO VERDICT is never a red.
+
+## 5. What to do with each answer
+- `PASS`: go on (a `land` PASS = landed: hand back).
+- `RED`: fix the named row of YOUR code; the fix's diff re-read; submit again.
+- `NO VERDICT: the tree moved (...)`: you committed while it waited - submit again. Any other NO VERDICT (the owner's instance
+  lives, the service is down, a timeout cold) is NOT a red: carry on with what needs no job and write it in your `SERVER:` line.
+- `REFUSED: CODE ...`: fix your code, `land` again. `REFUSED: PAPERWORK ...`: hand back - the lead fixes it in place and
+  `job.sh retry`s. `REFUSED: CONFLICT ...`: `spec.sh rebase`, resolve, `land` again.
+
+## 6. Per role, the shortest life
+- BUILDER / SHADER-BUILDER (parent the trunk): code + its code tests; before each commit `test --code` -> PASS -> commit (never
+  commit while your job is unanswered). A card row while developing: `card --short <s> -- ctest -R '^<row>$'`. Stage end: `test
+  --code --whole` (a picture stage: `six`). Close: the reader's FINAL verdict file at your tip -> `spec.sh done ... --team` ->
+  `land`. A parent that is not the trunk: a `test` job, then `spec.sh land` by hand.
+- READER: no jobs. FINAL mode reads the builder's `test --code --whole` RESULT FILE (its id in the hand-back) and its call record.
+- RUNNER: `scripts/rig.sh up|run|down` as before (interactive, not a job); a binary at another sha: a `build` job of that tree.
+- TEST-ENGINEER: a Studio harness or server fix lands by its own `land` job; a server change is then reinstalled by the lead.
+  The server's own unit tests: `python3 -I -B -m unittest discover -s buildserver/tests/unit` (the row `source.buildserver_unit`).
+- MERGE-SURGEON: a `build` job of the scratch tree.
+- THE LEAD: reads result files and `job.sh report`; PAPERWORK fixed in place and `job.sh retry`; the stage-close `full` job;
+  `job.sh install` after a server landing. Never a build, check or landing by hand.
+
+## 7. Never
+Commit while your job runs; build, check or land by hand; poll `status`; read a log for a verdict; hold the card around a warm-up;
+touch `:0`.
+
+## 8. The hand doors left, and when
+`scripts/rig.sh` (the runner, a triage reproduction, an interactive diagnosis); `spec.sh land` (a lane whose parent is not the
+trunk); a Studio script's own build goes through `job.sh build-run` (build-ogre.sh, row_targets.py, sanitize.sh, scale-shells.sh).
+
+## 9. Your hand-back's `SERVER:` line
+One line: what you needed from the server and did not have, or `none`.
+
+## 10. Running unattended
+We work logged in. The unit restarts the service on a failure (`Restart=on-failure`), nothing waits on a person and all state is
+the spool's - so `loginctl enable-linger` (the owner's switch, never thrown by a tool) is the ONE change that keeps it running
+after a logout.

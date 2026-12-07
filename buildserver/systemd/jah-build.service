@@ -1,0 +1,19 @@
+# THE BUILD SERVER (BUILD-SERVER-1; buildserver/lib/jobd.py, buildserver/README.md). Installed by `job.sh install` (enabled and
+# RESTARTED) FROM THE TRUNK's INTEGRATION TREE, which writes that tree's buildserver/ for @SERVER@ into
+# ~/.config/systemd/user/jah-build.service. A stop is a TERM: no new job, a running test ends at its next row
+# boundary (spec.sh stop) and is re-queued, then the service exits - never a cut row, so no stop timeout and no kill of children.
+# A CRASH RESTARTS IT (RULINGS 19: the door open for running unattended): its state is the spool's alone, the next start re-queues
+# what ran; a stop (TERM, exit 0) is never restarted. Unattended past a logout: `loginctl enable-linger` - the owner's switch.
+[Unit]
+Description=Jahshaka build server: the spool's jobs, one build and one card at a time
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I -B @SERVER@/lib/jobd.py serve
+KillMode=process
+TimeoutStopSec=infinity
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

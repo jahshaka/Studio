@@ -1,0 +1,1051 @@
+"""jobd.py - THE BUILD SERVER (BUILD-SERVER-1, the lead repo's SPECS/BUILD_SERVER_1_SPEC.md; its home since stage 2b: the Studio
+repo's buildserver/, run from the trunk's integration tree - buildserver/README.md is the page an agent reads): the spool, the
+client verbs job.sh calls and the service `jah-build` runs. Its decisions are lib/jobs.py's (pure); this file reads, writes,
+spawns and waits.
+WHAT IT STILL CALLS IN THE LEAD REPO (until stage 4 removes the span), reached through ONE variable - JAH_LEAD_ROOT, else the
+user's own ~/Developer (the passwd home's, never $HOME: a rig call's HOME is its data root): `spec.sh test|stop`, `queue.sh
+land-step|full-step`, lib/queue.py (`report --landings`, `revert`), `where.sh <tree> index`, and the libraries local (the box-local
+root: the spool, the specs' records, the owner's pid file, the call records), util (the build, the canonical spelling, the
+integration tree), buildslot (the width), builddigest (a failed build's line) - imported from <JAH_LEAD_ROOT>/scripts/lead/lib,
+never copied.
+
+THE SPOOL <local>/jobs/: pending/ running/ done/ <id>.json, done/<id>.result, logs/<id>.log, tmp/ (a file is written there and
+RENAMED in: never half a file), jobd.pid (`<pid> <start>` of the live service), status.json (why each pending job waits). The
+service holds no state outside it: a crash leaves a job in running/, the next start puts it back in pending/ (after the process
+it had spawned, recorded with its start time, has ended - an event, its pidfd).
+
+  jobd.py submit <tree> build|test|six [--fixes <red>] [args...] | land [--fixes <seq>] | card [--fixes <red>] [--short <s>]
+                           -- <cmd...> | full     writes pending/<id>.json, wakes the service, prints the id (exit 3: the
+                           service is not running - nothing written); `--fixes`: A RED's FIXER, first in its worker's queue
+  jobd.py wait <id>        until done/<id>.result exists (inotify; the service's death ends it too: NO VERDICT), prints it
+  jobd.py result <id>      prints the result file           jobd.py status    the spool and the service
+  jobd.py retry <id>       a done job again: a NEW job of its kind, tree and args at the tree's tips now (prints the new id)
+  jobd.py report [--since <ISO day or time>] [--json]   the done jobs by kind and verdict, the waits and runs, the NO VERDICTs
+  jobd.py report --landings [--since <YYYY-MM-DD>]      THE LANDINGS' RECORDS (the lead repo's lib/queue.py report; BUILD-SERVER-1 S5: was
+                           `queue.sh report`)
+  jobd.py revert <seq> <member>   THE UNDO of a landing, the lead's (the lead repo's lib/queue.py revert; S5: was `queue.sh revert`)
+                           by cause, the land jobs landed vs back - from the spool's done/ records only
+  jobd.py cancel <id>      a PENDING job only (exit 2 for a running one: never cut)
+  jobd.py install          the user unit (buildserver/systemd/jah-build.service) FROM THE TRUNK's INTEGRATION TREE (util.integration_tree:
+                           its buildserver/, whichever tree the call came from) enabled and RESTARTED (a running service ends
+                           its running jobs at their row boundaries first)
+  jobd.py serve            the service (the unit's ExecStart)
+  jobd.py build-run <tree> [--build <dir>] -- <cmd...>   A SCRIPT's OWN BUILD (RULINGS 20; no job, no service): waits while
+                           another ninja builds that build dir, then runs <cmd> with the box's width appended (exit: the cmd's)
+  jobd.py build-child <tree> <log> [--targets a,b]   a build phase's child: util.build of the tree (or those targets)
+  jobd.py build-rows <tree> <log> <rows file>       a build phase's child: the rows' own targets (util.build_rows)
+Exit of wait / result: 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT (jobs.EXIT); 64 usage.
+UNATTENDED (RULINGS 19): we work logged in; the unit restarts on a failure (Restart=on-failure), nothing here waits on a
+person and every state is the spool's - so `loginctl enable-linger` (the owner's switch, never thrown by a tool) is the ONE
+change that keeps the service running after a logout.
+THE WORKERS: one build worker, one card worker (jobs.pick), each held only for the PHASE that needs it (jobs.phases: SPLIT THE
+HOLD). THE BUILD PHASE: util.build of the tree, then THE ROWS' OWN TARGETS when the card phase runs rows (the listing of what it
+will run - `spec.sh test --list --names`, a ctest's `-N --show-only=json-v1` - and util.build_rows of those: an on-demand `*_asan`
+twin is built HERE, never in the card phase; the land job's after its code-whole step), then - only when a card row follows -
+`warm-app-cache.sh <build>` (every boot; a no-op when warm), then `where.sh <tree> index` (jobs.build_steps). `build` is that
+phase (`--targets <t,...>`: those targets only - `spec.sh reprice`'s builds, util.server_build; `--fork`: THE FORK STEP alone,
+build-ogre.sh - a hand's rebase, spec.rebase_fork_build); `test` runs `spec.sh test <SPEC> <args>`
+(the spec whose worktree is the tree) - a --code / --list test in the build worker, any other (the check, --subsystem, the
+inventory) the build phase first, then the call on the card worker; `six` the same with `--six`. `card` runs `<cmd>` on the
+tree's rig (`rig.sh up --env`, `rig.sh run job-<id> -- <cmd>`, its own `down` or `release`): a ctest's verdict from its junit
+(jobs.card_verdict: a TIMEOUT is no verdict) - a ctest builds first in the BUILD phase (the tree built there: rig.sh's own --build-first then finds
+its rows current), and on a tree whose history lacks Studio d4f053aac (the per-chunk junit) it is NO VERDICT, nothing run; `--short
+<s>`: beside a running card user, or between two slices of a full job.
+`full` (THE STAGE's CLOSE, the lead's: `job.sh submit <the queue tree> full`; RULINGS 18): `queue.sh full-step prep` (the queue tree at the trunk's tips), its build phase, the
+inventory's names, then jobs.full_plan's SLICES on the card worker - each `spec.sh test <SPEC> <args>`, the card worker given to
+every waiting card job between two - judged by jobs.full_verdict; `full-step end` writes the long record `sprint.sh push` reads.
+`land` (S2, the LANE submits it): `queue.sh land-step <step>` in jobs.LAND_STEPS' order (the dry-run's objections REFUSED by
+their class; rebase; the trunk's six; --code --whole; the check; spec.sh land; the warm-up), each judged by jobs.land_turn, then
+its `end` (the lane back at its tips at submit unless it landed; the landing record); THE LANDING held for the whole job, the
+build worker for its --code --whole, the card worker for the trunk's six and the check. A TERM (systemctl --user stop): no new job;
+a running test asked `spec.sh stop` (its next row boundary, never mid-row) and re-queued (a landing not yet at `spec.sh land`: its
+lane put back first); every running job waited for; then the service exits. It never kills anything."""
+import ctypes
+import datetime
+import json
+import os
+import pwd
+import select
+import signal
+import subprocess
+import sys
+import threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import jobs    # noqa: E402
+
+LEAD = jobs.lead_root(os.environ, pwd.getpwuid(os.getuid()).pw_dir)
+LEAD_LIB = os.path.join(LEAD, "scripts", "lead", "lib")
+sys.path.append(LEAD_LIB)   # (after this lib: the server's own modules win over any of the same name)
+import local   # noqa: E402
+
+UNIT = "jah-build"
+SUBS = ("pending", "running", "done", "logs", "tmp")
+STOPPED = 76   # spec.sh test's boundary stop (spec.py STOPPED)
+
+
+def spool():
+    return os.environ.get("JAH_JOBS_ROOT") or local.path("jobs", lead=LEAD)
+
+
+def ensure(S):
+    for d in SUBS:
+        os.makedirs(os.path.join(S, d), exist_ok=True)
+
+
+def stamp(t):
+    """the UTC stamp of a job id: `%Y%m%dT%H%M%S.%fZ` (sorts as the arrival order)"""
+    return t.astimezone(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+
+
+def write_atomic(S, sub, name, text):
+    """`text` into S/sub/name through S/tmp (one rename: a reader sees the whole file or none)."""
+    tmp = os.path.join(S, "tmp", f"{name}.{os.getpid()}.{threading.get_ident()}")
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.rename(tmp, os.path.join(S, sub, name))
+
+
+def read_job(S, sub, jid):
+    try:
+        with open(os.path.join(S, sub, jid + ".json")) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def listed(S, sub):
+    out = []
+    for n in sorted(os.listdir(os.path.join(S, sub))):
+        j = read_job(S, sub, n[:-5]) if n.endswith(".json") else None
+        if j:
+            out.append(j)
+    return out
+
+
+def where(S, jid):
+    for sub in ("pending", "running", "done"):
+        if os.path.exists(os.path.join(S, sub, jid + ".json")):
+            return sub
+    return None
+
+
+def relocate(S, jid, src, event, job=None):
+    """THE ONE STATE MOVE (jobs.move decides): the job file from src/ to its next state (rewritten when `job` is given)."""
+    dst = jobs.move(src, event)
+    if dst is None:
+        os.remove(os.path.join(S, src, jid + ".json"))
+        return None
+    os.rename(os.path.join(S, src, jid + ".json"), os.path.join(S, dst, jid + ".json"))   # (the move first: a cancel's race loses whole)
+    if job is not None:
+        write_atomic(S, dst, jid + ".json", json.dumps(job, sort_keys=True))
+    return dst
+
+
+def finish(S, j, text):
+    """THE END OF A JOB: its result written FIRST, then the job moved to done/ - a reader never sees done/<id>.json without its
+    result (a crash between the two leaves the result beside a running/ job: the next start completes the move, Service.adopt)."""
+    write_atomic(S, "done", j["id"] + ".result", text)
+    relocate(S, j["id"], "running", "finish", j)
+
+
+def start_of(pid):
+    """/proc/<pid>/stat field 22 (the start time) as text, None when there is no such process"""
+    try:
+        s = open(f"/proc/{pid}/stat").read()
+    except OSError:
+        return None
+    return s[s.rfind(")") + 2:].split()[19]
+
+
+def alive(pid, start):
+    return bool(pid) and start is not None and start_of(pid) == str(start)
+
+
+def service(S):
+    """(pid, start) of the live service from jobd.pid, else None"""
+    try:
+        w = open(os.path.join(S, "jobd.pid")).read().split()
+    except OSError:
+        return None
+    return (int(w[0]), w[1]) if len(w) == 2 and w[0].isdigit() and alive(int(w[0]), w[1]) else None
+
+
+def owner_running():
+    """THE OWNER's INSTANCE: why it lives, or None - lib/owner.py, the ONE reader."""
+    import owner
+    return owner.owner_running(local.path("queue", "owner.pid", lead=LEAD))
+
+
+def trunk_hold(S, pending):
+    """THE TRUNK's HOLD {landing seq: why} (`queue.sh land-step held`: a RED the window homed at a landing, not yet fixed; PROCESS
+    § 3 (8)), read only while a land job is pending; unreadable: every land job waits, the reason said (fail closed)."""
+    if not any(j["kind"] == "land" for j in pending):
+        return {}
+    out = os.path.join(S, "tmp", f"held.{os.getpid()}.json")
+    rc = subprocess.run([queue_sh(), "land-step", "held", "--json", out], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL).returncode
+    try:
+        with open(out) as f:
+            h = {int(k): v for k, v in json.load(f).items() if k.isdigit()}
+        os.remove(out)
+    except (OSError, ValueError):
+        h = None
+    return h if rc == 0 and h is not None else {-1: f"the trunk's hold cannot be read (`queue.sh land-step held` exit {rc})"}
+
+
+def git(repo, *a):
+    p = subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def tips(tree):
+    ti = os.path.join(tree, "irisgl")
+    return {"studio": git(tree, "rev-parse", "HEAD"), "irisgl": git(ti, "rev-parse", "HEAD"),
+            "fork": git(os.path.join(ti, "thirdparty", "ogre-next"), "rev-parse", "HEAD")}
+
+
+def canon(p):
+    import util
+    return util.canon(os.path.realpath(p))
+
+
+def queue_sh():
+    return os.path.join(LEAD, "scripts", "lead", "queue.sh")
+
+
+def now_iso():
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+# ---- the client verbs ---------------------------------------------------------------------------------------------------------
+
+def submit(argv):
+    if len(argv) < 2:
+        return usage()
+    S = spool()
+    ensure(S)
+    svc = service(S)
+    if not svc:
+        print(f"job.sh: NO VERDICT - the service is not running (no live pid in {S}/jobd.pid): `systemctl --user start {UNIT}` "
+              "(first time: `job.sh install`); nothing submitted", file=sys.stderr)
+        return 3
+    tree = canon(argv[0])
+    if not os.path.isdir(tree):
+        print(f"job.sh: no tree {tree}", file=sys.stderr)
+        return 64
+    try:
+        j = jobs.new_job(jobs.job_id(stamp(datetime.datetime.now(datetime.timezone.utc)), os.getpid()), argv[1], tree,
+                         tips(tree), argv[2:], os.environ.get("USER", "?") + f" pid {os.getppid()}", now_iso())
+    except ValueError as e:
+        print(f"job.sh: {e}", file=sys.stderr)
+        return 64
+    write_atomic(S, "pending", j["id"] + ".json", json.dumps(j, sort_keys=True))
+    os.kill(svc[0], signal.SIGUSR1)   # (the service's recorded pid, its start time checked: the wake, never a kill)
+    print(j["id"])
+    return 0
+
+
+class Inotify:
+    """the kernel's inotify through libc (the stdlib has none): wait() blocks until an event on the watched dirs or an fd"""
+    def __init__(self, *dirs):
+        self.libc = ctypes.CDLL(None, use_errno=True)
+        self.fd = self.libc.inotify_init1(os.O_CLOEXEC)
+        if self.fd < 0:
+            raise OSError(ctypes.get_errno(), "inotify_init1")
+        for d in dirs:
+            if self.libc.inotify_add_watch(self.fd, d.encode(), 0x00000080 | 0x00000100 | 0x00000008) < 0:   # MOVED_TO|CREATE|CLOSE_WRITE
+                raise OSError(ctypes.get_errno(), "inotify_add_watch")
+
+    def wait(self, *fds):
+        r, _, _ = select.select([self.fd, *fds], [], [])
+        if self.fd in r:
+            os.read(self.fd, 65536)
+        return r
+
+
+def wait(argv):
+    if len(argv) != 1:
+        return usage()
+    S, jid = spool(), argv[0]
+    ensure(S)
+    res = os.path.join(S, "done", jid + ".result")
+    if not where(S, jid) and not os.path.exists(res):
+        print(f"NO VERDICT: no job {jid} in {S}")
+        return 3
+    ino = Inotify(os.path.join(S, "done"))   # (watched BEFORE the existence test: no result can slip between the two)
+    while not os.path.exists(res):
+        svc = service(S)
+        if not svc:
+            print(f"NO VERDICT: the service is not running and job {jid} has no result (it is {where(S, jid)}: the next start "
+                  f"of {UNIT} runs it)")
+            return 3
+        try:
+            pfd = os.pidfd_open(svc[0])
+        except OSError:
+            continue
+        try:
+            if not os.path.exists(res):
+                ino.wait(pfd)   # a result written, or the service's end
+        finally:
+            os.close(pfd)
+    return result([jid])
+
+
+def result(argv):
+    if len(argv) != 1:
+        return usage()
+    try:
+        text = open(os.path.join(spool(), "done", argv[0] + ".result")).read()
+    except OSError:
+        print(f"NO VERDICT: no result for {argv[0]} yet (job.sh status)")
+        return 3
+    sys.stdout.write(text)
+    return jobs.exit_of(text)
+
+
+def status(argv):
+    S = spool()
+    ensure(S)
+    svc = service(S)
+    print(f"service: {'RUNNING pid %d' % svc[0] if svc else 'NOT RUNNING'} ({S})")
+    try:
+        st = json.load(open(os.path.join(S, "status.json")))
+    except (OSError, ValueError):
+        st = {}
+    for sub in ("running", "pending"):
+        for j in listed(S, sub):
+            print(f"{sub}: {j['id']} {j['kind']} {' '.join(j['args'])} {j['tree']}"
+                  + (f" - {st.get('waits', {}).get(j['id'])}" if st.get("waits", {}).get(j["id"]) else ""))
+    print(f"done: {len(listed(S, 'done'))}")
+    return 0
+
+
+def cancel(argv):
+    if len(argv) != 1:
+        return usage()
+    S, jid = spool(), argv[0]
+    w = where(S, jid)
+    if w is None:
+        print(f"job.sh cancel: no job {jid}", file=sys.stderr)
+        return 64
+    try:
+        relocate(S, jid, w, "cancel")
+    except (ValueError, OSError) as e:
+        print(f"job.sh cancel: REFUSED - {e}", file=sys.stderr)
+        return 2
+    write_atomic(S, "done", jid + ".result", jobs.result_text("NO VERDICT: cancelled by job.sh cancel (pending, never run)", [],
+                                                             os.path.join(S, "logs", jid + ".log")))
+    print(f"cancelled {jid}")
+    return 0
+
+
+def retry(argv):
+    """`job.sh retry <id>`: a done job again - a NEW job of its kind, tree and args at the tree's tips now (the lead fixed its
+    PAPERWORK in place: WORKING RULES (1)); prints the new id. Exit 3: the service is not running."""
+    if len(argv) != 1:
+        return usage()
+    S = spool()
+    ensure(S)
+    old, svc = read_job(S, "done", argv[0]), service(S)
+    if not old:
+        print(f"job.sh retry: no DONE job {argv[0]} in {S}", file=sys.stderr)
+        return 64
+    if not svc:
+        print(f"job.sh: NO VERDICT - the service is not running: `systemctl --user start {UNIT}`; nothing submitted", file=sys.stderr)
+        return 3
+    j = jobs.retry_job(old, jobs.job_id(stamp(datetime.datetime.now(datetime.timezone.utc)), os.getpid()), tips(old["tree"]),
+                       os.environ.get("USER", "?") + f" pid {os.getppid()}", now_iso())
+    write_atomic(S, "pending", j["id"] + ".json", json.dumps(j, sort_keys=True))
+    os.kill(svc[0], signal.SIGUSR1)
+    print(j["id"])
+    return 0
+
+
+def queue_verb(verb, argv):
+    """`job.sh report --landings` / `job.sh revert` (BUILD-SERVER-1 S5: queue.sh's report and revert under the server's client):
+    the lead repo's lib/queue.py, its own verb in its own process (its module name is the stdlib's), in this one's place."""
+    os.execv(sys.executable, [sys.executable, "-I", "-B", os.path.join(LEAD_LIB, "queue.py"), verb, *argv])
+
+
+def report(argv):
+    """`job.sh report [--since <ISO>] [--json]` (the owner's monitor): from the spool's done/ records only (each job file and its
+    result's line 1), never a log line - jobs.report. `--landings`: the landings' records instead (queue_verb)."""
+    if "--landings" in argv:
+        return queue_verb("report", [a for a in argv if a != "--landings"])
+    since = argv[argv.index("--since") + 1] if "--since" in argv and argv.index("--since") + 1 < len(argv) else None
+    if [a for a in argv if a not in ("--json", "--since", since)]:
+        return usage()
+    S = spool()
+    ensure(S)
+    done = []
+    for j in listed(S, "done"):
+        try:
+            with open(os.path.join(S, "done", j["id"] + ".result")) as f:
+                j["head"] = f.readline().rstrip("\n")
+        except OSError:
+            pass
+        done.append(j)
+    try:
+        r = jobs.report(done, since)
+    except ValueError as e:
+        print(f"job.sh report: --since {since!r}: {e}", file=sys.stderr)
+        return 64
+    print(json.dumps(r, sort_keys=True) if "--json" in argv else "\n".join(jobs.report_lines(r)))
+    return 0
+
+
+def install(argv):
+    """the unit FROM THE TRUNK's INTEGRATION TREE (util.integration_tree, whichever tree this call came from: jobs.install_source),
+    its buildserver/ written in its one spelling, into ~/.config/systemd/user/, enabled and RESTARTED (jobs.install_cmds); exit 2
+    when no integration tree is named or it holds no server yet (said)"""
+    import util
+    server, why = jobs.install_source(util.integration_tree(LEAD), UNIT, os.path.isfile)
+    if not server:
+        print(f"job.sh install: REFUSED (exit 2): {why}", file=sys.stderr)
+        return 2
+    dst_dir = os.path.join(os.path.expanduser("~"), ".config", "systemd", "user")
+    os.makedirs(dst_dir, exist_ok=True)
+    link = os.path.join(os.path.expanduser("~"), "Developer")
+    text = jobs.unit_text(open(os.path.join(server, "systemd", UNIT + ".service")).read(), os.path.abspath(server),
+                          link, os.path.realpath(link))
+    tmp = os.path.join(dst_dir, f".{UNIT}.service.{os.getpid()}")
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.rename(tmp, os.path.join(dst_dir, UNIT + ".service"))
+    for cmd in jobs.install_cmds(UNIT):
+        rc = subprocess.run(cmd).returncode
+        if rc:
+            print(f"job.sh install: {' '.join(cmd)} exit {rc}", file=sys.stderr)
+            return rc
+    print(f"job.sh install: {UNIT} enabled and restarted from {server} (`systemctl --user status {UNIT}`)")
+    return 0
+
+
+def build_child(argv):
+    """a build phase's child: util.build of <tree> into <log> (`--targets a,b`: those only - a `build` job's); exit 0 built, 1
+    failed, 2 refused (a stale fork source)"""
+    import util
+    ok, tri = util.build(util.Paths(), argv[0], argv[1], targets=tuple(jobs.build_targets(argv[2:])))
+    print(tri or "", flush=True)
+    return 0 if ok else (2 if util.stale_refused(tri) else 1)
+
+
+def build_rows(argv):
+    """a build phase's child: THE ROWS' OWN TARGETS (util.build_rows) of <tree>, the rows one a line in <rows file>, into <log>;
+    exit 0 built (or nothing to build), 1 failed, 2 refused"""
+    import util
+    rows = [r.strip() for r in open(argv[2]) if r.strip()]
+    ok, tri = util.build_rows(util.Paths(), argv[0], rows, argv[1])
+    print(tri or "the rows' targets: nothing out of the default build", flush=True)
+    return 0 if ok else (2 if util.stale_refused(tri or "") else 1)
+
+
+def build_run(argv):
+    """`job.sh build-run <tree> [--build <dir>] -- <cmd...>` (RULINGS 20): a Studio script's OWN build (build-ogre.sh, row_targets.py,
+    sanitize.sh, scale-shells.sh) - NO job: wait while another ninja builds the same build dir (URGENT #66: the event of its end),
+    then run <cmd> with the box's width appended (buildslot.jobs: the measured width; buildslot.limit: ninja's load throttle);
+    exit: the command's, 2 no measured width, 64 usage."""
+    import buildslot
+    import util
+    try:
+        tree, build, cmd = jobs.build_run_args(argv)
+    except ValueError as e:
+        print(f"job.sh build-run: {e} - usage: job.sh build-run <tree> [--build <dir>] -- <cmd...>", file=sys.stderr)
+        return 64
+    P = util.Paths()
+    err = lambda s: print(s, file=sys.stderr, flush=True)   # noqa: E731
+    buildslot.wait_same(tree, say=err, build=build)
+    n, why = buildslot.jobs(P, tree)
+    L, lwhy = buildslot.limit(P)
+    err("job.sh build-run: " + why)
+    err("job.sh build-run: " + lwhy)
+    rc = subprocess.run(jobs.width_cmd(cmd, buildslot.args(n, L)), stdin=subprocess.DEVNULL).returncode
+    return rc if rc >= 0 else 128 - rc
+
+
+# ---- the service --------------------------------------------------------------------------------------------------------------
+
+class Service:
+    def __init__(self, S):
+        self.S = S
+        self.lock = threading.Lock()
+        self.cv = threading.Condition(self.lock)   # (a running job waiting for its next worker: Service.take)
+        self.running = {}        # id -> job (the spool's running/ is the truth; this is the threads' view of it)
+        self.stopping = False
+        self.waits = {}
+        self.r, self.w = os.pipe()
+        os.set_blocking(self.w, False)
+
+    def wake(self, *_):
+        try:
+            os.write(self.w, b"\0")
+        except BlockingIOError:
+            pass
+
+    def term(self, *_):
+        self.stopping = True
+        self.wake()
+
+    def serve(self):
+        ensure(self.S)
+        old = service(self.S)
+        if old and old[0] != os.getpid():
+            print(f"jobd: another service runs (pid {old[0]}): exit", flush=True)
+            return 2
+        signal.signal(signal.SIGUSR1, self.wake)   # (before the pid file: a submit's wake never meets the default action)
+        signal.signal(signal.SIGTERM, self.term)
+        signal.signal(signal.SIGINT, self.term)
+        write_atomic(self.S, ".", "jobd.pid", f"{os.getpid()} {start_of(os.getpid())}\n")
+        for j in listed(self.S, "running"):
+            self.adopt(j)
+        print(f"jobd: serving {self.S} (pid {os.getpid()})", flush=True)
+        asked = False
+        while True:
+            with self.lock:
+                if self.stopping and not self.running:
+                    break
+                now = list(self.running.values())
+            if not self.stopping:
+                self.schedule()
+            elif not asked:   # (the stop: every running test asked to end at its next row boundary, then waited for)
+                asked = True
+                print(f"jobd: TERM - no new job; {len(now)} running job(s) end first (a test at its next row boundary)", flush=True)
+                with self.cv:
+                    self.cv.notify_all()   # (a job waiting for its next worker is re-queued: Service.take)
+                for j in now:
+                    self.ask_stop(j)
+            try:
+                os.read(self.r, 4096)
+            except InterruptedError:
+                pass
+        os.remove(os.path.join(self.S, "jobd.pid"))
+        print("jobd: stopped (nothing running)", flush=True)
+        return 0
+
+    def adopt(self, j):
+        """A job left in running/ by a crash: back to pending once the process it spawned (pid + start, recorded) has ended."""
+        with self.lock:
+            self.running[j["id"]] = j
+
+        def back():
+            child = j.get("child") or {}
+            if alive(child.get("pid"), child.get("start")):
+                print(f"jobd: {j['id']}: its process {child['pid']} from before the restart still runs - waited for", flush=True)
+                try:
+                    fd = os.pidfd_open(child["pid"])
+                    select.select([fd], [], [])
+                    os.close(fd)
+                except OSError:
+                    pass
+            j.pop("child", None)
+            if os.path.exists(os.path.join(self.S, "done", j["id"] + ".result")):   # (its result was written: the move completed)
+                relocate(self.S, j["id"], "running", "finish", j)
+                print(f"jobd: {j['id']}: its result stood - moved to done", flush=True)
+            elif j["kind"] == "land" and j.get("intent"):   # (cut between `spec.sh land` and its end: reconciled from the trunk)
+                head, body = self.reconcile(j)
+                j["ended"] = now_iso()
+                finish(self.S, j, jobs.result_text(head, body, os.path.join(self.S, "logs", j["id"] + ".log")))
+                print(f"jobd: {j['id']}: a landing cut by the restart, reconciled from the trunk: {head}", flush=True)
+            else:
+                if j["kind"] == "land" and j.get("seq") and j.get("spec"):   # (a landing cut by the crash: its lane put back first)
+                    subprocess.run([queue_sh(), "land-step", "end", j["spec"], "--seq", str(j["seq"]), "--job", j["id"],
+                                    "--state", "none", "--why",
+                                    "the service restarted: re-queued", "--json", os.path.join(self.S, "logs", j["id"] + ".end.json")],
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                for k in ("seq", "started"):
+                    j.pop(k, None)
+                for jid, _ in jobs.recover([j["id"]]):
+                    relocate(self.S, jid, "running", "restart", j)
+                print(f"jobd: {j['id']}: re-queued (pending)", flush=True)
+            with self.lock:
+                self.running.pop(j["id"], None)
+            self.wake()
+        threading.Thread(target=back, daemon=True).start()
+
+    def reconcile(self, j):
+        """A LAND JOB CUT BETWEEN `spec.sh land` AND ITS END (S2's read): its intent against the trunk's tip now (jobs.reconcile) -
+        landed: its warm-up and `end --state landed` (the landing record), PASS; unmoved: `end` (the lane put back), NO VERDICT;
+        else: nothing done, NO VERDICT said (the lead's). (head, body)."""
+        it = j["intent"]
+        what, head = jobs.reconcile(it, tips(it["ptree"])["studio"] if os.path.isdir(it.get("ptree") or "") else None)
+        if what == "other":
+            return head, [f"seq {it['seq']}"]
+
+        def step(name, *more):
+            out = os.path.join(self.S, "logs", f"{j['id']}.re-{name}.json")
+            with open(os.path.join(self.S, "logs", j["id"] + ".log"), "a") as f:
+                subprocess.run([queue_sh(), "land-step", name, j["spec"], "--json", out, "--job", j["id"], "--seq", str(it["seq"]),
+                                *more], cwd=self.S, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
+            try:
+                with open(out) as f:
+                    o = json.load(f)
+            except (OSError, ValueError):
+                o = {}
+            j["landing"] = jobs.land_state(j, None, o)   # (the record the step returned, kept for the next: S4)
+            write_atomic(self.S, "running", j["id"] + ".json", json.dumps(j, sort_keys=True))
+            return o
+        if what == "landed":
+            step("warm")
+        eo = step("end", "--state", "landed" if what == "landed" else "none", "--why", head + " (reconciled after a restart)")
+        return head, ([f"landing {it['seq']}: {eo['record']}"] if eo.get("record") else [f"seq {it['seq']}"]) \
+            + (["LANDED (reconciled after a restart: the trunk at the lane's tip)"] if what == "landed" else []) \
+            + ([eo["restored"]] if eo.get("restored") else [])
+
+    def schedule(self):
+        with self.lock:
+            running = [dict(j) for j in self.running.values()]
+        pending = listed(self.S, "pending")
+        grants, waits = jobs.pick(pending, running, owner_running(), trunk_hold(self.S, pending))
+        prev = self.waits
+        self.waits = waits
+        write_atomic(self.S, ".", "status.json", json.dumps({"waits": waits}, sort_keys=True))
+        starts = []
+        with self.cv:
+            for g in grants:
+                rj = self.running.get(g["id"])
+                if rj is None:
+                    starts.append(g)
+                elif rj.get("want"):   # (a running job's next phase: its worker granted, its thread woken)
+                    rj["holds"] = g["holds"]
+                    rj.pop("want", None)
+            self.cv.notify_all()
+        for j in starts:
+            if "owner" in prev.get(j["id"], "") or "HELD" in prev.get(j["id"], ""):
+                j["waited"] = prev[j["id"]]   # (the result says the job waited for the owner's instance or the trunk's hold)
+            j["started"] = now_iso()          # (the report's wait: at -> started)
+            try:
+                relocate(self.S, j["id"], "pending", "start", j)
+            except OSError:   # (cancelled between the read and the start: gone)
+                continue
+            with self.lock:
+                self.running[j["id"]] = j
+            threading.Thread(target=self.run, args=(j,), daemon=True).start()
+
+    def take(self, j, w):
+        """THE NEXT PHASE's WORKER (SPLIT THE HOLD): the build or card worker this job held is given up, `w` asked (jobs.pick grants
+        it in its turn, the schedule's) and waited for; False when the service stops first (the job is re-queued)."""
+        with self.cv:
+            j["holds"] = [h for h in j.get("holds") or [] if h == "land"]
+            j["want"] = w
+        self.wake()
+        with self.cv:
+            while j.get("want") and not self.stopping:
+                self.cv.wait()
+            if j.pop("want", None):
+                return False
+        return True
+
+    def release(self, j, w):
+        with self.cv:
+            j["holds"] = [h for h in j.get("holds") or [] if h != w]
+        self.wake()
+
+    def spawn(self, j, cmd, log, cwd, out=None):
+        """the job's child, its pid and start recorded in its running/ file (the one process this service may ever wait on);
+        `out`: its stdout to that file (a verb's RESULT), its stderr to the log"""
+        with open(log, "a") as f:
+            f.write(f"$ {' '.join(cmd)}\n")
+            f.flush()
+            since = datetime.datetime.now().astimezone().isoformat(timespec="seconds").replace(":", "")   # (a call's id stamp form)
+            o = open(out, "w") if out else f
+            try:
+                p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=o, stderr=f if out else subprocess.STDOUT,
+                                     start_new_session=True)
+            finally:
+                if out:
+                    o.close()
+        j["child"] = {"pid": p.pid, "start": start_of(p.pid), "since": since}
+        write_atomic(self.S, "running", j["id"] + ".json", json.dumps(j, sort_keys=True))
+        with self.lock:
+            stop = self.stopping
+        if stop:
+            self.ask_stop(j)
+        return p
+
+    def ask_stop(self, j):
+        if j["kind"] in ("test", "six", "land", "full") and j.get("spec"):
+            subprocess.run([os.path.join(LEAD, "scripts", "lead", "spec.sh"), "stop", j["spec"]], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def run(self, j):
+        log = os.path.join(self.S, "logs", j["id"] + ".log")
+        try:
+            head, body, requeue = self.work(j, log)
+        except Exception as e:   # (a fault of the service is NO VERDICT, never a red)
+            head, body, requeue = f"NO VERDICT: the service failed ({type(e).__name__}: {e})", [], False
+        try:
+            if requeue:
+                for k in ("child", "started", "holds", "want", "rec", "landing", "said"):
+                    j.pop(k, None)
+                relocate(self.S, j["id"], "running", "restart", j)
+            else:
+                j["ended"] = now_iso()   # (the report's run time: started -> ended)
+                for k in ("holds", "want", "rec", "landing", "said"):
+                    j.pop(k, None)
+                finish(self.S, j, jobs.result_text(head, ([j["waited"]] if j.get("waited") else []) + body, log))
+        finally:   # (a fault of the spool never leaves the worker taken)
+            with self.lock:
+                self.running.pop(j["id"], None)
+            self.wake()
+
+    def work(self, j, log):
+        """(head, body, re-queue) of one job"""
+        tree = j["tree"]
+        m = None if j["kind"] == "full" else jobs.moved(j["tips"], tips(tree))   # (the full job's tree is put at the trunk's tips)
+        if m:
+            return m, [], False
+        if j["kind"] == "build":
+            head, body = self.build_phase(j, log, tree, False)
+            return head or "PASS", body, False
+        if j["kind"] == "card":
+            has = subprocess.run(["git", "-C", tree, "merge-base", "--is-ancestor", jobs.PER_CHUNK_JUNIT, "HEAD"],
+                                 capture_output=True, stdin=subprocess.DEVNULL).returncode == 0 if jobs.is_ctest(j) else True
+            why = jobs.chunk_refusal(j, has)
+            if why:
+                return why, [], False
+            pre = []
+            if jobs.phases(j) == ["build", "card"]:   # (a ctest: its rows' targets built on the BUILD worker, then the card alone)
+                head, pre = self.build_phase(j, log, tree, True)
+                if head:
+                    return head, pre, False
+                if not self.take(j, "card"):
+                    return None, [], True
+            head, body, again = self.card(j, log)
+            return head, pre + body, again
+        recs = [r for r in listed_specs() if r.get("worktree")]
+        st, why = jobs.spec_of_tree([dict(r, worktree=canon(r["worktree"])) for r in recs], tree)
+        if not st:
+            return why, [], False
+        j["spec"] = st["spec"]
+        if j["kind"] == "land":
+            return self.land(j, log, tree, st["spec"])
+        if j["kind"] == "full":
+            return self.full(j, log, tree, st["spec"])
+        pre = []
+        if jobs.phases(j) == ["build", "card"]:   # SPLIT THE HOLD: the build (and the warm-up, the index), then the card alone
+            head, pre = self.build_phase(j, log, tree, True)
+            if head:
+                return head, pre, False
+            if not self.take(j, "card"):
+                return None, [], True
+        head, body, rc = self.call(j, log, tree, st["spec"], j["args"] if j["kind"] == "test" else ["--six"])
+        if rc == STOPPED and self.stopping:
+            return None, [], True
+        return head, pre + body, False
+
+    def call(self, j, log, tree, spec, args):
+        """ONE `spec.sh test <SPEC> <args>` of the job: (head, body, exit) - judged by its call RECORD (jobs.test_verdict); the
+        record kept in j["rec"] for the caller."""
+        p = self.spawn(j, jobs.test_cmd(LEAD, spec, args), log, tree)
+        rc = p.wait()
+        calls = local.path("calls", spec.lower() + ".jsonl", lead=LEAD)
+        try:
+            rec = jobs.record_of(open(calls).read().splitlines(), p.pid, j["child"]["since"])
+        except OSError:
+            rec = None
+        logs = call_logs(tree, rec)
+        head, words = jobs.test_verdict(rc, rec)   # (the RECORD decides; a digest only gives a failed build's line below)
+        body = [f"call: {rec['id']} ({calls})"] if rec else []
+        if head == "RED" and rec.get("build_failed"):
+            import builddigest
+            blogs = [lg for lg in logs + [os.path.join(tree, "build.log")] if os.path.isfile(lg) and ".stamp" not in lg
+                     and ".digest" not in lg and (os.path.basename(lg).startswith(("reach-build", "build")) or "card-" in lg)]
+            blog = max(blogs, key=os.path.getmtime) if blogs else None
+            body.append("build: " + (builddigest.first_error(blog) or "(no error line in the build's digest)" if blog
+                                     else "(no build log found)"))
+            if blog:
+                body.append("build: " + builddigest.line(blog).strip().lstrip("|").strip())
+        body += words
+        j["rec"] = rec
+        return head, body + (red_lines(tree, rec) if head == "RED" else []), rc
+
+    def build_phase(self, j, log, tree, card_follows):
+        """THE BUILD WORKER's PHASE (jobs.build_steps): util.build of the tree (a build job: its --targets; `--fork`: THE FORK
+        STEP alone, build-ogre.sh), the rows' own targets when the card phase runs rows (rows_step), the warm-up only when a card
+        row follows, then the tree's code index - (the head of a failed phase or None, its lines)."""
+        import util
+        fork = j["kind"] == "build" and jobs.build_targets(j["args"]) is None
+        blog = os.path.join(tree, "build-ogre.log") if fork else os.path.join(self.S, "logs", j["id"] + ".build.log")
+        rlog = os.path.join(self.S, "logs", j["id"] + ".rows-build.log")
+        listing = jobs.rows_listing(j, LEAD, j.get("spec") or "")
+        step, body = "fork" if fork else "build", []
+        while step:
+            if step == "fork":
+                rc = self.spawn(j, jobs.fork_cmd(util.Paths().scoped, tree), log, os.path.join(tree, "irisgl"), out=blog).wait()
+            elif step == "build":
+                tg = j["args"] if j["kind"] == "build" else []
+                rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-child", tree, blog, *tg], log,
+                                tree).wait()
+            elif step == "rows":
+                rc, said = self.rows_step(j, log, tree, listing, rlog)
+                body += said
+            elif step == "warm":
+                rc = self.spawn(j, jobs.warm_cmd(tree, util.build_dir_of(tree), local.warm_store() or ""), log, tree).wait()
+                body += [f"warm-up: exit {rc} (the call's own warm-up asks again)"] if rc else []
+            else:
+                rc = self.spawn(j, jobs.index_cmd(LEAD, tree), log, tree).wait()
+                body += [f"index: `where.sh {tree} index` exit {rc}"] if rc else []
+            nxt, head = jobs.build_turn(step, rc, card_follows, bool(listing), fork)
+            if head:
+                flog = rlog if step == "rows" else blog
+                if head == "RED":
+                    import builddigest
+                    return "RED", [f"build: {builddigest.first_error(flog) or builddigest.line(flog).strip().lstrip('|').strip()}",
+                                   f"build: {flog}"]
+                return head, [f"build: {flog}"]
+            step = None if self.stopping else nxt   # (a stop: the build ended, the rest of the phase is the next run's)
+        return None, [f"build: {blog}"] + body
+
+    def rows_step(self, j, log, tree, listing, blog, as_job=None):
+        """THE ROWS' OWN TARGETS ON THE BUILD WORKER (FINAL-READ-S3-r2's carry: an on-demand `*_asan` row's target compiled in the
+        card phase, or read RED when nothing built it): the listing of what the card phase will run (jobs.rows_listing), then
+        `build-rows` of those rows. (rc, [lines]): a listing that answers nothing is said and the job goes on (the card phase's
+        own build asks again); a failed build of the rows' targets is the phase's RED."""
+        out = os.path.join(self.S, "logs", j["id"] + ".rows.out")
+        rc = self.spawn(j, listing, log, tree, out=out).wait()
+        try:
+            text = open(out, errors="replace").read()
+        except OSError:
+            text = ""
+        rows = jobs.rows_listed(as_job or j, text, lambda f: open(f, errors="replace").read()) if rc == 0 else None
+        if rows is None:
+            return 0, [f"rows' targets: the listing answered none (exit {rc}): the card phase's own build asks again"]
+        if not rows:
+            return 0, []
+        rf = os.path.join(self.S, "logs", j["id"] + ".rows")
+        with open(rf, "w") as f:
+            f.write("\n".join(rows) + "\n")
+        rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-rows", tree, blog, rf], log, tree).wait()
+        return rc, ([f"rows' targets: {len(rows)} row(s), build exit {rc} ({blog})"] if rc else [])
+
+    def card(self, j, log):
+        """THE CARD JOB: `<cmd>` on the tree's own rig (`rig.sh up --env`, `rig.sh run job-<id> -- <cmd>`, then its own `down` - or
+        `release` of a rig it found up); a ctest's RESULT is its junit (the service adds `--output-junit`: Studio's rig_rows.py
+        writes one per chunk and merges them), judged by jobs.card_verdict."""
+        tree = j["tree"]
+        rig = os.path.join(tree, "scripts", "rig.sh")
+        env = dict(os.environ, JAH_RIG_USER=str(os.getpid()))
+        up = subprocess.run([rig, "up", "--env"], cwd=tree, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+        if up.returncode:
+            return f"NO VERDICT: rig.sh up exit {up.returncode}", (up.stderr or up.stdout).strip().splitlines()[-3:], False
+        started = "RIG_STARTED=1" in up.stdout
+        cmd = jobs.card_cmd(tree, j)
+        junit = jobs.junit_of(cmd, os.path.join(self.S, "logs", j["id"] + ".junit.xml"), tree)   # (a ctest's RESULT, its own file)
+        if junit and "--output-junit" not in cmd:
+            cmd += ["--output-junit", junit]
+        try:
+            if junit and os.path.exists(junit):
+                os.remove(junit)
+            rc = self.spawn(j, cmd, log, tree).wait()
+        finally:
+            subprocess.run([rig, "down" if started else "release"], cwd=tree, capture_output=True, env=env, stdin=subprocess.DEVNULL)
+        head, body = jobs.card_verdict(rc, junit_cases(junit) if junit else None, bool(junit))
+        return head, body, False
+
+    def full(self, j, log, tree, spec):
+        """THE FULL JOB (a stage's close, the lead's): `queue.sh full-step prep` (the queue tree at the trunk's tips), the build phase, the
+        inventory's names (`spec.sh test <SPEC> --inventory --list --names`: the file its stdout names), then jobs.full_plan's
+        slices on the card worker - given up between two, so every waiting card job goes first - judged by jobs.full_verdict;
+        `full-step end` writes the long record of a complete check. A TERM: re-queued at a slice boundary (its records serve
+        what ran)."""
+        def step(name, *more):
+            out = os.path.join(self.S, "logs", f"{j['id']}.{name}.json")
+            rc = self.spawn(j, [queue_sh(), "full-step", name, spec, "--json", out, "--job", j["id"], *more], log, self.S).wait()
+            try:
+                with open(out) as f:
+                    return rc, json.load(f)
+            except (OSError, ValueError):
+                return rc, {}
+        rc, o = step("prep")
+        if rc or not o.get("tips"):
+            return f"NO VERDICT: the queue tree is not at the trunk's tips ({o.get('why') or 'full-step prep exit %d' % rc})", [], False
+        trunk = [f"trunk: {o['tips']['studio'][:12]}"]
+        head, pre = self.build_phase(j, log, tree, True)
+        if head:
+            return head, trunk + pre, False
+        names = os.path.join(self.S, "logs", j["id"] + ".inventory.out")
+        rc = self.spawn(j, jobs.test_cmd(LEAD, spec, ["--inventory", "--list", "--names"]), log, tree, out=names).wait()
+        inv = None
+        try:
+            f = next((ln.split(" -> ", 1)[1].strip() for ln in open(names, errors="replace") if "--names: every row by name -> " in ln),
+                     None)
+            inv = jobs.inventory_of(open(f, errors="replace").read()) if f else None
+        except OSError:
+            pass
+        if rc or inv is None:
+            return f"NO VERDICT: the inventory's names (`spec.sh test {spec} --inventory --list --names` exit {rc})", trunk + pre, False
+        results = []
+        for name, args in jobs.full_plan(inv):
+            if not self.take(j, "card"):
+                return None, [], True
+            h, _, rc = self.call(j, log, tree, spec, args)
+            self.release(j, "card")
+            if rc == STOPPED and self.stopping:
+                return None, [], True
+            results.append((name, h, list((j.get("rec") or {}).get("reds") or [])))
+        head, body = jobs.full_verdict(results)
+        reds = sorted({r for _, h, rr in results if h == "RED" for r in rr})
+        _, eo = step("end", "--tip", o["tips"]["studio"], "--reds", ",".join(reds),
+                     "--state", "incomplete" if head.startswith("NO VERDICT") else "complete")
+        return head, trunk + ([f"record: {eo['record']}"] if eo.get("record") else []) + pre + body, False
+
+    def land(self, j, log, tree, spec):
+        """THE LAND JOB (S2): `queue.sh land-step <step>` in jobs.LAND_STEPS' order, each decided by jobs.land_turn, then `end` (the
+        lane back at its tips at submit unless it landed; the landing record). A TERM before `land`: the running step ends at its
+        row boundary, `end` puts the lane back, the job is re-queued; from `land` on the job runs to its end. A fault of the
+        service: `end` first (the lane back, the door gone), then NO VERDICT (Service.run). Each step runs in the spool (a landing
+        drops the lane's tree)."""
+        seq = ptree = None
+
+        def step(name, *more):
+            out = os.path.join(self.S, "logs", f"{j['id']}.{name}.json")
+            # THE STEP IN FLIGHT, IN THE JOB's OWN RECORD (S4: no cycle.json), on disk BEFORE the step's child starts (it reads it)
+            j["landing"] = jobs.land_state(j, name, None, tips(tree)["studio"] if name == "land" else None)
+            write_atomic(self.S, "running", j["id"] + ".json", json.dumps(j, sort_keys=True))
+            rc = self.spawn(j, [queue_sh(), "land-step", name, spec, "--json", out, "--job", j["id"],
+                                *(["--seq", str(seq)] if seq else []), *more], log, self.S).wait()
+            try:
+                with open(out) as f:
+                    o = json.load(f)
+            except (OSError, ValueError):
+                o = {}
+            # the door and the working record the step returned (no door file, no record.json), kept in the record
+            j["landing"] = dict(jobs.land_state(j, None, o), seq=o.get("seq") or seq, spec=spec, tree=tree)
+            write_atomic(self.S, "running", j["id"] + ".json", json.dumps(j, sort_keys=True))
+            return rc, o
+
+        def requeue():
+            if seq:
+                step("end", "--state", "none", "--why", "the service stopped: re-queued")
+            j.pop("seq", None)
+            return None, [], True
+        fixes = jobs.fixes_of(j["args"])
+        try:
+            for name in jobs.LAND_STEPS:
+                if self.stopping and jobs.LAND_STEPS.index(name) < jobs.LAND_STEPS.index("land"):
+                    return requeue()
+                if name == "land":   # THE INTENT before the branches move: a restart reconciles from the trunk (Service.reconcile)
+                    j["intent"] = {"seq": seq, "ptree": ptree, "trunk_before": tips(ptree)["studio"], "lane_tip": tips(tree)["studio"]}
+                    write_atomic(self.S, "running", j["id"] + ".json", json.dumps(j, sort_keys=True))
+                w = jobs.LAND_WORKER.get(name)   # (SPLIT THE HOLD: the step's own worker, beside THE LANDING)
+                if w and not self.take(j, w):
+                    return requeue()
+                rc, o = step(name, *(["--fixes", str(fixes)] if name == "dry-run" and fixes is not None else []))
+                if name == "code-whole" and rc == 0 and not self.stopping:
+                    # THE CHECK's ROWS' OWN TARGETS ON THE BUILD WORKER, still held (S4: an on-demand `*_asan` row of the check
+                    # built here, never in its card phase); a failure is the check's own build's to say again
+                    as_check = dict(j, kind="test", args=[])
+                    _, said = self.rows_step(j, log, tree, jobs.rows_listing(as_check, LEAD, spec),
+                                             os.path.join(self.S, "logs", j["id"] + ".rows-build.log"), as_check)
+                    j.setdefault("said", []).extend(said)
+                if w:
+                    self.release(j, w)
+                if name == "dry-run" and o.get("seq"):
+                    seq = j["seq"] = o["seq"]
+                    ptree = o.get("ptree")
+                if rc == STOPPED and self.stopping:
+                    return requeue()
+                head, body, state = jobs.land_turn(name, rc, o)
+                if head is None:
+                    continue
+                eo = step("end", "--state", state or "none", "--why", head)[1] if seq else {}
+                seq = None
+                lines = [f"landing {j['seq']}: {eo['record']}"] if eo.get("record") else [f"seq {j['seq']}"] if j.get("seq") else []
+                lines += body + j.pop("said", []) + ([eo["restored"]] if eo.get("restored") else [])
+                return head, lines + (red_lines(tree, o.get("rec")) if head == "RED" else []), False
+            return "NO VERDICT: the land steps ended with no verdict", [], False
+        except Exception:
+            if seq:   # (a landing cut by a fault of the service: its lane back, its door gone, before the NO VERDICT)
+                step("end", "--state", "none", "--why", "the service failed")
+            raise
+
+
+def junit_cases(path):
+    """[(row, status, message)] of a ctest --output-junit file; None when it is missing or unreadable (no result)"""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return None
+    out = []
+    for tc in root.iter("testcase"):
+        f = tc.find("failure")
+        out.append((tc.get("name"), tc.get("status") or "", f.get("message", "") if f is not None else ""))
+    return out
+
+
+def red_lines(tree, rec):
+    """A RED call's rows: `<row>: <its first FAIL line>` (served red: said) and the log it is in - from the call's own logs."""
+    out, logs = [], call_logs(tree, rec)
+    for row in (rec or {}).get("reds") or []:
+        line, where_ = None, None
+        for lg in logs:
+            try:
+                line = jobs.first_fail(open(lg, errors="replace").read().splitlines(), row)
+            except OSError:
+                line = None
+            if line:
+                where_ = lg
+                break
+        sr = (rec.get("sreds") or {}).get(row)
+        out.append(f"{row}: {line or '(no FAIL line in the call logs)'}" + (f" (served red from {sr})" if sr else "")
+                   + (f" - {where_}" if where_ else ""))
+    return out
+
+
+def listed_specs():
+    d = local.path("specs", lead=LEAD)
+    out = []
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not f.endswith(".json"):
+            continue
+        try:
+            r = json.load(open(os.path.join(d, f)))
+        except (OSError, ValueError):
+            continue
+        if isinstance(r, dict) and r.get("spec") and not r.get("landed") and not r.get("dropped") \
+                and r.get("state") not in ("merged", "landed", "parked"):
+            out.append(r)
+    return out
+
+
+def call_logs(tree, rec):
+    """the ctest and build logs of the call `rec` names: its spec-logs folders between its id's stamp and its record's `at`"""
+    if not rec:
+        return []
+    root = os.path.join(tree, "build-linux", "spec-logs")
+    t0 = str(rec["id"]).rsplit("-", 1)[0]
+    t1 = str(rec.get("at") or "").replace(":", "")
+    out = []
+    names = [n for n in os.listdir(root) if os.path.isdir(os.path.join(root, n)) or n.endswith(".log")] if os.path.isdir(root) else []
+    for d in jobs.call_dirs(names, t0, t1):
+        p = os.path.join(root, d)
+        out += sorted(os.path.join(p, f) for f in os.listdir(p) if f.endswith(".log")) if os.path.isdir(p) else [p]
+    return out
+
+
+def usage():
+    print(__doc__.split("\n\n")[2] if __doc__.count("\n\n") > 2 else __doc__, file=sys.stderr)
+    return 64
+
+
+VERBS = {"submit": submit, "wait": wait, "result": result, "status": status, "cancel": cancel, "install": install,
+         "build-run": build_run, "build-child": build_child, "build-rows": build_rows, "retry": retry, "report": report,
+         "revert": lambda argv: queue_verb("revert", argv)}
+
+
+def main(argv):
+    if argv[:1] == ["serve"]:
+        return Service(spool()).serve()
+    if argv[:1] in (["-h"], ["--help"]):   # (the agents' usage: job.sh --help)
+        print(__doc__)
+        return 0
+    if not argv or argv[0] not in VERBS:
+        return usage()
+    return VERBS[argv[0]](argv[1:])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
