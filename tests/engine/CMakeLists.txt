@@ -305,7 +305,7 @@ target_compile_definitions(test_engine_smaa_smooth PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_engine_smaa_smooth PRIVATE JahshakaEngine)
 add_dependencies(test_engine_smaa_smooth JahshakaEngineMedia)
-jah_gpu_row(engine.smaa_smooth_hold CLASS engine FRAMES 82
+jah_gpu_row(engine.smaa_smooth_hold CLASS engine FRAMES 111
          COMMAND test_engine_smaa_smooth hold
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.smaa_smooth_hold PROPERTIES TIMEOUT 60 LABELS "engine")
@@ -313,11 +313,11 @@ jah_gpu_row(engine.smaa_smooth_motion CLASS engine FRAMES 14
          COMMAND test_engine_smaa_smooth motion
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.smaa_smooth_motion PROPERTIES TIMEOUT 60 LABELS "engine")
-jah_gpu_row(engine.smaa_smooth_pixel_gate CLASS engine FRAMES 10
+jah_gpu_row(engine.smaa_smooth_pixel_gate CLASS engine FRAMES 64
          COMMAND test_engine_smaa_smooth pixel_gate
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.smaa_smooth_pixel_gate PROPERTIES TIMEOUT 60 LABELS "engine")
-jah_gpu_row(engine.smaa_smooth_shot CLASS engine FRAMES 9
+jah_gpu_row(engine.smaa_smooth_shot CLASS engine FRAMES 38
          COMMAND test_engine_smaa_smooth shot
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.smaa_smooth_shot PROPERTIES TIMEOUT 60 LABELS "engine")
