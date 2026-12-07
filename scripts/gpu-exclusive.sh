@@ -564,34 +564,6 @@ if [ "${JAH_GPU_LOCK_HELD:-}" = 1 ]; then   # a holder holds the card (util.Card
     hold_run "jahgpu-n$$-$(date +%s%N)" "${bound[@]}" "$@"
     exit $?
 fi
-# A PRICE CLAIM HOLDS A NEW CARD HOLD (MARK-CLAIM-1; the lead's rulings 18, 18', 19): while the lead tools' `spec.sh reprice`
-# claim stands (<local>/load/price, scripts/price_claim.py: the oldest live placed ticket; an absent directory = no claim), a
-# hold whose lineage is not the claim's own call nor a call it found running waits for the claim's end (its pid: tail --pid, an
-# event) BEFORE its ticket - within what --wait-max allows (past it: nothing ran, exit 75); a claim that cannot be judged
-# refuses (exit 2: fail closed). A hold inside a hold never reaches here (the nested path above).
-# (a TOY lock - JAH_GPU_LOCK other than the card's - keeps its claims BESIDE it, as its hold log: a toy never reads the live box's
-# claims, CODING_RULES § 6 - MARK-STRICT-1)
-if [ "$lock" != "$card_lock" ]; then pdir="$lock.price"
-else pdir="${JAH_LOCAL_ROOT:-$(getent passwd "$(id -u)" | cut -d: -f6)/Developer/local}/load/price"; fi
-claim_t0=$(date +%s)
-while [ -d "$pdir" ]; do
-    cl=$(python3 -I "$here/price_claim.py" "$pdir" $$); crc=$?
-    [ $crc = 3 ] && break
-    if [ $crc != 0 ]; then
-        echo "gpu-lock: REFUSED (exit 2): the price claim in $pdir could not be judged (price_claim.py exit $crc) - fail closed" >&2
-        exit 2
-    fi
-    cpid=${cl%% *}; left=""
-    if [ -n "${wm:-}" ]; then
-        left=$(( wm - ($(date +%s) - claim_t0) ))
-        if [ "$left" -le 0 ]; then
-            echo "gpu-lock: a PRICE CLAIM (pid ${cl}) held this hold past --wait-max ${wm} s - nothing ran (exit 75)"
-            exit 75
-        fi
-    fi
-    echo "gpu-lock: a PRICE CLAIM waits (pid ${cl}) - no new card hold until its price ran; waiting for its end"
-    if [ -n "$left" ]; then timeout "$left" tail --pid="$cpid" -f /dev/null; else tail --pid="$cpid" -f /dev/null; fi
-done
 exec 9>>"$lock"
 # THE TICKET (URGENT #113): the number and the ticket file under the queue's own lock, so a lower ticket always exists
 # before a higher one is seen

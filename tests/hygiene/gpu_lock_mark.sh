@@ -17,16 +17,11 @@
 #       tools' one liveness reads (calls.mark_live); width_pair.py's CheckMark writes the same;
 #       (cases (3) and (7) write the three-field mark; MARK-STRICT-1: the script reads it by scripts/mark_live.py, the Studio
 #       tree's one liveness - the lead tools write three fields since lane-r-tools-4)
-#  (10) a PRICE CLAIM (the lead tools' reprice, <local>/load/price): a NEW hold waits for it - past --wait-max nothing runs
-#       (exit 75, said); a hold under the claim's own call runs; the claim ended, the hold runs;
-#  (11) a claim that CANNOT BE JUDGED (its directory unreadable): REFUSED, exit 2, nothing run - fail closed.
 #  (12) MARK-STRICT-1: a mark naming a LIVE process at ANOTHER start (a reused pid) and an older TWO-field mark are no check -
 #       taken and run; width_pair.py's CheckMark the same; a mark that cannot be judged (unreadable) refuses, exit 2;
-#  (13) a TOY lock (JAH_GPU_LOCK) keeps its price claims BESIDE it (<lock>.price): a claim under JAH_LOCAL_ROOT is not read - a
-#       toy of a toy lock never reads the box's claims, whatever its environment.
-#  Every case runs on the toy's own local root (JAH_LOCAL_ROOT: a toy never reads the live box's claims, CODING_RULES § 6).
-#  (red on the script before MARK-CLAIM-1: (9), (10), (11); before MARK-STRICT-1: (12) the reused pid and the two-field mark
-#  refused as checks, the unreadable mark ignored; (13) the claim under JAH_LOCAL_ROOT held the toy's hold)
+#  Every case runs on the toy's own local root (JAH_LOCAL_ROOT: a toy never reads the live box, CODING_RULES § 6).
+#  (red on the script before MARK-CLAIM-1: (9); before MARK-STRICT-1: (12) the reused pid and the two-field mark refused as
+#  checks, the unreadable mark ignored)
 # usage: gpu_lock_mark.sh <the tree's scripts/gpu-exclusive.sh>
 set -u
 LOCKSH=${1:?gpu-exclusive.sh}
@@ -93,25 +88,6 @@ with width_pair.CheckMark(sys.argv[2]) as m:
 want "$(echo "$p9" | grep -qx '[0-9]*' && echo "$s9" | grep -qx '[0-9][0-9]*' && [ -n "${t9:-}" ] && [ "$wp9" = ok ] && echo 1)" \
      "(9) the mark is '<pid> <start ticks> <time>' ($(cat "$T/seen")); width_pair's CheckMark the same ($wp9)"
 rm -f "$M"
-# (10) a PRICE CLAIM: the oldest live placed ticket of <local>/load/price (scripts/lead/lib/load.py's form)
-PD=$JAH_GPU_LOCK.price; mkdir -p "$PD"   # (a toy lock's claims: beside it, MARK-STRICT-1)
-pclaim() { printf '{"seq": 1, "pid": %s, "start": %s, "lane": "toy-lane", "rows": ["a.row"], "at": 0, "state": "claim", "running": []}\n' \
-    "$1" "$(sed 's/.*) //' /proc/$1/stat | cut -d' ' -f20)" > "$PD/000000000001-$1.json"; }
-sleep 30 & CL=$!; pclaim "$CL"
-"$LOCKSH" --wait-max 1 --label eleven sh -c ": > '$T/ran11'" > "$T/eleven.out" 2>&1; rc1=$?
-rm -f "$PD"/*.json; pclaim $$
-"$LOCKSH" --wait-max 1 --label eleven-own sh -c ": > '$T/ran11own'" > /dev/null 2>&1; rc2=$?
-rm -f "$PD"/*.json; pclaim "$CL"; kill $CL; wait $CL 2> /dev/null
-"$LOCKSH" --wait-max 5 --label eleven-after sh -c ": > '$T/ran11after'" > /dev/null 2>&1; rc3=$?
-want "$([ $rc1 = 75 ] && [ ! -e "$T/ran11" ] && grep -q 'a PRICE CLAIM (pid '"$CL"'.*) held this hold past --wait-max 1 s - nothing ran (exit 75)' "$T/eleven.out" \
-        && [ $rc2 = 0 ] && [ -e "$T/ran11own" ] && [ $rc3 = 0 ] && [ -e "$T/ran11after" ] && echo 1)" \
-     "(10) a price claim: a NEW hold held past --wait-max (rc $rc1, nothing ran, said); under the claim's own call ran (rc $rc2); the claim ended, ran (rc $rc3)"
-# (11) a claim that cannot be judged (its directory unreadable): fail closed
-rm -f "$PD"/*.json; chmod 000 "$PD"
-"$LOCKSH" --label twelve sh -c ": > '$T/ran12'" > "$T/twelve.out" 2>&1; rc=$?; chmod 755 "$PD"
-want "$([ $rc = 2 ] && [ ! -e "$T/ran12" ] && grep -q 'REFUSED (exit 2): the price claim in .* could not be judged (price_claim.py exit' "$T/twelve.out" && echo 1)" \
-     "(11) an unjudgeable claim (its directory unreadable): refused (rc $rc), nothing run - fail closed"
-rm -f "$PD"/*.json
 # (12) the strict reader: a reused pid and a two-field mark are no check; an unjudgeable mark refuses
 sleep 30 & OUT=$!
 echo "$OUT 1 2026-11-03T22:30:00+0100" > "$M"; : > "$T/seen"
@@ -128,12 +104,5 @@ kill $OUT 2> /dev/null; wait $OUT 2> /dev/null; OUT=""; rm -f "$M"
 want "$([ $ra = 0 ] && [ "$pa" != "$OUT" ] && [ -n "$pa" ] && [ $rb = 0 ] && [ -n "$pb" ] && [ "$wpa" = ran ] \
         && [ $rc = 2 ] && [ ! -s "$T/seen" ] && grep -q 'could not be judged (mark_live.py exit' "$T/twelve.out" && echo 1)" \
      "(12) a reused pid (rc $ra) and a two-field mark (rc $rb) are no check - taken and run; width_pair the same ($wpa); an unjudgeable mark refused (rc $rc)"
-# (13) a toy lock's claims are beside it: a claim under JAH_LOCAL_ROOT is not read
-mkdir -p "$T/local/load/price"; sleep 30 & CL=$!
-printf '{"seq": 1, "pid": %s, "start": %s, "lane": "toy-lane", "rows": ["a.row"], "at": 0, "state": "claim", "running": []}\n' \
-    "$CL" "$(sed 's/.*) //' /proc/$CL/stat | cut -d' ' -f20)" > "$T/local/load/price/000000000001-$CL.json"
-"$LOCKSH" --wait-max 1 --label thirteen sh -c ": > '$T/ran13'" > "$T/thirteen.out" 2>&1; rc=$?
-kill $CL; wait $CL 2> /dev/null; rm -rf "$T/local/load/price"
-want "$([ $rc = 0 ] && [ -e "$T/ran13" ] && echo 1)" "(13) a toy lock: a claim under JAH_LOCAL_ROOT is not its own - the hold ran (rc $rc)"
 [ "$fails" = 0 ] && { echo "tooling.gpu_lock_mark: ok"; exit 0; }
 echo "tooling.gpu_lock_mark: $fails FAIL"; exit 1
