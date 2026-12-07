@@ -598,9 +598,10 @@ KIND_CLASS = {
 }
 # WHAT A LATER STEP OF THE SAME JOB MAKES (the first real use, 2026-12-07: job 20261207T215115.474212Z-2537538's dry-run refused a
 # lane for the two records its own steps make): the kind -> the step that makes it and decides it (RED from its record, NO VERDICT
-# otherwise: land_turn). The rebase makes the fast-forward; code-whole the --code --whole at the (rebased) tip; the check (`spec.sh
-# test`) the six at that tip.
-STEP_MADE = {"base": "rebase", "feature-end": "code-whole", "six": "check"}
+# otherwise: land_turn). The rebase makes the fast-forward; code-whole the --code --whole at the (rebased) tip - the feature end's
+# and `done`'s MISSING whole-build record (`whole`; SERVER-UPG-1 (2): a whole build that FAILED at the tip is `build`, the lane's
+# CODE, still refused here); the trunk-six step the base's six and the check (`spec.sh test`) the six at the tip.
+STEP_MADE = {"base": "rebase", "feature-end": "code-whole", "whole": "code-whole", "six": "check"}
 
 
 def kind_class(kind):

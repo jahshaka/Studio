@@ -133,5 +133,24 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
             self.assertIsNone(jobd.declared_reds())
 
 
+class TheBuildObjectionAtTheDryRun(unittest.TestCase):
+    """(2) the land job's dry-run: `done`'s MISSING whole-build record (the lead's kind `whole`, spec.done_product) is made by the
+    job's own code-whole step - no refusal; a whole build that FAILED at the tip (kind `build`) stays the lane's CODE
+    (FINAL-READ-4c55d318f.md point 1)"""
+    MISSING = ["REFUSE", "whole", "no `spec.sh test TOY --code --whole` at the tip aaaaaaaaaaaa whose whole build passed - run it"]
+    FAILED = ["REFUSE", "build", "the whole build FAILED at the tip aaaaaaaaaaaa (`spec.sh test TOY --code --whole`, call c-2) - fix"]
+
+    def test_a_missing_whole_record_is_made_by_the_code_whole_step(self):
+        self.assertEqual(jobs.STEP_MADE["whole"], "code-whole")
+        self.assertEqual(jobs.refusals([self.MISSING, ["WARN", "done", "not done at the tip"]], True, "P", "/t"), [])
+        self.assertEqual(jobs.land_turn("dry-run", 2, {"result": "x", "objections": [self.MISSING], "on_trunk": True}),
+                         (None, [], None))
+
+    def test_a_failed_whole_build_is_the_lanes_code(self):
+        head, body, state = jobs.land_turn("dry-run", 2, {"result": "x", "objections": [self.MISSING, self.FAILED], "on_trunk": True})
+        self.assertEqual(head, "REFUSED: CODE REFUSE build: " + self.FAILED[2])
+        self.assertEqual((body, state), ([], None))
+
+
 if __name__ == "__main__":
     unittest.main()
