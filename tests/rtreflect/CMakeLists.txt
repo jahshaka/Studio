@@ -426,7 +426,7 @@ if(TARGET jahlab)
     # table's one emitter, NEE rays with it on and none off, the cone's hit rate printed; (b) at rest frame 300 NEE's
     # still-converging texels at most a quarter of the BRDF-only's; (c) NEE's hold inside the window with no capped
     # texel, the control's none (nee_firefly.sh). 480x270; two jahlab sessions - about 1,500 frames.
-    jah_gpu_row(rtreflect.nee_firefly CLASS engine FRAMES 1500
+    jah_gpu_row(rtreflect.nee_firefly CLASS engine FRAMES 1750
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/nee_firefly.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/nee_firefly
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
