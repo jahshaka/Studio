@@ -856,3 +856,6 @@ engine.smaa_smooth_hold 1.28  solo 2026-12-07 at 98a8fd94c (spec.sh reprice, run
 engine.smaa_smooth_motion 0.86  solo 2026-12-07 at 98a8fd94c (spec.sh reprice, run 20261207T011714-98a8fd94c-p4169314, load 1.47/28)
 engine.smaa_smooth_pixel_gate 0.84  solo 2026-12-07 at 98a8fd94c (spec.sh reprice, run 20261207T011716-98a8fd94c-p4169733, load 1.47/28)
 engine.smaa_smooth_shot 0.86  solo 2026-12-07 at 98a8fd94c (spec.sh reprice, run 20261207T011717-98a8fd94c-p4170337, load 1.47/28)
+engine.smaa_smooth_mover 0.89  solo 2026-12-07 at 81a1c5f8e (spec.sh reprice, run 20261207T033756-81a1c5f8e-p1981327, load 2.15/28)
+engine.smaa_smooth_mover_rect 0.88  solo 2026-12-07 at 81a1c5f8e (spec.sh reprice, run 20261207T033757-81a1c5f8e-p1981868, load 2.15/28)
+gi.fast_update.smoothed 12.21  solo 2026-12-07 at 81a1c5f8e (spec.sh reprice, run 20261207T033759-81a1c5f8e-p1982337, load 1.98/28)
