@@ -46,10 +46,10 @@ LAB=${1:?jahlab}; WD=${2:?work dir}; CASE=${3:?step, particles or clocked}; shif
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
 rm -rf "$WD"; mkdir -p "$WD"
 V=-1.2,1.8,3.4,0,0.5,-3
-K=380   # the step's window frame: after the release (~312 frames after the stop) and before its hold (~457)
+K=720   # the step's window frame: inside the release's walk (photon-7 0941b25b4: the rest stops at 693, the release 694)
 CONTROL=()
 case "$CASE" in
-    step)      N=$((K + 400)); LINES=("atframe $K lamp lamp intensity 32") ;;
+    step)      N=$((K + 420)); LINES=("atframe $K lamp lamp intensity 32") ;;
     particles) N=700; LINES=("arm reflect.screenOff 1" "row bloom 0" "particles 0,1.4,-3.5" "play on")
                CONTROL=("${LINES[@]}" "atframe 450 play off") ;;
     clocked)   N=700; LINES=("arm reflect.screenOff 1" "row bloom 0" "material pillar-1 scroll 0.2,0" "play on") ;;

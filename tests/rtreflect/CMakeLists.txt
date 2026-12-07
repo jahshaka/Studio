@@ -561,7 +561,7 @@ if(TARGET jahlab)
     # (the coverage mark, ruling 22'); a frozen session measures the step a cover leaves unwalked; .clocked - a scrolling
     # material keeps the wait (the walk never runs, the release waits).
     # walk_real_change.sh says the laws and controls. The AA's input judged (`row aaDesktop 0`). 960x540; FRAMES from the runs.
-    jah_gpu_row(rtreflect.walk_real_change.step CLASS engine FRAMES 793
+    jah_gpu_row(rtreflect.walk_real_change.step CLASS engine FRAMES 1153
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_real_change.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change_step step
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
