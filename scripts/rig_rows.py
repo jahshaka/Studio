@@ -8,6 +8,11 @@ fixture (FIXTURES_SETUP / REQUIRED / CLEANUP: one setup, one run) - each `ctest 
 between two chunks the hold's yield door (scripts/gpu-exclusive.sh --yield: a waiting short within the credits takes the card,
 this call keeps its place). A running row is never cut. ONE ctest, unchanged, when there is one chunk, or when an option makes
 the run one piece (an output file the chunks would overwrite, a dashboard, -I's indexes, --rerun-failed, -N, -U).
+THE JUNIT RESULT IS PER CHUNK (BUILD-SERVER-1 S3: the build server's `card` job reads a ctest's verdict from its --output-junit;
+as one piece it held the card for the whole run - URGENT #262 back): `--output-junit <f>` is no reason for one piece - chunk n
+writes <f>.<n>, and after the last chunk their test cases are MERGED into <f> (one testsuite, its counts summed; a chunk that
+wrote no file is said, its rows absent from <f> - a reader judges them not run); the chunk files are removed. A relative <f> is
+the test directory's, as ctest's own.
 exit: the first non-zero ctest rc (every chunk runs, as ctest runs every row, unless --stop-on-failure); 70: the door could not
 take the card back (the hold's holder gone - the rest not run)."""
 import os
@@ -19,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import row_targets  # noqa: E402
 
-ONE_PIECE = {"--output-junit", "-O", "--output-log", "-T", "--test-action", "-D", "--dashboard", "-M", "--test-model", "-S",
+ONE_PIECE = {"-O", "--output-log", "-T", "--test-action", "-D", "--dashboard", "-M", "--test-model", "-S",
              "-SP", "--script", "--script-new-process", "--rerun-failed", "-N", "--show-only", "-U", "--union", "-I",
              "--tests-information"}
 REGEX = {"-R", "--tests-regex"}
@@ -107,15 +112,21 @@ def main(argv):
     if len(parts) < 2:
         sys.stdout.flush()
         os.execvp(cmd[0], cmd)
-    base, skip = [], False
-    for a in args:
+    base, skip, junit = [], False, None
+    for k, a in enumerate(args):
         if skip:
             skip = False
             continue
-        if a in REGEX:
+        if a in REGEX or a == "--output-junit":
             skip = True
+            junit = args[k + 1] if a == "--output-junit" and k + 1 < len(args) else junit
+            continue
+        if a.startswith("--output-junit="):
+            junit = a.split("=", 1)[1]
             continue
         base.append(a)
+    if junit is not None and not os.path.isabs(junit):
+        junit = os.path.join(bd, junit)
     print(f"rig.sh: {len(rows)} rows in {len(parts)} chunk(s) of up to {j} (the shared fixtures kept together) - the card may "
           f"pass to a waiting short hold between them (URGENT #262)", flush=True)
     door = os.path.join(HERE, "gpu-exclusive.sh")
@@ -132,15 +143,47 @@ def main(argv):
             d = subprocess.run(["bash", door, "--yield"], pass_fds=held).returncode
             if d:
                 print(f"rig.sh: the yield door ended {d} - {sum(len(p) for p in parts[i:])} row(s) not run", flush=True)
+                merge_junit(junit, i)
                 return d
         rx = "^(" + "|".join("".join("\\" + c if c in META else c for c in r) for r in part) + ")$"
-        r = subprocess.run([cmd[0], *base, "-R", rx]).returncode
+        r = subprocess.run([cmd[0], *base, "-R", rx, *(["--output-junit", f"{junit}.{i + 1}"] if junit else [])]).returncode
         rc = rc or r
         if r and stop:
             break
+    merge_junit(junit, len(parts))
     c, s = passed()
     print(f"rig.sh: passed by {c} short hold(s), {s} s (the fairness bound: 90 s + 15 % of this hold)", flush=True)
     return rc
+
+
+def merge_junit(junit, n):
+    """THE CHUNKS' JUNIT MERGED (the header): <junit>.1 .. <junit>.<n> into <junit> - the first file's testsuite, every later
+    file's test cases appended, its counts summed; the chunk files removed. Nothing when there is no --output-junit."""
+    import xml.etree.ElementTree as ET
+    if not junit:
+        return
+    root, got = None, 0
+    for k in range(1, n + 1):
+        f = f"{junit}.{k}"
+        try:
+            r = ET.parse(f).getroot()
+        except (OSError, ET.ParseError):
+            print(f"rig.sh: chunk {k} wrote no junit ({f}) - its rows are absent from {junit}", flush=True)
+            continue
+        got += 1
+        if root is None:
+            root = r
+        else:
+            root.extend(r.findall("testcase"))
+            for a in ("tests", "failures", "disabled", "skipped", "errors"):
+                if a in r.attrib:
+                    root.set(a, str(int(root.get(a) or 0) + int(r.get(a) or 0)))
+            if "time" in r.attrib:
+                root.set("time", f"{float(root.get('time') or 0) + float(r.get('time') or 0):g}")
+        os.remove(f)
+    if root is not None:
+        ET.ElementTree(root).write(junit, encoding="utf-8", xml_declaration=True)
+    print(f"rig.sh: the junit of {got} chunk(s) of {n} merged into {junit}", flush=True)
 
 
 if __name__ == "__main__":

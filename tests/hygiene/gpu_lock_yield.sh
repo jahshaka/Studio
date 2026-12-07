@@ -11,6 +11,8 @@
 #   (d) A BACKGROUND HOLD YIELDS TO ANY WAITER (WORKFLOW-REDESIGN-1 S2B): a --background hold of r1, r2; while r1 runs a LONG W2
 #       queues (no credit asked): at the boundary W2 takes the card and the hold takes it back after - r1 W2 r2; its HOLD lines'
 #       class `background`, its re-entry <n>.b.y1; (e) its CONTROL: the same hold with nobody waiting - r1 r2, no yield segment.
+#   (f) A SERVER CARD JOB IS NEVER ONE PIECE (BUILD-SERVER-1 S3): --output-junit chunks like any run - each chunk its junit,
+#       merged into the one file after the last.
 # Red once with the door removed (spikes/lane-c/red-once/tooling.gpu_lock_yield.txt): (a) read r1 r2 S W2.
 # usage: gpu_lock_yield.sh <the tree's scripts/gpu-exclusive.sh>
 set -u
@@ -105,4 +107,15 @@ hb=$(grep -cP '^HOLD\t\d{12}\.b\t\d+\t\S+\t[0-9.]+\tB\tbackground$' "$T/md.holds
 [ "$ge" = "r1 r2 " ] && [ "$(grep -c '\.y[0-9]' "$T/me.holds")" = 0 ] && [ "$(grep -c '^HOLD' "$T/me.holds")" = 1 ] \
     && ok "(e) the control: a background hold with nobody waiting never yields: $ge, one HOLD line" \
     || bad "(e) the control: '$ge' (want r1 r2), holds: $(tr '\t\n' ' |' < "$T/me.holds")"
+# (f) A SERVER CARD JOB IS NEVER ONE PIECE (BUILD-SERVER-1 S3: its `card` job adds --output-junit to a ctest): a hold of three rows
+# with --output-junit runs them in three chunks (the yield door between them), each chunk's junit merged into the one file -
+# three test cases, tests="3", no chunk file left (red on b6a4b6396: --output-junit made the run ONE piece)
+mkdir -p "$T/bf"
+printf 'add_test(%s "/bin/bash" "%s" "%s" "%s")\n' f1 "$T/row.sh" "$T/gf" f1 f2 "$T/row.sh" "$T/gf" f2 f3 "$T/row.sh" "$T/gf" f3 \
+    > "$T/bf/CTestTestfile.cmake"
+JAH_GPU_LOCK="$T/mf" "$W" --label J python3 "$RR" -- ctest --test-dir "$T/bf" --output-junit "$T/f.xml" > "$T/mf.J.out" 2>&1; rf=$?
+nf=$(python3 -I -c 'import sys, xml.etree.ElementTree as E; r = E.parse(sys.argv[1]).getroot(); print(len(r.findall("testcase")), r.get("tests"))' "$T/f.xml" 2> /dev/null)
+[ $rf = 0 ] && grep -q '^rig.sh: 3 rows in 3 chunk(s)' "$T/mf.J.out" && [ "$nf" = "3 3" ] && ! ls "$T"/f.xml.* > /dev/null 2>&1 \
+    && ok "(f) --output-junit is no reason for one piece: 3 rows in 3 chunks, their junit merged (3 cases, tests=3), no chunk file left" \
+    || bad "(f) rc $rf, cases/tests '$nf' (want '3 3'), J said: $(tr '\n' '|' < "$T/mf.J.out")"
 if [ "$fails" = 0 ]; then echo "tooling.gpu_lock_yield: PASSED"; else echo "tooling.gpu_lock_yield: FAILED ($fails)"; exit 1; fi
