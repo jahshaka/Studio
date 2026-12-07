@@ -1814,6 +1814,13 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/fast_update
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(gi.fast_update PROPERTIES TIMEOUT 60 LABELS "engine")
+    # gi.fast_update.smoothed (AA-PROFILES-1 stage 3, the queue's BACK): the same session on the PRODUCT's picture (the
+    # smoothed SMAA, no pin) under the same law - a moved object shows at once (fast_update.sh says it).
+    jah_gpu_row(gi.fast_update.smoothed CLASS engine FRAMES 720
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/fast_update.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/fast_update_smoothed smoothed
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(gi.fast_update.smoothed PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
 
 # gi.hold_after_stop (PHOTON-2 stage 2 and its round, rev 8's H4 as rev 9 restated it) — THE GATHER SETTLES, THEN HOLDS:

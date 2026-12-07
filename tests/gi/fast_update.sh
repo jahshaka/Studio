@@ -33,17 +33,27 @@
 # frame at rest: after the slide the mover's edge weights would settle over ~20 frames by the AA's own law (37/255 at the
 # motion's end, 20 frames to the bar; plain SMAA or none: 8/255, 2 frames - spikes/aa-profiles-1/repro-gi.fast_update/),
 # and this row's law is the GI's settle, not the AA's.
-# usage: fast_update.sh <jahlab> <work dir>
+# gi.fast_update.smoothed (MODE `smoothed`, the lead's ruling on the queue's BACK): THE SAME SESSION ON THE PRODUCT's
+# PICTURE - no pin, the smoothed SMAA drawn - and the same law (2): a moved object shows at once, so the settle after the
+# slide is the GI's, not the AA's. Its reset is the scene's real change (the mover's swept box in the changed-region
+# list, OgreView::smaaSmoothGates' per-region rects): RED at Studio b6693df4d (20 frames, the AA's lag).
+# usage: fast_update.sh <jahlab> <work dir> [smoothed]
 set -u
-LAB=${1:?jahlab}; WD=${2:?work dir}
+LAB=${1:?jahlab}; WD=${2:?work dir}; MODE=${3:-gi}
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
 rm -rf "$WD"; mkdir -p "$WD"
 {
   echo "envcam 0"
-  echo "row aaDesktop 0"
+  [ "$MODE" = smoothed ] || echo "row aaDesktop 0"
   echo "photon diffuse"
   echo "frames 300"
-  echo "slide mover -1.5,0,0 60"
+  if [ "$MODE" = smoothed ]; then
+    # the same slide in two halves (the same 1/60 of 1.5 m a frame), the changed-region list read after each: the
+    # instrument that the reset took its PER-REGION path (OgreView::smaaSmoothGates' rules, below)
+    echo "slide mover -0.75,0,0 30"; echo "regions"; echo "slide mover -0.75,0,0 30"; echo "regions"
+  else
+    echo "slide mover -1.5,0,0 60"
+  fi
   echo "status sm.json"
   echo "shot m"
   for k in $(seq 2 2 40); do echo "frames 2"; echo "shot s$k"; done
@@ -54,7 +64,7 @@ rm -rf "$WD"; mkdir -p "$WD"
 "$LAB" --headless --no-stdin --size 480x270 --data-root "$WD/data" --env photon-glass --script "$WD/f.lab" > "$WD/f.log" 2>&1
 rc=$?
 [ $rc -eq 0 ] || { echo "FAIL: the run exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR' "$WD/f.log" | head; tail -5 "$WD/f.log"; exit 1; }
-python3 -I - "$WD/data" <<'PY'
+python3 -I - "$WD/data" "$MODE" <<'PY'
 import json, os, sys, zlib, struct
 d = sys.argv[1]
 # THE SAME SCENE WITH THE FAST UPDATE OFF (the arm gather.fastUpdateOff, irisgl b0d55bc6, one run 2026-10-29, reverted):
@@ -114,6 +124,21 @@ print("  THE SETTLE: the bar reached %d frames after the motion (-1: not within 
       % (settle, K_OFF_SETTLE))
 check(settle > 0 and K_OFF_SETTLE > 0 and 2 * settle <= K_OFF_SETTLE,
       "(2) the settle halved by the fast update: %d frames against %d off" % (settle, K_OFF_SETTLE))
-print("gi.fast_update: %s" % ("FAIL" if fails else "PASS"))
+if sys.argv[2] == "smoothed":
+    # THE PATH THE RESET TOOK, PRINTED (the lead's ruling: this row proves the law on the product's Photon scene; the
+    # paths' own proofs are engine.smaa_smooth_mover (wholesale) and engine.smaa_smooth_mover_rect (per region)): by
+    # OgreView::smaaSmoothGates' rules, RECTS for at most 8 boxes of the real-change kinds (Mover, Edit, Material, Lamp,
+    # LampShadow), WHOLESALE for more, a MoverShadow, an overflow or a restart. The instrument: the mover is listed.
+    import re
+    lines = [l for l in open(os.path.join(os.path.dirname(d), "f.log"), errors="replace") if l.startswith("LAB REGIONS ")]
+    for l in lines:
+        kv = dict(re.findall(r"(\w+) (-?[0-9]+)\b", l))
+        resets = sum(int(kv.get(k, 0)) for k in ("Mover", "Edit", "Material", "Lamp", "LampShadow"))
+        whole = resets > 8 or int(kv.get("MoverShadow", 0)) or int(kv.get("overflow", 0)) or int(kv.get("restart", 0))
+        print("  the slide's list: %s -> the reset's path: %s (%d real-change box(es))"
+              % (l.strip(), "WHOLESALE" if whole else "RECTS", resets))
+        check(int(kv.get("Mover", 0)) > 0, "the instrument: the slide lists the mover")
+    check(len(lines) == 2, "the list read twice during the slide (%d)" % len(lines))
+print("%s: %s" % ("gi.fast_update.smoothed" if sys.argv[2] == "smoothed" else "gi.fast_update", "FAIL" if fails else "PASS"))
 sys.exit(1 if fails else 0)
 PY
