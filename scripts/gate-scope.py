@@ -2197,14 +2197,24 @@ class Selection:
     def binary_dirs(self, d):
         """The build directories of a source directory and of every source directory below it. Not the same path under
         the build dir: Studio adds irisgl/engine as `engine` (add_subdirectory(… ${CMAKE_CURRENT_BINARY_DIR}/engine)) — read
-        from each build directory's cmake_install.cmake ("# Install script for directory: <source dir>")."""
+        from each build directory's cmake_install.cmake ("# Install script for directory: <source dir>"). THE BUILD
+        DIRECTORIES ARE THE GRAPH's: build.ninja's `# Folder: <dir>` sections (every directory this configure made, the
+        EXCLUDE_FROM_ALL ones too), never a walk of the build dir, where a removed add_subdirectory's stale directory stays
+        (item 34 (b), ITEM 33's class)."""
         if not self.graph: return []
         m = self.__dict__.get("_bin_dirs")
         if m is None:
             m = self._bin_dirs = []
-            for dp, dn, fs in os.walk(self.graph.build):
-                dn[:] = [x for x in dn if x != "CMakeFiles"]
-                if "cmake_install.cmake" not in fs: continue
+            try:
+                folders = re.findall(r"^# Folder: (.+)$", open(os.path.join(self.graph.build, "build.ninja"),
+                                                              errors="replace").read(), re.M)
+            except OSError:
+                folders = []
+            rb = os.path.realpath(self.graph.build)
+            for f in folders:   # (each in the graph build's own spelling: the configure may have written another)
+                rel = os.path.relpath(os.path.realpath(f), rb)
+                if rel.startswith(".."): continue
+                dp = os.path.join(self.graph.build, rel) if rel != "." else self.graph.build
                 try:
                     first = open(os.path.join(dp, "cmake_install.cmake"), errors="replace").readline()
                 except OSError:
