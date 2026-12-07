@@ -36,6 +36,8 @@ THE LAWS (over irisgl/engine/include/jahshaka/engine, the public headers; commen
 The self-test runs first, always: one synthetic violation per law on a toy tree must red, the law's both ways for H3, H4 and H6.
 Run: engine_headers.py <source-root> [--counts | --write | --reach <header>]   (--counts prints the ceilings file's lines as
      measured; --write rewrites engine_headers_ceilings.txt to them, its comment lines kept, and prints every line it moved;
+     a `lines`/`fanout` RISE only with `--rise "<header> <kind>: <declarations> - <why>"` (else exit 2, nothing written;
+     URGENT #256), the queue's regenerate passing `--replay` (exempt); `reach` and a fall written freely;
      --reach the source files that reach a header of REACH; none of them fails)
      --counts and --write REFUSE (exit 2, nothing written) a tree whose input is absent: no public header under INC (irisgl/
      empty or missing - a `git worktree add` checks out no submodule) would measure every count as 0 or gone (GEN-REFUSE-1;
@@ -362,6 +364,41 @@ def selftest():
               "--write refuses an absent input: the toy writes %d count lines (exit %d); its headers gone: exit %d, %s; their "
               "directory empty: exit %d, %s" % (n, rc, rc_gone, "the file untouched" if got_gone == got else "THE FILE WRITTEN",
                                                 rc_empty, "the file untouched" if got_empty == got else "THE FILE WRITTEN"))
+        # A CEILING RISES ONLY WITH ITS REASON (URGENT #256): the toy's file written at its counts, then ONE `lines` line and ONE
+        # `reach` line lowered by 1 (the tree grew past them): --write with no reason REFUSES (exit 2, the file untouched, the
+        # --rise line to add printed); with `--rise "<h> lines: ..."` it writes and prints the CEILING-RISE tag; `--replay` (the
+        # queue's regenerate) writes untagged; the `reach` rise alone, and a FALL, are written freely (red on the old --write:
+        # every rise written untagged)
+        def run(*extra):
+            p = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), t, "--write"] + list(extra), capture_output=True,
+                               text=True)
+            return p.returncode, p.stdout, open(p_c).read()
+        write()
+        base = open(p_c).read().splitlines()
+        li = next(i for i, l in enumerate(base) if l.startswith("lines "))
+        ri = next((i for i, l in enumerate(base) if l.startswith("reach ")), None)
+        hk, hv = base[li].split()[1], int(base[li].split()[2])
+
+        def lowered(lines=True, reach_=False, by=-1):
+            x = list(base)
+            if lines:
+                x[li] = "lines %s %d" % (hk, hv + by)
+            if reach_ and ri is not None:
+                w = x[ri].split()
+                x[ri] = "reach %s %d" % (w[1], int(w[2]) + by)
+            open(p_c, "w").write("\n".join(x) + "\n")
+            return open(p_c).read()
+        f0 = lowered(); r0, o0, a0 = run()
+        lowered(); r1, o1, _ = run("--rise", "%s lines: a toy declaration - it belongs to this header" % hk)
+        lowered(); r2, o2, _ = run("--replay")
+        lowered(lines=False, reach_=True); r3, o3, _ = run()
+        lowered(by=+5); r4, o4, _ = run()
+        check(r0 == 2 and a0 == f0 and ('--rise "%s lines:' % hk) in o0 and r1 == 0
+              and ("CEILING-RISE: %s lines %d -> %d: a toy declaration" % (hk, hv - 1, hv)) in o1
+              and r2 == 0 and "the queue's replay" in o2 and r3 == 0 and (ri is None or "CEILING-RISE" not in o3) and r4 == 0,
+              "a lines ceiling rises only with its reason (#256): untagged refused (exit %d, %s), tagged written (exit %d), the "
+              "queue's --replay written (exit %d), a reach rise (exit %d) and a fall (exit %d) written freely"
+              % (r0, "the file untouched" if a0 == f0 else "THE FILE WRITTEN", r1, r2, r3, r4))
     finally:
         shutil.rmtree(t, ignore_errors=True)
 
@@ -386,9 +423,37 @@ if __name__ == "__main__":
         was = open(p).read().splitlines()
         got = ["lines %s %d\nfanout %s %d" % (h, n, h, f) for h, (n, f) in sorted(measure(root).items())]
         got = "\n".join(got + ["reach %s %d" % (h, len(us)) for h, us in sorted(reach(root)[0].items())]).split("\n")
-        open(p, "w").write("\n".join([l for l in was if l.startswith("#")] + got) + "\n")
         old = {tuple(l.split()[:2]): l for l in was if not l.startswith("#") and l.split()}
         new = {tuple(l.split()[:2]): l for l in got}
+        # A CEILING RISES ONLY WITH ITS REASON (URGENT #256, the lead's ruling 2026-12-07): a `lines` or `fanout` value above its
+        # line is written only when `--rise "<header> <kind>: <the declarations added> - <why they belong in that header>"` names
+        # it - else exit 2, nothing written, the tags to add printed; the commit carries each printed CEILING-RISE line. EXEMPT:
+        # `--replay` (the queue's regenerate, lead rebase_merge.py: the union of two landed sides, each rise already tagged at
+        # its own lane's gate). `reach` (a count of translation units: it rises with a new source by nature) and a header's
+        # first lines (born) are recorded, never refused.
+        why = {}
+        for i, a in enumerate(sys.argv):
+            if a == "--rise" and i + 1 < len(sys.argv) and ":" in sys.argv[i + 1]:
+                k, w = sys.argv[i + 1].split(":", 1)
+                hk = k.split()
+                if w.strip() and len(hk) == 2:
+                    why[(hk[1], hk[0])] = w.strip()   # ("<kind>", "<header>") -> its reason
+        rises = [(k, int(old[k].split()[2]), int(new[k].split()[2])) for k in sorted(set(old) & set(new))
+                 if k[0] in ("lines", "fanout") and int(new[k].split()[2]) > int(old[k].split()[2])]
+        if "--replay" not in sys.argv:
+            owed = [(k, a, b) for k, a, b in rises if k not in why]
+            if owed:
+                print("engine_headers.py REFUSED (exit 2, nothing written): %d ceiling(s) RISE with no reason given (URGENT #256: "
+                      "a lines/fanout ceiling rises only in its own commit naming the declarations added and why they belong "
+                      "there) - add, per line:" % len(owed))
+                for (kind, h), a, b in owed:
+                    print('  --rise "%s %s: <the declarations added> - <why they belong in %s>"   (%s %s %d -> %d)'
+                          % (h, kind, h, kind, h, a, b))
+                sys.exit(2)
+        open(p, "w").write("\n".join([l for l in was if l.startswith("#")] + got) + "\n")
+        for (kind, h), a, b in rises:
+            print("CEILING-RISE: %s %s %d -> %d: %s" % (h, kind, a, b, why.get((kind, h)) or
+                                                       "the queue's replay - the union of two landed sides (--replay)"))
         for k in sorted(set(old) | set(new)):
             if old.get(k) != new.get(k):
                 print("%-40s -> %s" % (old.get(k, "(none)"), new.get(k, "(deleted)")))

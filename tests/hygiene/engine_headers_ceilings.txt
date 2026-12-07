@@ -1,7 +1,10 @@
 # source.engine_headers' CEILINGS (tests/hygiene/engine_headers.py H3, H4, H6): per public header of irisgl/engine/include/jahshaka/engine,
 # its LINE count and its FAN-OUT (how many other public headers' include closure reaches it), taken at ENGINE-HEADERS-1
-# stage 1's landing (the split). They only FALL: a value under its line is RED until the line is lowered in the same commit;
-# over is RED. A new public header adds its two lines when it is born (engine_headers.py --counts prints them).
+# stage 1's landing (the split). A value under its line is RED until the line is lowered in the same commit; over is RED.
+# A `lines` or `fanout` line RISES only in its own commit naming the declarations added and why they belong in that header
+# (URGENT #256: `engine_headers.py <tree> --write --rise "<header> <kind>: <declarations> - <why>"`, its CEILING-RISE line in
+# the commit; untagged, --write refuses). EXEMPT: the queue's regenerate (--replay). `reach` rises with new sources, recorded.
+# A new public header adds its two lines when it is born (engine_headers.py --counts prints them).
 # H6 (the lead, 2026-11-23): per header of REACH (engine_headers.py), the SOURCE files (.cpp/.mm/.cc of the Studio tree
 # and irisgl, no thirdparty) whose include closure reaches it - the build's width per file, the law both ways. At the
 # re-made split (Studio a1df0658e / irisgl c1f2579e) GiParams.h read 254 and FrameInput.h 245; the split's first form
