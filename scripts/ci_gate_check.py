@@ -24,7 +24,6 @@ Every other row RUNS, with the reason. The serving decides nothing else: a red i
 Exit 0; 2 when the build or the tip cannot be read.
 """
 import argparse
-import glob
 import hashlib
 import importlib.util
 import json
@@ -142,14 +141,13 @@ def reach_key(build, a, tip):
             h.update(f"graph {f}:{st.st_mtime_ns}:{st.st_size}\n".encode())
         except OSError:
             h.update(f"graph {f}: absent\n".encode())
-    for f in sorted([os.path.join(build, "CTestTestfile.cmake")]
-                    + glob.glob(os.path.join(build, "tests", "*", "CTestTestfile.cmake"))
-                    + glob.glob(os.path.join(build, "tests", "*", "*", "CTestTestfile.cmake"))):
-        try:
-            st = os.stat(f)
-            h.update(f"{f}:{st.st_mtime_ns}:{st.st_size}\n".encode())
-        except OSError:
-            h.update(b"-")
+    # (the inventory's files: EXACTLY the CTestTestfile.cmake files ctest reads - its subdirs() chain, never a glob of the build
+    # dir, where a removed directory's stale file stays: CODING_RULES § 5, URGENT #166; ITEM 33)
+    tf = gate_graph.ctest_testfiles(build)
+    for rel, mt, sz in tf:
+        h.update(f"{os.path.join(build, rel, 'CTestTestfile.cmake')}:{mt}:{sz}\n".encode())
+    if not tf:
+        h.update(b"-")
     return h.hexdigest()[:20]
 
 

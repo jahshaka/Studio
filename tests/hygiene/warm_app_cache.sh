@@ -987,6 +987,7 @@ PD=$(where "$PB" engine.display "")
 toy_tree "$T/sC"; CB="$T/sC/build"; ck=$("$W" "$CB" --key)
 CA=$(where "$CB" app.display); CE=$(where "$CB" engine.display); toy_cache "$CA" 1 2; toy_cache "$CE" 1 2
 mkdir -p "$CB/engine/generated/rayquery"; printf 'static const unsigned x[] = { 0x07230203, 0x00010000, 0x00000001 };\n' > "$CB/engine/generated/rayquery/x_spv.h"
+printf 'build engine/generated/rayquery/x_spv.h: CUSTOM_COMMAND x.comp\n' > "$CB/build.ninja"   # (the built-in is the GRAPH's output: ITEM 33)
 python3 -I - "$SRC/tests/support" "$CB/tests" "$ck" <<'P'
 import os, sys
 sys.path.insert(0, sys.argv[1]); import shadercache_entries as s

@@ -117,16 +117,32 @@ def stage_of(spv):
 CACHES = (("app", ".shadercache", "app-off"), ("engine", ".shadercache-engine", "engine-off"))
 
 
+def ray_headers(src, build):
+    """[path] of the ray tier's built-in SPIR-V headers THIS build makes: the *_spv.h build.ninja OUTPUTS under
+    engine/generated/rayquery (gate_graph.outputs) - never the directory, where a header another build left stays (ITEM 33)."""
+    if os.path.join(src, "scripts") not in sys.path:
+        sys.path.insert(0, os.path.join(src, "scripts"))
+    import gate_graph
+    try:
+        out = gate_graph.outputs(build)
+    except OSError:   # (no build.ninja: no build - warm_modules names it)
+        return []
+    return sorted(os.path.join(build, o) for o in out
+                  if os.path.dirname(o) == os.path.join("engine", "generated", "rayquery") and o.endswith("_spv.h"))
+
+
 def warm_modules(src, build):
     """THE MODULES THIS BUILD's WARM-UP MADE, the set a row of the SPIR-V reads (source.shaders_spirv_valid, the local-array
     census): of each of the two -off boots, THE TREE's OWN COPY of the modules its list names (<build>/tests/<own>.warm-key.used
     and .used.modules, written from the boot's own home by `shadercache_entries.py used`) - never the box's SHARED cache, which
     another tree's promotion may replace mid-call (URGENT #254: B5-TRAIN's census rows read "replaced at another key" twice a
     call) - the stamp at THIS build's key (`warm-app-cache.sh --key`), every listed key present; and THE RAY TIER's built-in
-    SPIR-V (<build>/engine/generated/rayquery/*_spv.h: compiled from the tree at build time, one form by construction).
+    SPIR-V (the *_spv.h build.ninja OUTPUTS under engine/generated/rayquery - the build's own graph, never the directory: a stale
+    header another build left there is no module of THIS build, ITEM 33; compiled from the tree at build time, one form by
+    construction).
     -> ({spirv sha256: [stage, [(source, hash)], spv]}, the built-ins' count); raises ValueError naming what is not warm, not
     listed or not readable."""
-    import hashlib, glob, re, subprocess
+    import hashlib, re, subprocess
     warm = os.path.join(src, "scripts", "warm-app-cache.sh")
     tests = os.path.join(build, "tests")
     k = subprocess.run(["bash", warm, build, "--key"], capture_output=True, text=True)
@@ -156,7 +172,7 @@ def warm_modules(src, build):
                              "scripts/warm-app-cache.sh %s --only %s" % (len(gone), name, len(keys), lst, stamp, build, boot))
         for h, spv in entries:
             modules.setdefault(hashlib.sha256(spv).hexdigest(), [stage_of(spv), [], spv])[1].append((name, h[:16]))
-    rq = sorted(glob.glob(os.path.join(build, "engine", "generated", "rayquery", "*_spv.h")))
+    rq = ray_headers(src, build)
     if not rq:
         raise ValueError("no ray-tier SPIR-V under %s/engine/generated/rayquery (build the tree)" % build)
     for f in rq:

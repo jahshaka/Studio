@@ -41,7 +41,6 @@ The self-test runs first, always: the stripper's cases, every token and include 
 copies not, the law both ways, an unheld file, T1-T3 on fixtures, the qtstd.h rule.
 """
 import bisect
-import glob
 import os
 import re
 import subprocess
@@ -315,6 +314,22 @@ def t3_bad(sources, core_root, read):
     return bad
 
 
+def built_images(root, build, pat):
+    """[path] of the images THIS build makes under bin/ matching `pat` - build.ninja's outputs (gate_graph.outputs), present on
+    disk; never a listing of bin/, where a stale image another build left would be read (ITEM 33)."""
+    if os.path.join(root, 'scripts') not in sys.path:
+        sys.path.insert(0, os.path.join(root, 'scripts'))
+    import fnmatch
+    import gate_graph
+    try:
+        out = gate_graph.outputs(build)
+    except OSError:   # (no build.ninja: no build - the caller names the image as missing)
+        return []
+    return sorted(os.path.join(build, o) for o in out
+                  if os.path.dirname(o) == 'bin' and fnmatch.fnmatch(os.path.basename(o), pat)
+                  and os.path.exists(os.path.join(build, o)))
+
+
 def check_target(root, build):
     """the RED lines of T1-T4, and the controls' counts (compile lines, defined symbols, stateful symbols of the library)"""
     red = []
@@ -344,7 +359,7 @@ def check_target(root, build):
             red.append('RED  T4: %s defines no stateful symbol (%s): the control reads nothing' % (apath, STATEFUL.pattern))
         procs = {}
         for pat in IMAGES:   # the images are large (the app ~0.4 GB): their nm runs side by side
-            found = glob.glob(os.path.join(build, 'bin', pat))
+            found = built_images(root, build, pat)
             if not found:
                 red.append('RED  T4: no bin/%s - every image that links IrisCore is read (build the tree first)' % pat)
             for img in found:
@@ -394,7 +409,7 @@ def t2_needed_qt(readelf_text):
     return [l.strip() for l in readelf_text.split('\n') if QT_NEEDED.search(l)]
 
 
-def check_document(build):
+def check_document(root, build):
     """the RED lines of IrisDocument's T1, T2, T4, and the controls (compile lines, exported symbols, state symbols)"""
     red = []
     ninja = os.path.join(build, 'build.ninja')
@@ -422,7 +437,7 @@ def check_document(build):
     procs = {lib: subprocess.Popen(['nm', '-C', '--defined-only', lib], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                    text=True)}
     for pat in IMAGES:
-        for img in glob.glob(os.path.join(build, 'bin', pat)):
+        for img in built_images(root, build, pat):
             procs[img] = subprocess.Popen(['nm', '-C', '--defined-only', img], stdout=subprocess.PIPE,
                                           stderr=subprocess.DEVNULL, text=True)
     defined = {img: p.communicate()[0] for img, p in procs.items()}
@@ -630,7 +645,7 @@ def main():
             for s in qtstd_includers(files)]
     tred, nblocks, ndef, nstate = check_target(root, build)
     red += tred
-    dred, dblocks, ddef, dstate = check_document(build)
+    dred, dblocks, ddef, dstate = check_document(root, build)
     red += dred
     # the non-zero control, every run: each line prints what it read (a line with a ceiling above 0 that read 0 reds above)
     for name, kind, ct, ci, _ in table:
