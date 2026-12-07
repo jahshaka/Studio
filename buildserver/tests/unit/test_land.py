@@ -54,11 +54,24 @@ class LandPlan(unittest.TestCase):
         self.assertIsNone(state)   # (nothing was landed or sent back: no landing record)
 
     def test_stops_at_the_first_refused(self):
-        ran, (head, body, _) = walk({"dry-run": (2, dry(["REFUSE", "six", "THE SIX: no run at the base"],
-                                                          ["REFUSE", "feature-end", "a.one red at the tip"]))})
+        ran, (head, body, _) = walk({"dry-run": (2, dry(["REFUSE", "trailers", "a Co-Authored-By line"],
+                                                          ["REFUSE", "build", "THE WHOLE BUILD FAILED"]))})
         self.assertEqual(ran, ["dry-run"])
-        self.assertEqual(head, "REFUSED: PAPERWORK REFUSE six: THE SIX: no run at the base")
-        self.assertEqual(body[0], "CODE REFUSE feature-end: a.one red at the tip")   # (every objection, each its class first)
+        self.assertEqual(head, "REFUSED: PAPERWORK REFUSE trailers: a Co-Authored-By line")
+        self.assertEqual(body[0], "CODE REFUSE build: THE WHOLE BUILD FAILED")   # (every objection, each its class first)
+
+    def test_what_a_later_step_makes_is_no_refusal_at_the_dry_run(self):
+        # (the first real use, job 20261207T215115.474212Z-2537538: its dry-run REFUSED `feature-end` and `six` - exactly what its
+        # own code-whole and check steps make) those two alone: the job goes on to the rebase; its own steps decide them
+        made = (["REFUSE", "feature-end", "THE FEATURE END (a tool lane): no `spec.sh test TOY --code --whole` that stands at the tip"],
+                ["REFUSE", "six", "THE SIX: no complete clean hash record of the six at the tip"])
+        ran, end = walk({"dry-run": (2, dry(*made)), "warm": (0, {"parent": "PHOTON-7", "tip": "d" * 40})})
+        self.assertEqual(ran, ["dry-run", "rebase", "trunk-six", "code-whole", "check", "land", "warm"])
+        self.assertEqual(end[0], "PASS")
+        # control: a real paperwork objection beside them stops the job at the dry-run, PAPERWORK, naming that one alone
+        ran, end = walk({"dry-run": (2, dry(*made, ["REFUSE", "verdict", "THE VERDICT: no final read"]))})
+        self.assertEqual(ran, ["dry-run"])
+        self.assertEqual(end, ("REFUSED: PAPERWORK REFUSE verdict: THE VERDICT: no final read", [], None))
 
     def test_a_conflict(self):
         ran, (head, body, state) = walk({"dry-run": (0, dry()), "rebase": (1, {"log": "/q/logs/7/2-rebase.out"})})
@@ -120,19 +133,19 @@ class Reconcile(unittest.TestCase):
 
 class ObjectionTable(unittest.TestCase):
     def test_paperwork_kinds(self):
-        for k in ("verdict", "six", "record", "done", "trailers", "decision", "ceiling", "team", "red-once", "checkout"):
+        for k in ("verdict", "record", "done", "trailers", "decision", "ceiling", "team", "red-once", "checkout"):
             self.assertEqual(jobs.kind_class(k), "PAPERWORK", k)
 
     def test_code_kinds(self):
-        for k in ("build", "feature-end", "rows"):
+        for k in ("build", "rows"):
             self.assertEqual(jobs.kind_class(k), "CODE", k)
         self.assertEqual(jobs.refusals([["REFUSE", "build", "THE WHOLE BUILD FAILED"]], True, "P", "/t"),
                          ["CODE REFUSE build: THE WHOLE BUILD FAILED"])
 
     def test_unknown_kind_is_paperwork(self):
         self.assertEqual(jobs.kind_class("a-kind-the-gate-adds-later"), "PAPERWORK")
-        self.assertEqual(jobs.refusals([["NOT CHECKED", "six", "the verdict"]], True, "P", "/t"),
-                         ["PAPERWORK NOT CHECKED: six (needs the verdict)"])
+        self.assertEqual(jobs.refusals([["NOT CHECKED", "prices", "the rows"]], True, "P", "/t"),
+                         ["PAPERWORK NOT CHECKED: prices (needs the rows)"])
         # a parent that is not the trunk: the job moves only the trunk
         self.assertTrue(jobs.refusals([], False, "OTHER-1", "/t/photon-7")[0].startswith("PAPERWORK REFUSE parent: the parent OTHER-1"))
 

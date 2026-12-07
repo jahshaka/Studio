@@ -15,7 +15,8 @@ no clock, no subprocess - every input is fed, so each decision is a unit test (b
                stands, unless it is submitted `--fixes <a held landing>`. A SHORT `card` job (`--short <s>`, 1-90) goes beside a
                running card user that is not sliced (the lock passes it at the holder's next release), and at a SLICE boundary of
                the `full` job (never inside a slice); the `full` job's next slice goes after every other waiting card job.
-  THE LANDING  (S2) the steps LAND_STEPS, each decided by land_turn; the dry-run's objections by KIND_CLASS (CODE | PAPERWORK).
+  THE LANDING  (S2) the steps LAND_STEPS, each decided by land_turn; the dry-run's objections by KIND_CLASS (CODE | PAPERWORK),
+               but a kind a later step makes (STEP_MADE: base, feature-end, six) - that step decides it.
   THE CLOSE    (S3) the `full` job (the lead submits it at a stage's close: RULINGS 18): the trunk's tip in the queue tree, its build phase, then its card SLICES (full_plan: one per
                subsystem of the inventory, the measure rows, the six), judged together (full_verdict)."""
 import json
@@ -560,13 +561,11 @@ LAND_WORKER = {"rebase": "build", "trunk-six": "card", "code-whole": "build", "c
 # THE OBJECTION TABLE (the lead's ruling, 2026-12-07, on WORKING RULES (1): a lane comes back ONLY for a REAL red of its own code):
 # each kind the land gate objects with (gate.refuse / gate.warn in land.py, gate.py, spec.py) and its class. CODE: the lane fixes
 # its code; PAPERWORK: the lead reads it, fixes it in place (`job.sh retry <id>`) or rules it back. A kind not here is PAPERWORK.
-# `base` (not a fast-forward) is never an objection: the job rebases.
+# A kind of STEP_MADE is never a refusal at the dry-run, in any form.
 KIND_CLASS = {
     "build": "CODE",          # the whole build failed
-    "feature-end": "CODE",    # a red row in the feature end's record
     "rows": "CODE",           # the tree's rows cannot be read (its build)
     "verdict": "PAPERWORK",   # the final read's file
-    "six": "PAPERWORK",       # the six's records
     "record": "PAPERWORK",    # a record's WARN
     "done": "PAPERWORK",      # `spec.sh done`
     "trailers": "PAPERWORK",  # a trailer or an author
@@ -583,6 +582,11 @@ KIND_CLASS = {
     "plan": "PAPERWORK",      # the plan's fault
     "price": "PAPERWORK",     # a row's price
 }
+# WHAT A LATER STEP OF THE SAME JOB MAKES (the first real use, 2026-12-07: job 20261207T215115.474212Z-2537538's dry-run refused a
+# lane for the two records its own steps make): the kind -> the step that makes it and decides it (RED from its record, NO VERDICT
+# otherwise: land_turn). The rebase makes the fast-forward; code-whole the --code --whole at the (rebased) tip; the check (`spec.sh
+# test`) the six at that tip.
+STEP_MADE = {"base": "rebase", "feature-end": "code-whole", "six": "check"}
 
 
 def kind_class(kind):
@@ -590,13 +594,13 @@ def kind_class(kind):
 
 
 def refusals(objections, on_trunk, parent, trunk):
-    """Step 1's REFUSED lines from a fed `spec.sh land --dry-run --json` RESULT: every REFUSE / NOT CHECKED but `base`, each its
-    CLASS first, then the objection's own line (gate.line_of's form); and a parent that is not THE TRUNK (the job moves only the
-    trunk). [] passes."""
+    """Step 1's REFUSED lines from a fed `spec.sh land --dry-run --json` RESULT: every REFUSE / NOT CHECKED but a kind a later
+    step makes (STEP_MADE), each its CLASS first, then the objection's own line (gate.line_of's form); and a parent that is not
+    THE TRUNK (the job moves only the trunk). [] passes."""
     out = []
     for o in objections or []:
         c, k, t = (list(o) + ["", "", ""])[:3]
-        if c == "WARN" or k == "base":
+        if c == "WARN" or k in STEP_MADE:
             continue
         out.append(f"{kind_class(k)} " + (f"NOT CHECKED: {k} (needs {t})" if c == "NOT CHECKED" else f"{c} {k}: {t}"))
     if not on_trunk:
