@@ -18,8 +18,8 @@
 # 960x540. SPLIT BY PROOF (URGENT #131, 2026-11-02: the one row of 4,955 frames priced 28.31 s solo ran 56.27 s and timed
 # out at 60.06 s under two builds' load - a row at the cap with no margin, #96's class): ONE ROW PER WALK FRAME's LAW, a
 # fixture chain on one work dir -
-#   walk (rtreflect.lag_law.walk, FIXTURES_SETUP): the prime (6 frames) and the world-held walk (640 + its door's 69) -
-#     715 frames; its proof: the three frames' dumps; it keeps the dumps of
+#   walk (rtreflect.lag_law.walk, FIXTURES_SETUP): the prime (6 frames) and the world-held walk (the view's hold - 809
+#     at REDS-C8 d61005831 - + 4 + its door's 69) - ~888 frames; its proof: the three frames' dumps; it keeps the dumps of
 #     k = 14 / 28 / 59 only and SNAPSHOTS the shader cache, so every converged part boots on the bytes the converged
 #     session booted on in the one row (a grown cache draws other variants: walk_world.sh's measure, 2,712 px at a hold);
 #   14 | 28 | 59 (rtreflect.lag_law.k14 / .k28 / .k59): the world settled at the start pose and held (640 frames, the

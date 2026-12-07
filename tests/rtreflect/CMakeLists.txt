@@ -355,7 +355,7 @@ if(TARGET jahlab)
     # .clean CLEANS IT UP (the dumps and the snapshot; no card) - ctest runs it after every part that ran, and `-R k28`
     # runs .walk, .k28, .clean. (URGENT #133: no DEPENDS between the parts - source.testing_rules R6.)
     # (each part by name: a loop's variable sends the selector to the whole directory - HARNESS-2's rule)
-    jah_gpu_row(rtreflect.lag_law.walk CLASS engine TOKENS 8 FRAMES 715
+    jah_gpu_row(rtreflect.lag_law.walk CLASS engine TOKENS 8 FRAMES 888
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lag_law.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/lag_law walk
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.lag_law.walk PROPERTIES TIMEOUT 60 LABELS "engine"
