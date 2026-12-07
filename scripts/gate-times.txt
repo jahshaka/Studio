@@ -852,3 +852,4 @@ engine.aa_profile_chain.passthrough 1.82  solo 2026-12-06 at c85e923a6 (spec.sh 
 scripting.e2e.aa_profile 2.38  solo 2026-12-06 at 82258e8dd (spec.sh reprice, run 20261206T133301-82258e8dd-p3327509, load 1.38/28)
 scripting.e2e.aa_profile.fresh_home 0.19  solo 2026-12-06 at 82258e8dd (spec.sh reprice, run 20261206T133301-82258e8dd-p3327509, load 1.38/28)
 source.build_place 0.12  solo 2026-12-07 at ae3217350 (spec.sh reprice, run 20261207T010632-ae3217350-p3690462, load 1.09/28)
+source.build_graph_reads 0.03  solo 2026-12-07 at cb5654daa (spec.sh reprice, run 20261207T064700-cb5654daa-p3126430, load 1.6/28)
