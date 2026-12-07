@@ -1106,7 +1106,7 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.panel_rows_guarded source.bake_key_guard source.no_engine_transform_reads source.one_readfile
     source.assimp_import_only source.one_material_resolve source.photon_never_pinned source.material_page_identity
     source.no_live_read_at_write source.db_error_looks source.sqlite_one_door source.no_raw_sheets source.shader_cache_key source.bake_key_versioned
-    source.gpu_table_strides source.build_place source.code_rows gate.serve_red source.row_budget source.timeout_cap
+    source.gpu_table_strides source.build_place source.buildserver_unit source.code_rows gate.serve_red source.row_budget source.timeout_cap
     tooling.gpu_lock_fifo tooling.row_lock_env tooling.gpu_lock_sweep tooling.gpu_lock_holds tooling.gpu_lock_mark tooling.gpu_lock_yield
     tooling.rig_warm tooling.evidence_cap source.debug_hot_loops tooling.width_pair.plan tooling.width_pair.judge tooling.width_pair.refuse
     tooling.width_pair.bars tooling.width_pair.gain tooling.width_pair.reds tooling.width_pair.log tooling.width_pair.budget
