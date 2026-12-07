@@ -861,3 +861,4 @@ engine.smaa_smooth_mover_rect 1.39  solo 2026-12-07 at 4ff2f19cb (spec.sh repric
 gi.fast_update.smoothed 12.15  solo 2026-12-07 at 863c23cc8 (spec.sh reprice, run 20261207T042840-863c23cc8-p4047467, load 1.59/28)
 engine.smaa_smooth_edit 0.89  solo 2026-12-07 at 4ff2f19cb (spec.sh reprice, run 20261207T063055-4ff2f19cb-p1749903, load 1.14/28)
 engine.smaa_smooth_lamp 0.92  solo 2026-12-07 at be7d18a50 (spec.sh reprice, run 20261207T061511-be7d18a50-p697268, load 1.04/28)
+source.build_graph_reads 0.03  solo 2026-12-07 at cb5654daa (spec.sh reprice, run 20261207T064700-cb5654daa-p3126430, load 1.6/28)
