@@ -5,10 +5,15 @@
 // own design. Every comparison is exact display codes (RGB).
 //
 // THE NEAR-THRESHOLD EDGE (hold, pixel_gate, shot): an emissive cube 2 degrees off square (long sloped edges: SMAA's
-// sub-pixel case) on a background 28 codes darker - no edge - then ONE code brighter (29 codes: an edge; MEASURED at
-// preset 2 on hard input edges, spikes/aa-profiles-1/s3/flip-probe.txt: 0 px changed at 28 codes, 224 at 29 - where
-// SMAA_THRESHOLD 0.1 alone would put the flip at 25 -> 26). That one-code step is exactly what flips SMAA's weights (rtreflect.still_after_stop.hold's
-// red: 1-2 codes in, 19-30 out). The codes are display codes: hdr off, so the chain's composite is the display encode
+// sub-pixel case) on a background 28 codes darker - no edge - then the background one code darker (29 codes: an edge.
+// THE INPUT STEPS ARE THE VIEW's FIXED EXPOSURE (hdr, tonemapFixed, the dither off), never a scene edit: a material or
+// lamp edit is a REAL change and resets the smoothing (the lead's ruling, OgreView::smaaSmoothGates), and the view's
+// background rebuilds its chain (OgreView::applyBackground: a new workspace, its histories re-seeded). The exposure is
+// a uniform (ChainDesc's equality leaves it out) - the stand-in for the GI's own walk and the meter's adaptation, an
+// estimate's 1-2 code steps. The cube's emissive saturates the tonemap, so its own code holds while the background's
+// moves; the exposures are CALIBRATED at the start against the input arm (calibrate below). MEASURED at preset 2 on hard input edges, spikes/aa-profiles-1/s3/flip-probe.txt:
+// 0 px changed at 28 codes, 224 at 29 - where SMAA_THRESHOLD 0.1 alone would put the flip at 25 -> 26). That one-code
+// step is exactly what flips SMAA's weights (rtreflect.still_after_stop.hold's red: 1-2 codes in, 19-30 out). The codes are display codes: hdr off, so the chain's composite is the display encode
 // alone (OgreChain.cpp: addDisplayEncodeQuad, JahSrgb.glsl - no dither), and a linear value is the sRGB decode of its
 // code. The rows assert the input arm's codes before they judge anything (the instrument's own control).
 //
@@ -34,12 +39,13 @@
 //               camera translated one pixel of the cube's distance a frame (three times the gate's travel quantum, the
 //               pixel at 1 m) -> every moving frame equals the plain arm, exact. CONTROL: the plain picture moves each
 //               frame. RED ONCE: the view gate removed (the eye always open).
-//   pixel_gate  engine.smaa_smooth_pixel_gate - A REAL CHANGE SHOWS AT ONCE (PREFLIGHT-2 § 3.5's twin, the lead's yes):
-//               the camera still, two near-threshold cubes stepped by one code (both smoothing), then three frames later
-//               cube B's input jumps 40 codes (past the dead-band): every pixel whose blend reads only weights of moved
-//               texels (READS: the pixel, its right neighbour and its two vertical ones all moved past the dead-band, per the
-//               input arm) equals the
-//               plain arm in that frame; the rest keeps its history (CONTROL: cube A's pixels still differ from plain).
+//   pixel_gate  engine.smaa_smooth_pixel_gate - AN INPUT PAST THE DEAD-BAND SHOWS AT ONCE (PREFLIGHT-2 § 3.5's twin,
+//               the lead's yes): the camera still, the near-threshold cube's outline made an edge by the background's
+//               one-code step (every edge texel smoothing), then three frames later the background's input jumps 40
+//               codes (past the dead-band, the edge kept): every pixel whose blend reads only weights of moved texels
+//               (READS: the pixel, its right neighbour and its two vertical ones all moved past the dead-band, per the
+//               input arm) equals the plain arm in that frame; the rest keeps its history (CONTROL: the cube's own edge
+//               texels, whose luma held, still differ from plain).
 //               RED ONCE: the dead-band removed (every pixel smoothing whatever its input did).
 //   mover       engine.smaa_smooth_mover - A MOVED OBJECT SHOWS AT ONCE (the lead's ruling on the queue's BACK): the camera
 //               still, NINE white cubes 2 degrees off square slide along their long edges one pixel a frame for 20
@@ -49,8 +55,15 @@
 //               holds while the run's ends move its weights: JahSmaaSmooth_ps.glsl); the scene's real change resets it
 //               (OgreView::smaaSmoothGates) - here wholesale: nine movers, more than the rects hold.
 //   mover_rect  engine.smaa_smooth_mover_rect - the same law with ONE mover: its swept box the list's one entry a frame,
-//               reset as a RECT (the per-region path; the rect in the upper half, so an upside-down rect misses it).
+//               reset as a RECT (the per-region path; the rect in the upper half, so an upside-down rect misses it);
+//               then again under a camera that constrains its aspect (letterboxed: the rect maps through the picture's
+//               rect, the final read's B1; RED ONCE mapped over the whole target).
 //               CONTROL: the plain picture moves every frame. RED ONCE: the reset removed (Studio b6693df4d's code).
+//   edit        engine.smaa_smooth_edit - A MATERIAL EDIT IS A REAL CHANGE (the lead's ruling, REDS-C8's split): the
+//               near-threshold cube's emissive edited one code up, down, up (SMAA's edge flips each frame) in a scene with
+//               no GI (no region names the edit: the reset is the fallback's, the scene's material edit serial) - every
+//               frame equals plain SMAA exactly. CONTROL: each edit flips plain SMAA. RED ONCE: the fallback without the
+//               edit serials (Studio dcc7f7e6e's code).
 //   shot        engine.smaa_smooth_shot - A SINGLE SHOT IS PLAIN SMAA (the spec's (d), [R 11]): a view born
 //               PictureHistory::SingleShot asking SmaaSmoothed equals the plain arm on every frame through the one-code
 //               step. CONTROL: a Frames view asking SmaaSmoothed differs from the plain arm in the same frames. RED ONCE:
@@ -75,9 +88,8 @@ static int failures = 0;
 
 static constexpr unsigned kSize = 128;
 static constexpr int kPreset = 2;              ///< High: SMAA's luma threshold 0.1 (SMAA.hlsl SMAA_PRESET_HIGH)
-static constexpr int kBackgroundCode = 60;     ///< the background's display code
-static constexpr int kBelowCode = 88;          ///< 28 codes over it: no edge (measured: the header)
-static constexpr int kAboveCode = 89;          ///< 29 codes over it: an edge
+static constexpr int kCubeCode = 89;           ///< the edit row's cube: 29 codes over its background, an edge
+static constexpr int kBgEdge = 60;             ///< the edit row's background (the cube 28 codes over it: no edge)
 static constexpr int kSettleFrames = 6;        ///< a new workspace's first frame (shut) and the scene's first draws
 static constexpr int kConvergeBound = 194;     ///< 16 ln(65535) + 16 (the header)
 
@@ -115,10 +127,10 @@ static void shutdown(Engineered &x)
 
 /// A view of the scene asking `aa` at kPreset (None: the input arm).
 static View *makeView(Engineered &x, const char *name, AaMethod aa, int backgroundCode,
-                      PictureHistory history = PictureHistory::Frames)
+                      PictureHistory history = PictureHistory::Frames, unsigned width = kSize)
 {
     const float b = linearOf(backgroundCode);
-    View *v = x.e->createOffscreenView(name, kSize, kSize, Colour(b, b, b), OffscreenContract::Live,
+    View *v = x.e->createOffscreenView(name, width, kSize, Colour(b, b, b), OffscreenContract::Live,
                                        TargetFormat::Rgba8Unorm, history);
     if (!v) { std::printf("FAIL: view %s (%s)\n", name, x.e->lastError().c_str()); return nullptr; }
     v->setScene(x.s);
@@ -145,18 +157,10 @@ static MaterialId addCube(Engineered &x, int code, float atX, float scale)
     return mat;
 }
 
-static void setCode(Engineered &x, MaterialId mat, int code)
-{
-    PbrParams glow;
-    glow.albedo = Colour(0, 0, 0);
-    const float l = linearOf(code);
-    glow.emissive = Colour(l, l, l);
-    x.s->setPbrMaterial(mat, glow);
-}
-
 static bool read(View *v, Image &img)
 {
-    return v->readPixels(img) && img.width == kSize && img.height == kSize && img.rgba.size() == kSize * kSize * 4u;
+    return v->readPixels(img) && img.width >= kSize && img.height == kSize &&
+           img.rgba.size() == size_t(img.width) * kSize * 4u;
 }
 
 /// The largest RGB code difference at pixel (px, py).
@@ -180,13 +184,100 @@ static int differing(const Image &a, const Image &b)
 
 static int codeAt(const Image &a, unsigned px, unsigned py) { return a.rgba[(size_t(py) * a.width + px) * 4u]; }
 
-/// THE INSTRUMENT's CONTROL: the input arm shows the background and the cube at their designed codes.
-static bool inputCodes(const Image &in, int cubeCode, unsigned cubeX, const char *what)
+/// The views' fixed exposure (the chain's natural-log axis, PostFxDesc::exposure): the input step, no scene edit.
+static void setExposure(std::initializer_list<View *> views, float e)
 {
-    const int bg = codeAt(in, 2, 2), cube = codeAt(in, cubeX, kSize / 2);
-    CHECK(bg == kBackgroundCode && cube == cubeCode, "the input arm draws %s: background %d (asked %d), cube %d (asked %d)",
-          what, bg, kBackgroundCode, cube, cubeCode);
-    return bg == kBackgroundCode && cube == cubeCode;
+    for (View *v : views) {
+        PostFxDesc fx = v->pushedPostFx();
+        fx.hdr = true;
+        fx.tonemapFixed = true;
+        fx.ditherOff = true;   // (a per-pixel dither would put the edge's contrast on both sides of the flip)
+        fx.exposure = e;
+        v->setPostFx(fx);
+    }
+}
+
+/// THE EXPOSURE LEVELS, calibrated against the input arm (AA none) and the plain arm: the cube's tonemapped code C (its
+/// emissive saturates the curve: C holds at every level), the exposures either side of SMAA's FLIP - the darkest
+/// background at which plain SMAA finds no edge on the cube's outline and the one a code darker at which it does (found
+/// by bisection on the exposure: the flip's contrast is measured here, not assumed - through the HDR chain it is not the
+/// 29 codes of the plain encode) - and, for the pixel gate, the exposure 40 codes darker still (past the dead-band, the
+/// edge kept). One frame a probe.
+struct Levels {
+    int cube = -1, bgNoEdge = -1, bgEdge = -1, bgJump = -1;
+    float noEdge = 0.0f, edge = 0.0f, jump = 0.0f;
+};
+static int bgAt(Engineered &x, std::initializer_list<View *> all, View *input, float e, int *cube = nullptr,
+                View *plain = nullptr, bool *edges = nullptr)
+{
+    setExposure(all, e);
+    enginetest::frames(x.e, 1);
+    Image img, pimg;
+    if (!read(input, img)) return -1;
+    if (cube) *cube = codeAt(img, kSize / 2, kSize / 2);
+    if (plain && edges) *edges = read(plain, pimg) && differing(pimg, img) > 0;
+    return codeAt(img, 2, 2);
+}
+static bool calibrate(Engineered &x, std::initializer_list<View *> all, View *input, View *plain, Levels &l, bool jump)
+{
+    bgAt(x, all, input, 4.0f, &l.cube);   // (the first hdr push builds the chain once)
+    bool edgesLo = false, edgesHi = true;
+    float lo = 1.0f, hi = 6.0f;   // lo: a dark background (edges), hi: one near the cube (none)
+    bgAt(x, all, input, lo, nullptr, plain, &edgesLo);
+    bgAt(x, all, input, hi, nullptr, plain, &edgesHi);
+    bool ok = l.cube > 100 && edgesLo && !edgesHi;
+    for (int i = 0; ok && i < 24; ++i) {
+        const float mid = 0.5f * (lo + hi);
+        bool edges = false;
+        bgAt(x, all, input, mid, nullptr, plain, &edges);
+        (edges ? lo : hi) = mid;
+    }
+    int cube = -1;
+    l.edge = lo;
+    l.noEdge = hi;
+    l.bgEdge = bgAt(x, all, input, l.edge, &cube);
+    ok = ok && cube == l.cube;
+    l.bgNoEdge = bgAt(x, all, input, l.noEdge, &cube);
+    ok = ok && cube == l.cube && l.bgNoEdge - l.bgEdge == 1;
+    if (ok && jump) {
+        float a = -8.0f, b = l.edge;
+        for (int i = 0; i < 24; ++i) {
+            const float mid = 0.5f * (a + b);
+            (bgAt(x, all, input, mid) < l.bgEdge - 40 ? a : b) = mid;
+        }
+        l.jump = b;
+        l.bgJump = bgAt(x, all, input, l.jump, &cube);
+        ok = l.bgJump == l.bgEdge - 40 && cube == l.cube;
+    }
+    CHECK(ok, "the instrument: the exposures calibrated - the cube %d at every level, the background %d (no edge) / %d "
+          "(SMAA's edge: %d codes of contrast)%s%d (exposures %.4f / %.4f / %.4f)", l.cube, l.bgNoEdge, l.bgEdge,
+          l.cube - l.bgEdge, jump ? " / the jump " : " (no jump) ", l.bgJump, double(l.noEdge), double(l.edge),
+          double(l.jump));
+    return ok;
+}
+
+/// The near-threshold scene of the exposure rows: the bright cube (its emissive saturates the tonemap) on a dark
+/// background.
+static void addBrightCube(Engineered &x)
+{
+    const MeshId cube = x.s->createMesh(enginetest::unitCubeMesh());
+    PbrParams glow;
+    glow.albedo = Colour(0, 0, 0);
+    glow.emissive = Colour(400.0f, 400.0f, 400.0f);
+    const MaterialId mat = x.s->createPbrMaterial(glow);
+    const NodeId n = x.s->createNode();
+    x.s->attachMesh(n, cube, mat);
+    x.s->setNodeTransform(n, Vec3(0, 0, 0), Quat(0, 0, 0.0174524f, 0.9998477f), Vec3(0.9f, 0.9f, 0.9f));
+}
+
+
+/// THE INSTRUMENT's CONTROL: the input arm shows the background and the cube at their designed codes.
+static bool inputCodes(const Image &in, int bgCode, int cubeCode, const char *what)
+{
+    const int bg = codeAt(in, 2, 2), cube = codeAt(in, kSize / 2, kSize / 2);
+    CHECK(bg == bgCode && cube == cubeCode, "the input arm draws %s: background %d (asked %d), cube %d (asked %d)",
+          what, bg, bgCode, cube, cubeCode);
+    return bg == bgCode && cube == cubeCode;
 }
 
 // ---- hold ------------------------------------------------------------------------------------------------------------
@@ -195,24 +286,30 @@ static int hold()
     std::printf("== engine.smaa_smooth_hold: a one-code step's output step is bounded; the hold converges to plain SMAA\n");
     Engineered x;
     if (!boot(x, "test-engine-smaa-smooth-hold-ogre.log")) return 1;
-    const MaterialId mat = addCube(x, kBelowCode, 0.0f, 0.9f);
-    View *sv = makeView(x, "smooth", AaMethod::SmaaSmoothed, kBackgroundCode);
-    View *pv = makeView(x, "plain", AaMethod::Smaa, kBackgroundCode);
-    View *nv = makeView(x, "input", AaMethod::None, kBackgroundCode);
-    if (!sv || !pv || !nv) return 1;
-    for (View *v : { sv, pv, nv }) enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    addBrightCube(x);
+    View *pv = makeView(x, "plain", AaMethod::Smaa, kBgEdge);
+    View *nv = makeView(x, "input", AaMethod::None, kBgEdge);
+    if (!pv || !nv) return 1;
+    for (View *v : { pv, nv }) enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    Levels lv;
+    if (!calibrate(x, { pv, nv }, nv, pv, lv, false)) { shutdown(x); return 1; }
+    // THE SMOOTHED ARM, born after the calibration (its history holds none of the probes' edges)
+    View *sv = makeView(x, "smooth", AaMethod::SmaaSmoothed, kBgEdge);
+    if (!sv) return 1;
+    enginetest::testCameraLookAt(sv, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    setExposure({ sv, pv, nv }, lv.noEdge);
     enginetest::frames(x.e, kSettleFrames);
     Image s0, p0, n0;
     if (!read(sv, s0) || !read(pv, p0) || !read(nv, n0)) { std::printf("FAIL: read\n"); return 1; }
-    if (!inputCodes(n0, kBelowCode, kSize / 2, "the edge under the threshold")) { shutdown(x); return 1; }
+    if (!inputCodes(n0, lv.bgNoEdge, lv.cube, "the edge under the threshold")) { shutdown(x); return 1; }
     CHECK(differing(s0, p0) == 0, "settled under the threshold: smoothed equals plain (%d px differ)", differing(s0, p0));
 
     // THE RUN: frames 1-3 the step (29, 28, 29 codes of contrast), then the hold at 29 until convergence + 1.
-    const int steps[3] = { kAboveCode, kBelowCode, kAboveCode };
+    const float steps[3] = { lv.edge, lv.noEdge, lv.edge };
     std::vector<Image> S{ s0 }, P{ p0 }, N{ n0 };
     int converged = -1, duringStep = 0;
     for (int t = 1; t <= 3 + kConvergeBound + 1; ++t) {
-        if (t <= 3) setCode(x, mat, steps[t - 1]);
+        if (t <= 3) setExposure({ sv, pv, nv }, steps[t - 1]);
         enginetest::frames(x.e, 1);
         Image si, pi, ni;
         if (!read(sv, si) || !read(pv, pi) || !read(nv, ni)) { std::printf("FAIL: read at frame %d\n", t); return 1; }
@@ -228,7 +325,7 @@ static int hold()
     const int frames = int(S.size()) - 1;
     std::printf("    plain SMAA changed the input at %d px settled (under the threshold) and %d px at the hold (over it)\n",
                 differing(P.front(), N.front()), differing(P.back(), N.back()));
-    CHECK(inputCodes(N.back(), kAboveCode, kSize / 2, "the edge over the threshold at the hold"), "(the hold's input)");
+    CHECK(inputCodes(N.back(), lv.bgEdge, lv.cube, "the edge over the threshold at the hold"), "(the hold's input)");
 
     // THE BOUND, per pixel and frame.
     int worstFw = 0, over = 0, worstExcess = 0;
@@ -316,33 +413,33 @@ static int pixelGate()
     std::printf("== engine.smaa_smooth_pixel_gate: a pixel whose input moves past the dead-band takes plain SMAA at once\n");
     Engineered x;
     if (!boot(x, "test-engine-smaa-smooth-pixel-ogre.log")) return 1;
-    const MaterialId a = addCube(x, kBelowCode, -0.8f, 0.6f);
-    const MaterialId b = addCube(x, kBelowCode, 0.8f, 0.6f);
-    View *sv = makeView(x, "smooth", AaMethod::SmaaSmoothed, kBackgroundCode);
-    View *pv = makeView(x, "plain", AaMethod::Smaa, kBackgroundCode);
-    View *nv = makeView(x, "input", AaMethod::None, kBackgroundCode);
-    if (!sv || !pv || !nv) return 1;
-    for (View *v : { sv, pv, nv }) enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    addBrightCube(x);
+    View *pv = makeView(x, "plain", AaMethod::Smaa, kBgEdge);
+    View *nv = makeView(x, "input", AaMethod::None, kBgEdge);
+    if (!pv || !nv) return 1;
+    for (View *v : { pv, nv }) enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    Levels lv;
+    if (!calibrate(x, { pv, nv }, nv, pv, lv, true)) { shutdown(x); return 1; }
+    View *sv = makeView(x, "smooth", AaMethod::SmaaSmoothed, kBgEdge);   // (born after the calibration's probes)
+    if (!sv) return 1;
+    enginetest::testCameraLookAt(sv, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    setExposure({ sv, pv, nv }, lv.noEdge);
     enginetest::frames(x.e, kSettleFrames);
-    // Where the cubes' centres fall: the cube at +-0.8 m at 3 m, the 45-degree fov.
-    const float half = 3.0f * std::tan(22.5f * 3.14159265f / 180.0f);
-    const unsigned ax = unsigned((0.5f - 0.8f / (2.0f * half)) * kSize), bx = unsigned((0.5f + 0.8f / (2.0f * half)) * kSize);
     Image n0;
-    if (!read(nv, n0) || !inputCodes(n0, kBelowCode, ax, "cube A under the threshold") ||
-        !inputCodes(n0, kBelowCode, bx, "cube B under the threshold")) { shutdown(x); return 1; }
-    // Both cubes one code up (both smoothing toward the new edge), three frames.
-    setCode(x, a, kAboveCode);
-    setCode(x, b, kAboveCode);
+    if (!read(nv, n0) || !inputCodes(n0, lv.bgNoEdge, lv.cube, "the edge under the threshold")) { shutdown(x); return 1; }
+    // The background one code down: the cube's outline becomes an edge and every edge texel smooths toward it, three
+    // frames (the cube's pixels keep their luma: saturated, no scene edit).
+    setExposure({ sv, pv, nv }, lv.edge);
     enginetest::frames(x.e, 3);
     Image nBefore;
     if (!read(nv, nBefore)) { std::printf("FAIL: read\n"); return 1; }
-    // Cube B's input jumps 40 codes: past the dead-band (12.75 codes at preset 2).
-    const int jump = kAboveCode + 40;
-    setCode(x, b, jump);
+    // The background's input jumps 40 codes darker: past the dead-band (12.75 codes at preset 2), the edge kept (69
+    // codes of contrast). The cube's own pixels do not move: their texels keep their history.
+    setExposure({ sv, pv, nv }, lv.jump);
     enginetest::frames(x.e, 1);
     Image si, pi, ni;
     if (!read(sv, si) || !read(pv, pi) || !read(nv, ni)) { std::printf("FAIL: read\n"); return 1; }
-    CHECK(inputCodes(ni, jump, bx, "cube B past the dead-band"), "(the jump)");
+    CHECK(inputCodes(ni, lv.bgJump, lv.cube, "the background past the dead-band"), "(the jump)");
     // MOVED: the texel's input luma moved past the dead-band (the shader's own test, in display codes: SMAA's threshold
     // 0.1 / 2 of luma = 12.75 codes; grey, so the luma is the code).
     const auto moved = [&](int qx, int qy) {
@@ -363,7 +460,7 @@ static int pixelGate()
             if (all) {
                 ++judged;
                 if (d != 0) ++wrong;
-            } else if (d != 0 && px < int(kSize / 2)) {
+            } else if (d != 0) {
                 ++keptA;
             }
         }
@@ -375,11 +472,11 @@ static int pixelGate()
                 stepAt(pi, ni, unsigned(px), unsigned(py)) != 0)
                 ++judgedEdge;
     std::printf("    every texel its blend reads moved past the dead-band: %d px (%d of them where plain SMAA blends); "
-                "differing from plain there: %d; cube A's side differing from plain: %d px\n", judged, judgedEdge, wrong,
+                "differing from plain there: %d; the rest differing from plain (its history kept): %d px\n", judged, judgedEdge, wrong,
                 keptA);
     CHECK(judgedEdge > 0, "the instrument: plain SMAA blends %d of the moved pixels (an edge's weights are judged)",
           judgedEdge);
-    CHECK(keptA > 0, "the rest keeps its history: cube A's pixels still differ from plain (%d px)", keptA);
+    CHECK(keptA > 0, "the rest keeps its history: the cube's edge texels still differ from plain (%d px)", keptA);
     CHECK(wrong == 0, "every moved pixel equals plain SMAA in the frame its input moved (%d of %d differ)", wrong, judged);
     shutdown(x);
     std::printf("engine.smaa_smooth_pixel_gate: %s\n", failures ? "FAIL" : "PASS");
@@ -392,17 +489,23 @@ static int shot()
     std::printf("== engine.smaa_smooth_shot: a single shot asking the smoothed SMAA draws plain SMAA, exact codes\n");
     Engineered x;
     if (!boot(x, "test-engine-smaa-smooth-shot-ogre.log")) return 1;
-    const MaterialId mat = addCube(x, kBelowCode, 0.0f, 0.9f);
-    View *shotView = makeView(x, "shot", AaMethod::SmaaSmoothed, kBackgroundCode, PictureHistory::SingleShot);
-    View *pv = makeView(x, "plain", AaMethod::Smaa, kBackgroundCode);
-    View *cv = makeView(x, "frames", AaMethod::SmaaSmoothed, kBackgroundCode);
-    View *nv = makeView(x, "input", AaMethod::None, kBackgroundCode);
-    if (!shotView || !pv || !cv || !nv) return 1;
-    for (View *v : { shotView, pv, cv, nv }) enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    addBrightCube(x);
+    View *pv = makeView(x, "plain", AaMethod::Smaa, kBgEdge);
+    View *nv = makeView(x, "input", AaMethod::None, kBgEdge);
+    if (!pv || !nv) return 1;
+    for (View *v : { pv, nv }) enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    Levels lv;
+    if (!calibrate(x, { pv, nv }, nv, pv, lv, false)) { shutdown(x); return 1; }
+    // the smoothed arms, born after the calibration's probes
+    View *shotView = makeView(x, "shot", AaMethod::SmaaSmoothed, kBgEdge, PictureHistory::SingleShot);
+    View *cv = makeView(x, "frames", AaMethod::SmaaSmoothed, kBgEdge);
+    if (!shotView || !cv) return 1;
+    for (View *v : { shotView, cv }) enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    setExposure({ shotView, pv, cv, nv }, lv.noEdge);
     enginetest::frames(x.e, kSettleFrames);
     Image n0;
-    if (!read(nv, n0) || !inputCodes(n0, kBelowCode, kSize / 2, "the edge under the threshold")) { shutdown(x); return 1; }
-    setCode(x, mat, kAboveCode);
+    if (!read(nv, n0) || !inputCodes(n0, lv.bgNoEdge, lv.cube, "the edge under the threshold")) { shutdown(x); return 1; }
+    setExposure({ shotView, pv, cv, nv }, lv.edge);
     int worstShot = 0, control = 0;
     for (int t = 1; t <= 3; ++t) {
         enginetest::frames(x.e, 1);
@@ -424,23 +527,30 @@ static int shot()
 // `rects` false: NINE movers, one more than the rects an eye holds (K = 8) - the reset's WHOLESALE path; true: ONE mover
 // (no sun, no GI: the list holds its one swept box a frame) - the PER-REGION path, the rect placed in the upper half so
 // a rect placed upside down misses it.
-static int mover(bool rects)
+static int moverCase(bool rects, bool letterbox)
 {
     const char *row = rects ? "engine.smaa_smooth_mover_rect" : "engine.smaa_smooth_mover";
-    std::printf("== %s: a moved object shows at once - camera still, %s along its edge\n", row,
-                rects ? "one mover slides" : "nine movers slide");
+    std::printf("== %s%s: a moved object shows at once - camera still, %s along its edge\n", row,
+                letterbox ? " (letterboxed)" : "", rects ? "one mover slides" : "nine movers slide");
+    // THE LETTERBOX CASE (the final read's B1): a 384 x 128 target, the camera constraining a 1:1 aspect - the picture
+    // drawn in the centre 128 x 128 (bars left and right: chain::letterboxRect), the mover right of the picture's
+    // centre (ndc.x ~ 0.6). A rect mapped over the whole target lands ~77 px right of the mover, past SMAA's reach (33 px
+    // at preset 2) and the mover's own width - it misses; mapped through the picture's rect, it covers it.
+    const unsigned width = letterbox ? 3u * kSize : kSize;
     Engineered x;
-    if (!boot(x, rects ? "test-engine-smaa-smooth-mover-rect-ogre.log" : "test-engine-smaa-smooth-mover-ogre.log")) return 1;
+    if (!boot(x, letterbox ? "test-engine-smaa-smooth-mover-lb-ogre.log"
+                           : rects ? "test-engine-smaa-smooth-mover-rect-ogre.log" : "test-engine-smaa-smooth-mover-ogre.log"))
+        return 1;
     const MeshId cube = x.s->createMesh(enginetest::unitCubeMesh());
     PbrParams glow;
     glow.albedo = Colour(0, 0, 0);
     glow.emissive = Colour(1, 1, 1);
     const MaterialId mat = x.s->createPbrMaterial(glow);
     const Quat tilt(0, 0, 0.0174524f, 0.9998477f);   // 2 degrees: long near-horizontal runs
-    const Vec3 size = rects ? Vec3(0.8f, 0.4f, 0.4f) : Vec3(0.36f, 0.16f, 0.16f);
+    const Vec3 size = letterbox ? Vec3(0.3f, 0.2f, 0.2f) : rects ? Vec3(0.8f, 0.4f, 0.4f) : Vec3(0.36f, 0.16f, 0.16f);
     const int kMovers = rects ? 1 : 9;
     NodeId movers[9] = {};
-    float atX = rects ? -0.5f : -0.75f;
+    float atX = letterbox ? 0.6f : rects ? -0.5f : -0.75f;
     bool built = true;
     const auto place = [&]() {
         for (int m = 0; m < kMovers; ++m)
@@ -453,10 +563,15 @@ static int mover(bool rects)
         built = built && x.s->attachMesh(movers[m], cube, mat);
     }
     place();
-    View *sv = makeView(x, "smooth", AaMethod::SmaaSmoothed, 0);
-    View *pv = makeView(x, "plain", AaMethod::Smaa, 0);
+    View *sv = makeView(x, "smooth", AaMethod::SmaaSmoothed, 0, PictureHistory::Frames, width);
+    View *pv = makeView(x, "plain", AaMethod::Smaa, 0, PictureHistory::Frames, width);
     if (!built || !sv || !pv) return 1;
-    for (View *v : { sv, pv }) enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    for (View *v : { sv, pv }) {
+        CameraDesc c = enginetest::testCameraDescLookAt(Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+        c.constrainAspect = letterbox;
+        c.aspect = 1.0f;
+        v->setCamera(c);
+    }
     enginetest::frames(x.e, kSettleFrames);
     Image si, pi;
     if (!read(sv, si) || !read(pv, pi)) { std::printf("FAIL: read\n"); return 1; }
@@ -489,8 +604,8 @@ static int mover(bool rects)
             regionsSeen = t == 1 ? movesListed : (rects ? std::max(regionsSeen, movesListed) : std::min(regionsSeen, movesListed));
         }
         int w = 0;
-        for (unsigned py = 0; py < kSize; ++py)
-            for (unsigned px = 0; px < kSize; ++px) w = std::max(w, stepAt(si, pi, px, py));
+        for (unsigned py = 0; py < si.height; ++py)
+            for (unsigned px = 0; px < si.width; ++px) w = std::max(w, stepAt(si, pi, px, py));
         if (t <= 20) { worst = std::max(worst, w); moved = std::min(moved, differing(pi, pPrev)); }
         else worstAfter = std::max(worstAfter, w);
         if (t == 1 || t == 10 || t == 20 || t > 20)
@@ -512,7 +627,67 @@ static int mover(bool rects)
     CHECK(worstAfter <= kDeadBandCodes, "the frames after the stop within the dead-band of plain SMAA (worst %d codes, "
           "bar %d)", worstAfter, kDeadBandCodes);
     shutdown(x);
-    std::printf("%s: %s\n", row, failures ? "FAIL" : "PASS");
+    return failures ? 1 : 0;
+}
+
+// `rects`: the one-mover row runs its case twice - the camera filling its target, then letterboxed (the final read's
+// B1: the rects map through the picture's rect).
+static int mover(bool rects)
+{
+    moverCase(rects, false);
+    if (rects) moverCase(true, true);
+    std::printf("%s: %s\n", rects ? "engine.smaa_smooth_mover_rect" : "engine.smaa_smooth_mover", failures ? "FAIL" : "PASS");
+    return failures ? 1 : 0;
+}
+
+// ---- edit ------------------------------------------------------------------------------------------------------------
+/// The cube's material to display code `code` (an EDIT of the scene: a real change).
+static void setCubeCode(Engineered &x, MaterialId mat, int code)
+{
+    PbrParams glow;
+    glow.albedo = Colour(0, 0, 0);
+    const float l = linearOf(code);
+    glow.emissive = Colour(l, l, l);
+    x.s->setPbrMaterial(mat, glow);
+}
+
+static int edit()
+{
+    std::printf("== engine.smaa_smooth_edit: a material edit is a real change - plain SMAA in its frame, never smoothed\n");
+    Engineered x;
+    if (!boot(x, "test-engine-smaa-smooth-edit-ogre.log")) return 1;
+    const MaterialId mat = addCube(x, kCubeCode - 1, 0.0f, 0.9f);   // 28 codes over the background: no edge
+    View *sv = makeView(x, "smooth", AaMethod::SmaaSmoothed, kBgEdge);
+    View *pv = makeView(x, "plain", AaMethod::Smaa, kBgEdge);
+    if (!sv || !pv) return 1;
+    for (View *v : { sv, pv }) enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    enginetest::frames(x.e, kSettleFrames);
+    // THE EDITS: the cube's emissive one code up and down (29, 28, 29 codes of contrast: SMAA's edge flips each frame),
+    // each a material edit in a scene with no GI - no region names it, so the reset is the fallback's (the scene's
+    // material edit serial: wholesale). THE LAW: every frame of the edits and the two after equals plain SMAA exactly.
+    const int steps[3] = { kCubeCode, kCubeCode - 1, kCubeCode };
+    int worst = 0, flips = 0;
+    Image pPrev;
+    if (!read(pv, pPrev)) { std::printf("FAIL: read\n"); return 1; }
+    for (int t = 1; t <= 5; ++t) {
+        if (t <= 3) setCubeCode(x, mat, steps[t - 1]);
+        enginetest::frames(x.e, 1);
+        Image si, pi;
+        if (!read(sv, si) || !read(pv, pi)) { std::printf("FAIL: read at frame %d\n", t); return 1; }
+        const int d = differing(si, pi);
+        int step = 0;
+        for (unsigned py = 0; py < pi.height; ++py)
+            for (unsigned px = 0; px < pi.width; ++px) step = std::max(step, stepAt(pi, pPrev, px, py));
+        std::printf("    frame %d: smoothed vs plain %d px; the plain picture's largest step %d codes\n", t, d, step);
+        worst = std::max(worst, d);
+        if (t <= 3 && step >= 4) ++flips;
+        pPrev = std::move(pi);
+    }
+    CHECK(flips == 3, "the instrument: each edit flips plain SMAA's edge (a step of 4 codes or more on %d of 3 frames)",
+          flips);
+    CHECK(worst == 0, "every frame of the edits and after equals plain SMAA exactly (worst %d px differ)", worst);
+    shutdown(x);
+    std::printf("engine.smaa_smooth_edit: %s\n", failures ? "FAIL" : "PASS");
     return failures ? 1 : 0;
 }
 
@@ -525,6 +700,7 @@ int main(int argc, char **argv)
     if (std::strcmp(mode, "shot") == 0) return shot();
     if (std::strcmp(mode, "mover") == 0) return mover(false);
     if (std::strcmp(mode, "mover_rect") == 0) return mover(true);
-    std::printf("usage: test_engine_smaa_smooth hold|motion|pixel_gate|shot|mover|mover_rect\n");
+    if (std::strcmp(mode, "edit") == 0) return edit();
+    std::printf("usage: test_engine_smaa_smooth hold|motion|pixel_gate|shot|mover|mover_rect|edit\n");
     return 2;
 }
