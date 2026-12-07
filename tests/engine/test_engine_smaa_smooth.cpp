@@ -4,21 +4,23 @@
 // PLAIN ARM a second view of the same scene in the same process (AaMethod::Smaa) - the converged picture by the method's
 // own design. Every comparison is exact display codes (RGB).
 //
-// THE NEAR-THRESHOLD EDGE (hold, pixel_gate, shot): an emissive cube 2 degrees off square (long sloped edges: SMAA's
-// sub-pixel case) on a background 28 codes darker - no edge - then the background one code darker (29 codes: an edge.
-// THE INPUT STEPS ARE THE VIEW's FIXED EXPOSURE (hdr, tonemapFixed, the dither off), never a scene edit: a material or
-// lamp edit is a REAL change and resets the smoothing (the lead's ruling, OgreView::smaaSmoothGates), and the view's
-// background rebuilds its chain (OgreView::applyBackground: a new workspace, its histories re-seeded). The exposure is
-// a uniform (ChainDesc's equality leaves it out) - the stand-in for the GI's own walk and the meter's adaptation, an
-// estimate's 1-2 code steps. The cube's emissive saturates the tonemap, so its own code holds while the background's
-// moves; the exposures are CALIBRATED at the start against the input arm (calibrate below). MEASURED at preset 2 on hard input edges, spikes/aa-profiles-1/s3/flip-probe.txt:
-// 0 px changed at 28 codes, 224 at 29 - where SMAA_THRESHOLD 0.1 alone would put the flip at 25 -> 26). That one-code
-// step is exactly what flips SMAA's weights (rtreflect.still_after_stop.hold's red: 1-2 codes in, 19-30 out). The codes are display codes: hdr off, so the chain's composite is the display encode
-// alone (OgreChain.cpp: addDisplayEncodeQuad, JahSrgb.glsl - no dither), and a linear value is the sRGB decode of its
-// code. The rows assert the input arm's codes before they judge anything (the instrument's own control).
+// THE NEAR-THRESHOLD EDGE (hold, pixel_gate, shot, lamp): an emissive cube 2 degrees off square (long sloped edges:
+// SMAA's sub-pixel case) whose emissive SATURATES the tonemap (its code C holds at every exposure), on a dark background
+// - the view's FIXED EXPOSURE (hdr, tonemapFixed, the dither off) placing the background one code either side of SMAA's
+// edge flip. THE INPUT STEPS ARE THAT EXPOSURE, never a scene edit: a material or lamp edit is a REAL change and resets
+// the smoothing (the lead's ruling, OgreView::smaaSmoothGates), and the view's background rebuilds its chain
+// (OgreView::applyBackground: a new workspace, its histories re-seeded); the exposure is a uniform (ChainDesc's
+// equality leaves it out) - the stand-in for the GI's own walk and the meter's adaptation, an estimate's 1-2 code steps.
+// THE FLIP IS MEASURED, NOT ASSUMED: calibrate (below) bisects the exposure against the input arm (AA none) and the plain
+// arm for the darkest background with no edge and the one a code darker with one (through the HDR chain: 55 codes of
+// contrast, cube 255 / background 200 - not the 29 the plain encode flips at, spikes/aa-profiles-1/s3/flip-probe.txt:
+// cause unverified). The smoothed arms are born after the calibration's probes (their histories hold none of them).
+// That one-code step is exactly what flips SMAA's weights (rtreflect.still_after_stop.hold's red: 1-2 codes in, 19-30
+// out). The codes are display codes; the rows assert the input arm's codes before they judge anything (the instrument's
+// own control). The edit row keeps the plain encode (hdr off): its cube 88 / 89 on a background of 60, the edit its step.
 //
 //   hold        engine.smaa_smooth_hold - THE STEP IS BOUNDED AND THE HOLD CONVERGES EXACTLY (the spec's (a), [R 14]).
-//               The input stepped by one code for three frames (29, 28, 29 codes of contrast) then held. Per pixel and
+//               The input stepped by one code for three frames (edge, none, edge: the calibrated exposures) then held. Per pixel and
 //               frame: |S_t - S_t-1| <= ceil(F_w / 16) + dIn_t + 1, where
 //                 F_w  = the pixel's largest plain-arm step over the run: the weight flip's effect on the output plus the
 //                        input's own (|P_t - P_t-1| <= F_w(weights) + dIn by the triangle inequality, so this F_w bounds
@@ -40,7 +42,7 @@
 //               pixel at 1 m) -> every moving frame equals the plain arm, exact. CONTROL: the plain picture moves each
 //               frame. RED ONCE: the view gate removed (the eye always open).
 //   pixel_gate  engine.smaa_smooth_pixel_gate - AN INPUT PAST THE DEAD-BAND SHOWS AT ONCE (PREFLIGHT-2 § 3.5's twin,
-//               the lead's yes): the camera still, the near-threshold cube's outline made an edge by the background's
+//               the lead's yes): the camera still, the near-threshold cube's outline made an edge by the exposure's
 //               one-code step (every edge texel smoothing), then three frames later the background's input jumps 40
 //               codes (past the dead-band, the edge kept): every pixel whose blend reads only weights of moved texels
 //               (READS: the pixel, its right neighbour and its two vertical ones all moved past the dead-band, per the
@@ -64,12 +66,18 @@
 //               no GI (no region names the edit: the reset is the fallback's, the scene's material edit serial) - every
 //               frame equals plain SMAA exactly. CONTROL: each edit flips plain SMAA. RED ONCE: the fallback without the
 //               edit serials (Studio dcc7f7e6e's code).
+//   lamp        engine.smaa_smooth_lamp - A LAMP WRITE IS A REAL CHANGE (the lead's ruling, the final read): the hold's
+//               one-code step with a write on a lamp that lights nothing visible (its range over the cube) in the same
+//               frame equals plain SMAA (the write's Lamp box resets its rect - a scene with no GI lists it too); the
+//               step back without a write differs (the CONTROL: the smoothing engaged). RED ONCE: the light-write reset
+//               removed (the Lamp kinds and the light write serial both).
 //   shot        engine.smaa_smooth_shot - A SINGLE SHOT IS PLAIN SMAA (the spec's (d), [R 11]): a view born
 //               PictureHistory::SingleShot asking SmaaSmoothed equals the plain arm on every frame through the one-code
 //               step. CONTROL: a Frames view asking SmaaSmoothed differs from the plain arm in the same frames. RED ONCE:
 //               the single shot smoothing (OgreView::chainDesc's line removed).
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiStatus.h"
+#include "jahshaka/engine/Lights.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Pictures.h"
 #include "../support/enginetesthelpers.h"
@@ -304,7 +312,7 @@ static int hold()
     if (!inputCodes(n0, lv.bgNoEdge, lv.cube, "the edge under the threshold")) { shutdown(x); return 1; }
     CHECK(differing(s0, p0) == 0, "settled under the threshold: smoothed equals plain (%d px differ)", differing(s0, p0));
 
-    // THE RUN: frames 1-3 the step (29, 28, 29 codes of contrast), then the hold at 29 until convergence + 1.
+    // THE RUN: frames 1-3 the step (edge, none, edge), then the hold at the edge until convergence + 1.
     const float steps[3] = { lv.edge, lv.noEdge, lv.edge };
     std::vector<Image> S{ s0 }, P{ p0 }, N{ n0 };
     int converged = -1, duringStep = 0;
@@ -691,6 +699,65 @@ static int edit()
     return failures ? 1 : 0;
 }
 
+// ---- lamp ------------------------------------------------------------------------------------------------------------
+static int lamp()
+{
+    std::printf("== engine.smaa_smooth_lamp: a lamp write is a real change - plain SMAA in its frame, never smoothed\n");
+    Engineered x;
+    if (!boot(x, "test-engine-smaa-smooth-lamp-ogre.log")) return 1;
+    addBrightCube(x);
+    // THE LAMP: a point light at the cube, its range (1 m) over it, that lights nothing visible (the cube's albedo is
+    // black, the background unlit): its write moves no pixel. MEASURED: a scene with no GI still lists the write's Lamp
+    // box (its range sphere, old joined with new), so the reset is that box's rect (it covers the cube); the scene's
+    // light write serial is the fallback for a write the list does not carry.
+    const NodeId lampNode = x.s->createNode();
+    x.s->setNodeTransform(lampNode, Vec3(0, 0, 0), Quat(0, 0, 0, 1), Vec3(1, 1, 1));
+    LightDesc light;
+    light.type = LightType::Point;
+    light.intensity = 1.0f;
+    light.range = 1.0f;
+    const bool lit = x.s->setLight(lampNode, light);
+    View *pv = makeView(x, "plain", AaMethod::Smaa, kBgEdge);
+    View *nv = makeView(x, "input", AaMethod::None, kBgEdge);
+    if (!lit || !pv || !nv) return 1;
+    for (View *v : { pv, nv }) enginetest::testCameraLookAt(v, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    Levels lv;
+    if (!calibrate(x, { pv, nv }, nv, pv, lv, false)) { shutdown(x); return 1; }
+    View *sv = makeView(x, "smooth", AaMethod::SmaaSmoothed, kBgEdge);   // (born after the calibration's probes)
+    if (!sv) return 1;
+    enginetest::testCameraLookAt(sv, Vec3(0, 0, 3.0f), Vec3(0, 0, 0));
+    setExposure({ sv, pv, nv }, lv.noEdge);
+    enginetest::frames(x.e, kSettleFrames);
+    // FRAME A: the one-code input step (the edge appears) WITH a lamp write in the same frame - a real change: the
+    // reset (the Lamp box's rect over the cube) - plain SMAA in the frame.
+    // FRAME B, THE CONTROL: the step back WITHOUT a write - the smoothing engaged: it differs from plain.
+    int lampsListed = 0;
+    const auto step = [&](float e, bool write) {
+        setExposure({ sv, pv, nv }, e);
+        if (write) {
+            light.intensity += 1.0f;
+            x.s->setLight(lampNode, light);
+        }
+        enginetest::frames(x.e, 1);
+        GiChangedRegions list;
+        if (write && x.s->giChangedRegions(list) && list.available)
+            for (const GiChangedRegion &r : list.regions)
+                lampsListed += r.kind == GiRegionKind::Lamp || r.kind == GiRegionKind::LampShadow ? 1 : 0;
+        Image si, pi;
+        return read(sv, si) && read(pv, pi) ? differing(si, pi) : -1;
+    };
+    const int withWrite = step(lv.edge, true);
+    const int without = step(lv.noEdge, false);
+    std::printf("    frame A (the step and a lamp write): smoothed vs plain %d px; frame B (the step back, no write): %d px; "
+                "lamp boxes listed with the write: %d\n", withWrite, without, lampsListed);
+    CHECK(lampsListed == 1, "the instrument: the write lists its Lamp box (%d)", lampsListed);
+    CHECK(without > 0, "the control: a step with no write smooths - it differs from plain (%d px)", without);
+    CHECK(withWrite == 0, "the frame of a lamp write equals plain SMAA exactly (%d px differ)", withWrite);
+    shutdown(x);
+    std::printf("engine.smaa_smooth_lamp: %s\n", failures ? "FAIL" : "PASS");
+    return failures ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *mode = argc > 1 ? argv[1] : "";
@@ -701,6 +768,7 @@ int main(int argc, char **argv)
     if (std::strcmp(mode, "mover") == 0) return mover(false);
     if (std::strcmp(mode, "mover_rect") == 0) return mover(true);
     if (std::strcmp(mode, "edit") == 0) return edit();
-    std::printf("usage: test_engine_smaa_smooth hold|motion|pixel_gate|shot|mover|mover_rect|edit\n");
+    if (std::strcmp(mode, "lamp") == 0) return lamp();
+    std::printf("usage: test_engine_smaa_smooth hold|motion|pixel_gate|shot|mover|mover_rect|edit|lamp\n");
     return 2;
 }

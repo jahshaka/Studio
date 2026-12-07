@@ -294,7 +294,8 @@ set_tests_properties(engine.smaa_preset_picture PROPERTIES TIMEOUT 60 LABELS "en
 # view born PictureHistory::SingleShot asking the smoothed SMAA draws plain SMAA; engine.smaa_smooth_mover - a mover
 # sliding along its edge, camera still, stays within the dead-band of plain SMAA on every frame and after the stop (nine
 # movers: the wholesale path; engine.smaa_smooth_mover_rect, one mover: the per-region path, filled then letterboxed);
-# engine.smaa_smooth_edit - a material edit is a real change: plain SMAA in its frame.
+# engine.smaa_smooth_edit - a material edit is a real change: plain SMAA in its frame; engine.smaa_smooth_lamp - so is a
+# lamp write.
 add_executable(test_engine_smaa_smooth test_engine_smaa_smooth.cpp)
 set_target_properties(test_engine_smaa_smooth PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
@@ -333,6 +334,10 @@ jah_gpu_row(engine.smaa_smooth_edit CLASS engine FRAMES 11
          COMMAND test_engine_smaa_smooth edit
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.smaa_smooth_edit PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.smaa_smooth_lamp CLASS engine FRAMES 37
+         COMMAND test_engine_smaa_smooth lamp
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.smaa_smooth_lamp PROPERTIES TIMEOUT 60 LABELS "engine")
 # engine.custom_piece_cached (SHADER-REDS, the in-frame compile class) - A GRAPH MATERIAL's PERMUTATIONS COME BACK FROM
 # THE SHADER CACHE: two engines on the fixture's own cache (emptied at its start), a lit cube, then a custom piece set on
 # its material; the second engine's frames compile 0 of the piece's permutations (the entries its load kept aside come
