@@ -10,8 +10,8 @@
 # sub-directory a bake format), re-baking a stale shell in place and skipping a current one (a no-op on a warm cache).
 #
 # WHAT IT DOES: builds the tool target tests/scale/scale_assets_gen (EXCLUDE_FROM_ALL: no ordinary build compiles it) in
-# <build-dir> at nice 19 / ionice idle under the box's build-slot.sh --run (BUILD-PLACE-1: its place for the build's life, its
-# measured width; the lead repo's tool: JAH_LEAD_ROOT, else the user's ~/Developer), then runs it at the same priority with
+# <build-dir> at nice 19 / ionice idle under the build server's `build-run` (BUILD-PLACE-1, RULINGS 20: one ninja a build dir,
+# the box's measured width; this repo's own buildserver/job.sh), then runs it at the same priority with
 # the counts given (default: every shell a row reads). The tool prints one line a shell: its bake seconds, seconds per million triangles, the DAG stage, the blob,
 # the levels and the process's peak memory.
 #   --force    re-bake even a current shell
@@ -35,9 +35,10 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-slot="${JAH_LEAD_ROOT:-$(getent passwd "$(id -u)" | cut -d: -f6)/Developer}/scripts/lead/build-slot.sh"
-[[ -f $slot ]] || { echo "REFUSED: no build-slot.sh at $slot (the box's lead tools place every build: JAH_LEAD_ROOT)" >&2; exit 2; }
-bash "$slot" "$(cd "$(dirname "$0")/.." && pwd)" --build "$build" --run nice -n 19 ionice -c 3 cmake --build "$build" --target scale_assets_gen
+tree="$(cd "$(dirname "$0")/.." && pwd)"
+job="$tree/buildserver/job.sh"
+[[ -f $job ]] || { echo "REFUSED: no build server client at $job (every build of a tree runs through its build-run)" >&2; exit 2; }
+bash "$job" build-run "$tree" --build "$build" -- nice -n 19 ionice -c 3 cmake --build "$build" --target scale_assets_gen
 exe="$build/tests/scale/scale_assets_gen"
 [[ -x "$exe" ]] || { echo "REFUSED: the build made no $exe" >&2; exit 2; }
 QT_QPA_PLATFORM=offscreen nice -n 19 ionice -c 3 "$exe" "${args[@]}"

@@ -1,6 +1,6 @@
 """BUILD-SERVER-1 STAGE 2b, THE MOVE (the server's home is the Studio repo's buildserver/): the ONE variable that reaches the lead
-repo, `job.sh install` from the trunk's integration tree - fed inputs, temp dirs and this tree's own files only (no box, no
-card, no service, no clock).
+repo, `job.sh install` from the trunk's integration tree, and the four Studio scripts that call `build-run` by a repo-relative
+path - fed inputs, temp dirs and this tree's own files only (no box, no card, no service, no clock).
 Run: python3 -I -m unittest discover -s buildserver/tests/unit -v"""
 import os
 import shutil
@@ -80,6 +80,23 @@ class InstallFromTheTrunk(unittest.TestCase):
                 mock.patch.object(jobd.subprocess, "run", side_effect=lambda c: (ran.append(c), subprocess.CompletedProcess(c, 0))[1]):
             self.assertEqual(jobd.install([]), 2)   # (no integration tree: refused, nothing run)
         self.assertEqual(ran, [])
+
+
+# THE FOUR STUDIO SCRIPTS THAT BUILD BESIDE THE SERVER (RULINGS 20): each calls <its repo>/buildserver/job.sh build-run by a path
+# from its own location (the Studio tree; irisgl's build-ogre.sh through its superproject), never the lead repo's bridge
+CALLERS = ("irisgl/scripts/build-ogre.sh", "scripts/row_targets.py", "scripts/sanitize.sh", "scripts/scale-shells.sh")
+
+
+class TheFourCallers(unittest.TestCase):
+    def test_each_calls_build_run_by_a_repo_relative_path(self):
+        root = os.path.dirname(SERVER)
+        for rel in CALLERS:
+            with open(os.path.join(root, rel)) as f:
+                text = f.read()
+            self.assertIn("buildserver/job.sh", text.replace('"buildserver", "job.sh"', "buildserver/job.sh"), rel)
+            self.assertIn("build-run", text, rel)
+            for gone in ("build-slot", "JAH_LEAD_ROOT", "scripts/lead"):
+                self.assertNotIn(gone, text, f"{rel} still names {gone}")
 
 
 if __name__ == "__main__":

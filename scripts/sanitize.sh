@@ -71,8 +71,6 @@ Environment:
   JAH_SAN_NO_BUILD=1  skip the build step (run what is there)
   JAH_SAN_BUILD_ONLY=1  configure/build only, run nothing (the ship builds the tsan
                       lane under ionice, then runs it without: IONICE-1)
-  JAH_LEAD_ROOT       the lead repo whose scripts/lead/build-slot.sh places every
-                      build (default: the user's ~/Developer)
   DISPLAY             REQUIRED by the lsan lane: its app-spawning rows boot
                       Jahshaka — your own Xvfb, never a shared session, under
                       the card lock (scripts/gpu-exclusive.sh).
@@ -94,12 +92,11 @@ COMMON_CMAKE_ARGS=(
 
 die() { echo "sanitize: $*" >&2; exit 1; }
 
-# THE BUILD's PLACE AND WIDTH (BUILD-PLACE-1; URGENT #66, #192, the lead's ruling 25): every build here runs under the box's
-# build-slot.sh --run - its place held for the build's life only (at most two builds on the box, one ninja a build dir), the
-# box's measured width and ninja's load throttle appended to the command. The lead repo's tool, found as rig.sh finds the box
-# root: JAH_LEAD_ROOT, else the user's own ~/Developer (never $HOME: a rig call's HOME is its data root).
-SLOT="${JAH_LEAD_ROOT:-$(getent passwd "$(id -u)" | cut -d: -f6)/Developer}/scripts/lead/build-slot.sh"
-slot() { [ -f "$SLOT" ] || die "no build-slot.sh at $SLOT (the box's lead tools place every build: JAH_LEAD_ROOT)"; bash "$SLOT" "$REPO_ROOT" "$@"; }
+# THE BUILD's WIDTH AND ONE NINJA A BUILD DIR (BUILD-PLACE-1; URGENT #66, #192; RULINGS 20): every build here runs under the
+# build server's `build-run` - it waits while another ninja builds that dir, then runs the command with the box's measured width
+# and ninja's load throttle appended. The server is this repo's own buildserver/job.sh, by its path from this script.
+JOB="$(cd "$(dirname "$0")/.." && pwd)/buildserver/job.sh"
+slot() { [ -f "$JOB" ] || die "no build server client at $JOB (every build of a tree runs through its build-run)"; bash "$JOB" build-run "$REPO_ROOT" "$@"; }
 
 # ---------------------------------------------------------------------------
 # The leak lane.
@@ -133,8 +130,8 @@ run_lsan() {
     jah_rig_display "${DISPLAY:-}" || [ -n "${JAH_SAN_BUILD_ONLY:-}" ] \
         || die "DISPLAY='${DISPLAY:-}' is not a rig display (60-99; :0 is the OWNER's): the lane's app-spawning rows boot Jahshaka - $REPO_ROOT/scripts/rig.sh up, then DISPLAY=\$($REPO_ROOT/scripts/rig.sh display) and this line again"
     if [ -z "${JAH_SAN_NO_BUILD:-}" ]; then
-        echo "sanitize: building $BUILD_DIR (its place and width: build-slot.sh, said in the log)"
-        slot --build "$BUILD_DIR" --run cmake --build "$BUILD_DIR" > "$BUILD_DIR/sanitize-lsan-build.log" 2>&1 \
+        echo "sanitize: building $BUILD_DIR (its width: the build server's build-run, said in the log)"
+        slot --build "$BUILD_DIR" -- cmake --build "$BUILD_DIR" > "$BUILD_DIR/sanitize-lsan-build.log" 2>&1 \
             || { grep -E 'error:' "$BUILD_DIR/sanitize-lsan-build.log" | head -40; die "build failed (see $BUILD_DIR/sanitize-lsan-build.log)"; }
     fi
     [ -n "${JAH_SAN_BUILD_ONLY:-}" ] && { echo "sanitize: built $BUILD_DIR (JAH_SAN_BUILD_ONLY)"; return 0; }
@@ -203,8 +200,8 @@ run_tsan() {
                  test_engine_monitor_pop test_engine_gpu_walk_parity)   # ...and engine.gpuscene_identity's (U4 stage 4)
     fi
     if [ -z "${JAH_SAN_NO_BUILD:-}" ]; then
-        echo "sanitize: building ${targets[*]} (its place and width: build-slot.sh, said in the log)"
-        slot --build "$TSAN_BUILD_DIR" --run cmake --build "$TSAN_BUILD_DIR" --target "${targets[@]}" \
+        echo "sanitize: building ${targets[*]} (its width: the build server's build-run, said in the log)"
+        slot --build "$TSAN_BUILD_DIR" -- cmake --build "$TSAN_BUILD_DIR" --target "${targets[@]}" \
             > "$TSAN_BUILD_DIR/sanitize-tsan-build.log" 2>&1 \
             || { grep -E 'error:' "$TSAN_BUILD_DIR/sanitize-tsan-build.log" | head -40; die "build failed (see $TSAN_BUILD_DIR/sanitize-tsan-build.log)"; }
     fi

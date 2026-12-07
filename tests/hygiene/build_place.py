@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # source.build_place (BUILD-PLACE-1; URGENT #66: two ninjas in one build dir lose its .ninja_deps - "ninja: error: failed
 # recompaction", 21 of 150 rounds, spikes/urgent-66/race-1.txt; the owner's two-build limit, PROCESS § 3 box (5)) - EVERY BUILD
-# A SCRIPT OF OURS STARTS RUNS UNDER THE BOX's PLACE: `build-slot.sh <tree> [--build <dir>] --run <the build>` (the lead repo's
-# tool: the place held for the build's life, one ninja a build dir, at most two builds, the measured width appended). A build
-# started bare runs beside another build of the same dir unasked, and past the box's two.
+# A SCRIPT OF OURS STARTS RUNS UNDER THE BUILD SERVER's `build-run`: `buildserver/job.sh build-run <tree> [--build <dir>] --
+# <the build>` (this repo's server, RULINGS 20: one ninja a build dir, the box's measured width appended). A build started bare
+# runs beside another build of the same dir unasked, at no measured width.
 #
 # WHAT IT COUNTS, exactly (every *.sh and *.py under scripts/ and irisgl/scripts/):
 #   a shell COMMAND (shlex with punctuation: split at ; && || | & ( ) and the keywords; leading VAR=value, env, nice -n N,
 #   ionice -c N, exec, command, time skipped; heredoc bodies and comments not read) or a python call's LIST LITERAL of string
 #   words (ast: the words skipped the same way) whose program is `cmake` with `--build`, or `ninja` - except ninja's read-only
 #   forms (`-n`, `-t` deps/query/inputs/targets/commands/graph/browse/compdb/missingdeps/rules/msvc). A routed build's program
-#   is build-slot.sh (or the script's own `slot` helper): its build command is an ARGUMENT, never counted.
+#   is buildserver/job.sh (or the script's own `slot` helper): its build command is an ARGUMENT, never counted.
 # THE PLACE IS FOR A BUILD DIR ANOTHER PROCESS CAN SHARE (the lead's ruling 27 (c)): a tree's build-linux, a sanitizer's, the
 # fork's - what two calls can both build. A toy's PRIVATE scratch build (a dir it made in its own temp, which nothing else
 # knows) shares nothing and needs no place: not counted, so the census reads scripts/ and irisgl/scripts/ only. The 14 such
@@ -149,16 +149,16 @@ EOF
 ninja -C "$B" -t deps
 ninja -n -C "$B"
 cmake -S . -B "$B"
-bash "$SLOT" "$T" --build "$B" --run cmake --build "$B"
-slot --build "$B" --run nice -n 19 cmake --build "$B" --target y
-bash "$SLOT" "$T" --build "$B" --run bash -c 'cmake --build "$0" "$@" && ninja -C "$0" -t cleandead' "$B"
+bash "$JOB" build-run "$T" --build "$B" -- cmake --build "$B"
+slot --build "$B" -- nice -n 19 cmake --build "$B" --target y
+bash "$JOB" build-run "$T" --build "$B" -- bash -c 'cmake --build "$0" "$@" && ninja -C "$0" -t cleandead' "$B"
 '''
 CONTROL_PY = r'''
 import subprocess
 subprocess.run(["nice", "-n", "19", "ninja", "-C", bd, *tg])
 subprocess.run(["cmake", "--build", bd])
 subprocess.run(["ninja", "-C", bd, "-t", "deps"])
-subprocess.run(["bash", slot(), tree, "--build", bd, "--run", "ninja", "-C", bd])
+subprocess.run(["bash", slot(), "build-run", tree, "--build", bd, "--", "ninja", "-C", bd])
 print("build it: cmake --build x")
 '''
 
@@ -179,7 +179,7 @@ def main():
     sites = census(root)
     for f, n, c in sites:
         print(f"  BARE BUILD {f}:{n}: {c[:160]}")
-    print(f"the census: {len(sites)} build site(s) in scripts/ and irisgl/scripts/ not under build-slot.sh --run (the law: 0)")
+    print(f"the census: {len(sites)} build site(s) in scripts/ and irisgl/scripts/ not under the build server's build-run (the law: 0)")
     print("source.build_place: " + ("PASSED" if not sites else f"FAILED ({len(sites)})"))
     sys.stdout.flush()
     sys.exit(1 if sites else 0)

@@ -246,9 +246,9 @@ if(Python3_Interpreter_FOUND)
              COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/gpu_table_strides.py" "${CMAKE_SOURCE_DIR}")
     set_tests_properties(source.gpu_table_strides PROPERTIES TIMEOUT 60 LABELS "hygiene")
     jah_no_display(source.gpu_table_strides)
-    # source.build_place — BUILD-PLACE-1 (URGENT #66, the lead's ruling 25): every build a script of ours starts (scripts/,
-    # irisgl/scripts/) runs under the box's `build-slot.sh --run` - its place for the build's life, one ninja a build dir, at
-    # most two builds; a census of bare `cmake --build` / building `ninja` commands, 0 (6 before); its negative control first.
+    # source.build_place — BUILD-PLACE-1 (URGENT #66, the lead's ruling 25; RULINGS 20): every build a script of ours starts
+    # (scripts/, irisgl/scripts/) runs under the build server's `buildserver/job.sh build-run` - one ninja a build dir, the box's
+    # width; a census of bare `cmake --build` / building `ninja` commands, 0 (6 before); its negative control first.
     add_test(NAME source.build_place
              COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/build_place.py" "${CMAKE_SOURCE_DIR}")
     set_tests_properties(source.build_place PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")

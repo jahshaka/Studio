@@ -107,19 +107,20 @@ rig down > /dev/null 2>&1; read -r xp _ 2> /dev/null < "$T/tree/rig-xvfb.pid" &&
 : > "$L"; (cd "$T" && python3 "$RB" --warm -- ctest --test-dir b -R '^e1$' > "$T/out" 2>&1); rc=$?
 [ $rc = 0 ] && [ "$(log)" = "warm $T/b --only engine-off,engine-on root=$T/store|row-e1|" ] \
     && ok "(m) ctest --test-dir <relative>: its rows read, the warm-up asked, then the row" || bad "(m) --test-dir b: rc $rc, log '$(log)' $(tr '\n' '|' < "$T/out")"
-# THE BUILD's PLACE (BUILD-PLACE-1): the box's build-slot.sh is a STUB here (a toy never reads the live box) - it logs its call and
-# runs the command it places; (m) and (n) build through it: `<tree> --build <b> --run nice ... ninja -C <b> <targets>`
-mkdir -p "$T/lead/scripts/lead"; SL=$T/slot.log
-printf '#!/bin/bash\necho "slot $*" >> "%s"\nwhile [ $# -gt 0 ] && [ "$1" != --run ]; do shift; done\nshift\nexec "$@"\n' "$SL" > "$T/lead/scripts/lead/build-slot.sh"
-ens() { (cd "$T" && JAH_LEAD_ROOT=$T/lead python3 "$T/tree/scripts/row_targets.py" --ensure -- "$@"); }
+# THE BUILD's WIDTH (BUILD-PLACE-1, RULINGS 20): the tree's buildserver/job.sh is a STUB here (a toy never reads the live box) -
+# it logs its call and runs the command it is given; (m) and (n) build through it: `build-run <tree> --build <b> -- nice ...
+# ninja -C <b> <targets>`
+mkdir -p "$T/tree/buildserver"; SL=$T/slot.log
+printf '#!/bin/bash\necho "slot $*" >> "%s"\nwhile [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n' "$SL" > "$T/tree/buildserver/job.sh"
+ens() { (cd "$T" && python3 "$T/tree/scripts/row_targets.py" --ensure -- "$@"); }
 printf 'rule t\n  command = touch $out\nbuild stamp: t\nbuild all: phony stamp\ndefault all\n' > "$T/b/build.ninja"
 ens ctest --test-dir b -R '^e1$' > "$T/en1.out" 2>&1; e1=$?
 ens ctest --test-dir b -R '^nope$' > "$T/en2.out" 2>&1; e2=$?
 rm -f "$T/b/build.ninja" "$T/b/stamp" "$T/b/.ninja_log" "$T/b/.row-targets.pickle"
 [ $e1 = 0 ] && grep -q '^row_targets: the targets of what it runs (1: all) built first: REBUILT' "$T/en1.out" \
-    && grep -q "^slot $T/tree --build .*/b --run nice -n 19 ionice -c 3 ninja -C .*/b all\$" "$SL" \
+    && grep -q "^slot build-run $T/tree --build .*/b -- nice -n 19 ionice -c 3 ninja -C .*/b all\$" "$SL" \
     && [ $e2 = 2 ] && grep -q "^row_targets: REFUSED (exit 2): the rows .ctest --test-dir b -R ^nope\$. selects in $T/b cannot be read" "$T/en2.out" \
-    && ok "(m) --ensure with a relative --test-dir: the rows' targets built under the build's place (build-slot.sh --run; all: REBUILT); rows that cannot be read REFUSED, nothing run" \
+    && ok "(m) --ensure with a relative --test-dir: the rows' targets built through the tree's build-run (buildserver/job.sh; all: REBUILT); rows that cannot be read REFUSED, nothing run" \
     || bad "(m) --ensure: rc $e1/$e2 $(tr '\n' '|' < "$T/en1.out") $(tr '\n' '|' < "$T/en2.out") slot: $(tr '\n' '|' < "$SL" 2> /dev/null)"
 # (n) A RELATIVE DIRECT BINARY PATH IS BUILT FIRST (LAB-PATHS-1, the lead's ruling 12; REDS-C8: `rig.sh run` of a relative
 # binary path ran it STALE - row_targets looked up absolute words only): from the toy's root, `--ensure -- b/bin/toolx --x`
@@ -132,26 +133,27 @@ printf 'rule t\n  command = touch $out\nbuild bin/toolx: t\nbuild toolx: phony b
 ens b/bin/nosuch --x > "$T/en4.out" 2>&1; e4=$?
 rm -rf "$T/b/build.ninja" "$T/b/bin" "$T/b/.ninja_log" "$T/b/.row-targets.pickle"
 [ $e3 = 0 ] && grep -q '^row_targets: the targets of what it runs (1: toolx) built first: REBUILT' "$T/en3.out" \
-    && grep -q "^slot $T/tree --build .*/b --run nice -n 19 ionice -c 3 ninja -C .*/b toolx\$" "$SL" \
+    && grep -q "^slot build-run $T/tree --build .*/b -- nice -n 19 ionice -c 3 ninja -C .*/b toolx\$" "$SL" \
     && [ $e4 = 2 ] && grep -q "^row_targets: REFUSED (exit 2): the program .b/bin/nosuch. resolves to nothing from $T" "$T/en4.out" \
     && ok "(n) --ensure with a RELATIVE binary path: its target built (toolx: REBUILT); a program path that resolves to nothing REFUSED, nothing run" \
     || bad "(n) --ensure: rc $e3/$e4 $(tr '\n' '|' < "$T/en3.out") $(tr '\n' '|' < "$T/en4.out")"
 # (o) A BUILD NEVER RUNS INSIDE THE CARD's HOLD (the lead's ruling 27 (b), FINAL-READ-641a4a2b9.md R1: the warm-up rig.sh run
 # asks inside its hold built the app and jahlab there - a build place asked, on a full box waited for, the card held and idle):
-# a long call on a cold engine row - the warm-up's binaries (the toy build's Jahshaka and jahlab) built through the box's place
-# (a stub build-slot.sh logging `slot` in the order log) BEFORE hold-begin; the warm-up inside the hold is told JAH_BUILT_FIRST=1.
+# a long call on a cold engine row - the warm-up's binaries (the toy build's Jahshaka and jahlab) built through the tree's
+# build-run (its stub buildserver/job.sh logging `slot` in the order log) BEFORE hold-begin; the warm-up inside the hold is told
+# JAH_BUILT_FIRST=1.
 # (red on rig.sh and row_boots.py before: the hold first, no build before it, the warm-up told nothing -
 # spikes/build-place-1/red-once/tooling.rig_warm.build_first.txt)
-mkdir -p "$T/lead2/scripts/lead" "$T/b/bin"; : > "$T/b/bin/Jahshaka"; : > "$T/b/bin/jahlab"
-printf '#!/bin/bash\necho slot >> "%s"\nwhile [ $# -gt 0 ] && [ "$1" != --run ]; do shift; done\nshift\nexec "$@"\n' "$L" > "$T/lead2/scripts/lead/build-slot.sh"
+mkdir -p "$T/b/bin"; : > "$T/b/bin/Jahshaka"; : > "$T/b/bin/jahlab"
+printf '#!/bin/bash\necho slot >> "%s"\nwhile [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n' "$L" > "$T/tree/buildserver/job.sh"
 printf 'rule t\n  command = touch $out\nbuild bin/Jahshaka: t\nbuild Jahshaka: phony bin/Jahshaka\nbuild bin/jahlab: t\nbuild jahlab: phony bin/jahlab\nbuild all: phony Jahshaka jahlab\ndefault all\n' > "$T/b/build.ninja"
 rig up > "$T/up.out" 2>&1 || bad "(o) rig.sh up on the fake server: $(tr '\n' '|' < "$T/up.out")"
-: > "$L"; rm -f "$T/bf"; JAH_LEAD_ROOT=$T/lead2 rig run toy-long-built -- "$T/tree/scripts/row-env.sh" "$T/b" e1 --run > "$T/out" 2>&1; rc=$?
+: > "$L"; rm -f "$T/bf"; rig run toy-long-built -- "$T/tree/scripts/row-env.sh" "$T/b" e1 --run > "$T/out" 2>&1; rc=$?
 rig down > /dev/null 2>&1; read -r xp _ 2> /dev/null < "$T/tree/rig-xvfb.pid" && kill "$xp" 2> /dev/null
 rm -rf "$T/b/build.ninja" "$T/b/bin" "$T/b/.ninja_log" "$T/b/.row-targets.pickle"
 [ $rc = 0 ] && [ "$(log)" = "slot|hold-begin|warm $T/b --only engine-off,engine-on root=$T/store|row-env e1|hold-end|" ] \
     && [ "$(cat "$T/bf" 2> /dev/null)" = 1 ] && grep -q "the warm-up's binaries, before the hold - the targets of what it runs (2: Jahshaka, jahlab) built first: REBUILT" "$T/out" \
-    && ok "(o) a long call: the warm-up's binaries built under the box's place BEFORE the hold; the warm-up inside it told JAH_BUILT_FIRST=1 (builds nothing)" \
+    && ok "(o) a long call: the warm-up's binaries built through the tree's build-run BEFORE the hold; the warm-up inside it told JAH_BUILT_FIRST=1 (builds nothing)" \
     || bad "(o) build first: rc $rc, log '$(log)' bf '$(cat "$T/bf" 2> /dev/null)' $(tr '\n' '|' < "$T/out" | cut -c1-400)"
 # (i) THE LAW BY CLASS (#134's toy, moved here with the law from the lead's spec.py, URGENT #261): an engine row the engine pair,
 # an app row the app pair, a COLD row cold-on alone, a classless row none - unless it seeds a shared cache (fresh_home.sh --warm:
