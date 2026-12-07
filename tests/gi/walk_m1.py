@@ -19,8 +19,9 @@ usage: walk_m1.py <dump root> <scene> <live> <frozen> [<frozen2>] [--parts name:
 Prints the scene's lines; exits 1 on a broken instrument law (walk.sh asserts):
   (L1) FROZEN = FROZEN: every frame of the second frozen walk byte-equal to the first's (a frozen walk is a function of
        the scene and the path - no sample, no clock, no cache state);
-  (L2) THE ARMS START EQUAL: the trail's first frame (the converged hold before the walk) byte-equal live vs frozen - both
-       booted on one warm shader cache (AB G10: a cold boot draws other variants on vertical silhouettes);
+  (L2) THE ARMS START EQUAL: the trail's first frame (the converged hold before the walk: each arm's OWN published hold
+       + the predicate's read-back lag, walk.sh GSETTLE) byte-equal live vs frozen - both booted on one warm shader cache
+       (AB G10: a cold boot draws other variants on vertical silhouettes);
   (L3) THE CLASSES COVER THE COUNTED PIXELS: no pixel M1 counts is unclassified (--classes: the map exists on every pair).
 """
 import json, math, os, sys

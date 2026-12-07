@@ -162,15 +162,26 @@ analyse() {   # scene - its M1, its laws and its clocks (walk_m1.py), into $WD/<
     python3 -I "$HERE/walk_m1.py" "$WD/data/stillness" $1 $1-live $1-frozen $1-frozen2 \
         --tsv "$WD/data/stillness/$1-live.tsv" --classes > "$WD/$1-m1.out" 2>&1
 }
+# THE HOLD EACH ARM WAITS ON (WALK-HOLD-1, the lead's ruling (a); CODING_RULES § 5: where the engine's work is wall-clock,
+# wait on its published state): every arm - live, frozen, frozen2, the glass's and the area's - waits on the engine's
+# own predicate, `rest 1200 held` (the GI at rest AND every reader HELD: the door's freeze precondition), then 4 frames
+# more: THE PREDICATE's READ-BACK LAG (ScreenProbeGather.h kReaderStaleFrames, the 3 frames in flight + the cache's one
+# frame late) - the held picture the predicate reports is on screen by then. So each arm's first trail frame is ITS OWN
+# HOLD + 4, and L2 (the arms start equal) compares those: a held view's picture is a function of the scene, never of
+# the frame the hold landed on. (A replayed count - the frozen arms ran the live arm's n + 4 - was a frame margin: the
+# hold landed 3 frames inside it at photon-7 a6a74af54, and a frozen session whose rest started those frames later -
+# a PSO's build order, wall time - failed the freeze's precondition, gi.walk_glass.frozen 3 of 3 on 2026-12-07.)
+GSETTLE="rest 1200 held
+frames 4"
 if [ "$MODE" = "--area" ]; then
     # gi.walk_area (PHOTON-7 stage 7: the walk 7-A owed, run at the stage's master check) - THE AREA LIGHT'S PENUMBRA
     # WALK: photon-area's plate throwing a 3 m penumbra across the floor and a glossy metal strip through it; a 2.5 m walk
-    # sideways under the plate's height, 2,1.4,2.5 -> -0.5,1.4,2.5 looking at 0,0,-1.5, 60 frames; the hold the glass's
-    # (600: the strip's ray reflection held before the frozen walk). PRINTED: M1 (live less frozen: the area
-    # visibility's history - one stratum a texel a frame, the ratio's two sums - stepping while the camera moves) and
+    # sideways under the plate's height, 2,1.4,2.5 -> -0.5,1.4,2.5 looking at 0,0,-1.5, 60 frames; each arm from ITS
+    # OWN HOLD (GSETTLE: the strip's ray reflection held before the frozen walk - it was a 600-frame count). PRINTED: M1
+    # (live less frozen: the area visibility's history - one stratum a texel a frame, the ratio's two sums - stepping while the camera moves) and
     # THE LIVE RESIDUAL (the live arm's own frame-to-frame residual), per class: the floor's plaster and the strip's
     # glossy. The walk's own laws (L2, L3) asserted - the area visibility's bars are gi.card_lamp_shadow_area's.
-    walk area "--data-root $WD/data --env photon-area" 600 2,1.4,2.5 0,0,-1.5 -0.5,1.4,2.5 0,0,-1.5 60 "" 60 live frozen || exit 1
+    walk area "--data-root $WD/data --env photon-area" "$GSETTLE" 2,1.4,2.5 0,0,-1.5 -0.5,1.4,2.5 0,0,-1.5 60 "" 60 live frozen || exit 1
     python3 -I "$HERE/walk_m1.py" "$WD/data/stillness" area area-live area-frozen \
         --tsv "$WD/data/stillness/area-live.tsv" --classes > "$WD/area-m1.out" 2>&1
     rc=$?
@@ -181,13 +192,6 @@ if [ "$MODE" = "--area" ]; then
 fi
 SETTLE=160    # the court: its cards' last relight at frame 127 + the gather's 17-frame hold, rounded up (PHOTON-7 10-2: the
               # card-to-card re-listing's rounds at 4 cards a frame, the RGBA16F store's quantum - was the GI's rest at 80)
-# the glass: every reader HELD before a walk (the door's freeze precondition; the header says why). THE THREE ARMS START
-# ON ONE FRAME (L2: their first frames byte-equal): the predicate is read back with a lag, so a wait on it ends a frame
-# apart between sessions (measured: live 828, frozen 827 - 2,712 px apart). So the LIVE arm waits on it, `rest 1200
-# held`, then 4 frames more (the read-back's bound: ScreenProbeGather.h kReaderStaleFrames, the 3 frames in flight + the
-# cache's one frame late), and records n + 4; the frozen arms replay exactly that count - held there by construction.
-GSETTLE="rest 1200 held
-frames 4"
 if [ "$MODE" = "--court" ]; then
     walk court "--data-root $WD/data --env photon-court" $SETTLE 0,3,18 0,3,-6 0,3,3 0,3,-21 60 "" 60 live frozen frozen2 || exit 1
     # (the analysis is CPU work, after the court's last session: no live arm's clock beside it)
@@ -208,13 +212,8 @@ restore_cache() {   # the frozen walks: the live walk's primed cache bytes in th
 }
 if [ "$MODE" = "--glass" ]; then   # gi.walk_glass: the session (the usage above)
     . "$HERE/../support/session.sh" gi.walk_glass
-    glass_live() {   # the prime and the live walk (the hitch law's clocks, alone)
-        local n
-        SNAP_SAVE="$WD/cache.snap" glass_walk live || return 1
-        n=$(sed -n 's/^LAB REST after \([0-9]*\) frames.*/\1/p' "$WD/glass-live.log" | head -1)
-        [ -n "$n" ] || { echo "FAIL: the live arm's rest count is missing"; return 1; }
-        GSETTLE=$((n + 4))
-        echo "gi.walk_glass.live: the arms' settle $GSETTLE frames (rest $n + 4)"
+    glass_live() {   # the prime and the live walk (the hitch law's clocks, alone); every arm on its own hold (GSETTLE)
+        SNAP_SAVE="$WD/cache.snap" glass_walk live
     }
     glass_frozen() {   # the frozen walk, then M1 (live against frozen)
         PRIME=0
