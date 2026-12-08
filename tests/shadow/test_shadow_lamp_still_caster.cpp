@@ -181,6 +181,10 @@ int main(int argc, char **argv)
     }
     float sh[27] = { 0 };   // no sky, no ambient
     scene->setAmbientSh(sh);
+    // MEASURING ARM (LAMP-SHADOW-1, reverted by the next commit): a casting SUN made before the lamp (the env's template
+    // sun), shining UP so it lights no floor point the row reads
+    std::printf("ARM: a casting sun before the lamp (%s)\n",
+                enginetest::addDirectionalLight(scene, Vec3(0.1f, 1.0f, 0.05f), 3.0f) ? "made" : "FAILED");
     const Vec3 lampAt(0.0f, 3.0f, 0.0f);
     const NodeId lamp = scene->createNode();
     scene->setNodeTransform(lamp, lampAt, Quat(), Vec3(1, 1, 1));
