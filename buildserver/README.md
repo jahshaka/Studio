@@ -44,7 +44,10 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 TREE: a job whose tree another running job uses waits for it (status: `waits: its tree runs job <id>`), holding no worker; the tree
 is taken when a PHASE starts - a job waiting between its phases (its build done, the card busy) leaves its tree to the lane's
 other jobs, and its card phase waits for the tree and answers NO VERDICT if a commit came meanwhile or ANOTHER job ran a phase
-on the tree meanwhile (submit again; a landing holds its tree to its end); a build refused because a check runs in the tree is NO VERDICT, never RED.
+that can change the tree meanwhile - a build phase, a test, six or full job's card phase (its call builds first), a landing's
+step - never a card job's card phase, which builds nothing, nor a build phase that PASSED and changed nothing (its BUILT_FROM
+state equal and known before and after it) (submit again; a landing holds its tree to its end); a build refused
+because a check runs in the tree is NO VERDICT, never RED.
 
 ## 4. The result file (all you read)
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with

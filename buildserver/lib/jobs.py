@@ -187,16 +187,60 @@ def between_phases(job):
     return bool(job.get("want")) and not holds(job) and job["kind"] != "land" and not sliced(job)
 
 
-def tree_used(seen, now):
-    """None, or the NO VERDICT of a card phase whose tree ANOTHER job used while this one waited between its phases (SERVER-UPG-4
+def changes_tree(job):
+    """THE GRANT CAN CHANGE THE TREE (SERVER-UPG-6 (5), the lead 2026-12-08: two runners' card jobs on the trunk tree each read NO
+    VERDICT, 20261208T103942.593747Z-2375715 and 105117.504522Z-2391990, because the other's CARD phase was counted as a use):
+    the grant `job` holds now (holds) is counted in Service.used only when it can change the tree - a build phase; a land job's
+    step that takes a worker (rebase, trunk-six, code-whole, check, land: each moves or builds a tree; its start, the dry-run,
+    takes none); the card phase of a test, six or full job (its `spec.sh test` call builds the tree first, util.build: a commit or
+    an edit since its build phase is built there) - never a CARD job's card phase (its command on the rig: it builds nothing)."""
+    h = holds(job)
+    if job["kind"] == "land":
+        return bool(h - {"land"})
+    return "build" in h or job["kind"] != "card"
+
+
+# THE STAMP's STATE (cmake/BuiltFrom.cmake:100-108): the binaries of a tree are what its build dir's BUILT_FROM says at this state
+STAMP_STATE = ("studio", "irisgl", "dirty", "fork_dirty", "content")
+
+
+def stamp_of(text):
+    """the BUILT_FROM stamp's `key=value` lines as a dict, or None (no stamp: `text` None)"""
+    if text is None:
+        return None
+    return {k: v for k, s, v in (ln.partition("=") for ln in text.splitlines()) if s}
+
+
+def build_changed_nothing(before, after):
+    """A PASSED BUILD PHASE THAT CHANGED NOTHING (SERVER-UPG-6 (5)(B), the Head of Build and Test's ruling 2026-12-08 12:17: X's
+    waiting card job voided by Y's no-op build): True only when the stamp read at the phase's grant (`before`) and at its end
+    (`after`, stamp_of each) are both PRESENT and KNOWN - every STAMP_STATE key a value (a sha `unknown` is none), `content` a
+    real hash (`?`: built_from.py did not answer, BuiltFrom.cmake:91,96), `stale=0`, a non-empty `targets` - with studio,
+    irisgl, dirty, fork_dirty and content EQUAL and the targets after holding every target before (an equal state not stale ADDS
+    the pass's targets: BuiltFrom.cmake:100-108, "A then B = A + B"; a claim dropped means a target rebuilt). The caller asks only
+    for a build phase that PASSED, never a fork build nor a land step (Service.unused). THE KNOWN LIMITS (inputs the state does not
+    hold; no existing single call reads them, so they are not closed): a RECONFIGURE with a changed CMake option at equal bytes
+    (binaries rebuilt, the state equal), and a fork re-installed by hand at an equal pin (fork_dirty is a flag, not a hash)."""
+    for s in (before, after):
+        if not s or s.get("stale") != "0" or s.get("content") in (None, "", "?") or not s.get("targets") \
+                or any(s.get(k) in (None, "", "unknown") for k in STAMP_STATE):
+            return False
+    if any(before[k] != after[k] for k in STAMP_STATE):
+        return False
+    return set(before["targets"].split(",")) <= set(after["targets"].split(","))
+
+
+def tree_used(seen, now, own=0):
+    """None, or the NO VERDICT of a card phase whose tree ANOTHER job changed while this one waited between its phases (SERVER-UPG-4
     (2), the FINAL read of b3e653860 BACK, the lead's ruling: the tree is free to the lane's other jobs then, and a build of an
     uncommitted edit - one that FAILS too, leaving part of the tree relinked and BUILT_FROM unwritten (cmake/BuiltFrom.cmake:6-9) -
-    is never run as this job's). `seen` / `now`: the tree's use count (Service.used: one for each phase started on the tree, by
-    any job) at this job's build-phase grant and at its card-phase grant; only its own grant between them: None. A count unknown
-    (None): NO VERDICT, never a run."""
-    if seen is not None and now == seen + 1:
+    is never run as this job's). `seen` / `now`: the tree's use count (Service.used: one for each grant on the tree that can change
+    it, changes_tree, by any job) at this job's build-phase grant and at its card-phase grant; `own`: 1 when that card-phase grant
+    counted itself (a test, six or full job's), 0 when it builds nothing (a card job's); only its own between them: None. A count
+    unknown (None): NO VERDICT, never a run."""
+    if seen is not None and now == seen + own:
         return None
-    others = f"{now - seen - 1} phase(s) of other jobs" if seen is not None and now is not None else "its use unknown"
+    others = f"{now - seen - own} phase(s) of other jobs" if seen is not None and now is not None else "its use unknown"
     return f"NO VERDICT: its tree was used by another job while it waited for its worker ({others}) - submit again"
 
 

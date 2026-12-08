@@ -103,8 +103,9 @@ class TheTrunkTreeIsATree(unittest.TestCase):
         self.addCleanup(os.close, svc.w)
         waiting = card(1, self.P)
         svc.used(waiting)                                                  # (its build phase's grant: 1)
-        svc.used(self.land(trunk_step="land"))                             # (the land step's grant: the trunk's 2)
-        svc.used(waiting)                                                  # (its card phase's grant: 3)
+        svc.used(self.land(trunk_step="land", holds=["build", "land"]))    # (the land step's grant: the trunk's 2)
+        waiting["holds"] = ["card"]
+        svc.used(waiting)                                                  # (its card phase's grant: builds nothing, still 2)
         self.assertEqual(jobs.tree_used(1, waiting["tree_use"]), "NO VERDICT: its tree was used by another job while it waited "
                          "for its worker (1 phase(s) of other jobs) - submit again")
 

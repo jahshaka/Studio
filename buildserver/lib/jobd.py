@@ -209,6 +209,16 @@ def tips(tree):
             "fork": git(os.path.join(ti, "thirdparty", "ogre-next"), "rev-parse", "HEAD")}
 
 
+def built_from(tree):
+    """the text of the tree's BUILT_FROM stamp (cmake/BuiltFrom.cmake; its build dir: util.build_dir_of), None when there is none"""
+    import util
+    try:
+        with open(os.path.join(util.build_dir_of(tree), "BUILT_FROM"), errors="replace") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
 def canon(p):
     import util
     return util.canon(os.path.realpath(p))
@@ -792,13 +802,29 @@ class Service:
 
     def used(self, j):
         """THE TREE's USE (SERVER-UPG-4 (2), the lead's ruling on FINAL-READ-b3e653860): every phase GRANTED on a tree - a job's
-        start, a running job's next phase - counts one in self.uses (by the tree's path; the service's memory: a restart re-queues
-        every job, so no count crosses one), and the job keeps the count of its own grant (`tree_use`). Called under the lock."""
+        start, a running job's next phase - that CAN CHANGE it (jobs.changes_tree; SERVER-UPG-6 (5): never a card job's card
+        phase, which builds nothing) counts one in self.uses (by the tree's path; the service's memory: a restart re-queues every
+        job, so no count crosses one), and the job keeps the count at its grant (`tree_use`). Called under the lock."""
         t = os.path.normpath(j.get("tree") or "")
-        self.uses[t] = self.uses.get(t, 0) + 1
-        j["tree_use"] = self.uses[t]
-        if jobs.trunk_of(j):   # (a land job's TRUNK_STEPS step uses the trunk tree too: a job waiting there reads it - landing 107)
-            self.uses[jobs.trunk_of(j)] = self.uses.get(jobs.trunk_of(j), 0) + 1
+        if jobs.changes_tree(j):
+            self.uses[t] = self.uses.get(t, 0) + 1
+            if jobs.trunk_of(j):   # (a land job's TRUNK_STEPS step uses the trunk tree too: a job waiting there reads it - landing 107)
+                self.uses[jobs.trunk_of(j)] = self.uses.get(jobs.trunk_of(j), 0) + 1
+            if j["kind"] != "land" and "build" in jobs.holds(j):   # (a build phase: its stamp BEFORE, read at the grant - unused)
+                j["stamp_before"] = built_from(t)
+        j["tree_use"] = self.uses.get(t, 0)
+
+    def unused(self, j):
+        """A BUILD PHASE THAT CHANGED NOTHING IS NO USE (SERVER-UPG-6 (5)(B)): called when a build phase PASSED (never a fork build;
+        a land job has none) - its grant's count is withdrawn when the tree's stamp now and the one read at its grant say the same
+        binaries (jobs.build_changed_nothing), and no other grant counted on the tree since (the job held it; else it stands)."""
+        t = os.path.normpath(j.get("tree") or "")
+        after = built_from(t)
+        with self.lock:
+            if jobs.build_changed_nothing(jobs.stamp_of(j.pop("stamp_before", None)), jobs.stamp_of(after)) \
+                    and j.get("tree_use") is not None and self.uses.get(t) == j["tree_use"]:
+                self.uses[t] -= 1
+                j["tree_use"] -= 1
 
     def take(self, j, w):
         """THE NEXT PHASE's WORKER (SPLIT THE HOLD): the build or card worker this job held is given up, `w` asked (jobs.pick grants
@@ -817,13 +843,13 @@ class Service:
 
     def card_phase(self, j, tree):
         """THE CARD PHASE BEGINS (SERVER-UPG-4 (2)): its worker taken (take), then - the tree was free to other jobs while this one
-        waited - the tree's tips and its USE checked again (jobs.moved; jobs.tree_used: no other job's phase started on the tree
-        between this job's build-phase grant and its card-phase grant, Service.used). None: it runs; else the job's (head, body,
+        waited - the tree's tips and its USE checked again (jobs.moved; jobs.tree_used: no other job's phase that can change the
+        tree started there between this job's build-phase grant and its card-phase grant, Service.used). None: it runs; else the job's (head, body,
         re-queue): cancelled while it waited (NO VERDICT, done), the stop (re-queued), the tree moved or used (NO VERDICT)."""
         seen = j.get("tree_use")
         if not self.take(j, "card"):
             return (jobs.CANCELLED_BETWEEN, [], False) if j.pop("cancelled", None) else (None, [], True)
-        m = jobs.moved(j["tips"], tips(tree)) or jobs.tree_used(seen, j.get("tree_use"))
+        m = jobs.moved(j["tips"], tips(tree)) or jobs.tree_used(seen, j.get("tree_use"), int(jobs.changes_tree(j)))
         return (m, [], False) if m else None
 
     def release(self, j, w):
@@ -874,12 +900,13 @@ class Service:
             head, body, requeue = f"NO VERDICT: the service failed ({type(e).__name__}: {e})", [], False
         try:
             if requeue:
-                for k in ("child", "started", "holds", "want", "rec", "landing", "said", "tree_use", "ptree", "trunk_step"):
+                for k in ("child", "started", "holds", "want", "rec", "landing", "said", "tree_use", "stamp_before", "ptree",
+                          "trunk_step"):
                     j.pop(k, None)
                 relocate(self.S, j["id"], "running", "restart", j)
             else:
                 j["ended"] = now_iso()   # (the report's run time: started -> ended)
-                for k in ("holds", "want", "rec", "landing", "said", "tree_use", "ptree", "trunk_step"):
+                for k in ("holds", "want", "rec", "landing", "said", "tree_use", "stamp_before", "ptree", "trunk_step"):
                     j.pop(k, None)
                 finish(self.S, j, jobs.result_text(head, ([j["waited"]] if j.get("waited") else []) + body, log))
         finally:   # (a fault of the spool never leaves the worker taken)
@@ -1011,6 +1038,8 @@ class Service:
                                    f"build: {flog}"]
                 return head, [f"build: {flog}"]
             step = None if self.stopping else nxt   # (a stop: the build ended, the rest of the phase is the next run's)
+        if not fork:
+            self.unused(j)   # (the phase PASSED: a build that changed nothing is no use of the tree)
         return None, [f"build: {blog}"] + body
 
     def rows_step(self, j, log, tree, listing, blog, as_job=None, tag=""):
