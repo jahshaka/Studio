@@ -239,6 +239,35 @@ int main(int argc, char **argv)
     run(8);
     e->waitForAsyncShaders();
     run(8);
+    // MEASURING ARM: the GI at rest (cap 600 frames), then the umbrae's MEANS with the view's shadows on and off
+    const auto restGi = [&](const char *what) {
+        int n = 0;
+        while (n < 600 && !scene->published().gi.giAtRest) { run(1); ++n; }
+        std::printf("ARM: %s - the GI at rest %d after %d frames\n", what, int(scene->published().gi.giAtRest), n);
+    };
+    const auto means = [&](const char *what) {
+        double bm = 0.0, tm = 0.0;
+        int bn = 0, tn = 0;
+        if (!view->readPixelsHdr(img)) { std::printf("ARM: %s: no readback\n", what); return; }
+        for (float x = -0.15f; x <= 0.15f + 1e-4f; x += 0.025f)
+            for (float z = -0.15f; z <= 0.15f + 1e-4f; z += 0.025f) { double v; if (pixel(x, z, v)) { bm += v; ++bn; } }
+        for (float x = -0.1f; x <= 0.1f + 1e-4f; x += 0.025f)
+            for (float z = -1.975f; z <= -1.775f + 1e-4f; z += 0.025f) { double v; if (pixel(x, z, v)) { tm += v; ++tn; } }
+        double c = 0.0;
+        pixel(1.5f, 0.0f, c);
+        std::printf("ARM: %s: the box umbra's mean %.6f, the torus umbra's mean %.6f, the control %.6f\n", what,
+                    bn ? bm / bn : -1.0, tn ? tm / tn : -1.0, c);
+    };
+    restGi("shadows on");
+    means("shadows on");
+    view->setShadows(false);
+    run(4);
+    restGi("shadows off");
+    means("shadows off");
+    view->setShadows(true);
+    run(4);
+    restGi("shadows on again");
+    means("shadows on again");
     Read a, b;
     bool ok = read(a);
     run(4);
