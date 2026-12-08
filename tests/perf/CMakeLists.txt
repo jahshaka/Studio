@@ -9,24 +9,15 @@ find_package(Qt6 REQUIRED COMPONENTS Core)
 
 # THE APP ROWS OF THIS FAMILY ARE STAGE-CLOSE (TESTING-SPEED-B3, the ROWS table): the steady-state,
 # drag and capture-cost measurements (timing rows: the stage close's quiet-box phase), the hide soak,
-# the capture bundle and the offscreen isolation (minutes of app runs: the ship's) — with their fresh
-# homes. perf.pacing (archived: archive/tests/perf) (a pure function, no engine) stays in the merge tier.
+# the capture bundle (minutes of app runs: the ship's) — with their fresh homes. perf.pacing (archived: archive/tests/perf) (a pure function, no engine) stays in the merge tier.
 #
 # perf.offscreen_isolation — a thumbnail/screenshot readback must not redraw
-# (and present) the editor's on-screen view (fps audit F5). Engine up, its own
-# HOME like every other scripted e2e; the script's header explains the counter
-# it asserts on.
-set(_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-offscreen_isolation)
-file(MAKE_DIRECTORY ${_home}/run)
-jah_host_args(perf.offscreen_isolation _host)   # (the headless host's command once block B switches it on: TEST-STREAMLINE-1 3a)
-jah_gpu_row(perf.offscreen_isolation WARM_HOME "${CMAKE_CURRENT_BINARY_DIR}/e2e-home-offscreen_isolation" SHIP CLASS app TIER low NEEDS NONE NEEDS_WHY "a readback must not redraw the editor view: a counter around a screenshot (no picture claim)"
-         COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
-                 --script ${CMAKE_CURRENT_SOURCE_DIR}/offscreen_isolation.js ${_host}
-         WORKING_DIRECTORY ${_home}/run)
-set_tests_properties(perf.offscreen_isolation PROPERTIES
-    ENVIRONMENT "HOME=${_home};JAHSHAKA_DATA_ROOT=${_home}/.local/share/Jahshaka"
-    LABELS "perf"
-    TIMEOUT 60)
+# (and present) the editor's on-screen view (fps audit F5). Engine up; the
+# script's header explains the counter it asserts on. AN ARM OF pool.host_low
+# (TEST-COST-1 B1; the pool is registered in tests/sockets, which configures
+# after this directory): the row ran on the headless host at Low with no
+# feature, its own project, a counter read relative to itself.
+jah_pool_arm(host_low offscreen_isolation ${CMAKE_CURRENT_SOURCE_DIR}/offscreen_isolation.js 1)   # 335 ms in the pool (2026-12-08)
 
 # perf.epic_steady_state (archived: archive/tests/perf) — the GROWTH-ONLY steady-state gate (fps audit F11).
 #
@@ -88,27 +79,3 @@ file(MAKE_DIRECTORY ${_off_home}/run)
 # pthread_t): its door's TSan form is the engine fixture frame.monitor_pop.
 set(_cft_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-capture_free_tick)
 file(MAKE_DIRECTORY ${_cft_home}/run)
-
-# FRESH HOMES (PROJECT-NAMES-1). A project name is unique in a library now (project.create
-# refuses a taken one), so a row that creates a project in a home nothing wipes went red on its
-# SECOND run in the same tree (an rc tree's solo retries, build-linux, a stage close) — and every
-# such home grew without bound (ui.column_law (archived: archive/tests/ui)'s held 66 'ColumnLaw' projects). Each row below
-# creates projects; its home is wiped at the start of every run (WARM: the shader caches stay).
-if(TEST perf.offscreen_isolation)
-    jah_fresh_home_fixture(perf.offscreen_isolation.fresh_home perfOffscreenIsolationFreshHome "${CMAKE_CURRENT_BINARY_DIR}/e2e-home-offscreen_isolation" WARM LABELS "perf")
-    set_property(TEST perf.offscreen_isolation APPEND PROPERTY FIXTURES_REQUIRED perfOffscreenIsolationFreshHome)
-endif()
-
-# FRAMES — THE FRAMES EACH ROW RENDERS (TESTING-SPEED-B3; SPECS/TESTING_SPEED_SPEC.md §2 A8): the test property
-# JAHSHAKA_TEST_FRAMES, measured 2026-10-12 at the lane's tip by spikes/testing-speed-b3/framecount (an LD_PRELOAD meter of
-# Ogre::Root::_fireFrameEnded, summed over the row's processes); 0 = a row that renders nothing.
-foreach(_row_frames
-        "perf.offscreen_isolation=487"
-        )
-    string(REPLACE "=" ";" _rf "${_row_frames}")
-    list(GET _rf 0 _r)
-    list(GET _rf 1 _n)
-    if(TEST ${_r})
-        set_tests_properties(${_r} PROPERTIES JAHSHAKA_TEST_FRAMES ${_n})
-    endif()
-endforeach()

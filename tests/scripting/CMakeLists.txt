@@ -432,22 +432,10 @@ set_tests_properties(scripting.e2e.one_asset PROPERTIES
 # the widget) against assets.list({tray:true}) after verb pins and uses, and
 # each shipped sample's tray against the scene's asset closure read off the
 # document. Engine-up — the tray is a widget — so it needs the rig's display.
-# A FRESH home per run: it asserts exact tile sets.
+# AN ARM OF pool.editor (TEST-COST-1 B1): its exact tile sets are each of ITS OWN projects' (a fresh project, the
+# samples it imports - no other arm of the pool imports a sample), so the pool's shared home changes none of them.
 configure_file(scripts/e2e_tray_panel.js.in ${CMAKE_CURRENT_BINARY_DIR}/e2e_tray_panel.js @ONLY)
-set(_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-tray_panel)
-jah_fresh_home_fixture(scripting.e2e.tray_panel.fresh_home tray_panel_home "${_home}" WARM LABELS scripting)
-file(MAKE_DIRECTORY ${_home}/run)
-jah_gpu_row(scripting.e2e.tray_panel WARM_HOME "${_home}" CLASS app TIER low NEEDS NONE
-         COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_BINARY_DIR}/e2e_tray_panel.js
-         WORKING_DIRECTORY ${_home}/run)
-# TESTING-CLEANUP-2B item 2: TIMEOUT 60 (URGENT #48: was 550) = 6 x the run log's quiet median 90.4 s (46 quiet PASS runs since 2026-10-01, worst 268.9 s);
-# declared 300 was below the policy, honest only with the +900 s widening (now deleted).
-# STAGE-CLOSE (TESTING-SPEED-B2; SPECS/TESTING_SPEED_ROWS.md MOVE): the ship and the stage close only.
-set_tests_properties(scripting.e2e.tray_panel PROPERTIES
-    ENVIRONMENT "HOME=${_home};JAHSHAKA_DATA_ROOT=${_home}/.local/share/Jahshaka"
-    FIXTURES_REQUIRED tray_panel_home
-    LABELS "scripting"
-    TIMEOUT 60)
+jah_pool_arm(editor tray_panel ${CMAKE_CURRENT_BINARY_DIR}/e2e_tray_panel.js 8)   # 7062 ms in the pool (2026-12-08)
 
 # gi.one_writer — ONE WRITER PER VOXEL VOLUME (PHOTON-WRITER-1): a drag and a
 # lamp moving while the camera walks, on Showroom, read against the engine's
@@ -953,7 +941,8 @@ if(TEST material.live_roundtrip.author)
     set_property(TEST material.live_roundtrip.restore PROPERTY JAHSHAKA_TEST_FRAMES 92)
 endif()
 if(TEST pool.editor)
-    set_property(TEST pool.editor PROPERTY JAHSHAKA_TEST_FRAMES 1139)
+    # + thumbnails_coverage's 121 and tray_panel's 569 (their rows' measured frames, TEST-COST-1 B1)
+    set_property(TEST pool.editor PROPERTY JAHSHAKA_TEST_FRAMES 1829)
 endif()
 if(TEST scripting.e2e.clip_ref)
     set_property(TEST scripting.e2e.clip_ref PROPERTY JAHSHAKA_TEST_FRAMES 2)
@@ -990,9 +979,6 @@ if(TEST scripting.e2e.sky_swap_transient.seed)
 endif()
 if(TEST scripting.e2e.tex_ref)
     set_property(TEST scripting.e2e.tex_ref PROPERTY JAHSHAKA_TEST_FRAMES 3)
-endif()
-if(TEST scripting.e2e.tray_panel)
-    set_property(TEST scripting.e2e.tray_panel PROPERTY JAHSHAKA_TEST_FRAMES 569)
 endif()
 if(TEST scripting.live)
     set_property(TEST scripting.live PROPERTY JAHSHAKA_TEST_FRAMES 606)
@@ -1041,19 +1027,11 @@ set_tests_properties(scripting.e2e.resize_rest.b scripting.e2e.resize_rest.c PRO
 # scripting.e2e.world_stillness (PHOTON-2 stage 0) — THE STILLNESS DOOR THROUGH THE SCRIPTING HOST (API-first: the verb a
 # Bistro measurement drives): world.stillness on a new Basic project, a 0.5 m walk, the stop, a 120-frame window and the
 # path check — the door's shape and its invariants (e2e_world_stillness.js says which) and THE HOLD (PHOTON-2 K6: each
-# window holds, the settle after its last GI write; a window that never holds fails). A fresh home (its own data root:
-# the verb writes its TSV there). 31 frames of move, 2 x 120 window frames, the 5-frame bridge.
-set(_wsHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-world_stillness)
-jah_fresh_home_fixture(scripting.e2e.world_stillness.fresh_home worldStillnessHome "${_wsHome}" WARM LABELS "scripting")
-file(MAKE_DIRECTORY ${_wsHome}/run)
-jah_host_args(scripting.e2e.world_stillness _host)   # (the headless host's command once block B switches it on)
-jah_gpu_row(scripting.e2e.world_stillness WARM_HOME "${_wsHome}" CLASS app TIER epic NEEDS photon FRAMES 276
-    COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_world_stillness.js ${_host}
-    WORKING_DIRECTORY ${_wsHome}/run)
-set_tests_properties(scripting.e2e.world_stillness PROPERTIES
-    ENVIRONMENT "HOME=${_wsHome};JAHSHAKA_DATA_ROOT=${_wsHome}/.local/share/Jahshaka"
-    FIXTURES_REQUIRED worldStillnessHome
-    LABELS "scripting" TIMEOUT 60)
+# window holds, the settle after its last GI write; a window that never holds fails). The verb writes its TSV into the
+# data root. 31 frames of move, 2 x 120 window frames, the 5-frame bridge. AN ARM OF pool.host_epic (TEST-COST-1 B1: the
+# row ran on the host at epic + photon; its own Basic project; no other arm of the pool captures, so "nothing records
+# after an uncaptured run" reads its own run).
+jah_pool_arm(host_epic world_stillness ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_world_stillness.js 7)   # 6643 ms in the pool (2026-12-08)
 
 # scripting.e2e.change_then_shot (PHOTON-7 stage 10-3; L1, liveness) - A SCREENSHOT TAKEN AT ONCE AFTER A CAMERA MOVE
 # SETTLES TO REST, NEVER TO ITS CAP: the default scene at the self-test's second pose, at rest, the camera 5 cm along x and
@@ -1134,7 +1112,7 @@ if("host_epic" IN_LIST JAH_HOST_POOLS)
     # with the cards: this pool's epic. Its seconds its measured ARM wall rounded up.
     jah_pool_arm(host_epic ground_plane ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_ground_plane.js 2)
     jah_add_pool(host_epic TIER epic NEEDS photon APP_ARGS ${JAH_HOST_ARGS} LABELS "scripting")
-    set_property(TEST pool.host_epic PROPERTY JAHSHAKA_TEST_FRAMES 1088)   # the two rows' measured 400 + 400, + frame_step's 47 (its 37 + 10 editor frames; its project's boundary frames uncounted), + picture_advances_nothing's 61 editor frames (its shot's settle frames counted at its first run: ONE-FRAME-1), + ground_plane's 3 x 60 editor frames
+    set_property(TEST pool.host_epic PROPERTY JAHSHAKA_TEST_FRAMES 1364)   # the two rows' measured 400 + 400, + frame_step's 47 (its 37 + 10 editor frames; its project's boundary frames uncounted), + picture_advances_nothing's 61 editor frames (its shot's settle frames counted at its first run: ONE-FRAME-1), + ground_plane's 3 x 60 editor frames, + world_stillness's row's 276 (TEST-COST-1 B1)
 endif()
 
 # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binary on its command line (jah_builds, tests/CMakeLists.txt): nothing.

@@ -1054,8 +1054,9 @@ file(REMOVE "${CMAKE_CURRENT_BINARY_DIR}/bake-key.txt")   # (its single-input pr
 #                   arms 1.98 / 1.95 s and 3.02 / 2.97 s. ON since.
 # The shell-wrapped rows (atom.pass_table, shadow.cutout_caster, scripting.e2e.perf_capture_frames, log.engine,
 # material.live_roundtrip.*) stay as they are.
-set(JAH_HOST_ROWS gi.one_writer perf.offscreen_isolation scene.reopen_fidelity.high_sky scene.reopen_fidelity.scaled
-    hdr.bloom_showroom scene.reopen_fidelity scripting.e2e.world_stillness)
+#   (TEST-COST-1 B1: perf.offscreen_isolation, the three scene.reopen_fidelity rows and scripting.e2e.world_stillness
+#   are host POOL arms now - pool.host_low, pool.host_document, pool.host_epic.)
+set(JAH_HOST_ROWS gi.one_writer hdr.bloom_showroom)
 set(JAH_HOST_POOLS host_low host_epic)
 set(JAH_HOST_ARGS --headless --render-offscreen)
 set(JAH_HOST_POOL_host_epic scripting.e2e.change_then_shot scripting.e2e.paused_shot)

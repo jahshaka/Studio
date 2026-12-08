@@ -42,12 +42,15 @@ endif()
 # pool.host_low — THE HEADLESS HOST FOR A LOW / NO-NEEDS VERB ROW (TEST-STREAMLINE-1 3a item 3): the arm is
 # sockets.e2e's script, unchanged, on `--headless --render-offscreen`. Registered HERE: the sockets script is configured
 # by this directory. ON since block B (JAH_HOST_POOLS); the arm's second is block B's MEASURED arm wall in the pool
-# (0.90 s, rounded up).
+# (0.90 s, rounded up). Its second arm, offscreen_isolation, is declared in tests/perf (TEST-COST-1 B1).
 if("host_low" IN_LIST JAH_HOST_POOLS)
     jah_pool_arm(host_low sockets ${CMAKE_CURRENT_BINARY_DIR}/e2e_sockets.js 1)
     jah_add_pool(host_low TIER low NEEDS NONE NEEDS_WHY "socket verbs, camera.screenshot returns a shot (no picture claim)"
                  APP_ARGS ${JAH_HOST_ARGS} LABELS "scripting")
-    set_property(TEST pool.host_low PROPERTY JAHSHAKA_TEST_FRAMES 509)   # the row's measured 509
+    set_property(TEST pool.host_low PROPERTY JAHSHAKA_TEST_FRAMES 996)   # the row's measured 509, + perf.offscreen_isolation's row's 487 (TEST-COST-1 B1)
+    # THE SHIP SET (the lead's ruling, TEST-COST-1 B1): the pool carries its arms' ship rows' laws - perf.offscreen_isolation's,
+    # and sockets.e2e's, which left the ship set when it joined this pool.
+    jah_ship_row(pool.host_low)
 endif()
 
 # FRESH HOMES (PROJECT-NAMES-1). A project name is unique in a library now (project.create

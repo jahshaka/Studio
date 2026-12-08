@@ -84,11 +84,9 @@ looks.engine
 looks.engine_asan
 materialpreview.engine
 particles.document_to_engine
-perf.offscreen_isolation
 physics.many_movers
 picking.fov_cap
 pieces.mirror
-pool.host_low
 preview.lifecycle
 rigperf.smoke
 rtreflect.emitters
@@ -98,8 +96,6 @@ rtreflect.odd_size
 rtreflect.pane_record
 rtreflect.sphere_glint
 rtreflect.tilted_normal
-scene.reopen_fidelity.high_sky
-scene.reopen_fidelity.scaled
 shadow.pane_lamp
 shadow.second_directional
 skeletal.gpu_clips
