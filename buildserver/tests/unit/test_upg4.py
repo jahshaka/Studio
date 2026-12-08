@@ -66,6 +66,49 @@ class ATreeIsTakenWhenAPhaseStarts(unittest.TestCase):
         self.assertFalse(jobs.between_phases(dict(card(1), holds=["card"], want="card")))
 
 
+class TheTrunkTreeIsATree(unittest.TestCase):
+    """landing 107 (a server fault, 2026-12-08): a land job's `land` step fast-forwarded and BUILT the trunk tree while the lead's
+    card job 20261208T082603.342437Z-566354 ran in it - the run voided, the land NO VERDICT at BuiltFrom.cmake:52. A land job's
+    TRUNK_STEPS step holds the trunk tree like any tree: it waits for the job running there, and no job starts there under it."""
+
+    P = "/w/photon-2"
+
+    def land(self, **kw):
+        return dict(job(2, "land", "/w/lane"), ptree=self.P, **kw)
+
+    def test_a_land_step_in_the_trunk_waits_for_the_job_running_there(self):
+        lead_card = dict(card(1, self.P), holds=["card"])                 # (the lead's card job runs in the trunk tree)
+        land = self.land(holds=["land"], want="build", trunk_step="land")
+        grants, waits = jobs.pick([], [lead_card, land], None)
+        self.assertEqual(grants, [])
+        self.assertEqual(waits[land["id"]], f"waits: its trunk tree runs job {lead_card['id']} (one job a tree)")
+        grants, _ = jobs.pick([], [land], None)                            # (control: the trunk free - the step runs)
+        self.assertEqual([g["id"] for g in grants], [land["id"]])
+
+    def test_no_job_starts_in_the_trunk_under_a_land_step(self):
+        build = job(3, "build", self.P)
+        _, waits = jobs.pick([build], [self.land(holds=["build", "land"], trunk_step="land")], None)
+        self.assertEqual(waits[build["id"]], f"waits: its tree runs job {self.land()['id']} (one job a tree)")
+        # (control: a land job in a step that is not the trunk's - its check, its code-whole - leaves the trunk tree free)
+        grants, _ = jobs.pick([build], [self.land(holds=["card", "land"])], None)
+        self.assertEqual([g["id"] for g in grants], [build["id"]])
+
+    def test_a_land_steps_grant_is_a_use_of_the_trunk_tree(self):
+        # (a card job of the trunk waiting between its phases then reads NO VERDICT: its tree was used under it)
+        S = tempfile.mkdtemp(prefix="upg4-trunk-")
+        self.addCleanup(shutil.rmtree, S, True)
+        jobd.ensure(S)
+        svc = jobd.Service(S)
+        self.addCleanup(os.close, svc.r)
+        self.addCleanup(os.close, svc.w)
+        waiting = card(1, self.P)
+        svc.used(waiting)                                                  # (its build phase's grant: 1)
+        svc.used(self.land(trunk_step="land"))                             # (the land step's grant: the trunk's 2)
+        svc.used(waiting)                                                  # (its card phase's grant: 3)
+        self.assertEqual(jobs.tree_used(1, waiting["tree_use"]), "NO VERDICT: its tree was used by another job while it waited "
+                         "for its worker (1 phase(s) of other jobs) - submit again")
+
+
 class Svc(unittest.TestCase):
     def setUp(self):
         self.S = tempfile.mkdtemp(prefix="upg4-")
@@ -166,14 +209,11 @@ class AJobBetweenItsPhasesCancels(Svc):
 
 
 class TheLandJobsPriceStepReadsTheDeclaredReds(Svc):
-    """the lead's rulings on FINAL-READ-acb61ee7d and of 2026-12-08: a land job's price step (`own` given) reads lead main's
-    committed OPEN_REDS with each row's measured cell (committed_declared, fed here). A declared price of the lane's OWN row is
-    DECLARED only when the row RAN in the land job (`ran`: the check's rows less its declared skip) no worse than its declared
-    number; unread, every own price over budget is RED and said."""
+    """SPECS/REDS_SYSTEM_1_SPEC.md call C5: a land job's price step (`own` given) reads lead main's committed OPEN_REDS
+    (committed_declared, fed here): a declared price of a row the lane's diff does NOT reach is listed DECLARED; the lane's own
+    row over its budget is RED, declared or not; unread, said."""
 
-    CELL = "2026-12-08 TEST-COST-1-D: 13.53 s against 10 s · 2026-12-08 TEST-COST-1-B2: 11.92 s at quiet load"
-
-    def step(self, decl, ran):
+    def step(self, decl, own):
         def spawn(job, cmd, log, cwd, out=None):
             with open(cmd[-1], "w") as f:
                 jobd.json.dump({"over": [["gi.bounce_series.high::fade", 11.92, 10.0]]}, f)
@@ -181,28 +221,22 @@ class TheLandJobsPriceStepReadsTheDeclaredReds(Svc):
         self.svc.spawn = spawn
         row = {"gi.bounce_series.high"}
         with mock.patch.object(jobd, "committed_declared", return_value=decl) as read:
-            got = self.svc.price_step({"id": "J-land"}, os.path.join(self.S, "logs", "x.log"), B2, own=row, mine=row, ran=ran)
+            got = self.svc.price_step({"id": "J-land"}, os.path.join(self.S, "logs", "x.log"), B2, own=own, mine=row)
             listing = self.svc.price_step({"id": "J-card"}, os.path.join(self.S, "logs", "y.log"), B2, mine=row)
         self.assertEqual(read.call_count, 1)   # (a land job's step alone reads lead main)
         self.assertEqual(listing, (False, ["OVER gi.bounce_series.high::fade 11.92 > 10"]))
         return got
 
-    def test_a_declared_verdict_that_ran_no_worse_is_listed_not_red(self):
-        decl = {"gi.bounce_series.high.fade (over its budget)": {"line": 17, "measured": self.CELL}}
-        self.assertEqual(self.step(decl, {"gi.bounce_series.high"}),
-                         (False, ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED at 11.92 s"]))
+    DECL = {"gi.bounce_series.high.fade (over its budget)": {"line": 17}}
 
-    def test_a_declared_verdict_the_land_job_skipped_is_red(self):
-        decl = {"gi.bounce_series.high.fade (over its budget)": {"line": 17, "measured": self.CELL}}
-        red, lines = self.step(decl, set())
-        self.assertTrue(red)
-        self.assertIn("not run by its land job: RED", lines[0])
+    def test_a_declared_verdict_the_diff_does_not_reach_is_listed_not_red(self):
+        self.assertEqual(self.step(self.DECL, set()), (False, ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED"]))
 
-    def test_an_undeclared_verdict_is_red(self):
-        self.assertEqual(self.step({"gi.bounce_series.epic.fade (over its budget)": {"line": 16, "measured": self.CELL}},
-                                   {"gi.bounce_series.high"}),
-                         (True, ["OVER gi.bounce_series.high::fade 11.92 > 10 - the lane's own row: RED"]))
-        red, lines = self.step(None, {"gi.bounce_series.high"})   # (lead main unreadable: the lane's, said)
+    def test_the_lanes_own_verdict_is_red_declared_or_not(self):
+        for decl in (self.DECL, {}):
+            self.assertEqual(self.step(decl, {"gi.bounce_series.high"}),
+                             (True, ["OVER gi.bounce_series.high::fade 11.92 > 10 - the lane's own row: RED"]))
+        red, lines = self.step(None, {"gi.bounce_series.high"})   # (lead main unreadable: said)
         self.assertTrue(red)
         self.assertIn("could not be read", lines[-1])
 

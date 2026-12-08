@@ -200,7 +200,18 @@ def tree_used(seen, now):
     return f"NO VERDICT: its tree was used by another job while it waited for its worker ({others}) - submit again"
 
 
-CANCELLED_BETWEEN ="NO VERDICT: cancelled by job.sh cancel (its build phase done, waiting for its next worker; never run further)"
+# THE LAND STEPS THAT RUN IN THE TRUNK TREE (SERVER-UPG-4, landing 107: a land job's `land` step fast-forwarded and BUILT the
+# trunk tree while the lead's card job 20261208T082603.342437Z-566354 ran in it - the run voided, the land NO VERDICT at
+# BuiltFrom.cmake:52): `trunk-six` (`spec.sh test <parent> --six` there) and `land` (`spec.sh land`: the move and its build)
+TRUNK_STEPS = ("trunk-six", "land")
+
+
+def trunk_of(job):
+    """the TRUNK tree a land job asks for or holds in a TRUNK_STEPS step (its dry-run's `ptree`, `trunk_step` set), else None"""
+    return os.path.normpath(job["ptree"]) if job.get("kind") == "land" and job.get("trunk_step") and job.get("ptree") else None
+
+
+CANCELLED_BETWEEN = "NO VERDICT: cancelled by job.sh cancel (its build phase done, waiting for its next worker; never run further)"
 
 
 def pick(pending, running, owner, hold=None):
@@ -221,6 +232,8 @@ def pick(pending, running, owner, hold=None):
     # build phase of one BUILT the tree while another's card phase ran its rows there, and BuiltFrom refused the build: RED): a
     # job whose tree a running (or just granted) job uses waits for it, holding NO worker - another tree's job takes the worker
     in_use = {os.path.normpath(j["tree"]): j["id"] for j in running if j.get("tree") and not between_phases(j)}
+    # THE TRUNK TREE IS A TREE (landing 107): a land job in a TRUNK_STEPS step holds the trunk tree too (trunk_of), once granted
+    in_use.update({trunk_of(j): j["id"] for j in running if trunk_of(j) and not j.get("want")})
     mid_slice = any(sliced(j) and "card" in holds(j) for j in running)
     cands = sorted([(j, True) for j in pending] + [(j, False) for j in running if j.get("want")],
                    key=lambda c: (rank(c[0]), c[0]["id"]))
@@ -236,6 +249,10 @@ def pick(pending, running, owner, hold=None):
         tree = os.path.normpath(j["tree"]) if j.get("tree") else None
         if tree in in_use and in_use[tree] != j["id"]:
             waits[j["id"]] = f"waits: its tree runs job {in_use[tree]} (one job a tree)"
+            continue
+        trunk = None if new else trunk_of(j)   # (a land job's step in the trunk tree waits for the job running there)
+        if trunk in in_use and in_use[trunk] != j["id"]:
+            waits[j["id"]] = f"waits: its trunk tree runs job {in_use[trunk]} (one job a tree)"
             continue
         need = {w}
         if is_short(j) and w == "card":   # (a short job's CARD phase - a ctest's build phase comes first, on the build worker)
@@ -257,6 +274,8 @@ def pick(pending, running, owner, hold=None):
         busy |= need
         if tree:
             in_use[tree] = j["id"]
+        if trunk:
+            in_use[trunk] = j["id"]
     return grants, waits
 
 

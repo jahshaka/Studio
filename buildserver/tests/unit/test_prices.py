@@ -103,47 +103,24 @@ class TheBudgetLaw(unittest.TestCase):
         # (control: another row's verdict is not this job's)
         self.assertEqual(prices.over_lines(over, own={"gi.other"}, mine={"gi.other"}), (False, []))
 
-    B2_CELL = ("2026-12-08 the server's price step (SERVER-UPG-2), measured by TEST-COST-1-D: 13.53 s against 10 s "
-               "(spikes/test-cost-1/d/REPORT.md) · 2026-12-08 TEST-COST-1-B2: the row is the verdict `gi.bounce_series.high.fade` "
-               "of the session gi.bounce_series.high, cut to its law's frames (kFadeFrames 1120 -> 1025, derived): 11.92 s at quiet "
-               "load (card job 20261208T070900.632375Z-3815954, load 2.7) - the fade's ms a frame rose 8.3 -> 9.7")
-
-    def test_the_declared_number_is_the_latest_entrys_first_seconds(self):
-        self.assertEqual(prices.declared_seconds(self.B2_CELL), 11.92)
-        self.assertEqual(prices.declared_seconds("2026-12-08 ...: 13.75 s against 10 s (spikes/x)"), 13.75)
-        self.assertEqual(prices.declared_seconds("listed by the land job ...: 22.02 s against a 10-s bar"), 22.02)
-        for none in ("", None, "fails", "2026-12-08: 1.17 %, p99 1.36"):
-            self.assertIsNone(prices.declared_seconds(none))
-        self.assertEqual(prices.declared_names({"gi.bounce_series.high.fade (over its budget)": {"measured": self.B2_CELL},
-                                                "gi.walk_rough.seam": {"measured": "0.167 % vs 0.055 %"}}),
-                         {"gi.bounce_series.high.fade": 11.92, "gi.walk_rough.seam": None})
-
     def test_a_declared_price_is_quiet_only_where_the_diff_does_not_reach(self):
-        # (the lead's ruling of 2026-12-08, the owner: "the build tool must never let a lane carry its own red through")
-        names = {"gi.bounce_series.high.fade": 11.92, "f.slow": None}
+        # (SPECS/REDS_SYSTEM_1_SPEC.md call C5, the owner's: an OWN row or verdict over its budget is RED with NO declared door; a
+        # declared price is quiet only for a row the lane's diff does not reach - `<row>::<v>` matched as the declared `<row>.<v>`,
+        # the first cell's name before its " (" note)
+        names = prices.declared_names({"gi.bounce_series.high.fade (over its budget)": {}, "gi.walk_rough.seam": {}})
+        self.assertEqual(names, {"gi.bounce_series.high.fade", "gi.walk_rough.seam"})
         over = [("gi.bounce_series.high::fade", 11.92, 10.0)]
         row = {"gi.bounce_series.high"}
         # not reached: listed DECLARED, never red
         self.assertEqual(prices.over_lines(over, own=set(), mine=row, declared=names),
                          (False, ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED"]))
-        # reached, ran, no worse than its declared number (equal; better): DECLARED at it
-        self.assertEqual(prices.over_lines(over, own=row, mine=row, declared=names, ran=row),
-                         (False, ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED at 11.92 s"]))
-        self.assertFalse(prices.over_lines([("gi.bounce_series.high::fade", 11.5, 10.0)], own=row, mine=row, declared=names,
-                                           ran=row)[0])
-        # reached and WORSE than its declared number: RED
-        self.assertEqual(prices.over_lines([("gi.bounce_series.high::fade", 12.4, 10.0)], own=row, mine=row, declared=names, ran=row),
-                         (True, ["OVER gi.bounce_series.high::fade 12.4 > 10 - the lane's own row, worse than its DECLARED 11.92 s: RED"]))
-        # reached but NOT RUN by the land job (the landing check skipped it as declared): RED
-        self.assertEqual(prices.over_lines(over, own=row, mine=row, declared=names, ran=set()),
-                         (True, ["OVER gi.bounce_series.high::fade 11.92 > 10 - the lane's own row, DECLARED but not run by its land "
-                                 "job: RED"]))
-        # reached, its declared number unreadable: RED
-        self.assertEqual(prices.over_lines([("f.slow", 12.0, 10.0)], own={"f.slow"}, mine={"f.slow"}, declared=names, ran={"f.slow"}),
-                         (True, ["OVER f.slow 12 > 10 - the lane's own row, DECLARED with no readable number in OPEN_REDS: RED"]))
-        # undeclared (another verdict of the session; the table unread): RED
-        self.assertTrue(prices.over_lines([("gi.bounce_series.high::rise", 11.0, 10.0)], own=row, mine=row, declared=names, ran=row)[0])
-        self.assertTrue(prices.over_lines(over, own=row, mine=row, declared=None, ran=row)[0])
+        # reached (the lane's own), declared or not: RED - listed though its check did not select it (the landing skip)
+        for decl in (names, set(), None):
+            self.assertEqual(prices.over_lines(over, own=row, mine=set(), declared=decl),
+                             (True, ["OVER gi.bounce_series.high::fade 11.92 > 10 - the lane's own row: RED"]))
+        # not reached, undeclared: listed bare
+        self.assertEqual(prices.over_lines(over, own=set(), mine=row, declared=set()),
+                         (False, ["OVER gi.bounce_series.high::fade 11.92 > 10"]))
 
 
 class TheBuildType(unittest.TestCase):
