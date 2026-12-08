@@ -189,5 +189,35 @@ class TheWarmStepHoldsTheTrunk(unittest.TestCase):
             self.assertEqual(jobs.land_turn("warm", 0, out(warm)), ("PASS", [landed], "landed"))
 
 
+class ALandingIsNotStarvedByShortCardJobsBuilds(unittest.TestCase):
+    """THE LANDING's RANK (SERVER-UPG-6, the lead 2026-12-08): land job 20261208T113437.258548Z-3345987 (gt1-s9a) read "waits:
+    the build worker" from 11:34 past 14:37 - every short card job's BUILD phase ranked 1, ahead of its step's 2. A short card job
+    keeps its rank for its CARD phase only; its build phase is an ordinary build, behind a land job's step."""
+
+    def short(self, n, **kw):
+        return dict(jobs.new_job(jobs.job_id(f"20261208T1100{n:02d}.000000Z", 700000 + n), "card", f"/w/runner-{n}", TIPS,
+                                 ["--short", "90", "--", "python3", "x.py"], "toy", "at"), **kw)
+
+    def test_a_stream_of_short_card_jobs_keeps_a_land_step_waiting_one_build_phase_at_most(self):
+        land = dict(jobs.new_job(jobs.job_id("20261208T113437.000000Z", 800000), "land", "/w/gt1-s9a", TIPS, [], "toy", "at"),
+                    holds=["land"], want="build")                          # (its step asks the build worker)
+        stream = [self.short(n) for n in range(1, 6)]                      # (submitted BEFORE it: earlier ids)
+        building = self.short(0, holds=["build"])                          # (one short card job's build phase runs)
+        grants, waits = jobs.pick(stream, [land, building], None)
+        self.assertEqual((grants, waits[land["id"]]), ([], "waits: the build worker"))
+        grants, waits = jobs.pick(stream, [land], None)                    # (that build phase ended: the landing's step next)
+        self.assertEqual([g["id"] for g in grants], [land["id"]])
+        self.assertTrue(all(waits[s["id"]] == "waits: the build worker" for s in stream))
+
+    def test_a_short_card_jobs_card_phase_still_goes_first(self):
+        # (control: on the card worker the short job keeps its turn - beside a card user, or before a landing's check)
+        check = dict(jobs.new_job(jobs.job_id("20261208T113437.000000Z", 800000), "land", "/w/gt1-s9a", TIPS, [], "toy", "at"),
+                     holds=["land"], want="card")
+        s = self.short(9, holds=[], want="card")
+        grants, waits = jobs.pick([], [check, s], None)
+        self.assertEqual([g["id"] for g in grants], [s["id"]])
+        self.assertEqual(waits[check["id"]], "waits: the card worker")
+
+
 if __name__ == "__main__":
     unittest.main()
