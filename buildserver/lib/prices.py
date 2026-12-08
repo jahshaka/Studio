@@ -2,7 +2,8 @@
 ruled calls 4-6; SERVER-UPG-1 item 3). PURE: fed records, a fed table text - no I/O, no clock (jobd.py's price step reads the
 records and writes the table).
 
-THE PRICE (call 4): a row's price is the LOWEST seconds of a PASS record (`source` "run": never a served one) of the row's CURRENT
+THE PRICE (call 4): a row's price is the LOWEST seconds of a PASS record (`source` "run": never a served one; a Debug run's alone:
+PRICED_BUILD_TYPE) of the row's CURRENT
 version - the records whose declaration hash, data hash and build type equal the row's NEWEST record's - at this box's
 card and driver, with
 no in-frame compile (`inframe` 0; DEV_ERRORS 49) unless the row is COLD (`coldRow`). A pool's arm and a session's verdict (a record
@@ -44,11 +45,21 @@ def name_of(rec):
     return f"{suite}::{arm[len(stem) + 1:] if arm.startswith(stem + '.') else arm}"
 
 
+def build_type_of(rec):
+    return str((rec.get("config") or {}).get("build_type") or "-")
+
+
 def version_of(rec):
     """the row's version: its declaration hash, its data hash and the BUILD TYPE it ran in (the record's config.build_type:
     FINAL-READ-8cb56e9d9 (3)(b) - a Release run's seconds are never a Debug price)"""
-    bt = str((rec.get("config") or {}).get("build_type") or "-")
-    return f"{str((rec.get('declaration') or {}).get('hash') or '-')[:12]}.{str(rec.get('data_hash') or '-')[:12]}.{bt}"
+    return f"{str((rec.get('declaration') or {}).get('hash') or '-')[:12]}.{str(rec.get('data_hash') or '-')[:12]}.{build_type_of(rec)}"
+
+
+# THE TABLE's BUILD TYPE (SERVER-UPG-4 (5); CODING_RULES § 1: Debug is the daily driver, Release a measuring stick): only a Debug
+# record is folded. A record of another build type neither prices a row nor restarts its price - with one line a row, a Release
+# run made its version the newest and a Debug run after it restarted the Debug price, its history lost (A -> B -> A:
+# FINAL-READ-b1dad9b37). Every PASS record of this box since 2026-12-01 is Debug (spikes/server-upg-4/evidence/item5-*.txt).
+PRICED_BUILD_TYPE = "Debug"
 
 
 def parse(text):
@@ -82,7 +93,8 @@ def text(table):
 def fold(table, records):
     """THE UPDATE: `table` (parse's) with `records` folded in - those at or after its `through` (a record folded twice changes
     nothing: the lowest stays the lowest). A new table; `table` is not changed."""
-    recs = [(ts_of(r), r) for r in records if isinstance(r, dict) and r.get("source") == "run" and ts_of(r) and env_of(r)]
+    recs = [(ts_of(r), r) for r in records if isinstance(r, dict) and r.get("source") == "run" and ts_of(r) and env_of(r)
+            and build_type_of(r) == PRICED_BUILD_TYPE]
     if table["through"]:
         recs = [x for x in recs if x[0] >= table["through"]]
     if not recs:
