@@ -146,8 +146,12 @@ def over_lines(over, own=None, mine=None):
     law's one definition - call 5): `OVER <row> <price> > <budget>` for each row THE JOB ran or served (`mine`: its junit's rows,
     its call record's `selected`; None - the full job - every row; SERVER-UPG-3 (4): TEST-COST-1-B1's card job listed rows it
     never ran); `own` (a LAND job: the rows its lane added or whose own files - its registration - it changed, the check's call
-    record) makes those RED - the others are listed, never red."""
-    red = sorted(r for r, _, _ in over if own is not None and r in own)
+    record) makes those RED - the others are listed, never red. A VERDICT's or an arm's price, `<row>::<v>` (name_of), is judged
+    against its own budget (the law's entry) and belongs to its ROW: listed and red by the row's name (SERVER-UPG-4, TEST-COST-1
+    B2's FINAL-READ-32ef21020 S1: `gi.bounce_series.high::fade` 11.92 > 10 was neither listed nor red at a landing)."""
+    def row(r):
+        return r.split("::", 1)[0]
+    red = sorted(r for r, _, _ in over if own is not None and row(r) in own)
     lines = [f"OVER {r} {p:g} > {b:g}" + (" - the lane's own row: RED" if r in red else "") for r, p, b in over
-             if mine is None or r in mine or r in red]
+             if mine is None or row(r) in mine or r in red]
     return bool(red), lines
