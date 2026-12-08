@@ -1024,7 +1024,7 @@ class Service:
                 if nv:
                     return nv, body + [f"rows: {os.path.join(self.S, 'logs', j['id'] + '.rows.out')}"]
             elif step == "warm":
-                rc = self.spawn(j, jobs.warm_cmd(tree, util.build_dir_of(tree), local.warm_store() or ""), log, tree).wait()
+                rc = self.spawn(j, jobs.warm_cmd(tree, util.build_dir_of(tree), local.warm_store() or "", j), log, tree).wait()
                 body += [f"warm-up: exit {rc} (the call's own warm-up asks again)"] if rc else []
             else:
                 rc = self.spawn(j, jobs.index_cmd(LEAD, tree), log, tree).wait()

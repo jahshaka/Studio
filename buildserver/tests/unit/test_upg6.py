@@ -219,5 +219,33 @@ class ALandingIsNotStarvedByShortCardJobsBuilds(unittest.TestCase):
         self.assertEqual(waits[check["id"]], "waits: the card worker")
 
 
+class ACardJobWarmsOnlyWhatItsRowsNeed(Tree):
+    """SERVER-UPG-7 (b): job 20261208T123216.523701Z-3945749 - one row, `ctest -R ^gi[.]card_edge_furnace$` - booted "36 of 36"
+    cold rows' caches in its build phase ("uncapped ... 1093 s from now") on the build worker: jobs.warm_cmd ran
+    warm-app-cache.sh <build> with no narrowing for every job. A card job asks the tree's row_boots.py --warm-only for ITS
+    command's rows (the law rig.sh run asks); a check still warms every boot."""
+
+    def warmed(self, j):
+        ran = []
+
+        class Child:
+            def wait(self):
+                return 0
+        self.svc.spawn = lambda job, cmd, log, cwd, out=None: ran.append(cmd) or Child()
+        with mock.patch.object(jobs, "rows_listing", return_value=None):
+            self.assertIsNone(self.svc.build_phase(j, os.path.join(self.S, "logs", "w.log"), self.T, True)[0])
+        return [c for c in ran if "warm-app-cache.sh" in " ".join(c) or "row_boots.py" in " ".join(c)]
+
+    def test_a_card_jobs_warm_up_is_its_rows_own(self):
+        bd = os.path.join(self.T, "build-linux")
+        j = dict(self.card(1), args=["--short", "60", "--", "ctest", "-R", "^gi[.]card_edge_furnace$"])
+        [cmd] = self.warmed(j)
+        self.assertEqual(cmd[-10:], ["python3", "-I", os.path.join(self.T, "scripts", "row_boots.py"),
+                                                       "--warm-only", "--", "ctest", "--test-dir", bd, "-R",
+                                                       "^gi[.]card_edge_furnace$"])
+        [cmd] = self.warmed(self.card(2, "test"))                           # (control: a check warms every boot, as before)
+        self.assertEqual(cmd[-2:], [os.path.join(self.T, "scripts", "warm-app-cache.sh"), bd])
+
+
 if __name__ == "__main__":
     unittest.main()
