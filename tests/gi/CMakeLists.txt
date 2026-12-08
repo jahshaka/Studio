@@ -95,7 +95,7 @@ jah_gpu_row(gi.cascades.mover CLASS engine COMMAND test_gi_cascades mover
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.cascades.still CLASS engine COMMAND test_gi_cascades still
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-# (TIMEOUT 60, the law's cap; each part priced from its own solo run in gate-times.txt)
+# (TIMEOUT 60, the law's cap; each part priced by the build server from its own runs)
 set_tests_properties(gi.cascades.schedule gi.cascades.faults gi.cascades.edits gi.cascades.ambient gi.cascades.mover
                      gi.cascades.still PROPERTIES TIMEOUT 60 LABELS "engine" RESOURCE_LOCK gi_chain COST ${JAH_COST_GI_CHAIN})
 set_tests_properties(gi.cascades.schedule PROPERTIES JAHSHAKA_TEST_FRAMES 1077)

@@ -77,7 +77,7 @@ jah_scale_target(scale_assets_gen)
 # count things, read pictures or measure memory and share the GPU like any suite.
 # TIMEOUTS: EVERY TEST IS CAPPED AT 60 s (the owner's law, 2026-10-20; URGENT #48, 2026-10-24) - the archived rows'
 # budgets (6x their solo seconds, floor 120) are deleted with them; a locked row's RUN_TIMEOUT is its own bound.
-set(SCALE_T_WALKS 60)         # (priced 15.07 s, scripts/gate-times.txt)
+set(SCALE_T_WALKS 60)         # (priced 15.07 s)
 # VRAM (GATE-ADMIT-1, nvidia-smi per pid in the two-tier run): test_scale peaked 1.9 GB -> an
 # untimed test_scale row takes 2 tokens; a locked (timing) row takes all of them.
 function(jah_scale_row _name _mode _timeout _locked)

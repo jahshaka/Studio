@@ -391,8 +391,8 @@ def env_fingerprint(build):
 #   (a) COLD: its row booted on a cold cache - the caller (spec.sh's gate) checks the warm-up's STAMP for the boots the row's class
 #       needs (scripts/warm-app-cache.sh --check: the key the stamp names against the build's key now) before the row's batch
 #       and hands the answer over as JAH_ROW_COLD ({row: why} for the batch's cold rows); or
-#   (b) AT THE CAP EDGE: its price (scripts/gate-times.txt) is at least CAP_EDGE of its cap (the TIMEOUT's own wall: ctest killed it
-#       there). CAP_EDGE = 1/1.3: a sibling's full-width build raised every 60-s row's wall ~30 % (URGENT #121, measured
+#   (b) AT THE CAP EDGE: its price (the box's table, $JAH_ROW_PRICES) is at least CAP_EDGE of its cap (the TIMEOUT's own
+#       wall: ctest killed it there). CAP_EDGE = 1/1.3: a sibling's full-width build raised every 60-s row's wall ~30 % (URGENT #121, measured
 #       2026-10-29), so a row priced over cap/1.3 can cross its cap by load alone - its TIMEOUT measured the load, not the row.
 # A no-verdict record is never served red (ci_gate_check.py); the caller runs the row once more, warm (JAH_ROW_RETRY=1: that run's
 # TIMEOUT is a verdict unless it is cold again - the cap edge is judged once).
@@ -401,11 +401,13 @@ _PRICES = []
 
 
 def prices():
-    """{row: seconds} of the tree's scripts/gate-times.txt (read once a process; a malformed line skipped)."""
+    """{row: seconds} of the box's price table, $JAH_ROW_PRICES (TEST-COST-1 stage D: written by the build server's price step;
+    read once a process; a malformed line skipped). Unset = NO PRICES: the cap edge never fires, a TIMEOUT is judged by the cold
+    rule alone (TEST-COST-1 call 6)."""
     if not _PRICES:
         out = {}
         try:
-            for l in open(os.path.join(ROOT, "scripts", "gate-times.txt"), errors="replace"):
+            for l in open(os.environ.get("JAH_ROW_PRICES") or os.devnull, errors="replace"):
                 w = l.split()
                 if len(w) >= 2 and not w[0].startswith("#"):
                     try:

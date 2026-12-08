@@ -1019,10 +1019,6 @@ HARNESS_DIRS = ("scripts/", "tests/support/")
 # .fresh_home's `--rm <build>/tests/scripting/material_share.jbundle`, a file its consumers write, hashed as its data: every
 # run rewrote the hash, the row was never served, and `spec.sh test --all` stopped NO PROGRESS planning it again.
 OUTPUT_FLAGS = ("--rm", "--reset", "--mkdir")
-# THE PRICE FILE IS NEVER A ROW's DATA (B7-TRAIN, the lead's ruling 2026-11-30; the lead tools' buildgraph.PRICE_FILE rule, "a
-# price is never the harness"): a row that walks scripts/ (tooling.rig_warm) hashed scripts/gate-times.txt, so the commit writing
-# its own price made that price stale - every re-price re-staled it, and `spec.sh done` could never pass
-PRICE_FILE = "scripts/gate-times.txt"
 DATA_PRUNE ={".git", "__pycache__", ".cache", "build", "build-linux", "node_modules"}
 DATA_WALK_MAX = 20000                          # files one walked directory may hold before it is UNKNOWN (said, never cut)
 
@@ -1103,13 +1099,9 @@ def data_set(test, roots, _memo=None, hashed=True):
                 problems.append(f"{rel_tree} holds more than {DATA_WALK_MAX} files")
                 return
             for k, v in w.items():
-                if f"{rel_tree}/{k}" == PRICE_FILE:
-                    continue
                 files[f"<root>/{rel_tree}/{k}"] = v
                 sources[f"<root>/{rel_tree}/{k}"] = source
             dirs.append(rel_tree)
-        elif rel_tree == PRICE_FILE:
-            return
         elif os.path.isfile(p):
             if p not in memo:
                 with open(p, "rb") as fh:

@@ -364,15 +364,13 @@ if(Python3_Interpreter_FOUND)
     jah_ship_row(source.testing_rules)   # THE SHIP SET (TEST-CUT-1)
     set_tests_properties(source.testing_rules PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(source.testing_rules)
-    # source.row_budget — A ROW IS A SECONDS-LONG GUARD (DOCS/PROCESS.md): every kept guard's price (scripts/gate-times.txt)
-    # within its class's budget (a fixture or CPU row 10 s, an app row 60 s); a `measure` row runs at the ship only. One
-    # rule, no "by design": a guard over its budget is red.
-    add_test(NAME source.row_budget
-             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/row_budget.py"
-                     "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}")
-    jah_ship_row(source.row_budget)   # THE SHIP SET (TEST-CUT-1)
-    set_tests_properties(source.row_budget PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
-    jah_no_display(source.row_budget)
+    # source.row_budget_law — THE BUDGET LAW CAN FAIL (TEST-COST-1 stage D, call 5): row_budget.py is the law's one definition
+    # (a fixture or CPU row 10 s, an app row 60 s, a sanitizer row 60 s; a `measure` row none), judged by the build server's
+    # price step over this box's prices after every card job; this row feeds it violations (--self-test: no prices, no build).
+    add_test(NAME source.row_budget_law
+             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/row_budget.py" --self-test)
+    set_tests_properties(source.row_budget_law PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
+    jah_no_display(source.row_budget_law)
     # source.timeout_cap — EVERY TEST IS CAPPED AT 60 s (the owner's law, 2026-10-20; URGENT #48): every registered row has
     # a TIMEOUT within 60 s and no run bound past it, and no code line of tests/**/CMakeLists.txt writes one over 60
     # (timeout_cap.py; fed violations first).
@@ -1106,7 +1104,7 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.panel_rows_guarded source.bake_key_guard source.no_engine_transform_reads source.one_readfile
     source.assimp_import_only source.one_material_resolve source.photon_never_pinned source.material_page_identity
     source.no_live_read_at_write source.db_error_looks source.sqlite_one_door source.no_raw_sheets source.shader_cache_key source.bake_key_versioned
-    source.gpu_table_strides source.build_place source.buildserver_unit source.code_rows gate.serve_red source.row_budget source.timeout_cap
+    source.gpu_table_strides source.build_place source.buildserver_unit source.code_rows gate.serve_red source.row_budget_law source.timeout_cap
     tooling.gpu_lock_fifo tooling.row_lock_env tooling.gpu_lock_sweep tooling.gpu_lock_holds tooling.gpu_lock_mark tooling.gpu_lock_yield
     tooling.rig_warm tooling.evidence_cap source.debug_hot_loops tooling.width_pair.plan tooling.width_pair.judge tooling.width_pair.refuse
     tooling.width_pair.bars tooling.width_pair.gain tooling.width_pair.reds tooling.width_pair.log tooling.width_pair.budget

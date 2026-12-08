@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""source.row_budget — A ROW IS A SECONDS-LONG GUARD (DOCS/PROCESS.md, Testing; TESTING-SIMPLE).
+"""THE BUDGET LAW — A ROW IS A SECONDS-LONG GUARD (DOCS/PROCESS.md, Testing; TESTING-SIMPLE): its ONE definition.
 
-ONE RULE: every kept guard — every registered row but a `measure` row (it runs at the sprint's ship only) — is held
-against its class's budget at its price in scripts/gate-times.txt: a fixture or a CPU row 10 s, an app row (CLASS
-app|vr|selftest, a pool) 60 s, a sanitizer row (`*_asan`: a guard's instrumented twin, URGENT #59) 60 s. A guard over its budget is RED: rewritten to its budget, split (a pool by its arms),
-or labelled `measure` (tests/CMakeLists.txt's JAH_MEASURE_ROWS: a guard of a named behaviour is never deleted for its
-price) — never excused, there is no "by design". An unpriced guard is source.testing_rules' R2. Fed a violation first (a lint that cannot
-fail guards nothing).
+ONE RULE: every kept guard — every registered row but a `measure` row — is held against its class's budget at its price: a
+fixture or a CPU row 10 s, an app row (CLASS app|vr|selftest, a pool) 60 s, a sanitizer row (`*_asan`: a guard's instrumented
+twin, URGENT #59) 60 s. A guard over its budget is rewritten to its budget, split (a pool by its arms), or labelled `measure`
+(tests/CMakeLists.txt's JAH_MEASURE_ROWS: a guard of a named behaviour is never deleted for its price) — never excused.
 
-Run: row_budget.py <source-dir> <build-dir>
+THE JUDGE IS THE BUILD SERVER's PRICE STEP (TEST-COST-1 call 5): after every card job it works out this box's prices from the
+run records and calls `over(tests, prices)` of THE TREE THE JOB RAN; an `OVER <row> <price> > <budget>` line is RED in a land
+job for a row the lane added or changed, listed otherwise. A price is box data, never a file of the tree.
+
+source.row_budget_law runs `row_budget.py --self-test`: the rule fed violations (a law that cannot fail guards nothing); no
+prices, no build.
 """
-import json
-import os
 import sys
 
 BUDGET = {"app": 60.0, "vr": 60.0, "selftest": 60.0}       # every other class (engine, a CPU row): 10 s
@@ -63,19 +64,7 @@ def over(tests, prices):
     return sorted(out, key=lambda x: -x[1])
 
 
-def prices_of(path):
-    out = {}
-    for line in open(path, errors="replace"):
-        p = line.split()
-        if len(p) >= 2 and not line.startswith("#"):
-            try:
-                out[p[0]] = float(p[1])
-            except ValueError:
-                pass
-    return out
-
-
-def main(source, build):
+def main():
     T = lambda n, cmd=(), **p: {"name": n, "command": list(cmd),
                                 "properties": [{"name": k, "value": v} for k, v in p.items()]}
     lab = ("sh", "/t/gi/walk.sh", "/b/bin/jahlab", "/b/work")
@@ -93,21 +82,12 @@ def main(source, build):
           "over 60 s, a jahlab session over 60 s, a CPU row over 10 s, a jahlab CPU row (no display) over 10 s and a "
           "sanitizer row over 60 s are red; an app row under 60 s, a jahlab session under 60 s, a pool under 60 s, a "
           "sanitizer row under 60 s (a part too) and a measure row are not (%s)" % got)
-    sys.path.insert(0, os.path.join(source, "scripts"))
-    import gate_graph            # a listing from a copy of the CTestTestfile tree (never truncates a running gate's log)
-    tests = json.loads(gate_graph.ctest_inventory(build)[0] or "{}").get("tests", [])
-    check(len(tests) > 0, "the build registers rows (%d)" % len(tests))
-    bad = over(tests, prices_of(os.path.join(source, "scripts", "gate-times.txt")))
-    print("the tree:")
-    for n, p, b in bad:
-        print("  OVER  %-48s %7.1f s > %5.1f s" % (n, p, b))
-    check(not bad, "every kept guard is within its budget (%d over)" % len(bad))
-    print("source.row_budget: %s" % ("FAILED (%d)" % len(FAILURES) if FAILURES else "PASSED"))
+    print("source.row_budget_law: %s" % ("FAILED (%d)" % len(FAILURES) if FAILURES else "PASSED"))
     return 1 if FAILURES else 0
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
+    if sys.argv[1:] != ["--self-test"]:
         print(__doc__)
         sys.exit(2)
-    sys.exit(main(os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])))
+    sys.exit(main())

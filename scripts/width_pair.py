@@ -9,7 +9,8 @@ s beside 24 GPU rows). This run decides the width by ONE paired measurement:
              JAHSHAKA_COLD_BY_SUBJECT: its subject is the cold compile), no armed millisecond bar (JAHSHAKA_TIMING_BARS=1),
              not one of TIMING_LAW_ROWS, not a DECLARED OPEN RED (a row in the first column of the one table of
              SPECS/OPEN_REDS.md, --open-reds: the reds' one home spec.sh land reads, by the same rule; a red at width 1 judged
-             against itself proves nothing about a width) - and priced under 10 s in scripts/gate-times.txt (the small rows;
+             against itself proves nothing about a width) - and priced under 10 s in the box's price table (--prices, else
+             $JAH_ROW_PRICES: the build server's; the small rows;
              an unpriced row is left out, named), and whose FIXTURE CLOSURE holds no excluded row (ctest adds a required
              fixture's setup and cleanup to the run: a row needing the cold setup would bring it into the hold). The fixture
              setups ctest adds are run with them and judged with them; --plan names the rows priced over their class
@@ -166,8 +167,8 @@ def cold_rows(build):
 
 
 def class_budgets(rows, scale=1.0):
-    """{row: its class budget, s} - tests/hygiene/row_budget.py budget_of (the one definition source.row_budget and the
-    stale-price refusal read), times `scale` (the toys)."""
+    """{row: its class budget, s} - tests/hygiene/row_budget.py budget_of (the one definition: the build server's price step and
+    this tool read it), times `scale` (the toys)."""
     import importlib.util
     spm = importlib.util.spec_from_file_location("row_budget_of_tree",
                                                  os.path.join(os.path.dirname(HERE), "tests", "hygiene", "row_budget.py"))
@@ -696,7 +697,7 @@ def main(argv):
     order = [int(x) for x in opt(args, "--order", "1,2,3,2,1").split(",")]
     out = opt(args, "--out")
     lock = shlex.split(opt(args, "--lock", os.path.join(HERE, "gpu-exclusive.sh")))
-    pfile = opt(args, "--prices", os.path.join(HERE, "gate-times.txt"))
+    pfile = opt(args, "--prices", os.environ.get("JAH_ROW_PRICES"))
     row_cap = float(opt(args, "--row-cap-s", ROW_CAP_S))
     part_cap = float(opt(args, "--part-cap-s", PART_CAP_S))
     smi = opt(args, "--nvidia-smi", "nvidia-smi")
@@ -718,9 +719,10 @@ def main(argv):
     build = os.path.abspath(args[0])
     if 1 not in order or any(w < 1 for w in order):
         die(f"--order {order}: the widths are >= 1 and width 1 is in it (the base every width is judged against)")
-    price = prices(pfile)
+    price = prices(pfile) if pfile else {}
     if not price:
-        die(f"no prices read from {pfile} (scripts/gate-times.txt: a row's price is what makes it small)")
+        die(f"no prices read from {pfile or '(no --prices, no $JAH_ROW_PRICES)'} (the box's price table: a row's price is what "
+            "makes it small)")
     if not reds_file:
         sys.path.insert(0, HERE)
         import gate_runlog  # noqa: E402

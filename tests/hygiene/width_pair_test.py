@@ -126,7 +126,7 @@ def toy(name, extra, plain=4, more=()):
     pr = {n: 0.3 for n, _, _ in rows}
     pr.pop("toy.unpriced")
     pr["toy.big"] = 12.0
-    with open(os.path.join(b, "gate-times.txt"), "w") as fh:
+    with open(os.path.join(b, "prices.txt"), "w") as fh:
         fh.write("# toy prices\n" + "".join(f"{n} {s}  toy\n" for n, s in pr.items()))
     with open(os.path.join(b, "tests", "test-cold-rows.txt"), "w") as fh:
         fh.write(f"toy.coldlist\t{b}\t\t/bin/true\n")
@@ -141,7 +141,7 @@ def run(b, *args, env=None):
              CLOBBER=os.path.join(b, "Testing", "Temporary"), **(env or {}))
     out = os.path.join(T, os.path.basename(b) + "-out")
     shutil.rmtree(out, ignore_errors=True)
-    p = subprocess.run([sys.executable, "-I", WP, b, "--prices", os.path.join(b, "gate-times.txt"),
+    p = subprocess.run([sys.executable, "-I", WP, b, "--prices", os.path.join(b, "prices.txt"),
                         *([] if "--lock" in args else ["--lock", os.path.join(T, "lock.sh")]), "--nvidia-smi", os.path.join(T, "smi.sh"), "--out", out,
                         "--tree", TREE, *([] if "--open-reds" in args else ["--open-reds", REDS]), *args], env=e,
                        capture_output=True, text=True)
@@ -423,7 +423,7 @@ elif PART == "budget":
     #     out of the judgement, so width 2 is judged on the other rows and adopted (the base judged the budget at width 2+ only
     #     and refused width 2 with the wrong cause: "past its class budget 1 s at width 2")
     bo = toy("over", [("toy.over", "over", "")])
-    with open(os.path.join(bo, "gate-times.txt"), "a") as fh:
+    with open(os.path.join(bo, "prices.txt"), "a") as fh:
         fh.write("toy.over 0.8  toy (over 1 s / 1.5)\n")
     rc, out, labels, recs = run(bo, "--plan", "--budget-scale", "0.1")
     ln = [x for x in out.splitlines() if "priced over their class budget / 1.5" in x]
