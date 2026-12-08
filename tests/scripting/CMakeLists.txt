@@ -921,7 +921,7 @@ configure_file(scripts/e2e_material_drop.js.in ${CMAKE_CURRENT_BINARY_DIR}/e2e_m
 set(_mdHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-material_drop)
 jah_fresh_home_fixture(editor.material_drop.fresh_home materialDropHome "${_mdHome}" WARM LABELS "scripting")
 file(MAKE_DIRECTORY ${_mdHome}/run)
-jah_gpu_row(editor.material_drop WARM_HOME "${_mdHome}" CLASS app TIER low NEEDS NONE TEST_WINDOW FRAMES 600
+jah_gpu_row(editor.material_drop WARM_HOME "${_mdHome}" CLASS app TIER low NEEDS NONE TEST_WINDOW FRAMES 84
     NEEDS_WHY "editor verbs and the viewport's drop pick at Low with Photon off, as pool.editor ran it (no GI claim)"
     COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_BINARY_DIR}/e2e_material_drop.js
     WORKING_DIRECTORY ${_mdHome}/run)
