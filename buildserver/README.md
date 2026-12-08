@@ -25,7 +25,7 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 | `job.sh wait <id>` | the lane | ends when the result exists (an event, not a timer; a restart of the service never ends it) and prints it; run it in the harness's BACKGROUND |
 | `job.sh result <id>` | anyone | prints a finished job's result file |
 | `job.sh status` | anyone | what runs and WHY each pending job waits - for a question, never in a loop |
-| `job.sh cancel <id>` | the submitter | removes a PENDING job (a running one is never cut: exit 2) |
+| `job.sh cancel <id>` | the submitter | removes a PENDING job, or ends one WAITING FOR ITS NEXT WORKER between its phases (NO VERDICT: cancelled); a phase that runs is never cut (exit 2) |
 | `job.sh retry <id>` | the lead | a done job again at the tree's tips now (after a PAPERWORK fix) |
 | `job.sh report [--since <day>]`, `report --landings`, `revert <seq> <member>` | the lead | the spool's monitor; the landings' records; the undo of a landing |
 | `job.sh install` | the lead | after a server change LANDS: installs and RESTARTS the service from the trunk's integration tree |
@@ -41,8 +41,10 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 | `land` | `[--fixes <seq>]`: dry-run, rebase, `--code --whole`, the check, `spec.sh land`, the warm-up | build and card, the landing |
 | `full` | none: every row once and the five, at a STAGE's CLOSE - THE LEAD's only (its last row slice: the rows no landing selects, `measure` and `long`) | build, then card in slices |
 `--fixes <red>` on any kind: A RED's FIXER, first in its worker's queue. A job runs at the tips it was SUBMITTED at. ONE JOB A
-TREE: a job whose tree another running job uses waits for it (status: `waits: its tree runs job <id>`), holding no worker; a build
-refused because a check runs in the tree is NO VERDICT, never RED.
+TREE: a job whose tree another running job uses waits for it (status: `waits: its tree runs job <id>`), holding no worker; the tree
+is taken when a PHASE starts - a job waiting between its phases (its build done, the card busy) leaves its tree to the lane's
+other jobs, and its card phase waits for the tree and answers `NO VERDICT: the tree moved` if a commit came meanwhile (a landing
+holds its tree to its end); a build refused because a check runs in the tree is NO VERDICT, never RED.
 
 ## 4. The result file (all you read)
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with

@@ -178,6 +178,18 @@ def holds(job):
     return set(job["holds"]) if "holds" in job else {phases(job)[0]}
 
 
+def between_phases(job):
+    """A RUNNING job WAITING FOR ITS NEXT PHASE's WORKER, holding none (SERVER-UPG-4 (2), B2's SERVER: line 2026-12-08: a card job
+    whose build phase was done waited ~2 h for the card worker behind two landings, its tree held against the lane's build jobs
+    and `job.sh cancel` refused it as running): it does not use its tree, and it can be cancelled. Never a land job (THE LANDING
+    held from its dry-run to its end: its rebase moved the tree) nor the full job (one card phase in slices, the worker given up
+    between two)."""
+    return bool(job.get("want")) and not holds(job) and job["kind"] != "land" and not sliced(job)
+
+
+CANCELLED_BETWEEN = "NO VERDICT: cancelled by job.sh cancel (its build phase done, waiting for its next worker; never run further)"
+
+
 def pick(pending, running, owner, hold=None):
     """THE SCHEDULER: (the grants - each a copy of its job with `holds`, the workers it takes now: a pending job's start, or a
     running job's next phase (its `want`) - and {id: why a job waits}). Each worker first come, first served in rank() order: a
@@ -187,14 +199,15 @@ def pick(pending, running, owner, hold=None):
     waits while it stands, holding nothing, unless it is submitted `--fixes` one of those seqs (two land jobs: one after the
     other, each on the trunk as it stands when it starts). A SHORT card job (one at a time) starts beside a card user that is
     not sliced - the lock passes it at that holder's next release - and while a slice runs it waits for the slice's end. ONE JOB A
-    TREE: a job whose tree a running job uses waits, holding no worker."""
+    TREE: a job whose tree a running job uses waits, holding no worker - the tree is taken when a PHASE starts: a running job
+    between its phases (between_phases) uses none, and its next phase waits for its tree as a new job does."""
     busy = set()
     for j in running:
         busy |= holds(j)
     # ONE JOB A TREE (SERVER-UPG-2, TEST-COST-1-B1's false REDs of 2026-12-08: four card jobs of one tree submitted at once - the
     # build phase of one BUILT the tree while another's card phase ran its rows there, and BuiltFrom refused the build: RED): a
     # job whose tree a running (or just granted) job uses waits for it, holding NO worker - another tree's job takes the worker
-    in_use = {os.path.normpath(j["tree"]): j["id"] for j in running if j.get("tree")}
+    in_use = {os.path.normpath(j["tree"]): j["id"] for j in running if j.get("tree") and not between_phases(j)}
     mid_slice = any(sliced(j) and "card" in holds(j) for j in running)
     cands = sorted([(j, True) for j in pending] + [(j, False) for j in running if j.get("want")],
                    key=lambda c: (rank(c[0]), c[0]["id"]))
@@ -208,7 +221,7 @@ def pick(pending, running, owner, hold=None):
             waits[j["id"]] = "waits: " + "; ".join(hold[s] for s in sorted(hold))
             continue
         tree = os.path.normpath(j["tree"]) if j.get("tree") else None
-        if new and tree in in_use:
+        if tree in in_use and in_use[tree] != j["id"]:
             waits[j["id"]] = f"waits: its tree runs job {in_use[tree]} (one job a tree)"
             continue
         need = {w}
@@ -229,7 +242,7 @@ def pick(pending, running, owner, hold=None):
             continue
         grants.append(dict(j, holds=sorted(need)))
         busy |= need
-        if new and tree:
+        if tree:
             in_use[tree] = j["id"]
     return grants, waits
 

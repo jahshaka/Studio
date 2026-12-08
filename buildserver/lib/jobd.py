@@ -17,7 +17,7 @@ it had spawned, recorded with its start time, has ended - an event, its pidfd).
   jobd.py submit <tree> build|test|six [--fixes <red>] [args...] | land [--fixes <seq>] | card [--fixes <red>] [--short <s>]
                            -- <cmd...> | full     writes pending/<id>.json, wakes the service, prints the id (exit 3: the
                            service is not running - nothing written); `--fixes`: A RED's FIXER, first in its worker's queue
-  jobd.py wait <id>        until done/<id>.result exists (inotify; the service's death ends it too: NO VERDICT), prints it
+  jobd.py wait <id>        until done/<id>.result exists (inotify; a restart of the service never ends it), prints it
   jobd.py result <id>      prints the result file           jobd.py status    the spool and the service
   jobd.py retry <id>       a done job again: a NEW job of its kind, tree and args at the tree's tips now (prints the new id)
   jobd.py report [--since <ISO day or time>] [--json]   the done jobs by kind and verdict, the waits and runs, the NO VERDICTs
@@ -25,7 +25,8 @@ it had spawned, recorded with its start time, has ended - an event, its pidfd).
                            `queue.sh report`)
   jobd.py revert <seq> <member>   THE UNDO of a landing, the lead's (the lead repo's lib/queue.py revert; S5: was `queue.sh revert`)
                            by cause, the land jobs landed vs back - from the spool's done/ records only
-  jobd.py cancel <id>      a PENDING job only (exit 2 for a running one: never cut)
+  jobd.py cancel <id>      a PENDING job, or a running one BETWEEN ITS PHASES (jobs.between_phases: asked of the service through
+                           running/<id>.cancel, its answer waited for); exit 2 for a phase that runs: never cut
   jobd.py install          the user unit (buildserver/systemd/jah-build.service) FROM THE TRUNK's INTEGRATION TREE (util.integration_tree:
                            its buildserver/, whichever tree the call came from) enabled and RESTARTED (a running service ends
                            its running jobs at their row boundaries first)
@@ -257,7 +258,8 @@ class Inotify:
         if self.fd < 0:
             raise OSError(ctypes.get_errno(), "inotify_init1")
         for d in dirs:
-            if self.libc.inotify_add_watch(self.fd, d.encode(), 0x00000080 | 0x00000100 | 0x00000008) < 0:   # MOVED_TO|CREATE|CLOSE_WRITE
+            if self.libc.inotify_add_watch(self.fd, d.encode(), 0x00000080 | 0x00000100 | 0x00000008 | 0x00000200) < 0:
+                # (MOVED_TO|CREATE|CLOSE_WRITE|DELETE)
                 raise OSError(ctypes.get_errno(), "inotify_add_watch")
 
     def wait(self, *fds):
@@ -326,6 +328,8 @@ def cancel(argv):
     if w is None:
         print(f"job.sh cancel: no job {jid}", file=sys.stderr)
         return 64
+    if w == "running":
+        return cancel_between(S, jid)
     try:
         relocate(S, jid, w, "cancel")
     except (ValueError, OSError) as e:
@@ -335,6 +339,53 @@ def cancel(argv):
                                                              os.path.join(S, "logs", jid + ".log")))
     print(f"cancelled {jid}")
     return 0
+
+
+def cancel_between(S, jid):
+    """A RUNNING JOB BETWEEN ITS PHASES (jobs.between_phases; SERVER-UPG-4 (2)) is cancelled BY THE SERVICE, whose thread waits for
+    its worker: the request running/<id>.cancel written, the service woken, then the one event of its answer - the job's result
+    (cancelled: Service.cancels marked it, its thread ended it) or the request removed with no result (refused: its phase had
+    begun), or the service's own end. A phase that runs is never cut (exit 2)."""
+    j = read_job(S, "running", jid)
+    if not (j and jobs.between_phases(j)):
+        print(f"job.sh cancel: REFUSED - {jid} runs a phase (never cut); a job waiting for its NEXT worker can be cancelled",
+              file=sys.stderr)
+        return 2
+    svc = service(S)
+    if not svc:
+        print(f"job.sh cancel: REFUSED - the service is not running; its start puts {jid} back in pending/: cancel it then",
+              file=sys.stderr)
+        return 2
+    req, res = os.path.join(S, "running", jid + ".cancel"), os.path.join(S, "done", jid + ".result")
+    ino = Inotify(os.path.join(S, "running"), os.path.join(S, "done"))   # (watched BEFORE the request: no answer slips by)
+    write_atomic(S, "running", jid + ".cancel", now_iso() + "\n")
+    os.kill(svc[0], signal.SIGUSR1)   # (the wake, never a kill)
+    pfd, ended = os.pidfd_open(svc[0]), False
+    try:
+        while os.path.exists(req) and not os.path.exists(res):
+            if pfd in ino.wait(pfd):
+                ended = True
+                break
+    finally:
+        os.close(pfd)
+    if os.path.exists(res):   # (the result is written BEFORE the request is removed: Service.run)
+        with open(res) as f:
+            head = f.readline().rstrip("\n")
+        if head == jobs.CANCELLED_BETWEEN:
+            print(f"cancelled {jid}")
+            return 0
+        print(f"job.sh cancel: REFUSED - {jid} ended first: {head}", file=sys.stderr)
+        return 2
+    if ended:
+        try:
+            os.remove(req)
+        except OSError:
+            pass
+        print(f"job.sh cancel: REFUSED - the service ended before it answered; its start puts {jid} back in pending/: cancel "
+              "it then", file=sys.stderr)
+        return 2
+    print(f"job.sh cancel: REFUSED - {jid}'s next phase began first (never cut)", file=sys.stderr)
+    return 2
 
 
 def retry(argv):
@@ -674,7 +725,30 @@ class Service:
             + (["LANDED (reconciled after a restart: the trunk at the lane's tip)"] if what == "landed" else []) \
             + ([eo["restored"]] if eo.get("restored") else [])
 
+    def cancels(self):
+        """THE CANCEL REQUESTS (job.sh cancel of a running job: running/<id>.cancel; SERVER-UPG-4 (2)), before the grants: a job
+        still BETWEEN ITS PHASES is marked cancelled and its thread woken (take() answers False, card_phase ends it - its result
+        written, then the request removed: Service.run); any other request is refused by its removal alone."""
+        d = os.path.join(self.S, "running")
+        for n in sorted(os.listdir(d)):
+            if not n.endswith(".cancel"):
+                continue
+            with self.cv:
+                j = self.running.get(n[:-7])
+                if j and jobs.between_phases(j) and not j.get("cancelled"):
+                    j["cancelled"] = True
+                    j.pop("want", None)
+                    self.cv.notify_all()
+                    continue
+                if j and j.get("cancelled"):
+                    continue
+            try:
+                os.remove(os.path.join(d, n))
+            except OSError:
+                pass
+
     def schedule(self):
+        self.cancels()
         with self.lock:
             running = [dict(j) for j in self.running.values()]
         pending = listed(self.S, "pending")
@@ -717,11 +791,20 @@ class Service:
             self.record(j)
         self.wake()
         with self.cv:
-            while j.get("want") and not self.stopping:
+            while j.get("want") and not self.stopping and not j.get("cancelled"):
                 self.cv.wait()
-            if j.pop("want", None):
+            if j.pop("want", None) or j.get("cancelled"):   # (the stop, or job.sh cancel while it waited: Service.cancels)
                 return False
         return True
+
+    def card_phase(self, j, tree):
+        """THE CARD PHASE BEGINS (SERVER-UPG-4 (2)): its worker taken (take), then - the tree was free to other jobs while this one
+        waited - the tree's tips checked again. None: it runs; else the job's (head, body, re-queue): cancelled while it waited
+        (NO VERDICT, done), the stop (re-queued), the tree moved (NO VERDICT)."""
+        if not self.take(j, "card"):
+            return (jobs.CANCELLED_BETWEEN, [], False) if j.pop("cancelled", None) else (None, [], True)
+        m = jobs.moved(j["tips"], tips(tree))
+        return (m, [], False) if m else None
 
     def release(self, j, w):
         with self.cv:
@@ -780,6 +863,10 @@ class Service:
                     j.pop(k, None)
                 finish(self.S, j, jobs.result_text(head, ([j["waited"]] if j.get("waited") else []) + body, log))
         finally:   # (a fault of the spool never leaves the worker taken)
+            try:   # (a cancel request answered: AFTER the result - job.sh cancel reads its removal with no result as a refusal)
+                os.remove(os.path.join(self.S, "running", j["id"] + ".cancel"))
+            except OSError:
+                pass
             with self.lock:
                 self.running.pop(j["id"], None)
             self.wake()
@@ -803,8 +890,9 @@ class Service:
             head, pre = self.build_phase(j, log, tree, True)
             if head:
                 return head, pre, False
-            if not self.take(j, "card"):
-                return None, [], True
+            ended = self.card_phase(j, tree)
+            if ended:
+                return ended[0], pre + ended[1], ended[2]
             head, body, again, ran = self.card(j, log)
             return head, pre + body + self.price_step(j, log, tree, mine=ran)[1], again
         recs = [r for r in listed_specs() if r.get("worktree")]
@@ -821,8 +909,9 @@ class Service:
             head, pre = self.build_phase(j, log, tree, True)
             if head:
                 return head, pre, False
-            if not self.take(j, "card"):
-                return None, [], True
+            ended = self.card_phase(j, tree)
+            if ended:
+                return ended[0], pre + ended[1], ended[2]
         head, body, rc = self.call(j, log, tree, st["spec"], j["args"] if j["kind"] == "test" else ["--six"], judge_declared=True)
         if rc == STOPPED and self.stopping:
             return None, [], True
