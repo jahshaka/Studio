@@ -526,7 +526,8 @@ def price_child(argv):
     never into the service): the box's run records newer than the table's `through` (a runs file older than it is not opened)
     folded into the table (prices.fold), written temp + rename; then the tree's BUDGET LAW (its tests/hygiene/row_budget.py
     `over`, the law's one definition - TEST-COST-1 call 5) over its build's ctest inventory (its scripts/gate_graph.py
-    ctest_inventory) at those prices. Writes {"table", "folded", "over": [[row, price, budget]] | None, "why"}; exit 0."""
+    ctest_inventory) at those prices. Writes {"table", "folded", "over": [[row, price, budget]] | None, "verdicts": {row: [v]} (the
+    sessions' declared verdicts of the same inventory), "why"}; exit 0."""
     import importlib.util
     import prices
     import util
@@ -558,7 +559,7 @@ def price_child(argv):
     with open(tmp, "w") as f:
         f.write(prices.text(new))
     os.replace(tmp, path)
-    res = {"table": path, "folded": len(recs), "over": None, "why": None}
+    res = {"table": path, "folded": len(recs), "over": None, "verdicts": {}, "why": None}
     try:
         sys.path.insert(0, os.path.join(tree, "scripts"))
         import gate_graph
@@ -567,6 +568,10 @@ def price_child(argv):
         sp.loader.exec_module(rb)
         tests = json.loads(gate_graph.ctest_inventory(util.build_dir_of(tree))[0] or "{}").get("tests", [])
         res["over"] = [list(x) for x in rb.over(tests, prices.prices(new))]
+        for t in tests:   # (a session's DECLARED verdicts, JAH_VERDICTS as the law reads them: a claimed `<row>.<v>` is one of these)
+            vs = {x["name"]: x["value"] for x in t.get("properties", [])}.get("JAH_VERDICTS") or []
+            if vs:
+                res["verdicts"][t["name"]] = vs.split(";") if isinstance(vs, str) else list(vs)
     except Exception as e:   # (no law or no inventory in that tree: said, the table still written)
         res["why"] = f"{type(e).__name__}: {e}"
     with open(out, "w") as f:
@@ -1046,7 +1051,7 @@ class Service:
         if rc or o.get("over") is None:
             return False, [f"prices: the price step answered no budget judgement (exit {rc}: {o.get('why') or 'no result'})"]
         if own is not None:   # (a land job's: the answer kept for its claimed price reds - Service.land, prices.claimed_closes)
-            j["price_over"] = [tuple(x) for x in o["over"]]
+            j["price_answer"] = {"over": [tuple(x) for x in o["over"]], "verdicts": o.get("verdicts") or {}}
         decl = committed_declared() if own is not None else None
         red, lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine,
                                        prices.declared_names(decl) if decl is not None else None)
@@ -1209,7 +1214,8 @@ class Service:
                     import prices
                     W = (j.get("landing") or {}).get("record") or {}
                     owed = W.get("reds_claim_owed") or {}
-                    pc, pr = prices.claimed_closes(owed, j.pop("price_over", None), set(rec.get("selected") or []))
+                    A, ran = j.pop("price_answer", None) or {}, rec.get("ran_rows")   # (ran only, never served: the lead's record)
+                    pc, pr = prices.claimed_closes(owed, A.get("over"), None if ran is None else set(ran), A.get("verdicts"))
                     if pc or pr:
                         W.setdefault("reds_closed", {}).update(pc)
                         W.setdefault("reds_claimed_red", {}).update(pr)

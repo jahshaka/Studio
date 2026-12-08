@@ -147,32 +147,55 @@ class TheBuildType(unittest.TestCase):
 
 class ClaimedPriceReds(unittest.TestCase):
     """REDS-SYSTEM-1 stage 3 walk 5: a claimed `<row> (over its budget)` closes at the land job's price step when its row RAN in
-    the check and has NO OVER line; still OVER, not run, or no answer - it stands, the lane's (prices.claimed_closes)"""
+    the check (the record's `ran_rows`: never a served row), or it is a DECLARED verdict of a row that ran, and has NO OVER line;
+    still OVER, not run, or no answer - it stands, the lane's (prices.claimed_closes)"""
+    V = {"gi.bounce_series": ["high_fade", "low"]}
+
     def test_a_claimed_price_red_under_its_budget_and_run_closes(self):
-        closed, red = prices.claimed_closes(["gi.a (over its budget)"], [("gi.b", 14.0, 10.0)], {"gi.a", "gi.b"})
+        closed, red = prices.claimed_closes(["gi.a (over its budget)"], [("gi.b", 14.0, 10.0)], {"gi.a", "gi.b"}, {})
         self.assertEqual((closed, red), ({"gi.a (over its budget)": {"row": "gi.a", "price": "within its budget at the landing"}}, {}))
 
     def test_still_over_or_not_run_stands(self):
-        closed, red = prices.claimed_closes(["gi.a (over its budget)", "gi.c (over its budget)"], [("gi.a", 14.0, 10.0)], {"gi.a"})
+        closed, red = prices.claimed_closes(["gi.a (over its budget)", "gi.c (over its budget)"], [("gi.a", 14.0, 10.0)], {"gi.a"},
+                                            {})
         self.assertEqual(closed, {})
         self.assertIn("OVER gi.a 14 > 10", red["gi.a (over its budget)"])
         self.assertIn("did not run in the landing's check", red["gi.c (over its budget)"])
 
     def test_a_session_verdict_by_its_declared_name_and_its_row(self):
         c = "gi.bounce_series.high_fade (over its budget)"
-        _, red = prices.claimed_closes([c], [("gi.bounce_series::high_fade", 13.8, 10.0)], {"gi.bounce_series"})
+        _, red = prices.claimed_closes([c], [("gi.bounce_series::high_fade", 13.8, 10.0)], {"gi.bounce_series"}, self.V)
         self.assertIn("OVER gi.bounce_series::high_fade 13.8 > 10", red[c])
-        closed, _ = prices.claimed_closes([c], [], {"gi.bounce_series"})
+        closed, _ = prices.claimed_closes([c], [("gi.bounce_series::low", 12.0, 10.0)], {"gi.bounce_series"}, self.V)
+        self.assertEqual(list(closed), [c])   # (another verdict's OVER line is that verdict's)
+
+    def test_a_served_row_never_closes_a_claim(self):
+        # (FINAL-READ-6e72ff763 arm 2: the check's `selected` is ran + served) a row SELECTED but SERVED is not in `ran_rows`
+        closed, red = prices.claimed_closes(["a.row (over its budget)"], [], set(), {})
+        self.assertEqual(closed, {})
+        self.assertIn("did not run in the landing's check", red["a.row (over its budget)"])
+
+    def test_a_dotted_row_is_no_verdict_of_its_prefix_row(self):
+        # (FINAL-READ-6e72ff763 arm 1: 96 row pairs `A` < `A.x` on this box) `app.window_answers.clean` is a ROW of its own -
+        # only `app.window_answers` ran (or `.clean` was deleted): its claim stands; a DECLARED verdict of a ran row still closes
+        c = "app.window_answers.clean (over its budget)"
+        closed, red = prices.claimed_closes([c], [], {"app.window_answers"}, {"app.window_answers": ["dirty"]})
+        self.assertEqual(closed, {})
+        self.assertIn("did not run in the landing's check", red[c])
+        closed, _ = prices.claimed_closes([c], [], {"app.window_answers"}, {"app.window_answers": ["clean"]})
         self.assertEqual(list(closed), [c])
 
-    def test_no_answer_proves_nothing(self):
-        # (the price step answered no budget judgement: its absent OVER line is no proof - the claim stands)
-        closed, red = prices.claimed_closes(["gi.a (over its budget)"], None, {"gi.a"})
+    def test_no_answer_or_no_ran_rows_proves_nothing(self):
+        # (the price step answered no budget judgement, or the check's record names no `ran_rows`: nothing is proved - it stands)
+        closed, red = prices.claimed_closes(["gi.a (over its budget)"], None, {"gi.a"}, {})
         self.assertEqual(closed, {})
         self.assertIn("answered no budget judgement", red["gi.a (over its budget)"])
+        closed, red = prices.claimed_closes(["gi.a (over its budget)"], [], None, {})
+        self.assertEqual(closed, {})
+        self.assertIn("names no ran rows", red["gi.a (over its budget)"])
 
     def test_control_a_row_claim_is_not_the_price_steps(self):
-        self.assertEqual(prices.claimed_closes(["gi.walk_area"], [("gi.walk_area", 99.0, 10.0)], {"gi.walk_area"}), ({}, {}))
+        self.assertEqual(prices.claimed_closes(["gi.walk_area"], [("gi.walk_area", 99.0, 10.0)], {"gi.walk_area"}, {}), ({}, {}))
 
 
 if __name__ == "__main__":

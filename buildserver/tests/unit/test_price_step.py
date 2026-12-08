@@ -27,8 +27,9 @@ LAW = '''def over(tests, prices):   # (a toy budget law: every test over its BUD
                    if t["name"] in prices and prices[t["name"]] > float(t["budget"])], key=lambda x: -x[1])
 '''
 INV = '''import json
-def ctest_inventory(build):   # (a toy inventory: two rows, budgets 10 and 60)
-    return json.dumps({"tests": [{"name": "f.row", "budget": 10}, {"name": "a.row", "budget": 60}]}), None
+def ctest_inventory(build):   # (a toy inventory: two rows, budgets 10 and 60, and a session declaring two verdicts)
+    return json.dumps({"tests": [{"name": "f.row", "budget": 10}, {"name": "a.row", "budget": 60},
+                                 {"name": "s.row", "budget": 60, "properties": [{"name": "JAH_VERDICTS", "value": "v1;v2"}]}]}), None
 '''
 
 
@@ -65,6 +66,7 @@ class PriceStep(unittest.TestCase):
         self.assertEqual(jobd.price_child([self.tree, out]), 0)
         o = json.load(open(out))
         self.assertEqual(o["over"], [["f.row", 12.0, 10.0]])
+        self.assertEqual(o["verdicts"], {"s.row": ["v1", "v2"]})   # (a claimed `<row>.<v>` is a verdict only when declared)
         self.assertEqual(prices.prices(prices.parse(open(self.table).read())), {"f.row": 12.0, "a.row": 30.0})
         # the next step folds only what is new: a lower PASS lowers the price, the old file's records are not re-read
         self.write_runs("2026-12-07-spec-y.jsonl", rec("f.row", 9.0, "11:00:00"))
@@ -111,9 +113,10 @@ class PriceStep(unittest.TestCase):
         # record's `reds_claim_owed`) still OVER at the landing: REFUSED, back, named in the landing record's `reds_claimed_red`
         c = "f.row (over its budget)"
 
-        def check():
+        def check(**rec):
             W = {"reds_closed": {}, "reds_claimed_red": {}, "reds_claim_owed": {c: "a PRICE red: the price step's"}}
-            return {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 1, "served": 0, "selected": ["f.row"], "own": []},
+            return {"rec": dict({"id": "c", "v": 2, "exit": 0, "ran": 1, "served": 0, "selected": ["f.row"], "own": [],
+                                 "ran_rows": ["f.row"]}, **rec),
                     "landing": {"door": {"seq": 7}, "record": W}}
         L = land(self, check(), [["f.row", 12.0, 10.0]])
         self.assertTrue(L["head"].startswith(jobs.CLAIM_REFUSED), L["head"])
@@ -125,6 +128,12 @@ class PriceStep(unittest.TestCase):
         L = land(self, check(), None)
         self.assertEqual((L["head"].startswith(jobs.CLAIM_REFUSED), L["state"]), (True, "back"))
         self.assertIn("answered no budget judgement", L["record"]["reds_claimed_red"][c])
+        # (FINAL-READ-6e72ff763: the row SERVED - selected, not in `ran_rows` - or a record with no `ran_rows`: back too)
+        L = land(self, check(ran=0, served=1, ran_rows=[]), [])
+        self.assertEqual((L["head"].startswith(jobs.CLAIM_REFUSED), L["state"]), (True, "back"))
+        self.assertIn("did not run in the landing's check", L["record"]["reds_claimed_red"][c])
+        L = land(self, check(ran_rows=None), [])
+        self.assertEqual((L["head"].startswith(jobs.CLAIM_REFUSED), L["state"]), (True, "back"))
         # control: run and within its budget - CLOSED, in `reds_closed`, and the land goes on
         L = land(self, check(), [])
         self.assertEqual((L["head"], L["state"]), ("PASS", "landed"))

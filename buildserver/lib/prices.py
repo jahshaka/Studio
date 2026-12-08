@@ -181,18 +181,22 @@ def over_lines(over, own=None, mine=None, declared=None):
 PRICE_RED = " (over its budget)"   # (a price red's name in OPEN_REDS: `<row> (over its budget)` - the lead's reds.PRICE)
 
 
-def claimed_closes(owed, over, mine):
+def claimed_closes(owed, over, ran, verdicts):
     """THE CLAIMED PRICE REDS AT A LANDING (REDS-SYSTEM-1 stage 3 walk 5): ({red: {row, price}} closed, {red: why} still red) of
     the claims the land job's check OWED to the price step (`owed`: its working record's `reds_claim_owed` - queue.claims,
     gate.judge_claims: each a claimed `<row> (over its budget)` of lead main's committed table) against the price step's answer
-    `over` [(row, price, budget)] (None: it answered none) and `mine` (the check's selected rows): CLOSED when its row RAN in the
-    check (a session verdict `<row>.<v>` by its row) and has NO OVER line; an OVER line, a row the check did not run, or no
-    answer - it stands, the lane's (the claimed fix not proved). A name that is no price red is not judged here."""
+    `over` [(row, price, budget)] (None: it answered none), `ran` (the rows the landing's check RAN: its call record's
+    `ran_rows`, never a served row; None: the record cannot say) and `verdicts` ({row: [v]}: the sessions' declared verdicts,
+    the price step's answer): CLOSED when the claim names a row that RAN, or a DECLARED verdict `<row>.<v>` of one (never a
+    row's dotted name: `A.x` is a row of its own unless x is a verdict of A), and the answer has NO OVER line for it; an OVER
+    line, a name that did not run, or no answer - it stands, the lane's (the claimed fix not proved). A name that is no price
+    red is not judged here."""
     def row(r):
         return r.split("::", 1)[0]
     overs = {}
     for r, p, b in over or []:
         overs[r.replace("::", ".", 1)] = overs[row(r)] = (r, p, b)
+    ran_vs = {f"{m}.{v}" for m in ran or () for v in (verdicts or {}).get(m) or ()}
     closed, red = {}, {}
     for c in owed:
         if not c.endswith(PRICE_RED):
@@ -200,11 +204,14 @@ def claimed_closes(owed, over, mine):
         n = c[:-len(PRICE_RED)]
         if over is None:
             red[c] = "the price step answered no budget judgement at the landing - the claimed fix is not proved"
+        elif ran is None:
+            red[c] = "the check's call record names no ran rows (`ran_rows`) - the claimed fix is not proved"
         elif n in overs:
             r, p, b = overs[n]
             red[c] = f"OVER {r} {p:g} > {b:g} at the landing - still over its budget"
-        elif not (n in mine or any(n.startswith(m + ".") for m in mine)):
-            red[c] = f"its row {n} did not run in the landing's check - the claimed fix is not proved"
+        elif n not in ran and n not in ran_vs:
+            red[c] = (f"{n} did not run in the landing's check (served, or no declared verdict of a row it ran) - the claimed "
+                      "fix is not proved")
         else:
             closed[c] = {"row": n, "price": "within its budget at the landing"}
     return closed, red
