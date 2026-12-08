@@ -953,7 +953,7 @@ cold_boot() {
     local expect=0 unpriced="" r p prices=${JAH_ROW_PRICES:-} ptable
     ptable=${prices##*/}; [ -n "$prices" ] || ptable="no price table"
     for r in $names; do
-        p=$(awk -v r="$r" '$1 == r { print $2; exit }' "$prices" 2>/dev/null)
+        p=$(awk -v r="$r" '$1 == r { print $2; exit }' "${prices:-/dev/null}" 2>/dev/null)   # (unset: /dev/null - an empty name makes awk read STDIN)
         case "$p" in ''|*[!0-9.]*) unpriced="$unpriced $r" ;; *) expect=$(awk -v a="$expect" -v b="$p" 'BEGIN { print a + b }') ;; esac
     done
     echo "warm-app-cache: booting $(what_of cold-on) (cold-on): $(printf '%s\n' "$todo" | grep -c .) of $(grep -c . "$COLDROWS")" \

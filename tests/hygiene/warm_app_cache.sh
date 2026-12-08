@@ -584,6 +584,13 @@ rm -f "$CS/x.cold.driver-key"; out2=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB"
 l1=$(echo "$out1" | sed -n "s/^warm-app-cache: this call's logs: //p"); l2=$(echo "$out2" | sed -n "s/^warm-app-cache: this call's logs: //p")
 [ -n "$l1" ] && [ -n "$l2" ] && [ "$l1" != "$l2" ] && [ -f "$l1/cold-on/x.cold.log" ] && [ -f "$l2/cold-on/x.cold.log" ] && [ -f "$l1/cold-on.log" ] &&
     ok "two calls leave two sets of logs (each call's directory, its rows' logs in it)" || no "two calls' logs: [$l1] [$l2]"
+# NO PRICE TABLE IS NO PRICES (TEST-COST-1 call 6; FINAL-READ-7eec55d77's BACK): JAH_ROW_PRICES unset - the expected-seconds line
+# reads NOTHING, never the call's stdin (awk skips an empty file argument and reads stdin: a fed price, or a hang on a held one)
+rm -f "$CS/x.cold.driver-key"
+out=$(printf 'x.cold 12.6\n' | env -u JAH_ROW_PRICES DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on)
+echo "$out" | grep -q "^warm-app-cache: booting .* (cold-on): 1 of [0-9]* row(s) on :99, .*, expected ~0 s by the rows' prices (no price table; unpriced: x.cold): x.cold$" &&
+    ok "no price table: cold-on's line says no price table, x.cold unpriced - a price on stdin is never read (call 6)" ||
+    no "no price table (call 6): $(echo "$out" | grep 'booting' | head -1)"
 fi
 if want keys; then
 # A COLD STAMP CARRIES NO TREE PATH (CODING_RULES §6; TEST-STREAMLINE-1, measured before the fix: ship-cut-2 and photon-2 at
