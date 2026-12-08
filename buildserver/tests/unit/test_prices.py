@@ -92,6 +92,17 @@ class TheBudgetLaw(unittest.TestCase):
         self.assertEqual(prices.over_lines(over), (False, ["OVER f.slow 12 > 10", "OVER a.slow 61 > 60"]))   # (not a land job)
         self.assertEqual(prices.over_lines([], own={"f.slow"}), (False, []))
 
+    def test_a_verdict_over_its_budget_is_listed_and_red_by_its_row(self):
+        # (TEST-COST-1 B2's FINAL-READ-32ef21020 S1: a session verdict's price is `<row>::<verdict>`, judged against its own
+        # budget - it was neither listed nor red, the job's rows being ROW names)
+        over = [("gi.bounce_series.high::fade", 11.92, 10.0)]
+        row = {"gi.bounce_series.high"}
+        self.assertEqual(prices.over_lines(over, own=row, mine=row),
+                         (True, ["OVER gi.bounce_series.high::fade 11.92 > 10 - the lane's own row: RED"]))
+        self.assertEqual(prices.over_lines(over, mine=row), (False, ["OVER gi.bounce_series.high::fade 11.92 > 10"]))
+        # (control: another row's verdict is not this job's)
+        self.assertEqual(prices.over_lines(over, own={"gi.other"}, mine={"gi.other"}), (False, []))
+
 
 class TheBuildType(unittest.TestCase):
     def test_the_build_type_is_part_of_the_version(self):
