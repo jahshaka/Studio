@@ -53,11 +53,13 @@ class SliceScheduler(unittest.TestCase):   # (acceptance: 3, + the window.landin
 
     def test_two_short_jobs_in_arrival_order(self):
         full = running(job(1, "full"), want="card")
-        s1, s2 = job(2, "card", ["--short", "20", "--", "a"]), job(3, "card", ["--short", "20", "--", "b"])
-        grants, waits = jobs.pick([s2, s1], [full], None)      # (fed out of order: the id is the arrival)
+        # (their builds done: every card job builds its tree first - SERVER-UPG-3 (2))
+        s1, s2 = (running(job(2, "card", ["--short", "20", "--", "a"]), want="card"),
+                  running(job(3, "card", ["--short", "20", "--", "b"]), want="card"))
+        grants, waits = jobs.pick([], [full, s2, s1], None)    # (fed out of order: the id is the arrival)
         self.assertEqual(ids(grants), [s1["id"]])
         self.assertEqual(waits[s2["id"]], "waits: a short card job runs")
-        grants, waits = jobs.pick([s2], [full], None)          # s1 done: s2 before the slice again
+        grants, waits = jobs.pick([], [full, s2], None)        # s1 done: s2 before the slice again
         self.assertEqual(ids(grants), [s2["id"]])
         self.assertIn(full["id"], waits)
 

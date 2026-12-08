@@ -118,14 +118,13 @@ def moved(at_submit, now):
 def phases(job):
     """THE WORKER OF EACH PHASE (S3, SPLIT THE HOLD): a build, a `--code` or a `--list` test: the build; a check, a `--subsystem` /
     `--inventory` test, the six, the full job: the build, THEN the card (the build worker is free while the rows run); a card job:
-    the card - a card job that runs a ctest builds its rows' targets first, so the build, THEN the card (FINAL-READ-S3 point 8:
-    rig.sh's --build-first built them on the card worker, a second build beside the build worker); a land job: THE LANDING (one
+    the build, THEN the card - a ctest's rows' targets too (FINAL-READ-S3 point 8: rig.sh's --build-first built them on the card
+    worker, a second build beside the build worker), and ANY other command on the tree built at its tips (SERVER-UPG-3 (2):
+    TEST-COST-1-B1's void card job ...1708846, a python script, ran on a stale measuring-arm build); a land job: THE LANDING (one
     at a time), its steps taking the build or the card as LAND_WORKER says."""
     k = job["kind"]
     if k == "build" or (k == "test" and any(a in ("--code", "--list") for a in job.get("args") or [])):
         return ["build"]
-    if k == "card":
-        return ["build", "card"] if is_ctest(job) else ["card"]
     if k == "land":
         return ["land"]
     return ["build", "card"]

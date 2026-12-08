@@ -37,7 +37,7 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 | `build` | none (the tree's default build) · `--targets a,b` · `--fork` (the fork's install alone: build-ogre.sh) | build |
 | `test` | `--code`, `--code --whole`, `--list` (build only) · `--subsystem <s>`, `--inventory`, `--repeat <n> --rows <row>[,<row>...]` (the named rows n times, never served: the intermittent law), none = the check | build, then card |
 | `six` | none: the selftest's five hash lines (the flag keeps its old name) | build, then card |
-| `card` | `[--short <s>] -- <cmd>` (`s` = the row's price x 2 + 10, at most 90): a command on the tree's rig; a `ctest` runs in the tree's build dir (the server adds `--test-dir`) | build (a ctest's rows' targets), then card |
+| `card` | `[--short <s>] -- <cmd>` (`s` = the row's price x 2 + 10, at most 90): a command on the tree's rig; a `ctest` runs in the tree's build dir (the server adds `--test-dir`) | build (the tree, any command; a ctest's rows' targets too), then card |
 | `land` | `[--fixes <seq>]`: dry-run, rebase, `--code --whole`, the check, `spec.sh land`, the warm-up | build and card, the landing |
 | `full` | none: every row once and the five, at a STAGE's CLOSE - THE LEAD's only (its last row slice: the rows no landing selects, `measure` and `long`) | build, then card in slices |
 `--fixes <red>` on any kind: A RED's FIXER, first in its worker's queue. A job runs at the tips it was SUBMITTED at. ONE JOB A

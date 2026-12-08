@@ -50,9 +50,9 @@ build-ogre.sh - a hand's rebase, spec.rebase_fork_build); `test` runs `spec.sh t
 (the spec whose worktree is the tree) - a --code / --list test in the build worker, any other (the check, --subsystem, the
 inventory) the build phase first, then the call on the card worker; `six` the same with `--six`. `card` runs `<cmd>` on the
 tree's rig (`rig.sh up --env`, `rig.sh run job-<id> -- <cmd>`, its own `down` or `release`): a ctest's verdict from its junit
-(jobs.card_verdict: a TIMEOUT is no verdict) - a ctest builds first in the BUILD phase (the tree built there: rig.sh's own --build-first then finds
-its rows current), and on a tree whose history lacks Studio d4f053aac (the per-chunk junit) it is NO VERDICT, nothing run; `--short
-<s>`: beside a running card user, or between two slices of a full job.
+(jobs.card_verdict: a TIMEOUT is no verdict) - every card job builds the tree first in the BUILD phase (a ctest its rows' targets
+too: rig.sh's own --build-first then finds its rows current; any other command never runs on a stale build: SERVER-UPG-3 (2));
+a ctest on a tree whose history lacks Studio d4f053aac (the per-chunk junit) is NO VERDICT, nothing run; `--short <s>`: beside a running card user, or between two slices of a full job.
 `full` (THE STAGE's CLOSE, the lead's: `job.sh submit <the queue tree> full`; RULINGS 18): `queue.sh full-step prep` (the queue tree at the trunk's tips), its build phase, the
 inventory's names, then jobs.full_plan's SLICES on the card worker - each `spec.sh test <SPEC> <args>`, the card worker given to
 every waiting card job between two - judged by jobs.full_verdict; `full-step end` writes the long record `sprint.sh push` reads.
@@ -802,13 +802,12 @@ class Service:
             why = jobs.chunk_refusal(j, has)
             if why:
                 return why, [], False
-            pre = []
-            if jobs.phases(j) == ["build", "card"]:   # (a ctest: its rows' targets built on the BUILD worker, then the card alone)
-                head, pre = self.build_phase(j, log, tree, True)
-                if head:
-                    return head, pre, False
-                if not self.take(j, "card"):
-                    return None, [], True
+            # THE TREE BUILT FIRST on the BUILD worker (any command; a ctest's rows' targets too), then the card alone
+            head, pre = self.build_phase(j, log, tree, True)
+            if head:
+                return head, pre, False
+            if not self.take(j, "card"):
+                return None, [], True
             head, body, again = self.card(j, log)
             return head, pre + body + self.price_step(j, log, tree)[1], again
         recs = [r for r in listed_specs() if r.get("worktree")]

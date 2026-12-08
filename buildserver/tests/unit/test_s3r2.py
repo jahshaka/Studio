@@ -109,7 +109,7 @@ class CardJobBuild(unittest.TestCase):   # (FINAL-READ-S3 point 8: a ctest card 
     def test_a_ctest_card_job_builds_on_the_build_worker_then_takes_the_card(self):
         ct = jobs.new_job(jobs.job_id("20261207T120001.000000Z", 1), "card", "/t", {}, ["--", "ctest", "-R", "^a$"], "toy", "at")
         other = jobs.new_job(jobs.job_id("20261207T120002.000000Z", 2), "card", "/t", {}, ["--", "nvidia-smi"], "toy", "at")
-        self.assertEqual((jobs.phases(ct), jobs.phases(other)), (["build", "card"], ["card"]))
+        self.assertEqual((jobs.phases(ct), jobs.phases(other)), (["build", "card"], ["build", "card"]))   # (SERVER-UPG-3 (2))
         building = dict(jobs.new_job(jobs.job_id("20261207T120000.000000Z", 3), "build", "/u", {}, [], "toy", "at"), holds=["build"])
         grants, waits = jobs.pick([ct], [building], None)
         self.assertEqual((grants, waits[ct["id"]]), ([], "waits: the build worker"))   # never a second build beside it
