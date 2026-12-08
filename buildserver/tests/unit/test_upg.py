@@ -49,6 +49,20 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
         # (a row NOT RUN behind a declared red is that red's: the job still passes)
         self.assertEqual(jobs.test_verdict(1, dict(REC, not_run={"b.row": [ATOM[0]]}), declared=dict.fromkeys(ATOM))[0], "PASS")
 
+    def test_a_lanes_own_declared_red_is_the_jobs_red(self):
+        # (SPECS/REDS_SYSTEM_1_SPEC.md C4: the record's `own` - the rows the lane's diff adds or reaches through their own files -
+        # is never declared away; the land gate's own judgement and lead main's table are fed)
+        rec = {"reds": ["a.row"], "own": ["a.row"], "exit": 1}
+        with mock.patch.object(jobd, "committed_declared", return_value={"a.row": {"line": 9, "stage": "1.1", "band": "fails"}}), \
+                mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}), \
+                mock.patch("gate.judge_declared", return_value=(True, "")):
+            judged = jobd.declared_judged("/t", rec)
+            self.assertEqual(judged, {})
+            self.assertEqual(jobs.test_verdict(1, rec, declared=judged)[0], "RED")
+            control = jobd.declared_judged("/t", dict(rec, own=[]))   # (not the lane's own: the declared pass)
+            self.assertEqual(control, {"a.row": None})
+            self.assertEqual(jobs.test_verdict(1, dict(rec, own=[]), declared=control)[0], "PASS")
+
     def test_not_judged_so_stays_red(self):
         # (control: a land step, a full slice - `declared` None - and an unreadable table keep every red the job's)
         self.assertEqual(jobs.test_verdict(1, REC)[0], "RED")
@@ -135,7 +149,8 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
         for value, want in ((0.35, "REFUSE row: atom.cut_closed.multi_mesh moved out of its band luma 0.1..0.2 ratio: 0.35"),
                             (0.15, None)):
             with mock.patch.object(jobd, "LEAD", L), mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}), \
-                    mock.patch.object(util, "records", return_value={ATOM[0]: {"laws": {"luma": {"value": value, "unit": "ratio"}}}}):
+                    mock.patch.object(util, "records", return_value={ATOM[0]: {"verdict": "FAIL",   # (REDS-SYSTEM-1 C3: the kind
+                                                                               "laws": {"luma": {"value": value, "unit": "ratio"}}}}):
                 got = jobd.declared_judged("/nonexistent", rec)
             self.assertEqual(got, {ATOM[0]: want}, value)
             self.assertEqual(jobs.test_verdict(1, rec, declared=got)[0], "RED" if want else "PASS")
@@ -159,7 +174,10 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
         g("add", "-A")
         g("commit", "-q", "-m", "toy")
         table(ATOM[0], ATOM[1], ATOM[2])   # (the working copy declares a third: not committed, not read)
-        with mock.patch.object(jobd, "LEAD", L), mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}):
+        import util
+        fails = {r: {"verdict": "FAIL"} for r in ATOM}   # (the records it ran red in: the kind `fails` declares - REDS-SYSTEM-1 C3)
+        with mock.patch.object(jobd, "LEAD", L), mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}), \
+                mock.patch.object(util, "records", side_effect=lambda P, at, rows=None: {r: fails[r] for r in rows or fails}):
             self.assertEqual(jobd.declared_judged("/nonexistent", REC), {ATOM[0]: None, ATOM[1]: None})
         E = tempfile.mkdtemp(prefix="upg-nolead-")
         self.addCleanup(shutil.rmtree, E, True)
