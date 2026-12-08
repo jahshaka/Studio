@@ -1028,11 +1028,12 @@ class Service:
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-rows", tree, blog, rf], log, tree).wait()
         return rc, ([f"rows' targets: {len(rows)} row(s), build exit {rc} ({blog})"] if rc else []), rows
 
-    def price_step(self, j, log, tree, own=None, mine=None):
+    def price_step(self, j, log, tree, own=None, mine=None, ran=None):
         """THE PRICE STEP after a card job (price_child): (red, lines) - prices.over_lines of its answer (`mine`: the rows the job
         ran or served, None the full job's every row; `own`: a land job's lane's own rows, the check's call record - then a price
-        DECLARED in lead main's committed OPEN_REDS is listed, never red: committed_declared); a step that did not answer is
-        said, never a verdict."""
+        DECLARED in lead main's committed OPEN_REDS is judged by prices.over_lines: quiet for a row the diff does not reach, for a
+        reached one RED unless it RAN - `ran`, the check's rows less its declared skip - no worse than its declared number);
+        a step that did not answer is said, never a verdict."""
         import prices
         out = os.path.join(self.S, "logs", j["id"] + ".prices.json")
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "price-step", tree, out], log, tree).wait()
@@ -1045,7 +1046,7 @@ class Service:
             return False, [f"prices: the price step answered no budget judgement (exit {rc}: {o.get('why') or 'no result'})"]
         decl = committed_declared() if own is not None else None
         red, lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine,
-                                       prices.declared_names(decl) if decl is not None else None)
+                                       prices.declared_names(decl) if decl is not None else None, ran)
         if own is not None and decl is None:
             lines.append("declared reds: lead main's committed SPECS/OPEN_REDS.md could not be read - every OVER row of the lane "
                          "is judged its own")
@@ -1187,9 +1188,13 @@ class Service:
                     # THE PRICE STEP after the check (TEST-COST-1 call 5): a row the lane ADDED or whose own files it CHANGED
                     # (the check's call record `own`) over its budget is RED, the lane's; any other is listed
                     rec = o.get("rec") or {}
-                    red, said = self.price_step(j, log, tree, set(rec.get("own") or []), set(rec.get("selected") or []))
+                    # (a row the landing check left unrun as a declared red - its `declared_skip` - did NOT run: its own declared
+                    # price is RED, never carried through; the lead's ruling of 2026-12-08)
+                    sel = set(rec.get("selected") or [])
+                    red, said = self.price_step(j, log, tree, set(rec.get("own") or []), sel,
+                                                sel - set(rec.get("declared_skip") or {}))
                     if red:
-                        head, body, state = "RED", [x for x in said if x.endswith("RED")], "back"
+                        head, body, state = "RED", [x for x in said if x.endswith(": RED")], "back"   # (never "- DECLARED")
                     else:
                         j.setdefault("said", []).extend(said)
                 if head is None:
@@ -1222,11 +1227,15 @@ def junit_cases(path):
 
 def committed_declared():
     """lead main's COMMITTED SPECS/OPEN_REDS.md as reds.declared reads it (gate.committed: `git archive` of lead main, never the
-    working copy), or None when it cannot be read - the one reader of the declared reds here (declared_judged, the price step)"""
+    working copy), each row with its `measured` cell (reds.read: the declared number the price step compares), or None when it
+    cannot be read - the one reader of the declared reds here (declared_judged, the price step)"""
     import gate
     import reds
     with gate.committed(LEAD) as r:
-        return reds.declared(r) if r else None
+        if not r:
+            return None
+        measured = {x["red"]: x["measured"] for x in reds.read(r)[0]}
+        return {k: dict(v, measured=measured.get(k)) for k, v in reds.declared(r).items()}
 
 
 def declared_judged(tree, rec):

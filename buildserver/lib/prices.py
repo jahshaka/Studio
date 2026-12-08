@@ -14,6 +14,7 @@ record of another card or driver is not this table's - the newest record's env r
 through <ts>` (the newest record folded: the next step folds from there), then `<name> <seconds> <version> <run>` sorted by name -
 a reader takes the first two fields (the price file's form: testcut.prices_text, row_budget.prices_of)."""
 import datetime
+import re
 
 HEAD = ("# THE ROW PRICES OF THIS BOX - written by the build server's price step after every card job (buildserver/lib/prices.py; "
         "never by hand)\n# <name> <seconds> <version: declaration.data> <the run that set it>\n")
@@ -142,10 +143,23 @@ def prices(table):
 
 
 def declared_names(decl):
-    """THE NAMES A PRICE IS MATCHED AGAINST (SERVER-UPG-4, the lead's ruling on FINAL-READ-acb61ee7d): lead main's committed
-    OPEN_REDS rows (reds.declared's keys: each table row's EXACT first cell) as the names before any " (" note -
-    `gi.bounce_series.high.fade (over its budget)` declares `gi.bounce_series.high.fade`."""
-    return {k.split(" (", 1)[0] for k in decl}
+    """THE NAMES A PRICE IS MATCHED AGAINST, each with its DECLARED NUMBER (SERVER-UPG-4, the lead's rulings on FINAL-READ-acb61ee7d
+    and of 2026-12-08, the owner's "never let a lane carry its own red through"): lead main's committed OPEN_REDS rows
+    (reds.declared's keys: each table row's EXACT first cell, its `measured` cell carried by jobd.committed_declared) as the names
+    before any " (" note - `gi.bounce_series.high.fade (over its budget)` declares `gi.bounce_series.high.fade` -> {name: the
+    declared seconds (declared_seconds) | None}."""
+    return {k.split(" (", 1)[0]: declared_seconds((v or {}).get("measured")) for k, v in decl.items()}
+
+
+# (a measurement in seconds: `11.92 s`; never a budget written `a 10-s bar`)
+SECONDS = re.compile(r"(?<![\w.-])(\d+(?:\.\d+)?) s\b")
+
+
+def declared_seconds(measured):
+    """THE ROW's LATEST DECLARED NUMBER: the measured cell's LAST entry (entries joined by " · ", the newest last) and its FIRST
+    `<n> s` (`13.75 s against 10 s`: 13.75) - None when there is none (unparseable: never quiet)."""
+    m = SECONDS.search(str(measured or "").split(" · ")[-1])
+    return float(m.group(1)) if m else None
 
 
 def is_declared(name, names):
@@ -154,20 +168,40 @@ def is_declared(name, names):
     return name.replace("::", ".", 1) in names
 
 
-def over_lines(over, own=None, mine=None, declared=None):
+def over_lines(over, own=None, mine=None, declared=None, ran=None):
     """(red, [lines]) of the budget law's answer `over` [(row, price, budget)] (Studio's tests/hygiene/row_budget.py `over`, the
     law's one definition - call 5): `OVER <row> <price> > <budget>` for each row THE JOB ran or served (`mine`: its junit's rows,
     its call record's `selected`; None - the full job - every row; SERVER-UPG-3 (4): TEST-COST-1-B1's card job listed rows it
-    never ran); `own` (a LAND job: the rows its lane added or whose own files - its registration - it changed, the check's call
+    never ran); `own` (a LAND job: the rows its lane's diff REACHES - added, or whose own files it changed: the check's call
     record) makes those RED - the others are listed, never red. A VERDICT's or an arm's price, `<row>::<v>` (name_of), is judged
     against its own budget (the law's entry) and belongs to its ROW: listed and red by the row's name (SERVER-UPG-4, TEST-COST-1
-    B2's FINAL-READ-32ef21020 S1: `gi.bounce_series.high::fade` 11.92 > 10 was neither listed nor red at a landing). `declared`
-    (declared_names of lead main's committed OPEN_REDS; None: not read - every own row over its budget is RED): a price DECLARED
-    there is listed `- DECLARED`, never red (the lead's ruling on FINAL-READ-acb61ee7d)."""
+    B2's FINAL-READ-32ef21020 S1).
+    THE DECLARED PRICE (`declared`: declared_names of lead main's committed OPEN_REDS; None: not read - every own price over its
+    budget is RED): a declared price of a row the lane's diff does NOT reach is listed `- DECLARED`, never red; of a row it
+    REACHES (`own`), it is RED unless that row RAN in the land job (`ran`: the check's rows that ran - None: `mine`) and its price
+    is no worse than its declared number - equal or better is listed `- DECLARED at <n> s`; no readable number is RED (the
+    owner's "never let a lane carry its own red through", the lead's ruling of 2026-12-08)."""
     def row(r):
         return r.split("::", 1)[0]
-    dec = {r for r, _, _ in over if declared is not None and is_declared(r, declared)}
-    red = sorted(r for r, _, _ in over if own is not None and row(r) in own and r not in dec)
-    lines = [f"OVER {r} {p:g} > {b:g}" + (" - the lane's own row: RED" if r in red else " - DECLARED" if r in dec else "")
-             for r, p, b in over if mine is None or row(r) in mine or r in red or (own is not None and row(r) in own)]
+    ran = mine if ran is None else ran
+    why = {}   # {name: its suffix}
+    for r, p, _ in over:
+        reached = own is not None and row(r) in own
+        if declared is None or not is_declared(r, declared):
+            why[r] = " - the lane's own row: RED" if reached else ""
+            continue
+        n = declared[r.replace("::", ".", 1)]
+        if not reached:
+            why[r] = " - DECLARED"
+        elif ran is not None and row(r) not in ran:
+            why[r] = " - the lane's own row, DECLARED but not run by its land job: RED"
+        elif n is None:
+            why[r] = " - the lane's own row, DECLARED with no readable number in OPEN_REDS: RED"
+        elif p > n:
+            why[r] = f" - the lane's own row, worse than its DECLARED {n:g} s: RED"
+        else:
+            why[r] = f" - DECLARED at {n:g} s"
+    red = [r for r, _, _ in over if why[r].endswith(": RED")]   # (never " - DECLARED": it too ends in "RED")
+    lines = [f"OVER {r} {p:g} > {b:g}" + why[r] for r, p, b in over
+             if mine is None or row(r) in mine or (own is not None and row(r) in own)]
     return bool(red), lines
