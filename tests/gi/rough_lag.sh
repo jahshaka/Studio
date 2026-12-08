@@ -594,7 +594,7 @@ if [ "$PART" = nm ] || [ "$PART" = k59 ]; then   # a ROW of one walk and one law
     K=59
     [ "$PART" = nm ] && ENV_NAME=photon-rough-nm && K=14
     rc=1
-    walk && floor && conv "$KWD/conv" $K && law $K "$KWD/conv" "$KWD" && rc=0
+    walk && floor && conv "$KWD/conv" $K && law $K "$KWD/conv" "$KWD/k$K" && rc=0   # (the law's dir beside the session's, never over it)
     rm -rf "$DUMP" "$KWD/conv/data/shots"
     [ $rc -eq 0 ] && echo "gi.walk_rough.$PART: PASSED" || echo "gi.walk_rough.$PART: FAILED (1)"
     exit $rc
