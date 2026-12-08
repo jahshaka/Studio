@@ -268,6 +268,10 @@ class Inotify:
 
 
 def wait(argv):
+    """`job.sh wait <id>`: ends when the job's RESULT FILE exists - the one event (SERVER-UPG-3 (3), lane C's SERVER: line: a wait
+    read the service's restart as its end and said NO VERDICT, though the job then ran). Every end of a job writes its result
+    (finish, cancel); a restart re-queues what ran and the next start runs it - so the service's pid is never waited on; that it
+    is not running is said once on stderr."""
     if len(argv) != 1:
         return usage()
     S, jid = spool(), argv[0]
@@ -277,21 +281,11 @@ def wait(argv):
         print(f"NO VERDICT: no job {jid} in {S}")
         return 3
     ino = Inotify(os.path.join(S, "done"))   # (watched BEFORE the existence test: no result can slip between the two)
+    if not os.path.exists(res) and not service(S):
+        print(f"job.sh wait: the service is not running - job {jid} ({where(S, jid)}) runs at the next start of {UNIT}; "
+              "waiting for its result", file=sys.stderr)
     while not os.path.exists(res):
-        svc = service(S)
-        if not svc:
-            print(f"NO VERDICT: the service is not running and job {jid} has no result (it is {where(S, jid)}: the next start "
-                  f"of {UNIT} runs it)")
-            return 3
-        try:
-            pfd = os.pidfd_open(svc[0])
-        except OSError:
-            continue
-        try:
-            if not os.path.exists(res):
-                ino.wait(pfd)   # a result written, or the service's end
-        finally:
-            os.close(pfd)
+        ino.wait()   # a file written in done/
     return result([jid])
 
 

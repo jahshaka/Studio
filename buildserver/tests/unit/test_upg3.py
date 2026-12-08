@@ -61,5 +61,60 @@ class ACardJobBuildsFirst(Svc):
         self.assertEqual((order, head), ([("build", True), ("take", "card"), ("card",)], "PASS"))
 
 
+class AWaitSurvivesARestart(unittest.TestCase):
+    """(3) lane C's SERVER: line: `job.sh wait` answered NO VERDICT ("the service is not running") when the service restarted
+    while its job was pending, though the job then ran. The wait ends on the job's RESULT FILE alone - an event - never on the
+    service's pid: here the service is down (and its pid never asked to be waited on), and the result is written by the fed
+    watcher's first wake - the event the test controls."""
+
+    def setUp(self):
+        self.S = tempfile.mkdtemp(prefix="upg3-wait-")
+        self.addCleanup(shutil.rmtree, self.S, True)
+        jobd.ensure(self.S)
+        jobd.write_atomic(self.S, "pending", "J-wait.json", "{}")
+        self.wakes = 0
+
+    def watcher(self, result_at):
+        test = self
+
+        class Fed:
+            def __init__(self, *dirs):
+                pass
+
+            def wait(self, *fds):
+                test.wakes += 1
+                if fds:
+                    raise AssertionError("the wait watched a pid")
+                if test.wakes == result_at:   # (the job ran after the restart: its result)
+                    jobd.write_atomic(test.S, "done", "J-wait.result", "PASS\nlog: toy.log\n")
+                return [0]
+        return Fed
+
+    def wait(self, service, result_at=1):
+        with mock.patch.dict(os.environ, {"JAH_JOBS_ROOT": self.S}), mock.patch.object(jobd, "service", service), \
+                mock.patch.object(jobd, "Inotify", self.watcher(result_at)), \
+                mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out, \
+                mock.patch("sys.stderr", new_callable=__import__("io").StringIO) as err:
+            rc = jobd.wait(["J-wait"])
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_a_wait_across_a_service_restart_ends_on_the_result(self):
+        # the service up, then down (the restart), then up: the wait never reads its end as the job's
+        states = iter([(1, "1"), None, (2, "2"), None, (2, "2")])
+        rc, out, _ = self.wait(lambda S: next(states, (2, "2")), result_at=3)
+        self.assertEqual((rc, out, self.wakes), (0, "PASS\nlog: toy.log\n", 3))
+
+    def test_a_wait_with_the_service_down_says_so_and_waits_on(self):
+        rc, out, err = self.wait(lambda S: None)
+        self.assertEqual((rc, out), (0, "PASS\nlog: toy.log\n"))
+        self.assertIn("the service is not running - job J-wait (pending) runs at the next start", err)
+
+    def test_control_no_such_job_is_no_verdict(self):
+        os.remove(os.path.join(self.S, "pending", "J-wait.json"))
+        rc, out, _ = self.wait(lambda S: (1, "1"))
+        self.assertEqual((rc, self.wakes), (3, 0))
+        self.assertIn("NO VERDICT: no job J-wait", out)
+
+
 if __name__ == "__main__":
     unittest.main()

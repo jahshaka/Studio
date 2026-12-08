@@ -22,7 +22,7 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 | verb | who | what |
 |---|---|---|
 | `job.sh submit <tree> <kind> [args]` | the lane | queues a job, prints its id (exit 3: the service is down, nothing queued) |
-| `job.sh wait <id>` | the lane | ends when the result exists (an event, not a timer) and prints it; run it in the harness's BACKGROUND |
+| `job.sh wait <id>` | the lane | ends when the result exists (an event, not a timer; a restart of the service never ends it) and prints it; run it in the harness's BACKGROUND |
 | `job.sh result <id>` | anyone | prints a finished job's result file |
 | `job.sh status` | anyone | what runs and WHY each pending job waits - for a question, never in a loop |
 | `job.sh cancel <id>` | the submitter | removes a PENDING job (a running one is never cut: exit 2) |
