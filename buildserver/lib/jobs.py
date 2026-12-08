@@ -187,22 +187,17 @@ def between_phases(job):
     return bool(job.get("want")) and not holds(job) and job["kind"] != "land" and not sliced(job)
 
 
-BUILT_KEYS = ("studio", "irisgl", "dirty", "fork_dirty", "content")   # (cmake/BuiltFrom.cmake's stamp: what the build was made from)
-
-
-def rebuilt(before, after):
-    """None, or the NO VERDICT of a card phase whose tree's BUILD changed while the job waited between its phases (SERVER-UPG-4
-    (2): the tree free to the lane's other jobs then - a build of an uncommitted edit, at the same tips, is never run as this
-    job's). `before` / `after`: the build dir's BUILT_FROM text at the end of the build phase and at the card phase's start
-    (None: no stamp); compared by BUILT_KEYS (`targets=` aside: a build of fewer targets of the same sources is the same build)."""
-    def keys(text):
-        kv = dict(ln.split("=", 1) for ln in (text or "").splitlines() if "=" in ln)
-        return {k: kv.get(k) for k in BUILT_KEYS}
-    a, b = keys(before), keys(after)
-    if a == b:
+def tree_used(seen, now):
+    """None, or the NO VERDICT of a card phase whose tree ANOTHER job used while this one waited between its phases (SERVER-UPG-4
+    (2), the FINAL read of b3e653860 BACK, the lead's ruling: the tree is free to the lane's other jobs then, and a build of an
+    uncommitted edit - one that FAILS too, leaving part of the tree relinked and BUILT_FROM unwritten (cmake/BuiltFrom.cmake:6-9) -
+    is never run as this job's). `seen` / `now`: the tree's use count (Service.used: one for each phase started on the tree, by
+    any job) at this job's build-phase grant and at its card-phase grant; only its own grant between them: None. A count unknown
+    (None): NO VERDICT, never a run."""
+    if seen is not None and now == seen + 1:
         return None
-    diff = ", ".join(f"{k} {(a[k] or '-')[:12]} -> {(b[k] or '-')[:12]}" for k in BUILT_KEYS if a[k] != b[k])
-    return f"NO VERDICT: the tree was built from other sources while the job waited for its worker ({diff})"
+    others = f"{now - seen - 1} phase(s) of other jobs" if seen is not None and now is not None else "its use unknown"
+    return f"NO VERDICT: its tree was used by another job while it waited for its worker ({others}) - submit again"
 
 
 CANCELLED_BETWEEN ="NO VERDICT: cancelled by job.sh cancel (its build phase done, waiting for its next worker; never run further)"

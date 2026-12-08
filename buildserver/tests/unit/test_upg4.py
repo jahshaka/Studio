@@ -108,27 +108,53 @@ class AJobBetweenItsPhasesCancels(Svc):
         # (the tree was free while the job waited: a lane commit built by its own build job meanwhile is never run as this job's)
         j = card(1)
         moved = dict(TIPS, studio="t" * 40)
-        with mock.patch.object(jobd.Service, "take", lambda s, jj, w: True), mock.patch.object(jobd, "tips", return_value=moved):
-            self.assertEqual(self.svc.card_phase(j, B2), (jobs.moved(TIPS, moved), [], False))
-        with mock.patch.object(jobd.Service, "take", lambda s, jj, w: True), mock.patch.object(jobd, "tips", return_value=TIPS):
-            self.assertIsNone(self.svc.card_phase(j, B2))   # (control: the same tips - the card phase runs)
+        for now, want in ((moved, (jobs.moved(TIPS, moved), [], False)), (TIPS, None)):   # (control: the same tips - it runs)
+            self.svc.used(j)                                       # (its build phase's grant)
+            with mock.patch.object(jobd.Service, "take", lambda s, jj, w: s.used(jj) or True), \
+                    mock.patch.object(jobd, "tips", return_value=now):
+                self.assertEqual(self.svc.card_phase(j, B2), want)
 
-    def test_the_card_phase_reads_the_build_stamp_again(self):
-        # (the tree free while the job waited: the lane's build of an UNCOMMITTED edit, at the same tips, is never run as this job's)
-        stamp = "studio=%s\nirisgl=%s\ndirty=0\nfork_dirty=0\ncontent=c1\nstale=0\ntargets=all\n" % ("s" * 40, "i" * 40)
-        j = card(1)
-        for after, said in ((stamp.replace("dirty=0\nfork", "dirty=1\nfork").replace("content=c1", "content=c2"),
-                             "dirty 0 -> 1, content c1 -> c2"),
-                            (stamp.replace("targets=all", "targets=a_row"), None)):   # (control: fewer targets, the same sources)
-            stamps = iter([stamp, after])
-            with mock.patch.object(jobd.Service, "take", lambda s, jj, w: True), mock.patch.object(jobd, "tips", return_value=TIPS), \
-                    mock.patch.object(jobd, "built_from", lambda tree: next(stamps)):
-                got = self.svc.card_phase(j, B2)
-            if said:
-                self.assertEqual(got, (f"NO VERDICT: the tree was built from other sources while the job waited for its worker ({said})",
-                                       [], False))
+    def test_a_tree_used_by_another_job_while_it_waits_is_no_verdict(self):
+        # (THE FINAL READ of b3e653860, BACK: the lane's next job took the free tree, its build relinked part of it and FAILED, so
+        # BUILT_FROM stayed (cmake/BuiltFrom.cmake:6-9) and the card phase ran on changed binaries at the old tips. The server's
+        # own record decides, never the stamp: the job's own card_phase() waits in take(); the real schedule() starts the other
+        # job on the free tree, then grants the card phase)
+        for other in (True, False):   # (control: no other job between - the card phase runs)
+            svc = jobd.Service(self.S)
+            self.addCleanup(os.close, svc.r)
+            self.addCleanup(os.close, svc.w)
+            j = dict(card(1), args=["--", "python3", "x.py"], holds=["build"])
+            svc.used(j)                                            # (its start: the build phase)
+            svc.running[j["id"]] = j
+            landing = dict(job(2, "land", "/w/reds-c8"), holds=["card", "land"])   # (the card busy: a landing's check)
+            svc.running[landing["id"]] = landing
+            k = job(3, "test", args=["--code"])                    # (the lane's next job: its build fails; no stamp written)
+            if other:
+                jobd.write_atomic(self.S, "pending", k["id"] + ".json", jobd.json.dumps(k))
+            got = []
+            with mock.patch.object(jobd, "owner_running", return_value=None), \
+                    mock.patch.object(jobd, "trunk_hold", return_value={}), mock.patch.object(jobd, "tips", return_value=TIPS):
+                t = threading.Thread(target=lambda: got.append(svc.card_phase(j, B2)), daemon=True)
+                t.start()
+                select.select([svc.r], [], [])                     # (the take's wake: it waits for the card now)
+                os.read(svc.r, 4096)
+                with mock.patch.object(jobd.threading, "Thread"):
+                    svc.schedule()                                 # (k starts on the free tree; j still waits for the card)
+                self.assertEqual(k["id"] in svc.running, other)
+                self.assertEqual(j.get("want"), "card")
+                svc.running.pop(k["id"], None)                     # (k ended)
+                svc.running.pop(landing["id"])                     # (the landing ended: the card free)
+                svc.schedule()                                     # (j's card phase granted)
+                t.join(60)                                         # (a bound on a hang only: the grant's notify ends it at once)
+            self.assertFalse(t.is_alive())
+            if other:
+                os.remove(os.path.join(self.S, "running", k["id"] + ".json"))
+                self.assertEqual(got, [("NO VERDICT: its tree was used by another job while it waited for its worker (1 phase(s) of "
+                                        "other jobs) - submit again", [], False)])
             else:
-                self.assertIsNone(got)
+                self.assertEqual(got, [None])
+        self.assertEqual(jobs.tree_used(None, 2), "NO VERDICT: its tree was used by another job while it waited for its worker "
+                         "(its use unknown) - submit again")
 
     def test_a_request_for_a_running_phase_is_refused_by_its_removal(self):
         j = dict(card(1), holds=["card"])                 # (its card phase runs)

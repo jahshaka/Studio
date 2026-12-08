@@ -100,13 +100,13 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
         asked = []
         svc.call = lambda j, log, tree, spec, args, judge_declared=False: asked.append((j["kind"], judge_declared)) or ("PASS", [], 0)
         svc.build_phase = lambda *a: (None, [])
-        svc.take = lambda *a: True
+        svc.take = lambda j, w: j.update(tree_use=j.get("tree_use", 0) + 1) or True   # (the grant: its own use of the tree, the next)
         svc.price_step = lambda *a, **k: (False, [])
         tips = {"studio": "s" * 40}
         with mock.patch.object(jobd, "tips", return_value=tips), mock.patch.object(jobd, "canon", side_effect=lambda p: p), \
                 mock.patch.object(jobd, "listed_specs", return_value=[{"spec": "LANE-X", "worktree": "/t"}]):
             for kind, args in (("test", ["--code"]), ("six", [])):
-                svc.work(jobs.new_job("J" + kind, kind, "/t", tips, args, "toy", "at"), os.path.join(S, "logs", "x.log"))
+                svc.work(dict(jobs.new_job("J" + kind, kind, "/t", tips, args, "toy", "at"), tree_use=1), os.path.join(S, "logs", "x.log"))
         self.assertEqual(asked, [("test", True), ("six", True)])
 
     def test_a_declared_red_its_judgement_refuses_is_red(self):
