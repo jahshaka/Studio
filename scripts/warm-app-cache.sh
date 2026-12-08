@@ -948,8 +948,10 @@ cold_boot() {
     deadline=$(( T0 + BUDGET - 15 ))
     WAIT=$(( WAIT - 15 )); [ "$WAIT" -ge 1 ] || WAIT=1
     # WHAT IT WILL PRIME AND FOR HOW LONG, before the first hold (URGENT #204: a lane waited 745 s behind a 14-row prime it could
-    # not see coming): the rows' own prices summed from the price file (JAH_GATE_TIMES: a toy's), the unpriced named
-    local expect=0 unpriced="" r p prices=${JAH_GATE_TIMES:-$SRC/scripts/gate-times.txt}
+    # not see coming): the rows' own prices summed from the box's price table (JAH_ROW_PRICES, the build server's; unset: no
+    # prices, every row unpriced), the unpriced named
+    local expect=0 unpriced="" r p prices=${JAH_ROW_PRICES:-} ptable
+    ptable=${prices##*/}; [ -n "$prices" ] || ptable="no price table"
     for r in $names; do
         p=$(awk -v r="$r" '$1 == r { print $2; exit }' "$prices" 2>/dev/null)
         case "$p" in ''|*[!0-9.]*) unpriced="$unpriced $r" ;; *) expect=$(awk -v a="$expect" -v b="$p" 'BEGIN { print a + b }') ;; esac
@@ -957,7 +959,7 @@ cold_boot() {
     echo "warm-app-cache: booting $(what_of cold-on) (cold-on): $(printf '%s\n' "$todo" | grep -c .) of $(grep -c . "$COLDROWS")" \
          "row(s) on $DISPLAY, one at a time, each its own hold, uncapped (to the call's end, $(( deadline - $(date +%s) )) s from" \
          "now; each row's card wait at most ${WAIT} s), expected ~$(printf '%.0f' "$expect") s by the rows' prices" \
-         "(${prices##*/}${unpriced:+; unpriced:$unpriced}): $names"
+         "(${ptable}${unpriced:+; unpriced:$unpriced}): $names"
     t0=$(date +%s)
     ( H="$TESTS/warm-cold-home"; rm -rf "$H"; mkdir -p "$H"
       HOME="$H" JAH_WARM_KEY="$KEY" JAH_COLD_ONLY="$names" JAH_COLD_WAIT="$WAIT" JAH_COLD_CTEST_DIR="$BUILD" env -u __GL_SHADER_DISK_CACHE $(cov_env cold-on) nice -n 10 \

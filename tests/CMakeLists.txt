@@ -230,7 +230,7 @@ endfunction()
 # THE TIMEOUT (TEST-STREAMLINE-1 5d; the old 6x-with-a-120-s-floor policy, its contention class and its exceptions -
 # cameras.e2e, scripting.e2e.space_switch / .sun_light and others no longer registered - deleted): EVERY ROW IS CAPPED AT
 # 60 s (CLAUDE.md Testing, the owner's law of 2026-10-20; DOCS/CODING_RULES.md §5): a TIMEOUT of at most 60 on every row and
-# no run bound past it (source.timeout_cap), a price of at most 60 s (source.testing_rules R8). A row that needs more is
+# no run bound past it (source.timeout_cap), a price of at most 60 s (the build server's price step). A row that needs more is
 # rebuilt to the frames its law needs or split by proof, never given a longer TIMEOUT.
 
 # WHITE-BOX IMPORTER SUITES. assimp is IrisGL's PRIVATE dependency (ENGINEERING
@@ -697,8 +697,7 @@ endfunction()
 # their row, jah_ship_row(<row>…) marks a plain add_test() row. The label is appended at the END of the row's
 # directory (a site's own set_tests_properties(… LABELS …) replaces the list; the measure label waits the same way),
 # and jah_ship_closure_pass (the end of this file) gives it to every fixture setup and DEPENDS parent a ship row needs.
-# A ship row is priced at most 60 s in scripts/gate-times.txt (sprint.sh ship refuses one over it or unpriced;
-# source.testing_rules R8/R9). A spec's own rows are NOT marked: `spec.sh merge` archives them (archive/tests/<spec>/).
+# A ship row is priced at most 60 s in the box's price table (sprint.sh ship refuses one over it or unpriced). A spec's own rows are NOT marked: `spec.sh merge` archives them (archive/tests/<spec>/).
 function(jah_ship_row)
     foreach(_t IN LISTS ARGV)
         cmake_language(EVAL CODE "cmake_language(DEFER CALL _jah_ship_label [[${_t}]])")
@@ -1346,12 +1345,12 @@ endfunction()
 jah_data_pass("${CMAKE_CURRENT_SOURCE_DIR}")
 
 # THE MEASURES BY PRICE (TESTING-SIMPLE; DOCS/PROCESS.md, Testing): every guard of a named behaviour whose price
-# (scripts/gate-times.txt, its lowest measurement of record) is over its budget — a fixture or a CPU row 10 s, an app row
+# (the box's price table, its lowest passing run of record) is over its budget — a fixture or a CPU row 10 s, an app row
 # 60 s — every soak, churn and scale row, and the setup whose every consumer is one of them: labelled `measure`, run at the sprint's ship only, alone on the card, never
-# served. A guard is never lost for its price: a row rewritten to its budget leaves this list (its line in gate-times.txt
-# from its own solo run).
+# served. A guard is never lost for its price: a row rewritten to its budget leaves this list (its price the build server's,
+# from its runs).
 # THE SANITIZER ROWS ARE GUARDS, NOT MEASURES (URGENT #59, 2026-10-25): a sanitizer row (`*_asan`) is deterministic and
-# guards named behaviour under the sanitizer, in its own budget class (source.row_budget: a sanitizer row 60 s). Each is
+# guards named behaviour under the sanitizer, in its own budget class (row_budget.py: a sanitizer row 60 s). Each is
 # the `long` twin of a plain row that carries the same laws at every landing (source.testing_rules R17); the twin runs in
 # the stage-close full job (TEST-COST-1 stage C). The timing measures - soaks, scale, determinism - stay here.
 set(JAH_MEASURE_ROWS

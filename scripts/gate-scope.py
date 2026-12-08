@@ -570,7 +570,6 @@ AREA_RULES = [
     (r"^(scenes/|app/content/|app/samples/)", ["samples", "reopen", "assets"], ["project"]),
     (r"^app/", ["ui", "theme", "app"], []),
     # the tools' own paths: the hygiene and tooling rows (the lints, the selector's own guards)
-    (r"^scripts/gate-times\.txt$", ["hygiene"], []),
     (r"^scripts/gate[-_]", ["hygiene"], []),
     # THE CARD'S LOCK (scripts/gpu-exclusive.sh): its tooling suite.
     (r"^scripts/gpu-exclusive", ["tooling"], []),
@@ -3329,9 +3328,9 @@ def select(paths, rng, build, graph=None, inv=None, quiet_graph=False):
 # the change touched): the paths EVERY ROW of a class runs through - the rows' support (fresh_home.sh, the warm-up, the pool
 # runner, the fixtures' helpers), the tests' CMake helpers, the tools under scripts/. In a TOOLING-ONLY diff (no product
 # path) the rows such a path reaches - and no other path of the diff - collapse to ONE ROW PER CLASS: the class's cheapest
-# priced row (scripts/gate-times.txt; an unpriced one last), not `measure`, ties by name. A row's OWN files (its test
-# source, its script, its registration lines) are not shared harness: it is selected as before. A product path anywhere in
-# the diff: today's reach, unchanged. The lints and the tools' rows ride as before (lint_rows, tooling_paths). NOT shared
+# priced row (the box's price table, $JAH_ROW_PRICES - unset: no prices; an unpriced one last), not `measure`, ties by name.
+# A row's OWN files (its test source, its script, its registration lines) are not shared harness: it is selected as before.
+# A product path anywhere in the diff: today's reach, unchanged. The lints and the tools' rows ride as before (lint_rows, tooling_paths). NOT shared
 # harness: a COMPILED helper (tests/support/*.h, *.cpp) - its hunk reaches its includers by the graph and its identifiers,
 # precisely (gate.selection's U1-A); and a WHOLE TIER a harness path sets (a compile option in tests/CMakeLists.txt changes
 # every test binary: the FAST pass, never one row per class - its TOOLING-3 cases).
@@ -3373,9 +3372,9 @@ def harness_collapse(S, shared, own_rows, own_tier, build):
                   and not inv[n].get("fixture_setup") and not inv[n].get("fixture_cleanup"))
     if not pool:
         return
+    prices = {}
     try:
-        prices = {}
-        for line in open(os.path.join(ROOT, "scripts", "gate-times.txt"), errors="replace"):
+        for line in open(os.environ.get("JAH_ROW_PRICES") or os.devnull, errors="replace"):
             f = line.split()
             if len(f) >= 2 and not line.startswith("#"):
                 try:
@@ -3383,7 +3382,7 @@ def harness_collapse(S, shared, own_rows, own_tier, build):
                 except ValueError:
                     pass
     except OSError:
-        prices = {}
+        pass
     try:
         cold = {l.split("\t", 1)[0] for l in open(os.path.join(build or "", "tests", "test-cold-rows.txt"),
                                                   errors="replace") if l.strip()}

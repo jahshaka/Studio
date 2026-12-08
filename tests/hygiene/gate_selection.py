@@ -289,8 +289,8 @@ def tooling_cases(gs, graph, build, inv0):
           "a test source alone selects its row and the lints, nothing else — no smoke pair, no other tooling row, its "
           "`long` twin never (%s)" % sorted(kept - lints)[:6])
     # THE LINTS RIDE EVERY DIFF (TOOLING-2): R2 and the row budget among them, for a one-line test change too
-    check(lints and lints <= set(S.selected) and {"source.testing_rules", "source.row_budget"} <= set(S.selected),
-          "a one-line test change selects every source.* lint (%d), source.testing_rules and source.row_budget among them"
+    check(lints and lints <= set(S.selected) and {"source.testing_rules", "source.row_budget_law"} <= set(S.selected),
+          "a one-line test change selects every source.* lint (%d), source.testing_rules and source.row_budget_law among them"
           % len(lints))
     S = sel(["tests/meshbake/CMakeLists.txt", "scripts/gate_runlog.py"])
     mb = {n for n, t in inv0.items() if t["dir"] == "meshbake"}
@@ -304,6 +304,7 @@ def tooling_cases(gs, graph, build, inv0):
           and not any("hygiene" in S.inv[n]["labels"] for n in alone if not n.startswith("source.")),
           "ONE product path makes it a product diff: the union (vrworld.cpp's %d rows + the tool's hygiene/tooling rows); "
           "the product path alone selects no tools' row and no smoke pair (TESTING-SPEED-A item 5)" % len(alone))
+    held = os.environ.pop("JAH_ROW_PRICES", None)   # (no price table: the harness pick below ties by name - its fed case follows)
     S = sel(["tests/support/fresh_home.sh"])
     check("api.contract" in S.selected,
           "a change to the test harness (tests/support/) selects the smoke row (%s)" % sorted(S.selected)[:4])
@@ -317,6 +318,26 @@ def tooling_cases(gs, graph, build, inv0):
           "a shared-harness path alone (tests/support/fresh_home.sh): ONE row per class it reaches (%s), the tools' rows "
           "and the smoke row beside them, nothing else (%d other)" % (", ".join("%s %s" % kv for kv in sorted(picks.items())),
                                                                     len(set(rest) - set(picks.values()))))
+    # ...AND THE PICK READS THE BOX's PRICE TABLE ($JAH_ROW_PRICES, TEST-COST-1 stage D): with none (above) every row ties by name;
+    # a fed table pricing each of those picks 50 s and every other row 1 s moves them to a 1-s row (a class of one row keeps its own)
+    import tempfile
+    p0 = dict(picks)
+    try:
+        with tempfile.TemporaryDirectory(prefix="gate-selection-prices-") as tp:
+            tab = os.path.join(tp, "prices.txt")
+            with open(tab, "w") as fh:
+                fh.write("# a toy table\n" + "".join("%s %s v run\n" % (n, 50.0 if n in p0.values() else 1.0) for n in inv0))
+            os.environ["JAH_ROW_PRICES"] = tab
+            p1 = dict(getattr(sel(["tests/support/fresh_home.sh"]), "harness_picks", {}))
+    finally:
+        os.environ.pop("JAH_ROW_PRICES", None)
+        if held is not None:
+            os.environ["JAH_ROW_PRICES"] = held
+    moved = sorted(c for c in p0 if p1.get(c) != p0[c])
+    check(p0 and set(p1) == set(p0) and moved and all(p1[c] not in p0.values() for c in moved),
+          "the harness pick reads $JAH_ROW_PRICES: with no table %d class picks by name; a table pricing them 50 s and every other "
+          "row 1 s moves %d of them to a 1-s row (%s)"
+          % (len(p0), len(moved), ", ".join("%s %s->%s" % (c, p0[c], p1.get(c)) for c in moved[:4])))
     # A LAW HELPER IS NOT PLUMBING (the stage-1 audit's finding 3; RED before it: rise_law.py collapsed to three picks): it
     # reaches every row that imports it - the wrappers that run it - never one row per class
     SL = sel(["tests/support/rise_law.py"])

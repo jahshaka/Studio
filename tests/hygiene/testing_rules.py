@@ -9,8 +9,6 @@ tree and the build's registration, each with its name in the failure line:
      `.benchmark`, a row whose environment arms JAHSHAKA_TIMING_BARS — runs through scripts/gpu-exclusive.sh and carries
      the label `measure` (it runs at the sprint's ship only, alone on the card); tests/CMakeLists.txt's configure check
      proves the list's members are registered through the lock, this the other direction.
-  R2 EVERY GUARD IS PRICED. Every row but a `measure` or target row has a line in scripts/gate-times.txt (its seconds):
-     source.row_budget holds each against its budget, and an unpriced row cannot be held.
   R4 NO RUN_SERIAL WITHOUT ITS VERDICT. A RUN_SERIAL setting in a tests CMakeLists carries ITS row's reason: a comment
      naming RUN_SERIAL in the row's own block, or a comment block naming RUN_SERIAL and the row, or the row is one of
      the lock's rows.
@@ -25,15 +23,6 @@ tree and the build's registration, each with its name in the failure line:
      (read from the property); the rows without it are listed in tests/hygiene/frames_pending.txt — a row without
      FRAMES the list does not name is RED, and a listed row that states FRAMES (or is gone) is RED until the list drops
      it (the ratchet only tightens; `--trim-frames-pending` drops them).
-  R8 NO ROW OVER ONE MINUTE (TEST-CUT-1). Every line of scripts/gate-times.txt — every priced row and pool arm, ship
-     or not — is at most 60 s: CLAUDE.md Testing, the owner's LAW of 2026-10-20 ("every test is capped at 60 s"); a
-     longer row is rebuilt to the fewest frames its law needs, or archived, never registered. THE CAP IS ON THE PRICE —
-     the row's own SOLO time — never on a loaded run: under the ship's 8-wide load a row runs slower by contention alone,
-     and `sprint.sh ship` PRINTS after its run every row whose loaded time went over 60 s beside its solo price
-     (information for the lead, never a red; TOOLING-7 stage 2).
-  R9 EVERY SHIP ROW IS PRICED (TEST-CUT-1). Every row labelled `ship` (THE SHIP SET, CLAUDE.md Testing) has a line in
-     scripts/gate-times.txt: `sprint.sh ship` refuses an unpriced ship row before any row runs, so an unpriced one is a
-     ship that cannot start.
   R10 ONE FIXTURE CONFIG (FIXTURE-CONFIG-1). No test source under tests/ constructs a
      `jahshaka::engine::EngineConfig` except tests/support/enginetesthelpers.h: every engine fixture takes its config
      from `enginetest::testEngineConfig(logFile, EngineOverrides)`, the one place the harness sets what every fixture
@@ -147,36 +136,6 @@ def r1_bad(inv):
                   and not (any(c.endswith(LOCK) for c in t["cmd"]) and MEASURE in t["labels"]))
 
 
-
-
-def r2_bad(inv, priced):
-    return sorted(n for n, t in inv.items() if MEASURE not in t["labels"] and n not in priced)
-
-
-LIMIT = 60.0
-SHIP = "ship"
-
-
-def r8_bad(price):
-    """R8: [(row, seconds)] of every priced line over 60 s (CLAUDE.md Testing: every test is capped at 60 s)."""
-    return sorted((n, s) for n, s in price.items() if s > LIMIT)
-
-
-def r9_bad(inv, priced):
-    """R9: the ship rows (label `ship`) with no line in scripts/gate-times.txt — the ship refuses them."""
-    return sorted(n for n, t in inv.items() if SHIP in t["labels"] and n not in priced)
-
-
-def prices(path):
-    out = {}
-    for l in open(path, errors="replace"):
-        p = l.split()
-        if len(p) >= 2 and not l.startswith("#"):
-            try:
-                out[p[0]] = float(p[1])
-            except ValueError:
-                pass
-    return out
 
 
 def r4_bad(name, text, gpu_rows):
@@ -821,14 +780,6 @@ def the_rules_catch():
           and r1_bad({"y": row(["/b/y"], env=["JAHSHAKA_TIMING_BARS=1"])}) == ["y"]
           and not r1_bad({"y.timing.fresh_home": row(["/b/y"], fixture_setup=True)}),
           "R1 flags a measuring row outside the lock or unlabelled, not a labelled one inside it or a fixture's setup")
-    check(r2_bad({"m": row([], labels={"engine"})}, set()) == ["m"] and not r2_bad({"m": row([], labels={"engine"})}, {"m"})
-          and not r2_bad({"q": row([], labels={"measure"})}, set()),
-          "R2 flags an unpriced guard, never a measure row")
-    check(r8_bad({"a": 60.0, "b": 60.01, "p::arm": 61.0}) == [("b", 60.01), ("p::arm", 61.0)] and not r8_bad({"a": 59.9}),
-          "R8 flags every priced row or arm over 60 s, never one at 60 s")
-    check(r9_bad({"s": row([], labels={"ship"}), "g": row([])}, set()) == ["s"]
-          and not r9_bad({"s": row([], labels={"ship", "measure"})}, {"s"}),
-          "R9 flags an unpriced ship row (a measure row of the set too), never an unpriced row outside the set")
     t18 = lambda n, slots, labels=(): {"name": n, "properties": [
         {"name": "LABELS", "value": list(labels)},
         {"name": "RESOURCE_GROUPS", "value": [{"requirements": [{".type": "vram", "slots": slots}]}]}]}
@@ -1410,17 +1361,6 @@ def main(source, build):
 
     bad = r1_bad(inv)
     check(not bad, "R1 timing inside the lock: every measuring row runs through %s %s" % (LOCK, bad[:8]))
-
-    priced = {l.split()[0] for l in open(os.path.join(source, "scripts", "gate-times.txt"), errors="replace")
-              if l.strip() and not l.startswith("#")}
-    bad = r2_bad(inv, priced)
-    check(not bad, "R2 every guard is priced in scripts/gate-times.txt (%d unpriced: %s)" % (len(bad), bad[:8]))
-
-    bad = r8_bad(prices(os.path.join(source, "scripts", "gate-times.txt")))
-    check(not bad, "R8 no row over one minute: every line of scripts/gate-times.txt is at most 60 s (%d over: %s)"
-          % (len(bad), ["%s %.1f" % x for x in bad[:8]]))
-    bad = r9_bad(inv, priced)
-    check(not bad, "R9 every ship row is priced in scripts/gate-times.txt (%d unpriced: %s)" % (len(bad), bad[:8]))
 
     files = subprocess.run(["git", "ls-files"], cwd=source, capture_output=True, text=True).stdout.split()
     gpu_rows = {n for n, t in inv.items() if any(c.endswith(LOCK) for c in t["cmd"])}

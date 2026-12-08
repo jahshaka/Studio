@@ -211,25 +211,6 @@ else:
 open(data, "w").write("two")
 if gg.data_set(row, roots, {})["hash"] == hashes[0][0]:
     fails.append("a real data argument's change does not move the row's data hash")
-# THE PRICE FILE IS NEVER A ROW's DATA (B7-TRAIN's done, the lead's ruling 2026-11-30): tooling.rig_warm takes the whole scripts/
-# directory, so its data held scripts/gate-times.txt and the commit writing its own price made that price stale - every re-price
-# re-staled it. A row walking scripts/ keeps ONE hash whatever the price file holds; another file there still moves it
-os.makedirs(os.path.join(root, "scripts"))
-price, tool = os.path.join(root, "scripts", "gate-times.txt"), os.path.join(root, "scripts", "rig.sh")
-open(price, "w").write("w.row 0.31\n"); open(tool, "w").write("one")
-wrow = {"name": "w.row", "properties": [], "command": ["bash", os.path.join(root, "tests", "x", "case.js"), os.path.join(root, "scripts")]}
-p1 = gg.data_set(wrow, roots, {})
-open(price, "w").write("w.row 0.33\n")
-p2 = gg.data_set(wrow, roots, {})
-open(tool, "w").write("two")
-p3 = gg.data_set(wrow, roots, {})
-if p1["hash"] != p2["hash"] or any("gate-times.txt" in f for f in p1["files"]) or p3["hash"] == p2["hash"]:
-    fails.append("the price file moves a row's data hash (or the walk lost the directory's other files): %s %s %s"
-                 % (p1["hash"], p2["hash"], p3["hash"]))
-    print("FAIL " + fails[-1])
-else:
-    print("ok: scripts/gate-times.txt is never a row's data: a row walking scripts/ keeps one hash across its own price; "
-          "another file there still moves it")
 # A RECORD SERVES ANOTHER TREE AT EQUAL INPUT (URGENT #154): #129's guard put the tree's own path into every build's options
 # (JAH_CONFIGURED_SOURCE_DIR) and configure_file writes it into a row's script, so a lane's records served no tree but its own -
 # a landing at the very tip the lane had proved planned 329 rows. Two toy trees, one commit: the configuration and the data equal.

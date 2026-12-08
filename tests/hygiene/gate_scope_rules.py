@@ -66,7 +66,7 @@ def check(ok, what):
 def speed_cases(source, build):
     """16-24 (TESTING-SPEED-A item 4-6; SPECS/TESTING_SPEED_SPEC.md §2 A4, A6, A7): THE SUBSYSTEM TABLE. RED ON THE BASE
     (0beeac4d3): no table, no picture set, no lane rows — OgreChain.cpp selected 415 rows (gi among them), OgreEngine.cpp
-    any edit every row, OgreLod the whole engine family, gate-times.txt the hygiene label."""
+    any edit every row, OgreLod the whole engine family."""
     import copy
     import importlib.util
     spec = importlib.util.spec_from_file_location("gate_scope_t", os.path.join(source, "scripts", "gate-scope.py"))
@@ -248,8 +248,6 @@ def speed_cases(source, build):
     hy = [n for n in S.selected if inv0[n]["labels"] & {"hygiene", "tooling"}]
     check(S.selected and not hy, "22. a product path (its rule names the hygiene dir) selects no hygiene/tooling row "
           "(%s)" % hy[:4])
-    S = sel(["scripts/gate-times.txt"])
-    check("source.row_budget" in S.selected, "22. scripts/gate-times.txt (the prices) selects the budget lint")
     S = sel(["tests/CMakeLists.txt"])
     check("api.contract" in S.selected, "22. the test harness (tests/CMakeLists.txt) selects the smoke row")
     S = sel(["scripts/gate-scope.py"])

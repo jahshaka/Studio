@@ -898,7 +898,7 @@ jah_pool_arm(editor tier ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_pool_tier.js 3)
 # One row, one process per family; every arm is declared beside the comment that says what it
 # claims (above, and in tests/app, tests/shadergraph and tests/atom, which configure before this
 # directory). THE POOL BUDGET (TESTING-SPEED-B2; SPECS/TESTING_SPEED_SPEC.md §3 B1): <= 60 s of ARMS
-# per pool plus its boot, at the arms' measured prices (scripts/gate-times.txt pool.X::arm). A family
+# per pool plus its boot, at the arms' measured prices (the box's price table, pool.X::arm). A family
 # over it is SPLIT into pools of <= 60 s of arms (gi_verbs/gi_verbs_b, editor_view/_b/_c,
 # shading_live/_b, world_sky/_b/_c — every arm keeps its name, its script, its assertions), and an
 # arm that measures a whole scene (a Showroom / Mirror Room import) or alone runs over the
