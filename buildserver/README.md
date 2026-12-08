@@ -66,8 +66,8 @@ the diff`.
 ## 6. Per role, the shortest life
 - BUILDER / SHADER-BUILDER (parent the trunk): code + its code tests; before each commit `test --code` -> PASS -> commit (never
   commit while your job is unanswered). A card row while developing: `card --short <s> -- ctest -R '^<row>$'`. Stage end: `test
-  --code --whole` (a picture stage: `six`). Close: the reader's FINAL verdict file at your tip -> `spec.sh done ... --team` ->
-  `land`. A parent that is not the trunk: a `test` job, then `spec.sh land` by hand.
+  --code --whole` (a picture stage: `six`). Close: the reader's FINAL verdict file at your tip -> `spec.sh done <SPEC> <your
+  REPORT> --team ...` (the lane's report, never the read: `done` refuses a read) -> `land`. A parent that is not the trunk: a `test` job, then `spec.sh land` by hand.
 - READER: no jobs. FINAL mode reads the builder's `test --code --whole` RESULT FILE (its id in the hand-back) and its call record.
 - RUNNER: `scripts/rig.sh up|run|down` as before (interactive, not a job); a binary at another sha: a `build` job of that tree.
 - TEST-ENGINEER: a Studio harness or server fix lands by its own `land` job; a server change is then reinstalled by the lead.
