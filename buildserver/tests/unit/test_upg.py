@@ -101,6 +101,7 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
         svc.call = lambda j, log, tree, spec, args, judge_declared=False: asked.append((j["kind"], judge_declared)) or ("PASS", [], 0)
         svc.build_phase = lambda *a: (None, [])
         svc.take = lambda *a: True
+        svc.price_step = lambda *a, **k: (False, [])
         tips = {"studio": "s" * 40}
         with mock.patch.object(jobd, "tips", return_value=tips), mock.patch.object(jobd, "canon", side_effect=lambda p: p), \
                 mock.patch.object(jobd, "listed_specs", return_value=[{"spec": "LANE-X", "worktree": "/t"}]):

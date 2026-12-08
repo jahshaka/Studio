@@ -34,6 +34,8 @@ it had spawned, recorded with its start time, has ended - an event, its pidfd).
                            another ninja builds that build dir, then runs <cmd> with the box's width appended (exit: the cmd's)
   jobd.py build-child <tree> <log> [--targets a,b]   a build phase's child: util.build of the tree (or those targets)
   jobd.py build-rows <tree> <log> <rows file>       a build phase's child: the rows' own targets (util.build_rows)
+  jobd.py price-step <tree> <out.json>              a card job's PRICE STEP's child: the box's records folded into the
+                           price table, the tree's budget law over its inventory (price_child; lib/prices.py)
 Exit of wait / result: 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT (jobs.EXIT); 64 usage.
 UNATTENDED (RULINGS 19): we work logged in; the unit restarts on a failure (Restart=on-failure), nothing here waits on a
 person and every state is the spool's - so `loginctl enable-linger` (the owner's switch, never thrown by a tool) is the ONE
@@ -469,6 +471,64 @@ def build_rows(argv):
     return 0 if ok else (2 if util.stale_refused(tri or "") else 1)
 
 
+def price_table():
+    """THE BOX's PRICE TABLE (TEST-COST-1 stage D: one a box): $JAH_ROW_PRICES, else the box-local root's prices.txt"""
+    return os.environ.get("JAH_ROW_PRICES") or local.path("prices.txt", lead=LEAD)
+
+
+def price_child(argv):
+    """`jobd.py price-step <tree> <out.json>` - THE PRICE STEP's child (a fresh process: the tree's own code is imported here,
+    never into the service): the box's run records newer than the table's `through` (a runs file older than it is not opened)
+    folded into the table (prices.fold), written temp + rename; then the tree's BUDGET LAW (its tests/hygiene/row_budget.py
+    `over`, the law's one definition - TEST-COST-1 call 5) over its build's ctest inventory (its scripts/gate_graph.py
+    ctest_inventory) at those prices. Writes {"table", "folded", "over": [[row, price, budget]] | None, "why"}; exit 0."""
+    import importlib.util
+    import prices
+    import util
+    tree, out = argv[0], argv[1]
+    path = price_table()
+    try:
+        with open(path) as f:
+            table = prices.parse(f.read())
+    except OSError:
+        table = prices.parse("")
+    runs = local.path("runs", lead=LEAD)
+    since = table["through"].timestamp() - 1 if table["through"] else None
+    recs = []
+    for name in sorted(os.listdir(runs)) if os.path.isdir(runs) else []:
+        p = os.path.join(runs, name)
+        if not name.endswith(".jsonl") or (since is not None and os.path.getmtime(p) < since):
+            continue
+        with open(p, errors="replace") as f:
+            for ln in f:
+                try:
+                    r = json.loads(ln)
+                except ValueError:
+                    continue
+                if isinstance(r, dict) and r.get("source") == "run":
+                    recs.append(r)
+    new = prices.fold(table, recs)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w") as f:
+        f.write(prices.text(new))
+    os.replace(tmp, path)
+    res = {"table": path, "folded": len(recs), "over": None, "why": None}
+    try:
+        sys.path.insert(0, os.path.join(tree, "scripts"))
+        import gate_graph
+        sp = importlib.util.spec_from_file_location("row_budget", os.path.join(tree, "tests", "hygiene", "row_budget.py"))
+        rb = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(rb)
+        tests = json.loads(gate_graph.ctest_inventory(util.build_dir_of(tree))[0] or "{}").get("tests", [])
+        res["over"] = [list(x) for x in rb.over(tests, prices.prices(new))]
+    except Exception as e:   # (no law or no inventory in that tree: said, the table still written)
+        res["why"] = f"{type(e).__name__}: {e}"
+    with open(out, "w") as f:
+        json.dump(res, f)
+    return 0
+
+
 def build_run(argv):
     """`job.sh build-run <tree> [--build <dir>] -- <cmd...>` (RULINGS 20): a Studio script's OWN build (build-ogre.sh, row_targets.py,
     sanitize.sh, scale-shells.sh) - NO job: wait while another ninja builds the same build dir (URGENT #66: the event of its end),
@@ -750,7 +810,7 @@ class Service:
                 if not self.take(j, "card"):
                     return None, [], True
             head, body, again = self.card(j, log)
-            return head, pre + body, again
+            return head, pre + body + self.price_step(j, log, tree)[1], again
         recs = [r for r in listed_specs() if r.get("worktree")]
         st, why = jobs.spec_of_tree([dict(r, worktree=canon(r["worktree"])) for r in recs], tree)
         if not st:
@@ -770,6 +830,8 @@ class Service:
         head, body, rc = self.call(j, log, tree, st["spec"], j["args"] if j["kind"] == "test" else ["--six"], judge_declared=True)
         if rc == STOPPED and self.stopping:
             return None, [], True
+        if "card" in jobs.phases(j):   # (THE PRICE STEP after every card job: its OVER rows listed)
+            body = body + self.price_step(j, log, tree)[1]
         return head, pre + body, False
 
     def call(self, j, log, tree, spec, args, judge_declared=False):
@@ -864,6 +926,21 @@ class Service:
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-rows", tree, blog, rf], log, tree).wait()
         return rc, ([f"rows' targets: {len(rows)} row(s), build exit {rc} ({blog})"] if rc else []), rows
 
+    def price_step(self, j, log, tree, own=None):
+        """THE PRICE STEP after a card job (price_child): (red, lines) - prices.over_lines of its answer (`own`: a land job's
+        lane's own rows, the check's call record); a step that did not answer is said, never a verdict."""
+        import prices
+        out = os.path.join(self.S, "logs", j["id"] + ".prices.json")
+        rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "price-step", tree, out], log, tree).wait()
+        try:
+            with open(out) as f:
+                o = json.load(f)
+        except (OSError, ValueError):
+            o = {}
+        if rc or o.get("over") is None:
+            return False, [f"prices: the price step answered no budget judgement (exit {rc}: {o.get('why') or 'no result'})"]
+        return prices.over_lines([tuple(x) for x in o["over"]], own)
+
     def card(self, j, log):
         """THE CARD JOB: `<cmd>` on the tree's own rig (`rig.sh up --env`, `rig.sh run job-<id> -- <cmd>`, then its own `down` - or
         `release` of a rig it found up); a ctest's RESULT is its junit (the service adds `--output-junit`: Studio's rig_rows.py
@@ -931,6 +1008,7 @@ class Service:
                 return None, [], True
             results.append((name, h, list((j.get("rec") or {}).get("reds") or [])))
         head, body = jobs.full_verdict(results)
+        body = body + self.price_step(j, log, tree)[1]   # (every OVER row listed)
         reds = sorted({r for _, h, rr in results if h == "RED" for r in rr})
         _, eo = step("end", "--tip", o["tips"]["studio"], "--reds", ",".join(reds),
                      "--state", "incomplete" if head.startswith("NO VERDICT") else "complete")
@@ -993,6 +1071,14 @@ class Service:
                 if rc == STOPPED and self.stopping:
                     return requeue()
                 head, body, state = jobs.land_turn(name, rc, o)
+                if head is None and name == "check":
+                    # THE PRICE STEP after the check (TEST-COST-1 call 5): a row the lane ADDED or whose own files it CHANGED
+                    # (the check's call record `own`) over its budget is RED, the lane's; any other is listed
+                    red, said = self.price_step(j, log, tree, set((o.get("rec") or {}).get("own") or []))
+                    if red:
+                        head, body, state = "RED", [x for x in said if x.endswith("RED")], "back"
+                    else:
+                        j.setdefault("said", []).extend(said)
                 if head is None:
                     continue
                 eo = step("end", "--state", state or "none", "--why", head)[1] if seq else {}
@@ -1099,7 +1185,7 @@ def usage():
 
 
 VERBS = {"submit": submit, "wait": wait, "result": result, "status": status, "cancel": cancel, "install": install,
-         "build-run": build_run, "build-child": build_child, "build-rows": build_rows, "retry": retry, "report": report,
+         "build-run": build_run, "build-child": build_child, "build-rows": build_rows, "price-step": price_child, "retry": retry, "report": report,
          "revert": lambda argv: queue_verb("revert", argv)}
 
 

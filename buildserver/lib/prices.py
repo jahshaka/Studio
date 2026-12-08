@@ -1,0 +1,134 @@
+"""prices.py - THE ROW PRICES, this box's data worked out by the build server (the lead repo's SPECS/TEST_COST_1_SPEC.md stage D, its
+ruled calls 4-6; SERVER-UPG-1 item 3). PURE: fed records, a fed table text - no I/O, no clock (jobd.py's price step reads the
+records and writes the table).
+
+THE PRICE (call 4): a row's price is the LOWEST seconds of a PASS record (`source` "run": never a served one) of the row's CURRENT
+version - the records whose declaration hash and data hash equal the row's NEWEST record's - at this box's card and driver, with
+no in-frame compile (`inframe` 0; DEV_ERRORS 49) unless the row is COLD (`coldRow`). A pool's arm and a session's verdict (a record
+with `arm`) price `<suite>::<arm's short name>`; an arm record counts no compiles of its own, so its row's record of the same run
+answers for it. A newer version restarts the price; a row whose current version has no such PASS is UNPRICED (no line).
+THE TABLE (one a box: `$JAH_ROW_PRICES`, else the box-local root's prices.txt): `# env <card> <driver>` (the box the lines are of: a
+record of another card or driver is not this table's - the newest record's env restarts it, the old env's lines dropped), `#
+through <ts>` (the newest record folded: the next step folds from there), then `<name> <seconds> <version> <run>` sorted by name -
+a reader takes the first two fields (the price file's form: testcut.prices_text, row_budget.prices_of)."""
+import datetime
+
+HEAD = ("# THE ROW PRICES OF THIS BOX - written by the build server's price step after every card job (buildserver/lib/prices.py; "
+        "never by hand)\n# <name> <seconds> <version: declaration.data> <the run that set it>\n")
+
+
+def ts_of(rec):
+    """a record's time as an aware datetime, or None"""
+    try:
+        t = datetime.datetime.fromisoformat(str(rec.get("ts") or ""))
+    except ValueError:
+        return None
+    return t if t.tzinfo else None
+
+
+def env_of(rec):
+    """(card, driver) of a record, or None"""
+    e = rec.get("env") or {}
+    card, driver = e.get("card"), (e.get("fields") or {}).get("driver")
+    return (str(card), str(driver)) if card and driver else None
+
+
+def name_of(rec):
+    """the price's name: the row (`suite`), or `<suite>::<arm short name>` for an arm record (a pool `pool.<p>`'s arm `<p>.<a>`, a
+    session `<row>`'s verdict `<row>.<v>`)"""
+    suite, arm = rec.get("suite") or "", rec.get("arm")
+    if not arm:
+        return suite or None
+    stem = suite[5:] if suite.startswith("pool.") else suite
+    return f"{suite}::{arm[len(stem) + 1:] if arm.startswith(stem + '.') else arm}"
+
+
+def version_of(rec):
+    return f"{str((rec.get('declaration') or {}).get('hash') or '-')[:12]}.{str(rec.get('data_hash') or '-')[:12]}"
+
+
+def parse(text):
+    """{env: (card, driver) | None, through: datetime | None, rows: {name: (seconds, version, run)}} of a table's text"""
+    t = {"env": None, "through": None, "rows": {}}
+    for ln in (text or "").splitlines():
+        w = ln.split()
+        if ln.startswith("# env ") and len(w) == 4:
+            t["env"] = (w[2], w[3])
+        elif ln.startswith("# through ") and len(w) == 3:
+            t["through"] = ts_of({"ts": w[2]})
+        elif w and not ln.startswith("#") and len(w) >= 4:
+            try:
+                t["rows"][w[0]] = (float(w[1]), w[2], w[3])
+            except ValueError:
+                pass
+    return t
+
+
+def text(table):
+    """the table's text (parse's inverse)"""
+    out = [HEAD]
+    if table["env"]:
+        out.append(f"# env {table['env'][0]} {table['env'][1]}\n")
+    if table["through"]:
+        out.append(f"# through {table['through'].isoformat()}\n")
+    out += [f"{n} {s:g} {v} {r}\n" for n, (s, v, r) in sorted(table["rows"].items())]
+    return "".join(out)
+
+
+def fold(table, records):
+    """THE UPDATE: `table` (parse's) with `records` folded in - those at or after its `through` (a record folded twice changes
+    nothing: the lowest stays the lowest). A new table; `table` is not changed."""
+    recs = [(ts_of(r), r) for r in records if isinstance(r, dict) and r.get("source") == "run" and ts_of(r) and env_of(r)]
+    if table["through"]:
+        recs = [x for x in recs if x[0] >= table["through"]]
+    if not recs:
+        return {"env": table["env"], "through": table["through"], "rows": dict(table["rows"])}
+    recs.sort(key=lambda x: x[0])
+    env = env_of(recs[-1][1])   # THE BOX's card and driver: the newest record's (another env: the table restarts)
+    rows = dict(table["rows"]) if table["env"] in (None, env) else {}
+    recs = [(t, r) for t, r in recs if env_of(r) == env]
+    row_inframe = {(r.get("suite"), r.get("run")): r.get("inframe") for _, r in recs if not r.get("arm")}
+    newest, best = {}, {}
+    for _, r in recs:   # (in time order: the last record of a name is its newest)
+        n = name_of(r)
+        if n:
+            newest[n] = version_of(r)
+    for _, r in recs:
+        n = name_of(r)
+        if not n or version_of(r) != newest[n] or r.get("verdict") != "PASS":
+            continue
+        inframe = r.get("inframe")
+        if inframe is None and r.get("arm"):
+            inframe = row_inframe.get((r.get("suite"), r.get("run")))
+        if not (inframe == 0 or r.get("coldRow")):
+            continue
+        try:
+            s = float(r.get("seconds"))
+        except (TypeError, ValueError):
+            continue
+        if n not in best or s < best[n][0]:
+            best[n] = (s, newest[n], str(r.get("run") or "-"))
+    for n, v in newest.items():
+        old = rows.get(n)
+        keep = old if old and old[1] == v else None   # (the same version: the lowest of both; a new version restarts)
+        new = best.get(n)
+        low = min([x for x in (keep, new) if x], key=lambda x: x[0], default=None)
+        if low:
+            rows[n] = low
+        else:
+            rows.pop(n, None)   # (its current version has no PASS yet: unpriced)
+    return {"env": env, "through": recs[-1][0], "rows": rows}
+
+
+def prices(table):
+    """{name: seconds} of a parsed table (the form row_budget.over takes)"""
+    return {n: s for n, (s, _, _) in table["rows"].items()}
+
+
+def over_lines(over, own=None):
+    """(red, [lines]) of the budget law's answer `over` [(row, price, budget)] (Studio's tests/hygiene/row_budget.py `over`, the
+    law's one definition - call 5): every row `OVER <row> <price> > <budget>`; `own` (a LAND job: the rows its lane added or whose
+    own files - its registration - it changed, the check's call record) makes those RED - the others are listed, never red."""
+    red = sorted(r for r, _, _ in over if own is not None and r in own)
+    lines = [f"OVER {r} {p:g} > {b:g}" + (" - the lane's own row: RED" if r in red else "") for r, p, b in over]
+    return bool(red), lines
