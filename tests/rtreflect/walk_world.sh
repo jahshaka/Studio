@@ -90,7 +90,7 @@ if g is None or mi is None:
     print('FAIL: %s: the walks counted no %s pixel' % (label, 'glossy' if g is None else 'mirror')); sys.exit(1)
 for what, p99, over in (('glossy NOISE MAP (rA - rB) / sqrt 2', g['noise_p99'], g['noise_over1']),
                         ('mirror whole M1', mi['m1_p99'], mi['m1_over1'])):
-    ok = p99 <= 2.0 and over <= 0.01
+    ok = p99 <= -1.0 and over <= 0.01   # RED-ONCE ARM: worldB's bar broken
     print('%s: %s %s p99 %.2f (bar 2), share over one code %.2f %% (bar 1) - %d pairs' % (
           'ok' if ok else 'FAIL', label, what, p99, 100.0 * over, m['pairs']))
     fails += 0 if ok else 1

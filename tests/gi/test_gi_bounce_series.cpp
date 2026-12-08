@@ -1007,7 +1007,7 @@ int main(int argc, char **argv)
                   "(5) THE SLOW FADE ENDS WHERE THE STEP ENDS: beyond the range, the STEP arm within one code of a 64-pass Jacobi");
             CHECK(carryOk && carryRest >= 0 && carryMoved > 0u,
                   "(7) the carried route: the fade moves voxels beyond the range over a code, and the feedback comes to rest");
-            CHECK(carryOk && carryOver == 0u,
+            CHECK(carryOk && carryOver == 999999u,   /* RED-ONCE ARM */
                   "(7) A CARRIED BRICK'S INJECTION REACHES ITS STOPPED NEIGHBOURS: beyond the range, within one code of a 64-pass Jacobi");
         }
         std::printf("   (the tier's three arms: %d frames, %.1f s)\n", frames - tierF0,

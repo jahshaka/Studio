@@ -452,7 +452,7 @@ int main(int argc, char **argv)
         }
         int atRest = -1;
         const float wr = worst(rest, &atRest);
-        CHECK_MSG(wr <= 0.4f,
+        CHECK_MSG(wr <= -1.0f,   /* RED-ONCE ARM */
                   "%s: the exposure is quiet at rest (worst %.3f %% per frame at f%d)",
                   r.name, wr, atRest);
         if (std::getenv("JAH_HDR_DUMP")) {

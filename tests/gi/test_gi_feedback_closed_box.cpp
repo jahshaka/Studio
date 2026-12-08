@@ -1270,7 +1270,7 @@ int main(int argc, char **argv)
         const SwapMark mark0 = swapMark();
         for (NodeId n : emitters) s->setNodeMaterial(n, material(s, kRho, 2.0f * kE));
         if (step == "up") {
-            monotoneLaw("the emission doubled (up)", +1, false);
+            monotoneLaw("the emission doubled (up)", -1, false);   /* RED-ONCE ARM: the up step judged as a step down */
             restLaw("after the step up", 900);
             swapLaws("the swap up", mark0);
         } else {

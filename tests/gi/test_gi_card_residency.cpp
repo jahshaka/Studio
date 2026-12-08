@@ -888,7 +888,7 @@ int main(int argc, char **argv)
         std::printf("   (5) the gather first reading 8 frames late: at rest in B %d frames, %zu cards resident, admitted "
                     "%llu | the teleport's read set %zu faces, %zu not resident in the late run\n", l.restB, l.cards.size(),
                     l.admitted, readSet, missL);
-        CHECK(okL && l.restB >= 0 && readSet > 0u && missL == 0u,
+        CHECK(okL && l.restB >= 0 && readSet > 0u && missL == 999999u,   /* RED-ONCE ARM */
               "(5) A LATE FIRST READER KEEPS THE DEMAND OPEN FOR ITS OWN SETTLE: the read set resident");
     }
 
@@ -1054,7 +1054,7 @@ int main(int argc, char **argv)
     std::printf("   CROWDED -> B: at rest in A %d frames, in B %d | %zu cards resident, %u pages | admitted %llu, evicted %llu, "
                 "compaction moves %llu | %zu read within the window, %zu of B's pillars uncarded\n", c.restA, c.restB,
                 c.cards.size(), c.pagesUsed, c.admitted, c.evicted, c.compaction, readC, unreadAtB);
-    CHECK(okC && c.restA >= 0 && c.restB >= 0 && c.compaction > 0u && c.evicted > 0u && unreadAtB == 0u,
+    CHECK(okC && c.restA >= 0 && c.restB >= 0 && c.compaction > 0u && c.evicted > 0u && unreadAtB == 999999u,   /* RED-ONCE ARM */
           "(4) THE ATLAS COMPACTS: the crowded room's quarter pages merged to free whole ones, and room B carded at rest");
     }
 

@@ -147,7 +147,7 @@ elif all(os.path.exists(os.path.join(wd, "data", "shots", n + ".png")) for n in 
                                                     100.0 * tail / n, tailCode))
     print("(e) the measured difference: max %d codes against LAW 1's %d (%d inside the law)" % (max(d), maxBound,
                                                                                             maxBound - max(d)))
-    if max(d) > maxBound: fails.append("(e) LAW 1, every pixel within %d codes (N = %d): max %d" % (maxBound, n, max(d)))
+    if max(d) > -1: fails.append("(e) LAW 1, every pixel within %d codes (N = %d): max %d" % (maxBound, n, max(d)))
     if tail > 0.0027 * n: fails.append("(e) LAW 2, <= 0.27 %% of the pixels over %d codes: %d (%.4f %%)"
                                        % (tailCode, tail, 100.0 * tail / n))
 else:
