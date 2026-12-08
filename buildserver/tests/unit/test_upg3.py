@@ -200,5 +200,22 @@ class OverLinesOfTheJobsOwnRows(Svc):
         self.assertEqual((head, self.overs(body)), ("RED", ["OVER f.own 13 > 10 - the lane's own row: RED"]))
 
 
+class AServedRowIsAVerdict(unittest.TestCase):
+    """The empty check (TEST-COST-1-D's land job 20261208T034248.378812Z-795743, its check: selected 129, ran 0, served 0): the
+    zero-rows rule counts ran + SERVED - an all-served call PASSES; only a call that selected rows and neither ran nor served
+    one is NO VERDICT, whether `spec.sh test` exited 0 (before the lead's fix) or 3 (its NOTHING_ANSWERED)."""
+
+    REC = {"id": "c", "v": 2, "exit": 0, "mode": "check", "ran": 0, "served": 0, "selected": [f"r{i}" for i in range(129)]}
+
+    def test_an_all_served_check_passes(self):
+        self.assertEqual(jobs.test_verdict(0, dict(self.REC, served=129))[0], "PASS")
+        self.assertEqual(jobs.test_verdict(0, dict(self.REC, served=125), proof=True)[0], "PASS")
+
+    def test_a_check_that_answered_none_is_no_verdict_at_exit_0_or_3(self):
+        for rc in (0, 3):
+            head = jobs.test_verdict(rc, dict(self.REC, exit=rc))[0]
+            self.assertTrue(head.startswith("NO VERDICT: the call answered ZERO rows of 129 selected"), (rc, head))
+
+
 if __name__ == "__main__":
     unittest.main()

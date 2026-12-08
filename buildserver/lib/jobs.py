@@ -561,7 +561,9 @@ def test_verdict(rc, rec, proof=False, declared=None):
     if never:   # (lane C's find, 2026-12-08: a --repeat named row that never ran read "0 fails" - a run is a row that RAN)
         return (f"NO VERDICT: --repeat: {len(never)} named row(s) never ran ({', '.join(never[:8])}) - a zero pass is no proof",
                 words + d)
-    z = zero_rows(rec) if rc == 0 else None
+    # (exit 3: `spec.sh test`'s NOTHING_ANSWERED - a call that selected rows and answered none, the empty check of TEST-COST-1-D's
+    # land job 20261208T034248.378812Z-795743 that had exited 0: the same zero-rows words)
+    z = zero_rows(rec) if rc in (0, 3) else None
     if z == "unrun":
         n = len(rec.get("selected") or [])
         return (f"NO VERDICT: the call answered ZERO rows of {n or 'its'} selected (none ran, none served) - a zero pass is no "
