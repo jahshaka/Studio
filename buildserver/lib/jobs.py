@@ -693,6 +693,7 @@ KIND_CLASS = {
     "box": "PAPERWORK",       # the active box
     "plan": "PAPERWORK",      # the plan's fault
     "price": "PAPERWORK",     # a row's price
+    "look": "PAPERWORK",      # the trunk owes a look, the lane's read names moves (`refs.sh look build`; SERVER-UPG-3 (1))
 }
 # WHAT A LATER STEP OF THE SAME JOB MAKES (the first real use, 2026-12-07: job 20261207T215115.474212Z-2537538's dry-run refused a
 # lane for the two records its own steps make): the kind -> the step that makes it and decides it (RED from its record, NO VERDICT

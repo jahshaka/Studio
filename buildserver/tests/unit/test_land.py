@@ -53,6 +53,16 @@ class LandPlan(unittest.TestCase):
         self.assertEqual(head, "REFUSED: PAPERWORK REFUSE verdict: THE VERDICT: no final read")
         self.assertIsNone(state)   # (nothing was landed or sent back: no landing record)
 
+    def test_the_owed_look_is_paperwork_at_the_dry_run(self):
+        # (SERVER-UPG-3 (1): REDS-C8's land job 20261208T015156.656703Z-3470479 ran its whole check, then said LOOK OWED) the lead's
+        # dry-run step objects with kind `look` when the lane's read names moves and the trunk owes a look: REFUSED there, PAPERWORK,
+        # beside the rebase's own `base` objection - no rebase, no build, no card
+        look = ["REFUSE", "look", "LOOK OWED: B1, mover moved on the trunk with no pair - refs.sh look build"]
+        ran, (head, body, state) = walk({"dry-run": (1, dry(WARN, BASE, look))})
+        self.assertEqual(ran, ["dry-run"])
+        self.assertEqual(head, "REFUSED: PAPERWORK REFUSE look: " + look[2])
+        self.assertEqual((jobs.kind_class("look"), "look" in jobs.STEP_MADE, state), ("PAPERWORK", False, None))
+
     def test_stops_at_the_first_refused(self):
         ran, (head, body, _) = walk({"dry-run": (2, dry(["REFUSE", "trailers", "a Co-Authored-By line"],
                                                           ["REFUSE", "build", "THE WHOLE BUILD FAILED"]))})
