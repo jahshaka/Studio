@@ -454,13 +454,18 @@ def inventory_of(text):
     return inv
 
 
+NEVER_SLICE = "never selected (measure, long)"   # (the full job's slice of the rows no landing selects)
+
+
 def full_plan(inv):
     """THE FULL JOB's SLICES (each one `spec.sh test <SPEC> <args>` holding the card worker; between two of them every waiting
     card job goes first): one per subsystem with a row to run, in the inventory's order (a subsystem whose rows are all served
-    by a record at an equal input is no slice: its rows answered), then THE MEASURE ROWS (every row: the measure ones included),
-    then the six. [(name, args)]."""
+    by a record at an equal input is no slice: its rows answered), then THE NEVER-SELECTED ROWS - always (`--inventory
+    --measure`: the inventory's rows whose labels meet the tree's gate-scope NEVER_SELECTED - the `measure` rows and, from
+    TEST-COST-1 stage C, the `long` sanitizer twins: the stage's close is the one place they run; the lead's spec.py
+    --measure), then the six. [(name, args)]."""
     out = [(f"rows {s}", ["--inventory", "--no-solo", "--subsystem", s]) for s, v in inv.items() if v["run"]]
-    return out + [("measure", ["--inventory", "--measure", "--no-solo"]), ("six", ["--six"])]
+    return out + [(NEVER_SLICE, ["--inventory", "--measure", "--no-solo"]), ("six", ["--six"])]
 
 
 def full_verdict(results):

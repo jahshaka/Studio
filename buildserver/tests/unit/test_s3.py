@@ -87,7 +87,7 @@ class FullPlan(unittest.TestCase):   # (acceptance: 2; the full job at a stage's
         plan = jobs.full_plan(jobs.inventory_of(NAMES))
         self.assertEqual(plan, [("rows gi", ["--inventory", "--no-solo", "--subsystem", "gi"]),
                                 ("rows tooling", ["--inventory", "--no-solo", "--subsystem", "tooling"]),
-                                ("measure", ["--inventory", "--measure", "--no-solo"]),
+                                ("never selected (measure, long)", ["--inventory", "--measure", "--no-solo"]),
                                 ("six", ["--six"])])
 
     def test_a_served_subsystem_is_no_slice_and_the_whole_build_section_is_none(self):

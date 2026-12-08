@@ -318,5 +318,25 @@ class AZeroPassIsNoVerdict(unittest.TestCase):
         self.assertEqual(ran[-1], ["ctest", "--test-dir", "/t/build-linux", "-R", "^nope$", "-N", "--show-only=json-v1"])
 
 
+class TheFullPlanRunsTheLongRows(unittest.TestCase):
+    """(4) the `full` job runs the rows no landing selects (the coordinator's ruling (b), 2026-12-08): its never-selected slice -
+    `--inventory --measure`, the tree's gate-scope NEVER_SELECTED: the `measure` rows and, from TEST-COST-1 stage C, the `long`
+    sanitizer twins - is ALWAYS in its plan, once; no test or land plan passes --measure"""
+
+    def test_the_never_selected_slice_is_always_in_the_full_plan_once(self):
+        every_served = {"gi": {"run": [], "served": ["gi.a"]}}
+        for inv in ({}, every_served, {"gi": {"run": ["gi.a"], "served": []}}):
+            plan = jobs.full_plan(inv)
+            self.assertEqual([n for n, a in plan if "--measure" in a], ["never selected (measure, long)"], inv)
+            self.assertEqual(plan[-2:], [("never selected (measure, long)", ["--inventory", "--measure", "--no-solo"]),
+                                         ("six", ["--six"])])
+
+    def test_no_test_or_land_plan_passes_measure(self):
+        tips = {"studio": "s" * 40}
+        for kind, args in (("test", []), ("test", ["--inventory"]), ("test", ["--subsystem", "gi"]), ("land", [])):
+            j = jobs.new_job("J" + kind, kind, "/t", tips, args, "toy", "at")
+            self.assertNotIn("--measure", jobs.rows_listing(dict(j, kind="test") if kind == "land" else j, "/L", "S") or [])
+
+
 if __name__ == "__main__":
     unittest.main()

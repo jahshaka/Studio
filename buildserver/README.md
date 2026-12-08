@@ -39,7 +39,7 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 | `six` | none: the selftest's five hash lines (the flag keeps its old name) | build, then card |
 | `card` | `[--short <s>] -- <cmd>` (`s` = the row's price x 2 + 10, at most 90): a command on the tree's rig; a `ctest` runs in the tree's build dir (the server adds `--test-dir`) | build (a ctest's rows' targets), then card |
 | `land` | `[--fixes <seq>]`: dry-run, rebase, `--code --whole`, the check, `spec.sh land`, the warm-up | build and card, the landing |
-| `full` | none: every row once and the five, at a STAGE's CLOSE - THE LEAD's only | build, then card in slices |
+| `full` | none: every row once and the five, at a STAGE's CLOSE - THE LEAD's only (its last row slice: the rows no landing selects, `measure` and `long`) | build, then card in slices |
 `--fixes <red>` on any kind: A RED's FIXER, first in its worker's queue. A job runs at the tips it was SUBMITTED at. ONE JOB A
 TREE: a job whose tree another running job uses waits for it (status: `waits: its tree runs job <id>`), holding no worker; a build
 refused because a check runs in the tree is NO VERDICT, never RED.
@@ -47,7 +47,8 @@ refused because a check runs in the tree is NO VERDICT, never RED.
 ## 4. The result file (all you read)
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with
 its first FAIL line and its log; a failed build's first error; the rows a PASS deferred; the call's id); the LAST line is the job's
-log path. `job.sh wait` / `result` exit 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT. A NO VERDICT is never a red. A job that
+log path; after a card phase, `OVER <row> <price> > <budget>` lines (the price step: this box's prices, the tree's budget law - RED
+only for a land job's own row). `job.sh wait` / `result` exit 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT. A NO VERDICT is never a red. A job that
 SELECTED rows and answered ZERO (a ctest that ran none or whose selection lists none; a call whose reach selected rows and
 that ran and served none) is NO VERDICT, never PASS; a call whose diff REACHED NO ROW passes with the line `no row reached by
 the diff`.
