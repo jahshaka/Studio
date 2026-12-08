@@ -436,11 +436,18 @@ def rows_listed(job, out, read):
     return [t["name"] for t in doc.get("tests") or [] if t.get("name")]
 
 
-def warm_cmd(tree, build_dir, store):
-    """THE WARM-UP of a built tree, every boot (queue.py rekey_warm's command: run DIRECTLY - it takes the card per boot itself;
-    the box's store named, the display set aside); a no-op of ~60 ms when the store holds the tree's key."""
-    return ["env", "-u", "DISPLAY", f"JAH_SHADER_CACHE_ROOT={store}", "nice", "-n", "10",
-            os.path.join(tree, "scripts", "warm-app-cache.sh"), build_dir]
+def warm_cmd(tree, build_dir, store, job=None):
+    """THE WARM-UP of a built tree (queue.py rekey_warm's command: run DIRECTLY - it takes the card per boot itself; the box's
+    store named, the display set aside); a no-op of ~60 ms when the store holds the tree's key. A test, six or full job: every
+    boot, cold-on over every cold row (warm-app-cache.sh <build>: no --only, no --cold-of - its check reads them all). A CARD job
+    (SERVER-UPG-7 (b), the lead 2026-12-08: job 20261208T123216.523701Z-3945749, ONE row, booted all 36 cold rows' caches on the
+    build worker, "uncapped ... 1093 s"): only the boots ITS rows need - the tree's scripts/row_boots.py --warm-only, the one law
+    rig.sh run asks (cold-on narrowed by --cold-of to the cold rows the command reaches; a command that is no ctest: none)."""
+    env = ["env", "-u", "DISPLAY", f"JAH_SHADER_CACHE_ROOT={store}", "nice", "-n", "10"]
+    if job and job.get("kind") == "card":
+        return env + ["python3", "-I", os.path.join(tree, "scripts", "row_boots.py"), "--warm-only", "--",
+                      *in_test_dir(card_split(job.get("args"))[1], build_dir)]
+    return env + [os.path.join(tree, "scripts", "warm-app-cache.sh"), build_dir]
 
 
 def fork_cmd(scoped, tree):
