@@ -162,5 +162,32 @@ class ALandStepIsAUseOfTheTrunk(Tree):
         self.assertEqual(self.card_grant(x), VOID)
 
 
+class TheWarmStepHoldsTheTrunk(unittest.TestCase):
+    """(1) THE LAND JOB's WARM-UP NEVER RUNS UNDER A JOB IN THE TRUNK TREE (its grant asks with the trunk named: test_upg3's
+    test_a_land_job_holds_the_trunk_tree_in_its_trunk_steps; jobs.pick waits for the job there: test_upg4), AND ITS EXIT IS
+    SAID (the toolsmith's patrol 2026-12-08 11:23, D3/D5: 12 of 14 landings that re-keyed the warm-up exited 127, spikes/peers/toolsmith/evidence/warm-127.txt,
+    and every result read a bare PASS)"""
+    P = "/w/photon-2"
+
+    def land(self, **kw):
+        return dict(jobs.new_job("L", "land", "/w/lane", TIPS, [], "toy", "at"), ptree=self.P, **kw)
+
+    def test_the_warm_up_is_no_use_of_the_trunk_tree(self):
+        # (it boots the built app into the box's store: it neither moves nor builds the tree - a card job waiting there runs)
+        self.assertFalse(jobs.changes_tree(self.land(holds=["build", "land"], trunk_step="warm")))
+        self.assertTrue(jobs.changes_tree(self.land(holds=["build", "land"], trunk_step="land")))   # (control: the land step)
+
+    def test_a_warm_up_that_exits_non_zero_is_said_and_the_landing_stays_pass(self):
+        def out(warm):
+            rec = {"warm": warm} if warm is not None else {}
+            return {"parent": "PHOTON-7", "tip": "d" * 40, "landing": {"door": None, "record": rec}}
+        landed = "LANDED on PHOTON-7 at dddddddddddd"
+        self.assertEqual(jobs.land_turn("warm", 0, out({"exit": 127, "log": "/q/logs/109/6-warm.out"})),
+                         ("PASS", [landed, "warm-up: exit 127 - the box's store may not hold the trunk's key (its log: "
+                                   "/q/logs/109/6-warm.out)"], "landed"))
+        for warm in ({"exit": 0, "log": "/q/6-warm.out"}, None):     # (control: a warm-up that passed, or none owed)
+            self.assertEqual(jobs.land_turn("warm", 0, out(warm)), ("PASS", [landed], "landed"))
+
+
 if __name__ == "__main__":
     unittest.main()

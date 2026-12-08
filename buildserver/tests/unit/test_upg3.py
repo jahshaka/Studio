@@ -224,9 +224,10 @@ class OverLinesOfTheJobsOwnRows(Svc):
         with mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}):
             self.assertEqual(self.svc.land(j, os.path.join(self.S, "logs", "t.log"), "/t", "LANE-X")[0], "PASS")
         P = jobd.canon("/w/photon-2")
-        # (rebase, trunk-six, code-whole, check, land: the dry-run named the trunk tree; only trunk-six and land hold it)
+        # (rebase, trunk-six, code-whole, check, land, warm: the dry-run named the trunk tree; only trunk-six, land and the
+        # warm-up hold it - SERVER-UPG-6 (1): the warm-up asks the build worker with the trunk named, never run under its job)
         self.assertEqual(asked, [("build", None, P), ("card", "trunk-six", P), ("build", None, P), ("card", None, P),
-                                 ("build", "land", P)])
+                                 ("build", "land", P), ("build", "warm", P)])
         self.assertNotIn("trunk_step", j)
 
 

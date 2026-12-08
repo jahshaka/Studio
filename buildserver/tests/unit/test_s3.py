@@ -163,7 +163,8 @@ class SplitTheHold(unittest.TestCase):
         grants, waits = jobs.pick([b, code], [checking], None)
         self.assertEqual(ids(grants), [code["id"]])             # its check holds the card: a build runs beside it
         self.assertEqual(waits[b["id"]], "waits: the land worker")   # never two landings
-        self.assertEqual(jobs.LAND_WORKER, {"rebase": "build", "trunk-six": "card", "code-whole": "build", "check": "card", "land": "build"})
+        self.assertEqual(jobs.LAND_WORKER, {"rebase": "build", "trunk-six": "card", "code-whole": "build", "check": "card", "land": "build",
+                                            "warm": "build"})
 
 
 class FixerFirst(unittest.TestCase):

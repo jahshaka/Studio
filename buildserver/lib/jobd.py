@@ -1205,8 +1205,8 @@ class Service:
                 w = jobs.LAND_WORKER.get(name)   # (SPLIT THE HOLD: the step's own worker, beside THE LANDING)
                 if name in jobs.TRUNK_STEPS:   # (THE TRUNK TREE held for the step, granted only when no job runs there: jobs.pick)
                     j["trunk_step"] = name
-                if w and not self.take(j, w):
-                    return requeue()
+                if w and not self.take(j, w) and name != "warm":   # (from `land` on the job runs to its end: a stop at the
+                    return requeue()                                  # warm-up's turn runs it without its worker, as before)
                 rc, o = step(name, *(["--fixes", str(fixes)] if name == "dry-run" and fixes is not None else []))
                 if name == "code-whole" and rc == 0 and not self.stopping:
                     # THE CHECK's ROWS' OWN TARGETS ON THE BUILD WORKER, still held (S4: an on-demand `*_asan` row of the check

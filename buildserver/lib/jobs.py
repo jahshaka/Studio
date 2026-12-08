@@ -195,8 +195,8 @@ def changes_tree(job):
     takes none); the card phase of a test, six or full job (its `spec.sh test` call builds the tree first, util.build: a commit or
     an edit since its build phase is built there) - never a CARD job's card phase (its command on the rig: it builds nothing)."""
     h = holds(job)
-    if job["kind"] == "land":
-        return bool(h - {"land"})
+    if job["kind"] == "land":   # (its warm-up boots the built tree into the box's store: it neither moves nor builds it)
+        return bool(h - {"land"}) and job.get("trunk_step") != "warm"
     return "build" in h or job["kind"] != "card"
 
 
@@ -246,8 +246,9 @@ def tree_used(seen, now, own=0):
 
 # THE LAND STEPS THAT RUN IN THE TRUNK TREE (SERVER-UPG-4, landing 107: a land job's `land` step fast-forwarded and BUILT the
 # trunk tree while the lead's card job 20261208T082603.342437Z-566354 ran in it - the run voided, the land NO VERDICT at
-# BuiltFrom.cmake:52): `trunk-six` (`spec.sh test <parent> --six` there) and `land` (`spec.sh land`: the move and its build)
-TRUNK_STEPS = ("trunk-six", "land")
+# BuiltFrom.cmake:52): `trunk-six` (`spec.sh test <parent> --six` there), `land` (`spec.sh land`: the move and its build) and
+# `warm` (SERVER-UPG-6 (1): the warm-up of the landed tip boots the trunk's binaries - never under a job running there)
+TRUNK_STEPS = ("trunk-six", "land", "warm")
 
 
 def trunk_of(job):
@@ -757,9 +758,11 @@ def retry_job(old, jid, tips, by, at):
 
 # ---- THE LAND JOB (S2: the single-lane landing as a job; its impure steps are the lead repo's `queue.sh land-step <step>`, lib/queue.py) ---------
 LAND_STEPS = ("dry-run", "rebase", "trunk-six", "code-whole", "check", "land", "warm")
-LAND_WORKER = {"rebase": "build", "trunk-six": "card", "code-whole": "build", "check": "card", "land": "build"}   # (the worker
+LAND_WORKER = {"rebase": "build", "trunk-six": "card", "code-whole": "build", "check": "card", "land": "build",
+               "warm": "build"}   # (the worker
 #   each step holds beside THE LANDING: the rebase builds the fork when its pin moved, build-ogre.sh; `spec.sh land` builds the
-#   parent tree at the landed tip, land.py step 4 - S4: one build at a time, truly)
+#   parent tree at the landed tip, land.py step 4 - S4: one build at a time, truly; the warm-up the build worker as in a build
+#   phase (build_steps), its GRANT the one that waits for the trunk tree: jobs.pick, TRUNK_STEPS - it takes the card per boot)
 # THE OBJECTION TABLE (the lead's ruling, 2026-12-07, on WORKING RULES (1): a lane comes back ONLY for a REAL red of its own code):
 # each kind the land gate objects with (gate.refuse / gate.warn in land.py, gate.py, spec.py) and its class. CODE: the lane fixes
 # its code; PAPERWORK: the lead reads it, fixes it in place (`job.sh retry <id>`) or rules it back. A kind not here is PAPERWORK.
@@ -861,8 +864,11 @@ def land_turn(step, rc, out):
         if rc == 2:
             return "REFUSED: `spec.sh land` exit 2, nothing moved", log, "back"
         return f"NO VERDICT: STOPPED: `spec.sh land` exit {rc} - the branches may have moved (land's own text)", log, "stopped"
-    if step == "warm":
-        return "PASS", [f"LANDED on {out.get('parent')} at {(out.get('tip') or '-')[:12]}"], "landed"
+    if step == "warm":   # (a warm-up that did not end 0 is SAID - the landing stands: SERVER-UPG-6 (1), 12 of 14 exited 127 unsaid)
+        w = ((out.get("landing") or {}).get("record") or {}).get("warm") or {}
+        said = [f"warm-up: exit {w.get('exit')} - the box's store may not hold the trunk's key (its log: {w.get('log')})"] \
+            if w and w.get("exit") != 0 else []
+        return "PASS", [f"LANDED on {out.get('parent')} at {(out.get('tip') or '-')[:12]}"] + said, "landed"
     return None, [], None
 
 
