@@ -43,8 +43,8 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 `--fixes <red>` on any kind: A RED's FIXER, first in its worker's queue. A job runs at the tips it was SUBMITTED at. ONE JOB A
 TREE: a job whose tree another running job uses waits for it (status: `waits: its tree runs job <id>`), holding no worker; the tree
 is taken when a PHASE starts - a job waiting between its phases (its build done, the card busy) leaves its tree to the lane's
-other jobs, and its card phase waits for the tree and answers `NO VERDICT: the tree moved` if a commit came meanwhile (a landing
-holds its tree to its end); a build refused because a check runs in the tree is NO VERDICT, never RED.
+other jobs, and its card phase waits for the tree and answers NO VERDICT if a commit came meanwhile or ANOTHER job ran a phase
+on the tree meanwhile (submit again; a landing holds its tree to its end); a build refused because a check runs in the tree is NO VERDICT, never RED.
 
 ## 4. The result file (all you read)
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with

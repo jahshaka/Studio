@@ -30,13 +30,13 @@ class ACardJobBuildsFirst(Svc):
     build worker), then takes the card."""
 
     def run_card(self, cmd):
-        j = jobs.new_job("J-card", "card", "/w/lane", TIPS, ["--short", "30", "--", *cmd], "toy", "at")
+        j = dict(jobs.new_job("J-card", "card", "/w/lane", TIPS, ["--short", "30", "--", *cmd], "toy", "at"), tree_use=1)
         order = []
         with mock.patch.object(jobd, "tips", return_value=TIPS), \
                 mock.patch.object(jobd.subprocess, "run", return_value=mock.Mock(returncode=0)), \
                 mock.patch.object(jobd.Service, "build_phase", lambda s, j, log, tree, cf: order.append(("build", cf)) or
                                   (None, ["build: toy.log"])), \
-                mock.patch.object(jobd.Service, "take", lambda s, j, w: order.append(("take", w)) or True), \
+                mock.patch.object(jobd.Service, "take", lambda s, j, w: order.append(("take", w)) or j.update(tree_use=j.get("tree_use", 0) + 1) or True), \
                 mock.patch.object(jobd.Service, "card", lambda s, j, log: order.append(("card",)) or ("PASS", [], False, set())), \
                 mock.patch.object(jobd.Service, "price_step", lambda s, j, log, tree, **kw: (False, [])):
             head, body, again = self.svc.work(j, os.path.join(self.S, "logs", "J-card.log"))
@@ -150,7 +150,7 @@ class OverLinesOfTheJobsOwnRows(Svc):
                     jobd.json.dump(o, f)
             return Child()
         self.svc.spawn = spawn
-        self.svc.take = lambda *a: True
+        self.svc.take = lambda j, w: j.update(tree_use=j.get("tree_use", 0) + 1) or True   # (the grant: its own use of the tree, the next)
         self.svc.release = lambda *a: None
         self.svc.build_phase = lambda *a: (None, [])
         self.svc.rows_step = lambda *a, **k: (0, [], None)
@@ -169,7 +169,8 @@ class OverLinesOfTheJobsOwnRows(Svc):
                          (True, ["OVER a.ran 12 > 10", "OVER f.own 13 > 10 - the lane's own row: RED"]))
 
     def test_a_ctest_card_job_lists_its_junits_rows(self):
-        j = jobs.new_job("J-card", "card", "/w/lane", TIPS, ["--short", "30", "--", "ctest", "-R", "^a\\.ran$"], "toy", "at")
+        j = dict(jobs.new_job("J-card", "card", "/w/lane", TIPS, ["--short", "30", "--", "ctest", "-R", "^a\\.ran$"], "toy", "at"),
+                 tree_use=1)
         self.svc.card = lambda j, log: ("PASS", [], False, {"a.ran"})
         with mock.patch.object(jobd, "tips", return_value=TIPS), \
                 mock.patch.object(jobd.subprocess, "run", return_value=mock.Mock(returncode=0)):
@@ -177,7 +178,7 @@ class OverLinesOfTheJobsOwnRows(Svc):
         self.assertEqual((head, self.overs(body)), ("PASS", ["OVER a.ran 12 > 10"]))
 
     def test_a_test_job_lists_its_calls_selection(self):
-        j = jobs.new_job("J-test", "test", "/w/lane", TIPS, ["--subsystem", "a"], "toy", "at")
+        j = dict(jobs.new_job("J-test", "test", "/w/lane", TIPS, ["--subsystem", "a"], "toy", "at"), tree_use=1)
 
         def call(j, log, tree, spec, args, judge_declared=False):
             j["rec"] = {"selected": ["a.ran"]}

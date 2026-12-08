@@ -470,16 +470,6 @@ def install(argv):
     return 0
 
 
-def built_from(tree):
-    """the tree's build stamp (<build dir>/BUILT_FROM, cmake/BuiltFrom.cmake) as text, None when there is none"""
-    import util
-    try:
-        with open(os.path.join(util.build_dir_of(tree), "BUILT_FROM")) as f:
-            return f.read()
-    except OSError:
-        return None
-
-
 def tree_in_use(tree):
     """THE TREE IN USE (SERVER-UPG-2): the line naming the check whose mark <git dir>/jah-check.pid names a live process
     (calls.mark_live - the mark BuiltFrom.cmake refuses a build under, the same liveness), else None"""
@@ -617,6 +607,7 @@ class Service:
         self.running = {}        # id -> job (the spool's running/ is the truth; this is the threads' view of it)
         self.stopping = False
         self.waits = {}
+        self.uses = {}           # tree -> the phases granted on it (Service.used)
         self.r, self.w = os.pipe()
         os.set_blocking(self.w, False)
 
@@ -778,6 +769,7 @@ class Service:
                     # 2.5-h check: "NOT A FAST-FORWARD" at its `spec.sh land`; SERVER-UPG-3's fix round)
                     rj["holds"] = sorted(set(rj.get("holds") or []) | set(g["holds"]))
                     rj.pop("want", None)
+                    self.used(rj)
                     self.record(rj)
             self.cv.notify_all()
         for j in starts:
@@ -790,7 +782,16 @@ class Service:
                 continue
             with self.lock:
                 self.running[j["id"]] = j
+                self.used(j)
             threading.Thread(target=self.run, args=(j,), daemon=True).start()
+
+    def used(self, j):
+        """THE TREE's USE (SERVER-UPG-4 (2), the lead's ruling on FINAL-READ-b3e653860): every phase GRANTED on a tree - a job's
+        start, a running job's next phase - counts one in self.uses (by the tree's path; the service's memory: a restart re-queues
+        every job, so no count crosses one), and the job keeps the count of its own grant (`tree_use`). Called under the lock."""
+        t = os.path.normpath(j.get("tree") or "")
+        self.uses[t] = self.uses.get(t, 0) + 1
+        j["tree_use"] = self.uses[t]
 
     def take(self, j, w):
         """THE NEXT PHASE's WORKER (SPLIT THE HOLD): the build or card worker this job held is given up, `w` asked (jobs.pick grants
@@ -809,13 +810,13 @@ class Service:
 
     def card_phase(self, j, tree):
         """THE CARD PHASE BEGINS (SERVER-UPG-4 (2)): its worker taken (take), then - the tree was free to other jobs while this one
-        waited - the tree's tips and its build's stamp checked again (jobs.moved, jobs.rebuilt). None: it runs; else the job's
-        (head, body, re-queue): cancelled while it waited (NO VERDICT, done), the stop (re-queued), the tree moved or rebuilt
-        (NO VERDICT)."""
-        before = built_from(tree)
+        waited - the tree's tips and its USE checked again (jobs.moved; jobs.tree_used: no other job's phase started on the tree
+        between this job's build-phase grant and its card-phase grant, Service.used). None: it runs; else the job's (head, body,
+        re-queue): cancelled while it waited (NO VERDICT, done), the stop (re-queued), the tree moved or used (NO VERDICT)."""
+        seen = j.get("tree_use")
         if not self.take(j, "card"):
             return (jobs.CANCELLED_BETWEEN, [], False) if j.pop("cancelled", None) else (None, [], True)
-        m = jobs.moved(j["tips"], tips(tree)) or jobs.rebuilt(before, built_from(tree))
+        m = jobs.moved(j["tips"], tips(tree)) or jobs.tree_used(seen, j.get("tree_use"))
         return (m, [], False) if m else None
 
     def release(self, j, w):
@@ -866,12 +867,12 @@ class Service:
             head, body, requeue = f"NO VERDICT: the service failed ({type(e).__name__}: {e})", [], False
         try:
             if requeue:
-                for k in ("child", "started", "holds", "want", "rec", "landing", "said"):
+                for k in ("child", "started", "holds", "want", "rec", "landing", "said", "tree_use"):
                     j.pop(k, None)
                 relocate(self.S, j["id"], "running", "restart", j)
             else:
                 j["ended"] = now_iso()   # (the report's run time: started -> ended)
-                for k in ("holds", "want", "rec", "landing", "said"):
+                for k in ("holds", "want", "rec", "landing", "said", "tree_use"):
                     j.pop(k, None)
                 finish(self.S, j, jobs.result_text(head, ([j["waited"]] if j.get("waited") else []) + body, log))
         finally:   # (a fault of the spool never leaves the worker taken)
