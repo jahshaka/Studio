@@ -121,3 +121,28 @@ jah_gpu_row(shadow.pane_lamp CLASS engine COMMAND test_shadow_pane_lamp
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadow.pane_lamp PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      TIMEOUT 60 LABELS "engine" JAHSHAKA_TEST_FRAMES 89)
+
+# shadow.lamp_still_caster (LAMP-SHADOW-1) — A STILL CASTER PRESENT FROM THE FIRST FRAME CASTS ITS POINT LAMP's SHADOW: the
+# cached point map's one render holds a baked box and the flat-mirror env's baked torus, never edited (the case
+# shadow.pane_lamp never reads: its casters reach the map through edits); the floor under each reads 0, the lit control
+# its closed form through the shipped lobe (test_shadow_lamp_still_caster.cpp says the laws). A fixture: the casters baked
+# by the product's bake (tests/atom/cluster_fixtures), the control's lobe the fork's JahBrdf text compiled as C++.
+include(${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake)
+find_package(Qt6 REQUIRED COMPONENTS Gui)
+add_executable(test_shadow_lamp_still_caster test_shadow_lamp_still_caster.cpp
+    ${CMAKE_SOURCE_DIR}/tests/atom/cluster_fixtures.cpp ${CMAKE_SOURCE_DIR}/irisgl/mirror/scenemirror.cpp)
+set_target_properties(test_shadow_lamp_still_caster PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(test_shadow_lamp_still_caster PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/irisgl ${CMAKE_SOURCE_DIR}/irisgl/thirdparty/bullet3/src ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+jah_glsl_as_cpp(test_shadow_lamp_still_caster OUT jah_lobe_pieces.h
+    PIECES "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahBrdf_piece_all.any"
+           "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahSpecularAlbedo_piece_all.any"
+    OUT_PARAMS 12 ARRAYS 0)
+target_link_libraries(test_shadow_lamp_still_caster PRIVATE IrisGL Qt6::Gui)
+jah_document_graph(test_shadow_lamp_still_caster)
+jah_gpu_row(shadow.lamp_still_caster CLASS engine FRAMES 21 COMMAND test_shadow_lamp_still_caster
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(shadow.lamp_still_caster PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     TIMEOUT 60 LABELS "engine")
