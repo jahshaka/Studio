@@ -13,9 +13,11 @@
 //
 #include "envbuild.h"
 
+#include "irisgl/document/materials/pbrmaterial.h"
 #include "irisgl/document/scenegraph/lightnode.h"
 #include "irisgl/document/scenegraph/scene.h"
 #include "irisgl/document/scenegraph/scenenode.h"
+#include "irisgl/document/srgbcolor.h"
 
 #include <cmath>
 
@@ -334,6 +336,59 @@ std::string describeContact()
            "from 3.4 m). Predicts THE KEEP RULE only: every probe sees >= 2 faces, all kept.";
 }
 
+// ---- photon-furnace (GATHER-TRUTH-1 stage 9f item 2: a card texel at a contact edge) ---------------------------------
+//
+// A CLOSED BOX OF PURE EMITTERS (E = 1: no diffuse, no specular - each sends E toward every direction and reflects
+// nothing) on ONE MATTE FLOOR, a Lambert lobe (no specular layer: kS 0) of albedo rho - the 8-bit sRGB code 188, linear
+// 0.50289 (core/color.h's one decode: a picked colour holds no linear 0.5). Every direction above the floor sees an
+// emitter, so the floor's outgoing radiance is rho E EVERYWHERE, at every distance from a contact (a uniform field: the
+// self-normalised gather is exact there, jah_gather_nee.glsl). The four walls and the ceiling stand on the floor box
+// (y [-0.3, 0], x and z [-2, 2]: its top card two 2 m pages a side, a texel 1/64 m exactly) - CONTACTS, the walls' bottom
+// faces on the floor's top face, as photon-room's shell meets. Two edges are placed inside a texel (the grid's lines at
+// -2 + k / 64): wall-x0's inner face at x = -2 + 19.8 / 64, so the floor's texel 19 is open over its last 0.2 (a 3.1 mm
+// sliver: its four quarter-points all covered, f = 0 on the base); wall-z0's at z = -2 + 19.4 / 64, so texel 19 is open
+// over its last 0.6 (two quarter-points open, f = 1/2). The opposite walls mirror them. No lamp; the sky and the sun
+// outside cannot reach in (the shell is closed). gi.card_edge_furnace reads the floor's card along a line from each of
+// the two edges inward. Predicts the floor's radiance rho E.
+constexpr float kFurnaceEdgeX = -2.0f + 19.8f / 64.0f, kFurnaceEdgeZ = -2.0f + 19.4f / 64.0f, kFurnaceHeight = 3.4f;
+
+Built buildFurnace(unsigned seed, bool bake)
+{
+    Builder b("photon-furnace", seed, bake);
+    const iris::MeshPtr unit = unitBox(b);
+    using V = iris::Vec3;
+    const auto floorMat = b.material(188.0f / 255.0f, 188.0f / 255.0f, 188.0f / 255.0f, 1.0f);
+    floorMat->setSpecularColor(iris::SrgbColor::fromRgbF(0.0f, 0.0f, 0.0f));   // (kS 0: a Lambert lobe)
+    const auto glow = b.pureEmitter(1.0f);
+    const float xa = kFurnaceEdgeX, xb = -kFurnaceEdgeX, za = kFurnaceEdgeZ, zb = -kFurnaceEdgeZ, h = kFurnaceHeight;
+    fixedBox(b, unit, "floor", V(-2.0f, -0.3f, -2.0f), V(2.0f, 0.0f, 2.0f), floorMat);
+    fixedBox(b, unit, "ceiling", V(-2.0f, h, -2.0f), V(2.0f, h + 0.3f, 2.0f), glow);
+    fixedBox(b, unit, "wall-x0", V(-2.0f, 0.0f, -2.0f), V(xa, h, 2.0f), glow);
+    fixedBox(b, unit, "wall-x1", V(xb, 0.0f, -2.0f), V(2.0f, h, 2.0f), glow);
+    fixedBox(b, unit, "wall-z0", V(xa, 0.0f, -2.0f), V(xb, h, za), glow);
+    fixedBox(b, unit, "wall-z1", V(xa, 0.0f, zb), V(xb, h, 2.0f), glow);
+    return b.finish();
+}
+
+void stopFurnace(double, iris::Vec3 &eye, iris::Vec3 &target)
+{
+    eye = iris::Vec3(0.6f, 1.7f, 0.6f);
+    target = iris::Vec3(-1.2f, 0.0f, -1.2f);
+}
+
+std::vector<Prediction> expectFurnace(const Built &, const Optics &)
+{
+    return { { "probesKeptShare", 1.0, "every probe of the closed box sees >= 2 faces of geometry: all kept" } };
+}
+
+std::string describeFurnace()
+{
+    return "photon-furnace: a closed box of pure emitters (E 1) on one matte Lambert floor (rho 0.50289), the walls "
+           "standing on it with two contact edges placed inside a card texel (a 0.2-texel sliver open, f 0 at the quarter "
+           "points; a 0.6-texel part open, f 1/2) - gi.card_edge_furnace's scene: the floor's card reads rho E at every "
+           "distance from a contact. Predicts THE KEEP RULE only: every probe sees >= 2 faces, all kept.";
+}
+
 void stopGlass(double, iris::Vec3 &eye, iris::Vec3 &target)
 {
     eye = iris::Vec3(0, 1.8f, 3.4f);
@@ -394,6 +449,10 @@ Env photonRamp() { return Env{ "photon-ramp", describeRamp, buildRamp, stopRamp,
 Env photonContact()
 {
     return Env{ "photon-contact", describeContact, buildContact, stopContact, expectContact, 500.0f, false };
+}
+Env photonFurnace()
+{
+    return Env{ "photon-furnace", describeFurnace, buildFurnace, stopFurnace, expectFurnace, 500.0f, false };
 }
 
 }   // namespace envs
