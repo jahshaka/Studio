@@ -1656,6 +1656,19 @@ add_test(NAME engine.hit_shading_normal COMMAND test_hit_shading_normal)
 set_tests_properties(engine.hit_shading_normal PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.hit_shading_normal)
 
+# engine.hit_decode_share (FLAT-MIRROR-1 stage 5) — A HIT WHOSE FOOTPRINT IS UNDER THE STORE's TEXEL IS ANSWERED BY THE
+# DECODE AT A SHARE CONTINUOUS IN THE FOOTPRINT: the shipped jah_decode_share.glsl (the one rule of the reflection's and the
+# probe gather's hits) compiled as C++ (the shim), against its derivation - the ends, the share's continuity (never a
+# threshold), the fractional level; the laws in test_hit_decode_share.cpp. CPU only.
+add_executable(test_hit_decode_share test_hit_decode_share.cpp)
+set_target_properties(test_hit_decode_share PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+jah_glsl_as_cpp(test_hit_decode_share OUT jah_decode_share_text.h
+    PIECES "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_decode_share.glsl"
+    OUT_PARAMS 0 ARRAYS 0)
+add_test(NAME engine.hit_decode_share COMMAND test_hit_decode_share)
+set_tests_properties(engine.hit_decode_share PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.hit_decode_share)
+
 # lobe_picture (MATERIAL-ENERGY-1 stage 0; a TOOL, no row) — the owner's before/after PNG of the lobe, rendered through
 # engine.lobe_energy's own code path (tests/support/lobe_energy.h) and the viewport's display chain (thumbnailgrade.h).
 # Run by hand: lobe_picture <out.png>
