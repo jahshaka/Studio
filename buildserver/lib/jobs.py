@@ -769,11 +769,15 @@ def refusals(objections, on_trunk, parent, trunk):
     return out
 
 
+CLAIM_REFUSED = "REFUSED: the lane claimed a fix it did not make"   # (a claim the landing did not close: queue.claims, jobd)
+
+
 def land_turn(step, rc, out):
     """THE LAND JOB's ONE DECISION after `step` (one of LAND_STEPS) ended with exit `rc` and its facts `out` (the step's --json):
     (None, [], None) - the next step; or (head, body, state) - the job's end, `state` the landing record's (landed | back |
     stopped; None: no record, nothing was landed or sent back). A red at --code --whole or at the check is RED (the lane's own:
-    a declared or parent-served red passed, queue.judge); the dry-run's objections, a conflict, a refused rebase or land REFUSED;
+    a declared or parent-served red passed, queue.judge; a claimed red not closed at the check REFUSED and back: queue.claims,
+    the price step's CLAIM_REFUSED); the dry-run's objections, a conflict, a refused rebase or land REFUSED;
     a starved or stopped call, the tool's stop, a look owed, the trunk's six NO VERDICT (never read as red)."""
     out = out or {}
     log = [f"its output: {out['log']}"] if out.get("log") else []
@@ -796,8 +800,8 @@ def land_turn(step, rc, out):
             return f"NO VERDICT: {what} was stopped at a row boundary (spec.sh stop)", log, None
         if out.get("stop"):
             return "NO VERDICT: THE TOOL's STOP, not the lane's (the lead's)", list(out["stop"]) + log, None
-        if (out.get("red") or "").startswith("REFUSED"):   # (queue.judge: a passing check's undeclared skip - RULINGS 22, PAPERWORK)
-            return out["red"], log, None
+        if (out.get("red") or "").startswith("REFUSED"):   # (a claimed red not closed: the lane's, back - REDS-SYSTEM-1 C2)
+            return out["red"], log, "back" if out["red"].startswith(CLAIM_REFUSED) else None
         # THE RECORD DECIDES (S2's read: a VOID, incomplete, refused or unrecorded call is NO VERDICT, never the lane's RED): RED only
         # for the record's `build_failed` or its reds the gate did not pass (`red`: queue.judge's why; a declared red passes)
         head, words = test_verdict(rc, out.get("rec"), proof=True)

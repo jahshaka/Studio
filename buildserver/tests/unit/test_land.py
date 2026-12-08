@@ -106,6 +106,19 @@ class LandPlan(unittest.TestCase):
         ran, _ = walk({"dry-run": (0, dry()), "check": (1, {"rec": rec, "red": None})})
         self.assertEqual(ran[-1], "warm")
 
+    def test_a_refused_claim_goes_back_the_lanes(self):
+        # (REDS-SYSTEM-1 C2, the lead's ruling 2026-12-08: a claimed red the landing did not close - queue.claims at an exit-0
+        # check - is the lane's: it claimed a fix it did not make; the landing record says `back`, never None as paperwork)
+        why = ("REFUSED: the lane claimed a fix it did not make (REDS-SYSTEM-1 C2) - gi.x: its row gi.x is still red "
+               "(fix it, or `spec.sh claim TOY --drop <red>`)")
+        rec = {"v": 2, "exit": 0}
+        ran, (head, body, state) = walk({"dry-run": (0, dry()), "check": (0, {"rec": rec, "red": why})})
+        self.assertEqual((ran[-1], head, state), ("check", why, "back"))
+        # control: no refusal - the land goes on; another REFUSED at the check (lead main's paperwork, before its stage 3 merge)
+        # ends the job with no landing record, as before
+        self.assertEqual(jobs.land_turn("check", 0, {"red": None, "rec": rec}), (None, [], None))
+        self.assertEqual(jobs.land_turn("check", 0, {"red": "REFUSED: the table", "rec": rec}), ("REFUSED: the table", [], None))
+
     def test_a_check_that_is_no_proof_is_no_verdict_never_back(self):
         # (S2's read: queue.judge turned every gate reason into RED) the reader's five fed records - each with the judge's why as
         # `red` - are NO VERDICT, no landing record, the lane never sent back; at --code --whole and at the check alike
