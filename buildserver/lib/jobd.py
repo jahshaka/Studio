@@ -423,22 +423,49 @@ def install(argv):
     return 0
 
 
+def tree_in_use(tree):
+    """THE TREE IN USE (SERVER-UPG-2): the line naming the check whose mark <git dir>/jah-check.pid names a live process
+    (calls.mark_live - the mark BuiltFrom.cmake refuses a build under, the same liveness), else None"""
+    import calls
+    gd = subprocess.run(["git", "-C", tree, "rev-parse", "--absolute-git-dir"], capture_output=True, text=True,
+                        stdin=subprocess.DEVNULL).stdout.strip()
+    m = calls.mark_live(os.path.join(gd, "jah-check.pid")) if gd else None
+    return f"the tree is in use: a check runs in it (pid {m[0]}, since {m[2]}) - its build would void it" if m else None
+
+
 def build_child(argv):
     """a build phase's child: util.build of <tree> into <log> (`--targets a,b`: those only - a `build` job's); exit 0 built, 1
-    failed, 2 refused (a stale fork source)"""
+    failed, 2 refused (a stale fork source), jobs.TREE_IN_USE when a check runs in the tree - before the build, or the cause
+    of its failure (BuiltFrom refuses a build under a live check mark): never the tree's RED"""
     import util
+    why = tree_in_use(argv[0])
+    if why:
+        print(why, flush=True)
+        return jobs.TREE_IN_USE
     ok, tri = util.build(util.Paths(), argv[0], argv[1], targets=tuple(jobs.build_targets(argv[2:])))
     print(tri or "", flush=True)
+    why = None if ok else tree_in_use(argv[0])
+    if why:
+        print(why, flush=True)
+        return jobs.TREE_IN_USE
     return 0 if ok else (2 if util.stale_refused(tri) else 1)
 
 
 def build_rows(argv):
     """a build phase's child: THE ROWS' OWN TARGETS (util.build_rows) of <tree>, the rows one a line in <rows file>, into <log>;
-    exit 0 built (or nothing to build), 1 failed, 2 refused"""
+    exit 0 built (or nothing to build), 1 failed, 2 refused, jobs.TREE_IN_USE a check runs in the tree (build_child's)"""
     import util
+    why = tree_in_use(argv[0])
+    if why:
+        print(why, flush=True)
+        return jobs.TREE_IN_USE
     rows = [r.strip() for r in open(argv[2]) if r.strip()]
     ok, tri = util.build_rows(util.Paths(), argv[0], rows, argv[1])
     print(tri or "the rows' targets: nothing out of the default build", flush=True)
+    why = None if ok else tree_in_use(argv[0])
+    if why:
+        print(why, flush=True)
+        return jobs.TREE_IN_USE
     return 0 if ok else (2 if util.stale_refused(tri or "") else 1)
 
 

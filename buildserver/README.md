@@ -40,7 +40,9 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 | `card` | `[--short <s>] -- <cmd>` (`s` = the row's price x 2 + 10, at most 90): a command on the tree's rig; a `ctest` runs in the tree's build dir (the server adds `--test-dir`) | build (a ctest's rows' targets), then card |
 | `land` | `[--fixes <seq>]`: dry-run, rebase, `--code --whole`, the check, `spec.sh land`, the warm-up | build and card, the landing |
 | `full` | none: every row once and the five, at a STAGE's CLOSE - THE LEAD's only | build, then card in slices |
-`--fixes <red>` on any kind: A RED's FIXER, first in its worker's queue. A job runs at the tips it was SUBMITTED at.
+`--fixes <red>` on any kind: A RED's FIXER, first in its worker's queue. A job runs at the tips it was SUBMITTED at. ONE JOB A
+TREE: a job whose tree another running job uses waits for it (status: `waits: its tree runs job <id>`), holding no worker; a build
+refused because a check runs in the tree is NO VERDICT, never RED.
 
 ## 4. The result file (all you read)
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with

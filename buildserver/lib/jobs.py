@@ -187,10 +187,15 @@ def pick(pending, running, owner, hold=None):
     build or a `--code` test of another tree runs during his session). `hold`: THE TRUNK's HOLD {landing seq: why} - a land job
     waits while it stands, holding nothing, unless it is submitted `--fixes` one of those seqs (two land jobs: one after the
     other, each on the trunk as it stands when it starts). A SHORT card job (one at a time) starts beside a card user that is
-    not sliced - the lock passes it at that holder's next release - and while a slice runs it waits for the slice's end."""
+    not sliced - the lock passes it at that holder's next release - and while a slice runs it waits for the slice's end. ONE JOB A
+    TREE: a job whose tree a running job uses waits, holding no worker."""
     busy = set()
     for j in running:
         busy |= holds(j)
+    # ONE JOB A TREE (SERVER-UPG-2, TEST-COST-1-B1's false REDs of 2026-12-08: four card jobs of one tree submitted at once - the
+    # build phase of one BUILT the tree while another's card phase ran its rows there, and BuiltFrom refused the build: RED): a
+    # job whose tree a running (or just granted) job uses waits for it, holding NO worker - another tree's job takes the worker
+    in_use = {os.path.normpath(j["tree"]): j["id"] for j in running if j.get("tree")}
     mid_slice = any(sliced(j) and "card" in holds(j) for j in running)
     cands = sorted([(j, True) for j in pending] + [(j, False) for j in running if j.get("want")],
                    key=lambda c: (rank(c[0]), c[0]["id"]))
@@ -202,6 +207,10 @@ def pick(pending, running, owner, hold=None):
             continue
         if new and j["kind"] == "land" and hold and fixes_of(j.get("args")) not in hold:
             waits[j["id"]] = "waits: " + "; ".join(hold[s] for s in sorted(hold))
+            continue
+        tree = os.path.normpath(j["tree"]) if j.get("tree") else None
+        if new and tree in in_use:
+            waits[j["id"]] = f"waits: its tree runs job {in_use[tree]} (one job a tree)"
             continue
         need = {w}
         if is_short(j) and w == "card":   # (a short job's CARD phase - a ctest's build phase comes first, on the build worker)
@@ -221,6 +230,8 @@ def pick(pending, running, owner, hold=None):
             continue
         grants.append(dict(j, holds=sorted(need)))
         busy |= need
+        if new and tree:
+            in_use[tree] = j["id"]
     return grants, waits
 
 
@@ -250,10 +261,15 @@ def build_steps(card_follows, rows=False, fork=False):
     return ["build"] + (["rows"] if rows else []) + (["warm"] if card_follows else []) + ["index"]
 
 
+TREE_IN_USE = 3   # a build child's exit: a check runs in the tree (its live mark) - the build refused, NO VERDICT, never RED
+
+
 def build_turn(step, rc, card_follows, rows=False, fork=False):
     """After `step` of the build phase ended with `rc`: (the next step or None: the phase is done, the head of a FAILED phase or
     None). A failed build ends the job (RED: its first error; another exit NO VERDICT) and runs neither the warm-up nor the
     index; a failed warm-up or index is said in the result and the job goes on (the call's own warm-up asks again)."""
+    if step in ("build", "rows") and rc == TREE_IN_USE:   # (SERVER-UPG-2: TEST-COST-1-B1's three false REDs)
+        return None, "NO VERDICT: the tree is in use - a check runs in it, so its build was refused (never a RED): submit again"
     if step in ("fork", "build", "rows") and rc:
         return None, ("RED" if rc == 1 else f"NO VERDICT: the {dict(fork='fork build', rows='rows targets build').get(step, step)} "
                                             f"exit {rc}")

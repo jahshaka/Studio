@@ -11,8 +11,8 @@ import jobs  # noqa: E402
 TIPS = {"studio": "a" * 40, "irisgl": "b" * 40, "fork": "c" * 40}
 
 
-def job(n, kind, args=()):
-    return jobs.new_job(jobs.job_id(f"20261207T1200{n:02d}.000000Z", 100 + n), kind, "/t", TIPS, list(args), "toy", "at")
+def job(n, kind, args=()):   # (each toy job a lane of its own: its own tree - one job a tree, SERVER-UPG-2)
+    return jobs.new_job(jobs.job_id(f"20261207T1200{n:02d}.000000Z", 100 + n), kind, f"/t/{n}", TIPS, list(args), "toy", "at")
 
 
 class StateMachine(unittest.TestCase):
@@ -170,7 +170,7 @@ class Gaps(unittest.TestCase):   # (RULINGS 17: the process audit's gaps G5 and 
     def test_retry_is_a_new_job_of_the_same_kind_tree_and_args(self):
         old = job(1, "land", ["--fixes", "12"])
         new = jobs.retry_job(old, "20261207T130000.000000Z-9", dict(TIPS, studio="d" * 40), "lead", "later")
-        self.assertEqual((new["kind"], new["tree"], new["args"], new["retry_of"]), ("land", "/t", ["--fixes", "12"], old["id"]))
+        self.assertEqual((new["kind"], new["tree"], new["args"], new["retry_of"]), ("land", old["tree"], ["--fixes", "12"], old["id"]))
         self.assertEqual((new["id"], new["tips"]["studio"]), ("20261207T130000.000000Z-9", "d" * 40))   # (its tips NOW)
 
 

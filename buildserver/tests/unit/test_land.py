@@ -34,8 +34,8 @@ def walk(results):
     return ran, None
 
 
-def job(n, kind, args=()):
-    return jobs.new_job(jobs.job_id(f"20261207T1200{n:02d}.000000Z", 100 + n), kind, "/t", TIPS, list(args), "toy", "at")
+def job(n, kind, args=()):   # (each toy job a lane of its own: its own tree - one job a tree, SERVER-UPG-2)
+    return jobs.new_job(jobs.job_id(f"20261207T1200{n:02d}.000000Z", 100 + n), kind, f"/t/{n}", TIPS, list(args), "toy", "at")
 
 
 class LandPlan(unittest.TestCase):

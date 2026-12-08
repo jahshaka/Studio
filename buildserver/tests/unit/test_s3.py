@@ -12,8 +12,8 @@ TIPS = {"studio": "a" * 40, "irisgl": "b" * 40, "fork": "c" * 40}
 OWNER = "the owner's instance, pid 4242 (queue/owner.pid), is alive"
 
 
-def job(n, kind, args=(), tree="/t"):
-    return jobs.new_job(jobs.job_id(f"20261207T1200{n:02d}.000000Z", 100 + n), kind, tree, TIPS, list(args), "toy", "at")
+def job(n, kind, args=(), tree=None):   # (each toy job a lane of its own: its own tree - one job a tree, SERVER-UPG-2)
+    return jobs.new_job(jobs.job_id(f"20261207T1200{n:02d}.000000Z", 100 + n), kind, tree or f"/t/{n}", TIPS, list(args), "toy", "at")
 
 
 def running(j, holds=None, want=None):
