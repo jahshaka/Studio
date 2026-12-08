@@ -140,15 +140,19 @@ const int kCarryFadeFrames = 120;   // (7): a sustained change, the injected bri
 // (TEST-COST-1 B2): a voxel's light is affine in the lamp with non-negative terms, L(I) = A + B I (A the walls' own
 // emission and its bounces, B >= 0 the lamp's share, (9)'s argument), so a fade from I0 to 200 travels
 // |L(I0) - L(200)| / L(200) = (I0 - 200) B / (A + 200 B) <= (I0 - 200) / 200 for EVERY voxel (the bound only where the lamp
-// is all its light); under one step of the half-float store (2^-10 of the value) a frame for every voxel it needs
-// kFadeFrames > 1024 (I0 - 200) / 200. THE TRAVEL (REDS-C9, the lead's ruling 2026-12-08: the same law over a shorter
-// travel, the verdict under its 10 s): I0 = 250, a quarter -> kFadeFrames > 256: 257. It ends at the resume arm's lamp of
-// 200, so the end state's Jacobi (lj), the step arm and (7) are unchanged. NOT VACUOUS: from the 400 -> 200 fade's reading
-// (inside the range 99.57 codes, beyond it 83.87) the same affine law gives 24.9 codes inside and 21.0 beyond at 250 -> 200
-// - a sub-step move every frame (0.99 / 0.84 of a step at 257), and a dropped one leaves the voxels beyond the range ~21
-// codes from their Jacobi against the bar of one.
+// is all its light). THE TRAVEL AS MEASURED reads two STORED values, each the half-float store's rounding of its own
+// (round to nearest: a relative error q = 2^-11 at most), so with t = (I0 - 200) / 200 the measured travel is at most
+// (t + q (1 + t) + q) / (1 - q) <= t + q (2 + 2 t) (first order; q t^2 far under a code). Under one step of the store
+// (2^-10 of the value) a frame for every voxel it needs kFadeFrames > 1024 (t + q (2 + 2 t)) = 1024 t + 1 + t.
+// THE TRAVEL (REDS-C9, the lead's rulings 2026-12-08: the same law over a shorter travel, the verdict under its 10 s; the
+// store's rounding in the bound, the final read of cf441d982): I0 = 250, t = 1/4 -> kFadeFrames > 256 + 1.25: 258 (the
+// travel's bound 0.25122 = 25.12 codes, 0.997 of a step a frame at 258; measured 25.03 codes at 257, 2026-12-08). It ends
+// at the resume arm's lamp of 200, so the end state's Jacobi (lj), the step arm and (7) are unchanged. NOT VACUOUS: from
+// the 400 -> 200 fade's reading (inside the range 99.57 codes, beyond it 83.87) the same affine law gives 24.9 codes inside
+// and 21.0 beyond at 250 -> 200 (measured 25.03 / 21.00) - a sub-step move every frame, and a dropped one leaves the voxels
+// beyond the range ~21 codes from their Jacobi against the bar of one.
 const float kFadeFrom = 250.0f;
-const int kFadeFrames = 257;
+const int kFadeFrames = 258;
 
 NodeId slab(Scene *s, const Vec3 &centre, const Vec3 &size, float emission)
 {

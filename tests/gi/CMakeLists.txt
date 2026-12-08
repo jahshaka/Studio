@@ -1060,10 +1060,10 @@ add_dependencies(test_gi_bounce_series JahshakaEngineMedia)
 # rebuilt, then (5)'s FADE arm and (6), which rides on the fade; read 13.75 / 13.53 s as its own row, T.19); `lamp` (the same
 # state, then (5)'s STEP arm and (7), the carried route from the step's end). The rays on: the view gathers (ROUTE-ROWS-1
 # stage 2). RENAMED: gi.bounce_series.<tier> (its series part) -> gi.bounce_series.<tier>.series, .<tier>_fade ->
-# .<tier>.fade, .<tier>_lamp -> .<tier>.lamp. FRAMES: series 346 + fade 677 (kFadeFrames 257, derived: 250 -> 200, REDS-C9; the verdict 7.39 / 7.10 s) + lamp 454 (the lamp part from the feedback's
+# .<tier>.fade, .<tier>_lamp -> .<tier>.lamp. FRAMES: series 346 + fade 681 (kFadeFrames 258, derived with the store's rounding: 250 -> 200, REDS-C9) + lamp 454 (the lamp part from the feedback's
 # rest, on the gather: 454 at High and Epic, 2026-11-29).)
 foreach(_tier high epic)
-    jah_gpu_row(gi.bounce_series.${_tier} CLASS engine FRAMES 1477 VERDICTS series fade lamp
+    jah_gpu_row(gi.bounce_series.${_tier} CLASS engine FRAMES 1481 VERDICTS series fade lamp
              COMMAND ${JAH_SESSION_RUN} --row gi.bounce_series.${_tier} --class engine
                      -- $<TARGET_FILE:test_gi_bounce_series> ${_tier} --session gi.bounce_series.${_tier} -- series fade lamp
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
