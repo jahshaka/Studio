@@ -468,8 +468,10 @@ QVector<VerbInfo> WorldApi::verbs() const
           "never), lastGiRowFrame, lastHoldKeyFrame, settleFrames, and THE HOLD's DERIVED BOUND (PHOTON-7 stage 10, one "
           "formula in the door: lab.stillness_control's): firstRestFrame (the readers' first rest), decisionFrame and "
           "decisionWorkEnd (the stop's one rest decision and its last GI row), holdBound - the first hold comes within "
-          "(N + due) + due + W + N + 1 frames of the first rest, N the gather's settle, the due the cards' demand due, W the "
-          "decision's work - and workPace with workPages (W <= ceil(the work's pages / the tier's indirect pages a frame) "
+          "(N + due) + due + W + C + N + H + 1 (+ 2 S) frames of the first rest, N the gather's settle, the due the cards' "
+          "demand due, W the decision's work, C the cells' convergence after it, H the longest card hand-over after it, and "
+          "2 S where the reflection RELEASES after the decision (its wait and its re-rest, each the reflection's measured stop "
+          "span S) - and workPace with workPages (W <= ceil(the work's pages / the tier's indirect pages a frame) "
           "+ due); -1 where the window has no decision.",
           Needs::Engine },
         { "gatherIrradiance", "world.gatherIrradiance({x, y, w, h}) -> {ready, frame, width, height, pixels, answered, irradiance}",
