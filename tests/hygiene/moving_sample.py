@@ -48,8 +48,8 @@ SITES = [
     ("OgreAreaVis.cpp", "st.moving.index(st.frame, sceneId, w, h)", "the area visibility's moving stratum"),
     ("OgreRayQuery.cpp", ": ev.moving.index(ev.frame, scene->historyId(), ev.width, ev.height));",
      "the glass escape's moving area draws (the 3c audit: it sampled by the process frame count)"),
-    ("OgreRayQuery.cpp", "pp.knobs3[0] = float(restFrames > 0u ? kGlassRestSequence + std::min(restFrames - 1u, (1u << 20) - 1u)",
-     "the glass escape's REST area draws (the rest sequence, keyed on the view's rest frame K)"),
+    ("OgreRayQuery.cpp", "pp.knobs3[0] = float(restFrames > 0u ? kGlassRestSequence\n",
+     "the glass escape's REST area draws (the rest sequence's base alone: no frame number - REFLECT-ESTIMATOR-1 stage 6)"),
 ]
 FRAME = r"(?:frameNow\(\)|\b\w+\.frame\b|\bm[A-Z]\w*Frame\w*\b|\bmFrame\w*\b|\bframe\b)"
 RAW = re.compile(FRAME + r"\s*(?:&\s*0x[fF]{4}u?\b|%\s*(?:65536|0x10000)u?\b)|\bfloat\(\s*(?:frameNow\(\)|\w+\.frame)\s*\)")

@@ -28,6 +28,9 @@
 // so the record's light must be passed by the front pane's 1 - alpha itself (the escape's eye ray, rq_glass_escape.comp):
 // the two-pane mean equals T x the one-pane mean (T as the pane word stores 0.5: 1024/2047) within the noise plus one
 // code. RED BEFORE F5: +35.42 codes (the front pane's alpha x the traced light, over).
+// THE ESCAPE AT REST (gi.glass_escape_rest; REFLECT-ESTIMATOR-1 stage 6): the wall matte and cardless, lit by an area
+// light past the world through a bar's penumbra; the Glass pane at rest shows the same display codes on every rest frame
+// (its escape's area draw keyed on the rest sequence's base alone, never on the rest frame) - main()'s rest mode says how.
 // A fixture (the engine alone, one small offscreen view). Counted in frames.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiParams.h"
@@ -42,6 +45,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 using namespace jahshaka::engine;
@@ -53,11 +57,11 @@ void check(bool ok, const char *what)
     std::printf("%s %s\n", ok ? "  ok  " : "  FAIL", what);
     if (!ok) ++g_fail;
 }
-NodeId box(Scene *s, const Vec3 &at, const Vec3 &size, MaterialId mat, const Quat &rot = Quat())
+NodeId box(Scene *s, const Vec3 &at, const Vec3 &size, MaterialId mat, const Quat &rot = Quat(), bool cards = true)
 {
     const NodeId node = s->createNode();
     MeshData d = enginetest::unitCubeMesh();
-    d.cards = enginetest::boxCards(0.5f);
+    if (cards) d.cards = enginetest::boxCards(0.5f);
     const MeshId mesh = s->createMesh(d);
     if (!node || !mesh || !mat || !s->attachMesh(node, mesh, mat)) return 0;
     enginetest::NodePose pose;
@@ -82,9 +86,14 @@ int main(int argc, char **argv)
 {
     // THE TWO ROWS (each fixture under its 10 s budget, source.row_budget): "trace" the escapes' laws (the reference,
     // the blends, the stacked panes, the hidden pane, the red by the door), "weight" the record's weight against the
-    // fragment's own environment term (the four blends, the bright sky, the sky past the top)
+    // fragment's own environment term (the four blends, the bright sky, the sky past the top), "rest" the escape's draw at
+    // rest (gi.glass_escape_rest: THE REST LAW below)
     const std::string mode = argc > 1 ? argv[1] : "trace";
-    if (mode != "trace" && mode != "weight") { std::printf("FAIL: the mode is trace or weight, not '%s'\n", mode.c_str()); return 2; }
+    if (mode != "trace" && mode != "weight" && mode != "rest") {
+        std::printf("FAIL: the mode is trace, weight or rest, not '%s'\n", mode.c_str());
+        return 2;
+    }
+    const bool restMode = mode == "rest";
     std::string err;
     auto engine = Engine::create(enginetest::testEngineConfig("test-gi-glass-escape-ogre.log"), err);
     if (!engine) { std::printf("FAIL: engine: %s\n", err.c_str()); return 1; }
@@ -104,13 +113,15 @@ int main(int argc, char **argv)
         view->setPostFx(fx);
     }
     // THE WALL: emissive 1, albedo 0, 120 m out along +x (the outermost cascade's half-size is 60 m at High), 300 m square
+    // (the rest mode: a matte wall with NO CARDS, lit by an area light - its escapes' hits past every cache take the
+    // hit's direct light, the area light's strata drawn by the escape's sequence)
     const float wallX = 120.0f;
     PbrParams wallP;
-    wallP.albedo = Colour(0.0f, 0.0f, 0.0f);
+    wallP.albedo = restMode ? Colour(0.8f, 0.8f, 0.8f) : Colour(0.0f, 0.0f, 0.0f);
     wallP.roughness = 1.0f;
-    wallP.emissive = Colour(1.0f, 1.0f, 1.0f);
+    wallP.emissive = restMode ? Colour(0.0f, 0.0f, 0.0f) : Colour(1.0f, 1.0f, 1.0f);
     const MaterialId wallMat = scene->createPbrMaterial(wallP);
-    const NodeId wall = box(scene, Vec3(wallX + 1.0f, 1.5f, -3.0f), Vec3(2.0f, 300.0f, 300.0f), wallMat);
+    const NodeId wall = box(scene, Vec3(wallX + 1.0f, 1.5f, -3.0f), Vec3(2.0f, 300.0f, 300.0f), wallMat, Quat(), !restMode);
     if (!wall) {
         std::printf("FAIL: the wall\n");
         return 1;
@@ -145,6 +156,30 @@ int main(int argc, char **argv)
     const NodeId occluder = box(scene, Vec3(0.0f, 1.5f, -2.0f), Vec3(1.2f, 1.2f, 0.05f), occMat);
     if (!occluder) { std::printf("FAIL: the occluder\n"); return 1; }
     scene->setNodeVisible(occluder, false);
+    if (restMode) {
+        // THE REST MODE's LIGHT, PAST THE WORLD: a 4 x 2 m area light 10 m before the wall at (110, 1.5, 8), turned to
+        // shine down +x (a quarter turn about z sends its -y onto +x; its width spans y, its height z 7..9), and a 2 m
+        // BAR 2 m in front of it (x 112, z 4.5..6.5, y -20..20) that hides part of the rectangle from every wall point
+        // the pane shows (z -8.5..2.5 on the wall: the bar crosses the light's strata at z 3.9..7.7 of its plane) - a
+        // penumbra over the whole patch, so the hit's one-stratum draw is lit or dark by the draw. Both stand outside the
+        // pane's ray cone (z -8..2 at x 112) and outside the camera's view.
+        const NodeId lamp = scene->createNode();
+        LightDesc l;
+        l.type = LightType::Area;
+        l.rectWidth = 4.0f;
+        l.rectHeight = 2.0f;
+        l.colour = Colour(1.0f, 1.0f, 1.0f);
+        l.intensity = 100.0f;
+        l.range = 40.0f;
+        scene->setNodeTransform(lamp, Vec3(110.0f, 1.5f, 8.0f),
+                                Quat(0.0f, 0.0f, std::sin(0.25f * 3.14159265f), std::cos(0.25f * 3.14159265f)),
+                                Vec3(1, 1, 1));
+        PbrParams barP;
+        barP.albedo = Colour(0.0f, 0.0f, 0.0f);
+        barP.roughness = 1.0f;
+        const NodeId bar = box(scene, Vec3(112.0f, 1.5f, 5.5f), Vec3(0.1f, 40.0f, 2.0f), scene->createPbrMaterial(barP));
+        if (!lamp || !scene->setLight(lamp, l) || !bar) { std::printf("FAIL: the rest mode's light and bar\n"); return 1; }
+    }
     float sh[27] = { 0 };   // no sky
     scene->setAmbientSh(sh);
     GiParams gi;
@@ -211,6 +246,64 @@ int main(int argc, char **argv)
     };
 
     struct Arm { PbrAlphaMode m; const char *name; };
+    if (restMode) {
+        // THE REST LAW (REFLECT-ESTIMATOR-1 stage 6; CODING_RULES § 2 THE REST LAWS: a held pixel never moves by a code at
+        // rest, a fixed draw is a function of the surface): an escape keeps no sample across frames (one record a pixel
+        // a frame, added into that frame's target: rq_glass_escape_add.comp), so AT REST its area draws must index the
+        // rest sequence's base alone (OgreRayQuery.cpp traceGlassEscape, knobs3.x = kGlassRestSequence) - then every rest
+        // frame draws the same stratum a pixel and the picture behind the glass is the same on every rest frame. THE LAW:
+        // the Glass pane (alpha 1) over the area-lit wall, at rest (the GI settled, the view's reflection rest count > 0),
+        // shows EXACTLY the same display codes on three consecutive frames over the pane's pixels (0 pixels moved).
+        // ITS CONTROL (it must read above zero): the hits past every cache took the direct light (escapeDirect > 0 - the
+        // draw's path) and the draw is IN the measured pixels - adjacent pane pixels a quarter of the pane's brightest
+        // code apart (the penumbra's lit-or-dark strata, one a pixel), so a draw that changed with the frame would move
+        // them. RED ONCE (spikes/reflect-estimator-1/red-once/gi.glass_escape_rest.txt): the rest draw keyed on the
+        // view's rest frame K again (kGlassRestSequence + K - 1): the penumbra's pixels change on every rest frame.
+        PbrParams p = paneP;
+        p.alphaMode = PbrAlphaMode::Glass;
+        p.alpha = 1.0f;
+        if (!scene->setPbrMaterial(paneMat, p)) { std::printf("FAIL: the pane's Glass material\n"); return 1; }
+        e->waitForAsyncShaders();
+        const int rest = settle();
+        Image pics[3];
+        bool readOk = true;
+        for (int k = 0; k < 3; ++k) {
+            if (k) run(1);
+            readOk = view->readPixels(pics[k]) && pics[k].width >= 64u && pics[k].height >= 64u && readOk;
+        }
+        const RayQueryStatus rq = counts("AT REST");
+        int x0 = 0, x1 = -1, y0 = 0, y1 = -1;
+        if (readOk) rect(pics[0].width, pics[0].height, x0, x1, y0, y1);
+        const auto code = [&](const Image &im, int x, int y, int ch) {
+            return int(im.rgba[(size_t(y) * im.width + size_t(x)) * 4u + size_t(ch)]);
+        };
+        long moved = 0, pixels = 0, noisy = 0;
+        int maxMove = 0, brightest = 0;
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) {
+                ++pixels;
+                int m = 0;
+                for (int k = 1; k < 3; ++k)
+                    for (int ch = 0; ch < 3; ++ch) m = std::max(m, std::abs(code(pics[k], x, y, ch) - code(pics[k - 1], x, y, ch)));
+                moved += m > 0 ? 1 : 0;
+                maxMove = std::max(maxMove, m);
+                brightest = std::max(brightest, code(pics[0], x, y, 1));
+            }
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x < x1; ++x)
+                noisy += 4 * std::abs(code(pics[0], x + 1, y, 1) - code(pics[0], x, y, 1)) > brightest ? 1 : 0;
+        std::printf("== THE ESCAPE AT REST: at rest after %d frames (the view's reflection rest frame %u); %ld pane pixels, "
+                    "the brightest code %d; adjacent pairs a quarter of it apart %ld (the draw in the pixels); over three "
+                    "rest frames %ld pixels moved, the largest move %d codes (the law: 0)\n", rest, rq.reflectRestFrames,
+                    pixels, brightest, noisy, moved, maxMove);
+        check(rest >= 0 && readOk && pixels > 0 && rq.reflectRestFrames > 0u, "the precondition: the view at rest, the pane read");
+        check(rq.escapeDirect > 0ull && brightest >= 16 && noisy > 0,
+              "(control) the escapes' hits past every cache take the area light's direct, and its draw is in the pixels");
+        check(moved == 0, "THE REST LAW: the picture behind the glass holds every code on every rest frame (the escape's "
+                          "rest draw a function of the pixel, never of the rest frame)");
+        std::printf("\n%s (%d failures, %d frames)\n", g_fail ? "FAIL" : "PASS", g_fail, frames);
+        return g_fail ? 1 : 0;
+    }
     if (mode == "trace") {
     // (0) THE REFERENCE: the pane opaque, its reflection the traced reflection's
     const int restRef = settle();

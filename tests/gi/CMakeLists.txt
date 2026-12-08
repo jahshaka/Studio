@@ -1275,6 +1275,14 @@ jah_gpu_row(gi.glass_escape_weight CLASS engine COMMAND test_gi_glass_escape wei
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.glass_escape_weight PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      TIMEOUT 60 LABELS "engine" JAHSHAKA_TEST_FRAMES 422)
+# ...and its REST half (REFLECT-ESTIMATOR-1 stage 6; THE REST LAW: a fixed draw is a function of the surface): the wall
+# matte and cardless, lit by an area light past the world through a bar's penumbra - the Glass pane at rest holds every
+# display code on three rest frames (the escape's rest draw keyed on the rest sequence's base alone, never on the rest
+# frame K); its control the hits' direct and the draw in the pixels; red once with the K-keyed draw
+jah_gpu_row(gi.glass_escape_rest CLASS engine COMMAND test_gi_glass_escape rest
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.glass_escape_rest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     TIMEOUT 60 LABELS "engine" JAHSHAKA_TEST_FRAMES 200)
 
 # gi.photon_window (PHOTON-7 10-4, item 2; L9) — A WINDOW PASSES THE LIGHT ITS MATERIAL PASSES, ON EVERY PATH: gi.sealed_sky's
 # room with a 1 m pane in its roof (Glass / Blend / Refractive at alpha 0.1) against a hole, under a white sky and a sun
