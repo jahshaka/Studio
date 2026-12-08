@@ -1061,9 +1061,10 @@ file(REMOVE "${CMAKE_CURRENT_BINARY_DIR}/bake-key.txt")   # (its single-input pr
 #                   jah_host_pooled, is deleted with its dead single-row branches: TEST-COST-1 B1.)
 # The shell-wrapped rows (atom.pass_table, shadow.cutout_caster, scripting.e2e.perf_capture_frames, log.engine,
 # material.live_roundtrip.*) stay as they are.
-#   (TEST-COST-1 B1: perf.offscreen_isolation, the three scene.reopen_fidelity rows and scripting.e2e.world_stillness
-#   are host POOL arms now - pool.host_low, pool.host_document, pool.host_epic.)
-set(JAH_HOST_ROWS gi.one_writer hdr.bloom_showroom)
+#   (TEST-COST-1 B1: perf.offscreen_isolation and the three scene.reopen_fidelity rows are host POOL arms now -
+#   pool.host_low, pool.host_document; scripting.e2e.world_stillness and picture.advances_nothing are host ROWS: the
+#   clean-state law at pool.host_epic found their printed numbers moving with the process's history.)
+set(JAH_HOST_ROWS gi.one_writer hdr.bloom_showroom scripting.e2e.world_stillness picture.advances_nothing)
 set(JAH_HOST_ARGS --headless --render-offscreen)
 # jah_host_args(<row> <var>): <var> = JAH_HOST_ARGS when <row> runs on the host, else empty (its command unchanged).
 function(jah_host_args row var)

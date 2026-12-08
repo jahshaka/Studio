@@ -1031,11 +1031,21 @@ set_tests_properties(scripting.e2e.resize_rest.b scripting.e2e.resize_rest.c PRO
 # scripting.e2e.world_stillness (PHOTON-2 stage 0) — THE STILLNESS DOOR THROUGH THE SCRIPTING HOST (API-first: the verb a
 # Bistro measurement drives): world.stillness on a new Basic project, a 0.5 m walk, the stop, a 120-frame window and the
 # path check — the door's shape and its invariants (e2e_world_stillness.js says which) and THE HOLD (PHOTON-2 K6: each
-# window holds, the settle after its last GI write; a window that never holds fails). The verb writes its TSV into the
-# data root. 31 frames of move, 2 x 120 window frames, the 5-frame bridge. AN ARM OF pool.host_epic (TEST-COST-1 B1: the
-# row ran on the host at epic + photon; its own Basic project; no other arm of the pool captures, so "nothing records
-# after an uncaptured run" reads its own run).
-jah_pool_arm(host_epic world_stillness ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_world_stillness.js 7)   # 6643 ms in the pool (2026-12-08)
+# window holds, the settle after its last GI write; a window that never holds fails). A fresh home (its own data root:
+# the verb writes its TSV there). 31 frames of move, 2 x 120 window frames, the 5-frame bridge. ITS OWN ROW, never a pool
+# arm (TEST-COST-1 B1, the clean-state law at pool.host_epic: its printed hold frames moved with what ran before it in the
+# process - the walk window's gather / reflection / view 105 / 91 / 105 first, 108 / 94 / 108 last: a fresh boot is its law).
+set(_wsHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-world_stillness)
+jah_fresh_home_fixture(scripting.e2e.world_stillness.fresh_home worldStillnessHome "${_wsHome}" WARM LABELS "scripting")
+file(MAKE_DIRECTORY ${_wsHome}/run)
+jah_host_args(scripting.e2e.world_stillness _host)
+jah_gpu_row(scripting.e2e.world_stillness WARM_HOME "${_wsHome}" CLASS app TIER epic NEEDS photon FRAMES 276
+    COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_world_stillness.js ${_host}
+    WORKING_DIRECTORY ${_wsHome}/run)
+set_tests_properties(scripting.e2e.world_stillness PROPERTIES
+    ENVIRONMENT "HOME=${_wsHome};JAHSHAKA_DATA_ROOT=${_wsHome}/.local/share/Jahshaka"
+    FIXTURES_REQUIRED worldStillnessHome
+    LABELS "scripting" TIMEOUT 60)
 
 # scripting.e2e.change_then_shot (PHOTON-7 stage 10-3; L1, liveness) - A SCREENSHOT TAKEN AT ONCE AFTER A CAMERA MOVE
 # SETTLES TO REST, NEVER TO ITS CAP: the default scene at the self-test's second pose, at rest, the camera 5 cm along x and
@@ -1079,18 +1089,32 @@ set_tests_properties(scripting.e2e.second_project_capture PROPERTIES
 jah_pool_arm(host_epic change_then_shot ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_change_then_shot.js 2)
 jah_pool_arm(host_epic paused_shot ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_paused_shot.js 4)
 jah_pool_arm(host_epic frame_step ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_frame_step.js 1)
-# picture.advances_nothing (ONE-FRAME-1 stage 2; e2e_picture_still.js says the law): A PICTURE ADVANCES NOTHING - across
-# editor.screenshot the scene's time, its grid serial, the shader clock and the document clock are exactly unchanged
-# (a photon-gathering scene: the shot's settle draws many frames); the next scripted frame moves them one step. A
-# host arm (editor.frame needs an engine). Its seconds an estimate until its first run (the card is the feature end's).
-jah_pool_arm(host_epic picture_advances_nothing ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_picture_still.js 4)
 # THE GROUND PLANE WIDGET (NO-RAY-CUT-1 stage 1, the lead's ruling 2026-11-29; e2e_ground_plane.js says the law): one
 # switch; ON it draws one backdrop node and never reaches the light (the shadow casters, the traced instances, the
 # cards and the lit voxels equal on and off); no pick either way. Here because its readers need Photon at a ray tier
 # with the cards: this pool's epic. Its seconds its measured ARM wall rounded up.
 jah_pool_arm(host_epic ground_plane ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_ground_plane.js 2)
 jah_add_pool(host_epic TIER epic NEEDS photon APP_ARGS ${JAH_HOST_ARGS} LABELS "scripting")
-set_property(TEST pool.host_epic PROPERTY JAHSHAKA_TEST_FRAMES 1364)   # the two rows' measured 400 + 400, + frame_step's 47 (its 37 + 10 editor frames; its project's boundary frames uncounted), + picture_advances_nothing's 61 editor frames (its shot's settle frames counted at its first run: ONE-FRAME-1), + ground_plane's 3 x 60 editor frames, + world_stillness's row's 276 (TEST-COST-1 B1)
+set_property(TEST pool.host_epic PROPERTY JAHSHAKA_TEST_FRAMES 1027)   # the two rows' measured 400 + 400, + frame_step's 47 (its 37 + 10 editor frames; its project's boundary frames uncounted), + ground_plane's 3 x 60 editor frames
+
+# picture.advances_nothing (ONE-FRAME-1 stage 2; e2e_picture_still.js says the law): A PICTURE ADVANCES NOTHING - across
+# editor.screenshot the scene's time, its grid serial, the shader clock and the document clock are exactly unchanged
+# (a photon-gathering scene: the shot's settle draws many frames); the next scripted frame moves them one step. On the
+# headless host (editor.frame needs an engine) at epic + photon. ITS OWN ROW, never a pool arm (TEST-COST-1 B1, the
+# clean-state law at pool.host_epic: the scene time and the grid serial it prints moved with what ran before it in the
+# process - 1.0833 s / serial 65 fifth, 1.1333 s / serial 69 first). FRAMES: every frame of its process (Ogre::Root::
+# _fireFrameEnded metered: spikes/test-cost-1/b1/frames.picture.advances_nothing.txt; 400, change_then_shot's, until metered).
+set(_panHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-picture_advances_nothing)
+jah_fresh_home_fixture(picture.advances_nothing.fresh_home pictureAdvancesNothingHome "${_panHome}" WARM LABELS "scripting")
+file(MAKE_DIRECTORY ${_panHome}/run)
+jah_host_args(picture.advances_nothing _host)
+jah_gpu_row(picture.advances_nothing WARM_HOME "${_panHome}" CLASS app TIER epic NEEDS photon FRAMES 400
+    COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_picture_still.js ${_host}
+    WORKING_DIRECTORY ${_panHome}/run)
+set_tests_properties(picture.advances_nothing PROPERTIES
+    ENVIRONMENT "HOME=${_panHome};JAHSHAKA_DATA_ROOT=${_panHome}/.local/share/Jahshaka"
+    FIXTURES_REQUIRED pictureAdvancesNothingHome
+    LABELS "scripting" TIMEOUT 60)
 
 # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binary on its command line (jah_builds, tests/CMakeLists.txt): nothing.
 jah_builds(none ROWS scripting.e2e.clip_ref scripting.e2e.tex_ref scripting.e2e.clipboard_budget)
