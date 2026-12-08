@@ -1,17 +1,22 @@
-// shadow.lamp_still_caster (LAMP-SHADOW-1) - A STILL CASTER PRESENT FROM THE FIRST FRAME CASTS ITS POINT LAMP's SHADOW.
-// A point lamp's map is CACHED (OgreLights.cpp cacheableLamp): it is drawn once after the clear-strategy flip and kept
-// while nothing in the lamp's reach changes, so a caster that is there from boot and never edited is in the map only if
-// that one render drew it. shadow.pane_lamp reaches its casters through material edits (each one re-dirties the map);
-// this row reads the case it never reads - the flat-mirror env's torus (spikes/flat-mirror-1/s5/LAMP-SHADOW-VERIFY.md:
-// the floor under it lit through the raster's shadow, M1: still lit after the lamp moved).
+// shadow.lamp_still_caster (LAMP-SHADOW-1) - A POINT LAMP's RASTER SHADOW BESIDE A CASTING SUN, IN A PASS THAT READS THE
+// PREPASS. The colour pass of a chain with a prepass (the reflection's, the gather's: every editor view with GI or
+// reflections on) takes the FIRST directional's shadow from the G-buffer (the fork's 800.PixelShader_piece_ps.any, the
+// hlms_use_prepass branch) and skips DoDirectionalShadowMaps, whose lookups are what advance the shader's map counter
+// (CurrentShadowMap) past the sun's three PSSM splits. Before LAMP-SHADOW-1 the branch left the counter at 0: every
+// shadowed point or spot light (and every casting directional after the first) read the SUN's split 0 rectangle as its
+// own map - a dual paraboloid's uv mostly outside it, answered 1: the lamp lit through every caster. The flat-mirror
+// env's torus (spikes/flat-mirror-1/s5/LAMP-SHADOW-VERIFY.md: the floor under it lit) was this; its lamp map, its caster
+// cut and its cache were sound (spikes/lamp-shadow-1/REPORT.md: the measuring arms).
 //
-// THE FIXTURE: shadow.pane_lamp's black world (no sky, no ambient, GI off, ssr 0: the direct light and the shadow maps
-// alone) - a floor slab (8 x 8 m, top at y 0, albedo 0.5, roughness 1) and a point lamp of intensity 8 and range 20 at
-// (0, 3, 0), casting by default. Two casters, each BAKED by the product's own bake (tests/atom/cluster_fixtures: the
-// cluster DAG and the level table an import stores - what a user's mesh is) and placed at scale 1, present from the
-// first frame and never edited: a 0.6 m box at (0, 1.5, 0), and the flat-mirror env's torus (src/lab/envs/flat_mirror.cpp
-// torus(): major 0.4, minor 0.12, 48 x 24, its ring in the xy plane) at (0, 1.8, -1). The eye low at the side, under
-// both casters, so it sees the floor beneath them without looking through either.
+// THE FIXTURE: shadow.pane_lamp's black world (no sky, no ambient, GI off) with the chain on (ssr 1: the reflection's
+// prepass) and a CASTING SUN made before the lamp, shining UP (its maps are the PSSM block; it lights no floor point the
+// row reads, N.L < 0 there) - a floor slab (8 x 8 m, top at y 0, albedo 0.5, roughness 1) and a point lamp of intensity
+// 8 and range 20 at (0, 3, 0), casting by default, its map cached (OgreLights.cpp cacheableLamp: drawn once). Two
+// casters, each BAKED by the product's own bake (tests/atom/cluster_fixtures: the cluster DAG and the level table an
+// import stores - what a user's mesh is) and placed at scale 1, present from the first frame and never edited: a 0.6 m
+// box at (0, 1.5, 0), and the flat-mirror env's torus (src/lab/envs/flat_mirror.cpp torus(): major 0.4, minor 0.12,
+// 48 x 24, its ring in the xy plane) at (0, 1.8, -1). The eye low at the side, under both casters, so it sees the floor
+// beneath them without looking through either.
 //
 // THE LAWS, from the HDR readback (linear radiance before any grade; the brightest channel), past the flip's debounce
 // and the map's one render (two settles, then two equal reads):
@@ -31,9 +36,8 @@
 //   (1 - Es-bar), relative to rho / pi) plus the GGX specular toward the eye (F0 0.04, roughness 1) - so the bar is
 //   pi I W / d^2 x mu_l x (rho / pi x g + jahSpecularLobe), the SHIPPED text compiled as C++ (tests/support/lobe_energy.h,
 //   lobe_picture's direct term); both printed.
-// RED BEFORE LAMP-SHADOW-1's FIX: (see the report, spikes/lamp-shadow-1/REPORT.md; the red run kept in red-once/).
-// PRINTED (the caster cut's own record of the point map's faces, AtomDrawStatus::casterPerMap; the route split): what
-// each cube face drew - the row's diagnosis, not a law.
+// RED BEFORE LAMP-SHADOW-1's FIX (spikes/lamp-shadow-1/red-once/shadow.lamp_still_caster.txt): the umbrae read the lamp
+// unshadowed - the box's 0.44 (rho I W / 9), the torus's 0.27 - and the control its closed form.
 // A fixture (the engine alone, one small offscreen view). Counted in frames.
 #include "jahshaka/engine/Atom.h"
 #include "jahshaka/engine/Engine.h"
@@ -152,7 +156,7 @@ int main(int argc, char **argv)
         PostFxDesc fx;
         fx.allowOffscreen = true;
         fx.hdrReadback = true;
-        fx.ssr = 0;   // no reflection term (GI off, GiParams' default: no gather)
+        fx.ssr = 1;   // the reflection's chain: its PREPASS, which the colour pass reads (GI off: no gather)
         view->setPostFx(fx);
     }
     PbrParams matte;
@@ -181,6 +185,11 @@ int main(int argc, char **argv)
     }
     float sh[27] = { 0 };   // no sky, no ambient
     scene->setAmbientSh(sh);
+    // THE CASTING SUN, made before the lamp (the sun slot, the PSSM block), shining up: it lights no floor point read here
+    if (!enginetest::addDirectionalLight(scene, Vec3(0.1f, 1.0f, 0.05f), 3.0f)) {
+        std::printf("FAIL: the sun\nshadow.lamp_still_caster: FAILED (1)\n");
+        return 1;
+    }
     const Vec3 lampAt(0.0f, 3.0f, 0.0f);
     const NodeId lamp = scene->createNode();
     scene->setNodeTransform(lamp, lampAt, Quat(), Vec3(1, 1, 1));
@@ -249,20 +258,10 @@ int main(int argc, char **argv)
     const double want = kPi * I * falloff * muL * (ch.rhoD / kPi * g + spec);
     const double code = oneCodeAt(want);
 
-    // THE DIAGNOSIS (printed): the route split and the caster cut's record of the point map's faces
+    // THE ROUTES (printed): the casters Atom's (the caster cut draws them)
     {
         const AtomDrawStatus st = scene->atomDrawStatus();
-        std::printf("routes: atom %u (two-sided %u), pbs %u (notWorld %u notPbs %u customPiece %u blended %u cullFront %u "
-                    "planar %u pending %u alphaTested %u skinned %u noRow %u), atomCaster %u, stock %u\n", st.atomItems,
-                    st.atomTwoSided, st.pbsItems, st.notWorld, st.notPbs, st.customPiece, st.blended, st.cullFront,
-                    st.planar, st.pending, st.alphaTested, st.skinned, st.noRow, st.atomCaster, st.stockItems);
-        std::printf("the caster cut (the last frame that rendered a map; valid %d): maps %u, instances %u, clusters %u, "
-                    "triangles %llu, overflow %u, missing %u, budget %u\n", int(st.casterValid), st.casterMaps,
-                    st.casterInstances, st.casterClusters, st.casterTriangles, st.casterOverflow, st.casterMissing,
-                    st.casterIndexBudget);
-        for (const AtomCasterMapStats &m : st.casterPerMap)
-            std::printf("   kind %u map %u face %u: instances %u (occluded %u), triangles %llu; late %u, %llu\n", m.kind,
-                        m.map, m.face, m.instances, m.occluded, m.triangles, m.lateInstances, m.lateTriangles);
+        std::printf("routes: atom %u, pbs %u, stock %u\n", st.atomItems, st.pbsItems, st.stockItems);
     }
 
     std::printf("== the box's umbra (the largest over +-0.15 m) %.6f, the torus's (+-0.1 m) %.6f; the bar (one code at the "

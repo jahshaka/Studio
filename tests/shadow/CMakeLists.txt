@@ -122,11 +122,11 @@ jah_gpu_row(shadow.pane_lamp CLASS engine COMMAND test_shadow_pane_lamp
 set_tests_properties(shadow.pane_lamp PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      TIMEOUT 60 LABELS "engine" JAHSHAKA_TEST_FRAMES 89)
 
-# shadow.lamp_still_caster (LAMP-SHADOW-1) — A STILL CASTER PRESENT FROM THE FIRST FRAME CASTS ITS POINT LAMP's SHADOW: the
-# cached point map's one render holds a baked box and the flat-mirror env's baked torus, never edited (the case
-# shadow.pane_lamp never reads: its casters reach the map through edits); the floor under each reads 0, the lit control
-# its closed form through the shipped lobe (test_shadow_lamp_still_caster.cpp says the laws). A fixture: the casters baked
-# by the product's bake (tests/atom/cluster_fixtures), the control's lobe the fork's JahBrdf text compiled as C++.
+# shadow.lamp_still_caster (LAMP-SHADOW-1) — A POINT LAMP's RASTER SHADOW BESIDE A CASTING SUN, IN A PASS THAT READS THE
+# PREPASS: the chain on (ssr 1), a sun's PSSM block, a cached point lamp over a baked box and the flat-mirror env's baked
+# torus, never edited; the floor under each reads 0, the lit control its closed form through the shipped lobe
+# (test_shadow_lamp_still_caster.cpp says the laws; red before the fork's prepass branch counted the sun's maps). A
+# fixture: the casters baked by the product's bake (tests/atom/cluster_fixtures), the lobe the fork's JahBrdf as C++.
 include(${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake)
 find_package(Qt6 REQUIRED COMPONENTS Gui)
 add_executable(test_shadow_lamp_still_caster test_shadow_lamp_still_caster.cpp
