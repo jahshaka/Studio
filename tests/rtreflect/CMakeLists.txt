@@ -322,6 +322,9 @@ if(TARGET jahlab)
     # world settled and held, its two converged poses on the walk's cache bytes, the law at its k; 1,840 frames);
     # .clean CLEANS IT UP (the dumps and the snapshot; no card) - ctest runs it after every part that ran, and `-R k28`
     # runs .walk, .k28, .clean. (URGENT #133: no DEPENDS between the parts - source.testing_rules R6.)
+    # NOT A SESSION (TEST-COST-1 B2, the lead's ruling 2026-12-08): the walk is the k parts' shared product, so a session
+    # re-walks for every split the 45-s cap forces (as one session it TIMED OUT at 60.11 s, the walk 11.50 s and the one
+    # converged session of 4,240 frames unfinished) - the chain walks once.
     # (each part by name: a loop's variable sends the selector to the whole directory - HARNESS-2's rule)
     jah_gpu_row(rtreflect.lag_law.walk CLASS engine TOKENS 8 FRAMES 888
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lag_law.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/lag_law walk

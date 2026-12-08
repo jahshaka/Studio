@@ -101,16 +101,18 @@
 # split rows had - call 8): `rough_lag.sh <jahlab> <walk dir> session` runs
 #   walk   the walk session (a converged hold at the start, the teleport, hold:1, the 60-frame walk, the door's 8 frames
 #          and its 60-frame trail, the dump) - its dump pruned to frames 14 / 28 / 59;
-#   then ONE converged session for the three k (no verdict of its own: the k verdicts' shared product): the poses k - h
-#          (the slope) and k and the twelve raw frames at k, for k = 14, 28, 59;
-#   k14 / k28 / k59   the law at k on the walk's frame k (NOT RUN behind walk; a FAIL when the converged session failed),
-#          each keeping law.npz, breaks.png and lag.png in <walk dir>/k<k>;
+#   then ONE converged session for k = 14 and 28 (no verdict of its own: the k verdicts' shared product): the poses k - h
+#          (the slope) and k and the twelve raw frames at k;
+#   k14 / k28   the law at k on the walk's frame k (NOT RUN behind walk; a FAIL when the converged session failed), each
+#          keeping law.npz, breaks.png and lag.png in <walk dir>/k<k>;
 #   seam   THE SEAM LAW (below) on k14's and k28's kept law.npz (NOT RUN behind either).
-# (HARNESS-3 (a) split the row whole - 55.78 / 57.69 s, one converged session a k - into a fixture chain; one row's
-# processes share its home and work dir, so the session needs no chain.) 960x540. Each verdict prints its law's numbers as
+# and k = 59 its OWN ROW, gi.walk_rough.k59 (`rough_lag.sh <jahlab> <walk dir> k59 <work dir>`: its own walk, then its
+# converged poses and its law): the three k in one session read 49.52 s, over the 45-s quiet cap (TEST-COST-1 B2's live
+# run). (HARNESS-3 (a) split the row whole - 55.78 / 57.69 s - into a fixture chain; one row's processes share its home and
+# work dir, so the session needs no chain.) 960x540. Each verdict prints its law's numbers as
 # LAW lines (tests/support/lawline.h).
 # usage: rough_lag.sh law (the law's self-check: no card, no display) | rough_lag.sh <jahlab> <walk dir> session |
-#        rough_lag.sh <jahlab> <walk dir> nm <work dir> | rough_lag.sh <jahlab> <work dir> starts
+#        rough_lag.sh <jahlab> <walk dir> nm|k59 <work dir> | rough_lag.sh <jahlab> <work dir> starts
 #   THE WALK's ARM DOOR (ROUGH-LOBE-HISTORY-1 stage 2A, the lead's open call 1): ROUGH_LAG_WALK_ARM=<name>=<value> in the
 #   environment hands `--arm <name>=<value>` to the WALK session's jahlab only (a measuring arm acts where the history is
 #   walked; the k verdicts' converged poses stay shipped).
@@ -355,7 +357,7 @@ sys.exit(1 if fails else 0)
 PY
     exit $?
 fi
-case $PART in session|nm) ;; *) echo "FAIL: the part is session, nm or starts, not '$PART'"; exit 2 ;; esac
+case $PART in session|nm|k59) ;; *) echo "FAIL: the part is session, nm, k59 or starts, not '$PART'"; exit 2 ;; esac
 DUMP=$WALK/data/stillness/dump-rough-walk
 lab() {   # name, work dir, [jahlab args...]: one jahlab session (its script <work dir>/<name>.lab)
     local name=$1 wd=$2 rc
@@ -586,30 +588,33 @@ sys.exit(1 if fails else 0)
 PY
 )" "$@"
 }
-if [ "$PART" = nm ]; then   # gi.walk_rough.nm: the normal-mapped walk, then its k = 14 law (the header)
-    NMWD=${4:?the work dir}
-    ENV_NAME=photon-rough-nm
+if [ "$PART" = nm ] || [ "$PART" = k59 ]; then   # a ROW of one walk and one law: gi.walk_rough.nm (the normal-mapped walk
+    # and its k = 14 law, the header) and gi.walk_rough.k59 (the walk and its k = 59 law: the session's 45-s quiet cap)
+    KWD=${4:?the work dir}
+    K=59
+    [ "$PART" = nm ] && ENV_NAME=photon-rough-nm && K=14
     rc=1
-    walk && floor && conv "$NMWD/conv" 14 && law 14 "$NMWD/conv" "$NMWD" && rc=0
-    rm -rf "$DUMP" "$NMWD/conv/data/shots"
-    [ $rc -eq 0 ] && echo "gi.walk_rough.nm: PASSED" || echo "gi.walk_rough.nm: FAILED (1)"
+    walk && floor && conv "$KWD/conv" $K && law $K "$KWD/conv" "$KWD" && rc=0
+    rm -rf "$DUMP" "$KWD/conv/data/shots"
+    [ $rc -eq 0 ] && echo "gi.walk_rough.$PART: PASSED" || echo "gi.walk_rough.$PART: FAILED (1)"
     exit $rc
 fi
-# THE SESSION gi.walk_rough (TEST-COST-1 B2; tests/support/session.sh): the walk, ONE converged session for the three walk
-# frames, the law at each k, then the seam law on k14's and k28's pictures - each verdict by its split row's name
+# THE SESSION gi.walk_rough (TEST-COST-1 B2; tests/support/session.sh): the walk, ONE converged session for walk frames 14
+# and 28, the law at each, then the seam law on their pictures - each verdict by its split row's name (k = 59 is its own
+# row, gi.walk_rough.k59: the three k in one session read 49.52 s, over the 45-s quiet cap)
 . "$(dirname "$0")/../support/session.sh" gi.walk_rough
 CW=$WALK/conv
 verdict_run walk walk
 CONV=1
 if [ "${JAH_SESSION_V[walk]}" = PASS ]; then
-    floor && conv "$CW" 14 28 59
+    floor && conv "$CW" 14 28
     CONV=$?
 fi
 klaw() {   # k
     [ $CONV -eq 0 ] || { echo "FAIL: walk frame $1: the converged session failed - the law has no converged picture"; return 1; }
     law "$1" "$CW" "$WALK/k$1"
 }
-for k in 14 28 59; do verdict_needs k$k walk && verdict_run k$k klaw $k; done
+for k in 14 28; do verdict_needs k$k walk && verdict_run k$k klaw $k; done
 verdict_needs seam k14 k28 && verdict_run seam seam "$WALK/k14" "$WALK/k28"
 rm -rf "$DUMP" "$CW/data/shots"
 session_end

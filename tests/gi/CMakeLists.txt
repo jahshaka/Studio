@@ -1667,16 +1667,23 @@ endif()
 # pictures read before SMAA): the own-surface pick off, 4.80 / 4.55 %, spikes/rlh1-s4/red-once/; the strip corner's residue
 # (stage 3: 0.106 / 0.115 %) was SMAA's, not the history's: read before it, 0.0000 / 0.0000 %). ONE SESSION, A VERDICT PER
 # PROOF (TEST-COST-1 B2; tests/support/session.sh; the verdicts by the names its split rows had, call 8): walk (the walk
-# session, its dump kept at frames 14 / 28 / 59), then ONE converged session for the three k (the poses k - h and k, the
-# twelve raw frames at k), k14 / k28 / k59 (the law at each k; NOT RUN behind walk), seam (on k14's and k28's kept law.npz;
-# NOT RUN behind either). The walk's arm door: ROUGH_LAG_WALK_ARM (rough_lag.sh's header). CONVERGED is the lab's `rest
-# 600` (GiStatus::giAtRest). 960x540; FRAMES the split rows' (stage 2C's run): 350 + 454 + 438 + 420.
+# session, its dump kept at frames 14 / 28 / 59), then ONE converged session for k = 14 and 28 (the poses k - h and k, the
+# twelve raw frames at k), k14 / k28 (the law at each k; NOT RUN behind walk), seam (on k14's and k28's kept law.npz; NOT
+# RUN behind either); gi.walk_rough.k59 its OWN ROW (its own walk, then its law: the three k in one session read 49.52 s,
+# over the 45-s quiet cap - the lead's ruling). The walk's arm door: ROUGH_LAG_WALK_ARM (rough_lag.sh's header).
+# CONVERGED is the lab's `rest 600` (GiStatus::giAtRest). 960x540; FRAMES the split rows' (stage 2C's run): 350 + 454 + 438;
+# k59's 350 + 420.
 if(TARGET jahlab)
-    jah_gpu_row(gi.walk_rough CLASS engine TOKENS 8 FRAMES 1662 VERDICTS walk k14 k28 k59 seam
+    jah_gpu_row(gi.walk_rough CLASS engine TOKENS 8 FRAMES 1242 VERDICTS walk k14 k28 seam
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough
                 session
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(gi.walk_rough PROPERTIES TIMEOUT 60 LABELS "engine")
+    jah_gpu_row(gi.walk_rough.k59 CLASS engine TOKENS 8 FRAMES 770
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k59
+                k59 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k59_law
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(gi.walk_rough.k59 PROPERTIES TIMEOUT 60 LABELS "engine")
     # gi.walk_rough.nm (RLH1-S4, the lead's rulings 8 / 13 / 15) — THE SAME LAG LAW ON A NORMAL-MAPPED WALK (photon-rough-nm:
     # the strips' strong normal map): the walk and its k = 14 law in one row, its own dirs. It holds only where the lobe's
     # history is transported to this pixel's normal and widened roughness (rough_lag.sh's header); RED on the R8 key alone
