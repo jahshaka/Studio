@@ -150,7 +150,7 @@ def declared_names(decl):
 
 def is_declared(name, names):
     """a price's name declared in `names` (declared_names): a verdict's `<row>::<v>` (name_of) is the declared `<row>.<v>` - the
-    full name the test verdicts' declared-red skip uses (testcut.session_verdicts, reds.skip_declared); a row's, its own"""
+    full name a session verdict is declared by (util.records indexes it so); a row's, its own"""
     return name.replace("::", ".", 1) in names
 
 

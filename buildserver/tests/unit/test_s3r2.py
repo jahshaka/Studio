@@ -1,9 +1,7 @@
 """BUILD-SERVER-1 STAGE 3, ROUND 2 (spikes/tools-audit/RULINGS.md 20-25): a script's own build through `job.sh build-run` (no job),
-the landing check that runs no declared red, `spec.sh new`'s build through the server - fed inputs only (no box, no card, no
-tree, no service); the fix round of FINAL-READ-S3: the undeclared skip refused at exit 0, a ctest card job's build on the build
-worker, the per-chunk junit's ancestry (the declared rows' own law and the gate's refusal are the lead repo's tests/unit/test_s3r2.py).
-Run: python3 -I -m unittest discover -s buildserver/tests/unit -v"""
-import contextlib
+`spec.sh new`'s build through the server - fed inputs only (no box, no card, no tree, no service); the fix round of
+FINAL-READ-S3: a ctest card job's build on the build worker, the per-chunk junit's ancestry. (RULINGS 22's landing check that
+skipped a declared red is withdrawn: REDS-SYSTEM-1 C2 - every row a landing selects runs.) Run: python3 -I -m unittest discover -s buildserver/tests/unit -v"""
 import os
 import subprocess
 import sys
@@ -12,9 +10,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "lib"))
 import jobd  # noqa: E402   (first: it puts the lead repo's lib, JAH_LEAD_ROOT's, after its own)
 import buildslot  # noqa: E402
-import gate  # noqa: E402
 import jobs  # noqa: E402
-import reds  # noqa: E402
 import util  # noqa: E402
 
 
@@ -52,35 +48,9 @@ class BuildRun(unittest.TestCase):   # (RULINGS 20: the bridge's logic is the se
         self.assertEqual(len([s for s in seen if s[0] == "run"]), 1)
 
 
-class LandingCheckSkipsDeclared(unittest.TestCase):   # (RULINGS 22: a landing check runs no row declared in SPECS/OPEN_REDS.md)
-    DECL = {"gi.b": {"line": 7, "stage": "1.2", "band": "fails"}, "atom.x": {"line": 9, "stage": "2.1", "band": "fails"}}
-
-
-
-    def test_a_passing_check_with_an_undeclared_skip_is_refused_before_land(self):
-        # (FINAL-READ-S3's probe, the exact path: queue.judge at EXIT 0, then jobs.land_turn at the check - it must not go on to land)
-        q = leadqueue()
-        saved = (gate.committed, reds.declared)
-        rec = {"v": 2, "id": "c9", "exit": 0, "declared_skip": {"zz.not_declared_anywhere": "SPECS/OPEN_REDS.md:999"}}
-        try:
-            gate.committed = contextlib.contextmanager(lambda root, ref="main": iter(["/committed"]))
-            reds.declared = lambda root: {}   # (lead main's committed table declares nothing)
-            why, passed = q.judge("spec.sh test TOY", 0, [rec], "/t", "/p")
-            reds.declared = lambda root: {"zz.not_declared_anywhere": {"line": 9, "stage": "1.1", "band": "fails"}}
-            ok, _ = q.judge("spec.sh test TOY", 0, [rec], "/t", "/p")
-        finally:
-            gate.committed, reds.declared = saved
-        self.assertTrue(why.startswith("REFUSED: "), why)
-        self.assertIn("zz.not_declared_anywhere", why)
-        head, body, state = jobs.land_turn("check", 0, {"red": why, "rec": rec})
-        self.assertEqual((head, state), (why, None))          # REFUSED (the table: PAPERWORK) - never the next step, `land`
-        self.assertIsNone(ok)                                  # (control: the skip declared - the check passes...)
-        self.assertEqual(jobs.land_turn("check", 0, {"red": ok, "rec": rec}), (None, [], None))   # (...and the land goes on)
-
-
 def leadqueue():
     """the lead repo's lib/queue.py, loaded under its own name (the stdlib's `queue` keeps its own) on a toy local root - never the
-    box's"""
+    box's (test_s4's LandJobRecord: queue.job_landing reads this server's spool)"""
     import importlib.util
     import tempfile
     if "leadqueue" in sys.modules:
