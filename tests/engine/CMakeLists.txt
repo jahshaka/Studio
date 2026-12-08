@@ -824,7 +824,7 @@ target_compile_definitions(test_gi_removal_restart PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_removal_restart PRIVATE JahshakaEngine)
 add_dependencies(test_gi_removal_restart JahshakaEngineMedia)
-jah_gpu_row(gi.removal_restart CLASS engine FRAMES 78 COMMAND test_gi_removal_restart
+jah_gpu_row(gi.removal_restart CLASS engine FRAMES 130 COMMAND test_gi_removal_restart
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.removal_restart PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 
