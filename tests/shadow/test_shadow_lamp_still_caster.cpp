@@ -37,6 +37,7 @@
 // A fixture (the engine alone, one small offscreen view). Counted in frames.
 #include "jahshaka/engine/Atom.h"
 #include "jahshaka/engine/Engine.h"
+#include "jahshaka/engine/GiParams.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Pictures.h"
@@ -152,7 +153,7 @@ int main(int argc, char **argv)
         PostFxDesc fx;
         fx.allowOffscreen = true;
         fx.hdrReadback = true;
-        fx.ssr = 0;   // no reflection term (GI off, GiParams' default: no gather)
+        fx.ssr = 1;   // MEASURING ARM: the chain on (the gather runs)
         view->setPostFx(fx);
     }
     PbrParams matte;
@@ -185,6 +186,16 @@ int main(int argc, char **argv)
     // sun), shining UP so it lights no floor point the row reads
     std::printf("ARM: a casting sun before the lamp (%s)\n",
                 enginetest::addDirectionalLight(scene, Vec3(0.1f, 1.0f, 0.05f), 3.0f) ? "made" : "FAILED");
+    {
+        // ...AND THE GI ON (the env's routes: the gather, the cards, the store): the umbrae then read the bounce alone
+        GiParams gi;
+        gi.mode = GiMode::Vct;
+        gi.quality = GiQuality::High;
+        gi.ddgi = GiToggle::Off;
+        gi.cards = true;
+        gi.bounces = true;
+        std::printf("ARM: the GI on (%s)\n", scene->setGlobalIllumination(gi) ? "built" : "FAILED");
+    }
     const Vec3 lampAt(0.0f, 3.0f, 0.0f);
     const NodeId lamp = scene->createNode();
     scene->setNodeTransform(lamp, lampAt, Quat(), Vec3(1, 1, 1));
