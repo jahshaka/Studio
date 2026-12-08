@@ -59,7 +59,7 @@
 //       box at least every 2 x lightWorkFrames + 2 frames (its FLOOR share alone pays its volume in 2 x lightWorkFrames;
 //       a slab's rounding and the round's own frame the +2);
 //   (5) THE SLOW FADE ENDS WHERE THE STEP ENDS (PHOTON-7 stage 4's fix, the lead's bar; High and Epic, after the resume
-//       arm): the lamp from 400 to 200 in one frame, and - from 400 again - FADED to 200 linearly over kFadeFrames, slow
+//       arm): the lamp from 400 to 200 in one frame, and - from kFadeFrom at rest - FADED to 200 linearly over kFadeFrames, slow
 //       enough that every inner-wall voxel, inside the range and beyond it, moves under ONE STEP of the half-float store
 //       a frame (2^-10 of its value; printed: the end states' difference over the frames); at each arm's rest every
 //       inner-wall voxel beyond the lamp's range box within one code of a 64-pass Jacobi of the end state. RED where a
@@ -137,12 +137,18 @@ const ggxalbedo::CoupledLobe kLobe = ggxalbedo::coupledLobe(1.0);
 const double kA = kLobe.whole(kRho);
 const int kCarryFadeFrames = 120;   // (7): a sustained change, the injected bricks carried in their frames
 // (5): every inner-wall voxel under a step of the store a frame (printed) - THE FEWEST FRAMES THE LAW NEEDS, DERIVED
-// (TEST-COST-1 B2; it was 1120, a measured 0.9954 plus a tenth): a voxel's light is affine in the lamp with non-negative
-// terms, L(I) = A + B I (A the walls' own emission and its bounces, B >= 0 the lamp's share, (9)'s argument), so the fade's
-// travel |L(400) - L(200)| / L(200) = 200 B / (A + 200 B) <= 1 for EVERY voxel (1 only where the lamp is all its light);
-// under one step of the half-float store (2^-10 of the value) a frame for every voxel therefore needs kFadeFrames > 1024 x 1:
-// 1025 (the voxels inside the range measured 0.9954 at High and Epic, 2026-11-29: 0.994 of a step a frame at 1025)
-const int kFadeFrames = 1025;
+// (TEST-COST-1 B2): a voxel's light is affine in the lamp with non-negative terms, L(I) = A + B I (A the walls' own
+// emission and its bounces, B >= 0 the lamp's share, (9)'s argument), so a fade from I0 to 200 travels
+// |L(I0) - L(200)| / L(200) = (I0 - 200) B / (A + 200 B) <= (I0 - 200) / 200 for EVERY voxel (the bound only where the lamp
+// is all its light); under one step of the half-float store (2^-10 of the value) a frame for every voxel it needs
+// kFadeFrames > 1024 (I0 - 200) / 200. THE TRAVEL (REDS-C9, the lead's ruling 2026-12-08: the same law over a shorter
+// travel, the verdict under its 10 s): I0 = 250, a quarter -> kFadeFrames > 256: 257. It ends at the resume arm's lamp of
+// 200, so the end state's Jacobi (lj), the step arm and (7) are unchanged. NOT VACUOUS: from the 400 -> 200 fade's reading
+// (inside the range 99.57 codes, beyond it 83.87) the same affine law gives 24.9 codes inside and 21.0 beyond at 250 -> 200
+// - a sub-step move every frame (0.99 / 0.84 of a step at 257), and a dropped one leaves the voxels beyond the range ~21
+// codes from their Jacobi against the bar of one.
+const float kFadeFrom = 250.0f;
+const int kFadeFrames = 257;
 
 NodeId slab(Scene *s, const Vec3 &centre, const Vec3 &size, float emission)
 {
@@ -548,7 +554,7 @@ int main(int argc, char **argv)
                         size_t(std::count(outside.begin(), outside.end(), char(1))), before.cascades[0].feedbackOnPrior,
                         after.cascades[0].feedbackOnPrior);
         }
-        // (5) THE SLOW FADE: from the lamp at 400 at rest, to 200 in one frame, and - from 400 again - FADED to 200 over
+        // (5) THE SLOW FADE: from the lamp at 400 at rest, to 200 in one frame, and - from kFadeFrom at rest - FADED to 200 over
         // kFadeFrames; each arm's rest against a 64-pass Jacobi of the end state (the resume arm's, the lamp at 200) at every
         // inner-wall voxel beyond the lamp's range box (the resume arm's set). The fade is slow enough that every voxel
         // of the room - the bricks inside the range (the sources the bricks beyond resume from) and beyond it - moves
@@ -585,13 +591,16 @@ int main(int argc, char **argv)
                 m.scene->setLight(lampNode, ld);
             };
             toRest(900);   // the resume arm's Jacobi tail (the lamp at 200)
-            // THE START: the lamp at 400, at rest, and (the fade's travel) its Jacobi
-            setLamp(400.0f);
-            toRest(900);
+            // THE START of the step and the trials: the lamp at 400, at rest (the fade starts at kFadeFrom, below)
+            if (doStep || doTrials) {
+                setLamp(400.0f);
+                toRest(900);
+            }
             if (doTrials) {
                 const auto envInt = [](const char *n, int d) { const char *v = std::getenv(n); return v ? std::atoi(v) : d; };
                 const int trials = std::max(1, envInt("JAH_TRIALS", 5));
-                const int fadeFrames = std::max(2, envInt("JAH_TRIAL_FRAMES", kFadeFrames));
+                // (the trials fade 400 -> 200: a travel of 1, so kFadeFrames' derivation gives 1024 x 1 + 1)
+                const int fadeFrames = std::max(2, envInt("JAH_TRIAL_FRAMES", 1025));
                 const char *barEnv = std::getenv("JAH_FOREIGN_BAR");
                 const double bar = barEnv ? std::atof(barEnv) : 50.0;   // (READ-9's bound: a relight moves D by 50 codes at most)
                 GiParams gi;
@@ -755,28 +764,26 @@ int main(int argc, char **argv)
                             trials, fails, detected, both, fails - both, detected - both);
                 CHECK(fails == 0, "TRIALS: every trial's fade ends where its Jacobi says");
             }
-            Reading o400, sEnd, fEnd;
-            if (doFade) {
-                e->setArm("gi.bounceJacobi", 1.0);
-                run(64);
-                o400 = read(m.scene);
-                e->setArm("gi.bounceJacobi", 0.0);
-                run(2);
-                toRest(900);
-            }
+            Reading oStart, sEnd, fEnd;
             // THE STEP ARM: 400 -> 200 in one frame
             if (doStep) {
                 setLamp(200.0f);
                 stepRest = toRest(900);
                 sEnd = read(m.scene);
-                if (doFade) {
-                    // back to 400, to the rest
-                    setLamp(400.0f);
-                    toRest(900);
-                }
             }
             if (doFade) {
-            // THE FADE ARM: 400 -> 200 linearly over kFadeFrames - and (6) cascade 0's relight rounds through it
+                // THE FADE's START: the lamp at kFadeFrom, at rest, and (the fade's travel) its Jacobi
+                setLamp(kFadeFrom);
+                toRest(900);
+                e->setArm("gi.bounceJacobi", 1.0);
+                run(64);
+                oStart = read(m.scene);
+                e->setArm("gi.bounceJacobi", 0.0);
+                run(2);
+                toRest(900);
+            }
+            if (doFade) {
+            // THE FADE ARM: kFadeFrom -> 200 linearly over kFadeFrames - and (6) cascade 0's relight rounds through it
             unsigned long long rounds0 = m.scene->published().gi.cascades.empty()
                                              ? 0ull : m.scene->published().gi.cascades[0].relightRounds;
             int lastRound = 0, roundGap = 0, roundsDone = 0;
@@ -784,7 +791,7 @@ int main(int argc, char **argv)
             // direct term (gi.foreignDetect, 50 codes; the sign bar at 100)
             e->setArm("gi.foreignDetect", 50.0);
             for (int f = 1; f <= kFadeFrames; ++f) {
-                setLamp(400.0f - 200.0f * float(f) / float(kFadeFrames));
+                setLamp(kFadeFrom - (kFadeFrom - 200.0f) * float(f) / float(kFadeFrames));
                 run(1);
                 const GiStatus g = m.scene->published().gi;
                 const unsigned long long r0 = g.cascades.empty() ? 0ull : g.cascades[0].relightRounds;
@@ -813,13 +820,13 @@ int main(int argc, char **argv)
             e->setArm("gi.foreignDetect", 0.0);
             }
             // each arm against the end state's Jacobi (the resume arm's, the lamp at 200), beyond the range
-            fadeOk = lj.voxels == outside.size() && (!doFade || (o400.ok && fEnd.ok && o400.voxels == lj.voxels &&
+            fadeOk = lj.voxels == outside.size() && (!doFade || (oStart.ok && fEnd.ok && oStart.voxels == lj.voxels &&
                                                                  fEnd.voxels == lj.voxels)) &&
                      (!doStep || (sEnd.ok && sEnd.voxels == lj.voxels));
             if (fadeOk)
                 for (size_t i = 0; i < lj.voxels; ++i) {
                     const double o = std::max(double(lj.L[i]), 1e-6);
-                    const double travel = doFade ? std::fabs(double(o400.L[i]) - double(lj.L[i])) / o : 0.0;
+                    const double travel = doFade ? std::fabs(double(oStart.L[i]) - double(lj.L[i])) / o : 0.0;
                     if (!outside[i]) { travelInside = std::max(travelInside, travel); continue; }
                     ++beyond;
                     travelBeyond = std::max(travelBeyond, travel);
@@ -834,10 +841,10 @@ int main(int argc, char **argv)
                         fadeOver += rf > 0.01 ? 1u : 0u;
                     }
                 }
-            std::printf("   the slow fade (the lamp 400 -> 200 over %d frames): the inner-wall voxels move %.2f codes at most "
+            std::printf("   the slow fade (the lamp %.0f -> 200 over %d frames): the inner-wall voxels move %.2f codes at most "
                         "inside the range (%.3f steps of the store a frame) and %.3f beyond it (%.3f steps a frame; %zu "
                         "voxels) | the STEP arm at rest in %d frames: beyond, worst %.3f codes, %zu over one | the FADE arm at "
-                        "rest %d frames after: beyond, worst %.3f codes, %zu over one\n", kFadeFrames, 100.0 * travelInside,
+                        "rest %d frames after: beyond, worst %.3f codes, %zu over one\n", double(kFadeFrom), kFadeFrames, 100.0 * travelInside,
                         travelInside * 1024.0 / kFadeFrames, 100.0 * travelBeyond, travelBeyond * 1024.0 / kFadeFrames,
                         beyond, stepRest, 100.0 * stepWorst, stepOver, fadeRest, 100.0 * fadeWorst, fadeOver);
             // (7) THE CARRIED ROUTE: from the step's end (the lamp at 200, at rest - the world the fade also ends in),
