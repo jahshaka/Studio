@@ -274,7 +274,7 @@ int main(int argc, char **argv)
     const float kNoMeasurement = 1024.0f * std::exp(kExposure - 2.0f) / std::exp(7.5f - kExpMax);
     std::printf("== the chain's 'no measurement' constant is %.3f ==\n", kNoMeasurement);
 
-    struct Run { const char *name; int ssr; bool spark; float dragBound; ExposureMeterPattern pattern; };
+    struct Run { const char *name; int ssr; bool spark; ExposureMeterPattern pattern; };
     // THE METER'S QUANTUM, nats: one unit of its fixed point - a block's log offset is binned as round( w ( L - binMin )
     // 4096 ) - so 1 / 4096 (measured: the GPU and the CPU agree to 1e-5; a measurement one frame late parts by 0.02 - 0.05)
     const double kMeterQuantum = 1.0 / 4096.0;
@@ -283,13 +283,14 @@ int main(int argc, char **argv)
     // but nothing else asserts that the grade moves SMOOTHLY under the
     // centre-weighted default a user actually gets. Measured on this fixture:
     // 1.05 % of the gap per frame (the dragged highlight crosses the meter's
-    // sensitive middle, so it moves four times Average's 0.26 %) — still well
-    // under the ~2 % a NaN-frame lurch would be, so 1.5 % discriminates.
-    const Run runs[] = { { "SSR off",              0, false, 0.8f, ExposureMeterPattern::Average },
-                         { "SSR full-res",         2, false, 0.8f, ExposureMeterPattern::Average },
-                         { "SSR off,      spark",  0, true,  0.8f, ExposureMeterPattern::Average },
-                         { "SSR full-res, spark",  2, true,  0.8f, ExposureMeterPattern::Average },
-                         { "SSR full-res, centre-weighted", 2, false, 1.5f, ExposureMeterPattern::CentreWeighted } };
+    // sensitive middle, so it moves four times Average's 0.26 %). Its per-frame
+    // bars (0.8 / 1.5 %) went with PHOTON-7 stage 11's measurement law: every row
+    // is held to that law and the rest window's (the bound field deleted, TEST-COST-1 B2).
+    const Run runs[] = { { "SSR off",              0, false, ExposureMeterPattern::Average },
+                         { "SSR full-res",         2, false, ExposureMeterPattern::Average },
+                         { "SSR off,      spark",  0, true,  ExposureMeterPattern::Average },
+                         { "SSR full-res, spark",  2, true,  ExposureMeterPattern::Average },
+                         { "SSR full-res, centre-weighted", 2, false, ExposureMeterPattern::CentreWeighted } };
     float clean[2] = { 0.0f, 0.0f };
 
     // a run's fixture state, its settle at the start pose and its drag (`readback`: each drag frame's HDR target

@@ -72,6 +72,7 @@ set_tests_properties(shadercache.app.cold PROPERTIES TIMEOUT 60 LABELS "shaderca
 # default floor's gap (the open's set: 7.1/7.3, declared) is judged by its own name; a missing run file or field FAILS
 # (gateGapLaw's control). warm_saved (SHADER-REDS, OPEN_REDS 0.9): run 2b on the home run 2 SAVED - its pass's record holds
 # the key, the user's every launch from the second.
+# (SHIP: carried from the SHIP rows it replaces, shadercache.app.warm and .cleared - TEST-CUT-1's ship set; no new mark)
 jah_gpu_row(shadercache.app SHIP CLASS app TIER document
          VERDICTS cold_gate_gap warm warm_gate_gap warm_saved cleared
          COMMAND env __GL_SHADER_DISK_CACHE_PATH=${_scdriver} bash ${CMAKE_CURRENT_SOURCE_DIR}/app_session.sh
