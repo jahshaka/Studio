@@ -520,9 +520,10 @@ if(TARGET jahlab)
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.release_no_pop.pane PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.rest_holds (REFLECT-ESTIMATOR-1 stage 6, the lead's L1) - THE CHECKPOINT CLOCK IS LIVE: photon-sealed with a
-    # blended pane before the mirror, one stillness window from the stop; the reflection holds within kShotHoldFrames
-    # (1024) of the stop and the two frames after the hold are equal - with its control: texels converge in the rest's
-    # first frames (rest_holds.sh says the laws; red once with a forced veto).
+    # blended pane before the mirror, one stillness window from the stop; the reflection holds within its bound DERIVED in
+    # the run from the stop law (the rest's need_max: B = R + 65 x V / 64 + 4, V = ceil64(need_max) + 320, R the last
+    # restart) and the two frames after the hold are equal - with its control: texels converge in the rest's first frames
+    # (rest_holds.sh says the laws and the derivation; red once with a forced veto).
     jah_gpu_row(rtreflect.rest_holds CLASS engine FRAMES 1041
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rest_holds.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/rest_holds
