@@ -38,6 +38,8 @@
 #include "jahshaka/engine/Atom.h"
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiParams.h"
+#include "jahshaka/engine/Published.h"
+#include "jahshaka/engine/Stats.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Pictures.h"
@@ -191,6 +193,9 @@ int main(int argc, char **argv)
     giOn.cards = true;
     giOn.bounces = true;
     std::printf("ARM: the GI on (%s)\n", scene->setGlobalIllumination(giOn) ? "built" : "FAILED");
+    // ...and the casting SUN again (made before the lamp, shining up: it lights no floor point the row reads)
+    std::printf("ARM: a casting sun before the lamp (%s)\n",
+                enginetest::addDirectionalLight(scene, Vec3(0.1f, 1.0f, 0.05f), 3.0f) ? "made" : "FAILED");
     const Vec3 lampAt(0.0f, 3.0f, 0.0f);
     const NodeId lamp = scene->createNode();
     scene->setNodeTransform(lamp, lampAt, Quat(), Vec3(1, 1, 1));
@@ -265,8 +270,18 @@ int main(int argc, char **argv)
         means(what);
         const AtomDrawStatus st = scene->atomDrawStatus();
         for (const AtomCasterMapStats &m : st.casterPerMap)
-            std::printf("ARM:    %s: kind %u map %u face %u: instances %u, triangles %llu\n", what, m.kind, m.map, m.face,
-                        m.instances, m.triangles);
+            if (m.map >= 3u)
+                std::printf("ARM:    %s: kind %u map %u face %u: instances %u, triangles %llu\n", what, m.kind, m.map,
+                            m.face, m.instances, m.triangles);
+        e->publishShadowStatus(4);
+        run(1);
+        const ShadowStatus ss = e->published().shadow;
+        std::printf("ARM:    %s: the atlas %u maps (%u focused), %u casters, %zu unmapped; slots:", what, ss.maps,
+                    ss.focusedMaps, ss.casters, ss.unmapped.size());
+        for (const ShadowMapInfo &mi : ss.mapped)
+            std::printf(" [%u node %u%s%s%s passes %u]", mi.slot, unsigned(mi.node), mi.pssm ? " pssm" : "",
+                        mi.isCached ? " cached" : "", mi.dirty ? " dirty" : "", mi.passesLastFrame);
+        std::printf(" (the lamp node %u)\n", unsigned(lamp));
     };
     step("GI on, ssr 1");
     {
