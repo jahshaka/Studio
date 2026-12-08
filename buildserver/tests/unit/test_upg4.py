@@ -1,0 +1,177 @@
+"""SERVER-UPG-4 (BUILD_SERVER_1_SPEC.md, THE SERVER's UPGRADE LIST): a fed spool, the scheduler fed its jobs and the service's own
+run() with its build phase mocked at its seam - no tree, no box, no card. Run: python3 -I -B -m unittest discover -s
+buildserver/tests/unit"""
+import io
+import os
+import select
+import shutil
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "lib"))
+import jobd  # noqa: E402
+import jobs  # noqa: E402
+
+TIPS = {"studio": "s" * 40, "irisgl": "i" * 40, "fork": "f" * 40}
+B2 = "/w/test-cost-1-b2"
+
+
+def job(n, kind, tree=B2, args=()):
+    return jobs.new_job(jobs.job_id(f"20261208T0500{n:02d}.000000Z", 500000 + n), kind, tree, TIPS, list(args), "toy", "at")
+
+
+def card(n, tree=B2):
+    return job(n, "card", tree, ["--", "ctest", "-R", "^gi\\.walk_rough$"])
+
+
+class ATreeIsTakenWhenAPhaseStarts(unittest.TestCase):
+    """(2) B2's SERVER: line, 2026-12-08: B2's card job, its build phase done, waited ~2 h for the card worker behind two landings
+    - and held its TREE all that time: the lane's build jobs waited "its tree runs job ..." A running job BETWEEN ITS PHASES holds
+    no tree; its next phase takes the tree when it starts, and waits for it as a new job does."""
+
+    def test_a_job_between_its_phases_holds_no_tree(self):
+        waiting = dict(card(1), holds=[], want="card")              # (its build phase done: it gave the build worker up)
+        landing = dict(job(2, "land", "/w/reds-c8"), holds=["card", "land"])   # (a landing runs its check on the card)
+        build = job(3, "build")
+        grants, waits = jobs.pick([build], [waiting, landing], None)
+        self.assertEqual([(g["id"], g["holds"]) for g in grants], [(build["id"], ["build"])])   # (the lane's build runs)
+        self.assertEqual(waits[waiting["id"]], "waits: the card worker")
+
+    def test_the_next_phase_waits_for_its_tree(self):
+        waiting = dict(card(1), holds=[], want="card")
+        build = dict(job(3, "build"), holds=["build"])               # (the lane's build job runs in the tree now)
+        grants, waits = jobs.pick([], [waiting, build], None)        # (the card worker free)
+        self.assertEqual(grants, [])
+        self.assertEqual(waits[waiting["id"]], f"waits: its tree runs job {build['id']} (one job a tree)")
+        # (it holds no worker while it waits: another tree's card job, behind it in the queue, takes the card)
+        other = dict(card(4, "/w/other"), holds=[], want="card")
+        grants, _ = jobs.pick([], [waiting, build, other], None)
+        self.assertEqual([(g["id"], g["holds"]) for g in grants], [(other["id"], ["card"])])
+        # (its tree free: the card phase starts, and the tree is taken - a new job of it waits)
+        late = job(5, "build")
+        grants, waits = jobs.pick([late], [waiting], None)
+        self.assertEqual([g["id"] for g in grants], [waiting["id"]])
+        self.assertEqual(waits[late["id"]], f"waits: its tree runs job {waiting['id']} (one job a tree)")
+
+    def test_control_a_landing_and_a_running_phase_keep_their_tree(self):
+        build = job(3, "build")
+        for running in (dict(job(2, "land"), holds=["land"], want="card"),   # (a landing between its steps: THE LANDING held)
+                        dict(card(1), holds=["card"]),                       # (a card phase that runs)
+                        dict(job(6, "full"), holds=[], want="card")):        # (the full job between two slices)
+            _, waits = jobs.pick([build], [running], None)
+            self.assertEqual(waits[build["id"]], f"waits: its tree runs job {running['id']} (one job a tree)", running["kind"])
+        self.assertFalse(jobs.between_phases(dict(card(1), holds=["card"], want="card")))
+
+
+class Svc(unittest.TestCase):
+    def setUp(self):
+        self.S = tempfile.mkdtemp(prefix="upg4-")
+        self.addCleanup(shutil.rmtree, self.S, True)
+        jobd.ensure(self.S)
+        self.svc = jobd.Service(self.S)
+        self.addCleanup(os.close, self.svc.r)
+        self.addCleanup(os.close, self.svc.w)
+
+
+class AJobBetweenItsPhasesCancels(Svc):
+    """(2) `job.sh cancel` of B2's waiting card job said "running": a job between its phases is cancelled by the service, whose
+    thread waits for its worker - its result NO VERDICT (cancelled), then its request removed. The service's run() of the card
+    job, its build phase mocked; the request written once the job waits for the card (the take's wake on the service's pipe: the
+    event)."""
+
+    def test_the_service_ends_a_job_cancelled_while_it_waits_for_the_card(self):
+        j = dict(card(1), args=["--", "python3", "x.py"])
+        jobd.write_atomic(self.S, "running", j["id"] + ".json", "{}")
+        self.svc.running[j["id"]] = j
+        built = []
+        with mock.patch.object(jobd, "tips", return_value=TIPS), \
+                mock.patch.object(jobd.Service, "build_phase", lambda s, jj, log, tree, cf: built.append(cf) or (None, ["build: toy"])), \
+                mock.patch.object(jobd.Service, "card", side_effect=AssertionError("the card ran after the cancel")):
+            t = threading.Thread(target=self.svc.run, args=(j,), daemon=True)
+            t.start()
+            select.select([self.svc.r], [], [])           # (the take's wake: it waits for the card worker now)
+            self.assertTrue(jobs.between_phases(j))
+            jobd.write_atomic(self.S, "running", j["id"] + ".cancel", "at\n")
+            self.svc.cancels()
+            t.join(60)                                    # (a bound on a hang only: the cancel's notify ends it at once)
+        self.assertFalse(t.is_alive())
+        self.assertEqual(built, [True])
+        self.assertEqual(open(os.path.join(self.S, "done", j["id"] + ".result")).read().splitlines()[:2],
+                         [jobs.CANCELLED_BETWEEN, "build: toy"])
+        self.assertFalse(os.path.exists(os.path.join(self.S, "running", j["id"] + ".cancel")))
+        self.assertNotIn(j["id"], self.svc.running)
+
+    def test_the_card_phase_reads_the_tips_again(self):
+        # (the tree was free while the job waited: a lane commit built by its own build job meanwhile is never run as this job's)
+        j = card(1)
+        moved = dict(TIPS, studio="t" * 40)
+        with mock.patch.object(jobd.Service, "take", lambda s, jj, w: True), mock.patch.object(jobd, "tips", return_value=moved):
+            self.assertEqual(self.svc.card_phase(j, B2), (jobs.moved(TIPS, moved), [], False))
+        with mock.patch.object(jobd.Service, "take", lambda s, jj, w: True), mock.patch.object(jobd, "tips", return_value=TIPS):
+            self.assertIsNone(self.svc.card_phase(j, B2))   # (control: the same tips - the card phase runs)
+
+    def test_a_request_for_a_running_phase_is_refused_by_its_removal(self):
+        j = dict(card(1), holds=["card"])                 # (its card phase runs)
+        self.svc.running[j["id"]] = j
+        jobd.write_atomic(self.S, "running", j["id"] + ".cancel", "at\n")
+        self.svc.cancels()
+        self.assertFalse(os.path.exists(os.path.join(self.S, "running", j["id"] + ".cancel")))
+        self.assertNotIn("cancelled", j)
+
+
+class TheCancelVerb(unittest.TestCase):
+    """(2) the client: `job.sh cancel` of a running job between its phases asks the service (running/<id>.cancel, the wake) and
+    ends on its answer - the result (cancelled) or the request removed (refused). The service and its watcher fed."""
+
+    def setUp(self):
+        self.S = tempfile.mkdtemp(prefix="upg4-cancel-")
+        self.addCleanup(shutil.rmtree, self.S, True)
+        jobd.ensure(self.S)
+        self.j = dict(card(1), holds=[], want="card")
+        jobd.write_atomic(self.S, "running", self.j["id"] + ".json", jobd.json.dumps(self.j))
+
+    def watcher(self, answer):
+        test = self
+
+        class Fed:
+            def __init__(self, *dirs):
+                pass
+
+            def wait(self, *fds):   # (the service's answer, at the first wake after the request)
+                jid = test.j["id"]
+                if answer == "cancel":
+                    jobd.write_atomic(test.S, "done", jid + ".result", jobs.CANCELLED_BETWEEN + "\nlog: toy.log\n")
+                os.remove(os.path.join(test.S, "running", jid + ".cancel"))
+                return [0]
+        return Fed
+
+    def cancel(self, answer):
+        with mock.patch.dict(os.environ, {"JAH_JOBS_ROOT": self.S}), \
+                mock.patch.object(jobd, "service", lambda S: (os.getpid(), "fed")), \
+                mock.patch.object(jobd.os, "kill") as kill, \
+                mock.patch.object(jobd, "Inotify", self.watcher(answer)), \
+                mock.patch("sys.stdout", new_callable=io.StringIO) as out, mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            rc = jobd.cancel([self.j["id"]])
+        return rc, out.getvalue(), err.getvalue(), kill.call_count
+
+    def test_a_job_between_its_phases_is_cancelled(self):
+        self.assertEqual(self.cancel("cancel"), (0, f"cancelled {self.j['id']}\n", "", 1))
+
+    def test_a_phase_that_began_first_is_refused(self):
+        rc, _, err, _ = self.cancel("refuse")
+        self.assertEqual(rc, 2)
+        self.assertIn("next phase began first (never cut)", err)
+
+    def test_control_a_running_phase_is_never_asked(self):
+        jobd.write_atomic(self.S, "running", self.j["id"] + ".json", jobd.json.dumps(dict(self.j, holds=["card"])))
+        rc, _, err, kills = self.cancel("cancel")
+        self.assertEqual((rc, kills), (2, 0))
+        self.assertIn("runs a phase (never cut)", err)
+        self.assertFalse(os.path.exists(os.path.join(self.S, "done", self.j["id"] + ".result")))
+
+
+if __name__ == "__main__":
+    unittest.main()
