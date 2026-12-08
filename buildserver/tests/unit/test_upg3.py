@@ -217,5 +217,39 @@ class AServedRowIsAVerdict(unittest.TestCase):
             self.assertTrue(head.startswith("NO VERDICT: the call answered ZERO rows of 129 selected"), (rc, head))
 
 
+class OneLandingAtATime(Svc):
+    """REDS-C8's land job 20261208T024256.920469Z-132910 rebased, ran its whole check (~2.5 h) and was REFUSED at `spec.sh land`
+    ("NOT A FAST-FORWARD"): TEST-COST-1-B1's land job (landing 99) LANDED while it checked. The cause: Service.schedule set a
+    running job's `holds` to its next phase's grant ALONE, so a land job's first step (take: the build worker for its rebase)
+    dropped THE LANDING, and pick granted it to the next land job. A land job holds THE LANDING from its start to its end."""
+
+    def test_a_second_land_job_waits_while_the_first_runs_its_steps(self):
+        first = jobs.new_job("J-land-1", "land", "/w/reds-c8", TIPS, [], "toy", "at")
+        first.update(holds=["land"], want="build", started="at")   # (take(): its rebase step asks the build worker)
+        self.svc.record(first)
+        with self.svc.lock:
+            self.svc.running[first["id"]] = first
+        second = jobs.new_job("J-land-2", "land", "/w/test-cost-1-b1", TIPS, [], "toy", "at")
+        jobd.write_atomic(self.S, "pending", "J-land-2.json", jobd.json.dumps(second))
+        with mock.patch.object(jobd, "owner_running", return_value=None), mock.patch.object(jobd, "trunk_hold", return_value={}), \
+                mock.patch.object(jobd.threading, "Thread") as th:
+            self.svc.schedule()   # (the build worker granted to the first; the second asks THE LANDING)
+            self.assertEqual(first["holds"], ["build", "land"])
+            self.svc.release(first, "build")
+            first.update(want="card")
+            self.svc.schedule()   # (its check's card phase: still the landing's)
+            self.assertEqual(first["holds"], ["card", "land"])
+            th.assert_not_called()   # (the second never started)
+        self.assertEqual(jobd.where(self.S, "J-land-2"), "pending")
+        self.assertEqual(self.svc.waits["J-land-2"], "waits: the land worker")
+        first["holds"] = []   # (the first ended: THE LANDING free - control, the second starts)
+        with mock.patch.object(jobd, "owner_running", return_value=None), mock.patch.object(jobd, "trunk_hold", return_value={}), \
+                mock.patch.object(jobd.threading, "Thread") as th:
+            with self.svc.lock:
+                self.svc.running.pop(first["id"])
+            self.svc.schedule()
+            th.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

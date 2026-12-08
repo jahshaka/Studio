@@ -689,7 +689,10 @@ class Service:
                 if rj is None:
                     starts.append(g)
                 elif rj.get("want"):   # (a running job's next phase: its worker granted, its thread woken)
-                    rj["holds"] = g["holds"]
+                    # (ADDED to what it holds, never in place of it: a land job keeps THE LANDING from its dry-run to its end - REDS-C8's
+                    # land job 20261208T024256.920469Z-132910 lost it at its first step's grant, and B1's land job landed under its
+                    # 2.5-h check: "NOT A FAST-FORWARD" at its `spec.sh land`; SERVER-UPG-3's fix round)
+                    rj["holds"] = sorted(set(rj.get("holds") or []) | set(g["holds"]))
                     rj.pop("want", None)
                     self.record(rj)
             self.cv.notify_all()
