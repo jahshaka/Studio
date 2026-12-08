@@ -356,7 +356,12 @@ int main(int argc, char **argv)
     for (const Run &r : runs) {
         std::vector<float> drag;
         std::vector<double> cpu;
-        drive(r, true, drag, cpu);
+        // THE READBACKS THE LAW NEEDS (TEST-COST-1 B2, the lead's ruling: each a full HDR target, ~20 ms): the measurement law
+        // on a CLEAN Average run (SSR off / full) is implied by its SPARK twin's - the same SSR mode and pattern on the same
+        // frames, the spark's few unusable pixels added - so only the spark runs and the centre-weighted run (no twin) read
+        // the target back; the clean runs give the spark arms their reference alone
+        const bool readback = r.spark || r.pattern != ExposureMeterPattern::Average;
+        drive(r, readback, drag, cpu);
         int atDrag = -1;
         const float wd = worst(drag, &atDrag);
         float lo = drag[0], hi = drag[0];
@@ -392,7 +397,7 @@ int main(int argc, char **argv)
         // e^( exposure - 2 ), JahHdrMeterResolve_cs), so the measurement the GPU took is recovered from two consecutive
         // A's and compared with the CPU's m of the same frame: within the meter's fixed-point quantum. Red-capable: a
         // meter that skipped samples or that a NaN poisoned parts from the CPU's mean.
-        {
+        if (readback) {
             const double c = std::pow(0.25, 1.0 / 60.0), S = 1024.0 * std::exp(double(kExposure) - 2.0);
             double worstM = 0.0, worstMLag[3] = { 0.0, 0.0, 0.0 };
             int worstAt = -1;
