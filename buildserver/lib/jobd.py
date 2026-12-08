@@ -470,6 +470,16 @@ def install(argv):
     return 0
 
 
+def built_from(tree):
+    """the tree's build stamp (<build dir>/BUILT_FROM, cmake/BuiltFrom.cmake) as text, None when there is none"""
+    import util
+    try:
+        with open(os.path.join(util.build_dir_of(tree), "BUILT_FROM")) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
 def tree_in_use(tree):
     """THE TREE IN USE (SERVER-UPG-2): the line naming the check whose mark <git dir>/jah-check.pid names a live process
     (calls.mark_live - the mark BuiltFrom.cmake refuses a build under, the same liveness), else None"""
@@ -799,11 +809,13 @@ class Service:
 
     def card_phase(self, j, tree):
         """THE CARD PHASE BEGINS (SERVER-UPG-4 (2)): its worker taken (take), then - the tree was free to other jobs while this one
-        waited - the tree's tips checked again. None: it runs; else the job's (head, body, re-queue): cancelled while it waited
-        (NO VERDICT, done), the stop (re-queued), the tree moved (NO VERDICT)."""
+        waited - the tree's tips and its build's stamp checked again (jobs.moved, jobs.rebuilt). None: it runs; else the job's
+        (head, body, re-queue): cancelled while it waited (NO VERDICT, done), the stop (re-queued), the tree moved or rebuilt
+        (NO VERDICT)."""
+        before = built_from(tree)
         if not self.take(j, "card"):
             return (jobs.CANCELLED_BETWEEN, [], False) if j.pop("cancelled", None) else (None, [], True)
-        m = jobs.moved(j["tips"], tips(tree))
+        m = jobs.moved(j["tips"], tips(tree)) or jobs.rebuilt(before, built_from(tree))
         return (m, [], False) if m else None
 
     def release(self, j, w):
