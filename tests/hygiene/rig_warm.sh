@@ -13,6 +13,8 @@
 #   (g) the law's answer (row_boots.py <build>, rows on stdin): a COLD row cold-on alone, an unnamed row both pairs;
 #   (h) rig.sh run wraps its command in the step (row_boots.py --warm);
 #   (k) a cold row's cold-on is asked for the cold rows the run reaches alone (--cold-of; REDS-C2: one row primed all 37);
+#   (p) a command that names NO row (a measuring script) gets both boot pairs at the build its words name, no cold-on, and
+#       says so (SERVER-UPG-7's final read: it got none - fresh_home.sh --warm refuses a cold cache);
 #   (m) a RELATIVE ctest --test-dir names its rows (warmed and built), a selection that cannot be read is REFUSED;
 #   (n) a RELATIVE direct binary path builds its target; a program path that resolves to nothing is REFUSED;
 #   (o) a long call BUILDS the warm-up's binaries BEFORE its hold (row_boots.py --build-first; the lead's ruling 27 (b)) and its
@@ -75,6 +77,13 @@ go ctest -R '^c1$'; rc=$?
 [ $rc = 0 ] && [ "$(log)" = "warm $T/b --only cold-on --cold-of c1 root=$T/store|row-c1|" ] \
     && ok "(k) a COLD row run by ctest: cold-on asked for THAT row alone (--cold-of c1), never every cold row" \
     || bad "(k) rc $rc, log '$(log)' (want cold-on --cold-of c1, then row-c1)"
+mkdir -p "$T/b/bin" && : > "$T/b/bin/jahlab" && printf 'default all\n' > "$T/b/build.ninja"
+go sh -c "echo script-ran >> $L" "$T/b/bin/jahlab"; rc=$?
+[ $rc = 0 ] && [ "$(log)" = "warm $T/b --only app-off,app-on,engine-off,engine-on root=$T/store|script-ran|" ] \
+    && grep -q "names no row (no ctest, no row-env.sh): both boot pairs warmed for $T/b, no cold-on" "$T/out" \
+    && ok "(p) a script that names no row: both boot pairs at its jahlab's build, no cold-on, said" \
+    || bad "(p) rc $rc, log '$(log)' $(tr '\n' '|' < "$T/out")"
+rm -rf "$T/b/bin" "$T/b/build.ninja"
 grep -q 'row_boots.py" --warm -- ' "$S/rig.sh" && ok "(h) rig.sh run puts the step inside its hold" || bad "(h) rig.sh has no row_boots.py --warm"
 # (l) A SHORT HOLD HOLDS ONLY ITS ROW (LANE-R-TOOLS-2; P1-NRC1-S5: a cold warm-up inside a `--short 60` hold held the card 111 s):
 # the tree's rig.sh run on a FAKE X server (a script named Xvfb on PATH, its lock files in a private JAH_RIG_XDIR) and a FAKE lock
