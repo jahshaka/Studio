@@ -1643,16 +1643,21 @@ jah_no_display(engine.gather_nee_uniform)
 # gain integrates a white field to 1 (g = N and a geometric normal tilted 15 degrees): the shipped jah_reflect_draw.glsl,
 # jah_gather_nee.glsl and jah_rq_emitters.glsl compiled as C++ (the shim), rq_reflect.comp's gate and combination modelled;
 # the laws and the quadratures' own bound in test_reflect_mis.cpp. CPU only (-O2: the quadratures draw millions of times).
+# (g) (stage 3: the image drawn by the glint's own lobe) takes the glint from the fork's shipped JahBrdf / JahSpecularAlbedo
+# (jahSpecularLobe, jahSphereLightWiden) on irisgl's shipped table.
 add_executable(test_reflect_mis test_reflect_mis.cpp)
 set_target_properties(test_reflect_mis PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_compile_options(test_reflect_mis PRIVATE -O2)
 # (jah_rq_emitters.glsl includes jah_gather_nee.glsl by name: found here, its guard already defined by the shim's text)
-target_include_directories(test_reflect_mis PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include)
+target_include_directories(test_reflect_mis PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include
+                                                    ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
 jah_glsl_as_cpp(test_reflect_mis OUT jah_reflect_mis_texts.h
     PIECES "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_reflect_draw.glsl"
            "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_gather_nee.glsl"
            "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_rq_emitters.glsl"
-    OUT_PARAMS 1 ARRAYS 0 OUT_VEC3 2 OUT_BOOL 2)
+           "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahBrdf_piece_all.any"
+           "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs/Any/JahSpecularAlbedo_piece_all.any"
+    OUT_PARAMS 13 ARRAYS 0 OUT_VEC3 2 OUT_BOOL 2)
 add_test(NAME engine.reflect_mis_expectation COMMAND test_reflect_mis mis)
 add_test(NAME engine.reflect_white_furnace COMMAND test_reflect_mis furnace)
 set_tests_properties(engine.reflect_mis_expectation engine.reflect_white_furnace PROPERTIES TIMEOUT 60 LABELS "engine")
