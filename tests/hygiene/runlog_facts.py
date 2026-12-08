@@ -207,10 +207,11 @@ with tempfile.TemporaryDirectory(prefix="runlog-sessionrun-") as tmp:
                 '  case $v in need) [[ ",$JAH_SESSION_PASSED," == *,a,* ]] || { echo "ARM $row.$v NOTRUN 0 behind $row.a"; continue; } ;; esac\n'
                 '  echo "ARM-BEGIN $row.$v"\n'
                 '  case $v in hang) exec sleep 30 ;; crash) kill -SEGV $$ ;; esac\n'
+                '  [ $v = bad ] && { echo "ARM $row.$v FAIL 1"; red=1; continue; }\n'
                 '  echo "ARM $row.$v PASS 1"\n'
                 '  JAH_SESSION_PASSED=${JAH_SESSION_PASSED:+$JAH_SESSION_PASSED,}$v\n'
                 'done\n'
-                '[[ " $* " == *" tear "* ]] && exit 7\nexit 0\n')
+                '[[ " $* " == *" tear "* ]] && exit 7\nexit ${red:-0}\n')
     os.chmod(fix, 0o755)
     def runner(*verdicts):
         p = subprocess.run([sys.executable, "-I", session_run, "--row", "toy.s", "--class", "engine", "--cap", "2", "--",
@@ -233,6 +234,9 @@ with tempfile.TemporaryDirectory(prefix="runlog-sessionrun-") as tmp:
     rc, got, out = runner("a", "need")
     want(rc == 0 and got == {"a": "PASS", "need": "PASS"} and out.count("boot (") == 1 and out.splitlines()[-1] == "toy.s: PASSED",
          "(7) a clean session is ONE boot and ends `<row>: PASSED` (%s)" % got)
+    rc, got, out = runner("a", "bad", "need")
+    want(rc == 1 and got == {"a": "PASS", "bad": "FAIL", "need": "PASS"} and "outside every verdict" not in out,
+         "(7) a verdict's own FAIL explains its process's red exit: no fault outside every verdict is printed (%s)" % got)
     rc, got, out = runner("a", "crash", "tear")
     want(rc == 1 and got == {"a": "PASS", "crash": "CRASH", "tear": "PASS"}
          and "FAIL: session_run: the process ended exit 7 outside every verdict" in out,

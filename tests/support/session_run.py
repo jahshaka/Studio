@@ -13,8 +13,9 @@ that CRASHES or TIMES OUT never takes the verdicts after it with it:
     budget itself is judged on the verdict's price (row_budget.over, call 9);
   * then the process is RESTARTED with the verdicts after that one, the verdicts that passed so far handed over in
     JAH_SESSION_PASSED (comma-separated short names: session.h reads it, so a dependant of a passed verdict still runs);
-  * a process that ends with no verdict begun and unended is not restarted; if it ended red (a fault before its first
-    verdict, between two, or at teardown - after a restart too) the runner prints `FAIL: session_run: the process ended <how>
+  * a process that ends with no verdict begun and unended is not restarted; if it ended red with no verdict of its own red to
+    explain it, or killed by a signal (a fault before its first verdict, between two, or at teardown - after a restart too),
+    the runner prints `FAIL: session_run: the process ended <how>
     outside every verdict` - a red of its own, never hidden behind a verdict (the run log records it as the row's
     `outside`), and what the process left unrun is the run log's NOTRUN.
 The last line is `<row>: PASSED` or `<row>: FAILED (<n>)`; exit 0 only when every declared verdict printed PASS.
@@ -50,7 +51,7 @@ def run_once(cmd, todo, row, cap, passed, result):
     p = subprocess.Popen(cmd + todo, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, start_new_session=True)
     sel = selectors.DefaultSelector()
     sel.register(p.stdout, selectors.EVENT_READ)
-    cur, t0, buf, killed = None, 0.0, b"", False
+    cur, t0, buf, killed, red = None, 0.0, b"", False, False   # red: a verdict of THIS process did not pass
     while True:
         wait = None if cur is None else max(0.0, cap - (time.monotonic() - t0))
         if cur is not None and wait == 0.0 and not killed:
@@ -77,14 +78,18 @@ def run_once(cmd, todo, row, cap, passed, result):
                 result[v] = m.group(2)
                 if m.group(2) == "PASS":
                     passed.append(v)
+                else:
+                    red = True
                 if m.group(1) == cur:
                     cur = None
     if buf:
         say(buf.decode(errors="replace"))
     rc = p.wait()
     if cur is None:
-        if rc != 0:   # A FAULT OUTSIDE EVERY VERDICT (before the first, between two, at teardown) is a red of its own, never
-            # hidden behind a verdict: a FAIL line outside every span (the run log records it as the row's `outside`)
+        # A FAULT OUTSIDE EVERY VERDICT (before the first, between two, at teardown) is a red of its own, never hidden behind
+        # a verdict: a FAIL line outside every span (the run log records it as the row's `outside`) - a death by a signal
+        # always, a red exit unless a verdict of this process did not pass (the fixture's own exit code says that verdict)
+        if rc < 0 or (rc != 0 and not red):
             result[""] = "FAIL"
             say("FAIL: session_run: the process ended %s outside every verdict" % (("killed by signal %d" % -rc) if rc < 0
                                                                                    else ("exit %d" % rc)))
