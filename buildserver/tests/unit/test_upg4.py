@@ -166,11 +166,14 @@ class AJobBetweenItsPhasesCancels(Svc):
 
 
 class TheLandJobsPriceStepReadsTheDeclaredReds(Svc):
-    """the lead's ruling on FINAL-READ-acb61ee7d: the price step never read OPEN_REDS, so a lane's own verdict over its budget was
-    RED at its land job though lead main's committed table declared it. The price step of a land job (`own` given) reads the table
-    (committed_declared, fed here) and lists a declared price DECLARED; unread, every own price over budget is RED and said."""
+    """the lead's rulings on FINAL-READ-acb61ee7d and of 2026-12-08: a land job's price step (`own` given) reads lead main's
+    committed OPEN_REDS with each row's measured cell (committed_declared, fed here). A declared price of the lane's OWN row is
+    DECLARED only when the row RAN in the land job (`ran`: the check's rows less its declared skip) no worse than its declared
+    number; unread, every own price over budget is RED and said."""
 
-    def step(self, decl):
+    CELL = "2026-12-08 TEST-COST-1-D: 13.53 s against 10 s · 2026-12-08 TEST-COST-1-B2: 11.92 s at quiet load"
+
+    def step(self, decl, ran):
         def spawn(job, cmd, log, cwd, out=None):
             with open(cmd[-1], "w") as f:
                 jobd.json.dump({"over": [["gi.bounce_series.high::fade", 11.92, 10.0]]}, f)
@@ -178,20 +181,28 @@ class TheLandJobsPriceStepReadsTheDeclaredReds(Svc):
         self.svc.spawn = spawn
         row = {"gi.bounce_series.high"}
         with mock.patch.object(jobd, "committed_declared", return_value=decl) as read:
-            got = self.svc.price_step({"id": "J-land"}, os.path.join(self.S, "logs", "x.log"), B2, own=row, mine=set())
+            got = self.svc.price_step({"id": "J-land"}, os.path.join(self.S, "logs", "x.log"), B2, own=row, mine=row, ran=ran)
             listing = self.svc.price_step({"id": "J-card"}, os.path.join(self.S, "logs", "y.log"), B2, mine=row)
         self.assertEqual(read.call_count, 1)   # (a land job's step alone reads lead main)
         self.assertEqual(listing, (False, ["OVER gi.bounce_series.high::fade 11.92 > 10"]))
         return got
 
-    def test_a_declared_verdict_is_listed_not_red(self):
-        self.assertEqual(self.step({"gi.bounce_series.high.fade (over its budget)": {"line": 17}}),
-                         (False, ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED"]))
+    def test_a_declared_verdict_that_ran_no_worse_is_listed_not_red(self):
+        decl = {"gi.bounce_series.high.fade (over its budget)": {"line": 17, "measured": self.CELL}}
+        self.assertEqual(self.step(decl, {"gi.bounce_series.high"}),
+                         (False, ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED at 11.92 s"]))
+
+    def test_a_declared_verdict_the_land_job_skipped_is_red(self):
+        decl = {"gi.bounce_series.high.fade (over its budget)": {"line": 17, "measured": self.CELL}}
+        red, lines = self.step(decl, set())
+        self.assertTrue(red)
+        self.assertIn("not run by its land job: RED", lines[0])
 
     def test_an_undeclared_verdict_is_red(self):
-        self.assertEqual(self.step({"gi.bounce_series.epic.fade (over its budget)": {"line": 16}}),
+        self.assertEqual(self.step({"gi.bounce_series.epic.fade (over its budget)": {"line": 16, "measured": self.CELL}},
+                                   {"gi.bounce_series.high"}),
                          (True, ["OVER gi.bounce_series.high::fade 11.92 > 10 - the lane's own row: RED"]))
-        red, lines = self.step(None)   # (lead main unreadable: every own price over budget is the lane's, said)
+        red, lines = self.step(None, {"gi.bounce_series.high"})   # (lead main unreadable: the lane's, said)
         self.assertTrue(red)
         self.assertIn("could not be read", lines[-1])
 

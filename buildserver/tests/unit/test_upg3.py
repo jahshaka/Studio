@@ -143,7 +143,7 @@ class OverLinesOfTheJobsOwnRows(Svc):
                 self.steps.append(name)
                 o = {"dry-run": {"seq": 7, "result": True, "objections": [], "on_trunk": True},
                      "check": {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 2, "served": 0, "own": self.own,
-                                       "selected": ["a.ran", "f.own"]}},
+                                       "selected": ["a.ran", "f.own"], "declared_skip": self.skip}},
                      "code-whole": {"rec": {"id": "w", "v": 2, "exit": 0, "ran": 3, "served": 0}},
                      "warm": {"parent": "P", "tip": "d" * 40}}.get(name, {})
                 with open(cmd[cmd.index("--json") + 1], "w") as f:
@@ -155,6 +155,7 @@ class OverLinesOfTheJobsOwnRows(Svc):
         self.svc.build_phase = lambda *a: (None, [])
         self.svc.rows_step = lambda *a, **k: (0, [], None)
         self.own = []
+        self.skip = {}
         p = mock.patch.object(jobd, "committed_declared", return_value={})   # (lead main's committed table, fed: declares nothing)
         p.start()
         self.addCleanup(p.stop)
@@ -202,6 +203,25 @@ class OverLinesOfTheJobsOwnRows(Svc):
         head, body, _ = self.svc.land(dict(j, id=jobs.job_id("20261208T050002.000000Z", 402)), os.path.join(self.S, "logs", "y.log"),
                                       "/t", "LANE-X")
         self.assertEqual((head, self.overs(body)), ("RED", ["OVER f.own 13 > 10 - the lane's own row: RED"]))
+
+    def test_a_land_job_reds_its_own_declared_row_unless_it_ran_no_worse(self):
+        # (SERVER-UPG-4, the lead's ruling of 2026-12-08: a DECLARED price of a row the lane's diff reaches must have RUN in the land
+        # job - its check's `declared_skip` did not - and be no worse than its declared number; a DECLARED line is never a red line)
+        self.own = ["f.own"]
+        decl = {"f.own (over its budget)": {"line": 9, "measured": "2026-12-08 the price step: 13 s against 10 s"},
+                "a.ran (over its budget)": {"line": 8, "measured": "11 s"}}
+        runs = iter(range(403, 410))
+
+        def land():
+            j = jobs.new_job(jobs.job_id("20261208T050003.000000Z", next(runs)), "land", "/t", {"studio": "s" * 40}, [], "toy", "at")
+            with mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}), \
+                    mock.patch.object(jobd, "committed_declared", return_value=decl):
+                head, body, _ = self.svc.land(j, os.path.join(self.S, "logs", f"{j['id']}.log"), "/t", "LANE-X")
+            return head, self.overs(body)
+        self.skip = {"f.own": "SPECS/OPEN_REDS.md:9"}   # (the landing check skipped the lane's own declared row)
+        self.assertEqual(land(), ("RED", ["OVER f.own 13 > 10 - the lane's own row, DECLARED but not run by its land job: RED"]))
+        self.skip = {}                                  # (it ran, at its declared 13 s: DECLARED; a.ran is not the lane's: quiet)
+        self.assertEqual(land(), ("PASS", ["OVER a.ran 12 > 10 - DECLARED", "OVER f.own 13 > 10 - DECLARED at 13 s"]))
 
 
 class AServedRowIsAVerdict(unittest.TestCase):
