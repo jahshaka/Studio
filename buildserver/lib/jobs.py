@@ -167,10 +167,17 @@ def fixer(job):
     return job.get("fixes") is not None or (job["kind"] == "land" and fixes_of(job.get("args")) is not None)
 
 
-def rank(job):
-    """THE ORDER BEFORE THE ARRIVAL: a RED's fixer first (PROCESS § 3 box (5)), then a short card job, then the rest, the full
-    job's slices last (it yields between slices to every waiting card job)."""
-    return 0 if fixer(job) else 1 if is_short(job) else 3 if sliced(job) else 2
+def rank(job, w):
+    """THE ORDER BEFORE THE ARRIVAL, of `job` asking the worker `w`: a RED's fixer first (PROCESS § 3 box (5)), then a short card
+    job's CARD phase, then a land job's step, then the rest, the full job's slices last (it yields between slices to every waiting
+    card job). A short card job's BUILD phase is an ordinary build, behind a landing's step (SERVER-UPG-6, the lead 2026-12-08:
+    land job 20261208T113437.258548Z-3345987 read "waits: the build worker" from 11:34 past 14:37 while short card jobs' build
+    phases - one of them a 36-row cold warm-up - took the build worker ahead of it, rank 1 before 2, one after another)."""
+    if fixer(job):
+        return 0
+    if is_short(job):
+        return 1 if w == "card" else 3
+    return 2 if job["kind"] == "land" else 4 if sliced(job) else 3
 
 
 def holds(job):
@@ -281,7 +288,7 @@ def pick(pending, running, owner, hold=None):
     in_use.update({trunk_of(j): j["id"] for j in running if trunk_of(j) and not j.get("want")})
     mid_slice = any(sliced(j) and "card" in holds(j) for j in running)
     cands = sorted([(j, True) for j in pending] + [(j, False) for j in running if j.get("want")],
-                   key=lambda c: (rank(c[0]), c[0]["id"]))
+                   key=lambda c: (rank(c[0], phases(c[0])[0] if c[1] else c[0]["want"]), c[0]["id"]))
     grants, waits, held = [], {}, set()
     for j, new in cands:
         w = phases(j)[0] if new else j["want"]
