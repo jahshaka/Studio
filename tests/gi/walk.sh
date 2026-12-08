@@ -92,12 +92,9 @@ walk() {   # scene, source flags (one word), settle (frames, or a lab line: `res
         if [ -n "${SNAP:-}" ]; then rm -rf "$ROOT/shadercache"; cp -a "$SNAP" "$ROOT/shadercache"; fi
         # (the window after the stop: 8 frames - the stop frame's history count, the door's mask, comes back a few
         # frames late; M1 and the hitch law read the trail, the moving frames, only)
-        # MEASURE ARM (RE1-S6 bucket, reverted by a later commit): the frozen arm's gather 12 frames late
-        local marm="arm cards.gatherLate 0"; [ "$arm" = frozen ] && marm="arm cards.gatherLate 12"
-        printf '%s\n' "$marm" > "$WD/$scene-$arm.lab"
         printf 'camera %s,%s\n%s\nstillness teleport:%s,%s/hold:1/walk:%s,%s:%d%s 8 trail=%d %s=%s-%s%s out=%s-%s\nstatus\nquit\n' \
             "$s" "$t0" "$settle" "$s" "$t0" "$e" "$t1" "$n" "$extra" "$trail" "$dk" "$scene" "$arm" "$f" "$scene" "$arm" \
-            >> "$WD/$scene-$arm.lab"
+            > "$WD/$scene-$arm.lab"
         session "$scene-$arm" $src || return 1
         [ "$arm" = live ] && work "$scene" "$WD/$scene-$arm.log"
     done
@@ -240,7 +237,7 @@ if [ "$MODE" = "--glass" ]; then   # gi.walk_glass: the session (the usage above
     verdict_run live glass_live
     verdict_needs frozen live && verdict_run frozen glass_frozen
     verdict_needs frozen2 frozen && verdict_run frozen2 glass_frozen2
-    : # MEASURE ARM (RE1-S6 bucket): the dumps kept - rm -rf "$WD/data/stillness/dump-"* "$WD/cache.snap"   # the three walks' dumps (~270 MB a walk) and the snapshot, once printed
+    rm -rf "$WD/data/stillness/dump-"* "$WD/cache.snap"   # the three walks' dumps (~270 MB a walk) and the snapshot, once printed
     session_end
 fi
 echo "FAIL: walk.sh: unknown mode '$MODE' (--court, --glass, --area, --bistro)"
