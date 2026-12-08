@@ -1242,15 +1242,18 @@ def declared_judged(tree, rec):
     own reader: gate.committed - `git archive` of lead main, never the working copy; reds.declared - the one table by exact name),
     judged by THE LAND GATE's OWN judgement (gate.judge_declared: a banded row inside its band at the record it ran red in, the
     tree's tip or the one it was served red from): None passes, a why is the member's own red. None when lead main cannot be
-    read (the lead's ruling on FINAL-READ-a601cd083 point 1: never a second, name-only copy)."""
+    read (the lead's ruling on FINAL-READ-a601cd083 point 1: never a second, name-only copy). A red of the lane's OWN rows (the
+    record's `own`: the rows its diff adds or reaches through their own files) is never handed to the judgement - declared or
+    not, it is the job's red (SPECS/REDS_SYSTEM_1_SPEC.md C4, the owner's: never a lane's own red carried through)."""
     import gate
     import util
     decl = committed_declared()
     if decl is None:
         return None
     P, tip, out = util.Paths(), tips(tree)["studio"], {}
+    own = set(rec.get("own") or ())
     for red in rec.get("reds") or []:
-        if red in decl:
+        if red in decl and red not in own:
             ok, line = gate.judge_declared(P, red, decl, tree, tip, (rec.get("sreds") or {}).get(red))
             out[red] = None if ok else line.strip()
     return out
