@@ -179,9 +179,21 @@ int main(int argc, char **argv)
         std::printf("FAIL: the floor and the casters\nshadow.lamp_still_caster: FAILED (1)\n");
         return 1;
     }
+    // MEASURING ARM (LAMP-SHADOW-1, reverted by the next commit): the env's lamp height and photon-room's sealed shell
+    {
+        const float t = 0.3f, h = 4.0f, top = 8.0f;
+        const auto shell = [&](float x0, float y0, float z0, float x1, float y1, float z1) {
+            return place(enginetest::unitCubeMesh(), floorMat, Vec3(0.5f * (x0 + x1), 0.5f * (y0 + y1), 0.5f * (z0 + z1)),
+                         Vec3(x1 - x0, y1 - y0, z1 - z0)) != 0;
+        };
+        const bool okShell = shell(-h - t, top, -h - t, h + t, top + t, h + t) && shell(-h - t, 0, -h - t, -h, top, h + t) &&
+                             shell(h, 0, -h - t, h + t, top, h + t) && shell(-h, 0, -h - t, h, top, -h) &&
+                             shell(-h, 0, h, h, top, h + t);
+        std::printf("ARM: the lamp at 6 m and the sealed shell (%s)\n", okShell ? "built" : "FAILED");
+    }
     float sh[27] = { 0 };   // no sky, no ambient
     scene->setAmbientSh(sh);
-    const Vec3 lampAt(0.0f, 3.0f, 0.0f);
+    const Vec3 lampAt(0.0f, 6.0f, 0.0f);
     const NodeId lamp = scene->createNode();
     scene->setNodeTransform(lamp, lampAt, Quat(), Vec3(1, 1, 1));
     LightDesc ld;
@@ -216,7 +228,7 @@ int main(int argc, char **argv)
     struct Read { double box = 0.0, torus = 0.0, control = 0.0; };
     const auto read = [&](Read &r) {
         return view->readPixelsHdr(img) && img.width >= 64u && img.height >= 64u && squareMax(0.0f, 0.0f, 0.15f, r.box) &&
-               squareMax(0.0f, -1.875f, 0.1f, r.torus) && pixel(1.5f, 0.0f, r.control);
+               squareMax(0.0f, -1.3043f, 0.1f, r.torus) && pixel(1.5f, 0.0f, r.control);
     };
     // past the clear-strategy flip's debounce (kShadowClearFlipDebounceFrames presented frames) and the cached map's one
     // render; then two reads a settle apart must agree (the engine has no wall clock)
