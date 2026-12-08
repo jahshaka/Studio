@@ -116,6 +116,29 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
         self.assertIn(f"{ATOM[1]}: red, declared but its judgement refuses it: {why}", words)
         self.assertEqual(len([w for w in words if "DECLARED in lead main" in w]), 2)
 
+    def test_the_service_judges_a_declared_red_by_its_band(self):
+        # (FINAL-READ-7ec2812ed's assertion: jobd.declared_judged asks the LAND GATE's judgement - a banded declared row outside its
+        # band at the record it ran red in is the job's RED; inside it passes. Its flip, a name-only judgement, goes red here.)
+        import reds
+        import util
+        L = tempfile.mkdtemp(prefix="upg-lead-")
+        self.addCleanup(shutil.rmtree, L, True)
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        os.makedirs(os.path.join(L, "SPECS"))
+        head = "| " + " | ".join(reds.COLUMNS) + " |\n|" + "---|" * len(reds.COLUMNS) + "\n"
+        with open(os.path.join(L, "SPECS", "OPEN_REDS.md"), "w") as f:
+            f.write("# toy\n\n" + head + f"| {ATOM[0]} | law | 1 | 2026-12-01 | RED B | 1.1 | luma 0.1..0.2 ratio |\n")
+        for a in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "toy"]):
+            subprocess.run(["git", "-C", L, *a], check=True, capture_output=True, env=env, stdin=subprocess.DEVNULL)
+        rec = dict(REC, reds=[ATOM[0]], sreds={})
+        for value, want in ((0.35, "REFUSE row: atom.cut_closed.multi_mesh moved out of its band luma 0.1..0.2 ratio: 0.35"),
+                            (0.15, None)):
+            with mock.patch.object(jobd, "LEAD", L), mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}), \
+                    mock.patch.object(util, "records", return_value={ATOM[0]: {"laws": {"luma": {"value": value, "unit": "ratio"}}}}):
+                got = jobd.declared_judged("/nonexistent", rec)
+            self.assertEqual(got, {ATOM[0]: want}, value)
+            self.assertEqual(jobs.test_verdict(1, rec, declared=got)[0], "RED" if want else "PASS")
+
     def test_declared_reds_reads_lead_mains_commit_never_the_working_copy(self):
         import reds
         L = tempfile.mkdtemp(prefix="upg-lead-")
