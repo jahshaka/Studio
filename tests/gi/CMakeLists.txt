@@ -1632,7 +1632,7 @@ endif()
 # a card texel), the floor's card read at 1 mm .. 10 texels from each edge at rho E within one code; its controls: a hit
 # in a straddling texel, the interior at the law (card_edge_furnace.sh says the law, the controls and the base).
 if(TARGET jahlab)
-    jah_gpu_row(gi.card_edge_furnace CLASS engine FRAMES 120
+    jah_gpu_row(gi.card_edge_furnace CLASS engine FRAMES 131
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/card_edge_furnace.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/card_edge_furnace
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
