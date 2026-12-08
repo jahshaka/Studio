@@ -21,7 +21,10 @@
 # raster's anti-aliased pixel differ by up to the edge's whole contrast, which is the trace's resolution, not a defect
 # (the spec's floor: "one trace texel at an edge"). MEASURED: the floor's lines in the mirror sit 0.25-0.5 px off the
 # mirrored view's in y (the best bilinear alignment dx 0, dy +0.25..0.5: mean 6.79 against 7.81 codes unshifted) - under
-# one pixel, inside the band and the 2x2 box below; its cause is UNVERIFIED (reported to the lead).
+# one pixel, inside the band and the 2x2 box below. ITS CAUSE (FLAT-MIRROR-1 stage 5, spikes/flat-mirror-1/s5): the view
+# rays' origin lift along the normal (jah_ray_origin.glsl jahViewDrawnBound, 2.2 footprints x the eye's distance)
+# parallel-shifts the reflected line - dy -0.56 / -0.44 / -0.19 px by the floor's distance, -0.06 under the arm
+# rays.originCut 0; .edges PRINTS it (flat_mirror.py best_dy), never gates it: its fix is stage 5b's (the architect's Q1).
 # THE LAWS, one row a proof (flat_mirror.py says each in full):
 #   image (rtreflect.flat_mirror.image; RULINGS.md 1): on 2x2-box-filtered pictures, the share of mirror px over 2 codes
 #     |A - B| (the mean over the two holds) <= THE SAME RUN's NOISE PAIR's share over 2 codes, the map

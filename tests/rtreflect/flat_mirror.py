@@ -162,6 +162,25 @@ def law_image(shots):
     return 0
 
 
+def best_dy(A, B, m):
+    """THE MIRROR's VERTICAL OFFSET, PRINTED, NEVER A GATE (FLAT-MIRROR-1 stage 5; the architect's Q1 decision,
+    spikes/peers/questions/q1-mirror-origin-lift/architect-1.md): the dy in [-1, 1] px (1/16 steps) whose bilinear shift of
+    the mirrored view B best aligns it with the real view's mirror A over the floor px `m` (the mean |A - B| in codes). The
+    view rays' origin lift along the normal (jah_ray_origin.glsl jahViewDrawnBound) parallel-shifts the reflected line:
+    measured dy -0.56 / -0.44 / -0.19 px by distance at 480x270, -0.06 with the lift off (spikes/flat-mirror-1/s5); its fix
+    is stage 5b's."""
+    best = (None, 0.0)
+    for k in range(-16, 17):
+        dy = k / 16.0
+        y0 = int(math.floor(dy))
+        f = dy - y0
+        Bs = (1.0 - f) * np.roll(B, -y0, 0) + f * np.roll(B, -(y0 + 1), 0)
+        e = codes(A, Bs)[m].mean()
+        if best[0] is None or e < best[0]:
+            best = (e, dy)
+    return best
+
+
 def law_edges(shots):
     A1, A2, B1, B2, M, lab, band = held(shots)
     a1, a2, b1, b2 = box(A1), box(A2), box(B1), box(B2)
@@ -180,6 +199,11 @@ def law_edges(shots):
     print('the mirrored checker: %d floor px outside one trace texel of its analytic edges, %d px over 2 codes (max %.1f); '
           'the bar: the noise pair\'s own %d + 3 sqrt(%d + 1) = %.1f; inside the band %d px, %d over 2 codes (information)' % (
               m.sum(), over.sum(), d1[m].max(), k, k, bar, inband.sum(), (inband & (d1 > 2)).sum()))
+    fl = M & ((lab == 1) | (lab == 2))
+    e0 = codes(A1, B1)[fl].mean()
+    e, dy = best_dy(A1, B1, fl)
+    print('the mirror\'s vertical offset (printed, no gate): the best dy %+.4f px over the floor\'s %d mirror px (mean %.2f '
+          'codes, %.2f unshifted)' % (dy, fl.sum(), e, e0))
     if over.sum() > bar:
         ys, xs = np.nonzero(over)
         print('FAIL: %d floor px off the checker\'s edges by more than 2 codes, past their noise (the first at x %d y %d)' % (
