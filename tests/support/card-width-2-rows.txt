@@ -38,7 +38,6 @@ gi.feedback_closed_box.lamp.down
 gi.feedback_closed_box.lamp.up
 gi.feedback_closed_box.room
 gi.feedback_closed_box.scroll
-gi.feedback_facing_pair.down
 gi.field_oracle_marks
 gi.field_oracle_shells
 gi.fog_far_hall

@@ -38,15 +38,17 @@
 # old K_max 512 + the rest's start, and since 11-2 (8) the glass holds ~1,000 rest frames in - "eref held at frame 601 of
 # 600"). No frame count holds a rest (K_max deleted, the rest stops each texel by its own standard error), so the window is
 # the OBSERVATION SPAN the law asks the hold inside, sized under the row's 45-s law - never a physics bound.
-# SPLIT BY PROOF (the two 1,200-frame windows no longer fit one row): .ref (the reference session and ITS OWN laws - held,
-# no capped texel, no rise; FIXTURES_SETUP) then .step (the step session's same laws and (e) against the reference).
-# usage: lamp_step_held.sh <jahlab> <work dir> ref|step
+# ONE SESSION, A VERDICT PER PROOF (TEST-COST-1 B2; tests/support/session.sh; the row rtreflect.lamp_step_held, its
+# verdicts by its split rows' names, call 8): ref (the reference session and ITS OWN laws - held, no capped texel, no rise)
+# then step (the step session's same laws and (e) against the reference; NOT RUN behind ref). Two jahlab sessions, as the
+# split's two rows: they share nothing but the work dir (the two settles differ by arm: never one).
+# usage: lamp_step_held.sh <jahlab> <work dir>
 set -u
-LAB=${1:?jahlab}; WD=${2:?work dir}; PART=${3:?ref or step}
+LAB=${1:?jahlab}; WD=${2:?work dir}
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
-case "$PART" in ref) rm -rf "$WD"; mkdir -p "$WD" ;; step) [ -f "$WD/data/stillness/eref.tsv" ] || {
-    echo "FAIL: no reference session in $WD (rtreflect.lamp_step_held.ref writes it)"; exit 1; } ;;
-    *) echo "FAIL: the part is ref or step, not '$PART'"; exit 2 ;; esac
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../support/session.sh" rtreflect.lamp_step_held
+rm -rf "$WD"; mkdir -p "$WD"
 POSE=1.5,1.8,3.4,1.5,0.5,-3
 WIN=1200
 # the step and its reference, each through the door at the stop's pose (a teleport to the pose it stands at: no move;
@@ -55,19 +57,18 @@ printf 'routes gather reflection store\ncamera %s\nrest 1200\nlamp lamp intensit
     "$POSE" "$POSE" "$WIN" > "$WD/step.lab"
 printf 'routes gather reflection store\ncamera %s\nlamp lamp intensity 8.16\nstillness teleport:%s/hold:20 %s out=eref\nshot e-ref\nstatus\nquit\n' \
     "$POSE" "$POSE" "$WIN" > "$WD/ref.lab"
-for run in $PART; do
+part() {   # ref | step: its session, then its judgement
+    local run=$1 rc
     sed -i '1i row aaDesktop 0' "$WD/$run.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
     "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-glass --script "$WD/$run.lab" \
         > "$WD/$run.log" 2>&1
     rc=$?
     grep -E '^LAB (REST|END)' "$WD/$run.log" | sed "s/^/  $run: /"
-    [ $rc -eq 0 ] || { echo "FAIL: jahlab ($run) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR' "$WD/$run.log" | head; tail -5 "$WD/$run.log"; exit 1; }
-done
-HERE=$(cd "$(dirname "$0")" && pwd)
-# EACH PART JUDGES ITS OWN SESSION (the final read, the lead's ruling: one row per proof): .ref the reference session's
-# laws (held inside its window, no capped texel at the hold, no rise from the rest's settle); .step the step session's
+    [ $rc -eq 0 ] || { echo "FAIL: jahlab ($run) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR' "$WD/$run.log" | head; tail -5 "$WD/$run.log"; return 1; }
+# EACH VERDICT JUDGES ITS OWN SESSION (the final read, the lead's ruling: one verdict per proof): ref the reference session's
+# laws (held inside its window, no capped texel at the hold, no rise from the rest's settle); step the step session's
 # same laws and (e) - LAW 1 / LAW 2 against the reference's held picture.
-python3 -I - "$WD" "$WIN" "$HERE/../support" "$PART" <<'PY'
+python3 -I - "$WD" "$WIN" "$HERE/../support" "$run" <<'PY'
 import csv, os, sys
 wd, win, part = sys.argv[1], int(sys.argv[2]), sys.argv[4]
 sys.path.insert(0, sys.argv[3])
@@ -155,3 +156,7 @@ for f in fails: print("FAIL:", f)
 print("rtreflect.lamp_step_held.%s: %s" % (part, "FAIL" if fails else "PASS"))
 sys.exit(1 if fails else 0)
 PY
+}
+verdict_run ref part ref
+verdict_needs step ref && verdict_run step part step
+session_end

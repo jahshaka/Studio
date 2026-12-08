@@ -9,14 +9,16 @@ engine/src/ComputeRecord.cpp readComputeLayer) - is checked against the bytes pr
 allocation. The layers here are VALID STORED FILES (a zstd frame, the manifest's length, hash and raw size rewritten to
 match) whose CONTENT lies: the checks the stored form has (the hash, zstd's checksum) pass, the loaders' own decide.
 THE BOOTS (jahengine, script_compressed.js - shadercache.compressed's boot: a Pbs floor and the voxel GI, so every layer
-has entries - each a process of its own, BOUNDED at 15 s against its ~2 s, on a cache directory of the part's own:
-JAHSHAKA_SHADER_CACHE_DIR, never the box's shared cache). THE ROW IS SPLIT BY PROOF (CODING_RULES 5: an engine row's
-class budget is 10 s; seven boots were 14 s), ONE CHAIN on one cache's bytes (CODING_RULES 6):
-  `cold` (the FIXTURES_SETUP) - boot 0, COLD on an empty directory: it compiles (the count every refused generation must
-         compile again) and saves; its whole cache and that count are kept for the parts;
-  `count` (the hang and count cases A-D), `enum` (E), `ceiling` (F) - one boot per case, each on a copy of boot 0's whole
-         cache (one case's red never hides the next);
-  `clean` (the FIXTURES_CLEANUP, no boot) - boot 0's cache removed.
+has entries - each a process of its own, BOUNDED at 15 s against its ~2 s, on a cache directory of the row's own:
+JAHSHAKA_SHADER_CACHE_DIR, never the box's shared cache). ONE SESSION, A VERDICT PER BOOT (TEST-COST-1 B2, the lead's
+ruling 2026-12-08: CODING_RULES 5's class budget, 10 s, held per verdict by its own ARM ms - the split chain's .count, four
+boots, read 10.69 s): the verdicts on the lines of tests/support/session.sh (`ARM-BEGIN <row>.<v>`, `ARM <row>.<v> PASS|FAIL
+<ms>`, `ARM <row>.<v> NOTRUN 0 behind <row>.cold`), the cold boot's cache kept for the cases and removed at the end:
+  `cold` - boot 0, COLD on an empty directory: it compiles (the count every refused generation must compile again) and
+         saves; its whole cache and that count are kept for the cases;
+  `microcode_count` (A), `microcode_truncated` (B), `hlms_count` (C), `compute_count` (D) - the hang and count cases
+         (shadercache.corrupt_layer.count's four boots), `enum` (E), `ceiling` (F) - one boot per case, each on a copy of
+         boot 0's whole cache (one case's red never hides the next); each NOT RUN behind `cold` when boot 0 did not pass.
 THE CASES:
   A. microcode.cache, its entry count raised to 0xFFFFFFFF (the found hang: ~4.3 billion iterations);
   B. microcode.cache, its content TRUNCATED in the middle of an entry's microcode (the length read exceeds the bytes);
@@ -37,9 +39,9 @@ THE LAWS:
   (3) ...AND EACH SAVE MAKES IT WHOLE: after every boot the directory is one consistent generation (shadercache_check)
       whose case layer decodes to its manifest's raw size.
 RED ONCE (spikes/shader-system-1/w2b/red-once/shadercache.corrupt_layer.<part>.txt): each part at its loaders unchecked.
-Run: corrupt_layer.py cold|count|enum|ceiling <jahengine> <script_compressed.js> <tests/support/shadercache_read.py>
-     <tests/support/shadercache_check.py>   |   corrupt_layer.py clean
+Run: corrupt_layer.py <jahengine> <script_compressed.js> <tests/support/shadercache_read.py> <tests/support/shadercache_check.py>
 """
+import time
 import importlib.util
 import os
 import re
@@ -49,7 +51,7 @@ import subprocess
 import sys
 
 ROW = "shadercache.corrupt_layer"
-BOOT0 = "corrupt-layer-boot0"   # the chain's one cache (beside it BOOT0 + ".count": boot 0's compiled count), cwd-relative
+BOOT0 = "corrupt-layer-boot0"   # boot 0's whole cache, kept for the cases (cwd-relative; removed at the session's end)
 LINE = re.compile(r"COMPRESSED compiled=(\d+) microcode=(\d) hlms=(\d+) compute=(\d+) notLoaded=(\S+)")
 # A COLD PRIME WAITS FOR THE ENGINE's OWN EXIT (the lead's ruling 27 (a), FINAL-READ-641a4a2b9.md B1: the prime of this row cut
 # its own engine at the bound, so a cold driver stored 15 s of compiles a run - REDS-C8's warm-up NOT PRIMED three runs in a row):
@@ -263,111 +265,106 @@ def largest_hlms(d):
     return best
 
 
-CASES = {
-    "count": [("A", "microcode.cache", "its entry count raised to 0xFFFFFFFF", micro_count, "microcode"),
-              ("B", "microcode.cache", "its content truncated mid-entry", micro_truncate, "microcode"),
-              ("C", None, "its recipe count raised to 0xFFFFFFFF", hlms_count, "hlms"),
-              ("D", "compute.bin", "its record count raised to 2^64-1", compute_count, "compute")],
-    "enum": [("E", None, "its first vertex element's type raised to 0xFFFFFFFF", hlms_vertex_type, "hlms")],
-    "ceiling": [("F", "microcode.cache", "a crafted frame and manifest line declaring 2^62 raw bytes",
-                 micro_past_ceiling, "microcode")],
+CASES = {   # the verdict: (case, its layer file or None = the largest hlms.N.bin, how, the corruption, the layer refused)
+    "microcode_count": ("A", "microcode.cache", "its entry count raised to 0xFFFFFFFF", micro_count, "microcode"),
+    "microcode_truncated": ("B", "microcode.cache", "its content truncated mid-entry", micro_truncate, "microcode"),
+    "hlms_count": ("C", None, "its recipe count raised to 0xFFFFFFFF", hlms_count, "hlms"),
+    "compute_count": ("D", "compute.bin", "its record count raised to 2^64-1", compute_count, "compute"),
+    "enum": ("E", None, "its first vertex element's type raised to 0xFFFFFFFF", hlms_vertex_type, "hlms"),
+    "ceiling": ("F", "microcode.cache", "a crafted frame and manifest line declaring 2^62 raw bytes", micro_past_ceiling,
+                "microcode"),
 }
 
 
-def cold(jahengine, script, env, cache):
-    """The FIXTURES_SETUP: boot 0 on the empty `cache`, kept as BOOT0 with its compiled count beside it."""
-    pristine = os.path.abspath(BOOT0)
-    shutil.rmtree(pristine, ignore_errors=True)
+def cold(jahengine, script, env, cache, pristine):
+    """Boot 0 on the empty `cache`, kept as `pristine`; its compiled count, or None."""
     b0 = boot(jahengine, script, "boot 0, cold on an empty cache", env)
     if not b0:
-        law(False, "boot 0 did not run: no part can")
-        return
+        law(False, "boot 0 did not run: no case can")
+        return None
     law(b0["compiled"] > 0, "(0) boot 0 compiled %d (the count a cold generation compiles)" % b0["compiled"])
     shutil.copytree(cache, pristine)
-    with open(pristine + ".count", "w") as f:
-        f.write("%d\n" % b0["compiled"])
+    return b0["compiled"]
 
 
-def cases(part, jahengine, script, env, cache, sr, ck):
-    """One boot per case of `part`, each on a copy of boot 0's whole cache."""
-    pristine = os.path.abspath(BOOT0)
+def case_run(spec, jahengine, script, env, cache, pristine, compiled0, sr, ck):
+    """One case's boot on a copy of boot 0's whole cache."""
+    b0 = {"compiled": compiled0}
+    case, name, how, corrupt, layer = spec
+    shutil.rmtree(cache, ignore_errors=True)   # each case on boot 0's whole cache: one case's red never hides the next
+    shutil.copytree(pristine, cache)
+    name = name or largest_hlms(cache)
     try:
-        with open(pristine + ".count") as f:
-            b0 = {"compiled": int(f.read())}
-    except (OSError, ValueError) as e:
-        law(False, "boot 0's cache is not there (%s): the fixture %s.cold did not run" % (e, ROW))
+        raw = sr.read_layer(os.path.join(cache, name))
+        bad = corrupt(raw)
+    except (OSError, ValueError, TypeError, struct.error) as e:
+        law(False, "case %s: %s cannot be corrupted as the case says (%s)" % (case, name, e))
         return
-    ran = 0
-    for case, name, how, corrupt, layer in CASES[part]:
-        shutil.rmtree(cache, ignore_errors=True)   # each case on boot 0's whole cache: one case's red never hides the next
-        shutil.copytree(pristine, cache)
-        name = name or largest_hlms(cache)
-        try:
-            raw = sr.read_layer(os.path.join(cache, name))
-            bad = corrupt(raw)
-        except (OSError, ValueError, TypeError, struct.error) as e:
-            law(False, "case %s: %s cannot be corrupted as the case says (%s)" % (case, name, e))
-            continue
-        rewrite(sr, ck, cache, name, bad)
-        what = "case %s, %s %s" % (case, name, how)
-        print("info: %s - raw %d -> %d bytes, stored and its manifest line rewritten" % (what, len(raw), len(bad)),
-              flush=True)
-        b = boot(jahengine, script, what, env)
-        if not b:
-            continue
-        ran += 1
-        law(layer in b["notLoaded"] and not b["microcode"] and b["hlms"] == 0 and b["compute"] == 0 and
-            b["compiled"] == b0["compiled"] > 0,
-            "(2) case %s REFUSED, THE GENERATION COLD: layersNotLoaded %s, microcode %d, %d hlms layer(s), %d compute "
-            "record(s), compiled %d of a cold generation's %d"
-            % (case, ",".join(b["notLoaded"]) or "-", b["microcode"], b["hlms"], b["compute"], b["compiled"],
-               b0["compiled"]))
-        if layer == "compute":
-            before, after = records(sr, pristine), records(sr, cache)
-            law(after == before > 0, "(2) case %s: its save filed %d compute record(s) again of boot 0's %d (the "
-                                     "CONTROL above zero)" % (case, after, before))
-        rc, why = ck.check(cache)
-        try:
-            back = len(sr.read_layer(os.path.join(cache, name)))
-        except (OSError, ValueError):
-            back = -1
-        law(rc == 0 and back == raw_of(cache, name) >= 0,
-            "(3) case %s's save made it whole: %s; %s decodes to %d of its raw %d" % (case, why, name, back,
-                                                                                    raw_of(cache, name)))
-    if ran != len(CASES[part]):
-        law(False, "%d of the %d cases ran" % (ran, len(CASES[part])))
+    rewrite(sr, ck, cache, name, bad)
+    what = "case %s, %s %s" % (case, name, how)
+    print("info: %s - raw %d -> %d bytes, stored and its manifest line rewritten" % (what, len(raw), len(bad)),
+          flush=True)
+    b = boot(jahengine, script, what, env)
+    if not b:
+        return
+    law(layer in b["notLoaded"] and not b["microcode"] and b["hlms"] == 0 and b["compute"] == 0 and
+        b["compiled"] == b0["compiled"] > 0,
+        "(2) case %s REFUSED, THE GENERATION COLD: layersNotLoaded %s, microcode %d, %d hlms layer(s), %d compute "
+        "record(s), compiled %d of a cold generation's %d"
+        % (case, ",".join(b["notLoaded"]) or "-", b["microcode"], b["hlms"], b["compute"], b["compiled"],
+           b0["compiled"]))
+    if layer == "compute":
+        before, after = records(sr, pristine), records(sr, cache)
+        law(after == before > 0, "(2) case %s: its save filed %d compute record(s) again of boot 0's %d (the "
+                                 "CONTROL above zero)" % (case, after, before))
+    rc, why = ck.check(cache)
+    try:
+        back = len(sr.read_layer(os.path.join(cache, name)))
+    except (OSError, ValueError):
+        back = -1
+    law(rc == 0 and back == raw_of(cache, name) >= 0,
+        "(3) case %s's save made it whole: %s; %s decodes to %d of its raw %d" % (case, why, name, back,
+                                                                                raw_of(cache, name)))
+
+
+def verdict(v, run):
+    """A verdict on the session's channel (tests/support/session.sh's lines): its span, PASS when no law of it failed."""
+    print("ARM-BEGIN %s.%s" % (ROW, v), flush=True)
+    t0, before = time.monotonic(), len(FAILS)
+    run()
+    ok = len(FAILS) == before
+    print("ARM %s.%s %s %d" % (ROW, v, "PASS" if ok else "FAIL", int((time.monotonic() - t0) * 1000)), flush=True)
+    return ok
 
 
 def main():
-    part = sys.argv[1] if len(sys.argv) > 1 else ""
-    if part == "clean" and len(sys.argv) == 2:   # the FIXTURES_CLEANUP: boot 0's cache, by its one name
-        pristine = os.path.abspath(BOOT0)
-        shutil.rmtree(pristine, ignore_errors=True)
-        if os.path.exists(pristine + ".count"):
-            os.remove(pristine + ".count")
-        law(not os.path.exists(pristine) and not os.path.exists(pristine + ".count"), "boot 0's cache removed")
-        print(ROW + ".clean" + (": FAILED (%d)" % len(FAILS) if FAILS else ": PASSED"), flush=True)
-        return 1 if FAILS else 0
-    if part not in ("cold",) + tuple(CASES) or len(sys.argv) != 6:
+    if len(sys.argv) != 5:
         print("\n".join(__doc__.strip().splitlines()[-2:]), flush=True)
         print(ROW + ": FAILED (1)", flush=True)
         return 1
-    jahengine, script, read_py, check_py = sys.argv[2:]
+    jahengine, script, read_py, check_py = sys.argv[1:]
     sr = load("shadercache_read", read_py)
     ck = load("shadercache_check", check_py)
-    cache = os.path.abspath("corrupt-layer-cache." + part)   # the part's own: the parts may run side by side
-    shutil.rmtree(cache, ignore_errors=True)
+    cache, pristine = os.path.abspath("corrupt-layer-cache"), os.path.abspath(BOOT0)   # the row's own, cwd-relative
+    for d in (cache, pristine):
+        shutil.rmtree(d, ignore_errors=True)
     os.makedirs(cache)
     env = dict(os.environ, JAHSHAKA_SHADER_CACHE_DIR=cache)
+    bad = 0
     try:
-        if part == "cold":
-            cold(jahengine, script, env, cache)
+        got = {}
+        if not verdict("cold", lambda: got.update(n=cold(jahengine, script, env, cache, pristine))):
+            bad += 1 + len(CASES)
+            for v in CASES:
+                print("ARM %s.%s NOTRUN 0 behind %s.cold" % (ROW, v, ROW), flush=True)
         else:
-            cases(part, jahengine, script, env, cache, sr, ck)
+            for v, spec in CASES.items():
+                bad += 0 if verdict(v, lambda: case_run(spec, jahengine, script, env, cache, pristine, got["n"], sr, ck)) else 1
     finally:
-        shutil.rmtree(cache, ignore_errors=True)
-    print(ROW + "." + part + (": FAILED (%d)" % len(FAILS) if FAILS else ": PASSED"), flush=True)
-    return 1 if FAILS else 0
+        for d in (cache, pristine):
+            shutil.rmtree(d, ignore_errors=True)
+    print(ROW + (": FAILED (%d)" % bad if bad else ": PASSED"), flush=True)
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

@@ -24,10 +24,19 @@ function(jahshaka_hdr_test target source)
 endfunction()
 
 # THE PLAIN ROWS (restored by TEST-COST-1 stage C from archive/tests/hdr): every landing runs each suite's laws through its
-# plain row; each `_asan` twin (label `long`) runs the same laws under AddressSanitizer at the stage close. hdr.drag_stable
-# has no plain row yet: its plain run measured 14.8 s solo and warm, over the fixture's 10 s, so it comes back as a session of
-# two verdicts (drag, rest) in TEST-COST-1 stage B2 (the lead's ruling, 2026-12-08); until then its sanitised row below runs
-# its law at every landing (no `long` label).
+# plain row; each `_asan` twin (label `long`) runs the same laws under AddressSanitizer at the stage close.
+# hdr.drag_stable IS A SESSION OF TWO VERDICTS (TEST-COST-1 B2, the lead's ruling 2026-12-08; test_hdr_drag.cpp's header):
+# drag (statement 1 and the spark arms: every run's drag with the HDR readback the CPU meter reads) and rest (statement 2:
+# every run dragged without it, then quiet at rest), ONE engine boot, each verdict held to the fixture's 10 s by its own ARM
+# ms (its plain run whole measured 14.8 s solo and warm). FRAMES: 5 runs x (150 + 60 + 60) + 5 x (150 + 60 + 60 + 60 + 60).
+jahshaka_hdr_test(test_hdr_drag test_hdr_drag.cpp)
+target_link_libraries(test_hdr_drag PRIVATE JahshakaEngine)
+jah_gpu_row(hdr.drag_stable CLASS engine FRAMES 3300 VERDICTS drag rest
+         COMMAND ${JAH_SESSION_RUN} --row hdr.drag_stable --class engine
+                 -- $<TARGET_FILE:test_hdr_drag> hdr.drag_stable -- drag rest
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_builds(test_hdr_drag ROWS hdr.drag_stable)
+set_tests_properties(hdr.drag_stable PROPERTIES TIMEOUT 60 LABELS "engine")
 
 if(JAHSHAKA_ASAN)
     jahshaka_hdr_test(test_hdr_drag_asan test_hdr_drag.cpp)
@@ -35,13 +44,16 @@ if(JAHSHAKA_ASAN)
     jah_on_demand(test_hdr_drag_asan)   # out of the default build: built by the rows that run it (tests/CMakeLists.txt)
     target_compile_options(test_hdr_drag_asan PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_hdr_drag_asan PRIVATE -fsanitize=address)
-    jah_gpu_row(hdr.drag_stable_asan CLASS engine COMMAND test_hdr_drag_asan
+    jah_gpu_row(hdr.drag_stable_asan CLASS engine FRAMES 3300 VERDICTS drag rest
+             COMMAND ${JAH_SESSION_RUN} --row hdr.drag_stable_asan --class engine
+                     -- sh "${JAH_ON_DEMAND_SH}" "${CMAKE_BINARY_DIR}" test_hdr_drag_asan $<TARGET_FILE:test_hdr_drag_asan>
+                     hdr.drag_stable_asan -- drag rest   # (the on-demand guard before its binary: out of the default build)
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    jah_builds(test_hdr_drag_asan ROWS hdr.drag_stable_asan)
     # Same reason as tests/engine and tests/ssr: the only leaks LSan finds here
     # are libdbus-1 allocations reached from the Vulkan loader's device-select layer.
-    set_tests_properties(hdr.drag_stable_asan PROPERTIES TIMEOUT 60 LABELS "engine"
-                         ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}")
-    set_tests_properties(hdr.drag_stable_asan PROPERTIES JAHSHAKA_TEST_FRAMES 1950)
+    set_tests_properties(hdr.drag_stable_asan PROPERTIES TIMEOUT 60 LABELS "engine;long")
+    set_property(TEST hdr.drag_stable_asan APPEND PROPERTY ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}")
 endif()
 
 # THE HISTOGRAM METER'S ARITHMETIC (EXPOSURE-2). The companion of the suite

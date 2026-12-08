@@ -47,11 +47,19 @@
 // rate of unrepresentable pixels and is what made the owner's report look like
 // an SSR defect (lane SSR-1 falsified that: a resolve forced to zero confidence
 // flickers identically).
+//
+// ONE BOOT, TWO VERDICTS (TEST-COST-1 B2, the lead's ruling 2026-12-08; argv: <row> <verdict>..., run through
+// tests/support/session_run.py; tests/support/session.h prints each verdict's ARM lines, each held to the fixture's 10 s by
+// its own ms): `drag` - statement 1 and the spark arms, every run's
+// settle, run-up and drag WITH the HDR readback the CPU meter reads; `rest` - statement 2, every run's settle, run-up and drag
+// WITHOUT the readback (it moves no exposure: the grade reads the chain's own 1x1 history), the filter's settle, then the rest
+// window. The drag before the rest is the rest's subject (a quiet meter after a drag), so each verdict drags.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Pictures.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/session.h"
 
 #include <algorithm>
 #include <cmath>
@@ -149,8 +157,17 @@ static double cpuMeasured(const ImageF &img, ExposureMeterPattern pattern, float
     return clipW > 0.0 ? clipL / clipW : -1e9;
 }
 
-int main()
+int main(int argc, char **argv)
 {
+    if (argc < 3) { std::printf("FAIL: usage: test_hdr_drag <row> drag|rest...\n"); return 1; }
+    enginetest::Session session(argv[1]);
+    bool doDrag = false, doRest = false;
+    for (int a = 2; a < argc; ++a) {
+        const std::string v = argv[a];
+        if (v == "drag") doDrag = true;
+        else if (v == "rest") doRest = true;
+        else { std::printf("FAIL: unknown verdict '%s' (drag | rest)\n", argv[a]); return 1; }
+    }
     std::string err;
     const auto cfg = enginetest::testEngineConfig("test-hdr-drag-ogre.log");
     auto engine = Engine::create(cfg, err);
@@ -275,7 +292,9 @@ int main()
                          { "SSR full-res, centre-weighted", 2, false, 1.5f, ExposureMeterPattern::CentreWeighted } };
     float clean[2] = { 0.0f, 0.0f };
 
-    for (const Run &r : runs) {
+    // a run's fixture state, its settle at the start pose and its run-up and drag (`readback`: each drag frame's HDR target
+    // read and metered on the CPU - the drag verdict's); the adapted luminance a drag frame, the CPU's log-mean beside it
+    const auto drive = [&](const Run &r, bool readback, std::vector<float> &drag, std::vector<double> &cpu) {
         s->setNodeVisible(spark, r.spark);
         PostFxDesc fx;
         fx.allowOffscreen = true;
@@ -297,7 +316,7 @@ int main()
         // The pattern's own behaviour is asserted where it can be exact, in
         // hdr.meter (archived: archive/tests/hdr) and cameras.exposure part D.
         fx.meterPattern = r.pattern;
-        fx.hdrReadback = true;   // (the CPU meter reads the target the meter reads)
+        fx.hdrReadback = readback;   // (the CPU meter reads the target the meter reads)
         view->setPostFx(fx);
 
         // Settle at the start pose: the adaptation and the shadow caches.
@@ -309,46 +328,37 @@ int main()
         // moves the grade fast).
         for (int f = 0; f < kFrames; ++f) { lampAt(f); enginetest::frames(engine, 1); }
 
-        std::vector<float> drag;
-        std::vector<double> cpu;
         for (int f = 0; f < kFrames; ++f) {
             lampAt(f);
             enginetest::frames(engine, 1);
             drag.push_back(view->measuredExposureScale());
+            if (!readback) continue;
             ImageF img;
             cpu.push_back(view->readPixelsHdr(img) ? cpuMeasured(img, r.pattern, fx.meterLowPercent / 100.0f,
                                                                  fx.meterHighPercent / 100.0f)
                                                    : -1e9);
         }
-        // ...and at rest, with nothing moving at all — ONCE THE ADAPTATION HAS
-        // CLOSED. The filter moves 2.284 % of the remaining gap per frame, so
-        // the frames right after the drag stops are still legitimately
-        // closing whatever gap the last drag frame left: from a 1.5 % step it
-        // takes ln(0.4/1.5)/ln(1 - 0.02284) = 58 frames to fall under the 0.4 %
-        // bound below by arithmetic alone. The Average rows were quiet from
-        // the first rest frame only because their drag steps were small; the
-        // centre-weighted row read 0.669 % at its first rest frame (lead, at
-        // merge). "Quiet at rest" means the METER is quiet, not that the
-        // filter has no gap left, so the rest window starts after one filter
-        // settle of kFrames (60) — the same bound, every row.
-        enginetest::frames(engine, kFrames);
-        std::vector<float> rest;
-        for (int f = 0; f < kFrames; ++f) {
-            enginetest::frames(engine, 1);
-            rest.push_back(view->measuredExposureScale());
+    };
+    const auto worst = [](const std::vector<float> &v, int *at) {
+        float m = 0.0f;
+        for (size_t i = 1; i < v.size(); ++i) {
+            if (!(v[i] > 0.0f) || !(v[i - 1] > 0.0f)) continue;
+            const float d = std::fabs(v[i] - v[i - 1]) / v[i - 1] * 100.0f;
+            if (d > m) { m = d; if (at) *at = int(i); }
         }
+        return m;
+    };
 
-        auto worst = [](const std::vector<float> &v, int *at) {
-            float m = 0.0f;
-            for (size_t i = 1; i < v.size(); ++i) {
-                if (!(v[i] > 0.0f) || !(v[i - 1] > 0.0f)) continue;
-                const float d = std::fabs(v[i] - v[i - 1]) / v[i - 1] * 100.0f;
-                if (d > m) { m = d; if (at) *at = int(i); }
-            }
-            return m;
-        };
-        int atDrag = -1, atRest = -1;
-        const float wd = worst(drag, &atDrag), wr = worst(rest, &atRest);
+    // THE DRAG VERDICT: statement 1 and the spark arms, every run
+    if (doDrag) {
+    session.begin("drag");
+    const int before = failures;
+    for (const Run &r : runs) {
+        std::vector<float> drag;
+        std::vector<double> cpu;
+        drive(r, true, drag, cpu);
+        int atDrag = -1;
+        const float wd = worst(drag, &atDrag);
         float lo = drag[0], hi = drag[0];
         for (float x : drag) { if (x < lo) lo = x; if (x > hi) hi = x; }
 
@@ -406,22 +416,57 @@ int main()
                       "%s: the meter's measurement is the frame's whole-frame log-mean every drag frame (worst %.5f nats, "
                       "the quantum %.5f)", r.name, worstM, kMeterQuantum);
         }
-        CHECK_MSG(wr <= 0.4f,
-                  "%s: the exposure is quiet at rest (worst %.3f %% per frame at f%d)",
-                  r.name, wr, atRest);
-
         if (std::getenv("JAH_HDR_DUMP")) {
             std::printf("   [%s] drag:", r.name);
             for (float x : drag) std::printf(" %.4f", x);
-            std::printf("\n   [%s] rest:", r.name);
+            std::printf("\n");
+        }
+    }
+    session.end("drag", failures == before);
+    }
+
+    // THE REST VERDICT: statement 2 - each run dragged (no readback), then quiet at rest
+    if (doRest) {
+    session.begin("rest");
+    const int before = failures;
+    for (const Run &r : runs) {
+        std::vector<float> drag;
+        std::vector<double> cpu;
+        drive(r, false, drag, cpu);
+        // ...and at rest, with nothing moving at all — ONCE THE ADAPTATION HAS
+        // CLOSED. The filter moves 2.284 % of the remaining gap per frame, so
+        // the frames right after the drag stops are still legitimately
+        // closing whatever gap the last drag frame left: from a 1.5 % step it
+        // takes ln(0.4/1.5)/ln(1 - 0.02284) = 58 frames to fall under the 0.4 %
+        // bound below by arithmetic alone. The Average rows were quiet from
+        // the first rest frame only because their drag steps were small; the
+        // centre-weighted row read 0.669 % at its first rest frame (lead, at
+        // merge). "Quiet at rest" means the METER is quiet, not that the
+        // filter has no gap left, so the rest window starts after one filter
+        // settle of kFrames (60) — the same bound, every row.
+        enginetest::frames(engine, kFrames);
+        std::vector<float> rest;
+        for (int f = 0; f < kFrames; ++f) {
+            enginetest::frames(engine, 1);
+            rest.push_back(view->measuredExposureScale());
+        }
+        int atRest = -1;
+        const float wr = worst(rest, &atRest);
+        CHECK_MSG(wr <= 0.4f,
+                  "%s: the exposure is quiet at rest (worst %.3f %% per frame at f%d)",
+                  r.name, wr, atRest);
+        if (std::getenv("JAH_HDR_DUMP")) {
+            std::printf("   [%s] rest:", r.name);
             for (float x : rest) std::printf(" %.4f", x);
             std::printf("\n");
         }
+    }
+    session.end("rest", failures == before);
     }
 
     view->setPostFx(PostFxDesc());
     engine->destroyView(view);
     engine->destroyScene(s);
-    std::printf("\n%s\n", failures ? "FAILURES" : "ALL OK");
-    return failures ? 1 : 0;
+    std::printf("\n%s: %s\n", argv[1], session.exitCode() ? "FAILED" : "PASSED");
+    return session.exitCode();
 }

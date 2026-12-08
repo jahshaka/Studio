@@ -46,6 +46,4 @@ gi.share_law                             none  # tests/gi/test_gi_share_law.cpp:
 gi.sun_contact_acne                      none  # tests/gi/test_sun_contact_acne.cpp: Live 1 / StillPicture 0 views, GiMode::Vct 0, updateBudget=0 0 (other 0), ddgi on 0 / off 0, rays off 0, post chain 1, ssr 0
 gi.walk_area                             gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
 gi.walk_court                            gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
-gi.walk_glass.frozen                     gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
-gi.walk_glass.frozen2                    gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
-gi.walk_glass.live                       gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
+gi.walk_glass                            gather  # the lab's view: StillPicture (src/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget (TEST-COST-1 B2: the session of the three split rows)

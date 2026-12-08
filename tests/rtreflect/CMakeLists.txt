@@ -294,54 +294,22 @@ set_tests_properties(rtreflect.nee_pane_pair PROPERTIES TIMEOUT 60 LABELS "engin
 # signal) (walk_world.sh, walk_noise.py). One arm a row: walk_world = the hits flattened and the screen silent (reflect.flatHits, PHOTON-7-9A ruling (A)): the ray
 # estimator and denoiser alone, the caches out - the stereo chain's route (stage 6's own bar); walk_world_hybrid = the hybrid on real hits, the product's walking reflection (no other walking row reads its hits: walk_world
 # flattens them, gi.walk_glass is the unfrozen world). 960x540; four jahlab sessions each: the prime's 7 + three walks
-# from `rest 1200 held` (HARNESS-3 (f); was 500 frames): flat 3 x 312 (rest 241) + 7 - each arm split by proof below.
+# from `rest 1200 held` (HARNESS-3 (f); was 500 frames): flat 3 x 312 (rest 241) + 7 - each arm one session below.
 if(TARGET jahlab)
-    # rtreflect.walk_world SPLIT BY PROOF too (HARNESS-3 (f)): whole it ran 47.85 s, then 60.07 s (TIMEOUT) on a loaded box
-    # at photon-7 188268ffc - the same chain as the real-hit arm's below.
-    jah_gpu_row(rtreflect.walk_world.frozen CLASS engine TOKENS 8 FRAMES 319
+    # ONE SESSION AN ARM, A VERDICT PER WALK (TEST-COST-1 B2; tests/support/session.sh): frozen (the prime + the frozen
+    # walk), worldA (seed 0), worldB (seed 7919, then the noise map and the mirror's M1) - each by its split row's name
+    # (call 8: rtreflect.walk_world_hybrid.worldB ...). Whole, the raysflat arm ran 47.85 s solo at photon-7 188268ffc
+    # (HARNESS-3 (f) split it then); the hybrid's frames 906 + 899 + 869.
+    jah_gpu_row(rtreflect.walk_world CLASS engine TOKENS 8 FRAMES 943 VERDICTS frozen worldA worldB
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_world.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_world
-                raysflat frozen
+                raysflat
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.walk_world.frozen PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_SETUP rtreflect_walk_world_frozen)
-    jah_gpu_row(rtreflect.walk_world.worldA CLASS engine TOKENS 8 FRAMES 312
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_world.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_world
-                raysflat worldA
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.walk_world.worldA PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_SETUP rtreflect_walk_world_worldA
-                         FIXTURES_REQUIRED rtreflect_walk_world_frozen DEPENDS rtreflect.walk_world.frozen)
-    jah_gpu_row(rtreflect.walk_world.worldB CLASS engine TOKENS 8 FRAMES 312
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_world.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_world
-                raysflat worldB
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.walk_world.worldB PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_REQUIRED "rtreflect_walk_world_frozen;rtreflect_walk_world_worldA"
-                         DEPENDS rtreflect.walk_world.worldA)
-    # rtreflect.walk_world_hybrid SPLIT BY PROOF (HARNESS-3 (f)): each walk from `rest 1200 held` (walk_world.sh says why) no
-    # longer fits three in a row - a fixture chain on one work dir: .frozen (the prime + the frozen walk) -> .worldA (seed 0)
-    # -> .worldB (seed 7919, then the noise map and the mirror's M1).
-    # (each part by name: a loop's variable sends the selector to the whole directory - HARNESS-2's rule)
-    jah_gpu_row(rtreflect.walk_world_hybrid.frozen CLASS engine TOKENS 8 FRAMES 906
+    set_tests_properties(rtreflect.walk_world PROPERTIES TIMEOUT 60 LABELS "engine")
+    jah_gpu_row(rtreflect.walk_world_hybrid CLASS engine TOKENS 8 FRAMES 2674 VERDICTS frozen worldA worldB
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_world.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_world_hybrid hybrid frozen
+                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_world_hybrid hybrid
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.walk_world_hybrid.frozen PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_SETUP rtreflect_walk_world_hybrid_frozen)
-    jah_gpu_row(rtreflect.walk_world_hybrid.worldA CLASS engine TOKENS 8 FRAMES 899
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_world.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_world_hybrid hybrid worldA
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.walk_world_hybrid.worldA PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_SETUP rtreflect_walk_world_hybrid_worldA
-                         FIXTURES_REQUIRED rtreflect_walk_world_hybrid_frozen DEPENDS rtreflect.walk_world_hybrid.frozen)
-    jah_gpu_row(rtreflect.walk_world_hybrid.worldB CLASS engine TOKENS 8 FRAMES 869
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_world.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_world_hybrid hybrid worldB
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.walk_world_hybrid.worldB PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_REQUIRED "rtreflect_walk_world_hybrid_frozen;rtreflect_walk_world_hybrid_worldA"
-                         DEPENDS rtreflect.walk_world_hybrid.worldA)
+    set_tests_properties(rtreflect.walk_world_hybrid PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.lag_law (PHOTON-7 stage 6, REFLECT-MOVING-1's row) — THE MOVING REFLECTION LAGS ITS CONVERGED PICTURE BY
     # NO MORE THAN ITS MEMORY AND ITS NOISE: the glass walk with the hits flattened and the screen silent (the ray estimator
     # and denoiser alone, the caches out: the stereo route - PHOTON-7-9A ruling (A)) and the world held, per glossy
@@ -391,7 +359,7 @@ endif()
 # rtreflect.lamp_step_held (rev 6's (e), split out of the row above in round 4 so each runs its law under a minute) —
 # a small lamp step held at rest against a session converged at the new light, each through the door's 1,200-frame
 # window (HARNESS-3 (f); was 600 - the holds measured 522 / 622 at photon-7 188268ffc), each hold with no capped texel
-# (lamp_step_held.sh). 960x540; two jahlab sessions, two rows: the reference's 1,222 frames, the step's `rest 1200`
+# (lamp_step_held.sh). 960x540; two jahlab sessions, one row: the reference's 1,222 frames, the step's `rest 1200`
 # (234) + its door's 1,203 = 1,437.
 if(TARGET jahlab)
     # rtreflect.still_after_stop SPLIT BY PROOF (PHOTON-7 8B B2: the hold at 828 since the stop counts samples - the
@@ -407,20 +375,14 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/still_after_stop_path path
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.still_after_stop.hold rtreflect.still_after_stop.path PROPERTIES TIMEOUT 60 LABELS "engine")
-    # rtreflect.lamp_step_held SPLIT BY PROOF (HARNESS-3 (f): two 1,200-frame door windows - lamp_step_held.sh says the
-    # sizing): .ref (the reference session + its own laws) -> .step (the step session's laws + (e)).
-    jah_gpu_row(rtreflect.lamp_step_held.ref CLASS engine FRAMES 1222
+    # rtreflect.lamp_step_held ONE SESSION, A VERDICT PER PROOF (TEST-COST-1 B2; tests/support/session.sh): ref (the
+    # reference session + its own laws), then step (the step session's laws + (e); NOT RUN behind ref) - each by its split
+    # row's name (call 8). 1,222 + 1,437 frames.
+    jah_gpu_row(rtreflect.lamp_step_held CLASS engine FRAMES 2659 VERDICTS ref step
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lamp_step_held.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/lamp_step_held ref
+                ${CMAKE_CURRENT_BINARY_DIR}/work/lamp_step_held
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.lamp_step_held.ref PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_SETUP rtreflect_lamp_step_held_ref)
-    jah_gpu_row(rtreflect.lamp_step_held.step CLASS engine FRAMES 1437
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lamp_step_held.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/lamp_step_held step
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.lamp_step_held.step PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_REQUIRED rtreflect_lamp_step_held_ref DEPENDS rtreflect.lamp_step_held.ref)
+    set_tests_properties(rtreflect.lamp_step_held PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.nee_firefly (PHOTON-7 stage 11, 11-1b) - THE REFLECTION FINDS ITS EMITTERS BY NEXT-EVENT ESTIMATION:
     # photon-firefly (one small bright emitter over a rough metal plate), Both, the arm reflect.nee on and off: (a) the
     # table's one emitter, NEE rays with it on and none off, the cone's hit rate printed; (b) at rest frame 300 NEE's

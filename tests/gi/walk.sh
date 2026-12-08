@@ -49,24 +49,24 @@
 #          9.06 % (15); wall 8.4 / 10.2 / 13.1 (0 over), GPU busy 10.0 / 12.3 / 23.9 (1 over); the fly 8.3 / 9.3 / 9.3
 #          and 9.2 / 10.9 / 10.9 (0 over)
 # usage: walk.sh <jahlab> <work dir> --court   (gi.walk_court: the court's prime + live + frozen + frozen2, its M1, laws, clocks)
-#        walk.sh <jahlab> <work dir> --glass-live|--glass-frozen|--glass-frozen2   (gi.walk_glass.live / .frozen /
-#            .frozen2, SPLIT BY PROOF in HARNESS-3 (f) - a fixture chain on one work dir: .live the prime + the live walk
-#            (its clocks); .frozen the frozen walk + M1 (live against frozen); .frozen2 the second frozen walk + L1)
+#        walk.sh <jahlab> <work dir> --glass   (gi.walk_glass, ONE SESSION, A VERDICT PER PROOF - TEST-COST-1 B2,
+#            tests/support/session.sh; the verdicts by the names its split rows had, call 8: live the prime + the live walk
+#            (its clocks); frozen the frozen walk + M1 (live against frozen), NOT RUN behind live; frozen2 the second frozen
+#            walk + L1, NOT RUN behind frozen)
 #        walk.sh <jahlab> <work dir> --area    (gi.walk_area: photon-area's penumbra walk, M1 and the live residual printed)
 #        walk.sh <jahlab> <work dir> --bistro <model.fbx> <data root>   (gi.walk_bistro, the MEASURE row: its own
 #        data root - the bake and the shader cache of Bistro, never the fixtures' - and no class map: M1 'all' only)
 set -u
-LAB=${1:?jahlab}; WD=${2:?work dir}; MODE=${3:?--court|--glass-live|--glass-frozen|--glass-frozen2|--area|--bistro}
+LAB=${1:?jahlab}; WD=${2:?work dir}; MODE=${3:?--court|--glass|--area|--bistro}
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
 HERE=$(cd "$(dirname "$0")" && pwd)
-case "$MODE" in --glass-frozen|--glass-frozen2) mkdir -p "$WD" ;;   # (the chain's later parts read the live part's dir)
-                *) rm -rf "$WD"; mkdir -p "$WD" ;; esac
+rm -rf "$WD"; mkdir -p "$WD"
 session() {   # name, the scene's source flags... (the script is $WD/<name>.lab)
     local name=$1; shift
     sed -i '1i row aaDesktop 0' "$WD/$name.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
     "$LAB" --headless --no-stdin --size 960x540 "$@" --script "$WD/$name.lab" > "$WD/$name.log" 2>&1
     rc=$?
-    [ $rc -eq 0 ] || { echo "FAIL: jahlab ($name) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR|stillness:' "$WD/$name.log" | head -5; tail -3 "$WD/$name.log"; exit 1; }
+    [ $rc -eq 0 ] || { echo "FAIL: jahlab ($name) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR|stillness:' "$WD/$name.log" | head -5; tail -3 "$WD/$name.log"; return 1; }
     grep -E '^LAB (FIRST FRAME|END|LOAD|REST)' "$WD/$name.log" | cut -c1-160 | sed "s/^/  $name: /"
 }
 walk() {   # scene, source flags (one word), settle (frames, or a lab line: `rest ...`), start, target0, end, target1, frames, extra walk, trail, arms...
@@ -75,9 +75,9 @@ walk() {   # scene, source flags (one word), settle (frames, or a lab line: `res
     case "$settle" in *[!0-9]*) ;; *) settle="frames $settle" ;; esac
     if [ "$PRIME" = 1 ]; then
         printf 'camera %s,%s\nframes 3\ncamera %s,%s\nframes 3\nquit\n' "$s" "$t0" "$e" "$t1" > "$WD/$scene-prime.lab"
-        session "$scene-prime" $src
-        # (the glass chain's parts boot on ONE cache's bytes - AB G10: a grown cache draws other variants; each part is
-        # its own row with its own home - so the live part keeps the primed cache for the frozen parts to restore)
+        session "$scene-prime" $src || return 1
+        # (the glass session's walks boot on ONE cache's bytes - AB G10: a grown cache draws other variants, and a session
+        # writes the variants it compiled at its exit - so the live walk keeps the primed cache for the frozen walks to restore)
         if [ -n "${SNAP_SAVE:-}" ] && [ -d "${JAHSHAKA_SHADER_CACHE_DIR:-}" ]; then
             rm -rf "$SNAP_SAVE"; cp -a "$JAHSHAKA_SHADER_CACHE_DIR" "$SNAP_SAVE"
         fi
@@ -95,9 +95,10 @@ walk() {   # scene, source flags (one word), settle (frames, or a lab line: `res
         printf 'camera %s,%s\n%s\nstillness teleport:%s,%s/hold:1/walk:%s,%s:%d%s 8 trail=%d %s=%s-%s%s out=%s-%s\nstatus\nquit\n' \
             "$s" "$t0" "$settle" "$s" "$t0" "$e" "$t1" "$n" "$extra" "$trail" "$dk" "$scene" "$arm" "$f" "$scene" "$arm" \
             > "$WD/$scene-$arm.lab"
-        session "$scene-$arm" $src
+        session "$scene-$arm" $src || return 1
         [ "$arm" = live ] && work "$scene" "$WD/$scene-$arm.log"
     done
+    return 0
 }
 work() {   # scene, log - THE WORK LAW'S DOOR after the live walk (PHOTON-7 stage 2): per cascade, the commits, the voxels
            # their delta injections lit (slab + changed direct set) against the cascade, the direct's computed cells,
@@ -149,7 +150,7 @@ if [ "$MODE" = "--bistro" ]; then
     # pose: the GI's last row at frame 98, the gather held from 115, the reflection held from 611): a frozen walk needs
     # the readers held (the stillness door refuses it otherwise) - 620 (was 800)
     walk bistro "--data-root $ROOT $MODEL" 620 -10.365,11.211,4.793 -4.461,9.705,-0.392 -7.413,10.458,2.200 \
-         -4.461,9.705,-0.392 90 "/walk:-10.365,11.211,4.793,-4.461,9.705,-0.392:16" 106 live frozen
+         -4.461,9.705,-0.392 90 "/walk:-10.365,11.211,4.793,-4.461,9.705,-0.392:16" 106 live frozen || exit 1
     python3 -I "$HERE/walk_m1.py" "$ROOT/stillness" bistro bistro-live bistro-frozen --parts walk:1:90,fly:91:105 \
         --tsv "$ROOT/stillness/bistro-live.tsv"
     rc=$?
@@ -169,7 +170,7 @@ if [ "$MODE" = "--area" ]; then
     # visibility's history - one stratum a texel a frame, the ratio's two sums - stepping while the camera moves) and
     # THE LIVE RESIDUAL (the live arm's own frame-to-frame residual), per class: the floor's plaster and the strip's
     # glossy. The walk's own laws (L2, L3) asserted - the area visibility's bars are gi.card_lamp_shadow_area's.
-    walk area "--data-root $WD/data --env photon-area" 600 2,1.4,2.5 0,0,-1.5 -0.5,1.4,2.5 0,0,-1.5 60 "" 60 live frozen
+    walk area "--data-root $WD/data --env photon-area" 600 2,1.4,2.5 0,0,-1.5 -0.5,1.4,2.5 0,0,-1.5 60 "" 60 live frozen || exit 1
     python3 -I "$HERE/walk_m1.py" "$WD/data/stillness" area area-live area-frozen \
         --tsv "$WD/data/stillness/area-live.tsv" --classes > "$WD/area-m1.out" 2>&1
     rc=$?
@@ -188,7 +189,7 @@ SETTLE=160    # the court: its cards' last relight at frame 127 + the gather's 1
 GSETTLE="rest 1200 held
 frames 4"
 if [ "$MODE" = "--court" ]; then
-    walk court "--data-root $WD/data --env photon-court" $SETTLE 0,3,18 0,3,-6 0,3,3 0,3,-21 60 "" 60 live frozen frozen2
+    walk court "--data-root $WD/data --env photon-court" $SETTLE 0,3,18 0,3,-6 0,3,3 0,3,-21 60 "" 60 live frozen frozen2 || exit 1
     # (the analysis is CPU work, after the court's last session: no live arm's clock beside it)
     fails=0
     analyse court || fails=1
@@ -200,44 +201,45 @@ fi
 glass_walk() {   # arm - the glass's walk (the rows run this script with sh: no arrays)
     walk glass "--data-root $WD/data --env photon-glass" "$GSETTLE" -1.2,1.8,3.4 0,0.5,-3 1.2,1.8,1.0 0,0.5,-3 60 "" 60 "$1"
 }
-restore_cache() {   # the frozen parts: the live part's primed cache bytes in this row's cache dir
+restore_cache() {   # the frozen walks: the live walk's primed cache bytes in this row's cache dir
     [ -n "${JAHSHAKA_SHADER_CACHE_DIR:-}" ] || { echo "  (no JAHSHAKA_SHADER_CACHE_DIR: a hand run - the cache as found)"; return 0; }
-    [ -d "$WD/cache.snap" ] || { echo "FAIL: the live part's cache snapshot is missing ($WD/cache.snap)"; exit 1; }
+    [ -d "$WD/cache.snap" ] || { echo "FAIL: the live walk's cache snapshot is missing ($WD/cache.snap)"; return 1; }
     rm -rf "$JAHSHAKA_SHADER_CACHE_DIR"; cp -a "$WD/cache.snap" "$JAHSHAKA_SHADER_CACHE_DIR"
 }
-if [ "$MODE" = "--glass-live" ]; then   # gi.walk_glass.live: the prime and the live walk (the hitch law's clocks, alone)
-    SNAP_SAVE="$WD/cache.snap" glass_walk live
-    n=$(sed -n 's/^LAB REST after \([0-9]*\) frames.*/\1/p' "$WD/glass-live.log" | head -1)
-    [ -n "$n" ] || { echo "FAIL: the live arm's rest count is missing"; exit 1; }
-    echo $((n + 4)) > "$WD/glass.settle"
-    echo "gi.walk_glass.live: the arms' settle $((n + 4)) frames (rest $n + 4)"
-    echo "gi.walk_glass.live: PASS"
-    exit 0
-fi
-if [ "$MODE" = "--glass-frozen" ]; then   # gi.walk_glass.frozen: the frozen walk, then M1 (live against frozen)
-    [ -f "$WD/data/stillness/glass-live.tsv" ] && [ -f "$WD/glass.settle" ] || { echo "FAIL: no live walk in $WD (gi.walk_glass.live writes it)"; exit 1; }
-    PRIME=0; GSETTLE=$(cat "$WD/glass.settle")
-    restore_cache
-    glass_walk frozen
-    python3 -I "$HERE/walk_m1.py" "$WD/data/stillness" glass glass-live glass-frozen \
-        --tsv "$WD/data/stillness/glass-live.tsv" --classes > "$WD/glass-m1.out" 2>&1
-    rc=$?
-    cat "$WD/glass-m1.out"
-    echo "gi.walk_glass.frozen: $([ $rc -eq 0 ] && echo PASS || echo FAIL)"
-    exit $rc
-fi
-if [ "$MODE" = "--glass-frozen2" ]; then   # gi.walk_glass.frozen2: the second frozen walk, then L1 (byte for byte)
-    [ -f "$WD/data/stillness/glass-frozen.tsv" ] || { echo "FAIL: no frozen walk in $WD (gi.walk_glass.frozen writes it)"; exit 1; }
-    PRIME=0; GSETTLE=$(cat "$WD/glass.settle")
-    restore_cache
-    glass_walk frozen2
-    python3 -I "$HERE/walk_m1.py" "$WD/data/stillness" glass glass-live glass-frozen glass-frozen2 --l1-only \
-        > "$WD/glass-l1.out" 2>&1
-    rc=$?
-    cat "$WD/glass-l1.out"
+if [ "$MODE" = "--glass" ]; then   # gi.walk_glass: the session (the usage above)
+    . "$HERE/../support/session.sh" gi.walk_glass
+    glass_live() {   # the prime and the live walk (the hitch law's clocks, alone)
+        local n
+        SNAP_SAVE="$WD/cache.snap" glass_walk live || return 1
+        n=$(sed -n 's/^LAB REST after \([0-9]*\) frames.*/\1/p' "$WD/glass-live.log" | head -1)
+        [ -n "$n" ] || { echo "FAIL: the live arm's rest count is missing"; return 1; }
+        GSETTLE=$((n + 4))
+        echo "gi.walk_glass.live: the arms' settle $GSETTLE frames (rest $n + 4)"
+    }
+    glass_frozen() {   # the frozen walk, then M1 (live against frozen)
+        PRIME=0
+        restore_cache || return 1
+        glass_walk frozen || return 1
+        python3 -I "$HERE/walk_m1.py" "$WD/data/stillness" glass glass-live glass-frozen \
+            --tsv "$WD/data/stillness/glass-live.tsv" --classes > "$WD/glass-m1.out" 2>&1
+        local rc=$?
+        cat "$WD/glass-m1.out"
+        return $rc
+    }
+    glass_frozen2() {   # the second frozen walk, then L1 (byte for byte)
+        restore_cache || return 1
+        glass_walk frozen2 || return 1
+        python3 -I "$HERE/walk_m1.py" "$WD/data/stillness" glass glass-live glass-frozen glass-frozen2 --l1-only \
+            > "$WD/glass-l1.out" 2>&1
+        local rc=$?
+        cat "$WD/glass-l1.out"
+        return $rc
+    }
+    verdict_run live glass_live
+    verdict_needs frozen live && verdict_run frozen glass_frozen
+    verdict_needs frozen2 frozen && verdict_run frozen2 glass_frozen2
     rm -rf "$WD/data/stillness/dump-"* "$WD/cache.snap"   # the three walks' dumps (~270 MB a walk) and the snapshot, once printed
-    echo "gi.walk_glass.frozen2: $([ $rc -eq 0 ] && echo PASS || echo FAIL)"
-    exit $rc
+    session_end
 fi
 echo "FAIL: walk.sh: unknown mode '$MODE' (--court, --glass, --area, --bistro)"
 exit 1

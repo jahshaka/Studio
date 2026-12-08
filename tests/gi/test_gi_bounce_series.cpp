@@ -92,7 +92,9 @@
 // (A pass-1 reading is never the operator: the outer cascades run first in a frame, so an inner cascade's first pass
 // already reads an outer one's bounce.)
 // ONE TIER A ROW (gi.bounce_series.<tier>, the argument; none = every tier). A fixture (the engine alone, one small
-// offscreen view on the gather; the field and the cards off). Counted in frames.
+// offscreen view on the gather; the field and the cards off). Counted in frames. ONE SESSION A TIER (TEST-COST-1 B2, the
+// lead's ruling 2026-12-08; run through tests/support/session_run.py): `<tier> --session <row> <part>...` runs the tier's
+// parts on ONE boot, each a verdict `<row>.<part>` (tests/support/session.h), each part as its own row ran it.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiParams.h"
 #include "jahshaka/engine/GiStatus.h"
@@ -102,6 +104,7 @@
 #include "../support/enginetesthelpers.h"
 #include "../../src/lab/ggx_albedo.h"
 #include "../support/lawline.h"
+#include "../support/session.h"
 #include "reference/ref_cells.h"
 
 #include <algorithm>
@@ -296,7 +299,8 @@ int main(int argc, char **argv)
     // its rest and the resume arm's state rebuilt (unjudged: the lamp arms start from it), then (5)'s FADE arm and (6),
     // which rides on the fade; `lamp` - the same state, then (5)'s STEP arm and (7), the carried route from the step's end
     // (the lamp at 200 at rest - the world the fade also ends in, within (5)'s code). None = every part.
-    const std::string part = argc > 2 ? argv[2] : "";
+    // ONE PART of the tiers named (the loop below), as its own row ran it
+    const auto runPart = [&](const std::string &part) {
     const bool doSeries = part.empty() || part == "series";
     // NONDET-1's INSTRUMENT (`fade` with JAH_TRIALS set by a measuring run's caller; unset in every gate run): the fade's
     // state, then JAH_TRIALS trials in this one process in place of the fade arm, each a FRESH chain (GI off and on: no
@@ -1009,6 +1013,19 @@ int main(int argc, char **argv)
         std::printf("   (the tier's three arms: %d frames, %.1f s)\n", frames - tierF0,
                     std::chrono::duration<double>(std::chrono::steady_clock::now() - tierT0).count());
     }
+    };
+    if (argc > 3 && std::string(argv[2]) == "--session") {   // THE SESSION: argv[3] the row, argv[4...] its parts
+        enginetest::Session session(argv[3]);
+        for (int a = 4; a < argc; ++a) {
+            const int before = failures;
+            session.begin(argv[a]);
+            runPart(argv[a]);
+            session.end(argv[a], failures == before);
+        }
+        std::printf("\nframes %d\n%s: %s\n", frames, argv[3], session.exitCode() ? "FAILED" : "PASSED");
+        return session.exitCode();
+    }
+    runPart(argc > 2 ? argv[2] : "");
     std::printf("\nframes %d\n%s (%d failure%s)\n", frames, failures ? "FAILED" : "PASSED", failures,
                 failures == 1 ? "" : "s");
     return failures ? 1 : 0;

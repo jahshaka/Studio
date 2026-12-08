@@ -20,19 +20,18 @@
 # app.shaderCache() from its output. ONE ROW A LAUNCH (TESTING-SPEED-B3 made two of one row of five launches; HARNESS-4 split
 # the first BY PROOF, 2026-10-29: three launches priced 48.36 s, over a row's 45-s law, timed out at 60.09 s on 8B's loaded
 # check; URGENT #136, 2026-11-02: its cold + warm row, 32.08 s quiet, timed out at 60.11 s (10-30) and 60.02 s (11-02) on
-# loaded master checks - a row at the cap with no margin, #96's class), a fixture chain on one home:
+# loaded master checks - a row at the cap with no margin, #96's class); ONE SESSION SINCE TEST-COST-1 B2 on .cold's home:
 #   shadercache.app.cold      `--cold`: run 1 on a wiped data root (enabled, located, the startup build before the window,
 #                          save writes files, clear keeps only the lock); its numbers kept for run 2 (cold-run.json) -
-#                          FIXTURES_SETUP shadercacheAppCold;
-#   shadercache.app.warm      `--warm`: run 2 on that home (the steady state's compiled == 0 is its bar, the first warm
-#                          launch IS the steady state since WARMUPSET-2; its laws read run 1's numbers: a fraction of its
-#                          compiles, the same fingerprint; it refuses a home with no cold run) - its home left WARM,
-#                          FIXTURES_SETUP shadercacheAppWarm;
-#   shadercache.app.warm_saved `--warm-saved`: run 2b on the home run 2 saved (its pass's record holds the key) -
-#                          FIXTURES_SETUP shadercacheAppWarmSaved;
-#   shadercache.app.cleared   `--cleared`: one launch with --clear-shader-cache on that warm home (it refuses a home with no
-#                          cache) - cold again, no layer loaded;
-#   shadercache.app.clean     `--clean`: the FIXTURES_CLEANUP of both fixtures, the home removed after every part that ran
+#                          its own row (COLD, call 10), FIXTURES_SETUP shadercacheAppCold;
+#   shadercache.app           the session (app_session.sh, its verdicts by the split rows' names): .cold_gate_gap; .warm
+#                          `--warm`, run 2 on that home (the steady state's compiled == 0 is its bar, the first warm launch IS
+#                          the steady state since WARMUPSET-2; its laws read run 1's numbers: a fraction of its compiles, the
+#                          same fingerprint; it refuses a home with no cold run) - its home left WARM; .warm_gate_gap;
+#                          .warm_saved `--warm-saved`, run 2b on the home run 2 saved (its pass's record holds the key);
+#                          .cleared `--cleared`, one launch with --clear-shader-cache on that warm home (it refuses a home
+#                          with no cache) - cold again, no layer loaded;
+#   shadercache.app.clean     `--clean`: the FIXTURES_CLEANUP of .cold's fixture, the home removed after every row that ran
 #                          (no launch, no card; URGENT #133's rule: no DEPENDS chain).
 #   shadercache.app.churn (archived: archive/tests/shadercache)  `--churn`, stage-close, its own home: a seeding cold launch, then the save
 #                          under churn (the SMOKE-ENGINE-1 crash: the pass-cache delta < 8 across 300 sky
@@ -65,38 +64,20 @@ jah_gpu_row(shadercache.app.cold SHIP CLASS app TIER document
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.app.cold PROPERTIES TIMEOUT 60 LABELS "shadercache"
     FIXTURES_SETUP shadercacheAppCold)
-jah_gpu_row(shadercache.app.warm SHIP CLASS app TIER document
-         COMMAND env __GL_SHADER_DISK_CACHE_PATH=${_scdriver} $<TARGET_FILE:test_shader_cache_app> --warm
+# shadercache.app ONE SESSION ON .cold's HOME, A VERDICT PER LAUNCH (TEST-COST-1 B2; app_session.sh; call 10: .cold stays
+# its own row): cold_gate_gap, warm, warm_gate_gap, warm_saved, cleared - each by its split row's name (call 8). The gap
+# verdicts (SHADER-SYSTEM-1 7.0, the lead's ruling 2026-11-23: THE GATE DRAWS WHAT THE EDITOR DRAWS, read from run 1's /
+# run 2's kept numbers, cold-run.json / warm-run.json, each written before any law of its run: the editor's frames since the
+# gate built no graphics permutation and no low-level pipeline the gate did not; no launch) are verdicts of their own so the
+# default floor's gap (the open's set: 7.1/7.3, declared) is judged by its own name; a missing run file or field FAILS
+# (gateGapLaw's control). warm_saved (SHADER-REDS, OPEN_REDS 0.9): run 2b on the home run 2 SAVED - its pass's record holds
+# the key, the user's every launch from the second.
+jah_gpu_row(shadercache.app SHIP CLASS app TIER document
+         VERDICTS cold_gate_gap warm warm_gate_gap warm_saved cleared
+         COMMAND env __GL_SHADER_DISK_CACHE_PATH=${_scdriver} bash ${CMAKE_CURRENT_SOURCE_DIR}/app_session.sh
+                 $<TARGET_FILE:test_shader_cache_app>
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(shadercache.app.warm PROPERTIES TIMEOUT 60 LABELS "shadercache"
-    FIXTURES_REQUIRED shadercacheAppCold FIXTURES_SETUP shadercacheAppWarm)
-# shadercache.app.warm_saved `--warm-saved` (SHADER-REDS, OPEN_REDS 0.9): run 2b on the home run 2 SAVED - its pass's
-# record holds the key, the user's every launch from the second - the gate's pass ran and drew what the editor draws.
-# FIXTURES_SETUP shadercacheAppWarmSaved: .cleared requires it, so it runs before the clear (no DEPENDS chain).
-jah_gpu_row(shadercache.app.warm_saved CLASS app TIER document
-         COMMAND env __GL_SHADER_DISK_CACHE_PATH=${_scdriver} $<TARGET_FILE:test_shader_cache_app> --warm-saved
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(shadercache.app.warm_saved PROPERTIES TIMEOUT 60 LABELS "shadercache"
-    FIXTURES_REQUIRED "shadercacheAppCold;shadercacheAppWarm" FIXTURES_SETUP shadercacheAppWarmSaved)
-jah_gpu_row(shadercache.app.cleared SHIP CLASS app TIER document
-         COMMAND env __GL_SHADER_DISK_CACHE_PATH=${_scdriver} $<TARGET_FILE:test_shader_cache_app> --cleared
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(shadercache.app.cleared PROPERTIES TIMEOUT 60 LABELS "shadercache"
-    FIXTURES_REQUIRED "shadercacheAppCold;shadercacheAppWarm;shadercacheAppWarmSaved")
-# shadercache.app.cold_gate_gap / .warm_gate_gap (SHADER-SYSTEM-1 7.0, the lead's ruling 2026-11-23: one row per proof) -
-# THE GATE DRAWS WHAT THE EDITOR DRAWS, read from run 1's / run 2's kept numbers (cold-run.json / warm-run.json, each written
-# before any law of its run): the editor's frames since the gate built no graphics permutation and no low-level pipeline
-# the gate did not. NO LAUNCH, NO CARD: the same binary's --gap mode. Their own rows so the default floor's gap (the open's
-# set: 7.1/7.3, declared) never fails a SETUP of the chain - ctest skipped .warm and .cleared behind a red .cold. A missing
-# run file or field FAILS (gateGapLaw's control). Each requires its run's fixture: ordered after it, before the cleanup.
-add_test(NAME shadercache.app.cold_gate_gap COMMAND test_shader_cache_app --gap cold
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(shadercache.app.cold_gate_gap PROPERTIES TIMEOUT 60 LABELS "shadercache"
-    FIXTURES_REQUIRED shadercacheAppCold)
-add_test(NAME shadercache.app.warm_gate_gap COMMAND test_shader_cache_app --gap warm
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(shadercache.app.warm_gate_gap PROPERTIES TIMEOUT 60 LABELS "shadercache"
-    FIXTURES_REQUIRED shadercacheAppWarm)
+set_tests_properties(shadercache.app PROPERTIES TIMEOUT 60 LABELS "shadercache" FIXTURES_REQUIRED shadercacheAppCold)
 # app.gate_core (SHADER-SYSTEM-1 stage 7.2) - THE STARTUP GATE IS THE CORE SET, read from run 1's kept numbers
 # (cold-run.json: the app's own gate on a cold app cache, its driver cache primed): the five core steps in order, each
 # ended on its predicate or its bound; the splash bar's values never fall and never read 0 while work remained; CONTROL:
@@ -115,12 +96,9 @@ set_tests_properties(app.window_at_once PROPERTIES TIMEOUT 60 LABELS "shadercach
     FIXTURES_REQUIRED shadercacheAppCold)
 jah_no_display(app.window_at_once)
 add_test(NAME shadercache.app.clean COMMAND test_shader_cache_app --clean WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(shadercache.app.clean PROPERTIES TIMEOUT 60 LABELS "shadercache"
-    FIXTURES_CLEANUP "shadercacheAppCold;shadercacheAppWarm;shadercacheAppWarmSaved")
+set_tests_properties(shadercache.app.clean PROPERTIES TIMEOUT 60 LABELS "shadercache" FIXTURES_CLEANUP shadercacheAppCold)
 jah_no_display(shadercache.app.clean)
-jah_no_display(shadercache.app.cold_gate_gap)
-jah_no_display(shadercache.app.warm_gate_gap)
-jah_ship_row(shadercache.app.clean)   # THE SHIP SET (TEST-CUT-1): the cleanup of two ship rows' fixtures
+jah_ship_row(shadercache.app.clean)   # THE SHIP SET (TEST-CUT-1): the cleanup of the ship rows' fixture
 # shadercache.app.killed (SHADER-SYSTEM-1 stage 7a, call 9) - A FIRST LAUNCH KILLED RIGHT AFTER ITS GATE KEEPS WHAT THE GATE
 # COMPILED: a wiped data root, SIGKILLed by the harness on the gate's last line, its cache directory read (the manifest,
 # the microcode, the recipes). Its own home and its own driver cache (written by this row only), primed COLD like .cold's.
@@ -309,39 +287,22 @@ jah_gpu_row(shadercache.compressed CLASS engine FRAMES 24   # 3 boots x 8 drawn
 set_tests_properties(shadercache.compressed PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_builds(jahengine ROWS shadercache.compressed)
 # shadercache.corrupt_layer (SHADER-SYSTEM-1 7.10's red once) — A LAYER WHOSE COUNTS DISAGREE WITH ITS BYTES IS REFUSED,
-# NEVER A HANG OR A CRASH (corrupt_layer.py says the laws): jahengine boots, each bounded, SPLIT BY PROOF into one chain
-# on one cache's bytes (an engine row's class budget is 10 s): .cold (the setup) boots cold on an empty cache of its own
-# and keeps it; .count (the microcode count raised, the microcode truncated mid-entry, an Hlms recipe count raised, the
-# compute record count raised), .enum (an Hlms vertex element type no enumerator names) and .ceiling (a frame declaring
-# 2^62 raw bytes) each boot on copies of it with ONE valid stored layer whose content lies - refused, the generation
-# cold, each save whole again; .clean (the cleanup, no boot) removes the kept cache.
-foreach(_part IN ITEMS cold count enum ceiling)
-    if(_part STREQUAL "count")
-        set(_frames 32)   # 4 boots x 8 drawn
-    else()
-        set(_frames 8)    # 1 boot x 8 drawn
-    endif()
-    jah_gpu_row(shadercache.corrupt_layer.${_part} CLASS engine FRAMES ${_frames}
-             COLD "the cache is the subject - boots on caches of the chain's own, the first on an empty one compiles every program"
-             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/corrupt_layer.py" ${_part} $<TARGET_FILE:jahengine>
-                     "${CMAKE_CURRENT_SOURCE_DIR}/script_compressed.js"
-                     "${CMAKE_SOURCE_DIR}/tests/support/shadercache_read.py" "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py"
-             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    set_tests_properties(shadercache.corrupt_layer.${_part} PROPERTIES TIMEOUT 60 LABELS "shadercache")
-    jah_builds(jahengine ROWS shadercache.corrupt_layer.${_part})
-    if(_part STREQUAL "cold")
-        set_tests_properties(shadercache.corrupt_layer.cold PROPERTIES FIXTURES_SETUP shadercacheCorruptLayer)
-    else()
-        set_tests_properties(shadercache.corrupt_layer.${_part} PROPERTIES FIXTURES_REQUIRED shadercacheCorruptLayer)
-    endif()
-endforeach()
-add_test(NAME shadercache.corrupt_layer.clean
-         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/corrupt_layer.py" clean
+# NEVER A HANG OR A CRASH (corrupt_layer.py says the laws): jahengine boots, each bounded, ONE SESSION on one cache's bytes,
+# A VERDICT PER BOOT (TEST-COST-1 B2, the lead's ruling 2026-12-08: an engine verdict's class budget 10 s, by its own ARM ms):
+# cold (boots cold on an empty cache of its own and keeps it), then microcode_count, microcode_truncated, hlms_count,
+# compute_count (the split chain's .count, whose four boots read 10.69 s), enum and ceiling - each on a copy of it with ONE
+# valid stored layer whose content lies: refused, the generation cold, each save whole again; NOT RUN behind cold. The
+# chain's fixture and its .clean went with the split (the session removes its caches itself). RENAMED:
+# shadercache.corrupt_layer.count -> .microcode_count, .microcode_truncated, .hlms_count, .compute_count.
+jah_gpu_row(shadercache.corrupt_layer CLASS engine FRAMES 56   # 7 boots x 8 drawn
+         COLD "the cache is the subject - boots on caches of the session's own, the first on an empty one compiles every program"
+         VERDICTS cold microcode_count microcode_truncated hlms_count compute_count enum ceiling
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/corrupt_layer.py" $<TARGET_FILE:jahengine>
+                 "${CMAKE_CURRENT_SOURCE_DIR}/script_compressed.js"
+                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_read.py" "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py"
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(shadercache.corrupt_layer.clean PROPERTIES TIMEOUT 60 LABELS "shadercache"
-                     FIXTURES_CLEANUP shadercacheCorruptLayer)
-jah_no_display(shadercache.corrupt_layer.clean)
-jah_builds(none ROWS shadercache.corrupt_layer.clean)
+set_tests_properties(shadercache.corrupt_layer PROPERTIES TIMEOUT 60 LABELS "shadercache")
+jah_builds(jahengine ROWS shadercache.corrupt_layer)
 # shadercache.seed_boot.twin + shadercache.seed_boot — THE ACCEPTANCE at the app (test_shader_seed_boot.cpp's header): a
 # virgin data root and HOME on THE ONE WARM DRIVER CACHE the warm-up prepares (the lock's; never a cold one inside the cap:
 # the lead's ruling P4), the shader cache cold (the twin, whose saved cache make-seed.sh turns into the seed) and seeded
@@ -380,9 +341,7 @@ foreach(_row_frames
         "shader.async_after_open=1300"
         "shader.async_after_open.seed=463"
         "shadercache.app.cold=581"
-        "shadercache.app.warm=562"
-        "shadercache.app.warm_saved=562"   # (SHADER-REDS) .warm's launch: the same script on a warm home, the same gate - its pass runs at both
-        "shadercache.app.cleared=581"
+        "shadercache.app=1705"   # (TEST-COST-1 B2: the session's launches warm 562 + warm_saved 562 - .warm's launch, the same script on a warm home - + cleared 581)
         )
     string(REPLACE "=" ";" _rf "${_row_frames}")
     list(GET _rf 0 _r)

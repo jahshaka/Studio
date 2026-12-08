@@ -63,17 +63,18 @@
 //   (4) THE ATLAS COMPACTS: a third run teleports from a CROWDED room (a 7 x 3 x 7 grid of 0.8 m cubes: its read set
 //       fills the atlas with quarter-page cards) to room B (whole pages): the arrivals find no free page and the atlas
 //       merges its sub-cut pages (compaction moves > 0, each moved card re-captured), and B comes to rest carded.
-// THE ROWS (PHOTON-7 stage 10, the lead's ruling: one binary, one row a law group, each within the fixture's 10 s, every
-// run the fewest frames its law needs - AT REST is the cache's one rest decision since the stop and the cache owing its
-// readers nothing, held kQuiet frames):
-// THE ROWS (argv: <row> <the snapshots' directory>; tests/gi/CMakeLists.txt registers them and says what each REQUIRES):
-// walk - the walk A -> B, writes walk.snapshot; teleport - the teleport at B against the walk's snapshot,
-// (1) (2) (3), writes teleport.snapshot; pinned - the teleport pinned to the walk's placement, (6), against walk.snapshot;
-// crowded - (4); late - the late first reader, (5), against teleport.snapshot; held_in - the band card held resident at B,
-// writes held_in.snapshot; held_out - held absent, (8) L1 against held_in.snapshot. Every row checks (7)'s store
-// at rest over its own run. THE SPLIT (V2 plan 0.2, 2026-11-21): each run to B's rest its own row (the rows ran 12.4-16.9 s);
-// a snapshot (saveRun / loadRun, below) is stamped with this build and REFUSED from another, never compared - a reader with a
-// wrong snapshot would judge its law against another engine's run.
+// THE SESSIONS (TEST-COST-1 B2, the lead's ruling (b) 2026-12-08: two sessions that truly share a boot, each verdict a run;
+// argv: <row> <the snapshots' directory> <verdict>...; tests/gi/CMakeLists.txt registers them, tests/support/session.h prints
+// each verdict's ARM lines): gi.card_residency - walk (the walk A -> B, writes walk.snapshot), teleport (the teleport at B
+// against the walk's snapshot, (1) (2) (3), writes teleport.snapshot), pinned (the teleport pinned to the walk's placement, (6),
+// against walk.snapshot), late (the late first reader, (5), against teleport.snapshot); gi.card_residency_held - in (the band
+// card held resident at B, writes held_in.snapshot), out (held absent, (8) L1 against held_in.snapshot), crowded ((4)). A
+// verdict that reads another's snapshot is NOT RUN behind it when that one did not pass. Every verdict checks (7)'s store at
+// rest over its own run. (Renamed with the sessions: gi.card_residency_pinned -> gi.card_residency.pinned,
+// gi.card_residency_late -> gi.card_residency.late, gi.card_residency_crowded -> gi.card_residency_held.crowded; the held
+// rows keep their names, gi.card_residency_held.in / .out.) The runs share the engine (each its own view and scene, as the
+// one-process row before PHOTON-7 stage 10's split); a snapshot (saveRun / loadRun, below) is stamped with this build and
+// REFUSED from another, never compared - a reader with a wrong snapshot would judge its law against another engine's run.
 // A fixture (the engine alone, one offscreen view). Counted in frames.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiCards.h"
@@ -85,6 +86,7 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/session.h"
 
 #include <algorithm>
 #include <cmath>
@@ -703,24 +705,23 @@ static std::string loadRun(Run &r, const std::string &path) {
 
 int main(int argc, char **argv)
 {
-    // THE ROW (one binary, one row a law group - each within the fixture's budget: the lead's ruling): walk = the walk
-    // and the teleport, (1) (2) (3) (7); pinned = the walk and the pinned teleport, (6); crowded = (4); late = the
-    // teleport and the late reader, (5); held = the band card held in and out at B, (8)
-    // (V2 plan 0.2: walk = the walk alone, (7), and its snapshot written; teleport = the teleport against the walk's
-    // snapshot, (1) (2) (3); pinned reads the snapshot for the walk it once ran itself)
-    const std::string mode = argc > 1 ? argv[1] : "walk";
-    if (mode != "walk" && mode != "teleport" && mode != "pinned" && mode != "crowded" && mode != "late" && mode != "held_in" &&
-        mode != "held_out") {
-        std::printf("FAIL: unknown row '%s' (walk | teleport | pinned | crowded | late | held_in | held_out)\n", mode.c_str());
+    // THE SESSION (argv: <row> <the snapshots' directory> <verdict>...): each verdict one run - its mode below - on this boot
+    static const std::map<std::string, std::string> kMode = { { "walk", "walk" }, { "teleport", "teleport" },
+        { "pinned", "pinned" }, { "late", "late" }, { "in", "held_in" }, { "out", "held_out" }, { "crowded", "crowded" } };
+    static const std::map<std::string, const char *> kNeeds = { { "teleport", "walk" }, { "pinned", "walk" },
+        { "late", "teleport" }, { "out", "in" } };
+    if (argc < 4) {
+        std::printf("FAIL: usage: test_gi_card_residency <row> <the snapshots' directory> <verdict>...\n");
         return 1;
     }
-    // THE SNAPSHOTS' DIRECTORY (argv[2]): walk.snapshot (the walk's Run: .teleport and _pinned read it), teleport.snapshot (the
-    // teleport's: _late reads it), held_in.snapshot (the held-in run's: _held.out reads it)
-    const std::string snapdir = argc > 2 ? argv[2] : "";
-    if (mode != "crowded" && snapdir.empty()) {
-        std::printf("FAIL: the %s row needs the snapshots' directory (argv[2])\n", mode.c_str());
-        return 1;
-    }
+    for (int a = 3; a < argc; ++a)
+        if (!kMode.count(argv[a])) {
+            std::printf("FAIL: unknown verdict '%s' (walk | teleport | pinned | late | in | out | crowded)\n", argv[a]);
+            return 1;
+        }
+    // THE SNAPSHOTS' DIRECTORY (argv[2]): walk.snapshot (the walk's Run: teleport and pinned read it), teleport.snapshot (the
+    // teleport's: late reads it), held_in.snapshot (the held-in run's: out reads it)
+    const std::string row = argv[1], snapdir = argv[2];
     const auto need = [&](Run &r, const char *which) {
         const std::string why = loadRun(r, snapdir + "/" + which + ".snapshot");
         if (!why.empty()) { std::printf("FAIL: %s\n", why.c_str()); return false; }
@@ -728,7 +729,7 @@ int main(int argc, char **argv)
         return true;
     };
     std::string err;
-    const auto cfg = enginetest::testEngineConfig("test-gi-card-residency-" + mode + "-ogre.log");
+    const auto cfg = enginetest::testEngineConfig("test-gi-card-residency-" + row + "-ogre.log");
     auto engine = Engine::create(cfg, err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     Engine *e = engine.get();
@@ -737,14 +738,18 @@ int main(int argc, char **argv)
     if (const char *m = std::getenv("JAH_HIT_LEVEL_MARGIN")) e->setArm("gi.hitLevelMargin", std::atof(m));
     int frames = 1;
 
+    // ONE RUN, its laws and (7)'s over its own run
+    const auto runMode = [&](const std::string &mode) {
+    gOrbitMoved = gOrbitOver = 0ull;
+    gOrbitRuns = gOrbitRead = 0;
     Run w, t, c, l, pnd, hin, hout;
     bool okW = true, okT = true, okP = true, okC = true, okL = true, okHin = true, okHout = true;
     // (the teleports START AT B - the teleport with no past: walk = teleport is path independence, and no frame of room
     // A is the law's; the walk keeps A, whose cards its arrival at B must evict)
     if (mode == "walk") okW = runOnce(e, true, w, frames);
-    if ((mode == "teleport" || mode == "pinned") && !need(w, "walk")) return 1;
-    if (mode == "late" && !need(t, "teleport")) return 1;
-    if (mode == "held_out" && !need(hin, "held_in")) return 1;
+    if ((mode == "teleport" || mode == "pinned") && !need(w, "walk")) { ++failures; return; }
+    if (mode == "late" && !need(t, "teleport")) { ++failures; return; }
+    if (mode == "held_out" && !need(hin, "held_in")) { ++failures; return; }
     gStartAtB = true;
     if (mode == "teleport") okT = runOnce(e, false, t, frames);
     if (mode == "pinned") okP = runOnce(e, false, pnd, frames, false, 0, &w.builtAtB);
@@ -1057,8 +1062,19 @@ int main(int argc, char **argv)
           "(7)'s CONTROL: every run's store was read before and after its frame (a failed read is never \"0 moved\")");
     CHECK(gOrbitOver == 0u,
           "(7) THE STORE AT REST HOLDS: every channel that moves after B's rest is within its brick's rounding bound");
+    };
 
-    std::printf("\nframes %d\n%s (%d failure%s)\n", frames, failures ? "FAILED" : "PASSED", failures,
-                failures == 1 ? "" : "s");
-    return failures ? 1 : 0;
+    enginetest::Session session(row);
+    for (int a = 3; a < argc; ++a) {
+        const std::string v = argv[a];
+        const auto nd = kNeeds.find(v);
+        if (nd != kNeeds.end() && !session.needs(v, { nd->second })) continue;
+        const int before = failures;
+        session.begin(v);
+        runMode(kMode.at(v));
+        session.end(v, failures == before);
+    }
+    std::printf("\nframes %d\n%s: %s (%d failure%s)\n", frames, row.c_str(), session.exitCode() ? "FAILED" : "PASSED",
+                failures, failures == 1 ? "" : "s");
+    return session.exitCode();
 }

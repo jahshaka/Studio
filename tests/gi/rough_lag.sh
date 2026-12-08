@@ -97,27 +97,29 @@
 # drained at 98-158, then the rest), and the picture at 53 frames read > 1 code from the held one on 3.2-5.8 % of pixels
 # (12-25 codes at worst) - the live EMA's noise around the rest mean. So every converged pose here is the lab's
 # `rest 600`: frames until giAtRest, REFUSED past 600 (the old count kept as the refusal, never a wait).
-# THE SPLIT BY PROOF (HARNESS-3 (a); the row whole ran 55.78 / 57.69 s against the 45-s quiet law): ONE ROW PER WALK FRAME k,
-# its law alone, on the walk's dump - a fixture chain:
-#   gi.walk_rough.walk   `rough_lag.sh <jahlab> <walk dir> walk`: the walk session (a converged hold at the start, the
-#                        teleport, hold:1, the 60-frame walk, the door's 8 frames and its 60-frame trail, the dump) - its
-#                        dump pruned to frames 14 / 28 / 59 (FIXTURES_SETUP gi_walk_rough_dump);
-#   gi.walk_rough.k<k>   `rough_lag.sh <jahlab> <walk dir> <k> <own dir>`: the converged poses k - h (the slope) and k and
-#                        the twelve raw frames at k, then the law at k on the walk's frame k.
-#   gi.walk_rough.seam   `rough_lag.sh <jahlab> <walk dir> seam <k14 dir> <k28 dir>`: THE SEAM LAW (below) on the k rows'
-#                        kept law.npz (no session of its own; FIXTURES_REQUIRED gi_walk_rough_k).
-# 960x540; one jahlab session a row. Each row prints its law's numbers as LAW lines (tests/support/lawline.h).
-# usage: rough_lag.sh law (the law's self-check: no card, no display) | rough_lag.sh <jahlab> <walk dir> walk |
-#        rough_lag.sh <jahlab> <walk dir> 14|28|59 <work dir> | rough_lag.sh <jahlab> <walk dir> seam <k14 dir> <k28 dir>
+# ONE SESSION, A VERDICT PER PROOF (TEST-COST-1 B2; tests/support/session.sh; gi.walk_rough, its verdicts by the names its
+# split rows had - call 8): `rough_lag.sh <jahlab> <walk dir> session` runs
+#   walk   the walk session (a converged hold at the start, the teleport, hold:1, the 60-frame walk, the door's 8 frames
+#          and its 60-frame trail, the dump) - its dump pruned to frames 14 / 28 / 59;
+#   then ONE converged session for the three k (no verdict of its own: the k verdicts' shared product): the poses k - h
+#          (the slope) and k and the twelve raw frames at k, for k = 14, 28, 59;
+#   k14 / k28 / k59   the law at k on the walk's frame k (NOT RUN behind walk; a FAIL when the converged session failed),
+#          each keeping law.npz, breaks.png and lag.png in <walk dir>/k<k>;
+#   seam   THE SEAM LAW (below) on k14's and k28's kept law.npz (NOT RUN behind either).
+# (HARNESS-3 (a) split the row whole - 55.78 / 57.69 s, one converged session a k - into a fixture chain; one row's
+# processes share its home and work dir, so the session needs no chain.) 960x540. Each verdict prints its law's numbers as
+# LAW lines (tests/support/lawline.h).
+# usage: rough_lag.sh law (the law's self-check: no card, no display) | rough_lag.sh <jahlab> <walk dir> session |
+#        rough_lag.sh <jahlab> <walk dir> nm <work dir> | rough_lag.sh <jahlab> <work dir> starts
 #   THE WALK's ARM DOOR (ROUGH-LOBE-HISTORY-1 stage 2A, the lead's open call 1): ROUGH_LAG_WALK_ARM=<name>=<value> in the
 #   environment hands `--arm <name>=<value>` to the WALK session's jahlab only (a measuring arm acts where the history is
-#   walked; the k rows' converged poses stay shipped) - run the rows through ctest, never with -FS (it skips the walk).
+#   walked; the k verdicts' converged poses stay shipped).
 # THE NORMAL-MAPPED WALK (RLH1-S4, the lead's rulings 8 / 15 / 13): gi.walk_rough.nm `rough_lag.sh <jahlab> <walk dir> nm
 #   <work dir>` runs the walk and the k = 14 law (the same law, the same bars) on photon-rough-nm - the strips carry a strong
 #   normal map, so the gather's history is read across texels of another shading normal and another specular-AA-widened
 #   roughness: it holds only when the lobe's history is TRANSPORTED to this pixel's normal and roughness (the word's normal
 #   and widened byte, rq_probe_integrate.comp). RED on the R8 key alone (k14 2.71 %, spikes/rlh1-s4/MEASURE-R8.md).
-#   One row (walk ~11 s + the law ~15 s); `--env <name>` (first) names the walk's environment for both parts.
+#   One row (walk ~11 s + the law ~15 s), on the same functions as the session (its own walk and work dirs).
 # THE STARTS (RLH1-S4, the lead's ruling 15: VR first - the restart storm, 109,251 a frame, was the stage's worst defect):
 #   gi.walk_rough.nm_starts `rough_lag.sh <jahlab> <work dir> starts`: ONE session on photon-rough-nm - the walk, then its
 #   CONTROL in the same session (`material rough-<r> normalmap off` on the four strips, the same walk) - each walk's
@@ -310,50 +312,8 @@ PY
 )"
     exit $?
 fi
-LAB=${1:?jahlab}; WALK=${2:?the walk dir}; PART=${3:?walk, 14, 28, 59, seam, nm or starts}
-if [ "$PART" = seam ]; then
-    # gi.walk_rough.seam: THE SEAM LAW on the k rows' kept pictures (law.npz: the walk, the converged poses, sigma, the
-    # count, the classes, the edge mask, h and R) - each k's breakers recomputed by the same LAW_PY, then seam_law
-    python3 -I -c "$LAW_PY
-$(cat <<'PY'
-import os, sys
-import numpy as np
-fails = []
-for d in sys.argv[1:]:
-    p = os.path.join(d, 'law.npz')
-    if not os.path.exists(p):
-        print('FAIL: %s is missing (gi.walk_rough.k<k> keeps it)' % p); sys.exit(1)
-    z = np.load(p)
-    k, h, R = int(z['k']), int(z['h']), int(z['R'])
-    walk, c0, ckb = (z[a].astype(np.float64) for a in ('walk', 'c0', 'ckb'))
-    n, cls, edge = z['n'].astype(np.float64), z['cls'], z['edge']
-    rough = cls == 2
-    lhs = np.abs(walk - c0).max(axis=2)
-    grant = lag_allowance({k: c0, k - h: ckb}, k, n, h)
-    breaks = rough & (lhs > grant + 3.0 * z['sigma'].astype(np.float64) * noise_sd(n, h, R) + 1.0)
-    pe, pi, sb, ne, ni = seam_law(breaks, edge, rough)
-    print('LAW k%d.seam_breaking %.4f %% <= %.4f %% (the interior %.4f %%; %d seam / %d interior rough px; the 2C share %.4f %%)'
-          % (k, 100 * pe, 100 * sb, 100 * pi, ne, ni, 100 * breaks.sum() / rough.sum()))
-    if not edge.any():
-        fails.append('walk frame %d: no edge mask (the dump had no .dist)' % k)
-    elif pe > sb:
-        fails.append('walk frame %d: the seams break %.3f %% of their rough pixels against the interior\'s %.3f %% (bound '
-                     '%.3f %%): a seam keeps another surface\'s history' % (k, 100 * pe, 100 * pi, 100 * sb))
-for f in fails: print('FAIL: ' + f)
-print('gi.walk_rough.seam: %s' % ('FAILED (%d)' % len(fails) if fails else 'PASSED'))
-sys.exit(1 if fails else 0)
-PY
-)" "${@:4}"
-    exit $?
-fi
+LAB=${1:?jahlab}; WALK=${2:?the walk dir}; PART=${3:?session, nm or starts}
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
-if [ "$PART" = nm ]; then   # gi.walk_rough.nm: the normal-mapped walk, then its k = 14 law (the header)
-    NMWD=${4:?the work dir}
-    bash "$0" --env photon-rough-nm "$LAB" "$WALK" walk || { echo "gi.walk_rough.nm: FAILED (1)"; exit 1; }
-    bash "$0" --env photon-rough-nm "$LAB" "$WALK" 14 "$NMWD" || { echo "gi.walk_rough.nm: FAILED (1)"; exit 1; }
-    echo "gi.walk_rough.nm: PASSED"
-    exit 0
-fi
 if [ "$PART" = starts ]; then   # gi.walk_rough.nm_starts (the header): one session, the normal-mapped walk, then its control
     WD=$WALK; rm -rf "$WD"; mkdir -p "$WD"
     S=0,1.6,2.4; T=0,0,-3; E=0,1.6,0.4
@@ -395,41 +355,35 @@ sys.exit(1 if fails else 0)
 PY
     exit $?
 fi
-case $PART in
-walk) WD=$WALK ;;
-14|28|59) WD=${4:?the work dir} ;;
-*) echo "FAIL: the part is walk, 14, 28 or 59, not '$PART'"; exit 2 ;;
-esac
-rm -rf "$WD"; mkdir -p "$WD"
-SRC="--data-root $WD/data --env $ENV_NAME --tier epic"
-ARM=()   # (the walk's arm door, the header: the walk session only)
-[ "$PART" = walk ] && [ -n "${ROUGH_LAG_WALK_ARM:-}" ] && ARM=(--arm "$ROUGH_LAG_WALK_ARM") && echo "gi.walk_rough.walk: ARM $ROUGH_LAG_WALK_ARM"
-session() {   # name (the script is $WD/<name>.lab)
-    "$LAB" --headless --no-stdin --size 960x540 $SRC "${ARM[@]}" --script "$WD/$1.lab" > "$WD/$1.log" 2>&1
-    rc=$?
-    grep -E '^LAB REST' "$WD/$1.log"
-    [ $rc -eq 0 ] || { echo "FAIL: jahlab ($1) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR|stillness:' "$WD/$1.log" | head -5; exit 1; }
-}
+case $PART in session|nm) ;; *) echo "FAIL: the part is session, nm or starts, not '$PART'"; exit 2 ;; esac
 DUMP=$WALK/data/stillness/dump-rough-walk
-if [ "$PART" = walk ]; then
-    S=0,1.6,2.4; T=0,0,-3; E=0,1.6,0.4
+lab() {   # name, work dir, [jahlab args...]: one jahlab session (its script <work dir>/<name>.lab)
+    local name=$1 wd=$2 rc
+    shift 2
+    "$LAB" --headless --no-stdin --size 960x540 --data-root "$wd/data" --env "$ENV_NAME" --tier epic "$@" \
+        --script "$wd/$name.lab" > "$wd/$name.log" 2>&1
+    rc=$?
+    grep -E '^LAB REST' "$wd/$name.log"
+    [ $rc -eq 0 ] || { echo "FAIL: jahlab ($name) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR|stillness:' "$wd/$name.log" | head -5; return 1; }
+}
+walk() {   # THE WALK: a converged hold at the start, the teleport, hold:1, the 60-frame walk, the door's 8 frames and its
+    # 60-frame trail, the dump - pruned to the three frames the laws read (each frame ~2.6 MB; the trail writes ~130)
+    local arm=() n S=0,1.6,2.4 T=0,0,-3 E=0,1.6,0.4
+    rm -rf "$WALK"; mkdir -p "$WALK"
+    [ -n "${ROUGH_LAG_WALK_ARM:-}" ] && arm=(--arm "$ROUGH_LAG_WALK_ARM") && echo "the walk: ARM $ROUGH_LAG_WALK_ARM"
     printf 'row reflectionRoughnessCutoff 0\nrow aaDesktop 0\nroutes gather reflection field cards store\ncamera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=rough-walk out=rough-walk\nquit\n' \
-        "$S" "$T" "$S" "$T" "$E" "$T" > "$WD/walk.lab"
-    session walk
-    # the dump pruned to the three frames the k rows read (each frame ~2.6 MB; the trail writes ~130)
+        "$S" "$T" "$S" "$T" "$E" "$T" > "$WALK/walk.lab"
+    lab walk "$WALK" "${arm[@]}" || return 1
     find "$DUMP" -type f ! -name 'rough-walk-t014.*' ! -name 'rough-walk-t028.*' ! -name 'rough-walk-t059.*' -delete
     n=$(ls "$DUMP" 2>/dev/null | wc -l)
-    echo "gi.walk_rough.walk: the dump keeps $n files (frames 14 / 28 / 59)"
-    [ "$n" -ge 12 ] || { echo "FAIL: the walk's dump lacks frames 14 / 28 / 59 ($n files)"; exit 1; }
-    rm -rf "$WD/data/shots"
-    echo "gi.walk_rough.walk: PASS"
-    exit 0
-fi
-K=$PART
-# THE FLOOR h AND THE REST's LENGTH R, READ from the walk's own stillness record (history_frames and rest_length: one value
-# each over the walk - the header)
-TSV=$WALK/data/stillness/rough-walk.tsv
-HF=$(python3 -I -c "$LAW_PY
+    echo "the walk: the dump keeps $n files (frames 14 / 28 / 59)"
+    [ "$n" -ge 12 ] || { echo "FAIL: the walk's dump lacks frames 14 / 28 / 59 ($n files)"; return 1; }
+    rm -rf "$WALK/data/shots"
+}
+floor() {   # THE FLOOR h AND THE REST's LENGTH R, READ from the walk's own stillness record (history_frames and rest_length:
+    # one value each over the walk - the header): sets HH and RLEN
+    local hf
+    hf=$(python3 -I -c "$LAW_PY
 $(cat <<'PY'
 import csv, sys
 try:
@@ -444,29 +398,39 @@ if len(hs) != 1 or hs[0] < 1 or len(rests) != 1 or rests[0] < 1:
     sys.exit(1)
 print('%d %d' % (hs[0], rests[0]))
 PY
-)" "$TSV")
-[ $? -eq 0 ] || { echo "$HF"; exit 1; }
-read -r HH RLEN <<< "$HF"
-KB=$((K - HH))
-[ "$KB" -ge 0 ] || { echo "FAIL: walk frame $K is younger than the history's floor $HH: no converged pose $KB"; exit 1; }
-echo "gi.walk_rough.k$K: the history's floor h = $HH (the rest mean's length R = $RLEN); the slope's pose k - h = $KB"
-{
-    printf 'row reflectionRoughnessCutoff 0\nrow aaDesktop 0\nroutes gather reflection field cards store\n'
-    for k in $KB $K; do
-        python3 -I -c "
-s=(0.0,1.6,2.4); e=(0.0,1.6,0.4); k=$k/60.0
+)" "$WALK/data/stillness/rough-walk.tsv") || { echo "$hf"; return 1; }
+    read -r HH RLEN <<< "$hf"
+}
+conv() {   # work dir, k...: ONE session - for each k the converged poses k - h (the slope's) and k, and the twelve raw frames
+    # (gather.temporal 0) at k
+    local wd=$1 k p
+    shift
+    rm -rf "$wd"; mkdir -p "$wd"
+    {
+        printf 'row reflectionRoughnessCutoff 0\nrow aaDesktop 0\nroutes gather reflection field cards store\n'
+        for k in "$@"; do
+            [ $((k - HH)) -ge 0 ] || { echo "FAIL: walk frame $k is younger than the history's floor $HH: no converged pose $((k - HH))" >&2; return 1; }
+            for p in $((k - HH)) $k; do
+                python3 -I -c "
+s=(0.0,1.6,2.4); e=(0.0,1.6,0.4); k=$p/60.0
 print('camera %.6f,%.6f,%.6f,0,0,-3' % tuple(a+(b-a)*k for a,b in zip(s,e)))"
-        printf 'rest 600\nshot conv%d\n' "$k"
-        if [ "$k" = "$K" ]; then
-            printf 'arm gather.temporal 0\nframes 2\n'
-            for j in $(seq 0 11); do printf 'frames 1\nshot raw%d_%d\n' "$k" "$j"; done
-            printf 'arm gather.temporal 1\n'
-        fi
-    done
-    printf 'quit\n'
-} > "$WD/conv.lab"
-session conv
-python3 -I -c "$LAW_PY
+                printf 'rest 600\nshot conv%d\n' "$p"
+                if [ "$p" = "$k" ]; then
+                    printf 'arm gather.temporal 0\nframes 2\n'
+                    for j in $(seq 0 11); do printf 'frames 1\nshot raw%d_%d\n' "$k" "$j"; done
+                    printf 'arm gather.temporal 1\n'
+                fi
+            done
+        done
+        printf 'quit\n'
+    } > "$wd/conv.lab" || return 1
+    lab conv "$wd"
+}
+law() {   # k, the converged session's work dir, the k's own dir (law.npz, breaks.png, lag.png): THE LAG LAW at walk frame k
+    local k=$1 cd=$2 kd=$3
+    rm -rf "$kd"; mkdir -p "$kd"
+    echo "walk frame $k: the history's floor h = $HH (the rest mean's length R = $RLEN); the slope's pose k - h = $((k - HH))"
+    python3 -I -c "$LAW_PY
 $(cat <<'PY'
 import os, sys
 import numpy as np
@@ -587,9 +551,65 @@ if share > 0.01:
 for f in fails: print('FAIL: ' + f)
 sys.exit(1 if fails else 0)
 PY
-)" "$WD/data" "$DUMP" "$K" "$WD" "$HH" "$KB" "$RLEN"
-rc=$?
-rm -rf "$WD/data/shots"
-rm -f "$DUMP/rough-walk-t$(printf '%03d' "$K")."*   # (this k's frame read: the walk row writes it afresh)
-echo "gi.walk_rough.k$K: $([ $rc -eq 0 ] && echo PASS || echo FAIL)"
-exit $rc
+)" "$cd/data" "$DUMP" "$k" "$kd" "$HH" "$((k - HH))" "$RLEN"
+}
+seam() {   # the k dirs: THE SEAM LAW on the k laws' kept pictures (law.npz: the walk, the converged poses, sigma, the count,
+    # the classes, the edge mask, h and R) - each k's breakers recomputed by the same LAW_PY, then seam_law
+    python3 -I -c "$LAW_PY
+$(cat <<'PY'
+import os, sys
+import numpy as np
+fails = []
+for d in sys.argv[1:]:
+    p = os.path.join(d, 'law.npz')
+    if not os.path.exists(p):
+        print('FAIL: %s is missing (gi.walk_rough.k<k> keeps it)' % p); sys.exit(1)
+    z = np.load(p)
+    k, h, R = int(z['k']), int(z['h']), int(z['R'])
+    walk, c0, ckb = (z[a].astype(np.float64) for a in ('walk', 'c0', 'ckb'))
+    n, cls, edge = z['n'].astype(np.float64), z['cls'], z['edge']
+    rough = cls == 2
+    lhs = np.abs(walk - c0).max(axis=2)
+    grant = lag_allowance({k: c0, k - h: ckb}, k, n, h)
+    breaks = rough & (lhs > grant + 3.0 * z['sigma'].astype(np.float64) * noise_sd(n, h, R) + 1.0)
+    pe, pi, sb, ne, ni = seam_law(breaks, edge, rough)
+    print('LAW k%d.seam_breaking %.4f %% <= %.4f %% (the interior %.4f %%; %d seam / %d interior rough px; the 2C share %.4f %%)'
+          % (k, 100 * pe, 100 * sb, 100 * pi, ne, ni, 100 * breaks.sum() / rough.sum()))
+    if not edge.any():
+        fails.append('walk frame %d: no edge mask (the dump had no .dist)' % k)
+    elif pe > sb:
+        fails.append('walk frame %d: the seams break %.3f %% of their rough pixels against the interior\'s %.3f %% (bound '
+                     '%.3f %%): a seam keeps another surface\'s history' % (k, 100 * pe, 100 * pi, 100 * sb))
+for f in fails: print('FAIL: ' + f)
+print('gi.walk_rough.seam: %s' % ('FAILED (%d)' % len(fails) if fails else 'PASSED'))
+sys.exit(1 if fails else 0)
+PY
+)" "$@"
+}
+if [ "$PART" = nm ]; then   # gi.walk_rough.nm: the normal-mapped walk, then its k = 14 law (the header)
+    NMWD=${4:?the work dir}
+    ENV_NAME=photon-rough-nm
+    rc=1
+    walk && floor && conv "$NMWD/conv" 14 && law 14 "$NMWD/conv" "$NMWD" && rc=0
+    rm -rf "$DUMP" "$NMWD/conv/data/shots"
+    [ $rc -eq 0 ] && echo "gi.walk_rough.nm: PASSED" || echo "gi.walk_rough.nm: FAILED (1)"
+    exit $rc
+fi
+# THE SESSION gi.walk_rough (TEST-COST-1 B2; tests/support/session.sh): the walk, ONE converged session for the three walk
+# frames, the law at each k, then the seam law on k14's and k28's pictures - each verdict by its split row's name
+. "$(dirname "$0")/../support/session.sh" gi.walk_rough
+CW=$WALK/conv
+verdict_run walk walk
+CONV=1
+if [ "${JAH_SESSION_V[walk]}" = PASS ]; then
+    floor && conv "$CW" 14 28 59
+    CONV=$?
+fi
+klaw() {   # k
+    [ $CONV -eq 0 ] || { echo "FAIL: walk frame $1: the converged session failed - the law has no converged picture"; return 1; }
+    law "$1" "$CW" "$WALK/k$1"
+}
+for k in 14 28 59; do verdict_needs k$k walk && verdict_run k$k klaw $k; done
+verdict_needs seam k14 k28 && verdict_run seam seam "$WALK/k14" "$WALK/k28"
+rm -rf "$DUMP" "$CW/data/shots"
+session_end

@@ -116,6 +116,7 @@
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/session.h"
 #include "../../src/lab/ggx_albedo.h"
 #include "../../irisgl/engine/src/FeedbackRestLaw.h"
 #include "../support/lawline.h"
@@ -369,9 +370,20 @@ CubeLight cubeLight(Scene *s)
 int main(int argc, char **argv)
 {
     // the part: <scene>[.<step>] - the scene box, pair, scroll, lamp or room; the step up or down (each its own row, the
-    // fixture's 10 s budget: one step a process)
-    const std::string part = argc > 1 ? argv[1] : "box.up";
-    const std::string work = argc > 2 ? argv[2] : ".";
+    // fixture's 10 s budget: one step a process). A SESSION (TEST-COST-1 B2, the lead's ruling 2026-12-08), run through
+    // tests/support/session_run.py: `--session <row> <scene> <step>...` - each step a verdict `<row>.<step>` on this ONE boot
+    // (its own view and scene, destroyed after it; tests/support/session.h prints its ARM lines)
+    const bool sessionMode = argc > 1 && std::string(argv[1]) == "--session";
+    if (sessionMode && argc < 5) { std::printf("FAIL: usage: --session <row> <scene> <step>...\n"); return 1; }
+    const std::string work = !sessionMode && argc > 2 ? argv[2] : ".";
+    std::string err;
+    const auto cfg = enginetest::testEngineConfig(std::string("test-gi-feedback-") +
+                                                  (sessionMode ? argv[2] : argc > 1 ? argv[1] : "box.up") + "-ogre.log");
+    auto engine = Engine::create(cfg, err);
+    if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
+    Engine *e = engine.get();
+    // ONE PART on this boot: its view and scene, its laws, both destroyed after it
+    const auto runPart = [&](const std::string &part) {
     const std::string scene = part.substr(0, part.find('.'));
     const std::string step = part.find('.') == std::string::npos ? std::string() : part.substr(part.find('.') + 1);
     const bool spheres = scene == "pair";
@@ -380,11 +392,6 @@ int main(int argc, char **argv)
     // share (r1 / r2)^2 = 1/900, which the 16 cosine rays never meet (the innermost holds u 1/32)
     const bool small = spheres && step == "small";
     const float r1 = small ? 0.1f : kR1, e1 = small ? 10.0f : kE;
-    std::string err;
-    const auto cfg = enginetest::testEngineConfig("test-gi-feedback-" + part + "-ogre.log");
-    auto engine = Engine::create(cfg, err);
-    if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
-    Engine *e = engine.get();
     int rendered = 0;   // (the row's FRAMES: every frame it renders, counted)
     const auto run = [&](int n) { enginetest::frames(e, n); rendered += n; };
     // (the room part: hold_after_stop's 960 x 540 picture - the gather's probes are the picture's, so its size is an
@@ -404,7 +411,7 @@ int main(int argc, char **argv)
     View *view = e->createOffscreenView("feedback", room ? 960 : 64, room ? 540 : 64, Colour(0, 0, 0),
                                         picturePart ? OffscreenContract::StillPicture : OffscreenContract::Live);
     Scene *s = e->createScene("feedback");
-    if (!view || !s) { std::printf("FAIL: the view and the scene\n"); return 1; }
+    if (!view || !s) { std::printf("FAIL: the view and the scene\n"); ++failures; return; }
     view->setScene(s);
     // THE DECLARED ROUTE (URGENT #146; enginetest::declareRoutes): the view's chain and the GI state, asserted on the
     // first frame - the gather in every part; no ray reflection (an offscreen view
@@ -544,7 +551,7 @@ int main(int argc, char **argv)
     // paused. Paused, the field's owed restarts converge inline and its dispatch counter reads 0 whatever happened, so the
     // picture would be measured on a path no user runs. A material swap arms no Settle either way: setNodeMaterial's
     // invalidation is its path - OgreScene::setNodeMaterial -> PhotonComponent::invalidateGiCaches.)
-    if (!s->setGlobalIllumination(gi)) { std::printf("FAIL: the GI\n"); return 1; }
+    if (!s->setGlobalIllumination(gi)) { std::printf("FAIL: the GI\n"); ++failures; return; }
     e->waitForAsyncShaders();
     const unsigned lwf = giQualityFacts(gi.quality).lightWorkFrames;
     const int window = int(2u * lwf + 2u);
@@ -593,8 +600,9 @@ int main(int argc, char **argv)
         CHECK(read && litCascades == nc, "the control: every cascade's store holds the box's light");
         CHECK(read && moved == 0u, "THE FIRST REST IS A REST: no cascade's light lands after the chain said it owed nothing");
         std::printf("   %d frames rendered\n", rendered);
-        std::printf("gi.feedback_%s: %s\n", part.c_str(), failures ? "FAIL" : "PASS");
-        return failures ? 1 : 0;
+        e->destroyView(view);
+        e->destroyScene(s);
+        return;
     }
     const auto counters = [&](unsigned long long &resumes, unsigned long long &passes) {
         resumes = passes = 0;
@@ -1010,7 +1018,8 @@ int main(int argc, char **argv)
         std::printf("FAIL: the part %s (box.fixed|box.relight|box.up|box.down|box.same|box.wake|box.wake_ambient|pair.fixed|"
                     "pair.small|pair.up|"
                     "pair.down|lamp.up|lamp.down|room|scroll|open)\n", part.c_str());
-        return 1;
+        ++failures;
+        return;
     }
     // (the lamp and room parts: an interior lamp of 8 at the room's centre from the start - the first rest is the lamp's)
     const bool lit = scene == "lamp" || room;
@@ -1236,7 +1245,7 @@ int main(int argc, char **argv)
         off.mode = GiMode::Off;
         s->setGlobalIllumination(off);
         run(2);
-        if (!s->setGlobalIllumination(gi)) { std::printf("FAIL: the GI again\n"); return 1; }
+        if (!s->setGlobalIllumination(gi)) { std::printf("FAIL: the GI again\n"); ++failures; return; }
         restLaw("the whole build", 900);
         const CubeLight built = cubeLight(s);
         std::vector<std::uint16_t> builtRest;
@@ -1311,7 +1320,24 @@ int main(int argc, char **argv)
             endTwoHistories("(e) the last rest against the first (the same lamp by another history)");
         }
     }
-    std::printf("   the row rendered %d frames\n", rendered);
-    std::printf("gi.feedback_%s: %s\n", part.c_str(), failures ? "FAIL" : "PASS");
-    return failures ? 1 : 0;
+    std::printf("   the %s rendered %d frames\n", sessionMode ? "verdict" : "row", rendered);
+    e->destroyView(view);
+    e->destroyScene(s);
+    };
+
+    if (!sessionMode) {
+        const std::string part = argc > 1 ? argv[1] : "box.up";
+        runPart(part);
+        std::printf("gi.feedback_%s: %s\n", part.c_str(), failures ? "FAIL" : "PASS");
+        return failures ? 1 : 0;
+    }
+    enginetest::Session session(argv[2]);
+    for (int a = 4; a < argc; ++a) {
+        const int before = failures;
+        session.begin(argv[a]);
+        runPart(std::string(argv[3]) + "." + argv[a]);
+        session.end(argv[a], failures == before);
+    }
+    std::printf("%s: %s\n", argv[2], session.exitCode() ? "FAILED" : "PASSED");
+    return session.exitCode();
 }

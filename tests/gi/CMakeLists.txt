@@ -566,55 +566,30 @@ target_compile_definitions(test_gi_card_residency PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_card_residency PRIVATE JahshakaEngine)
 add_dependencies(test_gi_card_residency JahshakaEngineMedia)
-# ONE ROW A LAW GROUP (PHOTON-7 stage 10, the lead's ruling: each within the fixture's 10 s, every run the fewest frames
-# its law needs). SPLIT BY PROOF (V2 plan 0.2, the lead's rulings 2026-11-21: the rows ran 12.4-16.9 s, every run already its
-# law's fewest frames): each run to B's rest is its own row, and a row that COMPARES two runs REQUIRES the other's Run, written
-# by that row to work/card_residency/<run>.snapshot (saveRun / loadRun: the cards, the rates, the rooms, the placements, the
-# band face's hits; stamped with this build - a snapshot of another build is REFUSED, never compared):
-#   gi.card_residency.walk     the walk A -> B; writes walk.snapshot                                    (FIXTURES_SETUP walk)
-#   gi.card_residency.teleport the teleport at B against the walk: (1) (2) (3); writes teleport.snapshot
-#                              REQUIRES walk.snapshot - wrong, walk = teleport would be judged against another walk
-#   gi.card_residency_pinned   the teleport pinned to the walk's placement: (6) - REQUIRES walk.snapshot (the placement and
-#                              the walk's resident set it is judged against)
-#   gi.card_residency_crowded  the compaction (4) - one run, nothing required
-#   gi.card_residency_late     the late first reader (5) - REQUIRES teleport.snapshot (the read set it must keep resident)
-#   gi.card_residency_held.in  the band card held resident at B; writes held_in.snapshot
-#   gi.card_residency_held.out the band card held absent at B: (8) L1 against held_in.snapshot
-#                              - REQUIRES held_in.snapshot (the resident set and the band face's hits with the card in)
-# Every row boots on the shared warm engine cache (fresh_home.sh --warm); a writer's green run promotes what it compiled, so a
-# reader boots on it - as the reader's run once followed the writer's in one process. Each checks (7)'s store at rest over its
-# own run. Run one reader alone with `ctest -R <row>` (ctest runs its writer first).
+# TWO SESSIONS THAT SHARE A BOOT, A VERDICT A RUN (TEST-COST-1 B2, the lead's ruling (b) 2026-12-08; the fixture's header
+# says each run's laws; tests/support/session.h prints each verdict's ARM lines, session_run.py restarts the process after
+# a verdict that crashed or timed out): the runs were one process before PHOTON-7
+# stage 10's split (V2 plan 0.2: 12.4-16.9 s a row then; each its own row since, 4.7-10.6 s, each on its own boot):
+#   gi.card_residency       walk (writes walk.snapshot), teleport ((1) (2) (3) against it; writes teleport.snapshot), pinned
+#                           ((6) against walk.snapshot), late ((5) against teleport.snapshot)
+#   gi.card_residency_held  in (writes held_in.snapshot), out ((8) L1 against it), crowded ((4))
+# A verdict that reads another's snapshot is NOT RUN behind it when that one did not pass; each verdict holds the fixture's
+# 10 s by its own ARM ms (call 9). RENAMED: gi.card_residency_pinned -> gi.card_residency.pinned, gi.card_residency_late ->
+# gi.card_residency.late, gi.card_residency_crowded -> gi.card_residency_held.crowded. FRAMES: the split rows' own counts
+# (2026-12-03, ROW-BUDGET-2's tip) summed: walk 333 + teleport 239 + pinned 239 + late 239; in 265 + out 258 + crowded 327.
 set(_snaps "${CMAKE_CURRENT_BINARY_DIR}/work/card_residency")
 file(MAKE_DIRECTORY "${_snaps}")
-foreach(_pair "gi.card_residency.walk|walk" "gi.card_residency.teleport|teleport" "gi.card_residency_pinned|pinned"
-              "gi.card_residency_crowded|crowded" "gi.card_residency_late|late" "gi.card_residency_held.in|held_in"
-              "gi.card_residency_held.out|held_out")
-    string(REPLACE "|" ";" _pr "${_pair}")
-    list(GET _pr 0 _name)
-    list(GET _pr 1 _row)
-    jah_gpu_row(${_name} CLASS engine COMMAND test_gi_card_residency ${_row} "${_snaps}"
-             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    set_tests_properties(${_name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                         TIMEOUT 60 LABELS "engine")
-endforeach()
-set_tests_properties(gi.card_residency.walk PROPERTIES FIXTURES_SETUP gi_card_residency_walk)
-set_tests_properties(gi.card_residency.teleport PROPERTIES FIXTURES_SETUP gi_card_residency_teleport
-                     FIXTURES_REQUIRED gi_card_residency_walk DEPENDS gi.card_residency.walk)
-set_tests_properties(gi.card_residency_pinned PROPERTIES FIXTURES_REQUIRED gi_card_residency_walk DEPENDS gi.card_residency.walk)
-set_tests_properties(gi.card_residency_late PROPERTIES FIXTURES_REQUIRED "gi_card_residency_walk;gi_card_residency_teleport"
-                     DEPENDS gi.card_residency.teleport)
-set_tests_properties(gi.card_residency_held.in PROPERTIES FIXTURES_SETUP gi_card_residency_held_in)
-set_tests_properties(gi.card_residency_held.out PROPERTIES FIXTURES_REQUIRED gi_card_residency_held_in
-                     DEPENDS gi.card_residency_held.in)
-# (FRAMES: each row's own count as its fixture prints it, measured 2026-12-03 at ROW-BUDGET-2's tip)
-foreach(_rf "gi.card_residency.walk|333" "gi.card_residency.teleport|239" "gi.card_residency_pinned|239"
-            "gi.card_residency_crowded|327" "gi.card_residency_late|239" "gi.card_residency_held.in|265"
-            "gi.card_residency_held.out|258")
-    string(REPLACE "|" ";" _p "${_rf}")
-    list(GET _p 0 _r)
-    list(GET _p 1 _f)
-    set_tests_properties(${_r} PROPERTIES JAHSHAKA_TEST_FRAMES ${_f})
-endforeach()
+jah_gpu_row(gi.card_residency CLASS engine FRAMES 1050 VERDICTS walk teleport pinned late
+         COMMAND ${JAH_SESSION_RUN} --row gi.card_residency --class engine
+                 -- $<TARGET_FILE:test_gi_card_residency> gi.card_residency "${_snaps}" -- walk teleport pinned late
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_gpu_row(gi.card_residency_held CLASS engine FRAMES 850 VERDICTS in out crowded
+         COMMAND ${JAH_SESSION_RUN} --row gi.card_residency_held --class engine
+                 -- $<TARGET_FILE:test_gi_card_residency> gi.card_residency_held "${_snaps}" -- in out crowded
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_builds(test_gi_card_residency ROWS gi.card_residency gi.card_residency_held)
+set_tests_properties(gi.card_residency gi.card_residency_held PROPERTIES TIMEOUT 60 LABELS "engine")
+set_property(TEST gi.card_residency gi.card_residency_held APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # gi.gather_sliver (PHOTON-7 stage 10) — THE GRID ANSWERS EVERY PIXEL: a 1-px sliver of a wall seen past two black
 # plates (between them, and at the view's edge) is answered by a probe on every settling frame, its noise within the
@@ -826,10 +801,18 @@ jah_gpu_row(gi.feedback_closed_box.first CLASS engine FRAMES 40 COMMAND test_gi_
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.relight CLASS engine FRAMES 80 COMMAND test_gi_feedback_closed_box box.relight
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-jah_gpu_row(gi.feedback_facing_pair.fixed CLASS engine FRAMES 797 COMMAND test_gi_feedback_closed_box pair.fixed
+# gi.feedback_facing_pair ONE SESSION ON ONE BOOT, A VERDICT PER PART (TEST-COST-1 B2, the lead's ruling 2026-12-08; the
+# fixture's --session mode through tests/support/session_run.py): fixed ((i) at the first rest: 797 frames, the engine's own
+# rest predicate - no fewer - read 10.07 s as its own row, over the 10-s class; the boot is the session's now), small
+# (OPEN_REDS: declared, its verdict judged by its name), up, down - each its own view and scene, each verdict held to the
+# fixture's 10 s by its own ARM ms. FRAMES: 797 + 196 + 252 + 371.
+jah_gpu_row(gi.feedback_facing_pair CLASS engine FRAMES 1616 VERDICTS fixed small up down
+         COMMAND ${JAH_SESSION_RUN} --row gi.feedback_facing_pair --class engine
+                 -- $<TARGET_FILE:test_gi_feedback_closed_box> --session gi.feedback_facing_pair pair -- fixed small up down
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-jah_gpu_row(gi.feedback_facing_pair.small CLASS engine FRAMES 196 COMMAND test_gi_feedback_closed_box pair.small
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+jah_builds(test_gi_feedback_closed_box ROWS gi.feedback_facing_pair)
+set_tests_properties(gi.feedback_facing_pair PROPERTIES TIMEOUT 60 LABELS "engine")
+set_property(TEST gi.feedback_facing_pair APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 jah_gpu_row(gi.feedback_closed_box.up CLASS engine FRAMES 203 COMMAND test_gi_feedback_closed_box box.up
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.down CLASS engine FRAMES 301 COMMAND test_gi_feedback_closed_box box.down
@@ -848,10 +831,6 @@ jah_gpu_row(gi.feedback_closed_box.wake CLASS engine FRAMES 456 COMMAND test_gi_
 # on that path too (the fixture's (w'))
 jah_gpu_row(gi.feedback_closed_box.wake_ambient CLASS engine FRAMES 458 COMMAND test_gi_feedback_closed_box box.wake_ambient
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-jah_gpu_row(gi.feedback_facing_pair.up CLASS engine FRAMES 252 COMMAND test_gi_feedback_closed_box pair.up
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-jah_gpu_row(gi.feedback_facing_pair.down CLASS engine FRAMES 371 COMMAND test_gi_feedback_closed_box pair.down
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.lamp.down CLASS engine FRAMES 313 COMMAND test_gi_feedback_closed_box lamp.down
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 jah_gpu_row(gi.feedback_closed_box.scroll CLASS engine FRAMES 204 COMMAND test_gi_feedback_closed_box scroll
@@ -868,11 +847,11 @@ jah_gpu_row(gi.feedback_closed_box.room_geom CLASS engine FRAMES 148
          COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/feedback_lamp.sh $<TARGET_FILE:test_gi_feedback_closed_box>
                  ${CMAKE_CURRENT_BINARY_DIR}/work/feedback_room_geom room geom
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(gi.feedback_closed_box.fixed gi.feedback_facing_pair.fixed gi.feedback_facing_pair.small gi.feedback_closed_box.open
+set_tests_properties(gi.feedback_closed_box.fixed gi.feedback_closed_box.open
                      gi.feedback_closed_box.relight gi.feedback_closed_box.first
                      gi.feedback_closed_box.up gi.feedback_closed_box.down gi.feedback_closed_box.same
-                     gi.feedback_closed_box.wake gi.feedback_closed_box.wake_ambient gi.feedback_facing_pair.up
-                     gi.feedback_facing_pair.down gi.feedback_closed_box.lamp.up gi.feedback_closed_box.lamp.down
+                     gi.feedback_closed_box.wake gi.feedback_closed_box.wake_ambient
+                     gi.feedback_closed_box.lamp.up gi.feedback_closed_box.lamp.down
                      gi.feedback_closed_box.room gi.feedback_closed_box.room_geom
                      gi.feedback_closed_box.scroll
                      PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
@@ -1073,25 +1052,24 @@ target_compile_definitions(test_gi_bounce_series PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_bounce_series PRIVATE JahshakaEngine)
 add_dependencies(test_gi_bounce_series JahshakaEngineMedia)
-# (High and Epic in THREE ROWS each, PHOTON-7 stage 7: whole they passed the fixture's 10 s budget - the series part
-# (the sky-leak, main and operator arms and the resume arm: laws (1)-(4), and (8) the voxel sides' TLAS gather on the
-# sky-leak arm); `_fade` (the main room and the resume arm's state rebuilt, then (5)'s FADE arm and (6), which rides on
-# the fade); `_lamp` (the same state, then (5)'s STEP arm and (7), the carried route from the step's end). The rays on:
-# the view gathers (ROUTE-ROWS-1 stage 2: the old rays-off runs and their `_rays` parts are one series now).)
+# (High and Epic: ONE SESSION A TIER on ONE boot, A VERDICT PER PART (TEST-COST-1 B2, the lead's ruling 2026-12-08; the
+# fixture's `<tier> --session <row> <part>...` through tests/support/session_run.py): whole they passed the fixture's 10 s
+# budget (PHOTON-7 stage 7 split them into three rows), so each part keeps its own work and its own verdict, held to 10 s by
+# its own ARM ms (the boot is the session's): `series` (the sky-leak, main and operator arms and the resume arm: laws
+# (1)-(4), and (8) the voxel sides' TLAS gather on the sky-leak arm); `fade` (the main room and the resume arm's state
+# rebuilt, then (5)'s FADE arm and (6), which rides on the fade; read 13.75 / 13.53 s as its own row, T.19); `lamp` (the same
+# state, then (5)'s STEP arm and (7), the carried route from the step's end). The rays on: the view gathers (ROUTE-ROWS-1
+# stage 2). RENAMED: gi.bounce_series.<tier> (its series part) -> gi.bounce_series.<tier>.series, .<tier>_fade ->
+# .<tier>.fade, .<tier>_lamp -> .<tier>.lamp. FRAMES: series 346 + fade 1507 + lamp 454 (the lamp part from the feedback's
+# rest, on the gather: 454 at High and Epic, 2026-11-29).)
 foreach(_tier high epic)
-    jah_gpu_row(gi.bounce_series.${_tier} CLASS engine COMMAND test_gi_bounce_series ${_tier} series
+    jah_gpu_row(gi.bounce_series.${_tier} CLASS engine FRAMES 2307 VERDICTS series fade lamp
+             COMMAND ${JAH_SESSION_RUN} --row gi.bounce_series.${_tier} --class engine
+                     -- $<TARGET_FILE:test_gi_bounce_series> ${_tier} --session gi.bounce_series.${_tier} -- series fade lamp
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    jah_gpu_row(gi.bounce_series.${_tier}_fade CLASS engine COMMAND test_gi_bounce_series ${_tier} fade
-             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    jah_gpu_row(gi.bounce_series.${_tier}_lamp CLASS engine COMMAND test_gi_bounce_series ${_tier} lamp
-             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-    set_tests_properties(gi.bounce_series.${_tier} gi.bounce_series.${_tier}_fade gi.bounce_series.${_tier}_lamp PROPERTIES
-                         ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
-endforeach()
-foreach(_tier high epic)
-    set_tests_properties(gi.bounce_series.${_tier} PROPERTIES JAHSHAKA_TEST_FRAMES 346)
-    set_tests_properties(gi.bounce_series.${_tier}_fade PROPERTIES JAHSHAKA_TEST_FRAMES 1507)
-    set_tests_properties(gi.bounce_series.${_tier}_lamp PROPERTIES JAHSHAKA_TEST_FRAMES 454)   # (the lamp part from the feedback's rest, on the gather: 454 at High and Epic, 2026-11-29)
+    jah_builds(test_gi_bounce_series ROWS gi.bounce_series.${_tier})
+    set_tests_properties(gi.bounce_series.${_tier} PROPERTIES TIMEOUT 60 LABELS "engine")
+    set_property(TEST gi.bounce_series.${_tier} APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endforeach()
 
 # gi.scroll_slab (ENGINE-UPGRADE-U5 stage 1; RESTORED AND RE-POINTED by PHOTON-7 stage 2) — A SCROLLED CASCADE IS THE
@@ -1664,80 +1642,41 @@ if(TARGET jahlab)
                 --court
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(gi.walk_court PROPERTIES TIMEOUT 60 LABELS "engine")
-    # gi.walk_glass SPLIT BY PROOF (HARNESS-3 (f)): each walk now starts from `rest 1200 held` (every reader held - the
-    # glass holds ~1,000 rest frames in since 11-2 (8); it was 600 frames, the old K_max's), so the three walks no longer
-    # fit one row: a fixture chain on one work dir - .live (the prime + the live walk; its clocks alone) -> .frozen (the
-    # frozen walk + M1) -> .frozen2 (the second frozen walk + L1). Not SHIP (draft B keeps gi.walk_court as gi's row). Run one alone with
-    # `ctest -R gi.walk_glass.frozen2`. The parts boot on ONE cache's bytes (the live part's primed cache, restored) and
-    # start on ONE frame count (the live part's rest + 4, replayed) - L2 read 2,712 px without the first. Frames at
-    # photon-7 188268ffc: the rest 828, each walk 903 (the live part + the prime's 7) - the whole row was 2,020.
-    jah_gpu_row(gi.walk_glass.live CLASS engine TOKENS 8 FRAMES 910
+    # gi.walk_glass ONE SESSION, A VERDICT PER PROOF (TEST-COST-1 B2; walk.sh --glass, tests/support/session.sh): live (the
+    # prime + the live walk; its clocks alone) -> frozen (the frozen walk + M1; NOT RUN behind live) -> frozen2 (the second
+    # frozen walk + L1; NOT RUN behind frozen), each by its split row's name (call 8: OPEN_REDS and intermittent_rows.txt name
+    # gi.walk_glass.frozen / .frozen2). Each walk from `rest 1200 held` (every reader held - the glass holds ~1,000 rest
+    # frames in since 11-2 (8)); the walks boot on ONE cache's bytes (the live walk's primed cache, restored before each
+    # frozen walk) and start on ONE frame count (the live walk's rest + 4, replayed) - L2 read 2,712 px without the first.
+    # Not SHIP (draft B keeps gi.walk_court as gi's row). Frames at photon-7 188268ffc: the rest 828, each walk 903 (the live
+    # one + the prime's 7) - the whole row was 2,020 then (HARNESS-3 (f) split it at 600-frame holds).
+    jah_gpu_row(gi.walk_glass CLASS engine TOKENS 8 FRAMES 2716 VERDICTS live frozen frozen2
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_glass
-                --glass-live
+                --glass
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(gi.walk_glass.live PROPERTIES TIMEOUT 60 LABELS "engine" FIXTURES_SETUP gi_walk_glass_live)
-    jah_gpu_row(gi.walk_glass.frozen CLASS engine TOKENS 8 FRAMES 903
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_glass
-                --glass-frozen
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(gi.walk_glass.frozen PROPERTIES TIMEOUT 60 LABELS "engine" FIXTURES_SETUP gi_walk_glass_frozen
-                         FIXTURES_REQUIRED gi_walk_glass_live DEPENDS gi.walk_glass.live)
-    jah_gpu_row(gi.walk_glass.frozen2 CLASS engine TOKENS 8 FRAMES 903
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_glass
-                --glass-frozen2
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(gi.walk_glass.frozen2 PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_REQUIRED "gi_walk_glass_live;gi_walk_glass_frozen" DEPENDS gi.walk_glass.frozen)
+    set_tests_properties(gi.walk_glass PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
 
-# gi.walk_rough.walk / .k14 / .k28 / .k59 (PHOTON-7 stage 7, 7-3; R12; SPLIT BY PROOF in HARNESS-3 (a): whole it ran 55.78
-# / 57.69 s, over the 45-s quiet law) — THE ROUGH SPECULAR'S WALK LAGS ITS CONVERGED PICTURE BY NO MORE THAN ITS MEMORY AND
-# ITS NOISE: rough_lag.sh on photon-rough (its four rough metal strips, the lobe alone): at walk frame k per rough pixel
-# |walk - conv| <= (1 - 1/n_eff)(|conv(k) - conv(k - h)| + 1) + 3 sd + 1, breaking <= 1 % (the lag law, RE-DERIVED in
+# gi.walk_rough (PHOTON-7 stage 7, 7-3; R12) — THE ROUGH SPECULAR'S WALK LAGS ITS CONVERGED PICTURE BY NO MORE THAN ITS
+# MEMORY AND ITS NOISE: rough_lag.sh on photon-rough (its four rough metal strips, the lobe alone): at walk frame k per rough
+# pixel |walk - conv| <= (1 - 1/n_eff)(|conv(k) - conv(k - h)| + 1) + 3 sd + 1, breaking <= 1 % (the lag law, RE-DERIVED in
 # ROUGH-LOBE-HISTORY-1 stage 2C: the EMA's own lag from the slope h frames behind, n_eff = min(n + 1/2, h); sd the spread
 # of walk - conv, sigma sqrt(V(n) + 1/R); h and R read from the walk's record; derived in rough_lag.sh's header, its
 # arithmetic checked by gi.walk_rough.law); and THE SEAM LAW (ROUGH-LOBE-HISTORY-1 2A: the seam pixels break that law
-# no more often than the interior's, 3 SE of two proportions - a seam remembers its own surface) - ONE ROW PER k, each
-# on the walk's dump (a fixture chain: .walk writes
-# it, FIXTURES_SETUP; `ctest -R gi.walk_rough.k14` runs the walk first, `-FS gi_walk_rough_dump` reuses a kept dump and
-# so never runs a walk arm: rough_lag.sh's ROUGH_LAG_WALK_ARM door, ROUGH-LOBE-HISTORY-1 2A). CONVERGED is the lab's
-# `rest 600` (GiStatus::giAtRest; rough_lag.sh derives it - the picked 600 frames it replaced). 960x540; one jahlab
-# session a row; FRAMES as the rows ran them (the sessions' measured counts, stage 2C's run).
+# no more often than the interior's, 3 SE of two proportions - a seam remembers its own surface; RED-ONCE (RLH1-S4, the
+# pictures read before SMAA): the own-surface pick off, 4.80 / 4.55 %, spikes/rlh1-s4/red-once/; the strip corner's residue
+# (stage 3: 0.106 / 0.115 %) was SMAA's, not the history's: read before it, 0.0000 / 0.0000 %). ONE SESSION, A VERDICT PER
+# PROOF (TEST-COST-1 B2; tests/support/session.sh; the verdicts by the names its split rows had, call 8): walk (the walk
+# session, its dump kept at frames 14 / 28 / 59), then ONE converged session for the three k (the poses k - h and k, the
+# twelve raw frames at k), k14 / k28 / k59 (the law at each k; NOT RUN behind walk), seam (on k14's and k28's kept law.npz;
+# NOT RUN behind either). The walk's arm door: ROUGH_LAG_WALK_ARM (rough_lag.sh's header). CONVERGED is the lab's `rest
+# 600` (GiStatus::giAtRest). 960x540; FRAMES the split rows' (stage 2C's run): 350 + 454 + 438 + 420.
 if(TARGET jahlab)
-    jah_gpu_row(gi.walk_rough.walk CLASS engine TOKENS 8 FRAMES 350
+    jah_gpu_row(gi.walk_rough CLASS engine TOKENS 8 FRAMES 1662 VERDICTS walk k14 k28 k59 seam
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough
-                walk
+                session
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(gi.walk_rough.walk PROPERTIES TIMEOUT 60 LABELS "engine" FIXTURES_SETUP gi_walk_rough_dump)
-    jah_gpu_row(gi.walk_rough.k14 CLASS engine TOKENS 8 FRAMES 454
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough
-                14 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k14
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(gi.walk_rough.k14 PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_REQUIRED gi_walk_rough_dump DEPENDS gi.walk_rough.walk FIXTURES_SETUP gi_walk_rough_k)
-    jah_gpu_row(gi.walk_rough.k28 CLASS engine TOKENS 8 FRAMES 438
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough
-                28 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k28
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(gi.walk_rough.k28 PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_REQUIRED gi_walk_rough_dump DEPENDS gi.walk_rough.walk FIXTURES_SETUP gi_walk_rough_k)
-    # gi.walk_rough.seam (ROUGH-LOBE-HISTORY-1 2A, the lead's ruling) — THE SEAM LAW: a seam pixel (the RESIDUE's EDGE
-    # mask) breaks the k rows' lag law no more often than an interior pixel of the class (3 SE of two proportions; derived
-    # in rough_lag.sh's header), on the k14 and k28 rows' kept law.npz - no session of its own. RED-ONCE (RLH1-S4, the
-    # pictures read before SMAA): the own-surface pick off, 4.80 / 4.55 % (spikes/rlh1-s4/red-once/). The strip
-    # corner's residue (stage 3: 0.106 / 0.115 %) was SMAA's, not the history's: read before it, 0.0000 / 0.0000 %.
-    jah_gpu_row(gi.walk_rough.seam CLASS engine TOKENS 1 FRAMES 0
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough
-                seam ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k14 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k28
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(gi.walk_rough.seam PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_REQUIRED gi_walk_rough_k DEPENDS "gi.walk_rough.k14;gi.walk_rough.k28")
-    jah_gpu_row(gi.walk_rough.k59 CLASS engine TOKENS 8 FRAMES 420
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rough_lag.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough
-                59 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_rough_k59
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(gi.walk_rough.k59 PROPERTIES TIMEOUT 60 LABELS "engine"
-                         FIXTURES_REQUIRED gi_walk_rough_dump DEPENDS gi.walk_rough.walk)
+    set_tests_properties(gi.walk_rough PROPERTIES TIMEOUT 60 LABELS "engine")
     # gi.walk_rough.nm (RLH1-S4, the lead's rulings 8 / 13 / 15) — THE SAME LAG LAW ON A NORMAL-MAPPED WALK (photon-rough-nm:
     # the strips' strong normal map): the walk and its k = 14 law in one row, its own dirs. It holds only where the lobe's
     # history is transported to this pixel's normal and widened roughness (rough_lag.sh's header); RED on the R8 key alone

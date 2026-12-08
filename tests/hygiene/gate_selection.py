@@ -341,7 +341,7 @@ def tooling_cases(gs, graph, build, inv0):
     # A LAW HELPER IS NOT PLUMBING (the stage-1 audit's finding 3; RED before it: rise_law.py collapsed to three picks): it
     # reaches every row that imports it - the wrappers that run it - never one row per class
     SL = sel(["tests/support/rise_law.py"])
-    law = {"gi.hold_after_stop", "gi.feedback_closed_box.up", "rtreflect.lamp_step_held.step", "rtreflect.still_after_stop.hold"}
+    law = {"gi.hold_after_stop", "gi.feedback_closed_box.up", "rtreflect.lamp_step_held", "rtreflect.still_after_stop.hold"}
     check(law <= set(SL.selected) and not getattr(SL, "harness_picks", None),
           "a LAW helper alone (tests/support/rise_law.py): every row whose wrapper imports it (%s), no one-per-class collapse "
           "(missing %s)" % (len(set(SL.selected) - tools), sorted(law - set(SL.selected))))
