@@ -137,7 +137,6 @@ console.log("EMITTER (stage 4's law, printed): subject coverage " + emitterCov);
 // ---- A MESH WHOSE BAKE FILE IS ABSENT -----------------------------------------------------------
 var meshBefore = { sha: assets.thumbnail(box.mesh).sha, storedKey: rowOf(box.mesh).storedKey };
 assert(assets.setStoreRoot(OFFLINE, { force: true }) === true, "the store is taken offline (an empty root)");
-throw new Error("TEST-COST-1 B1 MEASURING ARM: a red while the store is offline (reverted by the next commit)");
 var failed = previews.render(box.mesh);
 assert(failed.ok === false && typeof failed.reason === "string" && failed.reason.length > 0,
        "the box's Mesh with its bake file absent: previews.render fails by name: " + J(failed));
