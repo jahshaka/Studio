@@ -145,5 +145,35 @@ class TheBuildType(unittest.TestCase):
         self.assertEqual(table(dict(rec("a.row", 2.0, "11:00:00"), config={})), {})
 
 
+class ClaimedPriceReds(unittest.TestCase):
+    """REDS-SYSTEM-1 stage 3 walk 5: a claimed `<row> (over its budget)` closes at the land job's price step when its row RAN in
+    the check and has NO OVER line; still OVER, not run, or no answer - it stands, the lane's (prices.claimed_closes)"""
+    def test_a_claimed_price_red_under_its_budget_and_run_closes(self):
+        closed, red = prices.claimed_closes(["gi.a (over its budget)"], [("gi.b", 14.0, 10.0)], {"gi.a", "gi.b"})
+        self.assertEqual((closed, red), ({"gi.a (over its budget)": {"row": "gi.a", "price": "within its budget at the landing"}}, {}))
+
+    def test_still_over_or_not_run_stands(self):
+        closed, red = prices.claimed_closes(["gi.a (over its budget)", "gi.c (over its budget)"], [("gi.a", 14.0, 10.0)], {"gi.a"})
+        self.assertEqual(closed, {})
+        self.assertIn("OVER gi.a 14 > 10", red["gi.a (over its budget)"])
+        self.assertIn("did not run in the landing's check", red["gi.c (over its budget)"])
+
+    def test_a_session_verdict_by_its_declared_name_and_its_row(self):
+        c = "gi.bounce_series.high_fade (over its budget)"
+        _, red = prices.claimed_closes([c], [("gi.bounce_series::high_fade", 13.8, 10.0)], {"gi.bounce_series"})
+        self.assertIn("OVER gi.bounce_series::high_fade 13.8 > 10", red[c])
+        closed, _ = prices.claimed_closes([c], [], {"gi.bounce_series"})
+        self.assertEqual(list(closed), [c])
+
+    def test_no_answer_proves_nothing(self):
+        # (the price step answered no budget judgement: its absent OVER line is no proof - the claim stands)
+        closed, red = prices.claimed_closes(["gi.a (over its budget)"], None, {"gi.a"})
+        self.assertEqual(closed, {})
+        self.assertIn("answered no budget judgement", red["gi.a (over its budget)"])
+
+    def test_control_a_row_claim_is_not_the_price_steps(self):
+        self.assertEqual(prices.claimed_closes(["gi.walk_area"], [("gi.walk_area", 99.0, 10.0)], {"gi.walk_area"}), ({}, {}))
+
+
 if __name__ == "__main__":
     unittest.main()

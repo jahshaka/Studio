@@ -62,7 +62,10 @@ the diff`.
   row is named `DECLARED` in a PASS. A SKIPPED row is not a run row: a selection whose every row skipped is NO VERDICT.)
 - `NO VERDICT: the tree moved (...)`: you committed while it waited - submit again. Any other NO VERDICT (the owner's instance
   lives, the service is down, a timeout cold) is NOT a red: carry on with what needs no job and write it in your `SERVER:` line.
-- `REFUSED: CODE ...`: fix your code, `land` again. `REFUSED: PAPERWORK ...`: hand back - the lead fixes it in place and
+- `REFUSED: CODE ...`: fix your code, `land` again. `REFUSED: the lane claimed a fix it did not make ...`: a red your spec
+  CLAIMS (`spec.sh claim`) is still red, its row did not run, or (a `<row> (over its budget)`) its row is still OVER or the price
+  step answered none - fix it or drop the claim, `land` again. (A check record with no `own`: every row the check selected is
+  judged yours at the price step.) `REFUSED: PAPERWORK ...`: hand back - the lead fixes it in place and
   `job.sh retry`s. `REFUSED: CONFLICT ...`: `spec.sh rebase`, resolve, `land` again.
 
 ## 6. Per role, the shortest life

@@ -1045,6 +1045,8 @@ class Service:
             o = {}
         if rc or o.get("over") is None:
             return False, [f"prices: the price step answered no budget judgement (exit {rc}: {o.get('why') or 'no result'})"]
+        if own is not None:   # (a land job's: the answer kept for its claimed price reds - Service.land, prices.claimed_closes)
+            j["price_over"] = [tuple(x) for x in o["over"]]
         decl = committed_declared() if own is not None else None
         red, lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine,
                                        prices.declared_names(decl) if decl is not None else None)
@@ -1202,8 +1204,25 @@ class Service:
                                    "be read) - every row the check selected is judged the lane's own"]
                     red, said = self.price_step(j, log, tree, set(own), set(rec.get("selected") or []))
                     said += unknown
+                    # THE CLAIMED PRICE REDS (REDS-SYSTEM-1 stage 3 walk 5): the claims the check OWED to this step, judged on its
+                    # answer, moved into the landing record's maps (the `end` step reads the record from this job's spool record)
+                    import prices
+                    W = (j.get("landing") or {}).get("record") or {}
+                    owed = W.get("reds_claim_owed") or {}
+                    pc, pr = prices.claimed_closes(owed, j.pop("price_over", None), set(rec.get("selected") or []))
+                    if pc or pr:
+                        W.setdefault("reds_closed", {}).update(pc)
+                        W.setdefault("reds_claimed_red", {}).update(pr)
+                        for c in list(pc) + list(pr):
+                            owed.pop(c)
+                        if not owed:
+                            W.pop("reds_claim_owed")
                     if red:
                         head, body, state = "RED", [x for x in said if x.endswith(": RED")] + unknown, "back"   # (no "- DECLARED")
+                    elif pr:
+                        head, body, state = (f"{jobs.CLAIM_REFUSED} (REDS-SYSTEM-1 C2) - "
+                                             + "; ".join(f"{c}: {w}" for c, w in sorted(pr.items()))
+                                             + f" (fix it, or `spec.sh claim {spec} --drop <red>`)", said, "back")
                     else:
                         j.setdefault("said", []).extend(said)
                 if head is None:

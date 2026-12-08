@@ -106,6 +106,31 @@ class PriceStep(unittest.TestCase):
         self.assertIn("OVER f.row 12 > 10", L["body"])
         self.assertFalse(any("names no `own`" in x for x in L["body"]), L["body"])
 
+    def test_a_claimed_price_red_closes_at_the_price_step_or_goes_back(self):
+        # (REDS-SYSTEM-1 stage 3 walk 5: queue.claims OWES a claimed `<row> (over its budget)` to the price step in the working
+        # record's `reds_claim_owed`) still OVER at the landing: REFUSED, back, named in the landing record's `reds_claimed_red`
+        c = "f.row (over its budget)"
+
+        def check():
+            W = {"reds_closed": {}, "reds_claimed_red": {}, "reds_claim_owed": {c: "a PRICE red: the price step's"}}
+            return {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 1, "served": 0, "selected": ["f.row"], "own": []},
+                    "landing": {"door": {"seq": 7}, "record": W}}
+        L = land(self, check(), [["f.row", 12.0, 10.0]])
+        self.assertTrue(L["head"].startswith(jobs.CLAIM_REFUSED), L["head"])
+        self.assertIn("OVER f.row 12 > 10 at the landing", L["head"])
+        self.assertEqual((L["state"], L["steps"][-1]), ("back", "end"))
+        self.assertIn(c, L["record"]["reds_claimed_red"])
+        self.assertNotIn("reds_claim_owed", L["record"])   # (judged: owed no more)
+        # (the price step answered nothing: its missing OVER line proves nothing - back too)
+        L = land(self, check(), None)
+        self.assertEqual((L["head"].startswith(jobs.CLAIM_REFUSED), L["state"]), (True, "back"))
+        self.assertIn("answered no budget judgement", L["record"]["reds_claimed_red"][c])
+        # control: run and within its budget - CLOSED, in `reds_closed`, and the land goes on
+        L = land(self, check(), [])
+        self.assertEqual((L["head"], L["state"]), ("PASS", "landed"))
+        self.assertEqual(L["record"]["reds_closed"], {c: {"row": "f.row", "price": "within its budget at the landing"}})
+        self.assertEqual(L["record"]["reds_claimed_red"], {})
+
 
 def land(case, check, over):
     """THE SERVICE's LAND LOOP on fed steps (Service.land, its spawn faked): `check` the check step's output, `over` the price
