@@ -165,6 +165,37 @@ class AJobBetweenItsPhasesCancels(Svc):
         self.assertNotIn("cancelled", j)
 
 
+class TheLandJobsPriceStepReadsTheDeclaredReds(Svc):
+    """the lead's ruling on FINAL-READ-acb61ee7d: the price step never read OPEN_REDS, so a lane's own verdict over its budget was
+    RED at its land job though lead main's committed table declared it. The price step of a land job (`own` given) reads the table
+    (committed_declared, fed here) and lists a declared price DECLARED; unread, every own price over budget is RED and said."""
+
+    def step(self, decl):
+        def spawn(job, cmd, log, cwd, out=None):
+            with open(cmd[-1], "w") as f:
+                jobd.json.dump({"over": [["gi.bounce_series.high::fade", 11.92, 10.0]]}, f)
+            return mock.Mock(wait=lambda: 0)
+        self.svc.spawn = spawn
+        row = {"gi.bounce_series.high"}
+        with mock.patch.object(jobd, "committed_declared", return_value=decl) as read:
+            got = self.svc.price_step({"id": "J-land"}, os.path.join(self.S, "logs", "x.log"), B2, own=row, mine=set())
+            listing = self.svc.price_step({"id": "J-card"}, os.path.join(self.S, "logs", "y.log"), B2, mine=row)
+        self.assertEqual(read.call_count, 1)   # (a land job's step alone reads lead main)
+        self.assertEqual(listing, (False, ["OVER gi.bounce_series.high::fade 11.92 > 10"]))
+        return got
+
+    def test_a_declared_verdict_is_listed_not_red(self):
+        self.assertEqual(self.step({"gi.bounce_series.high.fade (over its budget)": {"line": 17}}),
+                         (False, ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED"]))
+
+    def test_an_undeclared_verdict_is_red(self):
+        self.assertEqual(self.step({"gi.bounce_series.epic.fade (over its budget)": {"line": 16}}),
+                         (True, ["OVER gi.bounce_series.high::fade 11.92 > 10 - the lane's own row: RED"]))
+        red, lines = self.step(None)   # (lead main unreadable: every own price over budget is the lane's, said)
+        self.assertTrue(red)
+        self.assertIn("could not be read", lines[-1])
+
+
 class TheCancelVerb(unittest.TestCase):
     """(2) the client: `job.sh cancel` of a running job between its phases asks the service (running/<id>.cancel, the wake) and
     ends on its answer - the result (cancelled) or the request removed (refused). The service and its watcher fed."""
