@@ -811,6 +811,22 @@ jah_gpu_row(gi.settle_frames CLASS engine FRAMES 936 COMMAND test_gi_settle_fram
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.settle_frames PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 
+# gi.removal_restart — A LIGHT's REMOVAL RESTARTS THE GATHER's SETTLE (GATHER-TRUTH-1 stage 9a; the laws in
+# test_gi_removal_restart.cpp): at rest, removeLight -> the next frame's gather.sinceRestart is 0; control: setLight.
+add_executable(test_gi_removal_restart test_gi_removal_restart.cpp)
+set_target_properties(test_gi_removal_restart PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_gi_removal_restart PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_gi_removal_restart PRIVATE JahshakaEngine)
+add_dependencies(test_gi_removal_restart JahshakaEngineMedia)
+jah_gpu_row(gi.removal_restart CLASS engine FRAMES 78 COMMAND test_gi_removal_restart
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.removal_restart PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
+
 # engine.route_declarations.forget / .exit — THE ROUTE DECLARATIONS' LIFETIME (PHOTON-7-9A, the reader's audit of R7;
 # test_route_declarations.cpp says the laws): a destroyed view's pending declarations are dropped (no read after free),
 # each a FAIL by name; one still pending at the process's end exits 1 by name. The helper header only, no engine created:
