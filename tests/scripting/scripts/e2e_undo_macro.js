@@ -60,8 +60,9 @@ assert(pushes() === beforeTier + 1, "a Photon tier switch is ONE step");
 function oneStep(label, call) {
     var before = pushes();
     assert(call(), label + " accepted");
-    assert(pushes() === before + 1, label + " recorded exactly ONE step (" +
-           before + " -> " + pushes() + ")");
+    // the law's own number, the step count (+1): the undo stack's absolute index is the process's history
+    // (pool.editor's clean-state law, TEST-COST-1 B1: 27 -> 28 / 218 -> 219 / 6 -> 7 by order)
+    assert(pushes() === before + 1, label + " recorded exactly ONE step (+" + (pushes() - before) + ")");
 }
 // The SKY LIGHT's strength is a light-node row, so it goes through
 // SetNodePropertyCommand like every other light's (SKY_LIGHT_SPEC.md §2), and

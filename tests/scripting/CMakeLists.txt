@@ -905,18 +905,30 @@ jah_pool_arm(editor tier ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_pool_tier.js 3)
 # budget moves to the family's `<pool>_stage` pool, labelled stage-close (the SHIP and the stage
 # close only). The suffix is an underscore, never a dot: the run log keys an arm as
 # <row>::<arm after the first dot>.
+
+jah_add_pool(editor TIER low NEEDS NONE NEEDS_WHY "editor verbs and their screenshots at Low with Photon off, as TEST-TIER-1 measured them (no GI claim)" TEST_WINDOW LABELS scripting)
+
 # editor.material_drop — MATERIAL-DROP-1 + TRAY-DUPLICATE-1 (the owner, 2026-09-28): a LIBRARY
 # drop is a fresh, pristine project copy ("Wood PBR", "Wood PBR 2", …), a PROJECT-tray drop
 # assigns, assets.duplicate copies the project's own version by the same naming, and the
-# viewport's real drag does the same. Engine up (the gesture), the Low tier.
+# viewport's real drag does the same. Engine up (the gesture), the Low tier, pool.editor's boot (its 1280x720 window).
+# ITS OWN ROW, never a pool arm (TEST-COST-1 B1, the clean-state law at pool.editor): its drop pixel moved with the
+# process's history - cube D at [340,20] after save_during_play's Player round trip, [330,20] alone: that trip narrows
+# the editor's right column 315 -> 307 px (the docks re-laid from their sizeHint, the column widths applied once a
+# session: src/shell/editordocks.cpp:527-540), and the pool's reset restores only the window. FRAMES metered
+# (Ogre::Root::_fireFrameEnded: spikes/test-cost-1/b1/frames.editor.material_drop.txt).
 configure_file(scripts/e2e_material_drop.js.in ${CMAKE_CURRENT_BINARY_DIR}/e2e_material_drop.js @ONLY)
-jah_pool_arm(editor material_drop ${CMAKE_CURRENT_BINARY_DIR}/e2e_material_drop.js 12)
-
-# Its BASELINE puts the asset store back at its default root after every arm (thumbnails_coverage, declared in
-# tests/thumbnails, takes it offline: a red there must not leave it offline for the arms after it); its MKDIRs are that
-# arm's offline store and bundle directory, made empty after every run's wipe (TEST-COST-1 B1).
-jah_add_pool(editor TIER low NEEDS NONE NEEDS_WHY "editor verbs and their screenshots at Low with Photon off, as TEST-TIER-1 measured them (no GI claim)" TEST_WINDOW LABELS scripting
-             BASELINE ${CMAKE_CURRENT_SOURCE_DIR}/scripts/pool_editor_baseline.js MKDIR coverage-offline-store coverage-out)
+set(_mdHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-material_drop)
+jah_fresh_home_fixture(editor.material_drop.fresh_home materialDropHome "${_mdHome}" WARM LABELS "scripting")
+file(MAKE_DIRECTORY ${_mdHome}/run)
+jah_gpu_row(editor.material_drop WARM_HOME "${_mdHome}" CLASS app TIER low NEEDS NONE TEST_WINDOW FRAMES 600
+    NEEDS_WHY "editor verbs and the viewport's drop pick at Low with Photon off, as pool.editor ran it (no GI claim)"
+    COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_BINARY_DIR}/e2e_material_drop.js
+    WORKING_DIRECTORY ${_mdHome}/run)
+set_tests_properties(editor.material_drop PROPERTIES
+    ENVIRONMENT "HOME=${_mdHome};JAHSHAKA_DATA_ROOT=${_mdHome}/.local/share/Jahshaka"
+    FIXTURES_REQUIRED materialDropHome
+    LABELS "scripting" TIMEOUT 60)
 
 if(TEST scripting.e2e.clip_ref)
     jah_fresh_home_fixture(scripting.e2e.clip_ref.fresh_home scriptingE2eClipRefFreshHome "${CMAKE_CURRENT_BINARY_DIR}/e2e-home-clip_ref" LABELS "scripting")   # NULL render system (--headless): no shader cache - no warm-up product (TEST-STREAMLINE-1 1b)
@@ -945,8 +957,9 @@ if(TEST material.live_roundtrip.author)
     set_property(TEST material.live_roundtrip.restore PROPERTY JAHSHAKA_TEST_FRAMES 92)
 endif()
 if(TEST pool.editor)
-    # + thumbnails_coverage's 121 and tray_panel's 569 (their rows' measured frames, TEST-COST-1 B1)
-    set_property(TEST pool.editor PROPERTY JAHSHAKA_TEST_FRAMES 1829)
+    # + tray_panel's row's measured 569 (TEST-COST-1 B1); material_drop's share of the 1139 was never counted apart
+    # (it joined after the count), so its leaving takes nothing off: the figure over-counts by that share
+    set_property(TEST pool.editor PROPERTY JAHSHAKA_TEST_FRAMES 1708)
 endif()
 if(TEST scripting.e2e.clip_ref)
     set_property(TEST scripting.e2e.clip_ref PROPERTY JAHSHAKA_TEST_FRAMES 2)

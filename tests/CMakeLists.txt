@@ -832,12 +832,10 @@ endfunction()
 #         Arms run in declaration order; FIRST puts the one arm whose claim is about the
 #         PROCESS ("the Player page has never been shown") before every other (one per pool).
 #   jah_add_pool(<pool> [HEADLESS] [TIER <tier> NEEDS <features…>|NONE] [CLASS app|vr] [BASELINE <script>] [LABELS <label…>]
-#                [ENV <k=v…>] [LAUNCHER <cmd…>] [APP_ARGS <arg…>] [PROPS <property value…>] [MKDIR <dir…>])
+#                [ENV <k=v…>] [LAUNCHER <cmd…>] [APP_ARGS <arg…>] [PROPS <property value…>])
 #       — the row, after its arms (in the family's CMakeLists, so gate-scope's "a file under
 #         tests/<dir>/ selects that dir's rows" keeps holding; an arm declared in another directory
-#         is that directory's too: gate-scope's by_dir, TEST-COST-1 B1). MKDIR names directories
-#         (relative to the pool's home) made EMPTY after every run's wipe (fresh_home.sh --mkdir): what
-#         an arm needs to exist and to hold nothing from a run before. LAUNCHER runs the driver inside
+#         is that directory's too: gate-scope's by_dir, TEST-COST-1 B1). LAUNCHER runs the driver inside
 #         a fixture process (tests/vr/run_vr_app.sh --launch: a Monado runtime for the pool's
 #         life); APP_ARGS are latched by every process the pool starts (--vr); PROPS are extra
 #         ctest properties (a RESOURCE_LOCK, a SKIP_RETURN_CODE). BASELINE is a script the app
@@ -905,7 +903,7 @@ function(jah_pool_arm pool arm script secs)
 endfunction()
 
 function(jah_add_pool pool)
-    cmake_parse_arguments(P "HEADLESS;TEST_WINDOW" "BASELINE;CLASS;TIER;NEEDS_WHY" "NEEDS;LABELS;ENV;LAUNCHER;APP_ARGS;PROPS;DATA;MKDIR" ${ARGN})
+    cmake_parse_arguments(P "HEADLESS;TEST_WINDOW" "BASELINE;CLASS;TIER;NEEDS_WHY" "NEEDS;LABELS;ENV;LAUNCHER;APP_ARGS;PROPS;DATA" ${ARGN})
     get_property(_arms GLOBAL PROPERTY JAH_POOL_${pool}_ARMS)
     if(NOT _arms)
         message(FATAL_ERROR "jah_add_pool(${pool}): no jah_pool_arm(${pool} …) before it")
@@ -968,12 +966,8 @@ function(jah_add_pool pool)
     if(P_APP_ARGS)
         set(_appargs -- ${P_APP_ARGS})
     endif()
-    set(_mkdirs)
-    foreach(_d IN LISTS P_MKDIR)
-        list(APPEND _mkdirs --mkdir ${_home}/${_d})
-    endforeach()
     add_test(NAME pool.${pool}
-             COMMAND sh ${JAH_FRESH_HOME} --warm ${_mkdirs} ${_home} -- ${P_LAUNCHER}
+             COMMAND sh ${JAH_FRESH_HOME} --warm ${_home} -- ${P_LAUNCHER}
                      ${Python3_EXECUTABLE} ${JAH_RUN_POOL} --pool ${pool}
                      --app $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${_modeflag}
                      --boot-budget ${JAH_POOL_BOOT_BUDGET}

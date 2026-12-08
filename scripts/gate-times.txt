@@ -231,7 +231,6 @@ pool.editor::add_primitive 0.55  quiet n=46
 pool.editor::build_scene 1.67  quiet n=46
 pool.editor::fragments 0.65  quiet n=45
 pool.editor::image_plane 0.32  quiet n=43
-pool.editor::material_drop 5.02  quiet n=43
 pool.editor::new_scene 4.76  quiet n=46
 pool.editor::physics 1.39  quiet n=45
 pool.editor::primitives 0.89  quiet n=44
@@ -865,7 +864,6 @@ sky.sun_transmittance 1.27  by hand (spec.sh reprice, 2026-12-08)
 test_engine.part1 2.92  by hand (spec.sh reprice, 2026-12-08)
 test_engine.part2 9.44  by hand (spec.sh reprice, 2026-12-08)
 pool.host_document 12.65  by hand (spec.sh reprice, 2026-12-08)
-pool.editor::thumbnails_coverage 1.11  by hand (spec.sh reprice, 2026-12-08)
 pool.editor::tray_panel 7.07  by hand (spec.sh reprice, 2026-12-08)
 pool.host_low::offscreen_isolation 0.34  by hand (spec.sh reprice, 2026-12-08)
 pool.host_document::main 4.25  by hand (spec.sh reprice, 2026-12-08)
@@ -875,3 +873,7 @@ scripting.e2e.world_stillness 8.17  by hand (spec.sh reprice, 2026-12-08)
 scripting.e2e.world_stillness.fresh_home 0.47  by hand (spec.sh reprice, 2026-12-08)
 picture.advances_nothing 4.01  by hand (spec.sh reprice, 2026-12-08)
 picture.advances_nothing.fresh_home 0.50  by hand (spec.sh reprice, 2026-12-08)
+thumbnails.coverage 4.18  by hand (spec.sh reprice, 2026-12-08)
+thumbnails.coverage.fresh_home 0.49  by hand (spec.sh reprice, 2026-12-08)
+editor.material_drop 8.00  by hand (spec.sh reprice, 2026-12-08)
+editor.material_drop.fresh_home 0.50  by hand (spec.sh reprice, 2026-12-08)

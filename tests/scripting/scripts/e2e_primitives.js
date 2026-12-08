@@ -116,7 +116,10 @@ assert(project.openSample("Mirror Room") === true,
 assert(project.waitArchive().ok === true && project.archiveState() === "idle", "the sample's import finished");
 var turns = 0;
 while (project.openState() === "opening") { editor.frame(1); if (++turns > 40000) break; }
-assert(project.openState() === "idle", "the open finished (" + turns + " frames)");
+// the law is the open FINISHING; how many frames it took is the process's history (pool.editor's clean-state law,
+// TEST-COST-1 B1: 8 after other arms, 10 first) - printed, never in the law's line
+console.log("   (the open took " + turns + " frames)");
+assert(project.openState() === "idle", "the open finished");
 
 var pot = scene.find("GreenTeapot");
 assert(!!pot, "the Mirror Room still opens with its teapot (the mesh is still shipped)");

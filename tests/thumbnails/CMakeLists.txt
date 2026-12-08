@@ -91,11 +91,10 @@ add_dependencies(test_preview_environment JahshakaEngineMedia)
 # same view: the material ball = its projected disc by a closed form, the box and its Mesh row = the front face's
 # silhouette, the tetra's Mesh > 0), two definitions are two pictures by sha after one renderAll (RED at stage 0's base:
 # 797bd607dbba99df twice), a Mesh whose bake file is absent fails by name and changes nothing. The derivations are the
-# script's header. The tetra written here at configure (no binary mesh in the tree). AN ARM OF pool.editor (TEST-COST-1
-# B1: its own project, the pool's Low / no-feature boot is the row's; its claims read only the rows it made). Its offline
-# store and its bundle directory are pool.editor's MKDIRs (tests/scripting/CMakeLists.txt): made EMPTY in the pool's home
-# after every run's wipe, outside the asset store (setStoreRoot refuses a root nested in the store's). On a red path the
-# pool's BASELINE puts the store back at its default root before the next arm.
+# script's header. The app on the card, a fresh WARM home; the tetra written here at configure (no binary mesh in the
+# tree). Its own row: a builder's, priced solo, never SHIP. Never a pool arm (TEST-COST-1 B1, the clean-state law at
+# pool.editor: its one renderAll sweeps the WHOLE library and prints what it considered - 48 first, 324 last).
+set(_tcHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-thumbnails_coverage)
 set(JAH_THUMB_TETRA_OBJ "${CMAKE_CURRENT_BINARY_DIR}/fixtures/tetra.obj")
 file(WRITE "${JAH_THUMB_TETRA_OBJ}" "# tetra.obj - written by tests/thumbnails/CMakeLists.txt (PREVIEWS-1 stage 2)
 o Tetra
@@ -109,10 +108,24 @@ f 1 4 2
 f 2 4 3
 ")
 set(JAH_THUMB_PNG "${CMAKE_SOURCE_DIR}/tests/scripting/fixtures/implane_wide.png")
-set(JAH_THUMB_OFFLINE "${CMAKE_BINARY_DIR}/tests/scripting/pool-home-editor/coverage-offline-store")   # pool.editor's MKDIRs
-set(JAH_THUMB_OUT "${CMAKE_BINARY_DIR}/tests/scripting/pool-home-editor/coverage-out")
+set(JAH_THUMB_OFFLINE "${_tcHome}/offline-store")
+set(JAH_THUMB_OUT "${_tcHome}/out")
 configure_file(thumbnails_coverage.js.in ${CMAKE_CURRENT_BINARY_DIR}/thumbnails_coverage.js @ONLY)
-jah_pool_arm(editor thumbnails_coverage ${CMAKE_CURRENT_BINARY_DIR}/thumbnails_coverage.js 2)   # 1106 ms in the pool (2026-12-08)
+file(MAKE_DIRECTORY ${_tcHome}/run)
+jah_host_args(thumbnails.coverage _tcHost)
+# FRAMES 121: measured 2026-11-22 (pv2-thumbnails.coverage-frames, Ogre::Root::_fireFrameEnded counted over the row's
+# app process at 64f68b889).
+jah_gpu_row(thumbnails.coverage WARM_HOME "${_tcHome}" CLASS app TIER low NEEDS NONE FRAMES 121
+         NEEDS_WHY "the tile's studio takes no tier feature (no GI, no post: secondarysurfacetonemap.h): subject coverage against the empty studio"
+         COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_BINARY_DIR}/thumbnails_coverage.js ${_tcHost}
+         WORKING_DIRECTORY ${_tcHome}/run)
+set_tests_properties(thumbnails.coverage PROPERTIES
+    ENVIRONMENT "HOME=${_tcHome};JAHSHAKA_DATA_ROOT=${_tcHome}/.local/share/Jahshaka"
+    LABELS "mirror"
+    TIMEOUT 60)
+jah_fresh_home_fixture(thumbnails.coverage.fresh_home thumbnailsCoverageHome "${_tcHome}" WARM
+    ARGS --mkdir "${JAH_THUMB_OFFLINE}" --mkdir "${JAH_THUMB_OUT}" LABELS "mirror")
+set_property(TEST thumbnails.coverage APPEND PROPERTY FIXTURES_REQUIRED thumbnailsCoverageHome)
 
 jah_gpu_row(thumbnails.studio_env SHIP CLASS engine COMMAND ${CMAKE_BINARY_DIR}/bin/test_preview_environment
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
