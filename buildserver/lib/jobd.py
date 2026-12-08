@@ -610,6 +610,7 @@ class Service:
                 elif rj.get("want"):   # (a running job's next phase: its worker granted, its thread woken)
                     rj["holds"] = g["holds"]
                     rj.pop("want", None)
+                    self.record(rj)
             self.cv.notify_all()
         for j in starts:
             if "owner" in prev.get(j["id"], "") or "HELD" in prev.get(j["id"], ""):
@@ -629,6 +630,7 @@ class Service:
         with self.cv:
             j["holds"] = [h for h in j.get("holds") or [] if h == "land"]
             j["want"] = w
+            self.record(j)
         self.wake()
         with self.cv:
             while j.get("want") and not self.stopping:
@@ -640,7 +642,15 @@ class Service:
     def release(self, j, w):
         with self.cv:
             j["holds"] = [h for h in j.get("holds") or [] if h != w]
+            self.record(j)
         self.wake()
+
+    def record(self, j):
+        """THE RUNNING JOB's RECORD ON DISK FOLLOWS ITS WORKERS (SERVER-UPG-2, the coordinator's fault of 2026-12-08: a card job that
+        had given the build worker up and waited for the card - `waits: a short card job runs` - still read `holds: ["build"]` in
+        running/<id>.json beside the next build job's, "two builds at once" on the spool: take(), release() and a next phase's
+        grant changed the holds in memory only, spawn() alone wrote the file): rewritten at every change of `holds` / `want`."""
+        write_atomic(self.S, "running", j["id"] + ".json", json.dumps(j, sort_keys=True))
 
     def spawn(self, j, cmd, log, cwd, out=None):
         """the job's child, its pid and start recorded in its running/ file (the one process this service may ever wait on);
