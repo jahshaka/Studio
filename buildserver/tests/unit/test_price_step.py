@@ -34,7 +34,7 @@ def ctest_inventory(build):   # (a toy inventory: two rows, budgets 10 and 60)
 
 def rec(suite, s, ts):
     return {"source": "run", "suite": suite, "arm": None, "seconds": s, "ts": f"2026-12-07T{ts}+01:00", "verdict": "PASS",
-            "declaration": {"hash": "d"}, "data_hash": "h", "inframe": 0, "env": ENV, "run": "r" + ts}
+            "declaration": {"hash": "d"}, "data_hash": "h", "inframe": 0, "env": ENV, "run": "r" + ts, "config": {"build_type": "Debug"}}
 
 
 class PriceStep(unittest.TestCase):

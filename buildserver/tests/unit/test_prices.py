@@ -12,7 +12,8 @@ ENV = {"card": "d7446d5d9673ea94", "fields": {"driver": "615.71.09"}}
 
 def rec(suite, s, ts, verdict="PASS", decl="d1", data="h1", inframe=0, env=ENV, **kw):
     return dict({"source": "run", "suite": suite, "arm": None, "seconds": s, "ts": f"2026-12-07T{ts}+01:00", "verdict": verdict,
-                 "declaration": {"hash": decl}, "data_hash": data, "inframe": inframe, "env": env, "run": f"r{ts}"}, **kw)
+                 "declaration": {"hash": decl}, "data_hash": data, "inframe": inframe, "env": env, "run": f"r{ts}",
+                 "config": {"build_type": "Debug"}}, **kw)
 
 
 def table(*records, text=""):
@@ -99,6 +100,19 @@ class TheBuildType(unittest.TestCase):
         release = dict(rec("a.row", 2.0, "09:00:00"), config={"build_type": "Release"})
         self.assertEqual(table(release, debug), {"a.row": 9.0})
         self.assertNotEqual(prices.version_of(debug), prices.version_of(release))
+
+    def test_a_release_run_never_restarts_the_debug_price(self):
+        # (SERVER-UPG-4 (5): A -> B -> A, each folded by its own price step as the server does - the Debug history kept; a
+        # Release record alone prices nothing; a record with no build type is no Debug run)
+        debug = lambda s, ts: rec("a.row", s, ts)   # noqa: E731 (rec's build type: Debug)
+        release = dict(rec("a.row", 2.0, "11:00:00"), config={"build_type": "Release"})
+        t = prices.fold(prices.parse(""), [debug(5.0, "10:00:00")])
+        t = prices.fold(prices.parse(prices.text(t)), [release])
+        self.assertEqual(prices.prices(t), {"a.row": 5.0})
+        t = prices.fold(prices.parse(prices.text(t)), [debug(7.0, "12:00:00")])
+        self.assertEqual(prices.prices(t), {"a.row": 5.0})
+        self.assertEqual(table(release), {})
+        self.assertEqual(table(dict(rec("a.row", 2.0, "11:00:00"), config={})), {})
 
 
 if __name__ == "__main__":
