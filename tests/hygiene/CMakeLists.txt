@@ -540,9 +540,12 @@ if(Python3_Interpreter_FOUND)
     jah_no_display(tooling.law_records)
     # tooling.runlog_facts — WHAT gate_runlog.py REFUSES AND WHAT A RECORD SAYS FOR A PRICE (DEV_ERRORS 49 + 52, URGENT #209): a
     # ctest --test-dir refused by name; two calls together get two run ids (the pid); a row's in-frame shader compiles counted
-    # (`inframe`), a declared cold row marked, the load over the row and our CPUs recorded (runlog_facts.py; a fake ctest)
+    # (`inframe`), a declared cold row marked, the load over the row and our CPUs recorded; A SESSION's verdicts recorded one
+    # by one, a red outside every verdict on the row, the one-boot runner's restart after a hang or a crash (TEST-COST-1 B2)
+    # (runlog_facts.py; a fake ctest)
     add_test(NAME tooling.runlog_facts
-             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/runlog_facts.py" "${CMAKE_SOURCE_DIR}/scripts/gate_runlog.py")
+             COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/runlog_facts.py" "${CMAKE_SOURCE_DIR}/scripts/gate_runlog.py"
+                     "${CMAKE_SOURCE_DIR}/tests/support/session.sh" "${CMAKE_SOURCE_DIR}/tests/support/session_run.py")
     set_tests_properties(tooling.runlog_facts PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(tooling.runlog_facts)
     # tooling.built_from_heals (URGENT #187) — A SOURCE NINJA COULD NOT SEE IS HEALED, NEVER STAMPED AS BUILT: a toy CMake +

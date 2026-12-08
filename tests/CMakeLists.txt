@@ -516,7 +516,7 @@ function(_jah_on_demand_run _exe _out)
 endfunction()
 
 function(jah_gpu_row _row)
-    cmake_parse_arguments(G "TEST_WINDOW;SHIP" "CLASS;TIER;TOKENS;WORKING_DIRECTORY;NEEDS_WHY;FRAMES;COLD;WARM_HOME;NO_PROMOTE" "NEEDS;COMMAND;DATA" ${ARGN})
+    cmake_parse_arguments(G "TEST_WINDOW;SHIP" "CLASS;TIER;TOKENS;WORKING_DIRECTORY;NEEDS_WHY;FRAMES;COLD;WARM_HOME;NO_PROMOTE" "NEEDS;COMMAND;DATA;VERDICTS" ${ARGN})
     if(NOT G_CLASS OR NOT G_COMMAND)
         message(FATAL_ERROR "jah_gpu_row(${_row}): CLASS and COMMAND are required")
     endif()
@@ -586,6 +586,17 @@ function(jah_gpu_row _row)
     endif()
     if(DEFINED G_FRAMES)
         set_property(TEST ${_row} PROPERTY JAHSHAKA_TEST_FRAMES ${G_FRAMES})
+    endif()
+    # A SESSION (TEST-COST-1 B2, tests/support/session.sh): VERDICTS <v>... declares its proofs in their order, each reported
+    # as `<row>.<v>` (the old split row's name, call 8) - JAH_VERDICTS for the run log (scripts/gate_runlog.py: a declared
+    # verdict never printed is recorded NOTRUN), JAH_SESSION_VERDICTS for the script (a declared verdict it never reached fails)
+    if("VERDICTS" IN_LIST ARGN AND NOT G_VERDICTS)
+        message(FATAL_ERROR "jah_gpu_row(${_row}): VERDICTS names the session's verdicts")
+    endif()
+    if(G_VERDICTS)
+        set_property(TEST ${_row} PROPERTY JAH_VERDICTS ${G_VERDICTS})
+        list(JOIN G_VERDICTS "," _vj)
+        set_property(TEST ${_row} APPEND PROPERTY ENVIRONMENT "JAH_SESSION_VERDICTS=${_vj}")
     endif()
     _jah_data(${_row} ${G_CLASS} ${G_DATA})
     _jah_vram_register(${_row} ${G_CLASS} ${_k})
@@ -866,6 +877,11 @@ endfunction()
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(JAH_RUN_POOL "${CMAKE_SOURCE_DIR}/tests/support/run_pool.py")
 set(JAH_POOL_BOOT_BUDGET 300)
+# THE ONE-BOOT SESSION FIXTURES (TEST-COST-1 B2, the lead's rulings 2026-12-08): an engine fixture that runs a session's
+# verdicts on one boot (tests/support/session.h) runs as `${JAH_SESSION_RUN} --row <row> --class <its CLASS> -- <fixture...>
+# -- <verdict>...` (tests/support/session_run.py: a verdict that crashes or hangs past its GUARD - twice its class budget - is
+# recorded so, and the process RESTARTS for the verdicts after it).
+set(JAH_SESSION_RUN ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/support/session_run.py")
 function(jah_pool_arm pool arm script secs)
     cmake_parse_arguments(A "HEADLESS;FIRST" "" "" ${ARGN})
     if(NOT secs MATCHES "^[0-9]+$")

@@ -1281,7 +1281,7 @@ def config_why(rec_cfg, cfg):
 
 
 def row_facts(build, hashed=True):
-    """({row: {labels, declaration, data_hash, data_why, data_dirs, data_declared, data_count, data_sources}}, roots) for
+    """({row: {labels, declaration, verdicts, data_hash, data_why, data_dirs, data_declared, data_count, data_sources}}, roots) for
     every ctest row of <build> (its inventory:
     ctest_inventory, cached per build state), or ({}, None) when the build has none."""
     import json as _json
@@ -1301,7 +1301,9 @@ def row_facts(build, hashed=True):
             out[t["name"]] = {"labels": props.get("LABELS", []) or [], "data_dirs": d["dirs"], "data_hash": None,
                               "data_why": d["why"]}
             continue
+        verdicts = props.get("JAH_VERDICTS") or []   # a SESSION's declared verdicts (tests/CMakeLists.txt jah_gpu_row VERDICTS)
         out[t["name"]] = {"labels": props.get("LABELS", []) or [], "declaration": declaration(t, roots),
+                          "verdicts": verdicts.split(";") if isinstance(verdicts, str) else list(verdicts),
                           "data_hash": d["hash"], "data_why": d["why"], "data_dirs": d["dirs"],
                           "data_declared": d["declared"], "data_count": len(d["files"]), "data_bytes": d["bytes"],
                           "data_sources": {k: sum(1 for v in d["sources"].values() if v == k)

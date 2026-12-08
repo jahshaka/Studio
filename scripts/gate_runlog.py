@@ -19,7 +19,9 @@ carries `inframe` (its output's lines saying a frame compiled a shader: Ogre's `
 `HlmsCompute: job '<name>' parsed its template in the frame (`, fork OgreHlms.cpp:3035 / OgreHlmsCompute.cpp:381; counted
 past the output cap), `coldRow` (the row is declared COLD: tests/test-cold-rows.txt - its in-frame compiles are its subject),
 `load` (the box's 1-minute load averaged over the row: /proc/loadavg sampled at its start, every 2 s and at its end;
-$JAH_LOADAVG_FILE a toy's) and `ncpu` (our CPUs: this process's affinity). The lead's `spec.sh reprice` refuses such a run.
+$JAH_LOADAVG_FILE a toy's) and `ncpu` (our CPUs: this process's affinity). The build server's price step (buildserver/lib/
+prices.py, TEST-COST-1 stage D) prices no such run. A SESSION row (TEST-COST-1 B2, tests/support/session.sh) records one
+`session` record per declared verdict beside its row's (verdicts_of).
 """
 import argparse
 import collections
@@ -49,9 +51,11 @@ _PREAMBLE = re.compile(r"^(Test command: |Working Directory: |Environment variab
 _VNOISE = re.compile(r"^(test \d+|UpdateCTestConfiguration .*|Constructing a list of tests|Done constructing a list "
                      r"of tests|Updating test list for fixtures|Added \d+ tests? to meet fixture requirements|"
                      r"Checking test dependency graph(\.\.\.| end))\s*$")
-# the pools' arm lines (tests/support/run_pool.py): `ARM-BEGIN <pool>.<arm>`, then `ARM <pool>.<arm> PASS|FAIL <ms>`;
-# an arm that began and never ended is a CRASH
-_ARM = re.compile(r"^\s*ARM\s+(\S+)\s+(PASS|FAIL|CRASH|TIMEOUT|SKIP)\b(?:\s+(\d+(?:\.\d+)?)\s*(ms|s)?)?")
+# the pools' arm lines (tests/support/run_pool.py) and a SESSION's verdict lines (tests/support/session.sh, TEST-COST-1 B2):
+# `ARM-BEGIN <name>`, then `ARM <name> PASS|FAIL <ms> [why]` (a session's skipped verdict: `ARM <name> NOTRUN 0 behind
+# <name>`); an arm that began and never ended is a CRASH
+_ARM = re.compile(r"^\s*ARM\s+(\S+)\s+(PASS|FAIL|CRASH|TIMEOUT|SKIP|NOTRUN)\b(?:\s+(\d+(?:\.\d+)?)(?:\s*(ms|s)\b)?)?"
+                  r"(?:\s+(.*?))?\s*$")
 _ARM_BEGIN = re.compile(r"^\s*ARM-BEGIN\s+(\S+)\s*$")
 # a red's first failing line: our `FAIL: <what>`, a fixture's `  FAIL (3) <law>` (HARNESS-3 (b): the engine fixtures' check
 # lines were never matched - their reds recorded no fail line), gtest's `[  FAILED  ]`, QTest's `FAIL!  :`, a script's assert
@@ -149,6 +153,50 @@ def arms_of(text):
             arms.append((m.group(1), m.group(2), secs))
     ended = {a for a, _, _ in arms}
     return arms + [(a, "CRASH", None) for a in dict.fromkeys(begun) if a not in ended]
+
+
+def verdicts_of(text, row, declared, timed_out=False):
+    """([(full name, {verdict, seconds[, behind][, why][, laws][, undeclared]})], the first FAIL line printed OUTSIDE every
+    verdict or None) of a SESSION row's output (TEST-COST-1 B2, tests/support/session.sh / session.h / session_run.py): every
+    DECLARED verdict `<row>.<v>` in its declared order - printed: its verdict (a CRASH or TIMEOUT the session runner printed
+    included); begun and never ended: CRASH (TIMEOUT when ctest killed the row); never begun: NOTRUN, never green - then every
+    verdict it printed that is not declared (`undeclared`). A verdict's LAW lines are the ones printed between its ARM-BEGIN
+    and its ARM line."""
+    ended, begun, spans, cur, outside = {}, [], {}, None, None
+    for line in (text or "").splitlines():
+        m = _ARM_BEGIN.match(line)
+        if m:
+            begun.append(m.group(1)); cur = m.group(1); continue
+        m = _ARM.match(line)
+        if m:
+            secs = None
+            if m.group(3):
+                secs = float(m.group(3)) if m.group(4) == "s" else float(m.group(3)) / 1000.0
+            v, why = ("NOTRUN" if m.group(2) == "SKIP" else m.group(2)), (m.group(5) or "").strip()
+            f = {"verdict": v, "seconds": secs}
+            if v == "NOTRUN" and why.startswith("behind "):
+                f["behind"] = why[len("behind "):].replace(",", " ").split()
+            elif why:
+                f["why"] = why[:300]
+            ended.setdefault(m.group(1), f)
+            cur = None if cur == m.group(1) else cur
+            continue
+        if cur and line.lstrip().startswith("LAW"):
+            spans.setdefault(cur, []).append(line)
+        elif cur is None and outside is None and _FAILLINE.match(line):
+            outside = _FAILLINE.match(line).group(1).strip()[:300]
+    full = [f"{row}.{v}" for v in declared]
+    out = []
+    for n in full + [n for n in dict.fromkeys(list(ended) + begun) if n not in full]:
+        f = dict(ended.get(n) or ({"verdict": "TIMEOUT" if timed_out else "CRASH", "seconds": None} if n in begun
+                                  else {"verdict": "NOTRUN", "seconds": None}))
+        laws = laws_of("\n".join(spans.get(n, [])))[0]
+        if laws:
+            f["laws"] = laws
+        if n not in full:
+            f["undeclared"] = True
+        out.append((n, f))
+    return out, outside
 
 
 def workspace_root():
@@ -646,6 +694,9 @@ def run_ctest(cmd, build, tier, lane, echo=True):
             tails[i].append(txt[:400])
             if txt.lstrip().startswith("LAW"):
                 lawbuf.setdefault(i, []).append(txt)
+                armbuf.setdefault(i, []).append(txt)        # (a session verdict's laws: the ones inside its span)
+            elif _FAILLINE.match(txt):
+                armbuf.setdefault(i, []).append(txt)        # (a session's red OUTSIDE every verdict: verdicts_of)
             if _INFRAME.search(txt):                        # past the output cap too (DEV_ERRORS 49)
                 inframe[i] = inframe.get(i, 0) + 1
             if _ARM.match(txt) or _ARM_BEGIN.match(txt):   # a pool's arm lines, past the cap too (TE7: run_pool echoes
@@ -714,7 +765,37 @@ def run_ctest(cmd, build, tier, lane, echo=True):
             row["log"] = _row_output(build, run_id, name, text)
             if echo and text:
                 sys.stdout.write("\n".join(text.splitlines()[-40:]) + "\n"); sys.stdout.flush()
-        recs = [row] + [dict(base, arm=a, verdict=av, status=av, seconds=s) for a, av, s in arms_of(armtext)]
+        declared = f.get("verdicts") or []
+        if declared:   # A SESSION (TEST-COST-1 B2): one record per declared verdict, judged by its own name (call 8)
+            vs, outside = verdicts_of(armtext, name, declared, v == "TIMEOUT")
+            row["verdicts"] = [n for n, x in vs if not x.get("undeclared")]
+            # A RED OUTSIDE EVERY VERDICT IS RECORDED (the lead's ruling 2026-12-08): a FAIL line printed before the first
+            # verdict, between two or after the last, or a red row that no verdict explains (every verdict PASS: a crash or
+            # a failed exit at teardown) - the row's record names it
+            if outside or (v != "PASS" and all(x["verdict"] == "PASS" for _, x in vs)):
+                row["outside"] = {"verdict": v if v in ("CRASH", "TIMEOUT") else "FAIL",
+                                  "why": outside or "the session's process ended %s outside every verdict" % row["status"]}
+            undecl = [n for n, x in vs if x.get("undeclared")]
+            if undecl:
+                row["undeclaredVerdicts"] = undecl
+            if v == "PASS" and (undecl or any(x["verdict"] != "PASS" for _, x in vs)):
+                # (NOTRUN is never green: a session row whose exit said PASS with a verdict that did not is red)
+                row.update(verdict="FAIL", status="a verdict did not pass", log=_row_output(build, run_id, name, text),
+                           failLine="FAIL: a verdict of the session did not pass: " + ", ".join(
+                               n for n, x in vs if x["verdict"] != "PASS" or x.get("undeclared"))[:300])
+                reds.append(name)
+            vrecs = []
+            for n, x in vs:
+                st = ("behind " + ", ".join(x["behind"])) if x.get("behind") else x["verdict"]
+                vr = dict(base, arm=n, session=True, status=st, **x)
+                if x["verdict"] != "PASS":
+                    vr["failLine"] = x.get("why") or ("NOT RUN behind " + ", ".join(x["behind"]) if x.get("behind")
+                                                      else row.get("failLine"))
+                    vr["log"] = row.get("log")
+                vrecs.append(vr)
+            recs = [row] + vrecs
+        else:
+            recs = [row] + [dict(base, arm=a, verdict=av, status=av, seconds=s) for a, av, s in arms_of(armtext)]
         append_records(recs, tier, shas["studio"])
     return p.wait(), reds
 

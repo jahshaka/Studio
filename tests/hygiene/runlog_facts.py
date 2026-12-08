@@ -11,8 +11,18 @@ verbose stream, no GPU, no build, a scratch HOME and run-log dir):
       `coldRow` (DEV_ERRORS 49: six rows priced from half-cold runs);
   (4) `load` is the box's 1-minute load over the row ($JAH_LOADAVG_FILE's 42.5 here) and `ncpu` our CPUs (the affinity);
   (5) the cap edge (gate_runlog.no_verdict) reads the box's price table, $JAH_ROW_PRICES: unset = no prices, the cap edge never
-      fires; a fed table: a row priced at least CAP_EDGE of its cap is NO VERDICT at its TIMEOUT, a cheaper one a red.
-usage: runlog_facts.py <the tree's scripts/gate_runlog.py> (named on the command line: the selector reaches the row from it)"""
+      fires; a fed table: a row priced at least CAP_EDGE of its cap is NO VERDICT at its TIMEOUT, a cheaper one a red;
+  (6) a SESSION's verdicts (TEST-COST-1 B2): tests/support/session.sh's own lines become one record per declared verdict
+      (PASS, FAIL, CRASH begun-not-ended, NOTRUN behind, NOTRUN never begun, an undeclared one flagged; its span's LAW lines
+      and its seconds), a session row read PASSED with a verdict that did not pass is FAIL, and session_end fails a declared
+      verdict its script never reached; A RED OUTSIDE EVERY VERDICT is recorded on the row (a FAIL line between verdicts, a red
+      exit no verdict explains);
+  (7) THE ONE-BOOT SESSION RUNNER (tests/support/session_run.py, the lead's rulings 2026-12-08): a verdict that HANGS past its
+      cap is killed - TIMEOUT - and one that CRASHES is CRASH, and each time the process RESTARTS for the verdicts after it
+      (each still gets its own result), the passed ones handed over (JAH_SESSION_PASSED) so a dependant still runs; its guard is
+      twice the verdict's class budget (row_budget.class_budget: an engine fixture 20 s, its sanitizer twin 120 s).
+usage: runlog_facts.py <the tree's scripts/gate_runlog.py> <the tree's tests/support/session.sh>
+       <the tree's tests/support/session_run.py> (each named on the command line: the selector reaches the row from them)"""
 import glob
 import json
 import os
@@ -117,5 +127,146 @@ with tempfile.TemporaryDirectory(prefix="runlog-facts-") as tmp:
     want(bool(edge) and edge.startswith("cap edge: priced 50 s") and small is None,
          "(5) a table: a row priced 50 s timing out at its 60-s cap is NO VERDICT (cap edge), one priced 10 s is a red (%s; %s)"
          % (edge, small))
+
+# (6) A SESSION's VERDICTS (TEST-COST-1 B2): tests/support/session.sh's own lines, through a fake ctest, to one record per
+#     DECLARED verdict (JAH_VERDICTS, read from the build's inventory): printed PASS / FAIL -> PASS / FAIL; begun and never
+#     ended -> CRASH; skipped behind a verdict -> NOTRUN behind it; never begun -> NOTRUN; printed and not declared ->
+#     recorded and flagged; a session row ctest read PASSED with a verdict that did not pass -> FAIL (NOTRUN is never green);
+#     and session_end fails a declared verdict its script never reached
+session_sh = os.path.abspath(sys.argv[2])
+with tempfile.TemporaryDirectory(prefix="runlog-session-") as tmp:
+    def sh(body, env=None):
+        p = subprocess.run(["bash", "-c", ". '%s' %s\n%s" % (session_sh, body[0], body[1])], capture_output=True, text=True,
+                           env=dict(os.environ, **(env or {})))
+        return p.returncode, p.stdout
+    rc1, out1 = sh(("fake.session", "verdict_run a true\nverdict_run b false\nverdict_needs d b && verdict_run d true\n"
+                    "verdict_begin e; echo 'LAW e.x 3 codes'; verdict_end e PASS\nverdict_begin c\nexit 9\n"))
+    rc2, out2 = sh(("fake.green", "echo 'FAIL: a fault between two verdicts'\nverdict_run a true\nexit 0\n"))
+    rc4, out4 = sh(("fake.tear", "verdict_run a true\nexit 3\n"))
+    rc3, out3 = sh(("fake.s3", "verdict_run a true\nsession_end\n"), {"JAH_SESSION_VERDICTS": "a,z"})
+    want(rc3 == 1 and "ARM fake.s3.z FAIL 0 declared and never reached" in out3 and out3.strip().splitlines()[-1] ==
+         "fake.s3: FAILED (1)", "(6) session_end: a declared verdict its script never reached is a FAIL, the last line "
+         "`<row>: FAILED (1)`, exit 1 (rc %d: %s)" % (rc3, out3.strip().splitlines()[-2:]))
+    stream = "".join("test %d\n    Start %d: %s\n%d: Test command: /bin/true\n%d: Test timeout computed to be: 60\n%s"
+                     "%d/2 Test #%d: %s ....................   %s    1.00 sec\n"
+                     % (i, i, n, i, i, "".join("%d: %s\n" % (i, l) for l in o.splitlines()), i, i, n, st)
+                     for i, n, o, st in ((1, "fake.session", out1, "***Failed"), (2, "fake.green", out2, "Passed"),
+                                         (3, "fake.tear", out4, "***Failed")))
+    with open(os.path.join(tmp, "stream.txt"), "w") as f:
+        f.write(stream)
+    fake = os.path.join(tmp, "fake-ctest")
+    with open(fake, "w") as f:
+        f.write("#!/bin/sh\ncat '%s'\n" % os.path.join(tmp, "stream.txt"))
+    os.chmod(fake, 0o755)
+    with open(os.path.join(tmp, "CTestTestfile.cmake"), "w") as f:   # the inventory the facts read (gate_graph.row_facts)
+        f.write('add_test(fake.session "/bin/true")\nset_tests_properties(fake.session PROPERTIES JAH_VERDICTS "a;b;c;d;f")\n'
+                'add_test(fake.green "/bin/true")\nset_tests_properties(fake.green PROPERTIES JAH_VERDICTS "a;g")\n'
+                'add_test(fake.tear "/bin/true")\nset_tests_properties(fake.tear PROPERTIES JAH_VERDICTS "a")\n')
+    runs = os.path.join(tmp, "runs")
+    subprocess.run([sys.executable, runlog, "run", "--tier", "spec", "--lane", "tooling", "--build", tmp, "--", fake], cwd=tmp,
+                   env=dict(os.environ, HOME=tmp, JAH_RUN_LOG_DIR=runs), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    recs = records(runs)
+    got = {r["arm"]: (r["verdict"], r.get("behind"), bool(r.get("undeclared")), r.get("session"))
+           for r in recs if r.get("arm")}
+    want(got == {"fake.session.a": ("PASS", None, False, True), "fake.session.b": ("FAIL", None, False, True),
+                 "fake.session.c": ("CRASH", None, False, True),
+                 "fake.session.d": ("NOTRUN", ["fake.session.b"], False, True),
+                 "fake.session.f": ("NOTRUN", None, False, True), "fake.session.e": ("PASS", None, True, True),
+                 "fake.green.a": ("PASS", None, False, True), "fake.green.g": ("NOTRUN", None, False, True),
+                 "fake.tear.a": ("PASS", None, False, True)},
+         "(6) a session's records: PASS, FAIL, begun-not-ended CRASH, NOTRUN behind b, never begun NOTRUN, an undeclared "
+         "verdict flagged - each a `session` record by its full name (%s)" % sorted(got.items()))
+    rows = {r["suite"]: r for r in recs if not r.get("arm")}
+    s, g = rows.get("fake.session", {}), rows.get("fake.green", {})
+    want(s.get("verdicts") == ["fake.session.%s" % v for v in "abcdf"] and s.get("undeclaredVerdicts") == ["fake.session.e"],
+         "(6) the row record names its declared verdicts and the undeclared one (%s; %s)"
+         % (s.get("verdicts"), s.get("undeclaredVerdicts")))
+    ev = [r for r in recs if r.get("arm") == "fake.session.e"]
+    a = [r for r in recs if r.get("arm") == "fake.session.a"]
+    want(ev and (ev[0].get("laws") or {}).get("e.x", {}).get("value") == 3.0 and a and a[0].get("seconds") is not None
+         and "laws" not in a[0], "(6) a verdict keeps the LAW lines of its own span and its own seconds (%s; %s)"
+         % (ev and ev[0].get("laws"), a and a[0].get("seconds")))
+    want(g.get("verdict") == "FAIL" and "fake.green.g" in (g.get("failLine") or ""),
+         "(6) a session row ctest read PASSED whose declared verdict never ran is FAIL (%s: %s)"
+         % (g.get("verdict"), g.get("failLine")))
+    t = rows.get("fake.tear", {})
+    want(g.get("outside") == {"verdict": "FAIL", "why": "FAIL: a fault between two verdicts"} and t.get("verdict") == "FAIL"
+         and (t.get("outside") or {}).get("verdict") == "FAIL"
+         and "outside every verdict" in (t.get("outside") or {}).get("why", "") and "outside" not in s,
+         "(6) A RED OUTSIDE EVERY VERDICT IS RECORDED: a FAIL line before the first verdict (%r), a red exit no verdict explains "
+         "(%r); a session whose reds are its verdicts' carries none (%r)" % (g.get("outside"), t.get("outside"), s.get("outside")))
+
+# (7) THE ONE-BOOT SESSION RUNNER: a fake fixture (each verdict: hang, crash, or pass; the passed ones it was handed are its
+#     own) run through tests/support/session_run.py at a toy's cap of 2 s - the hang killed there
+session_run = os.path.abspath(sys.argv[3])
+with tempfile.TemporaryDirectory(prefix="runlog-sessionrun-") as tmp:
+    fix = os.path.join(tmp, "fixture.sh")
+    with open(fix, "w") as f:
+        f.write('#!/bin/bash\nrow=$1; shift\necho "boot ($*) handed: ${JAH_SESSION_PASSED:-none}"\n'
+                'for v in "$@"; do\n'
+                '  case $v in need) [[ ",$JAH_SESSION_PASSED," == *,a,* ]] || { echo "ARM $row.$v NOTRUN 0 behind $row.a"; continue; } ;; esac\n'
+                '  echo "ARM-BEGIN $row.$v"\n'
+                '  case $v in hang) exec sleep 30 ;; crash) kill -SEGV $$ ;; esac\n'
+                '  echo "ARM $row.$v PASS 1"\n'
+                '  JAH_SESSION_PASSED=${JAH_SESSION_PASSED:+$JAH_SESSION_PASSED,}$v\n'
+                'done\n'
+                '[[ " $* " == *" tear "* ]] && exit 7\nexit 0\n')
+    os.chmod(fix, 0o755)
+    def runner(*verdicts):
+        p = subprocess.run([sys.executable, "-I", session_run, "--row", "toy.s", "--class", "engine", "--cap", "2", "--",
+                            fix, "toy.s", "--", *verdicts], capture_output=True, text=True, timeout=50)
+        got = {}
+        for l in p.stdout.splitlines():
+            w = l.split()
+            if len(w) >= 3 and w[0] == "ARM":
+                got.setdefault(w[1][len("toy.s."):], w[2])
+        return p.returncode, got, p.stdout
+    rc, got, out = runner("hang", "a", "need")
+    want(rc == 1 and got == {"hang": "TIMEOUT", "a": "PASS", "need": "PASS"} and out.count("boot (") == 2,
+         "(7) a verdict that HANGS is killed at its cap (TIMEOUT) and the process restarts for the verdicts after it: "
+         "each its own result (%s; %d boots)" % (got, out.count("boot (")))
+    rc, got, out = runner("a", "crash", "need")
+    want(rc == 1 and got == {"a": "PASS", "crash": "CRASH", "need": "PASS"} and "handed: a" in out
+         and "killed by signal 11" in out,
+         "(7) a verdict that CRASHES is CRASH (its signal named) and the restart hands the passed verdict over, so its "
+         "dependant runs (%s)" % got)
+    rc, got, out = runner("a", "need")
+    want(rc == 0 and got == {"a": "PASS", "need": "PASS"} and out.count("boot (") == 1 and out.splitlines()[-1] == "toy.s: PASSED",
+         "(7) a clean session is ONE boot and ends `<row>: PASSED` (%s)" % got)
+    rc, got, out = runner("a", "crash", "tear")
+    want(rc == 1 and got == {"a": "PASS", "crash": "CRASH", "tear": "PASS"}
+         and "FAIL: session_run: the process ended exit 7 outside every verdict" in out,
+         "(7) a TEARDOWN fault after a restart (every verdict ended, the process exits red) is a FAIL line outside every verdict, "
+         "never hidden behind the crashed verdict (%s)" % got)
+    # ...AND THE RUN LOG RECORDS IT ON THE ROW (INTERFACE.md 3b; the lead judge refuses a row carrying `outside`): that
+    # session's output through gate_runlog - the crashed verdict CRASH, the restart's verdict PASS, the row's `outside` the
+    # teardown's FAIL line, never hidden behind the declared CRASH
+    with open(os.path.join(tmp, "stream.txt"), "w") as f:
+        f.write("test 1\n    Start 1: toy.s\n1: Test command: /bin/true\n1: Test timeout computed to be: 60\n"
+                + "".join("1: %s\n" % l for l in out.splitlines()) + "1/1 Test #1: toy.s ....................   ***Failed    1.00 sec\n")
+    with open(os.path.join(tmp, "fake-ctest"), "w") as f:
+        f.write("#!/bin/sh\ncat '%s'\n" % os.path.join(tmp, "stream.txt"))
+    os.chmod(os.path.join(tmp, "fake-ctest"), 0o755)
+    with open(os.path.join(tmp, "CTestTestfile.cmake"), "w") as f:
+        f.write('add_test(toy.s "/bin/true")\nset_tests_properties(toy.s PROPERTIES JAH_VERDICTS "a;crash;tear")\n')
+    runs = os.path.join(tmp, "runs")
+    subprocess.run([sys.executable, runlog, "run", "--tier", "spec", "--lane", "tooling", "--build", tmp, "--",
+                    os.path.join(tmp, "fake-ctest")], cwd=tmp, env=dict(os.environ, HOME=tmp, JAH_RUN_LOG_DIR=runs),
+                   stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    recs = records(runs)
+    row = next((r for r in recs if r.get("suite") == "toy.s" and not r.get("arm")), {})
+    vs = {r["arm"]: r["verdict"] for r in recs if r.get("arm")}
+    want(vs == {"toy.s.a": "PASS", "toy.s.crash": "CRASH", "toy.s.tear": "PASS"}
+         and row.get("outside") == {"verdict": "FAIL", "why": "FAIL: session_run: the process ended exit 7 outside every verdict"},
+         "(7) the run log: the crashed verdict CRASH, the restart's verdicts their own, and the TEARDOWN fault the row's "
+         "`outside` - never hidden behind the declared CRASH (%s; %s)" % (vs, row.get("outside")))
+    sys.path.insert(0, os.path.join(os.path.dirname(session_run), "..", "hygiene"))
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("session_run_toy", session_run)
+    sr = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(sr)
+    want(sr.CAP_X_BUDGET * sr.row_budget.class_budget("x.fix", {"JAH_CLASS": "engine"}) == 20.0
+         and sr.CAP_X_BUDGET * sr.row_budget.class_budget("x.fix_asan", {"JAH_CLASS": "engine"}) == 120.0,
+         "(7) the GUARD is twice the verdict's class budget (an engine fixture 20 s, its sanitizer twin 120 s)")
 print("tooling.runlog_facts: %s" % ("FAIL" if fails else "PASS"))
 sys.exit(1 if fails else 0)
