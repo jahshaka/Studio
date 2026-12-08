@@ -12,8 +12,8 @@
 #       none paused) within kShotHoldFrames = 1024 frames of the stop (src/bridge/stableoffscreenrender.h: the still
 #       shot's own wait, the spec's bound), through any release the rest takes;
 #   (2) THE HOLD HOLDS: the two frames after the hold show the same picture (all_max 0: no pixel moved a code).
-# ITS CONTROL: the rest's first frames count texels still converging (refl_rest_active > 0 in the window's first ten
-# frames) - a rest with nothing to converge proves no liveness.
+# ITS CONTROL: the rest's first read-back counts texels still converging (the first refl_rest_active read, > 0 - the
+# count reads -1 until a read-back of this rest lands) - a rest with nothing to converge proves no liveness.
 # RED ONCE (spikes/reflect-estimator-1/red-once/rtreflect.rest_holds.txt): a FORCED VETO - jahCheckDecides() false, the
 # clock never decides: every texel pauses at the first checkpoint and the view never holds.
 # usage: rest_holds.sh <jahlab> <work dir>
@@ -36,20 +36,20 @@ fails = ["jahlab exited %d" % rc] if rc != 0 else []
 def i(r, k):
     return int(float(r[k]))
 try:
-    rows = [r for r in csv.DictReader(open(path), delimiter='\t') if r['window'] == 'teleport']
+    rows = [r for r in csv.DictReader(open(path), delimiter='\t') if r['window'] in ('walk', 'teleport')]
 except OSError as e:
     rows = []
     fails.append("the stillness door wrote no table (%s)" % e)
 if rows:
-    active = [i(r, 'refl_rest_active') for r in rows[:10]]
+    active = next((i(r, 'refl_rest_active') for r in rows if i(r, 'refl_rest_active') >= 0), -1)
     held = [k for k in range(len(rows)) if i(rows[k], 'refl_held') == 1]
     rel = [k for k in range(1, len(rows)) if i(rows[k], 'refl_releases') > i(rows[k - 1], 'refl_releases')] \
         if 'refl_releases' in rows[0] else []
     first = next((k for k in held if not rel or k > rel[-1]), None)
-    print("%d frames measured; the first ten frames' active texels %s; releases at %s; the hold at %s (the bound %d)"
+    print("%d frames measured; the rest's first read-back active texels %s; releases at %s; the hold at %s (the bound %d)"
           % (len(rows), active, rel, first, bound), flush=True)
-    if not any(a > 0 for a in active):
-        fails.append("(control) no texel converging in the rest's first frames: the rest proves no liveness")
+    if not active > 0:
+        fails.append("(control) no texel converging at the rest's first read-back: the rest proves no liveness")
     if first is None or first > bound:
         fails.append("(1) the view did not hold within %d frames of the stop (held at %s)" % (bound, first))
     elif first + 2 < len(rows):
