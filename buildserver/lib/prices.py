@@ -141,17 +141,33 @@ def prices(table):
     return {n: s for n, (s, _, _) in table["rows"].items()}
 
 
-def over_lines(over, own=None, mine=None):
+def declared_names(decl):
+    """THE NAMES A PRICE IS MATCHED AGAINST (SERVER-UPG-4, the lead's ruling on FINAL-READ-acb61ee7d): lead main's committed
+    OPEN_REDS rows (reds.declared's keys: each table row's EXACT first cell) as the names before any " (" note -
+    `gi.bounce_series.high.fade (over its budget)` declares `gi.bounce_series.high.fade`."""
+    return {k.split(" (", 1)[0] for k in decl}
+
+
+def is_declared(name, names):
+    """a price's name declared in `names` (declared_names): a verdict's `<row>::<v>` (name_of) is the declared `<row>.<v>` - the
+    full name the test verdicts' declared-red skip uses (testcut.session_verdicts, reds.skip_declared); a row's, its own"""
+    return name.replace("::", ".", 1) in names
+
+
+def over_lines(over, own=None, mine=None, declared=None):
     """(red, [lines]) of the budget law's answer `over` [(row, price, budget)] (Studio's tests/hygiene/row_budget.py `over`, the
     law's one definition - call 5): `OVER <row> <price> > <budget>` for each row THE JOB ran or served (`mine`: its junit's rows,
     its call record's `selected`; None - the full job - every row; SERVER-UPG-3 (4): TEST-COST-1-B1's card job listed rows it
     never ran); `own` (a LAND job: the rows its lane added or whose own files - its registration - it changed, the check's call
     record) makes those RED - the others are listed, never red. A VERDICT's or an arm's price, `<row>::<v>` (name_of), is judged
     against its own budget (the law's entry) and belongs to its ROW: listed and red by the row's name (SERVER-UPG-4, TEST-COST-1
-    B2's FINAL-READ-32ef21020 S1: `gi.bounce_series.high::fade` 11.92 > 10 was neither listed nor red at a landing)."""
+    B2's FINAL-READ-32ef21020 S1: `gi.bounce_series.high::fade` 11.92 > 10 was neither listed nor red at a landing). `declared`
+    (declared_names of lead main's committed OPEN_REDS; None: not read - every own row over its budget is RED): a price DECLARED
+    there is listed `- DECLARED`, never red (the lead's ruling on FINAL-READ-acb61ee7d)."""
     def row(r):
         return r.split("::", 1)[0]
-    red = sorted(r for r, _, _ in over if own is not None and row(r) in own)
-    lines = [f"OVER {r} {p:g} > {b:g}" + (" - the lane's own row: RED" if r in red else "") for r, p, b in over
-             if mine is None or row(r) in mine or r in red]
+    dec = {r for r, _, _ in over if declared is not None and is_declared(r, declared)}
+    red = sorted(r for r, _, _ in over if own is not None and row(r) in own and r not in dec)
+    lines = [f"OVER {r} {p:g} > {b:g}" + (" - the lane's own row: RED" if r in red else " - DECLARED" if r in dec else "")
+             for r, p, b in over if mine is None or row(r) in mine or r in red or (own is not None and row(r) in own)]
     return bool(red), lines

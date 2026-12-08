@@ -103,6 +103,22 @@ class TheBudgetLaw(unittest.TestCase):
         # (control: another row's verdict is not this job's)
         self.assertEqual(prices.over_lines(over, own={"gi.other"}, mine={"gi.other"}), (False, []))
 
+    def test_a_declared_price_is_listed_never_red(self):
+        # (the lead's ruling on FINAL-READ-acb61ee7d: a price over budget on a row or verdict DECLARED in lead main's committed
+        # OPEN_REDS reads DECLARED - the first cell's name before any " (" note; `<row>::<v>` is the declared `<row>.<v>`. The
+        # landing check skips a declared row, so its row is the lane's own though its check did not select it)
+        names = prices.declared_names({"gi.bounce_series.high.fade (over its budget)": {}, "f.slow (over its budget)": {},
+                                       "gi.walk_rough.seam": {}})
+        self.assertEqual(names, {"gi.bounce_series.high.fade", "f.slow", "gi.walk_rough.seam"})
+        over = [("gi.bounce_series.high::fade", 11.92, 10.0), ("f.slow", 12.0, 10.0)]
+        own = {"gi.bounce_series.high", "f.slow"}
+        self.assertEqual(prices.over_lines(over, own=own, mine=set(), declared=names),
+                         (False, ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED", "OVER f.slow 12 > 10 - DECLARED"]))
+        # undeclared (another verdict of the same session; the table unread): RED
+        self.assertEqual(prices.over_lines([("gi.bounce_series.high::rise", 11.0, 10.0)], own=own, mine=own, declared=names),
+                         (True, ["OVER gi.bounce_series.high::rise 11 > 10 - the lane's own row: RED"]))
+        self.assertTrue(prices.over_lines(over, own=own, mine=own, declared=None)[0])
+
 
 class TheBuildType(unittest.TestCase):
     def test_the_build_type_is_part_of_the_version(self):

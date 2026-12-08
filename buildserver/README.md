@@ -50,7 +50,7 @@ on the tree meanwhile (submit again; a landing holds its tree to its end); a bui
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with
 its first FAIL line and its log; a failed build's first error; the rows a PASS deferred; the call's id); the LAST line is the job's
 log path; after a card phase, `OVER <row> <price> > <budget>` lines for the rows THE JOB ran or served (the full job: every row; the price step: this box's prices, the tree's budget law - RED
-only for a land job's own row). `job.sh wait` / `result` exit 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT. A NO VERDICT is never a red. A job that
+only for a land job's own row or verdict `<row>::<v>`, unless lead main's committed `SPECS/OPEN_REDS.md` declares it: then `- DECLARED`, listed). `job.sh wait` / `result` exit 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT. A NO VERDICT is never a red. A job that
 SELECTED rows and answered ZERO (a ctest that ran none or whose selection lists none; a call whose reach selected rows and
 that ran and served none) is NO VERDICT, never PASS; a call whose diff REACHED NO ROW passes with the line `no row reached by
 the diff`.

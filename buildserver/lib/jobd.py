@@ -1030,8 +1030,9 @@ class Service:
 
     def price_step(self, j, log, tree, own=None, mine=None):
         """THE PRICE STEP after a card job (price_child): (red, lines) - prices.over_lines of its answer (`mine`: the rows the job
-        ran or served, None the full job's every row; `own`: a land job's lane's own rows, the check's call record); a step that
-        did not answer is said, never a verdict."""
+        ran or served, None the full job's every row; `own`: a land job's lane's own rows, the check's call record - then a price
+        DECLARED in lead main's committed OPEN_REDS is listed, never red: committed_declared); a step that did not answer is
+        said, never a verdict."""
         import prices
         out = os.path.join(self.S, "logs", j["id"] + ".prices.json")
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "price-step", tree, out], log, tree).wait()
@@ -1042,7 +1043,13 @@ class Service:
             o = {}
         if rc or o.get("over") is None:
             return False, [f"prices: the price step answered no budget judgement (exit {rc}: {o.get('why') or 'no result'})"]
-        return prices.over_lines([tuple(x) for x in o["over"]], own, mine)
+        decl = committed_declared() if own is not None else None
+        red, lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine,
+                                       prices.declared_names(decl) if decl is not None else None)
+        if own is not None and decl is None:
+            lines.append("declared reds: lead main's committed SPECS/OPEN_REDS.md could not be read - every OVER row of the lane "
+                         "is judged its own")
+        return red, lines
 
     def card(self, j, log):
         """THE CARD JOB: `<cmd>` on the tree's own rig (`rig.sh up --env`, `rig.sh run job-<id> -- <cmd>`, then its own `down` - or
@@ -1213,6 +1220,15 @@ def junit_cases(path):
     return out
 
 
+def committed_declared():
+    """lead main's COMMITTED SPECS/OPEN_REDS.md as reds.declared reads it (gate.committed: `git archive` of lead main, never the
+    working copy), or None when it cannot be read - the one reader of the declared reds here (declared_judged, the price step)"""
+    import gate
+    import reds
+    with gate.committed(LEAD) as r:
+        return reds.declared(r) if r else None
+
+
 def declared_judged(tree, rec):
     """{red: None | why} - each red of the call record `rec` DECLARED in lead main's COMMITTED SPECS/OPEN_REDS.md (the land gate's
     own reader: gate.committed - `git archive` of lead main, never the working copy; reds.declared - the one table by exact name),
@@ -1220,10 +1236,8 @@ def declared_judged(tree, rec):
     tree's tip or the one it was served red from): None passes, a why is the member's own red. None when lead main cannot be
     read (the lead's ruling on FINAL-READ-a601cd083 point 1: never a second, name-only copy)."""
     import gate
-    import reds
     import util
-    with gate.committed(LEAD) as r:
-        decl = reds.declared(r) if r else None
+    decl = committed_declared()
     if decl is None:
         return None
     P, tip, out = util.Paths(), tips(tree)["studio"], {}

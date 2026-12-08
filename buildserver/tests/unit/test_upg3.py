@@ -155,6 +155,9 @@ class OverLinesOfTheJobsOwnRows(Svc):
         self.svc.build_phase = lambda *a: (None, [])
         self.svc.rows_step = lambda *a, **k: (0, [], None)
         self.own = []
+        p = mock.patch.object(jobd, "committed_declared", return_value={})   # (lead main's committed table, fed: declares nothing)
+        p.start()
+        self.addCleanup(p.stop)
 
     def overs(self, body):
         return [x for x in body if x.startswith("OVER ")]
