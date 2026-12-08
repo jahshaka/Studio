@@ -37,9 +37,6 @@
 // A fixture (the engine alone, one small offscreen view). Counted in frames.
 #include "jahshaka/engine/Atom.h"
 #include "jahshaka/engine/Engine.h"
-#include "jahshaka/engine/GiParams.h"
-#include "jahshaka/engine/Published.h"
-#include "jahshaka/engine/Stats.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Pictures.h"
@@ -155,7 +152,7 @@ int main(int argc, char **argv)
         PostFxDesc fx;
         fx.allowOffscreen = true;
         fx.hdrReadback = true;
-        fx.ssr = 1;   // MEASURING ARM: the chain on (the gather runs)
+        fx.ssr = 0;   // no reflection term (GI off, GiParams' default: no gather)
         view->setPostFx(fx);
     }
     PbrParams matte;
@@ -184,18 +181,6 @@ int main(int argc, char **argv)
     }
     float sh[27] = { 0 };   // no sky, no ambient
     scene->setAmbientSh(sh);
-    // MEASURING ARM (LAMP-SHADOW-1, reverted by the next commit): THE GI ON (the env's routes: the gather, the cards, the
-    // store), no sun
-    GiParams giOn;
-    giOn.mode = GiMode::Vct;
-    giOn.quality = GiQuality::High;
-    giOn.ddgi = GiToggle::Off;
-    giOn.cards = true;
-    giOn.bounces = true;
-    std::printf("ARM: the GI on (%s)\n", scene->setGlobalIllumination(giOn) ? "built" : "FAILED");
-    // ...and the casting SUN again (made before the lamp, shining up: it lights no floor point the row reads)
-    std::printf("ARM: a casting sun before the lamp (%s)\n",
-                enginetest::addDirectionalLight(scene, Vec3(0.1f, 1.0f, 0.05f), 3.0f) ? "made" : "FAILED");
     const Vec3 lampAt(0.0f, 3.0f, 0.0f);
     const NodeId lamp = scene->createNode();
     scene->setNodeTransform(lamp, lampAt, Quat(), Vec3(1, 1, 1));
@@ -239,67 +224,6 @@ int main(int argc, char **argv)
     run(8);
     e->waitForAsyncShaders();
     run(8);
-    // MEASURING ARM: the GI at rest (cap 600 frames), then the umbrae's MEANS with the view's shadows on and off
-    const auto restGi = [&](const char *what) {
-        int n = 0;
-        while (n < 600 && !scene->published().gi.giAtRest) { run(1); ++n; }
-        std::printf("ARM: %s - the GI at rest %d after %d frames\n", what, int(scene->published().gi.giAtRest), n);
-    };
-    const auto means = [&](const char *what) {
-        double bm = 0.0, tm = 0.0;
-        int bn = 0, tn = 0;
-        if (!view->readPixelsHdr(img)) { std::printf("ARM: %s: no readback\n", what); return; }
-        for (float x = -0.15f; x <= 0.15f + 1e-4f; x += 0.025f)
-            for (float z = -0.15f; z <= 0.15f + 1e-4f; z += 0.025f) { double v; if (pixel(x, z, v)) { bm += v; ++bn; } }
-        for (float x = -0.1f; x <= 0.1f + 1e-4f; x += 0.025f)
-            for (float z = -1.975f; z <= -1.775f + 1e-4f; z += 0.025f) { double v; if (pixel(x, z, v)) { tm += v; ++tn; } }
-        double c = 0.0;
-        pixel(1.5f, 0.0f, c);
-        std::printf("ARM: %s: the box umbra's mean %.6f, the torus umbra's mean %.6f, the control %.6f\n", what,
-                    bn ? bm / bn : -1.0, tn ? tm / tn : -1.0, c);
-    };
-    // each step re-renders the lamp's map (a 1 mm move: a new pose key), then reads at rest and prints the caster cut's
-    // record of the faces (the last frame that rendered a map: no sun, so the lamp's)
-    float lampDy = 0.0f;
-    const auto step = [&](const char *what) {
-        lampDy += 0.001f;
-        scene->setNodeTransform(lamp, Vec3(lampAt.x, lampAt.y + lampDy, lampAt.z), Quat(), Vec3(1, 1, 1));
-        run(4);
-        restGi(what);
-        run(8);
-        means(what);
-        const AtomDrawStatus st = scene->atomDrawStatus();
-        for (const AtomCasterMapStats &m : st.casterPerMap)
-            if (m.map >= 3u)
-                std::printf("ARM:    %s: kind %u map %u face %u: instances %u, triangles %llu\n", what, m.kind, m.map,
-                            m.face, m.instances, m.triangles);
-        e->publishShadowStatus(4);
-        run(1);
-        const ShadowStatus ss = e->published().shadow;
-        std::printf("ARM:    %s: the atlas %u maps (%u focused), %u casters, %zu unmapped; slots:", what, ss.maps,
-                    ss.focusedMaps, ss.casters, ss.unmapped.size());
-        for (const ShadowMapInfo &mi : ss.mapped)
-            std::printf(" [%u node %u%s%s%s passes %u]", mi.slot, unsigned(mi.node), mi.pssm ? " pssm" : "",
-                        mi.isCached ? " cached" : "", mi.dirty ? " dirty" : "", mi.passesLastFrame);
-        std::printf(" (the lamp node %u)\n", unsigned(lamp));
-    };
-    step("GI on, ssr 1");
-    {
-        GiParams off;
-        off.mode = GiMode::Off;
-        scene->setGlobalIllumination(off);
-    }
-    step("GI off, ssr 1");
-    {
-        PostFxDesc fx;
-        fx.allowOffscreen = true;
-        fx.hdrReadback = true;
-        fx.ssr = 0;
-        view->setPostFx(fx);
-    }
-    step("GI off, ssr 0");
-    scene->setGlobalIllumination(giOn);
-    step("GI on, ssr 0");
     Read a, b;
     bool ok = read(a);
     run(4);
