@@ -1103,12 +1103,12 @@ set_property(TEST pool.host_epic PROPERTY JAHSHAKA_TEST_FRAMES 1027)   # the two
 # headless host (editor.frame needs an engine) at epic + photon. ITS OWN ROW, never a pool arm (TEST-COST-1 B1, the
 # clean-state law at pool.host_epic: the scene time and the grid serial it prints moved with what ran before it in the
 # process - 1.0833 s / serial 65 fifth, 1.1333 s / serial 69 first). FRAMES: every frame of its process (Ogre::Root::
-# _fireFrameEnded metered: spikes/test-cost-1/b1/frames.picture.advances_nothing.txt; 400, change_then_shot's, until metered).
+# _fireFrameEnded metered at a4cb578d3: spikes/test-cost-1/b1/frames.picture.advances_nothing.txt).
 set(_panHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-picture_advances_nothing)
 jah_fresh_home_fixture(picture.advances_nothing.fresh_home pictureAdvancesNothingHome "${_panHome}" WARM LABELS "scripting")
 file(MAKE_DIRECTORY ${_panHome}/run)
 jah_host_args(picture.advances_nothing _host)
-jah_gpu_row(picture.advances_nothing WARM_HOME "${_panHome}" CLASS app TIER epic NEEDS photon FRAMES 400
+jah_gpu_row(picture.advances_nothing WARM_HOME "${_panHome}" CLASS app TIER epic NEEDS photon FRAMES 344
     COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_picture_still.js ${_host}
     WORKING_DIRECTORY ${_panHome}/run)
 set_tests_properties(picture.advances_nothing PROPERTIES
