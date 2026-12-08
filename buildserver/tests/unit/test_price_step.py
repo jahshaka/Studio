@@ -83,43 +83,72 @@ class PriceStep(unittest.TestCase):
         self.assertTrue(os.path.isfile(self.table))
 
     def test_a_land_job_is_red_for_its_own_row_over_after_the_check(self):
-        S = tempfile.mkdtemp(prefix="upg-spool-")
-        self.addCleanup(shutil.rmtree, S, True)
-        jobd.ensure(S)
-        svc = jobd.Service(S)
-        self.addCleanup(os.close, svc.r)
-        self.addCleanup(os.close, svc.w)
-        steps = []
+        L = land(self, {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 3, "served": 0, "own": ["f.row"]}},
+                 [["f.row", 12.0, 10.0], ["x.other", 11.0, 10.0]])
+        self.assertEqual(L["steps"], ["dry-run", "rebase", "trunk-six", "code-whole", "check", "price-step", "end"])
+        self.assertEqual((L["head"], L["state"]), ("RED", "back"))
+        self.assertIn("OVER f.row 12 > 10 - the lane's own row: RED", L["body"])
+        self.assertNotIn("OVER x.other 11 > 10", L["body"])   # (another row is listed - never the lane's red)
 
-        class Child:
-            def wait(self):
-                return 0
+    def test_a_check_record_with_no_own_judges_every_selected_row_its_own(self):
+        # (SERVER-UPG-4's final read 7402a9fbc: spec.lane_reach writes no `own` when it cannot read the lane's added rows; the
+        # price step read the empty set and every own row over its budget was QUIET) the rows the check selected are judged the
+        # lane's own - fail closed, and said
+        over = [["f.row", 12.0, 10.0], ["x.other", 11.0, 10.0]]
+        L = land(self, {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 1, "served": 0, "selected": ["f.row"]}}, over)
+        self.assertEqual((L["head"], L["state"]), ("RED", "back"))
+        self.assertIn("OVER f.row 12 > 10 - the lane's own row: RED", L["body"])
+        self.assertTrue(any("names no `own`" in x for x in L["body"]), L["body"])
+        self.assertNotIn("OVER x.other 11 > 10", L["body"])   # (a row the check did not select: not the lane's)
+        # control: `own` written EMPTY (the lane owns no row) - its selected row over budget is listed, never red; the land goes on
+        L = land(self, {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 1, "served": 0, "selected": ["f.row"], "own": []}}, over)
+        self.assertEqual((L["head"], L["state"], L["steps"][-2:]), ("PASS", "landed", ["warm", "end"]))
+        self.assertIn("OVER f.row 12 > 10", L["body"])
+        self.assertFalse(any("names no `own`" in x for x in L["body"]), L["body"])
 
-        def spawn(job, cmd, log, cwd, out=None):
-            if "land-step" in cmd:
-                name = cmd[cmd.index("land-step") + 1]
-                steps.append(name)
-                o = {"dry-run": {"seq": 7, "result": True, "objections": [], "on_trunk": True},
-                     "check": {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 3, "served": 0, "own": ["f.row"]}},
-                     "code-whole": {"rec": {"id": "w", "v": 2, "exit": 0, "ran": 3, "served": 0}}}.get(name, {})
-                with open(cmd[cmd.index("--json") + 1], "w") as f:
-                    json.dump(o, f)
-            elif "price-step" in cmd:
-                steps.append("price-step")
-                with open(cmd[-1], "w") as f:
-                    json.dump({"over": [["f.row", 12.0, 10.0], ["x.other", 11.0, 10.0]]}, f)
-            return Child()
-        svc.spawn = spawn
-        svc.take = lambda *a: True
-        svc.release = lambda *a: None
-        svc.rows_step = lambda *a, **k: (0, [], None)
-        j = jobs.new_job(jobs.job_id("20261207T130001.000000Z", 301), "land", "/t", {"studio": "s" * 40}, [], "toy", "at")
-        with mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}):
-            head, body, again = svc.land(j, os.path.join(S, "logs", "x.log"), "/t", "LANE-X")
-        self.assertEqual(steps, ["dry-run", "rebase", "trunk-six", "code-whole", "check", "price-step", "end"])
-        self.assertEqual(head, "RED")
-        self.assertIn("OVER f.row 12 > 10 - the lane's own row: RED", body)
-        self.assertNotIn("OVER x.other 11 > 10", body)   # (another row is listed - never the lane's red)
+
+def land(case, check, over):
+    """THE SERVICE's LAND LOOP on fed steps (Service.land, its spawn faked): `check` the check step's output, `over` the price
+    step's answer (None: it answered none) - {steps, head, body, state (the `end` step's --state), record (the working record
+    the `end` step reads from the job's spool record)}"""
+    S = tempfile.mkdtemp(prefix="upg-spool-")
+    case.addCleanup(shutil.rmtree, S, True)
+    jobd.ensure(S)
+    svc = jobd.Service(S)
+    case.addCleanup(os.close, svc.r)
+    case.addCleanup(os.close, svc.w)
+    L = {"steps": []}
+
+    class Child:
+        def wait(self):
+            return 0
+
+    def spawn(job, cmd, log, cwd, out=None):
+        if "land-step" in cmd:
+            name = cmd[cmd.index("land-step") + 1]
+            L["steps"].append(name)
+            if name == "end":
+                L["state"] = cmd[cmd.index("--state") + 1]
+                L["record"] = (jobd.read_job(S, "running", job["id"]).get("landing") or {}).get("record")
+            o = {"dry-run": {"seq": 7, "result": True, "objections": [], "on_trunk": True},
+                 "check": check,
+                 "code-whole": {"rec": {"id": "w", "v": 2, "exit": 0, "ran": 3, "served": 0}},
+                 "warm": {"parent": "PHOTON-7", "tip": "d" * 40}}.get(name, {})
+            with open(cmd[cmd.index("--json") + 1], "w") as f:
+                json.dump(o, f)
+        elif "price-step" in cmd:
+            L["steps"].append("price-step")
+            with open(cmd[-1], "w") as f:
+                json.dump({"over": over} if over is not None else {"over": None, "why": "a toy: no answer"}, f)
+        return Child()
+    svc.spawn = spawn
+    svc.take = lambda *a: True
+    svc.release = lambda *a: None
+    svc.rows_step = lambda *a, **k: (0, [], None)
+    j = jobs.new_job(jobs.job_id("20261207T130001.000000Z", 301), "land", "/t", {"studio": "s" * 40}, [], "toy", "at")
+    with mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}):
+        L["head"], L["body"], _ = svc.land(j, os.path.join(S, "logs", "x.log"), "/t", "LANE-X")
+    return L
 
 
 if __name__ == "__main__":

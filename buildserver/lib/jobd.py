@@ -1195,9 +1195,15 @@ class Service:
                     # THE PRICE STEP after the check (TEST-COST-1 call 5): a row the lane ADDED or whose own files it CHANGED
                     # (the check's call record `own`) over its budget is RED, the lane's; any other is listed
                     rec = o.get("rec") or {}
-                    red, said = self.price_step(j, log, tree, set(rec.get("own") or []), set(rec.get("selected") or []))
+                    own, unknown = rec.get("own"), []
+                    if own is None:   # (no `own`: lane_reach could not read the lane's rows - never quiet: SERVER-UPG-4's read)
+                        own = rec.get("selected") or []
+                        unknown = ["prices: the check's call record names no `own` (the lane's added and changed rows could not "
+                                   "be read) - every row the check selected is judged the lane's own"]
+                    red, said = self.price_step(j, log, tree, set(own), set(rec.get("selected") or []))
+                    said += unknown
                     if red:
-                        head, body, state = "RED", [x for x in said if x.endswith(": RED")], "back"   # (never "- DECLARED")
+                        head, body, state = "RED", [x for x in said if x.endswith(": RED")] + unknown, "back"   # (no "- DECLARED")
                     else:
                         j.setdefault("said", []).extend(said)
                 if head is None:
