@@ -499,6 +499,16 @@ if(TARGET jahlab)
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror_moving moving
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.flat_mirror.moving PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.decode_emitter (FLAT-MIRROR-1 stage 5 item (g); spikes/flat-mirror-1/RULINGS.md 6) - A DECODE-ANSWERED
+    # EMITTER's LIGHT IS THE EMITTER's: jahlab's decode-emitter at 480x270, a pure emitter seen in a white roughness-0 mirror
+    # at a footprint under half a card texel (stage 5's decode share 1: the hit list's decode shades it), against the camera
+    # reflected about the panel's plane, which sees the emitter by the raster (decode_emitter.sh says the law and its route
+    # control, decode_emitter.py the law). Both views held twice (two seeds).
+    jah_gpu_row(rtreflect.decode_emitter CLASS engine FRAMES 1751
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/decode_emitter.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/decode_emitter
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.decode_emitter PROPERTIES TIMEOUT 60 LABELS "engine")
+    jah_builds(jahlab ROWS rtreflect.decode_emitter)
     # rtreflect.release_no_pop (REDS-C8, the lead's rulings 1, 4 and 15) - A REST's RELEASE DOES NOT POP, AND ITS RE-REST IS
     # NO SLOWER THAN THE REST: photon-sealed at sky_invariant's view, one stillness window from the stop, two cases (the room
     # as built; the lamp at 100x with the mirror white); a rest that saw an input owed releases on the frame it would hold
