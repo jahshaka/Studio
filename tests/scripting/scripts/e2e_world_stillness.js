@@ -55,10 +55,11 @@ if (st.gather && st.gather.running === true)
 // decision and its work's last GI row, (3) its first hold comes within holdBound = (N + due) + due + W + C + N + H + 1 frames of
 // the readers' first rest (C, since PHOTON-7 8B B1: the cells' measured convergence after the work, convergeFrames; H, since
 // 8B B3: the longest card-refinement hand-over after the work, handoverFrames), and W,
-// the decision's work, keeps its pace (W <= workPace); + 2 S where the reflection RELEASES after the decision (REDS-C8:
-// a rest that saw the decision's re-rest owed releases after the gather's hold - the release's wait and its re-rest, each
-// the reflection's own stop span S, rtreflect.release_no_pop's law (2); Stillness.cpp derives it). RED without that term,
-// 5 of 5 (hold 60 of 52; spikes/reds-c8/red-once/scripting.e2e.world_stillness.txt). The bound is derived from the
+// the decision's work, keeps its pace (W <= workPace); + F + 1 + S where the reflection RELEASES after the decision
+// (REDS-C8: a rest that saw the decision's re-rest owed releases after the gather's hold - its WAIT, the gather's clock
+// read back F frames in flight later plus heldFor's one; its RE-REST, the reflection's own stop span S,
+// rtreflect.release_no_pop's law (2); Stillness.cpp derives it). RED without it, 5 of 5 (hold 60 of 52), and without the
+// wait alone (spikes/reds-c8/red-once/scripting.e2e.world_stillness.txt). The bound is derived from the
 // window's own counts; the window's length is only how long it is observed.
 // RED-CAPABLE (two arms, measured 2026-10-26, one run each): (a) EARLY - the readers' hold term OFF (the gather's
 // in.holdOwed false): the gather held at frame 76 of the walk window, before the decision's work and its last write
