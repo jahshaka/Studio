@@ -129,6 +129,22 @@ def needs(cmd, cwd):
     return bd, rows, doc, boots_for(rows, row_boots(bd, doc) if doc is not None else None)
 
 
+def build_of(cmd, cwd):
+    """THE BUILD A COMMAND THAT NAMES NO ROW BOOTS (a script: SERVER-UPG-7's final read, 43 of the spool's 172 card jobs): the
+    first of its words that is a path inside a build the warm-up can boot (build.ninja above it and the app or jahlab in its
+    bin/: a measuring script's jahlab), else this tree's own build-linux if it is one; None when neither (a toy or a foreign
+    build: nothing to warm)."""
+    def bootable(bd):
+        return bool(bd) and any(os.path.exists(os.path.join(bd, "bin", e)) for e in ("Jahshaka", "jahlab"))
+    for w in (str(x) for x in cmd):
+        p = w if os.path.isabs(w) else os.path.join(cwd, w)
+        bd = row_targets._build_dir_of(p) if os.path.exists(p) else None
+        if bootable(bd):
+            return bd
+    own = os.path.join(os.path.dirname(HERE), "build-linux")
+    return own if os.path.isfile(os.path.join(own, "build.ninja")) and bootable(own) else None
+
+
 def build_first(cmd, cwd):
     """THE WARM-UP's BUILD, BEFORE THE CARD's HOLD (the lead's ruling 27 (b), FINAL-READ-641a4a2b9.md R1: the warm-up rig.sh
     asks inside its hold built its binaries there - a build place asked, on a full box WAITED for, with the card held and idle):
@@ -151,6 +167,14 @@ def warm(cmd, cwd, where="inside this hold, before any row (URGENT #261; a cold 
     """The warm-up the rows of `cmd` need, run before them (rc 0: warm now, or nothing to warm). `built`: its binaries were
     built before the hold (build_first) - the warm-up builds nothing."""
     bd, rows, doc, boots = needs(cmd, cwd)
+    if bd is None:   # (a command that names no row - a script, no ctest, no row-env.sh: BOTH PAIRS, never cold-on, boots_for's
+        # rule for a row it cannot name; fresh_home.sh --warm refuses a cache cold at the build's key - SERVER-UPG-7's final read)
+        bd = build_of(cmd, cwd)
+        if bd is None:
+            print("rig.sh: the command names no row and no build - no warm-up asked", flush=True)
+            return 0
+        boots = APP_BOOTS + ENGINE_BOOTS
+        print(f"rig.sh: the command names no row (no ctest, no row-env.sh): both boot pairs warmed for {bd}, no cold-on", flush=True)
     if boots == ():
         return 0
     # cold-on FOR THE COLD ROWS THIS RUN REACHES (--cold-of), never every cold row of the tree; the listing unread: every one
