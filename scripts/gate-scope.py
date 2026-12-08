@@ -1139,6 +1139,15 @@ class Selection:
         for n, t in inv.items():
             self.by_dir[t["dir"]].append(n)
             self.by_prefix[n.split(".", 1)[0]].append(n)
+        # AN ARM IS ALSO ITS OWN SCRIPT's DIRECTORY's (TEST-COST-1 B1, its final read's BACK): an arm declared beside its
+        # suite's comment in another family's directory (thumbnails_coverage in tests/thumbnails, offscreen_isolation in
+        # tests/perf - the pools are registered in tests/scripting and tests/sockets) is `<pool>::<arm>` in by_dir of the
+        # directory its script lives in, so every rule that names that directory reaches the arm as it reached the row
+        for n, t in inv.items():
+            for arm, scr in t["arms"].items():
+                d = script_test_dir(scr, graph.build if graph is not None else None)
+                if d and d != t["dir"]:
+                    self.by_dir[d].append(f"{n}::{arm}")
         # THE APP's MODULES ARE THE APP's (SCRIPT-IN-ENGINE-1 2f, the train's card): a script the APP runs calls the
         # app's ApiModules (node.create, scene.addLight); a script a COMPILED host runs (jahengine, jahlab: the engine's own
         # script host, linking no src/scripting) calls the engine's commands (engine.node.create) whose middle word only
@@ -1280,7 +1289,7 @@ class Selection:
             rows = set(self.by_dir.get(d, [])) | set(self.by_prefix.get(d, []))
             if "." in d:                       # a dotted token: the rows whose NAME starts with it (engine.atom_)
                 rows |= {n for n in self.inv if n.startswith(d)}
-            self.add(sorted(n for n in rows if kinds is None or self.inv[n]["kind"] in kinds), why)
+            self.add(sorted(n for n in rows if kinds is None or self.inv[n.split("::", 1)[0]]["kind"] in kinds), why)
         for m in modules:
             if m in self.ubiquitous and not own_api:
                 self.skipped_ubiquitous.add(m); continue
@@ -3221,6 +3230,16 @@ def cmake_src_refs():
         for m in re.finditer(r"\$\{CMAKE_SOURCE_DIR\}/((?:src|irisgl)/[A-Za-z0-9_/.\-]+)", open(cm).read()):
             refs[d].add(m.group(1))
     return refs
+
+
+def script_test_dir(script, build):
+    """The tests/<dir> a script lives in - under the build tree (a configured script) or the source tree - else None."""
+    s = os.path.realpath(script)
+    for root in ([build] if build else []) + [ROOT]:
+        parts = os.path.relpath(s, os.path.realpath(root)).split(os.sep)
+        if parts[0] == "tests" and len(parts) > 2:
+            return parts[1]
+    return None
 
 
 def header_included_by_dir(name, d):

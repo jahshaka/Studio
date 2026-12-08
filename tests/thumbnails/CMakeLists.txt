@@ -92,10 +92,10 @@ add_dependencies(test_preview_environment JahshakaEngineMedia)
 # silhouette, the tetra's Mesh > 0), two definitions are two pictures by sha after one renderAll (RED at stage 0's base:
 # 797bd607dbba99df twice), a Mesh whose bake file is absent fails by name and changes nothing. The derivations are the
 # script's header. The tetra written here at configure (no binary mesh in the tree). AN ARM OF pool.editor (TEST-COST-1
-# B1: its own project, the pool's Low / no-feature boot is the row's; its claims read only the rows it made): the offline
-# store is an empty directory made here at configure, outside every home (setStoreRoot refuses a root nested in the
-# store's); the emitter's bundle goes to the pool's run directory (jah_add_pool's home, tests/CMakeLists.txt, wiped by
-# every run of the pool).
+# B1: its own project, the pool's Low / no-feature boot is the row's; its claims read only the rows it made). Its offline
+# store and its bundle directory are pool.editor's MKDIRs (tests/scripting/CMakeLists.txt): made EMPTY in the pool's home
+# after every run's wipe, outside the asset store (setStoreRoot refuses a root nested in the store's). On a red path the
+# pool's BASELINE puts the store back at its default root before the next arm.
 set(JAH_THUMB_TETRA_OBJ "${CMAKE_CURRENT_BINARY_DIR}/fixtures/tetra.obj")
 file(WRITE "${JAH_THUMB_TETRA_OBJ}" "# tetra.obj - written by tests/thumbnails/CMakeLists.txt (PREVIEWS-1 stage 2)
 o Tetra
@@ -109,9 +109,8 @@ f 1 4 2
 f 2 4 3
 ")
 set(JAH_THUMB_PNG "${CMAKE_SOURCE_DIR}/tests/scripting/fixtures/implane_wide.png")
-set(JAH_THUMB_OFFLINE "${CMAKE_CURRENT_BINARY_DIR}/coverage-offline-store")
-set(JAH_THUMB_OUT "${CMAKE_BINARY_DIR}/tests/scripting/pool-home-editor/run")
-file(MAKE_DIRECTORY ${JAH_THUMB_OFFLINE})
+set(JAH_THUMB_OFFLINE "${CMAKE_BINARY_DIR}/tests/scripting/pool-home-editor/coverage-offline-store")   # pool.editor's MKDIRs
+set(JAH_THUMB_OUT "${CMAKE_BINARY_DIR}/tests/scripting/pool-home-editor/coverage-out")
 configure_file(thumbnails_coverage.js.in ${CMAKE_CURRENT_BINARY_DIR}/thumbnails_coverage.js @ONLY)
 jah_pool_arm(editor thumbnails_coverage ${CMAKE_CURRENT_BINARY_DIR}/thumbnails_coverage.js 2)   # 1106 ms in the pool (2026-12-08)
 

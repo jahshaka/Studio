@@ -109,6 +109,22 @@ def arm_cases(gs, graph, build, inv0):
         S = gs.select([rel], None, build, graph=graph, inv=copy.deepcopy(inv), quiet_graph=True)
         check(S.arm_subsets().get("pool.synth") == ["p"], "a touched arm script selects that arm (%s)"
               % S.arm_subsets().get("pool.synth"))
+    # AN ARM IS ALSO ITS OWN SCRIPT's DIRECTORY's (TEST-COST-1 B1, its final read's BACK): a pool registered in one
+    # directory whose arms' scripts live in tests/perf (a source script) and tests/thumbnails (a configured one): a
+    # product path whose rule names `perf` / `thumbnails` reaches that arm, as it reached the row the arm was. RED
+    # without the mapping: perfsampler.cpp and scenemirror.cpp reached neither (the pool's directory is neither).
+    o_s = os.path.join(gs.ROOT, "tests", "perf", "offscreen_isolation.js")
+    t_s = os.path.join(build, "tests", "thumbnails", "thumbnails_coverage.js")
+    check(os.path.isfile(o_s) and os.path.isfile(t_s), "the two real arm scripts exist (%s, %s)" % (o_s, t_s))
+    inv2 = fresh_inv(inv0)
+    inv2["pool.synth2"] = dict(copy.deepcopy(inv0[world[0]]), pool="synth2", arms={"o": o_s, "t": t_s},
+                               script=None, argv_files=set(), dir="synthpool", reldir="tests/synthpool",
+                               cmd=["run_pool.py", "--pool", "synth2", "--arm", "o", o_s, "30", "--arm", "t", t_s, "30"])
+    for path, arm in (("src/services/perfsampler.cpp", "o"), ("irisgl/mirror/scenemirror.cpp", "t")):
+        S = gs.select([path], None, build, graph=graph, inv=copy.deepcopy(inv2), quiet_graph=True)
+        got = "pool.synth2" in S.whole or arm in (S.arm_subsets().get("pool.synth2") or [])
+        check(got, "%s reaches the arm whose script is in its rule's directory (%s; whole %s, arms %s)"
+              % (path, arm, "pool.synth2" in S.whole, S.arm_subsets().get("pool.synth2")))
 
 
 def gone_cases(gs, graph, build, inv0):
