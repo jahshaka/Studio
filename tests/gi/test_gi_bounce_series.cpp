@@ -142,7 +142,7 @@ const int kCarryFadeFrames = 120;   // (7): a sustained change, the injected bri
 // travel |L(400) - L(200)| / L(200) = 200 B / (A + 200 B) <= 1 for EVERY voxel (1 only where the lamp is all its light);
 // under one step of the half-float store (2^-10 of the value) a frame for every voxel therefore needs kFadeFrames > 1024 x 1:
 // 1025 (the voxels inside the range measured 0.9954 at High and Epic, 2026-11-29: 0.994 of a step a frame at 1025)
-const int kFadeFrames = 1019;   // RED-ONCE ARM: under the measured 0.9954 x 1024 = 1019.3 frames
+const int kFadeFrames = 1025;
 
 NodeId slab(Scene *s, const Vec3 &centre, const Vec3 &size, float emission)
 {
