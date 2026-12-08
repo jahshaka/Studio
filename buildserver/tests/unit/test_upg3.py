@@ -37,8 +37,8 @@ class ACardJobBuildsFirst(Svc):
                 mock.patch.object(jobd.Service, "build_phase", lambda s, j, log, tree, cf: order.append(("build", cf)) or
                                   (None, ["build: toy.log"])), \
                 mock.patch.object(jobd.Service, "take", lambda s, j, w: order.append(("take", w)) or True), \
-                mock.patch.object(jobd.Service, "card", lambda s, j, log: order.append(("card",)) or ("PASS", [], False)), \
-                mock.patch.object(jobd.Service, "price_step", lambda s, j, log, tree, own=None: (False, [])):
+                mock.patch.object(jobd.Service, "card", lambda s, j, log: order.append(("card",)) or ("PASS", [], False, set())), \
+                mock.patch.object(jobd.Service, "price_step", lambda s, j, log, tree, **kw: (False, [])):
             head, body, again = self.svc.work(j, os.path.join(self.S, "logs", "J-card.log"))
         return order, head, body
 
@@ -114,6 +114,90 @@ class AWaitSurvivesARestart(unittest.TestCase):
         rc, out, _ = self.wait(lambda S: (1, "1"))
         self.assertEqual((rc, self.wakes), (3, 0))
         self.assertIn("NO VERDICT: no job J-wait", out)
+
+
+class Child:
+    def wait(self):
+        return 0
+
+
+class OverLinesOfTheJobsOwnRows(Svc):
+    """(4) TEST-COST-1-B1's SERVER: line: a card job's result listed OVER lines for rows the job never ran (the budget law runs
+    over the tree's whole inventory). A job lists OVER only for the rows IT ran or served: a ctest card job its junit's rows, a
+    test or six job its call record's `selected`, a land job its check's `selected` (its lane's own rows RED as before); the
+    full job every row. The over table is fed through the price-step child's seam (spawn)."""
+
+    OVER = [["a.ran", 12.0, 10.0], ["b.other", 11.0, 10.0], ["f.own", 13.0, 10.0]]
+
+    def setUp(self):
+        super().setUp()
+        self.steps = []
+
+        def spawn(job, cmd, log, cwd, out=None):
+            if "price-step" in cmd:
+                self.steps.append("price-step")
+                with open(cmd[-1], "w") as f:
+                    jobd.json.dump({"over": self.OVER}, f)
+            elif "land-step" in cmd:
+                name = cmd[cmd.index("land-step") + 1]
+                self.steps.append(name)
+                o = {"dry-run": {"seq": 7, "result": True, "objections": [], "on_trunk": True},
+                     "check": {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 2, "served": 0, "own": self.own,
+                                       "selected": ["a.ran", "f.own"]}},
+                     "code-whole": {"rec": {"id": "w", "v": 2, "exit": 0, "ran": 3, "served": 0}},
+                     "warm": {"parent": "P", "tip": "d" * 40}}.get(name, {})
+                with open(cmd[cmd.index("--json") + 1], "w") as f:
+                    jobd.json.dump(o, f)
+            return Child()
+        self.svc.spawn = spawn
+        self.svc.take = lambda *a: True
+        self.svc.release = lambda *a: None
+        self.svc.build_phase = lambda *a: (None, [])
+        self.svc.rows_step = lambda *a, **k: (0, [], None)
+        self.own = []
+
+    def overs(self, body):
+        return [x for x in body if x.startswith("OVER ")]
+
+    def test_the_law_lists_only_the_jobs_rows(self):
+        import prices
+        over = [tuple(x) for x in self.OVER]
+        self.assertEqual(prices.over_lines(over, mine={"a.ran"}), (False, ["OVER a.ran 12 > 10"]))
+        self.assertEqual(prices.over_lines(over, mine=set()), (False, []))   # (a command that is no ctest ran no row)
+        self.assertEqual(len(prices.over_lines(over)[1]), 3)                  # (control: the full job - every row)
+        self.assertEqual(prices.over_lines(over, own={"f.own"}, mine={"a.ran"}),
+                         (True, ["OVER a.ran 12 > 10", "OVER f.own 13 > 10 - the lane's own row: RED"]))
+
+    def test_a_ctest_card_job_lists_its_junits_rows(self):
+        j = jobs.new_job("J-card", "card", "/w/lane", TIPS, ["--short", "30", "--", "ctest", "-R", "^a\\.ran$"], "toy", "at")
+        self.svc.card = lambda j, log: ("PASS", [], False, {"a.ran"})
+        with mock.patch.object(jobd, "tips", return_value=TIPS), \
+                mock.patch.object(jobd.subprocess, "run", return_value=mock.Mock(returncode=0)):
+            head, body, _ = self.svc.work(j, os.path.join(self.S, "logs", "J-card.log"))
+        self.assertEqual((head, self.overs(body)), ("PASS", ["OVER a.ran 12 > 10"]))
+
+    def test_a_test_job_lists_its_calls_selection(self):
+        j = jobs.new_job("J-test", "test", "/w/lane", TIPS, ["--subsystem", "a"], "toy", "at")
+
+        def call(j, log, tree, spec, args, judge_declared=False):
+            j["rec"] = {"selected": ["a.ran"]}
+            return "PASS", [], 0
+        self.svc.call = call
+        with mock.patch.object(jobd, "tips", return_value=TIPS), \
+                mock.patch.object(jobd, "listed_specs", return_value=[{"spec": "LANE", "worktree": "/w/lane"}]):
+            head, body, _ = self.svc.work(j, os.path.join(self.S, "logs", "J-test.log"))
+        self.assertEqual((head, self.overs(body)), ("PASS", ["OVER a.ran 12 > 10"]))
+
+    def test_a_land_job_lists_its_checks_selection(self):
+        j = jobs.new_job(jobs.job_id("20261208T050001.000000Z", 401), "land", "/t", {"studio": "s" * 40}, [], "toy", "at")
+        with mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}):
+            head, body, _ = self.svc.land(j, os.path.join(self.S, "logs", "x.log"), "/t", "LANE-X")
+        self.assertEqual(head, "PASS")
+        self.assertEqual(self.overs(body), ["OVER a.ran 12 > 10", "OVER f.own 13 > 10"])
+        self.own = ["f.own"]   # (control: the lane's own row over its budget is still its RED)
+        head, body, _ = self.svc.land(dict(j, id=jobs.job_id("20261208T050002.000000Z", 402)), os.path.join(self.S, "logs", "y.log"),
+                                      "/t", "LANE-X")
+        self.assertEqual((head, self.overs(body)), ("RED", ["OVER f.own 13 > 10 - the lane's own row: RED"]))
 
 
 if __name__ == "__main__":

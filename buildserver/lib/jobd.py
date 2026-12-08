@@ -802,8 +802,8 @@ class Service:
                 return head, pre, False
             if not self.take(j, "card"):
                 return None, [], True
-            head, body, again = self.card(j, log)
-            return head, pre + body + self.price_step(j, log, tree)[1], again
+            head, body, again, ran = self.card(j, log)
+            return head, pre + body + self.price_step(j, log, tree, mine=ran)[1], again
         recs = [r for r in listed_specs() if r.get("worktree")]
         st, why = jobs.spec_of_tree([dict(r, worktree=canon(r["worktree"])) for r in recs], tree)
         if not st:
@@ -823,8 +823,8 @@ class Service:
         head, body, rc = self.call(j, log, tree, st["spec"], j["args"] if j["kind"] == "test" else ["--six"], judge_declared=True)
         if rc == STOPPED and self.stopping:
             return None, [], True
-        if "card" in jobs.phases(j):   # (THE PRICE STEP after every card job: its OVER rows listed)
-            body = body + self.price_step(j, log, tree)[1]
+        if "card" in jobs.phases(j):   # (THE PRICE STEP after every card job: the OVER rows of its call's own selection listed)
+            body = body + self.price_step(j, log, tree, mine=set((j.get("rec") or {}).get("selected") or []))[1]
         return head, pre + body, False
 
     def call(self, j, log, tree, spec, args, judge_declared=False):
@@ -923,9 +923,10 @@ class Service:
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-rows", tree, blog, rf], log, tree).wait()
         return rc, ([f"rows' targets: {len(rows)} row(s), build exit {rc} ({blog})"] if rc else []), rows
 
-    def price_step(self, j, log, tree, own=None):
-        """THE PRICE STEP after a card job (price_child): (red, lines) - prices.over_lines of its answer (`own`: a land job's
-        lane's own rows, the check's call record); a step that did not answer is said, never a verdict."""
+    def price_step(self, j, log, tree, own=None, mine=None):
+        """THE PRICE STEP after a card job (price_child): (red, lines) - prices.over_lines of its answer (`mine`: the rows the job
+        ran or served, None the full job's every row; `own`: a land job's lane's own rows, the check's call record); a step that
+        did not answer is said, never a verdict."""
         import prices
         out = os.path.join(self.S, "logs", j["id"] + ".prices.json")
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "price-step", tree, out], log, tree).wait()
@@ -936,18 +937,19 @@ class Service:
             o = {}
         if rc or o.get("over") is None:
             return False, [f"prices: the price step answered no budget judgement (exit {rc}: {o.get('why') or 'no result'})"]
-        return prices.over_lines([tuple(x) for x in o["over"]], own)
+        return prices.over_lines([tuple(x) for x in o["over"]], own, mine)
 
     def card(self, j, log):
         """THE CARD JOB: `<cmd>` on the tree's own rig (`rig.sh up --env`, `rig.sh run job-<id> -- <cmd>`, then its own `down` - or
         `release` of a rig it found up); a ctest's RESULT is its junit (the service adds `--output-junit`: Studio's rig_rows.py
-        writes one per chunk and merges them), judged by jobs.card_verdict."""
+        writes one per chunk and merges them), judged by jobs.card_verdict: (head, body, again, the rows its junit names - [] for
+        a command that is no ctest)."""
         tree = j["tree"]
         rig = os.path.join(tree, "scripts", "rig.sh")
         env = dict(os.environ, JAH_RIG_USER=str(os.getpid()))
         up = subprocess.run([rig, "up", "--env"], cwd=tree, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
         if up.returncode:
-            return f"NO VERDICT: rig.sh up exit {up.returncode}", (up.stderr or up.stdout).strip().splitlines()[-3:], False
+            return f"NO VERDICT: rig.sh up exit {up.returncode}", (up.stderr or up.stdout).strip().splitlines()[-3:], False, set()
         started = "RIG_STARTED=1" in up.stdout
         import util
         cmd = jobs.card_cmd(tree, j, util.build_dir_of(tree))
@@ -960,8 +962,9 @@ class Service:
             rc = self.spawn(j, cmd, log, tree).wait()
         finally:
             subprocess.run([rig, "down" if started else "release"], cwd=tree, capture_output=True, env=env, stdin=subprocess.DEVNULL)
-        head, body = jobs.card_verdict(rc, junit_cases(junit) if junit else None, bool(junit))
-        return head, body, False
+        cases = junit_cases(junit) if junit else None
+        head, body = jobs.card_verdict(rc, cases, bool(junit))
+        return head, body, False, {c[0] for c in cases or []}
 
     def full(self, j, log, tree, spec):
         """THE FULL JOB (a stage's close, the lead's): `queue.sh full-step prep` (the queue tree at the trunk's tips), the build phase, the
@@ -1071,7 +1074,8 @@ class Service:
                 if head is None and name == "check":
                     # THE PRICE STEP after the check (TEST-COST-1 call 5): a row the lane ADDED or whose own files it CHANGED
                     # (the check's call record `own`) over its budget is RED, the lane's; any other is listed
-                    red, said = self.price_step(j, log, tree, set((o.get("rec") or {}).get("own") or []))
+                    rec = o.get("rec") or {}
+                    red, said = self.price_step(j, log, tree, set(rec.get("own") or []), set(rec.get("selected") or []))
                     if red:
                         head, body, state = "RED", [x for x in said if x.endswith("RED")], "back"
                     else:

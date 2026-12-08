@@ -129,10 +129,13 @@ def prices(table):
     return {n: s for n, (s, _, _) in table["rows"].items()}
 
 
-def over_lines(over, own=None):
+def over_lines(over, own=None, mine=None):
     """(red, [lines]) of the budget law's answer `over` [(row, price, budget)] (Studio's tests/hygiene/row_budget.py `over`, the
-    law's one definition - call 5): every row `OVER <row> <price> > <budget>`; `own` (a LAND job: the rows its lane added or whose
-    own files - its registration - it changed, the check's call record) makes those RED - the others are listed, never red."""
+    law's one definition - call 5): `OVER <row> <price> > <budget>` for each row THE JOB ran or served (`mine`: its junit's rows,
+    its call record's `selected`; None - the full job - every row; SERVER-UPG-3 (4): TEST-COST-1-B1's card job listed rows it
+    never ran); `own` (a LAND job: the rows its lane added or whose own files - its registration - it changed, the check's call
+    record) makes those RED - the others are listed, never red."""
     red = sorted(r for r, _, _ in over if own is not None and r in own)
-    lines = [f"OVER {r} {p:g} > {b:g}" + (" - the lane's own row: RED" if r in red else "") for r, p, b in over]
+    lines = [f"OVER {r} {p:g} > {b:g}" + (" - the lane's own row: RED" if r in red else "") for r, p, b in over
+             if mine is None or r in mine or r in red]
     return bool(red), lines
