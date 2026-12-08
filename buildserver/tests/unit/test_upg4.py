@@ -113,6 +113,23 @@ class AJobBetweenItsPhasesCancels(Svc):
         with mock.patch.object(jobd.Service, "take", lambda s, jj, w: True), mock.patch.object(jobd, "tips", return_value=TIPS):
             self.assertIsNone(self.svc.card_phase(j, B2))   # (control: the same tips - the card phase runs)
 
+    def test_the_card_phase_reads_the_build_stamp_again(self):
+        # (the tree free while the job waited: the lane's build of an UNCOMMITTED edit, at the same tips, is never run as this job's)
+        stamp = "studio=%s\nirisgl=%s\ndirty=0\nfork_dirty=0\ncontent=c1\nstale=0\ntargets=all\n" % ("s" * 40, "i" * 40)
+        j = card(1)
+        for after, said in ((stamp.replace("dirty=0\nfork", "dirty=1\nfork").replace("content=c1", "content=c2"),
+                             "dirty 0 -> 1, content c1 -> c2"),
+                            (stamp.replace("targets=all", "targets=a_row"), None)):   # (control: fewer targets, the same sources)
+            stamps = iter([stamp, after])
+            with mock.patch.object(jobd.Service, "take", lambda s, jj, w: True), mock.patch.object(jobd, "tips", return_value=TIPS), \
+                    mock.patch.object(jobd, "built_from", lambda tree: next(stamps)):
+                got = self.svc.card_phase(j, B2)
+            if said:
+                self.assertEqual(got, (f"NO VERDICT: the tree was built from other sources while the job waited for its worker ({said})",
+                                       [], False))
+            else:
+                self.assertIsNone(got)
+
     def test_a_request_for_a_running_phase_is_refused_by_its_removal(self):
         j = dict(card(1), holds=["card"])                 # (its card phase runs)
         self.svc.running[j["id"]] = j

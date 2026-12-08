@@ -187,7 +187,25 @@ def between_phases(job):
     return bool(job.get("want")) and not holds(job) and job["kind"] != "land" and not sliced(job)
 
 
-CANCELLED_BETWEEN = "NO VERDICT: cancelled by job.sh cancel (its build phase done, waiting for its next worker; never run further)"
+BUILT_KEYS = ("studio", "irisgl", "dirty", "fork_dirty", "content")   # (cmake/BuiltFrom.cmake's stamp: what the build was made from)
+
+
+def rebuilt(before, after):
+    """None, or the NO VERDICT of a card phase whose tree's BUILD changed while the job waited between its phases (SERVER-UPG-4
+    (2): the tree free to the lane's other jobs then - a build of an uncommitted edit, at the same tips, is never run as this
+    job's). `before` / `after`: the build dir's BUILT_FROM text at the end of the build phase and at the card phase's start
+    (None: no stamp); compared by BUILT_KEYS (`targets=` aside: a build of fewer targets of the same sources is the same build)."""
+    def keys(text):
+        kv = dict(ln.split("=", 1) for ln in (text or "").splitlines() if "=" in ln)
+        return {k: kv.get(k) for k in BUILT_KEYS}
+    a, b = keys(before), keys(after)
+    if a == b:
+        return None
+    diff = ", ".join(f"{k} {(a[k] or '-')[:12]} -> {(b[k] or '-')[:12]}" for k in BUILT_KEYS if a[k] != b[k])
+    return f"NO VERDICT: the tree was built from other sources while the job waited for its worker ({diff})"
+
+
+CANCELLED_BETWEEN ="NO VERDICT: cancelled by job.sh cancel (its build phase done, waiting for its next worker; never run further)"
 
 
 def pick(pending, running, owner, hold=None):
