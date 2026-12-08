@@ -811,8 +811,9 @@ jah_gpu_row(gi.settle_frames CLASS engine FRAMES 936 COMMAND test_gi_settle_fram
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.settle_frames PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 
-# gi.removal_restart — A LIGHT's REMOVAL RESTARTS THE GATHER's SETTLE (GATHER-TRUTH-1 stage 9a; the laws in
-# test_gi_removal_restart.cpp): at rest, removeLight -> the next frame's gather.sinceRestart is 0; control: setLight.
+# gi.removal_restart — A LIGHTING WRITE THE GATHER's HITS READ RESTARTS ITS SETTLE (GATHER-TRUTH-1 stages 9a, 9a2; the
+# laws in test_gi_removal_restart.cpp): at rest, removeLight -> the next frame's gather.sinceRestart is 0; a late
+# roughness map on a carded material -> a restart by the frame after its landing; control: setLight.
 add_executable(test_gi_removal_restart test_gi_removal_restart.cpp)
 set_target_properties(test_gi_removal_restart PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
