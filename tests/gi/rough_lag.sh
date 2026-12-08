@@ -547,7 +547,7 @@ img[breaks & edge] = (255, 0, 0)
 Image.fromarray(img).save(os.path.join(wd, 'breaks.png'))
 Image.fromarray(np.clip(lhs, 0, 255).astype(np.uint8)).save(os.path.join(wd, 'lag.png'))
 print('RESIDUE k%d: kept %s and %s' % (k, os.path.join(wd, 'breaks.png'), os.path.join(wd, 'lag.png')))
-if share > (0.0 if k == 14 else 0.01):   # RED-ONCE ARM: k14's bar at 0
+if share > 0.01:
     fails.append('walk frame %d: %.2f %% of the rough pixels lag their converged picture past their memory and noise'
                  % (k, 100 * share))
 for f in fails: print('FAIL: ' + f)

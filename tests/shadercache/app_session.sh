@@ -14,7 +14,7 @@ BIN=${1:?test_shader_cache_app}
 . "$(dirname "$0")/../support/session.sh" shadercache.app
 verdict_run cold_gate_gap "$BIN" --gap cold
 verdict_run warm "$BIN" --warm
-verdict_needs warm_gate_gap warm && verdict_run warm_gate_gap "$BIN" --gap no-such-run   # RED-ONCE ARM
+verdict_needs warm_gate_gap warm && verdict_run warm_gate_gap "$BIN" --gap warm
 verdict_needs warm_saved warm && verdict_run warm_saved "$BIN" --warm-saved
 verdict_needs cleared warm_saved && verdict_run cleared "$BIN" --cleared
 session_end

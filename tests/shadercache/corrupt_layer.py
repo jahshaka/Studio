@@ -272,7 +272,7 @@ CASES = {   # the verdict: (case, its layer file or None = the largest hlms.N.bi
     "compute_count": ("D", "compute.bin", "its record count raised to 2^64-1", compute_count, "compute"),
     "enum": ("E", None, "its first vertex element's type raised to 0xFFFFFFFF", hlms_vertex_type, "hlms"),
     "ceiling": ("F", "microcode.cache", "a crafted frame and manifest line declaring 2^62 raw bytes", micro_past_ceiling,
-                "no-such-layer"),   # RED-ONCE ARM
+                "microcode"),
 }
 
 
