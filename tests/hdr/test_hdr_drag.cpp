@@ -51,7 +51,7 @@
 // ONE BOOT, TWO VERDICTS (TEST-COST-1 B2, the lead's ruling 2026-12-08; argv: <row> <verdict>..., run through
 // tests/support/session_run.py; tests/support/session.h prints each verdict's ARM lines, each held to the fixture's 10 s by
 // its own ms): `drag` - statement 1 and the spark arms, every run's
-// settle, run-up and drag WITH the HDR readback the CPU meter reads; `rest` - statement 2, every run's settle, run-up and drag
+// settle and drag WITH the HDR readback the CPU meter reads; `rest` - statement 2, every run's settle and drag
 // WITHOUT the readback (it moves no exposure: the grade reads the chain's own 1x1 history), the filter's settle, then the rest
 // window. The drag before the rest is the rest's subject (a quiet meter after a drag), so each verdict drags.
 #include "jahshaka/engine/Engine.h"
@@ -292,7 +292,7 @@ int main(int argc, char **argv)
                          { "SSR full-res, centre-weighted", 2, false, 1.5f, ExposureMeterPattern::CentreWeighted } };
     float clean[2] = { 0.0f, 0.0f };
 
-    // a run's fixture state, its settle at the start pose and its run-up and drag (`readback`: each drag frame's HDR target
+    // a run's fixture state, its settle at the start pose and its drag (`readback`: each drag frame's HDR target
     // read and metered on the CPU - the drag verdict's); the adapted luminance a drag frame, the CPU's log-mean beside it
     const auto drive = [&](const Run &r, bool readback, std::vector<float> &drag, std::vector<double> &cpu) {
         s->setNodeVisible(spark, r.spark);
@@ -323,11 +323,11 @@ int main(int argc, char **argv)
         lampAt(0);
         enginetest::frames(engine, 150);
 
-        // A run-up at the same step, so the measured window sits in the MIDDLE of
-        // a drag rather than at its onset (where a real lighting change legitimately
-        // moves the grade fast).
-        for (int f = 0; f < kFrames; ++f) { lampAt(f); enginetest::frames(engine, 1); }
-
+        // (NO RUN-UP - TEST-COST-1 B2, the fewest frames the laws need: a 60-frame run-up kept the window off the drag's
+        // onset for the per-frame move bar PHOTON-7 stage 11 DELETED; the measurement law compares each frame's own GPU
+        // and CPU log-mean - two consecutive adapted luminances recover it at ANY frame of a drag (the filter's identity,
+        // below) - and the spark arms read the adaptation at the drag's middle, 150 + 30 frames after the run's start:
+        // (1 - 0.02284)^180 = 1.6 % of any gap left against their 30 % bar; the rest window follows its own settle.)
         for (int f = 0; f < kFrames; ++f) {
             lampAt(f);
             enginetest::frames(engine, 1);

@@ -28,10 +28,10 @@ endfunction()
 # hdr.drag_stable IS A SESSION OF TWO VERDICTS (TEST-COST-1 B2, the lead's ruling 2026-12-08; test_hdr_drag.cpp's header):
 # drag (statement 1 and the spark arms: every run's drag with the HDR readback the CPU meter reads) and rest (statement 2:
 # every run dragged without it, then quiet at rest), ONE engine boot, each verdict held to the fixture's 10 s by its own ARM
-# ms (its plain run whole measured 14.8 s solo and warm). FRAMES: 5 runs x (150 + 60 + 60) + 5 x (150 + 60 + 60 + 60 + 60).
+# ms (its plain run whole measured 14.8 s solo and warm). FRAMES: 5 runs x (150 + 60) + 5 x (150 + 60 + 60 + 60) (no run-up).
 jahshaka_hdr_test(test_hdr_drag test_hdr_drag.cpp)
 target_link_libraries(test_hdr_drag PRIVATE JahshakaEngine)
-jah_gpu_row(hdr.drag_stable CLASS engine FRAMES 3300 VERDICTS drag rest
+jah_gpu_row(hdr.drag_stable CLASS engine FRAMES 2700 VERDICTS drag rest
          COMMAND ${JAH_SESSION_RUN} --row hdr.drag_stable --class engine
                  -- $<TARGET_FILE:test_hdr_drag> hdr.drag_stable -- drag rest
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
@@ -44,7 +44,7 @@ if(JAHSHAKA_ASAN)
     jah_on_demand(test_hdr_drag_asan)   # out of the default build: built by the rows that run it (tests/CMakeLists.txt)
     target_compile_options(test_hdr_drag_asan PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_hdr_drag_asan PRIVATE -fsanitize=address)
-    jah_gpu_row(hdr.drag_stable_asan CLASS engine FRAMES 3300 VERDICTS drag rest
+    jah_gpu_row(hdr.drag_stable_asan CLASS engine FRAMES 2700 VERDICTS drag rest
              COMMAND ${JAH_SESSION_RUN} --row hdr.drag_stable_asan --class engine
                      -- sh "${JAH_ON_DEMAND_SH}" "${CMAKE_BINARY_DIR}" test_hdr_drag_asan $<TARGET_FILE:test_hdr_drag_asan>
                      hdr.drag_stable_asan -- drag rest   # (the on-demand guard before its binary: out of the default build)

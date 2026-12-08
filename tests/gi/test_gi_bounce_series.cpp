@@ -136,11 +136,13 @@ const float kHalfX = 4.0f, kHalfZ = 4.0f, kHeight = 4.0f, kThick = 0.3f;
 const ggxalbedo::CoupledLobe kLobe = ggxalbedo::coupledLobe(1.0);
 const double kA = kLobe.whole(kRho);
 const int kCarryFadeFrames = 120;   // (7): a sustained change, the injected bricks carried in their frames
-// (5): every inner-wall voxel under a step of the store a frame (printed) - the FEWEST FRAMES THE LAW NEEDS, plus a tenth: the
-// lamp's 400 -> 200 moves the voxels inside its range by 0.9954 of their end state at most (99.54 codes, measured on the
-// gather at High and Epic, 2026-11-29), so a step (2^-10) a frame needs 0.9954 x 1024 = 1019.3 frames; 1120 holds it at
-// 0.91 of a step (the fixture's 10 s class: the 1200 of the rays-off era read 9.5-10.4 s on the gather)
-const int kFadeFrames = 1120;
+// (5): every inner-wall voxel under a step of the store a frame (printed) - THE FEWEST FRAMES THE LAW NEEDS, DERIVED
+// (TEST-COST-1 B2; it was 1120, a measured 0.9954 plus a tenth): a voxel's light is affine in the lamp with non-negative
+// terms, L(I) = A + B I (A the walls' own emission and its bounces, B >= 0 the lamp's share, (9)'s argument), so the fade's
+// travel |L(400) - L(200)| / L(200) = 200 B / (A + 200 B) <= 1 for EVERY voxel (1 only where the lamp is all its light);
+// under one step of the half-float store (2^-10 of the value) a frame for every voxel therefore needs kFadeFrames > 1024 x 1:
+// 1025 (the voxels inside the range measured 0.9954 at High and Epic, 2026-11-29: 0.994 of a step a frame at 1025)
+const int kFadeFrames = 1025;
 
 NodeId slab(Scene *s, const Vec3 &centre, const Vec3 &size, float emission)
 {
