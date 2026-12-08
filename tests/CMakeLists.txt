@@ -1043,24 +1043,21 @@ file(REMOVE "${CMAKE_CURRENT_BINARY_DIR}/bake-key.txt")   # (its single-input pr
 #                   2026-11-03 (spikes/test-streamline-1/157/hostrows/), warm, solo: the same verdicts and ok:/LAW lines,
 #                   per-run data apart (a guid, a capture's timestamped path, the GPU-ms cost line); walls 12.84 -> 9.13,
 #                   22.06 -> 9.86, 23.84 -> 13.35 s.
-#   JAH_HOST_POOLS  pools of host rows, ONE process for their arms (jah_add_pool APP_ARGS ${JAH_HOST_ARGS}); a pool ON
-#                   registers in place of its arms' single rows (JAH_HOST_POOL_<pool>, jah_host_pooled). B2 (the clean-state
-#                   law, tests/support/clean_state.py --warm, forward and reversed: each arm first once = alone):
-#                   host_low HOLDS (pool 6.49 s against its two rows' 21.79 s). host_epic VIOLATED at block B (paused_shot's
-#                   play time after editor.frame(37) was the wall's - t 0.350 / 0.367 / 1.100 by order and form) until red (b)
-#                   (ba38b6234: a lockstep frame is one grid step); RE-RUN 2026-11-04 (TE7, card/te7/b2-host_epic.out, warm,
-#                   :74): HOLDS forward and reversed - paused_shot t 0.6166666746139526 (37/60), at rest in 261 / stopped in
-#                   80 frames, 0 px over a code; change_then_shot at rest in 63 frames - identical lines in both orders;
-#                   arms 1.98 / 1.95 s and 3.02 / 2.97 s. ON since.
+#   THE HOST POOLS  pools of host rows, ONE process for their arms (jah_add_pool APP_ARGS ${JAH_HOST_ARGS}): pool.host_low,
+#                   pool.host_epic, pool.host_document. B2 (the clean-state law, tests/support/clean_state.py --warm, forward and
+#                   reversed: each arm first once = alone): host_low HOLDS (pool 6.49 s against its two rows' 21.79 s). host_epic
+#                   VIOLATED at block B (paused_shot's play time after editor.frame(37) was the wall's - t 0.350 / 0.367 / 1.100
+#                   by order and form) until red (b) (ba38b6234: a lockstep frame is one grid step); RE-RUN 2026-11-04 (TE7,
+#                   card/te7/b2-host_epic.out, warm, :74): HOLDS forward and reversed - paused_shot t 0.6166666746139526 (37/60),
+#                   at rest in 261 / stopped in 80 frames, 0 px over a code; change_then_shot at rest in 63 frames - identical
+#                   lines in both orders; arms 1.98 / 1.95 s and 3.02 / 2.97 s. (Their ON/OFF switch, JAH_HOST_POOLS and
+#                   jah_host_pooled, is deleted with its dead single-row branches: TEST-COST-1 B1.)
 # The shell-wrapped rows (atom.pass_table, shadow.cutout_caster, scripting.e2e.perf_capture_frames, log.engine,
 # material.live_roundtrip.*) stay as they are.
 #   (TEST-COST-1 B1: perf.offscreen_isolation, the three scene.reopen_fidelity rows and scripting.e2e.world_stillness
 #   are host POOL arms now - pool.host_low, pool.host_document, pool.host_epic.)
 set(JAH_HOST_ROWS gi.one_writer hdr.bloom_showroom)
-set(JAH_HOST_POOLS host_low host_epic)
 set(JAH_HOST_ARGS --headless --render-offscreen)
-set(JAH_HOST_POOL_host_epic scripting.e2e.change_then_shot scripting.e2e.paused_shot)
-set(JAH_HOST_POOL_host_low sockets.e2e)
 # jah_host_args(<row> <var>): <var> = JAH_HOST_ARGS when <row> runs on the host, else empty (its command unchanged).
 function(jah_host_args row var)
     if(row IN_LIST JAH_HOST_ROWS)
@@ -1068,17 +1065,6 @@ function(jah_host_args row var)
     else()
         set(${var} "" PARENT_SCOPE)
     endif()
-endfunction()
-# jah_host_pooled(<row> <var>): <var> TRUE when <row> is an arm of a host pool that is ON (its single row is not
-# registered: the pool runs it), else FALSE.
-function(jah_host_pooled row var)
-    set(_in FALSE)
-    foreach(_p IN LISTS JAH_HOST_POOLS)
-        if(row IN_LIST JAH_HOST_POOL_${_p})
-            set(_in TRUE)
-        endif()
-    endforeach()
-    set(${var} ${_in} PARENT_SCOPE)
 endfunction()
 
 add_subdirectory(engine)

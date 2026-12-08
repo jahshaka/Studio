@@ -1037,19 +1037,7 @@ jah_pool_arm(host_epic world_stillness ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_w
 # SETTLES TO REST, NEVER TO ITS CAP: the default scene at the self-test's second pose, at rest, the camera 5 cm along x and
 # the shot at once (its own view the cards' only reader). RED before the fix: the cards' demand window held open by a
 # reader whose clock froze after one graze, the shot at its 2,002-frame cap. 240 frames, the rest, the shot's settle.
-set(_ctsHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-change_then_shot)
-jah_host_pooled(scripting.e2e.change_then_shot _pooled)   # (a single row until pool.host_epic is ON, below)
-if(NOT _pooled)
-jah_fresh_home_fixture(scripting.e2e.change_then_shot.fresh_home changeThenShotHome "${_ctsHome}" WARM LABELS "scripting")
-file(MAKE_DIRECTORY ${_ctsHome}/run)
-jah_gpu_row(scripting.e2e.change_then_shot WARM_HOME "${_ctsHome}" CLASS app TIER epic NEEDS photon FRAMES 400
-    COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_change_then_shot.js
-    WORKING_DIRECTORY ${_ctsHome}/run)
-set_tests_properties(scripting.e2e.change_then_shot PROPERTIES
-    ENVIRONMENT "HOME=${_ctsHome};JAHSHAKA_DATA_ROOT=${_ctsHome}/.local/share/Jahshaka"
-    FIXTURES_REQUIRED changeThenShotHome
-    LABELS "scripting" TIMEOUT 60)
-endif()
+# An arm of pool.host_epic (below).
 
 # scripting.e2e.second_project_capture (PHOTON-7 stage 10-3, R0) - A SECOND PROJECT IN ONE SESSION, SHOT AT ONCE, NEVER
 # LOSES THE DEVICE: fixture B built in a new project and shot, then again in a second new project and shot (the shot's
@@ -1070,25 +1058,12 @@ set_tests_properties(scripting.e2e.second_project_capture PROPERTIES
 # scripting.e2e.paused_shot (PHOTON-7 stage 10-3, the lead's ruling) - A SHOT OF A PAUSED ANIMATED SCENE IS AT REST: a
 # lamp's intensity animated in play-in-place; the shot freezes the document clock while it settles, so it ends at rest
 # and equals, to the code, a shot of the scene stopped and posed at the same document time. 60 + 37 + 10 frames and the
-# two shots' settles.
-set(_psHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-paused_shot)
-jah_host_pooled(scripting.e2e.paused_shot _pooled)   # (a single row until pool.host_epic is ON, below)
-if(NOT _pooled)
-jah_fresh_home_fixture(scripting.e2e.paused_shot.fresh_home pausedShotHome "${_psHome}" WARM LABELS "scripting")
-file(MAKE_DIRECTORY ${_psHome}/run)
-jah_gpu_row(scripting.e2e.paused_shot WARM_HOME "${_psHome}" CLASS app TIER epic NEEDS photon FRAMES 400
-    COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_paused_shot.js
-    WORKING_DIRECTORY ${_psHome}/run)
-set_tests_properties(scripting.e2e.paused_shot PROPERTIES
-    ENVIRONMENT "HOME=${_psHome};JAHSHAKA_DATA_ROOT=${_psHome}/.local/share/Jahshaka"
-    FIXTURES_REQUIRED pausedShotHome
-    LABELS "scripting" TIMEOUT 60)
-endif()
+# two shots' settles. An arm of pool.host_epic (below).
 
 # pool.host_epic — THE HEADLESS HOST, ONE PROCESS FOR TWO EPIC+PHOTON SHOT ROWS (TEST-STREAMLINE-1 3a item 3): the
 # arms are scripting.e2e.change_then_shot's and .paused_shot's scripts, unchanged, on `--headless --render-offscreen`.
 # Each arm makes its own scene (change_then_shot the boot's default Basic world through project.create - the lead's
-# ruling: no arm depends on being first), so any order runs the same scenes. ON since TE7 (2026-11-04, JAH_HOST_POOLS:
+# ruling: no arm depends on being first), so any order runs the same scenes. A pool since TE7 (2026-11-04:
 # its clean-state law HOLDS once red (b) made a lockstep frame one grid step); the arms' seconds are their measured ARM
 # walls rounded up (1.98 / 1.95 and 3.02 / 2.97 s, forward / reversed: card/te7/b2-host_epic.out) - were 10 / 12 estimates.
 # THE frame_step ARM (the landing audit's F5, 2026-11-04): A SCRIPTED FRAME IS ONE GRID STEP AT THE DOOR - play, then
@@ -1097,23 +1072,21 @@ endif()
 # NULL headless route: requireEngine), so it is a host arm; this pool already plays and steps (paused_shot), and the arm
 # makes its own project, so no order changes it. Replaces app.frame_step (a CPU loop that never reached a door). Its 1 s is
 # its measured ARM wall rounded up to the whole second (333 / 331 ms alone / beside lab.monitor, card/te9 2026-11-04).
-if("host_epic" IN_LIST JAH_HOST_POOLS)
-    jah_pool_arm(host_epic change_then_shot ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_change_then_shot.js 2)
-    jah_pool_arm(host_epic paused_shot ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_paused_shot.js 4)
-    jah_pool_arm(host_epic frame_step ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_frame_step.js 1)
-    # picture.advances_nothing (ONE-FRAME-1 stage 2; e2e_picture_still.js says the law): A PICTURE ADVANCES NOTHING - across
-    # editor.screenshot the scene's time, its grid serial, the shader clock and the document clock are exactly unchanged
-    # (a photon-gathering scene: the shot's settle draws many frames); the next scripted frame moves them one step. A
-    # host arm (editor.frame needs an engine). Its seconds an estimate until its first run (the card is the feature end's).
-    jah_pool_arm(host_epic picture_advances_nothing ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_picture_still.js 4)
-    # THE GROUND PLANE WIDGET (NO-RAY-CUT-1 stage 1, the lead's ruling 2026-11-29; e2e_ground_plane.js says the law): one
-    # switch; ON it draws one backdrop node and never reaches the light (the shadow casters, the traced instances, the
-    # cards and the lit voxels equal on and off); no pick either way. Here because its readers need Photon at a ray tier
-    # with the cards: this pool's epic. Its seconds its measured ARM wall rounded up.
-    jah_pool_arm(host_epic ground_plane ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_ground_plane.js 2)
-    jah_add_pool(host_epic TIER epic NEEDS photon APP_ARGS ${JAH_HOST_ARGS} LABELS "scripting")
-    set_property(TEST pool.host_epic PROPERTY JAHSHAKA_TEST_FRAMES 1364)   # the two rows' measured 400 + 400, + frame_step's 47 (its 37 + 10 editor frames; its project's boundary frames uncounted), + picture_advances_nothing's 61 editor frames (its shot's settle frames counted at its first run: ONE-FRAME-1), + ground_plane's 3 x 60 editor frames, + world_stillness's row's 276 (TEST-COST-1 B1)
-endif()
+jah_pool_arm(host_epic change_then_shot ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_change_then_shot.js 2)
+jah_pool_arm(host_epic paused_shot ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_paused_shot.js 4)
+jah_pool_arm(host_epic frame_step ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_frame_step.js 1)
+# picture.advances_nothing (ONE-FRAME-1 stage 2; e2e_picture_still.js says the law): A PICTURE ADVANCES NOTHING - across
+# editor.screenshot the scene's time, its grid serial, the shader clock and the document clock are exactly unchanged
+# (a photon-gathering scene: the shot's settle draws many frames); the next scripted frame moves them one step. A
+# host arm (editor.frame needs an engine). Its seconds an estimate until its first run (the card is the feature end's).
+jah_pool_arm(host_epic picture_advances_nothing ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_picture_still.js 4)
+# THE GROUND PLANE WIDGET (NO-RAY-CUT-1 stage 1, the lead's ruling 2026-11-29; e2e_ground_plane.js says the law): one
+# switch; ON it draws one backdrop node and never reaches the light (the shadow casters, the traced instances, the
+# cards and the lit voxels equal on and off); no pick either way. Here because its readers need Photon at a ray tier
+# with the cards: this pool's epic. Its seconds its measured ARM wall rounded up.
+jah_pool_arm(host_epic ground_plane ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_ground_plane.js 2)
+jah_add_pool(host_epic TIER epic NEEDS photon APP_ARGS ${JAH_HOST_ARGS} LABELS "scripting")
+set_property(TEST pool.host_epic PROPERTY JAHSHAKA_TEST_FRAMES 1364)   # the two rows' measured 400 + 400, + frame_step's 47 (its 37 + 10 editor frames; its project's boundary frames uncounted), + picture_advances_nothing's 61 editor frames (its shot's settle frames counted at its first run: ONE-FRAME-1), + ground_plane's 3 x 60 editor frames, + world_stillness's row's 276 (TEST-COST-1 B1)
 
 # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binary on its command line (jah_builds, tests/CMakeLists.txt): nothing.
 jah_builds(none ROWS scripting.e2e.clip_ref scripting.e2e.tex_ref scripting.e2e.clipboard_budget)
