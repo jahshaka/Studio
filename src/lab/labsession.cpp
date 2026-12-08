@@ -1104,9 +1104,11 @@ bool Session::exec(const Command &c)
             std::printf("LAB CARDAT card %d texel (%u, %u) point (%.4f %.4f %.4f) n (%.3f %.3f %.3f) r %.3f | stored: radiance %.6f "
                         "(V = N), indirect %.6f, flat %.6f, direct %.6f | toward the eye: N.V %.4f, the view term %.4f, the "
                         "indirect half %.6f | the pixel (%d, %d): %.6f, 3x3 %.6f | the card's indirect toward the eye / the "
-                        "pixel %+.2f %% (3x3 %+.2f %%)\n", cs.card, cs.texelX, cs.texelY, T[0], T[1], T[2], Nw[0], Nw[1], Nw[2], r,
-                        rad, ind, fl, rad - ind - fl, NdotV, envFactor, ind * envFactor, px, py, pix, mean,
-                        pix > 0.0 ? 100.0 * (ind * envFactor / pix - 1.0) : 0.0, mean > 0.0 ? 100.0 * (ind * envFactor / mean - 1.0) : 0.0);
+                        "pixel %+.2f %% (3x3 %+.2f %%) | open f %.4f, albedo %.6f\n", cs.card, cs.texelX, cs.texelY, T[0], T[1],
+                        T[2], Nw[0], Nw[1], Nw[2], r, rad, ind, fl, rad - ind - fl, NdotV, envFactor, ind * envFactor, px, py, pix,
+                        mean, pix > 0.0 ? 100.0 * (ind * envFactor / pix - 1.0) : 0.0,
+                        mean > 0.0 ? 100.0 * (ind * envFactor / mean - 1.0) : 0.0, double(cs.open),
+                        mx(cs.albedo) * 3.14159265358979);
             ok = hdrOk;
             if (!hdrOk) labFail("LAB FAILED cardat: the view's float readback: %s\n", mEngine->lastError().c_str());
         }

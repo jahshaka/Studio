@@ -1627,6 +1627,18 @@ if(TARGET jahlab)
     set_tests_properties(gi.sealed_store_sky PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
 
+# gi.card_edge_furnace (GATHER-TRUTH-1 stage 9f item 2) — A CARD's TEXEL AT A CONTACT EDGE HOLDS THE OPEN SURFACE's
+# RADIANCE: jahlab on photon-furnace (a closed box of pure emitters on one Lambert floor, two contact edges placed inside
+# a card texel), the floor's card read at 1 mm .. 10 texels from each edge at rho E within one code; its controls: a hit
+# in a straddling texel, the interior at the law (card_edge_furnace.sh says the law, the controls and the base).
+if(TARGET jahlab)
+    jah_gpu_row(gi.card_edge_furnace CLASS engine FRAMES 120
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/card_edge_furnace.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/card_edge_furnace
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(gi.card_edge_furnace PROPERTIES TIMEOUT 60 LABELS "engine")
+endif()
+
 # gi.walk_court / gi.walk_glass (PHOTON-7 stage 0, L6: THE WALK IS THE PRODUCT) — THE WALKING ROWS, ONE A SCENE (ONE ROW
 # PER PROOF, the lead's ruling 2026-10-28: the combined gi.walk's frames were already the fewest its laws need and its
 # wall reached 70-87 s on a loaded box): jahlab's stillness door on photon-court's 15 m crossing and on photon-glass's

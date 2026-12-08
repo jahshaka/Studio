@@ -63,7 +63,8 @@ const std::vector<VerbDoc> &verbs()
           "roughness - the INDIRECT half toward the camera (x (1 - Es(N.V)) / (1 - Es-bar), the card read's view term, the "
           "coupled lobe by the suites' quadrature) and the HDR pixel the texel's point projects to (its own and its 3 x 3 mean; the view's "
           "float readback is turned on and two frames drawn first). Run it in `photon diffuse` to hold the card's "
-          "indirect half against the drawn indirect diffuse" },
+          "indirect half against the drawn indirect diffuse; the line ends with the texel's open fraction f (the still "
+          "mode's open word) and its albedo (kD x pi)" },
         { "sideshares", "sideshares file", 1, 1,
           "cascade 0's surface voxels as the ray tier's sides' gather last left them (PHOTON-7 11-2 (6), the openings' "
           "instrument): one line a written voxel - its cell, its world centre, the largest half's escape share and the "
