@@ -792,6 +792,8 @@ class Service:
         t = os.path.normpath(j.get("tree") or "")
         self.uses[t] = self.uses.get(t, 0) + 1
         j["tree_use"] = self.uses[t]
+        if jobs.trunk_of(j):   # (a land job's TRUNK_STEPS step uses the trunk tree too: a job waiting there reads it - landing 107)
+            self.uses[jobs.trunk_of(j)] = self.uses.get(jobs.trunk_of(j), 0) + 1
 
     def take(self, j, w):
         """THE NEXT PHASE's WORKER (SPLIT THE HOLD): the build or card worker this job held is given up, `w` asked (jobs.pick grants
@@ -867,12 +869,12 @@ class Service:
             head, body, requeue = f"NO VERDICT: the service failed ({type(e).__name__}: {e})", [], False
         try:
             if requeue:
-                for k in ("child", "started", "holds", "want", "rec", "landing", "said", "tree_use"):
+                for k in ("child", "started", "holds", "want", "rec", "landing", "said", "tree_use", "ptree", "trunk_step"):
                     j.pop(k, None)
                 relocate(self.S, j["id"], "running", "restart", j)
             else:
                 j["ended"] = now_iso()   # (the report's run time: started -> ended)
-                for k in ("holds", "want", "rec", "landing", "said", "tree_use"):
+                for k in ("holds", "want", "rec", "landing", "said", "tree_use", "ptree", "trunk_step"):
                     j.pop(k, None)
                 finish(self.S, j, jobs.result_text(head, ([j["waited"]] if j.get("waited") else []) + body, log))
         finally:   # (a fault of the spool never leaves the worker taken)
@@ -1028,12 +1030,11 @@ class Service:
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-rows", tree, blog, rf], log, tree).wait()
         return rc, ([f"rows' targets: {len(rows)} row(s), build exit {rc} ({blog})"] if rc else []), rows
 
-    def price_step(self, j, log, tree, own=None, mine=None, ran=None):
+    def price_step(self, j, log, tree, own=None, mine=None):
         """THE PRICE STEP after a card job (price_child): (red, lines) - prices.over_lines of its answer (`mine`: the rows the job
         ran or served, None the full job's every row; `own`: a land job's lane's own rows, the check's call record - then a price
-        DECLARED in lead main's committed OPEN_REDS is judged by prices.over_lines: quiet for a row the diff does not reach, for a
-        reached one RED unless it RAN - `ran`, the check's rows less its declared skip - no worse than its declared number);
-        a step that did not answer is said, never a verdict."""
+        DECLARED in lead main's committed OPEN_REDS and not reached by the lane's diff is listed DECLARED; an own row over its
+        budget is RED, no declared door: prices.over_lines); a step that did not answer is said, never a verdict."""
         import prices
         out = os.path.join(self.S, "logs", j["id"] + ".prices.json")
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "price-step", tree, out], log, tree).wait()
@@ -1046,7 +1047,7 @@ class Service:
             return False, [f"prices: the price step answered no budget judgement (exit {rc}: {o.get('why') or 'no result'})"]
         decl = committed_declared() if own is not None else None
         red, lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine,
-                                       prices.declared_names(decl) if decl is not None else None, ran)
+                                       prices.declared_names(decl) if decl is not None else None)
         if own is not None and decl is None:
             lines.append("declared reds: lead main's committed SPECS/OPEN_REDS.md could not be read - every OVER row of the lane "
                          "is judged its own")
@@ -1166,6 +1167,8 @@ class Service:
                     j["intent"] = {"seq": seq, "ptree": ptree, "trunk_before": tips(ptree)["studio"], "lane_tip": tips(tree)["studio"]}
                     write_atomic(self.S, "running", j["id"] + ".json", json.dumps(j, sort_keys=True))
                 w = jobs.LAND_WORKER.get(name)   # (SPLIT THE HOLD: the step's own worker, beside THE LANDING)
+                if name in jobs.TRUNK_STEPS:   # (THE TRUNK TREE held for the step, granted only when no job runs there: jobs.pick)
+                    j["trunk_step"] = name
                 if w and not self.take(j, w):
                     return requeue()
                 rc, o = step(name, *(["--fixes", str(fixes)] if name == "dry-run" and fixes is not None else []))
@@ -1178,9 +1181,13 @@ class Service:
                     j.setdefault("said", []).extend(said)
                 if w:
                     self.release(j, w)
+                if j.pop("trunk_step", None):
+                    self.record(j)
                 if name == "dry-run" and o.get("seq"):
                     seq = j["seq"] = o["seq"]
                     ptree = o.get("ptree")
+                    if ptree:
+                        j["ptree"] = canon(ptree)
                 if rc == STOPPED and self.stopping:
                     return requeue()
                 head, body, state = jobs.land_turn(name, rc, o)
@@ -1188,11 +1195,7 @@ class Service:
                     # THE PRICE STEP after the check (TEST-COST-1 call 5): a row the lane ADDED or whose own files it CHANGED
                     # (the check's call record `own`) over its budget is RED, the lane's; any other is listed
                     rec = o.get("rec") or {}
-                    # (a row the landing check left unrun as a declared red - its `declared_skip` - did NOT run: its own declared
-                    # price is RED, never carried through; the lead's ruling of 2026-12-08)
-                    sel = set(rec.get("selected") or [])
-                    red, said = self.price_step(j, log, tree, set(rec.get("own") or []), sel,
-                                                sel - set(rec.get("declared_skip") or {}))
+                    red, said = self.price_step(j, log, tree, set(rec.get("own") or []), set(rec.get("selected") or []))
                     if red:
                         head, body, state = "RED", [x for x in said if x.endswith(": RED")], "back"   # (never "- DECLARED")
                     else:
@@ -1227,15 +1230,11 @@ def junit_cases(path):
 
 def committed_declared():
     """lead main's COMMITTED SPECS/OPEN_REDS.md as reds.declared reads it (gate.committed: `git archive` of lead main, never the
-    working copy), each row with its `measured` cell (reds.read: the declared number the price step compares), or None when it
-    cannot be read - the one reader of the declared reds here (declared_judged, the price step)"""
+    working copy), or None when it cannot be read - the one reader of the declared reds here (declared_judged, the price step)"""
     import gate
     import reds
     with gate.committed(LEAD) as r:
-        if not r:
-            return None
-        measured = {x["red"]: x["measured"] for x in reds.read(r)[0]}
-        return {k: dict(v, measured=measured.get(k)) for k, v in reds.declared(r).items()}
+        return reds.declared(r) if r else None
 
 
 def declared_judged(tree, rec):
