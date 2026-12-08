@@ -519,6 +519,15 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/release_no_pop_pane pane
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.release_no_pop.pane PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.rest_holds (REFLECT-ESTIMATOR-1 stage 6, the lead's L1) - THE CHECKPOINT CLOCK IS LIVE: photon-sealed with a
+    # blended pane before the mirror, one stillness window from the stop; the reflection holds within kShotHoldFrames
+    # (1024) of the stop and the two frames after the hold are equal - with its control: texels converge in the rest's
+    # first frames (rest_holds.sh says the laws; red once with a forced veto).
+    jah_gpu_row(rtreflect.rest_holds CLASS engine FRAMES 1041
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/rest_holds.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/rest_holds
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.rest_holds PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.walk_real_change.step / .particles (REDS-C8, the lead's rulings 17 (i), 17'' and 20 (a)) - A REAL CHANGE IS
     # NEVER LAGGED BY THE SHOWN PIXEL's WALK (rq_reflect_walk.comp), one case a row: .step - the lamp stepped 4x mid-walk
     # shows on the mirror in its first frame (> 1 code) and the walk stays off until the rest stops again; .particles - an
