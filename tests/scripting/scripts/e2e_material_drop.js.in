@@ -46,6 +46,13 @@ var cubeB = scene.addPrimitive("cube", { position: { x: 0, y: 1, z: 0 } });
 var cubeC = scene.addPrimitive("cube", { position: { x: 2.4, y: 1, z: 0 } });
 var cubeD = scene.addPrimitive("cube", { position: { x: 0, y: 2.8, z: 0 } });
 editor.frame(2);
+(function () {   // TEST-COST-1 B1 MEASURING ARM (reverted by the next commit): the view state the drop pixel depends on
+    var v = editor.viewportState();
+    console.log("B1-PROBE " + J({ cam: editor.camera(), mode: editor.cameraMode(), pip: editor.pip(),
+                                  vp: { w: v.width, h: v.height, x: v.windowX, y: v.windowY, ww: v.windowW, wh: v.windowH,
+                                        dpr: v.devicePixelRatio, state: v.state, offscreen: v.offscreen },
+                                  win: app.window() }));
+})();
 var before = projectMaterials().length;
 
 // ---- 1. a library drop is a fresh project copy, named by the project ----------------
