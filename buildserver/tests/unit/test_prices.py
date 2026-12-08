@@ -92,5 +92,14 @@ class TheBudgetLaw(unittest.TestCase):
         self.assertEqual(prices.over_lines([], own={"f.slow"}), (False, []))
 
 
+class TheBuildType(unittest.TestCase):
+    def test_the_build_type_is_part_of_the_version(self):
+        # (FINAL-READ-8cb56e9d9 (3)(b): a Release run's seconds are never the Debug price - its run restarts the price, its own)
+        debug = dict(rec("a.row", 9.0, "10:00:00"), config={"build_type": "Debug"})
+        release = dict(rec("a.row", 2.0, "09:00:00"), config={"build_type": "Release"})
+        self.assertEqual(table(release, debug), {"a.row": 9.0})
+        self.assertNotEqual(prices.version_of(debug), prices.version_of(release))
+
+
 if __name__ == "__main__":
     unittest.main()

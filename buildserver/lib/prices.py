@@ -3,7 +3,8 @@ ruled calls 4-6; SERVER-UPG-1 item 3). PURE: fed records, a fed table text - no 
 records and writes the table).
 
 THE PRICE (call 4): a row's price is the LOWEST seconds of a PASS record (`source` "run": never a served one) of the row's CURRENT
-version - the records whose declaration hash and data hash equal the row's NEWEST record's - at this box's card and driver, with
+version - the records whose declaration hash, data hash and build type equal the row's NEWEST record's - at this box's
+card and driver, with
 no in-frame compile (`inframe` 0; DEV_ERRORS 49) unless the row is COLD (`coldRow`). A pool's arm and a session's verdict (a record
 with `arm`) price `<suite>::<arm's short name>`; an arm record counts no compiles of its own, so its row's record of the same run
 answers for it. A newer version restarts the price; a row whose current version has no such PASS is UNPRICED (no line).
@@ -44,7 +45,10 @@ def name_of(rec):
 
 
 def version_of(rec):
-    return f"{str((rec.get('declaration') or {}).get('hash') or '-')[:12]}.{str(rec.get('data_hash') or '-')[:12]}"
+    """the row's version: its declaration hash, its data hash and the BUILD TYPE it ran in (the record's config.build_type:
+    FINAL-READ-8cb56e9d9 (3)(b) - a Release run's seconds are never a Debug price)"""
+    bt = str((rec.get("config") or {}).get("build_type") or "-")
+    return f"{str((rec.get('declaration') or {}).get('hash') or '-')[:12]}.{str(rec.get('data_hash') or '-')[:12]}.{bt}"
 
 
 def parse(text):

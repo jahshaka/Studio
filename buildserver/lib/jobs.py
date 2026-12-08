@@ -309,6 +309,13 @@ def rows_listing(job, lead, spec, build_dir=None):
     return None
 
 
+def never_listing(job, lead, spec):
+    """THE FULL JOB's SECOND LISTING (FINAL-READ-8cb56e9d9 (4)(ii)): the never-selected slice's rows (`--inventory --measure
+    --list --names`: the `measure` rows and the `long` sanitizer twins, whose on-demand `*_asan` targets no default build makes)
+    - their targets built on the BUILD worker beside the other slices', never in the card phase; None for any other job"""
+    return test_cmd(lead, spec, ["--inventory", "--measure", "--list", "--names"]) if job["kind"] == "full" else None
+
+
 def rows_verdict(job, rows):
     """None, or the NO VERDICT of a ctest card job whose selection LISTS ZERO ROWS (rows_listed: []) - nothing to run is no proof
     (CODING_RULES section 6: a zero pass carries an arm that must read above zero); a test's listing of zero rows TO RUN is its
@@ -551,6 +558,10 @@ def test_verdict(rc, rec, proof=False, declared=None):
     d = [f"deferred: {len(d)} row(s) need the whole build (`--code --whole`): " + ", ".join(d)] if d else []
     d += [f"{r}: SKIPPED ({w}) - not a red, not a green (what it guards is NOT proved here)"
           for r, w in sorted((rec.get("skipped") or {}).items())]
+    never = sorted(r for r, v in (rec.get("repeat") or {}).items() if not (v or {}).get("runs")) if rc == 0 else []
+    if never:   # (lane C's find, 2026-12-08: a --repeat named row that never ran read "0 fails" - a run is a row that RAN)
+        return (f"NO VERDICT: --repeat: {len(never)} named row(s) never ran ({', '.join(never[:8])}) - a zero pass is no proof",
+                words + d)
     z = zero_rows(rec) if rc == 0 else None
     if z == "unrun":
         n = len(rec.get("selected") or [])

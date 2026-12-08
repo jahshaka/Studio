@@ -338,5 +338,45 @@ class TheFullPlanRunsTheLongRows(unittest.TestCase):
             self.assertNotIn("--measure", jobs.rows_listing(dict(j, kind="test") if kind == "land" else j, "/L", "S") or [])
 
 
+class TheBackRoundOfServerUpg2(unittest.TestCase):
+    """FINAL-READ-8cb56e9d9 and lane C's find: a --repeat named row that never ran is NO VERDICT; the full job builds the
+    never-selected slice's targets on the build worker"""
+
+    def test_a_repeat_whose_named_row_never_ran_is_no_verdict(self):
+        rec = {"id": "x-r", "exit": 0, "mode": "repeat 3", "ran": 3, "served": 0, "selected": ["a.ran", "b.never"],
+               "repeat": {"a.ran": {"runs": 3, "fails": 0}, "b.never": {"runs": 0, "fails": 0}}}
+        head, _ = jobs.test_verdict(0, rec)
+        self.assertTrue(head.startswith("NO VERDICT: --repeat: 1 named row(s) never ran (b.never)"), head)
+        rec["repeat"]["b.never"]["runs"] = 3   # (control: every named row ran)
+        self.assertEqual(jobs.test_verdict(0, rec)[0], "PASS")
+
+    def test_the_full_job_builds_the_never_selected_rows_targets_on_the_build_worker(self):
+        S = tempfile.mkdtemp(prefix="upg-full-")
+        self.addCleanup(shutil.rmtree, S, True)
+        jobd.ensure(S)
+        svc = jobd.Service(S)
+        self.addCleanup(os.close, svc.r)
+        self.addCleanup(os.close, svc.w)
+        listed = []
+
+        def rows_step(j, log, tree, listing, blog, as_job=None, tag=""):
+            listed.append((listing[-4:], tag))
+            return 0, [], ["a.row"]
+        svc.rows_step = rows_step
+
+        class Child:
+            def wait(self):
+                return 0
+        svc.spawn = lambda *a, **k: Child()
+        j = dict(jobs.new_job("J-full", "full", "/t", {"studio": "s" * 40}, [], "toy", "at"), spec="QUEUE")
+        import util
+        with mock.patch.object(util, "build_dir_of", return_value="/t/build-linux"), mock.patch.object(util, "Paths"):
+            head, _ = svc.build_phase(j, os.path.join(S, "logs", "x.log"), "/t", True)
+        self.assertIsNone(head)
+        self.assertEqual(listed, [(["QUEUE", "--inventory", "--list", "--names"], ""),
+                                  (["--inventory", "--measure", "--list", "--names"], ".never")])
+        self.assertIsNone(jobs.never_listing(jobs.new_job("J-t", "test", "/t", {"studio": "s" * 40}, [], "toy", "at"), "/L", "S"))
+
+
 if __name__ == "__main__":
     unittest.main()

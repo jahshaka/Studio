@@ -884,6 +884,10 @@ class Service:
             elif step == "rows":
                 rc, said, rows = self.rows_step(j, log, tree, listing, rlog)
                 body += said
+                never = jobs.never_listing(j, LEAD, j.get("spec") or "")
+                if never and not rc:   # (the full job: the never-selected slice's targets too, on this worker)
+                    rc, said, _ = self.rows_step(j, log, tree, never, rlog, tag=".never")
+                    body += said
                 nv = jobs.rows_verdict(j, rows)   # (a ctest card job whose selection lists zero rows: nothing to run)
                 if nv:
                     return nv, body + [f"rows: {os.path.join(self.S, 'logs', j['id'] + '.rows.out')}"]
@@ -904,12 +908,12 @@ class Service:
             step = None if self.stopping else nxt   # (a stop: the build ended, the rest of the phase is the next run's)
         return None, [f"build: {blog}"] + body
 
-    def rows_step(self, j, log, tree, listing, blog, as_job=None):
+    def rows_step(self, j, log, tree, listing, blog, as_job=None, tag=""):
         """THE ROWS' OWN TARGETS ON THE BUILD WORKER (FINAL-READ-S3-r2's carry: an on-demand `*_asan` row's target compiled in the
         card phase, or read RED when nothing built it): the listing of what the card phase will run (jobs.rows_listing), then
         `build-rows` of those rows. (rc, [lines], the rows listed | None): a listing that answers nothing is said and the job goes on (the card phase's
         own build asks again); a failed build of the rows' targets is the phase's RED."""
-        out = os.path.join(self.S, "logs", j["id"] + ".rows.out")
+        out = os.path.join(self.S, "logs", j["id"] + tag + ".rows.out")
         rc = self.spawn(j, listing, log, tree, out=out).wait()
         try:
             text = open(out, errors="replace").read()
@@ -920,7 +924,7 @@ class Service:
             return 0, [f"rows' targets: the listing answered none (exit {rc}): the card phase's own build asks again"], None
         if not rows:
             return 0, [], rows
-        rf = os.path.join(self.S, "logs", j["id"] + ".rows")
+        rf = os.path.join(self.S, "logs", j["id"] + tag + ".rows")
         with open(rf, "w") as f:
             f.write("\n".join(rows) + "\n")
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-rows", tree, blog, rf], log, tree).wait()

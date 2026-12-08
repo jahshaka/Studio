@@ -11,6 +11,13 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "lib"))
 import jobd  # noqa: E402
 import jobs  # noqa: E402
+if not os.environ.get("JAH_LOCAL_ROOT"):   # (a toy local root: never the box's - its WARM_STORE, its records; CODING_RULES § 6)
+    import atexit
+    _LOCAL = tempfile.mkdtemp(prefix="upg-tree-local-")
+    atexit.register(shutil.rmtree, _LOCAL, True)
+    os.environ["JAH_LOCAL_ROOT"] = _LOCAL
+    with open(os.path.join(_LOCAL, "box.md"), "w") as _f:
+        _f.write("# The box toy (a toy)\n## Answered by hand\n" + "".join(f"- {k}: a toy\n" for k in jobd.local.hand_fields()))
 
 TREE = "/w/test-cost-1-b1"
 TIPS = {"studio": "s" * 40}
@@ -46,8 +53,9 @@ class OneJobATree(unittest.TestCase):
         self.assertEqual(grants[0]["holds"], ["build"])
 
     def test_a_build_refused_because_the_tree_is_in_use_is_no_verdict(self):
-        self.assertEqual(jobs.build_turn("build", jobs.TREE_IN_USE, True)[1][:10], "NO VERDICT")
-        self.assertEqual(jobs.build_turn("rows", jobs.TREE_IN_USE, True, rows=True)[1][:10], "NO VERDICT")
+        said = "NO VERDICT: the tree is in use - a check runs in it, so its build was refused (never a RED): submit again"
+        self.assertEqual(jobs.build_turn("build", jobs.TREE_IN_USE, True), (None, said))   # (its own words: why, and what to do)
+        self.assertEqual(jobs.build_turn("rows", jobs.TREE_IN_USE, True, rows=True), (None, said))
         self.assertEqual(jobs.build_turn("build", 1, True)[1], "RED")   # (control: a build that failed on its own is RED)
 
     def test_the_build_child_refuses_under_a_live_check_mark_and_never_builds(self):
