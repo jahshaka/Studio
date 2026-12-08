@@ -182,20 +182,15 @@ int main(int argc, char **argv)
     }
     float sh[27] = { 0 };   // no sky, no ambient
     scene->setAmbientSh(sh);
-    // MEASURING ARM (LAMP-SHADOW-1, reverted by the next commit): a casting SUN made before the lamp (the env's template
-    // sun), shining UP so it lights no floor point the row reads
-    std::printf("ARM: a casting sun before the lamp (%s)\n",
-                enginetest::addDirectionalLight(scene, Vec3(0.1f, 1.0f, 0.05f), 3.0f) ? "made" : "FAILED");
-    {
-        // ...AND THE GI ON (the env's routes: the gather, the cards, the store): the umbrae then read the bounce alone
-        GiParams gi;
-        gi.mode = GiMode::Vct;
-        gi.quality = GiQuality::High;
-        gi.ddgi = GiToggle::Off;
-        gi.cards = true;
-        gi.bounces = true;
-        std::printf("ARM: the GI on (%s)\n", scene->setGlobalIllumination(gi) ? "built" : "FAILED");
-    }
+    // MEASURING ARM (LAMP-SHADOW-1, reverted by the next commit): THE GI ON (the env's routes: the gather, the cards, the
+    // store), no sun
+    GiParams giOn;
+    giOn.mode = GiMode::Vct;
+    giOn.quality = GiQuality::High;
+    giOn.ddgi = GiToggle::Off;
+    giOn.cards = true;
+    giOn.bounces = true;
+    std::printf("ARM: the GI on (%s)\n", scene->setGlobalIllumination(giOn) ? "built" : "FAILED");
     const Vec3 lampAt(0.0f, 3.0f, 0.0f);
     const NodeId lamp = scene->createNode();
     scene->setNodeTransform(lamp, lampAt, Quat(), Vec3(1, 1, 1));
@@ -258,16 +253,38 @@ int main(int argc, char **argv)
         std::printf("ARM: %s: the box umbra's mean %.6f, the torus umbra's mean %.6f, the control %.6f\n", what,
                     bn ? bm / bn : -1.0, tn ? tm / tn : -1.0, c);
     };
-    restGi("shadows on");
-    means("shadows on");
-    view->setShadows(false);
-    run(4);
-    restGi("shadows off");
-    means("shadows off");
-    view->setShadows(true);
-    run(4);
-    restGi("shadows on again");
-    means("shadows on again");
+    // each step re-renders the lamp's map (a 1 mm move: a new pose key), then reads at rest and prints the caster cut's
+    // record of the faces (the last frame that rendered a map: no sun, so the lamp's)
+    float lampDy = 0.0f;
+    const auto step = [&](const char *what) {
+        lampDy += 0.001f;
+        scene->setNodeTransform(lamp, Vec3(lampAt.x, lampAt.y + lampDy, lampAt.z), Quat(), Vec3(1, 1, 1));
+        run(4);
+        restGi(what);
+        run(8);
+        means(what);
+        const AtomDrawStatus st = scene->atomDrawStatus();
+        for (const AtomCasterMapStats &m : st.casterPerMap)
+            std::printf("ARM:    %s: kind %u map %u face %u: instances %u, triangles %llu\n", what, m.kind, m.map, m.face,
+                        m.instances, m.triangles);
+    };
+    step("GI on, ssr 1");
+    {
+        GiParams off;
+        off.mode = GiMode::Off;
+        scene->setGlobalIllumination(off);
+    }
+    step("GI off, ssr 1");
+    {
+        PostFxDesc fx;
+        fx.allowOffscreen = true;
+        fx.hdrReadback = true;
+        fx.ssr = 0;
+        view->setPostFx(fx);
+    }
+    step("GI off, ssr 0");
+    scene->setGlobalIllumination(giOn);
+    step("GI on, ssr 0");
     Read a, b;
     bool ok = read(a);
     run(4);
