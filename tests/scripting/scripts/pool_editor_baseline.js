@@ -4,3 +4,5 @@
 // later arm on an offline store. So the store is put back at its default root here, after every arm.
 if (assets.setStoreRoot("", {}) !== true)
     throw new Error("pool.editor baseline: assets.setStoreRoot('') did not put the store back at its default root");
+// TEST-COST-1 B1 MEASURING ARM (reverted by a new commit): every dock's width and the viewport's after each arm
+console.log("B1-DOCKS " + JSON.stringify(app.docks().map(function (d) { return [d.name, d.width, d.minWidth, d.shown, d.area]; })) + " viewport " + editor.viewportState().width);
