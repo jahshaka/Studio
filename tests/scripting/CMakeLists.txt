@@ -916,7 +916,7 @@ jah_pool_arm(editor material_drop ${CMAKE_CURRENT_BINARY_DIR}/e2e_material_drop.
 # tests/thumbnails, takes it offline: a red there must not leave it offline for the arms after it); its MKDIRs are that
 # arm's offline store and bundle directory, made empty after every run's wipe (TEST-COST-1 B1).
 jah_add_pool(editor TIER low NEEDS NONE NEEDS_WHY "editor verbs and their screenshots at Low with Photon off, as TEST-TIER-1 measured them (no GI claim)" TEST_WINDOW LABELS scripting
-             BASELINE ${CMAKE_CURRENT_SOURCE_DIR}/scripts/pool_editor_baseline.js MKDIR coverage-offline-store coverage-out)
+             MKDIR coverage-offline-store coverage-out)
 
 if(TEST scripting.e2e.clip_ref)
     jah_fresh_home_fixture(scripting.e2e.clip_ref.fresh_home scriptingE2eClipRefFreshHome "${CMAKE_CURRENT_BINARY_DIR}/e2e-home-clip_ref" LABELS "scripting")   # NULL render system (--headless): no shader cache - no warm-up product (TEST-STREAMLINE-1 1b)
