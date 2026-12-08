@@ -93,7 +93,7 @@ walk() {   # scene, source flags (one word), settle (frames, or a lab line: `res
         # (the window after the stop: 8 frames - the stop frame's history count, the door's mask, comes back a few
         # frames late; M1 and the hitch law read the trail, the moving frames, only)
         # MEASURE ARM (RE1-S6, reverted by the next commit): the screen half off in every arm, the gather late in frozen
-        local marm="arm reflect.screenOff 0"; [ "$arm" = frozen ] && marm="$marm
+        local marm="arm reflect.heldOutputOff 1"; [ "$arm" = frozen ] && marm="$marm
 arm cards.gatherLate 12"
         printf '%s\n' "$marm" > "$WD/$scene-$arm.lab"
         printf 'camera %s,%s\n%s\nstillness teleport:%s,%s/hold:1/walk:%s,%s:%d%s 8 trail=%d %s=%s-%s%s out=%s-%s\nstatus\nquit\n' \
