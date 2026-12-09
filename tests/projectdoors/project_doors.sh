@@ -10,7 +10,9 @@
 #   4. (the audit) an OLDER or UNVERSIONED scene opened -> refused (it opened with every rotation lost); a v3
 #      scene inside a v2 manifest imported -> refused; the THREADED open refuses too (project.openRefusal),
 #      planning nothing (no bake read); after a refusal a save is refused, a second open refused again, and
-#      every refused row is byte-for-byte unchanged.
+#      every refused row is byte-for-byte unchanged;
+#   5. (plan 0.16's red) a v2 scene MISSING ITS TREE (no scene.rootNode) opened -> refused (it opened as an EMPTY
+#      scene, and a save wrote that over the row); an archive whose scene has no tree imported -> refused.
 # Plus the control: the v2 source opens with its nodes. Two --headless processes and one python step.
 #
 # $1 = the Jahshaka binary, $2 = the JS half (project_doors.js), $3 = the fixture maker (rewrite_archive.py),
@@ -43,17 +45,17 @@ check $? "process 1 reached its end"
 [ $fail = 0 ] || exit 1
 
 python3 -I "$PY" make "$PWD/fixtures/source.zip" "$PWD/fixtures" "$JAHSHAKA_DATA_ROOT/JahLibrary.db"
-check $? "the three archives are made from the export, and four library rows rewritten"
+check $? "the four archives are made from the export, and five library rows rewritten"
 [ $fail = 0 ] || exit 1
 
 { cat "$JS"; echo "refuse(\"$PWD/fixtures\");"; } > refuse.run.js
 "$BIN" "$MODE" --script "$PWD/refuse.run.js" > refuse.log 2>&1
 rc=$?
-grep -E "^ok:|assert failed|manifest v3:|scene v3:|scene garbage:|Row:|threaded" refuse.log
+grep -E "^ok:|assert failed|manifest v3:|scene v3:|scene garbage:|scene treeless:|Row:|threaded" refuse.log
 check $rc "process 2 (the refusals, both routes, and the control) passes (exit $rc)"
 grep -q "refuse: ALL OK" refuse.log
 check $? "process 2 reached its end"
-# THE STAGE'S LAW: a refused open changes nothing — the four refused rows are the bytes they were.
+# THE STAGE'S LAW: a refused open changes nothing — the five refused rows are the bytes they were.
 python3 -I "$PY" check "$PWD/fixtures" "$JAHSHAKA_DATA_ROOT/JahLibrary.db"
 check $? "every refused row is byte-for-byte unchanged after the process"
 [ $fail = 0 ] && echo "project.refuses_unreadable: PASS" || echo "project.refuses_unreadable: FAIL"

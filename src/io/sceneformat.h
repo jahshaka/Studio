@@ -107,6 +107,15 @@ inline QString versionRefusal(const QJsonObject &projectObj)
         .arg(v > kVersion ? QStringLiteral("a newer") : QStringLiteral("an older"))
         .arg(kVersion);
 }
+/// THE TREE GATE (forward-only): "" when `projectObj`'s scene holds its tree - a `rootNode` object with its `children`
+/// array, which SceneWriter always writes - else "missing its tree (...)". A scene without one would open EMPTY and the
+/// next save would write that over the row. The same two doors as versionRefusal refuse with it, after it.
+inline QString treeRefusal(const QJsonObject &projectObj)
+{
+    const QJsonValue root = projectObj.value(QStringLiteral("scene")).toObject().value(QStringLiteral("rootNode"));
+    if (root.isObject() && root.toObject().value(QStringLiteral("children")).isArray()) return QString();
+    return QStringLiteral("missing its tree (no scene.rootNode object with its children array)");
+}
 
 /// The reflection roughness cutoff, in whole per cent, out of a scene object:
 /// the `reflectionRoughnessCutoff` key (the World row's id, the engine desc's

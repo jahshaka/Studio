@@ -279,7 +279,7 @@ int main(int argc, char **argv)
         {
             Database writer;
             writer.initializeDatabase(library);
-            check(writer.createProject(QStringLiteral("p-ok"), QStringLiteral("p-ok"), QByteArray("{\"formatVersion\": 2}")),
+            check(writer.createProject(QStringLiteral("p-ok"), QStringLiteral("p-ok"), QByteArray("{\"formatVersion\": 2, \"scene\": {\"rootNode\": {\"children\": []}}}")),
                   QStringLiteral("2: the scene's project row is written"));
             writer.closeDatabase();
         }

@@ -3,7 +3,8 @@
 # no GPU).
 
 # project.refuses_unreadable — a file this build cannot read is refused, never half-read (stage 6):
-# a v3 manifest at import, a v3 scene and an unparseable scene at open; the v2 source opens (the control).
+# a v3 manifest at import, a v3 scene, an unparseable scene and a scene missing its tree at open (plan 0.16's red);
+# the v2 source opens (the control).
 # Two --headless processes and a python step that rewrites the first one's export (project_doors.sh).
 set(_home ${CMAKE_CURRENT_BINARY_DIR}/projectdoors-home-refuse)
 jah_fresh_home_fixture(project.refuses_unreadable.fresh_home projectDoorsRefuseHome "${_home}" LABELS "scripting")   # NULL render system (--headless): no shader cache - no warm-up product (TEST-STREAMLINE-1 1b)
