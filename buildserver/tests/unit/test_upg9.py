@@ -192,13 +192,21 @@ class ServedOwnRows(unittest.TestCase):
         self.write_runs("2026-12-09-spec-b3d361954.jsonl", rec("f.row", 12.0, "18:59:12", LANE, data="3c32", tree=self.tree))
         self.assertEqual(self.child(self.job, unpriced=True), ([["f.row", 12.0, 10.0]], {"a.row": "ran"}))
 
-    def test_another_trees_newer_version_is_no_price_named(self):
-        # (the fact's shape, served: this tree's record 3c32, then another tree's run of the old code f806 - the table's line)
+    def test_another_trees_newer_version_is_never_this_trees_price(self):
+        # (the fact's shape, served: this tree's record 3c32, then another tree's run of the old code f806 - the table's line):
+        # judged at this tree's own 12.0 (SERVER-UPG-10: tree_prices), never at the other tree's 4.0
         self.write_runs("2026-12-09-spec-b3d361954.jsonl", rec("f.row", 12.0, "18:59:12", LANE, data="3c32", tree=self.tree),
                         rec("f.row", 4.0, "19:19:00", LANE, data="f806", tree="/another/tree"))   # (another tree, same sha)
-        self.assertEqual(self.child(self.job, unpriced=True), ([], {"a.row": "ran", "f.row": "served"}))
+        self.assertEqual(self.child(self.job, unpriced=True), ([["f.row", 12.0, 10.0]], {"a.row": "ran"}))
         # (a served row that is not the lane's own: the table's, as before)
         self.assertEqual(self.child(dict(self.job, own=[]), unpriced=True), ([], {"a.row": "ran"}))
+
+    def test_no_price_of_this_trees_own_nor_at_its_version_is_named(self):
+        # (this tree's record at 3c32 FAILED: no fact of its own; the table's line is the other tree's f806 - UNPRICED, named)
+        self.write_runs("2026-12-09-spec-b3d361954.jsonl",
+                        rec("f.row", 2.0, "18:59:12", LANE, data="3c32", tree=self.tree, verdict="FAIL"),
+                        rec("f.row", 4.0, "19:19:00", LANE, data="f806", tree="/another/tree"))
+        self.assertEqual(self.child(self.job, unpriced=True), ([], {"a.row": "ran", "f.row": "served"}))
 
 
 class SinceLowered(unittest.TestCase):
