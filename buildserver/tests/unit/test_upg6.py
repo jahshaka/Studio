@@ -243,8 +243,11 @@ class ACardJobWarmsOnlyWhatItsRowsNeed(Tree):
         self.assertEqual(cmd[-10:], ["python3", "-I", os.path.join(self.T, "scripts", "row_boots.py"),
                                                        "--warm-only", "--", "ctest", "--test-dir", bd, "-R",
                                                        "^gi[.]card_edge_furnace$"])
-        [cmd] = self.warmed(self.card(2, "test"))                           # (control: a check warms every boot, as before)
-        self.assertEqual(cmd[-2:], [os.path.join(self.T, "scripts", "warm-app-cache.sh"), bd])
+        # (control: a check warms the four shared boots and NO cold-on - TEST-COST-1 E1: its own call primes the cold rows its
+        # rows reach; landing 125's build-phase warm-up primed 37 for none following. red before: no --only, every cold row)
+        [cmd] = self.warmed(self.card(2, "test"))
+        self.assertEqual(cmd[-4:], [os.path.join(self.T, "scripts", "warm-app-cache.sh"), bd,
+                                    "--only", "app-off,app-on,engine-off,engine-on"])
 
 
 if __name__ == "__main__":
