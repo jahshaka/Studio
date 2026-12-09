@@ -86,8 +86,8 @@
 # SPLIT BY PROOF (PHOTON-7 8B B2, the lead's ruling): the hold now lands at 828 (the stop counts samples), so the
 # 1,000-frame walk window and the path's two windows no longer fit one row under the minute - `hold` runs the walk alone
 # and judges (a), (a2), (b'), (c), (g); `path` runs the walk and the teleport at equal placements and judges (d) alone,
-# on the two windows' last pictures (450 frames each), BOTH HELD before it (the final read's HEAD 4: the hybrid holds at
-# window frames ~250-310 here; the row checks it, never assumes it).
+# on the two windows' last pictures (WIN frames each: WINP below), BOTH HELD before it (the final read's HEAD 4; the
+# row checks it, never assumes it).
 # usage: still_after_stop.sh <jahlab> <work dir> hold|path
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}; PART=${3:?hold or path}
@@ -103,7 +103,10 @@ POSE=1.5,1.8,3.4,1.5,0.5,-3
 # 246 - the margin about 2x. A hold outside WIN is a red to investigate; WIN is NEVER widened to pass (the lead sets it).
 WIN=500
 LAGK=17,24,32,48,64,96   # (a2)'s frames after the stop: from the rest's hand-over (2N / 4 frames) + its 16
-WINP=450
+# THE PATH's WINDOWS ARE WIN: the SAME stated behaviour (the hold inside WIN), never a second number - a slower stop reds
+# that product bar and is never met by moving WINP alone (DECISION-stage6-landable round 2 (c)). MEASURED (REFLECT-ESTIMATOR-1
+# stage 6, 2026-12-09, 3 of 3): the teleport holds at window frame 463 - 37 frames (7.4 %) inside WIN - the walk at 411.
+WINP=$WIN
 if [ "$PART" = path ]; then
 cat > "$WD/run.lab" <<S
 routes gather reflection store
@@ -148,6 +151,9 @@ else:
     # AT THE HOLD: both windows held before the compared frame (the window's last, WINP)
     hw, ht = int(holds.get("walk", -1)), int(holds.get("teleport", -1))
     print("(d) the holds: walk at window frame %d, teleport at %d; the pictures compared at %d" % (hw, ht, win))
+    if ht >= 0 and hw >= 0:
+        print("(d) THE STATED BEHAVIOUR's MARGIN (WIN %d): the teleport held %d frames inside it (%.1f %%), the walk %d"
+              % (win, win - ht, 100.0 * (win - ht) / win, win - hw))
     if not (0 <= hw < win and 0 <= ht < win):
         fails.append("(d) both windows must hold before the compared frame %d (walk %d, teleport %d): two held pictures "
                      "are the law's subject" % (win, hw, ht))
