@@ -444,8 +444,9 @@ QString startupPassKey(const QString &mediaDigest)
 int printShaderIdentity(const QString &mediaDir)
 {
     const std::string media = jahshaka::engine::mediaDigest(mediaDir.toStdString());
-    std::printf("%spass-code %s\nidentity %s\n", jahshaka::engine::shaderIdentityText(media).c_str(),
-                JAH_STARTUP_PASS_CODE_ID, qPrintable(startupPassKey(QString::fromStdString(media))));
+    std::printf("%spass-code %s\npass-sources %s\nidentity %s\n", jahshaka::engine::shaderIdentityText(media).c_str(),
+                JAH_STARTUP_PASS_CODE_ID, JAH_STARTUP_PASS_SOURCES_ID,
+                qPrintable(startupPassKey(QString::fromStdString(media))));
     std::fflush(stdout);
     return 0;
 }

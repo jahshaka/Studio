@@ -10,13 +10,17 @@
 # app.engine_selftest_validation and avatar.responsive timed out cold, app.test_needs_boot ran 56 s of its 60).
 # This is not a test: it boots the app ONCE, UNCAPPED, when the key moved, and leaves the shared cache warm for the rows.
 #
-# THE KEY IS THE ENGINE's OWN IDENTITY (WARM-SHARE-1 S2; ruling 9: the rig's own hash of the code id, the fork COMMIT and the
-# media is gone): the lines `<build>/bin/Jahshaka --print-shader-identity` prints with no device (the four layer keys, the
-# cache fingerprint, the engine's full build id, the ray SPIR-V, the media digest, the startup pass's code and identity:
-# src/app/shaderbuildgate.cpp printShaderIdentity, the engine's shaderIdentityText) and the GPU (name and driver - the one
-# term the print cannot see: the layers whose engine key holds the device are dropped at load). sha256 of those, its first 16
-# hex digits. The engine says what its cache is made of; this script re-derives none of it (a build that cannot print gives NO
-# key, exit 2).
+# THE KEY IS WHAT THE SHADERS ARE MADE OF (TEST-COST-1 stage A; WARM-SHARE-1 S2 before it: the engine says what its cache
+# is made of, this script re-derives none of it): NAMED lines of what `<build>/bin/Jahshaka --print-shader-identity` prints
+# with no device - the four layer keys (each the producer of its layer), the cache fingerprint, the ray SPIR-V, the staged
+# media by content and the startup pass's OWN sources (`pass-sources`: src/app/shaderbuildgate.cpp printShaderIdentity, the
+# engine's shaderIdentityText) - and the GPU (name and driver - the one term the print cannot see: the layers whose engine
+# key holds the device are dropped at load). sha256 of those, its first 16 hex digits. NOT the engine's build id (`engine`,
+# `engine-identity`, `pass-code`, `identity` carry it): the engine's caches are keyed by CONTENT (a C++ decision that changes
+# an Hlms property makes a NEW entry in the first green row that draws it, never a stale one: shadercache.property_regenerates),
+# so an engine edit that touches no shader input leaves the warm-up WARM (TEST-COST-1's baseline: two engine re-keys of
+# 391 s and 1146 s of card re-made 0 SPIR-V modules, spikes/test-cost-1/a/). A build that cannot print a named line gives
+# NO key (exit 2). The COLD rows' key keeps the full print (below: their driver compiles are counted by no record).
 # THE BOX's ONE CACHE PER KIND (WARM-SHARE-1 S2; ruling 2): with JAH_SHADER_CACHE_ROOT named (box data: the lead tools set it;
 # this repo names no box path) a tree's shared caches are <root>/<app|engine>/<cache fingerprint>-<gpu>.<display|headless>/ -
 # (<root>/<kind>/<cache fingerprint>-<media digest, 16>-<gpu>.<state>: THE STAGED MEDIA TOO - URGENT #272, lane B's measure
@@ -247,7 +251,11 @@ if [ "$RO" = 0 ] && [ -z "$FAKED" ] && [ "${JAH_BUILT_FIRST:-}" != 1 ]; then
         | sed 's/^row_targets: /warm-app-cache: /' >&2
     [ "${PIPESTATUS[0]}" = 0 ] || { echo "warm-app-cache: REFUSED (exit 2): the binaries it boots did not build - nothing booted" >&2; exit 2; }
 fi
-INPUTS=$(identity_inputs) || exit 2
+FULL=$(identity_inputs) || exit 2
+# THE KEY's NAMED LINES (the header), in this order; one missing = no key
+KEY_TERMS="layer.pipeline layer.microcode layer.hlms layer.compute cache ray-spirv media pass-sources gpu"
+INPUTS=$(for t in $KEY_TERMS; do printf '%s\n' "$FULL" | grep -m1 "^$t " || { echo "warm-app-cache: no \`$t\` line in $BUILD/bin/Jahshaka --print-shader-identity (a build older than the key's terms: build the tree)" >&2; echo MISSING; }; done)
+case "$INPUTS" in *MISSING*) exit 2 ;; esac
 KEY=$(printf '%s\n' "$INPUTS" | sha256sum | cut -c1-16)
 # THE BOX ROOT (the header): refused to a toy's shape unless the toy says the root is its own scratch (URGENT #193's class: a toy
 # under an inherited root wrote toy caches where every tree reads). A READ-ONLY call with the root UNSET (set but empty = none)
@@ -276,7 +284,8 @@ if [ -n "$WHERE" ]; then
 fi
 # THE COLD ROWS' KEY (WARM-SHARE-1 S3; TE-WARM-WHY (C) before it): a COLD row boots on no shared engine cache - every pipeline is
 # the NVIDIA driver's, from that exe's own driver cache, which keys a pipeline on the SPIR-V it is handed (and the GPU and
-# driver). Its key is the KEY's lines - the engine's printed identity (the four layer keys: the cache's code id, the three
+# driver). Its key is the FULL print (TEST-COST-1 call 11: the engine's build id KEPT - an engine edit can move the SPIR-V a
+# cold row hands its driver, and no record counts a driver compile) - the engine's printed identity (the four layer keys: the cache's code id, the three
 # compile-path ids, glslang, the build type; the engine's build id; the ray SPIR-V; the staged media; the startup pass) and the
 # GPU with its driver version - PLUS the one term the identity does not hold: THE FORK's Hlms IMPLEMENTATION (the lead's ruling
 # 2026-11-23, from TE-WARM-C's final read): Components/Hlms/{Pbs,Unlit,Common} WRITE shader text - OgreHlmsPbs.cpp 139
@@ -291,7 +300,7 @@ fi
 # move no term saw is a FINDING: its file joins ShaderCompilePath.txt or this key's Hlms term, its toy red first.
 cold_inputs() {
     local hd
-    printf '%s\n' "$INPUTS"
+    printf '%s\n' "$FULL"
     hd="$(sed -n 's/^OGRE_NEXT_SOURCE:PATH=//p' "$BUILD/CMakeCache.txt" 2>/dev/null | head -1)/Components/Hlms"
     [ "$hd" != /Components/Hlms ] && [ -n "$(cd "$hd" 2>/dev/null && find . -mindepth 3 -path './*/src/*' -type f | head -1)" ] ||
         { echo "warm-app-cache: no fork Hlms implementation at $hd (OGRE_NEXT_SOURCE in $BUILD/CMakeCache.txt; build the tree first)" >&2; return 1; }
