@@ -217,5 +217,87 @@ class TheServiceAsksFirst(unittest.TestCase):
         self.assertEqual(L["released"][-1], "build")   # (code-whole's worker, granted then given back)
 
 
+
+class ATreesSecondJobWaits(unittest.TestCase):
+    """SERVER-UPG-8 (2): the 18 "its tree was used by another job" NO VERDICTs of 2026-12-08 (14 on the trunk tree photon-2, 4 in
+    lanes, 253 min) were each a short card job voided by a SIBLING of its own tree submitted with it - X built, Y built in the
+    tree X had left between its phases, X's card phase then counted Y's phase and voided (and Y X's). A job's build-and-card pair is
+    ONE UNIT for its tree: a job between its phases still holds its tree, the second job of the tree waits behind the pair and
+    never voids it; the use count (jobs.tree_used) stands as the guard."""
+
+    T = "/w/photon-2"
+
+    def busy(self):   # (another tree's short card job on the card: the pair's card phase waits)
+        return dict(jobs.new_job("C", "card", "/w/elsewhere", {"studio": "s" * 40}, ["--short", "90", "--", "true"], "toy", "at"),
+                    holds=["card", "short"])
+
+    def card(self, n, **kw):
+        return dict(jobs.new_job(jobs.job_id(f"20261208T1039{n:02d}.000000Z", 2375700 + n), "card", self.T,
+                                 {"studio": "s" * 40, "irisgl": "i" * 40, "fork": "f" * 40},
+                                 ["--short", "90", "--", "python3", "-I", "x.py"], "toy", "at"), **kw)
+
+    def test_the_sibling_waits_behind_the_pair(self):
+        x = self.card(1, holds=[], want="card")   # (X: its build phase done, waiting for the card)
+        y = self.card(2)                          # (Y: its sibling, submitted with it)
+        grants, waits = jobs.pick([y], [x], None)
+        self.assertEqual([g["id"] for g in grants], [x["id"]])                       # (X's card phase: its own tree)
+        self.assertEqual(waits[y["id"]], f"waits: its tree runs job {x['id']} (one job a tree)")
+        # (the card busy: X still waits for it - and Y still waits for X, holding no worker: another tree's build runs)
+        other = jobs.new_job(jobs.job_id("20261208T103903.000000Z", 2375703), "build", "/w/lane", x["tips"], [], "toy", "at")
+        grants, waits = jobs.pick([y, other], [x, self.busy()], None)
+        self.assertEqual([g["id"] for g in grants], [other["id"]])
+        self.assertEqual((waits[x["id"]], waits[y["id"]]), ("waits: a short card job runs",
+                                                             f"waits: its tree runs job {x['id']} (one job a tree)"))
+        # (X done: Y starts - its build phase, then its own card phase)
+        grants, _ = jobs.pick([y], [], None)
+        self.assertEqual([(g["id"], g["holds"]) for g in grants], [(y["id"], ["build"])])
+
+    def test_a_build_job_of_the_tree_waits_behind_the_pair_too(self):
+        x = self.card(1, holds=[], want="card")
+        build = jobs.new_job(jobs.job_id("20261208T103904.000000Z", 2375704), "test", self.T, x["tips"], ["--code"], "toy", "at")
+        grants, waits = jobs.pick([build], [x, self.busy()], None)   # (X waits for the card)
+        self.assertEqual(waits[build["id"]], f"waits: its tree runs job {x['id']} (one job a tree)")
+        self.assertTrue(jobs.between_phases(x))   # (still cancellable between its phases: `job.sh cancel` frees the tree)
+
+    def test_a_land_step_in_the_trunk_waits_behind_the_pair(self):
+        x = self.card(1, holds=[], want="card")
+        land = dict(jobs.new_job("L", "land", "/w/lane", x["tips"], [], "toy", "at"), ptree=self.T, holds=["land"],
+                    want="build", trunk_step="land")
+        grants, waits = jobs.pick([], [x, land, self.busy()], None)   # (X waits for the card)
+        self.assertEqual(waits[land["id"]], f"waits: its trunk tree runs job {x['id']} (one job a tree)")
+        grants, waits = jobs.pick([], [x, land], None)   # (no deadlock: the card free, X takes it - the landing then its step)
+        self.assertEqual([g["id"] for g in grants], [x["id"]])
+
+    def test_the_two_runners_pair_now_both_answer(self):
+        # the service's own order for the pair of 20261208T103942.593747Z-2375715 / 105117.504522Z-2391990: Y never runs a phase
+        # between X's two, so X's card grant counts no other job's phase - and Y's build at its turn is its own use
+        S = tempfile.mkdtemp(prefix="upg8-pair-")
+        self.addCleanup(shutil.rmtree, S, True)
+        jobd.ensure(S)
+        svc = jobd.Service(S)
+        self.addCleanup(os.close, svc.r)
+        self.addCleanup(os.close, svc.w)
+        x, y = self.card(1), self.card(2)
+        order = []
+        running, pending = [], [x, y]
+        for turn in range(6):   # (the scheduler's turns: grants applied as Service.schedule applies them; the card busy at turn 1)
+            grants, _ = jobs.pick(pending, running + ([self.busy()] if turn == 1 else []), None)
+            for g in grants:
+                j = next(k for k in pending + running if k["id"] == g["id"])
+                if j in pending:
+                    pending.remove(j)
+                    running.append(j)
+                j["holds"] = g["holds"]
+                j.pop("want", None)
+                seen = j.get("tree_use")
+                svc.used(j)
+                order.append((j["id"][-2:], g["holds"][0], None if "build" in g["holds"] else jobs.tree_used(seen, j["tree_use"], 0)))
+                if "build" in g["holds"]:   # (its build phase ends: the build worker given up, the card asked)
+                    j.update(holds=[], want="card")
+                else:                       # (its card phase ends: the job is done)
+                    running.remove(j)
+        self.assertEqual(order, [("01", "build", None), ("01", "card", None), ("02", "build", None), ("02", "card", None)])
+
+
 if __name__ == "__main__":
     unittest.main()
