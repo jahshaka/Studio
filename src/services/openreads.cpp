@@ -103,8 +103,10 @@ void readPlan(db::Connection &conn, Project *project, Reads &reads)
             return;
         }
         // ...AND SO IS ANOTHER BUILD'S SCENE, newer or older (sceneformat::versionRefusal says why each
-        // would be lost).
-        if (const QString other = sceneformat::versionRefusal(doc.object()); !other.isEmpty()) {
+        // would be lost), AND ONE WITHOUT ITS TREE (sceneformat::treeRefusal: it would open empty).
+        QString other = sceneformat::versionRefusal(doc.object());
+        if (other.isEmpty()) other = sceneformat::treeRefusal(doc.object());
+        if (!other.isEmpty()) {
             reads.refusal = QStringLiteral("its scene is %1").arg(other);
             return;
         }

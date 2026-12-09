@@ -114,7 +114,9 @@ iris::ScenePtr SceneReader::readScene(const QString &projectPath, QJsonObject pr
     // FORMAT VERSION (src/io/sceneformat.h). v2 is what this build writes and
     // reads; no conversion from any other exists (FORWARD-ONLY-1), and a blob
     // of any other version never reaches here: the open's reads refuse it
-    // (openreads::readPlan, sceneformat::versionRefusal — STUDIO-HYGIENE-1).
+    // (openreads::readPlan, sceneformat::versionRefusal — STUDIO-HYGIENE-1),
+    // nor does a blob missing its tree (sceneformat::treeRefusal), so the
+    // `rootNode` read below never opens a treeless scene as an empty one.
 
     // THE PARSE'S OWN SPLIT (OPEN-PATH-1: profiled once, named in the open's ledger): the node walk
     // (of which read:mesh / read:material / read:resolvePath), the editor block, the rest pose.

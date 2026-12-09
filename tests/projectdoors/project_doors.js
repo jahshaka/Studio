@@ -33,6 +33,7 @@ function make(dir, rig) {
     rotatedWorld("Doors Newer Row");
     rotatedWorld("Doors Older Row");
     rotatedWorld("Doors Unversioned Row");
+    rotatedWorld("Doors Treeless Row");
     project.create("Doors Source", { template: "empty" });
     scene.addPrimitive("cube");
     scene.addPrimitive("sphere");
@@ -75,13 +76,19 @@ function refuse(dir) {
     console.log("archive scene garbage: " + why);
     assert(why !== null && why.indexOf("cannot be read") >= 0 && why.indexOf("does not parse") >= 0,
            "an archive whose scene does not parse is REFUSED with the parse error");
-    assert(project.list().length === before, "...and no project is made by any of the three");
+    why = refusal(function () { project.importArchive(dir + "/scene_treeless.zip"); });
+    console.log("archive scene treeless: " + why);
+    assert(why !== null && why.indexOf("cannot be read") >= 0 && why.indexOf("missing its tree") >= 0,
+           "an archive whose scene has no tree is REFUSED (a tile that could never open)");
+    assert(project.list().length === before, "...and no project is made by any of the four");
 
-    // THE OPEN REFUSES ANY SCENE BUT ITS OWN FORMAT — newer, older, unversioned — and one that does not parse.
+    // THE OPEN REFUSES ANY SCENE BUT ITS OWN FORMAT — newer, older, unversioned — one that does not parse, and
+    // one missing its tree (it opened as an EMPTY scene, and a save wrote that over the row).
     refusedOpen("Doors Newer Row", ["format version 3", "newer"]);
     refusedOpen("Doors Older Row", ["format version 1", "older"]);
     refusedOpen("Doors Unversioned Row", ["format version 1", "older"]);
     refusedOpen("Doors Corrupt Row", ["does not parse"]);
+    refusedOpen("Doors Treeless Row", ["missing its tree"]);
 
     // THE THREADED ROUTE (the tile's, the import-open's): the same refusal at its first slice, read by
     // project.openRefusal — and NOTHING planned for it: the pinned model's bake is never read.

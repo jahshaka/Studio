@@ -954,6 +954,18 @@ static int caseSceneTree()
         (void)m.set("formatVersion", iris::Value(2));
         refused(m, "a member of another version", "format version 2, made by an older Jahshaka");
     }
+    {
+        iris::Value m = e1;
+        (void)member(m, "scene").erase("tree");
+        refused(m, "a scene with no tree", "no tree");
+    }
+    {   // the CONTROL: the same document with its tree decodes, its nodes there
+        std::string w;
+        iris::format::DecodeReport rr;
+        const iris::ScenePtr s = iris::format::decodeScene(e1, rr, w);
+        SAY(s && s->getRootNode()->childCount() > 0, "CONTROL: the same scene with its tree decodes with %d top-level "
+            "nodes (%s)", s ? s->getRootNode()->childCount() : -1, w.c_str());
+    }
     return failures;
 }
 

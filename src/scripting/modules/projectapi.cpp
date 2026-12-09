@@ -133,7 +133,7 @@ QVector<VerbInfo> ProjectApi::verbs() const
           "after this returns: `world.giStatus().vctBound` says which.\n\n"
           "A SCENE THIS BUILD MUST NOT READ IS REFUSED, nothing opened, before anything of the open is torn "
           "down: a scene blob that does not parse, or one ANOTHER build wrote (a formatVersion that is not this "
-          "build's — newer, older, or none at all) — the error is \"'<name>' could not be opened: <why>\", the same sentence a desktop tile "
+          "build's — newer, older, or none at all), or one missing its tree (no `scene.rootNode`) — the error is \"'<name>' could not be opened: <why>\", the same sentence a desktop tile "
           "or an archive import shows. The world that was open is already closed by then (the close is the "
           "open's first half).",
           Needs::Document },

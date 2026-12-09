@@ -4178,9 +4178,12 @@ bool Database::importProject(const QString &inFilePath, const QString &newSceneG
         return false;
     }
     // ...AND ONE ANOTHER BUILD WROTE (the audit): imported, it would be a tile that can never open here —
-    // the open refuses the same version by the same rule (sceneformat::versionRefusal).
+    // the open refuses the same version, and a scene missing its tree, by the same rules (sceneformat::versionRefusal,
+    // sceneformat::treeRefusal).
     if (!sceneBlob.isEmpty()) {
-        if (const QString other = sceneformat::versionRefusal(parsedScene.object()); !other.isEmpty()) {
+        QString other = sceneformat::versionRefusal(parsedScene.object());
+        if (other.isEmpty()) other = sceneformat::treeRefusal(parsedScene.object());
+        if (!other.isEmpty()) {
             if (whyOut) *whyOut = QStringLiteral("the archive's scene is %1").arg(other);
             return false;
         }

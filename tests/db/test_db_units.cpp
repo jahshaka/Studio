@@ -405,7 +405,7 @@ int main(int argc, char **argv)
                    "depender TEXT, dependee TEXT, id TEXT);"
                    "CREATE TABLE folders (guid TEXT, name TEXT, parent TEXT, count INTEGER, project_guid TEXT, "
                    "date_created TEXT, last_updated TEXT, visible INTEGER);"
-                   "INSERT INTO projects VALUES ('W3', CAST('{\"formatVersion\": 2}' AS BLOB), NULL, '0.9', 'w3-old');"
+                   "INSERT INTO projects VALUES ('W3', CAST('{\"formatVersion\": 2, \"scene\": {\"rootNode\": {\"children\": []}}}' AS BLOB), NULL, '0.9', 'w3-old');"
                    "INSERT INTO assets (guid, type, name, project_guid, parent) VALUES ('w3-asset', 2, 'w3', 'w3-old', 'w3-old')",
                    &e);
             check(!e, QStringLiteral("10: the archive is written %1").arg(QString::fromStdString(e.message)));
