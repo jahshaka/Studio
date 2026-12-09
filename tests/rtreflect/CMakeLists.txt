@@ -368,13 +368,12 @@ if(TARGET jahlab)
     # rtreflect.still_after_stop SPLIT BY PROOF (PHOTON-7 8B B2: the hold at 828 since the stop counts samples - the
     # walk's 1,000-frame window and the path's two windows no longer fit one row): .hold (the walk alone: (a), (a2),
     # (b'), (c), (g); 231 + 500 + 1 frames - the 500-frame span PHOTON-7-9A's (b') law needs) and .path ((d), the walk and the teleport at equal placements at an equal
-    # rest index before the hold - WIN's 500 frames each, the same stated behaviour, per-index determinism; 231 + 2 x 500 +
-    # the bridge).
+    # rest index before the hold - 450 frames each, per-index determinism; 231 + 2 x 450 + the bridge).
     jah_gpu_row(rtreflect.still_after_stop.hold CLASS engine FRAMES 732
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/still_after_stop.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/still_after_stop_hold hold
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    jah_gpu_row(rtreflect.still_after_stop.path CLASS engine FRAMES 1236
+    jah_gpu_row(rtreflect.still_after_stop.path CLASS engine FRAMES 1136
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/still_after_stop.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/still_after_stop_path path
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})

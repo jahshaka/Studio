@@ -30,18 +30,21 @@
 #       hold NO CAPPED TEXEL (the door's refl_rest_capped 0: every texel stopped by its own standard error within its
 #       share of the one-code display budget, sqrt( n_eff ) codes at its pixel - so the displayed SE is under one code
 #       where the neighbours' n_eff match, the stop's own guarantee; a capped one stopped at its count's ceiling);
-#       and THE STOP LAW IN SAMPLES (the final read's M1, the lead's ruling A; the architect's DECISION-release ADDENDUM 2):
-#       a texel still converging needs v_need = v ( e / share )^2 samples to come within its share (its SE e over v
-#       samples: sigma^2 = e^2 v, and sigma^2 / v_need = share^2), taken at rest frame 2N and at every checkpoint the view
-#       decides at (jah_reflect_check.glsl), the pass's largest kept (restNeedMax; zeroed with restStopVMax at a release);
-#       at the checkpoint before its window opens a texel is out of its share, so its need there is over that v; the
-#       window opens one checkpoint (64 samples) on and it stops at the first checkpoint kReflectStopSamples = 300 past
-#       that (320 at the checkpoints) - so THE LAW: the largest v at a stop in the pass (restStopVMax) <= ceil64(
-#       restNeedMax ) + 384. It is a WEAK FORM: it compares two population maxima (the largest stop v against the LARGEST
-#       need), so it reds only a texel that stops past the WORST texel's need + 384, never a light texel that ran long - a
-#       per-texel form needs each texel's own need, which the engine does not publish. The FRAMES the hold takes are not a
-#       stop law (the converging texels share the tail's ray budget, held to its ramp, and a batch ends at a record): see
-#       WIN below;
+#       and THE STOP LAW IN SAMPLES (the final read's M1, the lead's ruling A): at rest frame 2N a texel still converging
+#       needs v_need = v ( e / share )^2 samples to come within its share (its SE e over v samples: sigma^2 = e^2 v, and
+#       sigma^2 / v_need = share^2); its stop window opens at that crossing and closes after kReflectStopSamples = 300
+#       samples AND kReflectStopFrames = 8 frames (jah_reflect_rest.glsl), at most kReflectRestRaysCap = 64 samples a
+#       frame, one frame's batch of overshoot past the 300 - so it stops at v <= v_need + max( 300 + 64, 8 x 64 ) =
+#       v_need + 512, and THE LAW: the largest v at which a texel stopped past 2N (the lab's status restStopVMax) <= the
+#       largest v_need at 2N (restNeedMax) + 512. THE RESIDUALS, named: (i) v_need is the 2N estimate of e (sigma over the
+#       samples a texel holds at 2N, ~150 at 960x540) - a heavy-tailed texel whose e rises after 2N owes more, the stop
+#       law's own delta (kReflectStopSamples' note); (ii) RE-ENTRY: the window's frame count restarts on any frame out of
+#       the share (rq_reflect_temporal.comp's st.stop = 0) while its start (refine.z) stands, so the 512 runs from the LAST
+#       time a texel re-enters its share - which can come well after v_need for a texel whose e wanders across it. And the
+#       law is a WEAK FORM: it compares two population maxima (the largest stop v against the LARGEST need), so it reds
+#       only a texel that stops past the WORST texel's need + 512, never a light texel that ran long (measured 2,638
+#       against 14,227 / 14,739) - a per-texel form needs each texel's own need, which the engine does not publish. The FRAMES the hold takes are not a stop law (the converging texels
+#       share the tail's ray budget, held to its ramp, and a batch ends at a record): see WIN below;
 #   (c) THE MIRROR CONVERGES (PHOTON-7-9A stage 2, the lead's ruling C2; the old "<= 1 code mean change" bar, a picked
 #       number, deleted): the mirror is a fixed estimator (the centre ray, M = 1) - at rest it takes its mean from its
 #       first rest sample and folds k a frame, so a frame's change of a texel's mean has variance sigma^2 k / (v_{t-1} v_t)
@@ -86,8 +89,8 @@
 # SPLIT BY PROOF (PHOTON-7 8B B2, the lead's ruling): the hold now lands at 828 (the stop counts samples), so the
 # 1,000-frame walk window and the path's two windows no longer fit one row under the minute - `hold` runs the walk alone
 # and judges (a), (a2), (b'), (c), (g); `path` runs the walk and the teleport at equal placements and judges (d) alone,
-# on the two windows' last pictures (WIN frames each: WINP below), BOTH HELD before it (the final read's HEAD 4; the
-# row checks it, never assumes it).
+# on the two windows' last pictures (450 frames each), BOTH HELD before it (the final read's HEAD 4: the hybrid holds at
+# window frames ~250-310 here; the row checks it, never assumes it).
 # usage: still_after_stop.sh <jahlab> <work dir> hold|path
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}; PART=${3:?hold or path}
@@ -103,10 +106,7 @@ POSE=1.5,1.8,3.4,1.5,0.5,-3
 # 246 - the margin about 2x. A hold outside WIN is a red to investigate; WIN is NEVER widened to pass (the lead sets it).
 WIN=500
 LAGK=17,24,32,48,64,96   # (a2)'s frames after the stop: from the rest's hand-over (2N / 4 frames) + its 16
-# THE PATH's WINDOWS ARE WIN: the SAME stated behaviour (the hold inside WIN), never a second number - a slower stop reds
-# that product bar and is never met by moving WINP alone (DECISION-stage6-landable round 2 (c)). MEASURED (REFLECT-ESTIMATOR-1
-# stage 6, 2026-12-09, 3 of 3): the teleport holds at window frame 463 - 37 frames (7.4 %) inside WIN - the walk at 411.
-WINP=$WIN
+WINP=450
 if [ "$PART" = path ]; then
 cat > "$WD/run.lab" <<S
 routes gather reflection store
@@ -151,9 +151,6 @@ else:
     # AT THE HOLD: both windows held before the compared frame (the window's last, WINP)
     hw, ht = int(holds.get("walk", -1)), int(holds.get("teleport", -1))
     print("(d) the holds: walk at window frame %d, teleport at %d; the pictures compared at %d" % (hw, ht, win))
-    if ht >= 0 and hw >= 0:
-        print("(d) THE STATED BEHAVIOUR's MARGIN (WIN %d): the teleport held %d frames inside it (%.1f %%), the walk %d"
-              % (win, win - ht, 100.0 * (win - ht) / win, win - hw))
     if not (0 <= hw < win and 0 <= ht < win):
         fails.append("(d) both windows must hold before the compared frame %d (walk %d, teleport %d): two held pictures "
                      "are the law's subject" % (win, hw, ht))
@@ -231,20 +228,19 @@ if rows:
     rest = int(rows[hold]["refl_rest_frames"]) if held else -1
     capped = int(rows[hold]["refl_rest_capped"]) if held else -1
     print("(b') at the hold: %d rest frames; capped texels %d (the door's refl_rest_capped)" % (rest, capped))
-    # (b') THE STOP LAW IN SAMPLES (the header's): the largest v at a stop <= ceil64( the largest need ) + 384, both the
-    # last pass's, published by the lab's `status` after the window (the rest that held)
+    # (b') THE STOP LAW IN SAMPLES (the header's): the largest v at a stop past 2N <= the largest need at 2N + 512, both
+    # this rest's, published by the lab's `status` after the window (the rest that held)
     mn = re.findall(r'"restNeedMax":(-?\d+)', log)
     ms = re.findall(r'"restStopVMax":(-?\d+)', log)
     need = int(mn[-1]) if mn else -1
     stopv = int(ms[-1]) if ms else -1
-    stop_bound = (-(-need // 64)) * 64 + 384
-    print("(b') the stop law in samples: the largest v at a stop %d, the largest need %d, the bound %d "
-          "(ceil64(need) + 384)" % (stopv, need, stop_bound))
+    print("(b') the stop law in samples: the largest v at a stop past 2N %d, the largest need at 2N %d, the bound %d "
+          "(need + 512)" % (stopv, need, need + 512))
     if need <= 0 or stopv <= 0:
         fails.append("(b') the engine published no stop-law words (status restNeedMax %s, restStopVMax %s): the law "
                      "cannot be judged" % (mn[-1] if mn else "absent", ms[-1] if ms else "absent"))
-    elif stopv > stop_bound:
-        fails.append("(b') a texel stopped at v %d, past its stop law's ceil64(need %d) + 384 = %d" % (stopv, need, stop_bound))
+    elif stopv > need + 512:
+        fails.append("(b') a texel stopped at v %d, past its stop law's need %d + 512" % (stopv, need))
     # (b') THE STATED BEHAVIOUR (the header's WIN note): the hold inside WIN - the window frame it lands at, beside WIN
     rest0 = hold - rest if held else -1   # the window frame of the rest's frame 0
     print("(b') the stated behaviour: the hold at window frame %s (the rest began at %d, held at rest frame %d) inside "

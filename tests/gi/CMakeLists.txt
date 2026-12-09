@@ -1669,7 +1669,7 @@ if(TARGET jahlab)
     # frozen walk + L1; NOT RUN behind frozen), each by its split row's name (call 8: OPEN_REDS and intermittent_rows.txt name
     # gi.walk_glass.frozen / .frozen2). Each walk from `rest 1200 held` (every reader held - the glass holds ~1,000 rest
     # frames in since 11-2 (8)); the walks boot on ONE cache's bytes (the live walk's primed cache, restored before each
-    # frozen walk) and start each from ITS OWN published hold + 4 (WALK-HOLD-1: a replayed count was a 3-frame margin).
+    # frozen walk) and start on ONE frame count (the live walk's rest + 4, replayed) - L2 read 2,712 px without the first.
     # Not SHIP (draft B keeps gi.walk_court as gi's row). Frames at photon-7 188268ffc: the rest 828, each walk 903 (the live
     # one + the prime's 7) - the whole row was 2,020 then (HARNESS-3 (f) split it at 600-frame holds).
     jah_gpu_row(gi.walk_glass CLASS engine TOKENS 8 FRAMES 2716 VERDICTS live frozen frozen2
