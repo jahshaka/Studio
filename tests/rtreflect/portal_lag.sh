@@ -23,6 +23,7 @@ rm -rf "$WD"; mkdir -p "$WD/data"
 for run in early late; do
     {
         echo "row aaDesktop 0"
+        echo "routes gather reflection store"   # (the reflection reads the table, the scan the store's escape shares)
         [ "$run" = late ] && echo "arm reflect.portalScanDelay 400"
         echo "camera 2,1.4,2.5,0,0,-1.5"
         echo "frames 30"
