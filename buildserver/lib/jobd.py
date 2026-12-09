@@ -532,16 +532,23 @@ def price_table():
 
 
 def price_child(argv):
-    """`jobd.py price-step <tree> <out.json>` - THE PRICE STEP's child (a fresh process: the tree's own code is imported here,
-    never into the service): the box's run records newer than the table's `through` (a runs file older than it is not opened)
-    folded into the table (prices.fold), written temp + rename; then the tree's BUDGET LAW (its tests/hygiene/row_budget.py
-    `over`, the law's one definition - TEST-COST-1 call 5) over its build's ctest inventory (its scripts/gate_graph.py
-    ctest_inventory) at those prices. Writes {"table", "folded", "over": [[row, price, budget]] | None, "verdicts": {row: [v]} (the
-    sessions' declared verdicts of the same inventory), "why"}; exit 0."""
+    """`jobd.py price-step <tree> [--ran <ran.json>] <out.json>` - THE PRICE STEP's child (a fresh process: the tree's own code is
+    imported here, never into the service): the box's run records newer than the table's `through` (a runs file older than it
+    is not opened) folded into the table (prices.fold), written temp + rename; then the tree's BUDGET LAW (its
+    tests/hygiene/row_budget.py `over`, the law's one definition - TEST-COST-1 call 5) over its build's ctest inventory (its
+    scripts/gate_graph.py ctest_inventory) at the prices THE JOB is judged at (prices.judged, SERVER-UPG-9): a row it RAN at its
+    own run's seconds (`--ran`'s {"ran": [rows], "secs": {name: s} - a card job's junit - or null: the gate's records of the
+    call at "tip" since "since", prices.own_prices}), every other row at the table's. Writes {"table", "folded", "over": [[row,
+    price, budget]] | None, "verdicts": {row: [v]} (the sessions' declared verdicts of the same inventory), "why"}; exit 0."""
     import importlib.util
     import prices
     import util
-    tree, out = argv[0], argv[1]
+    tree, out = argv[0], argv[-1]
+    job = {}
+    if len(argv) == 4 and argv[1] == "--ran":
+        with open(argv[2]) as f:
+            job = json.load(f)
+    job_since = prices.ts_of({"ts": job.get("since")})
     path = price_table()
     try:
         with open(path) as f:
@@ -550,6 +557,8 @@ def price_child(argv):
         table = prices.parse("")
     runs = local.path("runs", lead=LEAD)
     since = table["through"].timestamp() - 1 if table["through"] else None
+    if since is not None and job_since is not None and job.get("secs") is None:   # (the job's own records: from its start)
+        since = min(since, job_since.timestamp() - 1)
     recs = []
     for name in sorted(os.listdir(runs)) if os.path.isdir(runs) else []:
         p = os.path.join(runs, name)
@@ -577,7 +586,12 @@ def price_child(argv):
         rb = importlib.util.module_from_spec(sp)
         sp.loader.exec_module(rb)
         tests = json.loads(gate_graph.ctest_inventory(util.build_dir_of(tree))[0] or "{}").get("tests", [])
-        res["over"] = [list(x) for x in rb.over(tests, prices.prices(new))]
+        ran = job.get("ran")
+        own = job.get("secs")
+        if ran is not None and own is None:
+            own = prices.own_prices(recs, job.get("tip"), job_since, ran)
+        res["over"] = [list(x) for x in rb.over(tests, prices.judged(prices.prices(new), None if ran is None else set(ran),
+                                                                     own or {}))]
         for t in tests:   # (a session's DECLARED verdicts, JAH_VERDICTS as the law reads them: a claimed `<row>.<v>` is one of these)
             vs = {x["name"]: x["value"] for x in t.get("properties", [])}.get("JAH_VERDICTS") or []
             if vs:
@@ -901,12 +915,13 @@ class Service:
         try:
             if requeue:
                 for k in ("child", "started", "holds", "want", "rec", "landing", "said", "tree_use", "stamp_before", "ptree",
-                          "trunk_step"):
+                          "trunk_step", "junit_run"):
                     j.pop(k, None)
                 relocate(self.S, j["id"], "running", "restart", j)
             else:
                 j["ended"] = now_iso()   # (the report's run time: started -> ended)
-                for k in ("holds", "want", "rec", "landing", "said", "tree_use", "stamp_before", "ptree", "trunk_step"):
+                for k in ("holds", "want", "rec", "landing", "said", "tree_use", "stamp_before", "ptree", "trunk_step",
+                          "junit_run"):
                     j.pop(k, None)
                 finish(self.S, j, jobs.result_text(head, ([j["waited"]] if j.get("waited") else []) + body, log))
         finally:   # (a fault of the spool never leaves the worker taken)
@@ -941,7 +956,9 @@ class Service:
             if ended:
                 return ended[0], pre + ended[1], ended[2]
             head, body, again, ran = self.card(j, log)
-            return head, pre + body + self.price_step(j, log, tree, mine=ran)[1], again
+            run = j.get("junit_run")
+            return head, pre + body + self.price_step(j, log, tree, mine=ran, ran=None if run is None else set(run),
+                                                      secs={r: s for r, s in (run or {}).items() if s is not None})[1], again
         recs = [r for r in listed_specs() if r.get("worktree")]
         st, why = jobs.spec_of_tree([dict(r, worktree=canon(r["worktree"])) for r in recs], tree)
         if not st:
@@ -963,7 +980,9 @@ class Service:
         if rc == STOPPED and self.stopping:
             return None, [], True
         if "card" in jobs.phases(j):   # (THE PRICE STEP after every card job: the OVER rows of its call's own selection listed)
-            body = body + self.price_step(j, log, tree, mine=set((j.get("rec") or {}).get("selected") or []))[1]
+            rec = j.get("rec") or {}
+            body = body + self.price_step(j, log, tree, mine=set(rec.get("selected") or []), ran=rec.get("ran_rows"),
+                                          tip=rec.get("tip"))[1]
         return head, pre + body, False
 
     def call(self, j, log, tree, spec, args, judge_declared=False):
@@ -1064,14 +1083,20 @@ class Service:
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-rows", tree, blog, rf], log, tree).wait()
         return rc, ([f"rows' targets: {len(rows)} row(s), build exit {rc} ({blog})"] if rc else []), rows
 
-    def price_step(self, j, log, tree, own=None, mine=None):
+    def price_step(self, j, log, tree, own=None, mine=None, ran=None, secs=None, tip=None):
         """THE PRICE STEP after a card job (price_child): (red, lines) - prices.over_lines of its answer (`mine`: the rows the job
         ran or served, None the full job's every row; `own`: a land job's lane's own rows, the check's call record - then a price
         DECLARED in lead main's committed OPEN_REDS and not reached by the lane's diff is listed DECLARED; an own row over its
-        budget is RED, no declared door: prices.over_lines); a step that did not answer is said, never a verdict."""
+        budget is RED, no declared door: prices.over_lines); a step that did not answer is said, never a verdict. `ran` (the rows
+        THIS JOB RAN: SERVER-UPG-9) are judged on its own run - `secs` {row: seconds} (a card job's junit), else the gate's
+        records of its call at `tip` (the call record's) since the job started; None: every row at the table's price."""
         import prices
         out = os.path.join(self.S, "logs", j["id"] + ".prices.json")
-        rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "price-step", tree, out], log, tree).wait()
+        rf = os.path.join(self.S, "logs", j["id"] + ".ran.json")
+        with open(rf, "w") as f:
+            json.dump({"ran": None if ran is None else sorted(ran), "secs": secs, "tip": tip, "since": j.get("started")}, f)
+        rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "price-step", tree, "--ran", rf, out], log,
+                        tree).wait()
         try:
             with open(out) as f:
                 o = json.load(f)
@@ -1113,6 +1138,8 @@ class Service:
         finally:
             subprocess.run([rig, "down" if started else "release"], cwd=tree, capture_output=True, env=env, stdin=subprocess.DEVNULL)
         cases = junit_cases(junit) if junit else None
+        if cases is not None:
+            j["junit_run"] = junit_run(cases)   # (the price step's: the rows this job ran, at its own seconds)
         head, body = jobs.card_verdict(rc, cases, bool(junit))
         return head, body, False, {c[0] for c in cases or []}
 
@@ -1148,7 +1175,7 @@ class Service:
             pass
         if rc or inv is None:
             return f"NO VERDICT: the inventory's names (`spec.sh test {spec} --inventory --list --names` exit {rc})", trunk + pre, False
-        results = []
+        results, ran, tip = [], set(), None
         for name, args in jobs.full_plan(inv):
             if not self.take(j, "card"):
                 return None, [], True
@@ -1156,9 +1183,11 @@ class Service:
             self.release(j, "card")
             if rc == STOPPED and self.stopping:
                 return None, [], True
-            results.append((name, h, list((j.get("rec") or {}).get("reds") or [])))
+            rec = j.get("rec") or {}
+            results.append((name, h, list(rec.get("reds") or [])))
+            ran, tip = ran | set(rec.get("ran_rows") or []), rec.get("tip") or tip
         head, body = jobs.full_verdict(results)
-        body = body + self.price_step(j, log, tree)[1]   # (every OVER row listed)
+        body = body + self.price_step(j, log, tree, ran=ran, tip=tip)[1]   # (every OVER row listed)
         reds = sorted({r for _, h, rr in results if h == "RED" for r in rr})
         _, eo = step("end", "--tip", o["tips"]["studio"], "--reds", ",".join(reds),
                      "--state", "incomplete" if head.startswith("NO VERDICT") else "complete")
@@ -1249,7 +1278,8 @@ class Service:
                         own = rec.get("selected") or []
                         unknown = ["prices: the check's call record names no `own` (the lane's added and changed rows could not "
                                    "be read) - every row the check selected is judged the lane's own"]
-                    red, said = self.price_step(j, log, tree, set(own), set(rec.get("selected") or []))
+                    red, said = self.price_step(j, log, tree, set(own), set(rec.get("selected") or []), ran=rec.get("ran_rows"),
+                                                tip=rec.get("tip"))
                     said += unknown
                     # THE CLAIMED PRICE REDS (REDS-SYSTEM-1 stage 3 walk 5): the claims the check OWED to this step, judged on its
                     # answer, moved into the landing record's maps (the `end` step reads the record from this job's spool record)
@@ -1331,7 +1361,8 @@ LOOK_PY = ("import sys; sys.path.insert(0, sys.argv[1]); import queue; "
 
 
 def junit_cases(path):
-    """[(row, status, message)] of a ctest --output-junit file; None when it is missing or unreadable (no result)"""
+    """[(row, status, message, seconds)] of a ctest --output-junit file (seconds: its `time`, None unread); None when it is
+    missing or unreadable (no result)"""
     import xml.etree.ElementTree as ET
     try:
         root = ET.parse(path).getroot()
@@ -1340,8 +1371,19 @@ def junit_cases(path):
     out = []
     for tc in root.iter("testcase"):
         f = tc.find("failure")
-        out.append((tc.get("name"), tc.get("status") or "", f.get("message", "") if f is not None else ""))
+        try:
+            s = float(tc.get("time"))
+        except (TypeError, ValueError):
+            s = None
+        out.append((tc.get("name"), tc.get("status") or "", f.get("message", "") if f is not None else "", s))
     return out
+
+
+def junit_run(cases):
+    """THE ROWS A CARD JOB RAN, its own run's seconds (SERVER-UPG-9): {row: seconds | None} of its junit `cases` (junit_cases) -
+    each row ctest RAN (status `run`: passed, or `fail`), its seconds when it PASSED (a price is a PASS's - prices.fact_seconds),
+    else None (ran, no price of its own: never judged at another run's)"""
+    return {c[0]: (c[3] if c[1] == "run" and len(c) > 3 else None) for c in cases or [] if c[1] in ("run", "fail")}
 
 
 def committed_declared():

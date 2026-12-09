@@ -111,16 +111,8 @@ def fold(table, records):
             newest[n] = version_of(r)
     for _, r in recs:
         n = name_of(r)
-        if not n or version_of(r) != newest[n] or r.get("verdict") != "PASS":
-            continue
-        inframe = r.get("inframe")
-        if inframe is None and r.get("arm"):
-            inframe = row_inframe.get((r.get("suite"), r.get("run")))
-        if not (inframe == 0 or r.get("coldRow")):
-            continue
-        try:
-            s = float(r.get("seconds"))
-        except (TypeError, ValueError):
+        s = fact_seconds(r, row_inframe)
+        if not n or version_of(r) != newest[n] or s is None:
             continue
         if n not in best or s < best[n][0]:
             best[n] = (s, newest[n], str(r.get("run") or "-"))
@@ -136,9 +128,59 @@ def fold(table, records):
     return {"env": env, "through": recs[-1][0], "rows": rows}
 
 
+def fact_seconds(r, row_inframe):
+    """a record's seconds when it is a PRICE's FACT (call 4: a PASS with no in-frame compile unless the row is COLD; an arm counts
+    no compiles of its own - `row_inframe` {(suite, run): inframe} of the row records answers for it), else None"""
+    if r.get("verdict") != "PASS":
+        return None
+    inframe = r.get("inframe")
+    if inframe is None and r.get("arm"):
+        inframe = row_inframe.get((r.get("suite"), r.get("run")))
+    if not (inframe == 0 or r.get("coldRow")):
+        return None
+    try:
+        return float(r.get("seconds"))
+    except (TypeError, ValueError):
+        return None
+
+
 def prices(table):
     """{name: seconds} of a parsed table (the form row_budget.over takes)"""
     return {n: s for n, (s, _, _) in table["rows"].items()}
+
+
+# A JOB's OWN RUN (SERVER-UPG-9; card job 20261209T182826.757426Z-666739 ran tooling.warm_off_taken in 5.60 s and was answered
+# `OVER 10.18 > 10`: the table's one line a row is the NEWEST version of ANY tree - fold's `newest` - and that was another lane's
+# run of the row's old code; a bare-ctest card job writes no record at all): a row THE JOB RAN is judged on this job's own run
+# of it, at its tree; the box's table answers only for the rows the job SERVED.
+def own_prices(records, tip, since, ran):
+    """{name: seconds} of THIS JOB's OWN RUN from the gate's records (a test, land or full job's call: gate_runlog writes them):
+    each of a row in `ran` (the call record's `ran_rows`) or one of its verdicts `<row>::<v>` (name_of), at the call's studio
+    `tip` (its record's `tip`, a prefix of the record's tip.studio), at or after `since` (the job's start, a datetime), of this
+    box's priced build type - the LOWEST of its price facts (fact_seconds) there. A record of another tree or time never counts."""
+    ran = set(ran or ())
+    recs = [r for r in records if isinstance(r, dict) and r.get("source") == "run" and build_type_of(r) == PRICED_BUILD_TYPE
+            and tip and str((r.get("tip") or {}).get("studio") or "").startswith(tip)
+            and ts_of(r) and since and ts_of(r) >= since and str(r.get("suite") or "") in ran]
+    row_inframe = {(r.get("suite"), r.get("run")): r.get("inframe") for r in recs if not r.get("arm")}
+    own = {}
+    for r in recs:
+        n, s = name_of(r), fact_seconds(r, row_inframe)
+        if n and s is not None and (n not in own or s < own[n]):
+            own[n] = s
+    return own
+
+
+def judged(table, ran, own):
+    """THE PRICES A JOB IS JUDGED AT ({name: seconds}, row_budget.over's form): a name of a row the job RAN (the row's own and
+    its verdicts' `<row>::<v>`) at `own` alone - this job's own run (own_prices, or a card job's junit seconds) - never at
+    `table` (prices(): the box's newest record of any tree); every other name - a row the job SERVED or did not select - at
+    the table's. `ran` None (a job that cannot say what it ran): the table's."""
+    if ran is None:
+        return dict(table)
+    out = {n: s for n, s in table.items() if n.split("::", 1)[0] not in ran}
+    out.update({n: s for n, s in own.items() if n.split("::", 1)[0] in ran})
+    return out
 
 
 def declared_names(decl):
