@@ -405,6 +405,15 @@ def env_fields(build):
         return _ENV[build]
     ov = os.environ.get("JAH_ENV_FINGERPRINT")
     if ov is not None:
+        # A FED FINGERPRINT IS A TOY's INPUT, NEVER A REAL CALL's (TEST-COST-1 E1; FINAL-READ-b3d361954.md item 1's class): with
+        # the records' root the box's own (no toy's JAH_RUN_LOG_DIR / JAH_LOCAL_ROOT elsewhere), a box-wide export would key
+        # every real record and serve on a toy environment with no line - REFUSED (exit 2) before anything is read or written
+        real = os.path.join(workspace_root(), "local", "runs")
+        if os.path.realpath(log_dir()) == os.path.realpath(real):
+            print(f"gate_runlog: REFUSED (exit 2): JAH_ENV_FINGERPRINT is set ({ov!r}) on a REAL call - the records' root is the "
+                  f"box's own ({real}); a fed environment is a toy's input (CODING_RULES § 6): unset it, or a toy names its own "
+                  "JAH_RUN_LOG_DIR", file=sys.stderr, flush=True)
+            sys.exit(2)
         got = dict(kv.split("=", 1) for kv in ov.split(",") if "=" in kv)
         f = {k: got.get(k, "-") for k in ENV_FIELDS}
     else:

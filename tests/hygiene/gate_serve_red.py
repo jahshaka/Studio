@@ -29,6 +29,12 @@ class Reach:
 # THE ENVIRONMENT (WORKFLOW-STREAMLINE-1 5.3): the records' and now's fingerprint, made by the tree's own gate_runlog from faked
 # fields (JAH_ENV_FINGERPRINT: the box never read) - the card's hash (every field) and the CPU's (the compiler and Qt)
 import gate_runlog as grl  # noqa: E402
+import subprocess  # noqa: E402
+import tempfile  # noqa: E402
+
+# the toy's OWN records' root (a fed fingerprint is refused under the box's: TEST-COST-1 E1, the last law below)
+RUNS = tempfile.mkdtemp(prefix="serve-red-runs-")
+os.environ["JAH_RUN_LOG_DIR"] = RUNS
 
 
 def fp(**kw):
@@ -288,5 +294,21 @@ open(os.path.join(t, "parent", "build-linux", "tests", "s", "row.js"), "a").writ
 if gg.data_set(rowj("parent"), gg.build_roots(parent), {})["hash"] == dh[0]:
     fails.append("a configured copy's real change does not move the data hash")
 shutil.rmtree(t, ignore_errors=True)
+# A FED FINGERPRINT IS A TOY's INPUT, NEVER A REAL CALL's (TEST-COST-1 E1; FINAL-READ-b3d361954.md item 1's class): the tree's
+# gate_runlog asked for the environment with JAH_ENV_FINGERPRINT set and the records' root the box's own (no JAH_RUN_LOG_DIR /
+# JAH_LOCAL_ROOT) REFUSES, exit 2, naming the knob; the control - the same ask under the toy's own JAH_RUN_LOG_DIR - answers the
+# fed fields, exit 0. (red before: the real call answered the fed card)
+ask = ["python3", "-I", "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import gate_runlog as g; "
+       "print(g.env_fields('/nonexistent')['driver'])", os.path.join(src, "scripts")]
+real_env = {k: v for k, v in os.environ.items() if k not in ("JAH_RUN_LOG_DIR", "JAH_LOCAL_ROOT")}
+r1 = subprocess.run(ask, env=dict(real_env, JAH_ENV_FINGERPRINT="driver=fed"), capture_output=True, text=True)
+r2 = subprocess.run(ask, env=dict(real_env, JAH_ENV_FINGERPRINT="driver=fed", JAH_RUN_LOG_DIR=RUNS), capture_output=True, text=True)
+if r1.returncode == 2 and "REFUSED (exit 2): JAH_ENV_FINGERPRINT" in r1.stderr and r2.returncode == 0 and r2.stdout.strip() == "fed":
+    print("ok   a fed fingerprint under the box's records' root: REFUSED exit 2; under the toy's own root: the fed fields (the control)")
+else:
+    fails.append("the fed fingerprint's refusal: real rc %d %r %r / toy rc %d %r" % (r1.returncode, r1.stdout.strip(),
+                 r1.stderr.strip()[:200], r2.returncode, r2.stdout.strip()))
+    print("FAIL " + fails[-1])
+shutil.rmtree(RUNS, ignore_errors=True)
 print("gate.serve_red:", "FAIL (%d)" % len(fails) if fails else "PASS")
 sys.exit(1 if fails else 0)
