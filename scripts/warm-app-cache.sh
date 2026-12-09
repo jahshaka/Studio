@@ -553,7 +553,8 @@ prime_publish() {   # <row> <line>: a row this call PRIMED, its stamp written - 
     # each path's bytes into its one stored copy FIRST (the row's entry names only what is stored), over the last copy
     while IFS= read -r rel; do
         pe=$(path_entry "$rel"); nxt="$pe.pub.$$"; rm -rf "${nxt:?}"
-        mkdir -p "$nxt/files/$(dirname "$rel")" && cp -a "$BUILD/$rel" "$nxt/files/$rel" && install_dir "$nxt" "$pe" ||
+        mkdir -p "$nxt/files/$(dirname "$rel")" && cp -a "$BUILD/$rel" "$nxt/files/$rel" && seed_env "$rel" > "$nxt/env" &&
+            install_dir "$nxt" "$pe" ||
             { rm -rf "${tmp:?}" "${nxt:?}"; return 0; }
     done < "$tmp/paths"
     cp "$COLD_SDIR/$1.driver-key.inputs" "$tmp/stamp.inputs" && cp "$COLD_SDIR/$1.driver-key" "$tmp/stamp" &&
@@ -584,6 +585,55 @@ state_take() {   # the cold rows this tree has not primed at their stamp: each w
             touch -c "$e" && got="$got $row"   # (-c: an entry evicted meanwhile is never re-made as a file)
     done < "$COLDROWS"
     [ -n "$got" ] && echo "warm-app-cache: TAKEN from the box's state at the cold key $CKEY:$got - no boot, no card"
+    return 0
+}
+# THE COLD PRIME's SEED (TEST-COST-1 stage A, the lead's ruling (3) 2026-12-09; the baseline: a fresh tree's first prime at a
+# new cold key ran ~100 s a row on an EMPTY driver cache, 927 s for 36 rows, against 159 s on a tree that carried its own):
+# a cold row about to be PRIMED whose private driver cache in this tree holds nothing STARTS from the box's newest stored
+# copy of THE SAME PATH (state/cold-files/*/files/<path>, any cold key) - copied in, never linked. ITS LAWS: (1) the seed is
+# only a START - the prime still runs to its end and is stamped only by its own PRIMED run (cold_boot); seeding writes no
+# stamp and publishes nothing; (2) a copy recorded at another driver, card or path is REFUSED - each stored copy carries its
+# environment (<entry>/env: seed_env, written at its publish) and only an equal one seeds; a copy with no record (published
+# before the record existed) is refused; (3) a row's verdict is never served from it (no stamp, so the row stays cold at its
+# own check until its prime ran). Only the *CACHE*PATH* driver caches seed; a startup seed (tree-key.txt) never does.
+seed_env() {   # <path>: the environment a stored copy of <path> is good for - the GPU (name, driver), its PCI id, the path
+    printf 'gpu %s\npci %s\npath %s\n' "$(gpu_line | sed 's/^gpu //')" \
+        "${JAH_SEED_PCI:-$(nvidia-smi --query-gpu=pci.device_id --format=csv,noheader 2>/dev/null | head -1)}" "$1"
+}
+cold_paths() {   # <line>: the row's declared private driver caches (its *CACHE*PATH* values under the build), present or not
+    local f a v d
+    readarray -t -d $'\t' f < <(tree_neutral "$1")
+    for a in "${f[@]:2}"; do
+        for v in $(printf '%s' "$a" | tr '\037' '\n'); do
+            case "$v" in *CACHE*PATH*=*) d=${v#*=}; case "$d" in "<build>"/*) echo "${d#<build>/}" ;; esac ;; esac
+        done
+    done
+    return 0
+}
+cold_seed() {   # <rows>: each named row's empty driver caches seeded from the box's newest stored copy at an equal environment
+    [ -n "$STATE" ] && [ -d "$STATE/cold-files" ] || return 0
+    local line row rel want e best bt t seeded="" done_=$'\n'
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        row=${line%%$'\t'*}
+        case " $1 " in *" $row "*) ;; *) continue ;; esac
+        while IFS= read -r rel; do
+            [ -n "$rel" ] || continue
+            case "$done_" in *$'\n'"$rel"$'\n'*) continue ;; esac
+            done_="$done_$rel"$'\n'
+            prime_carries "$BUILD" "$rel" && continue   # this tree's own bytes: the prime runs on them
+            want=$(seed_env "$rel"); best=""; bt=0
+            for e in "$STATE"/cold-files/*/; do
+                e=${e%/}
+                [ -f "$e/env" ] && [ "$(cat "$e/env")" = "$want" ] && prime_carries "$e/files" "$rel" || continue
+                t=$(stat -c %Y "$e"); [ "$t" -gt "$bt" ] && { bt=$t; best=$e; }
+            done
+            [ -n "$best" ] || continue
+            take "$best/files/$rel" "$BUILD/$rel" && seeded="$seeded $row:$rel(${best##*/})"
+        done < <(cold_paths "$line")
+    done < "$COLDROWS"
+    [ -n "$seeded" ] && echo "warm-app-cache: SEEDED from the box's newest stored copy of the same path (an equal driver, card" \
+        "and path; another cold key) - a START only, each prime still runs and stamps itself:$seeded"
     return 0
 }
 # THE SEEDED LIBRARY TEMPLATE (TEST-STREAMLINE-1 3a item 5; tests/support/seed_home.sh): the 17 shipped meshes' library,
@@ -969,6 +1019,7 @@ cold_boot() {
          "row(s) on $DISPLAY, one at a time, each its own hold, uncapped (to the call's end, $(( deadline - $(date +%s) )) s from" \
          "now; each row's card wait at most ${WAIT} s), expected ~$(printf '%.0f' "$expect") s by the rows' prices" \
          "(${ptable}${unpriced:+; unpriced:$unpriced}): $names"
+    cold_seed "$names"
     t0=$(date +%s)
     ( H="$TESTS/warm-cold-home"; rm -rf "$H"; mkdir -p "$H"
       HOME="$H" JAH_WARM_KEY="$KEY" JAH_COLD_ONLY="$names" JAH_COLD_WAIT="$WAIT" JAH_COLD_CTEST_DIR="$BUILD" env -u __GL_SHADER_DISK_CACHE $(cov_env cold-on) nice -n 10 \
