@@ -594,8 +594,11 @@ state_take() {   # the cold rows this tree has not primed at their stamp: each w
 # only a START - the prime still runs to its end and is stamped only by its own PRIMED run (cold_boot); seeding writes no
 # stamp and publishes nothing; (2) a copy recorded at another driver, card or path is REFUSED - each stored copy carries its
 # environment (<entry>/env: seed_env, written at its publish) and only an equal one seeds; a copy with no record (published
-# before the record existed) is refused; (3) a row's verdict is never served from it (no stamp, so the row stays cold at its
-# own check until its prime ran). Only the *CACHE*PATH* driver caches seed; a startup seed (tree-key.txt) never does.
+# before the record existed) is refused; (3) a row's verdict is never served from it: cold_boot removes the OLD stamp of
+# every row it is about to prime BEFORE the seed and the runner, so a row stays cold at its own check until its prime ran to
+# its end (a stamp at the current cold key whose bytes had gone read warm on the seeded bytes - or on a crashed prime's own
+# partial bytes - when that prime crashed or was cut: the final read of 38bbe4b50; H7 laws 3b and 3c).
+# Only the *CACHE*PATH* driver caches seed; a startup seed (tree-key.txt) never does.
 seed_env() {   # <path>: the environment a stored copy of <path> is good for - the GPU (name, driver), its PCI id, the path
     printf 'gpu %s\npci %s\npath %s\n' "$(gpu_line | sed 's/^gpu //')" \
         "${JAH_SEED_PCI:-$(nvidia-smi --query-gpu=pci.device_id --format=csv,noheader 2>/dev/null | head -1)}" "$1"
@@ -1019,7 +1022,8 @@ cold_boot() {
          "row(s) on $DISPLAY, one at a time, each its own hold, uncapped (to the call's end, $(( deadline - $(date +%s) )) s from" \
          "now; each row's card wait at most ${WAIT} s), expected ~$(printf '%.0f' "$expect") s by the rows' prices" \
          "(${ptable}${unpriced:+; unpriced:$unpriced}): $names"
-    cold_seed "$names"
+    for r in $names; do rm -f "$COLD_SDIR/$r.driver-key" "$COLD_SDIR/$r.driver-key.inputs"; done   # (a row is stamped only by a
+    cold_seed "$names"                                                                            # prime that ran to its end)
     t0=$(date +%s)
     ( H="$TESTS/warm-cold-home"; rm -rf "$H"; mkdir -p "$H"
       HOME="$H" JAH_WARM_KEY="$KEY" JAH_COLD_ONLY="$names" JAH_COLD_WAIT="$WAIT" JAH_COLD_CTEST_DIR="$BUILD" env -u __GL_SHADER_DISK_CACHE $(cov_env cold-on) nice -n 10 \

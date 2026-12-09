@@ -10,7 +10,8 @@ verbose stream, no GPU, no build, a scratch HOME and run-log dir):
       frame`, a warm PSO-only line) count NOTHING; a row of <build>/tests/test-cold-rows.txt is `coldRow` (DEV_ERRORS 49: six
       rows priced from half-cold runs); and THE COLD JUDGE (c): a TIMEOUT of a row NOT declared COLD whose run compiled in its
       frames is NO VERDICT (`compiled <n> shaders in its frames`), recorded so; inframe 0 is a red; a COLD row's in-frame
-      compiles never make it one; the retry's (JAH_ROW_RETRY) TIMEOUT is a verdict;
+      compiles never make it one; the retry's (JAH_ROW_RETRY) TIMEOUT is a verdict only when its frames compiled nothing - one
+      that compiled again is NO VERDICT, `still cold on its retry` (a TIMEOUT promotes nothing: a red is a result at a WARM input);
   (4) `load` is the box's 1-minute load over the row ($JAH_LOADAVG_FILE's 42.5 here) and `ncpu` our CPUs (the affinity);
   (5) the cap edge (gate_runlog.no_verdict) reads the box's price table, $JAH_ROW_PRICES: unset = no prices, the cap edge never
       fires; a fed table: a row priced at least CAP_EDGE of its cap is NO VERDICT at its TIMEOUT, a cheaper one a red;
@@ -137,11 +138,13 @@ with tempfile.TemporaryDirectory(prefix="runlog-facts-") as tmp:
     c3, c0, cc = (grl.no_verdict("toy.warm", 60.0, 3, False), grl.no_verdict("toy.warm", 60.0, 0, False),
                   grl.no_verdict("toy.cold", 60.0, 3, True))
     os.environ["JAH_ROW_RETRY"] = "1"
-    cr = grl.no_verdict("toy.warm", 60.0, 3, False)
+    cr, cr0 = grl.no_verdict("toy.warm", 60.0, 3, False), grl.no_verdict("toy.warm", 60.0, 0, False)
     os.environ.pop("JAH_ROW_RETRY")
-    want(bool(c3) and c3.startswith("compiled 3 shaders in its frames") and c0 is None and cc is None and cr is None,
+    want(bool(c3) and c3.startswith("compiled 3 shaders in its frames") and c0 is None and cc is None
+         and bool(cr) and cr.startswith("still cold on its retry: compiled 3 shaders") and cr0 is None,
          "(3c) a TIMEOUT: a warm row that compiled 3 in its frames is NO VERDICT; 0 compiles a red; a COLD row's 3 a red; the "
-         "retry's a red (%s; %s; %s; %s)" % (c3, c0, cc, cr))
+         "retry that compiled 3 AGAIN is NO VERDICT (still cold: a TIMEOUT promoted nothing); the retry that compiled 0 a red "
+         "(%s; %s; %s; %s; %s)" % (c3, c0, cc, cr, cr0))
     table = os.path.join(tmp, "prices.txt")
     with open(table, "w") as fh:
         fh.write("# env toy\ntoy.edge 50.0 v run\ntoy.small 10.0 v run\n")
