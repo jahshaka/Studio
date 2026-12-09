@@ -1630,7 +1630,9 @@ endif()
 # gi.card_edge_furnace (GATHER-TRUTH-1 stage 9f item 2) — A CARD's TEXEL AT A CONTACT EDGE HOLDS THE OPEN SURFACE's
 # RADIANCE: jahlab on photon-furnace (a closed box of pure emitters on one Lambert floor, two contact edges placed inside
 # a card texel), the floor's card read at 1 mm .. 10 texels from each edge at rho E within one code; its controls: a hit
-# in a straddling texel, the interior at the law (card_edge_furnace.sh says the law, the controls and the base).
+# in a straddling texel, the interior at the law; and its SEALED CASE (one wall overlapped through the floor, a sky of
+# radiance 4 outside): every texel of the floor's top face holds rho E or nothing (card_edge_furnace.sh says the law,
+# the controls and the base).
 if(TARGET jahlab)
     jah_gpu_row(gi.card_edge_furnace CLASS engine FRAMES 131
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/card_edge_furnace.sh $<TARGET_FILE:jahlab>

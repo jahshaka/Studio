@@ -347,9 +347,12 @@ std::string describeContact()
 // faces on the floor's top face, as photon-room's shell meets. Two edges are placed inside a texel (the grid's lines at
 // -2 + k / 64): wall-x0's inner face at x = -2 + 19.8 / 64, so the floor's texel 19 is open over its last 0.2 (a 3.1 mm
 // sliver: its four quarter-points all covered, f = 0 on the base); wall-z0's at z = -2 + 19.4 / 64, so texel 19 is open
-// over its last 0.6 (two quarter-points open, f = 1/2). The opposite walls mirror them. No lamp; the sky and the sun
-// outside cannot reach in (the shell is closed). gi.card_edge_furnace reads the floor's card along a line from each of
-// the two edges inward. Predicts the floor's radiance rho E.
+// over its last 0.6 (two quarter-points open, f = 1/2). The opposite walls mirror them. THE SEALED CASE (the card-edge
+// decision's addendum 2): wall-x1 is joined OVERLAPPED, as the room shell's slabs are (it runs down through the floor
+// box, its outer face x = 2 flush with the floor's edge), and the sky outside is white, radiance 4: pure emitters reflect
+// none of it, so the inside's closed form is unchanged, and a floor texel lit from outside reads up to 4 rho. No lamp;
+// the sky and the sun cannot reach in (the shell is closed). gi.card_edge_furnace reads the floor's card along a line
+// from each of the two edges inward, and every texel of its top face. Predicts the floor's radiance rho E.
 constexpr float kFurnaceEdgeX = -2.0f + 19.8f / 64.0f, kFurnaceEdgeZ = -2.0f + 19.4f / 64.0f, kFurnaceHeight = 3.4f;
 
 Built buildFurnace(unsigned seed, bool bake)
@@ -364,10 +367,16 @@ Built buildFurnace(unsigned seed, bool bake)
     fixedBox(b, unit, "floor", V(-2.0f, -0.3f, -2.0f), V(2.0f, 0.0f, 2.0f), floorMat);
     fixedBox(b, unit, "ceiling", V(-2.0f, h, -2.0f), V(2.0f, h + 0.3f, 2.0f), glow);
     fixedBox(b, unit, "wall-x0", V(-2.0f, 0.0f, -2.0f), V(xa, h, 2.0f), glow);
-    fixedBox(b, unit, "wall-x1", V(xb, 0.0f, -2.0f), V(2.0f, h, 2.0f), glow);
+    fixedBox(b, unit, "wall-x1", V(xb, -0.3f, -2.0f), V(2.0f, h, 2.0f), glow);   // OVERLAPPED: x = 2 is the floor's edge
     fixedBox(b, unit, "wall-z0", V(xa, 0.0f, -2.0f), V(xb, h, za), glow);
     fixedBox(b, unit, "wall-z1", V(xa, 0.0f, zb), V(xb, h, 2.0f), glow);
-    return b.finish();
+    Built out = b.finish();
+    // THE SKY OUTSIDE: a white colour sky (linear 1) at its Sky Light's gain 4 - a uniform sky of radiance 4 (Engine.h
+    // setEnvironmentLight: every escape holds sky x gain). A texel that gathers from outside the shell reads up to 4 rho.
+    out.doc->skyType = iris::SkyType::SINGLE_COLOR;
+    out.doc->skyColor = iris::SrgbColor(255, 255, 255);
+    out.doc->skyLight()->setPropertyValue("intensity", 4.0f);
+    return out;
 }
 
 void stopFurnace(double, iris::Vec3 &eye, iris::Vec3 &target)
@@ -385,8 +394,9 @@ std::string describeFurnace()
 {
     return "photon-furnace: a closed box of pure emitters (E 1) on one matte Lambert floor (rho 0.50289), the walls "
            "standing on it with two contact edges placed inside a card texel (a 0.2-texel sliver open, f 0 at the quarter "
-           "points; a 0.6-texel part open, f 1/2) - gi.card_edge_furnace's scene: the floor's card reads rho E at every "
-           "distance from a contact. Predicts THE KEEP RULE only: every probe sees >= 2 faces, all kept.";
+           "points; a 0.6-texel part open, f 1/2), one wall joined overlapped through the floor, under a white sky of "
+           "radiance 4 - gi.card_edge_furnace's scene: the floor's card reads rho E at every distance from a contact "
+           "and nothing of the sky. Predicts THE KEEP RULE only: every probe sees >= 2 faces, all kept.";
 }
 
 void stopGlass(double, iris::Vec3 &eye, iris::Vec3 &target)

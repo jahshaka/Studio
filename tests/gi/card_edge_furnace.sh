@@ -11,7 +11,11 @@
 # engine's display quantum: jah_card_view.glsl jahCardMoveReport) at 1 mm, 5 mm, 1, 1.5, 3 and 10 texels from each
 # edge, rho the texel's own albedo and E the emitter wall's card. CONTROLS: at least one hit lies in a texel whose open
 # fraction is under 1 (printed); the 10-texel hits read the law (the interior: off = another defect). The route
-# declared (`routes`). THE BASE (Studio e7f601eda): red at the edges - card_edge_furnace.py prints the numbers.
+# declared (`routes`). THE SEALED CASE (the card-edge decision's addendum 2): one wall joined overlapped through the
+# floor (its outer face flush with the floor's edge, the room shell's joint), a white sky of radiance 4 outside; every
+# texel of the floor's top face (the lab's `cards <file> floor`) reads rho E within a code where it has open surface
+# (the geometry's 218 x 218) and 0 where a wall covers it whole - a texel lit from outside reads neither.
+# THE BASE (Studio e7f601eda): red at the edges - card_edge_furnace.py prints the numbers.
 # usage: card_edge_furnace.sh <jahlab> <work dir>
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}
@@ -25,4 +29,4 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 rc=$?
 grep -E '^LAB (ROUTES|REST|END|FAILED|REFUSED)' "$WD/furnace.log"
 [ $rc -eq 0 ] || { echo "FAIL: jahlab exited $rc"; tail -5 "$WD/furnace.log"; exit 1; }
-exec python3 -I "$HERE/card_edge_furnace.py" judge "$WD/furnace.log"
+exec python3 -I "$HERE/card_edge_furnace.py" judge "$WD/furnace.log" "$WD/root/floor-cards.txt"
