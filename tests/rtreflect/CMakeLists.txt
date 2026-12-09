@@ -417,6 +417,15 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/c2_pair
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.c2_pair PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.portal_lag (PORTAL-LAG-1) - THE SKY PORTAL TABLE LANDS ON THE FRAMES' OWN FRAME: photon-area 160x90, two
+    # sessions, the scan shipped and held 400 ms on its thread (reflect.portalScanDelay) - every scan adopted on the same
+    # lab frame with the same table words; the shipped session waits for none (blocks 0, scans > 0); CONTROL: the held
+    # session's wait counted (portal_lag.sh). Two jahlab sessions of 70 frames.
+    jah_gpu_row(rtreflect.portal_lag CLASS engine FRAMES 140
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/portal_lag.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/portal_lag
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.portal_lag PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.contact (PHOTON-7 stage 6, AB E15 / ONE_PICTURE C3; READ_A findings 1-2) - THE CONTACT MEETS ITS
     # REFLECTION AND NO RAY HITS ITS OWN SURFACE: the post foot's reflection starts at the contact line and its top edge
     # lies where the mirror puts it (the lifted mirror), within 1 px, from

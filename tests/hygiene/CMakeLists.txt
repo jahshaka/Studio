@@ -908,6 +908,14 @@ add_test(NAME source.compute_pace_one_place
 set_tests_properties(source.compute_pace_one_place PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.compute_pace_one_place)
 
+# source.no_polled_future (PORTAL-LAG-1) - NO SERVICE THREAD's ANSWER IS TAKEN ON THE FRAME IT HAPPENS TO FINISH: no
+# `future_status` in irisgl's engine/src, mirror or import (a ratchet: 1 at its base, only falls - at 0 a ban); a future is
+# joined on a frame the frames decide (no_polled_future.py says why). Its negative control first.
+add_test(NAME source.no_polled_future
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/no_polled_future.py" "${CMAKE_SOURCE_DIR}")
+set_tests_properties(source.no_polled_future PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.no_polled_future)
+
 # source.test_arms_unreachable (SHADER-SYSTEM-1): A TEST ARM IS A FIXTURE's DOOR - shaders.asyncFail and
 # frames.incompleteHold carry the TEST flag in kArms, the scripting verb engine.arm refuses them, and no other src/ caller
 # (jahlab's own door apart) sets an arm or calls the fork's _jahFailRequests, and irisgl's own callers (Stillness.cpp's fixed
@@ -1124,7 +1132,7 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.display_guard_toy source.on_demand_rows source.on_demand_toy source.no_box_paths source.brick_list_bounded
     source.feedback_wake_rule source.feedback_pending_carry source.scene_time_one_meaning source.ray_views_cached source.card_report_layout source.ray_loops_bounded source.reflect_one_emission
     source.view_ray_origin source.engine_headers source.script_names source.no_ray_route source.one_lighting_model
-    source.mirror_prune)
+    source.mirror_prune source.no_polled_future)
 jah_builds(none ROWS source.abandon_line_pinned)   # the sources and <build>/tests/test-cold-rows.txt (written at generate time)
 # the warm-up's key of this build (scripts/warm-app-cache.sh --key: the app's printed shader identity; the cold key: it and the staged media; the toys' header copy: the engine's build id):
 jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS tooling.warm_app_cache tooling.warm_fake_boots tooling.warm_short tooling.warm_cold_rows
