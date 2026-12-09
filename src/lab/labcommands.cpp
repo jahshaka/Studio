@@ -88,6 +88,13 @@ const std::vector<VerbDoc> &verbs()
           "sum (the colour before the first Forward+ lamp), each Forward+ lamp's attenuation after its shadow ray and the "
           "colour before the second, the colour before the environment's BRDF with the diffuse and specular environment, "
           "the output before the fog law and after it, its alpha and the fog's lit share - one line a fragment to <file>" },
+        { "storehash", "storehash", 0, 0,
+          "THE STORE's HASH (REFLECT-ESTIMATOR-1 stage 6): the surface cache's lit radiance (every resident card's texels "
+          "by node and index, Scene::readCardRadiance) and every cascade's half store (Scene::giHalfStoreWords), each one "
+          "64-bit hash, now (after `rest N held`: at the hold) - prints LAB STOREHASH and the status carries it as `store`; "
+          "two TEST readbacks, each flushes and blocks" },
+        { "series", "series file|off", 1, 1,
+          "every frame's status line (the `status` JSON) appended to <file> from the next frame drawn; `off` ends it" },
         { "histdump", "histdump file", 1, 1,
           "the reflection's per-texel history count (the state's N / 8 + v, the arm reflect.historyReadback's copy; the "
           "trace's grid, the eyes side by side) as one header line (W H frame) and one row of counts a line to <file> - "
