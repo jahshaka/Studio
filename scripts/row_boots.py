@@ -24,8 +24,9 @@ never cold-on. Boots come in the warm-up's order.
                                   its exit, its one line to run, and no row run. It BUILDS NOTHING (JAH_BUILT_FIRST to the
                                   warm-up): its binaries were built by --build-first before the hold.
   row_boots.py --build-first -- <cmd>   BEFORE A LONG HOLD (rig.sh run; the lead's ruling 27 (b)): when the rows <cmd> runs
-                                  need any boot, the warm-up's binaries (the app, jahlab) built under the box's place
-                                  (row_targets.ensure) - never inside the card's hold. exit 0, 2 a build failed.
+                                  need any boot (a command that names no row: --warm's both pairs), the warm-up's binaries
+                                  (the app, jahlab) built under the box's place (row_targets.ensure) - never inside the
+                                  card's hold. exit 0, 2 a build failed.
   row_boots.py --warm-only -- <cmd>   BEFORE A SHORT HOLD (rig.sh run --short): the same warm-up, then exit with its code -
                                   <cmd> not run. A short hold holds only its row (P1-NRC1-S5: a cold warm-up inside a --short 60
                                   hold held the card 111 s, an OVERRUN charged to its caller); the cold boots each take the
@@ -152,6 +153,10 @@ def build_first(cmd, cwd):
     (row_targets.ensure, under the box's place), and the warm-up inside the hold is told so (JAH_BUILT_FIRST: it builds
     nothing). rc 0 built or nothing to build, 2 a build failed."""
     bd, rows, _, boots = needs(cmd, cwd)
+    if bd is None:   # (a command that names no row: warm()'s branch - it warms both pairs at build_of's build, so their
+        # binaries are built HERE, never booted stale under JAH_BUILT_FIRST: SERVER-UPG-7's FINAL-READ-e0d94e83e)
+        bd = build_of(cmd, cwd)
+        boots = APP_BOOTS + ENGINE_BOOTS if bd else ()
     if boots == ():
         return 0
     exes = [e for e in (os.path.join(bd, "bin", "Jahshaka"), os.path.join(bd, "bin", "jahlab")) if os.path.exists(e)]
