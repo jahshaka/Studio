@@ -1194,6 +1194,14 @@ class Service:
                 step("end", "--state", "none", "--why", "the service stopped: re-queued")
             j.pop("seq", None)
             return None, [], True
+
+        def end(head, body, state, o):
+            nonlocal seq
+            eo = step("end", "--state", state or "none", "--why", head)[1] if seq else {}
+            seq = None
+            lines = [f"landing {j['seq']}: {eo['record']}"] if eo.get("record") else [f"seq {j['seq']}"] if j.get("seq") else []
+            lines += body + j.pop("said", []) + ([eo["restored"]] if eo.get("restored") else [])
+            return head, lines + (red_lines(tree, o.get("rec")) if head == "RED" else []), False
         fixes = jobs.fixes_of(j["args"])
         try:
             for name in jobs.LAND_STEPS:
@@ -1207,6 +1215,11 @@ class Service:
                     j["trunk_step"] = name
                 if w and not self.take(j, w) and name != "warm":   # (from `land` on the job runs to its end: a stop at the
                     return requeue()                                  # warm-up's turn runs it without its worker, as before)
+                held, ptip, tip = self.trunk_held(tree, j.get("ptree")) if name in jobs.TRUNK_GUARDED else (None, None, None)
+                moved = jobs.trunk_guard(name, held, ptip, tip)
+                if moved:   # (THE TRUNK UNMOVED before a long step, its worker just granted: given back, the lane put back)
+                    self.release(j, w)
+                    return end(moved, [], None, {})
                 rc, o = step(name, *(["--fixes", str(fixes)] if name == "dry-run" and fixes is not None else []))
                 if name == "code-whole" and rc == 0 and not self.stopping:
                     # THE CHECK's ROWS' OWN TARGETS ON THE BUILD WORKER, still held (S4: an on-demand `*_asan` row of the check
@@ -1260,18 +1273,61 @@ class Service:
                                              + f" (fix it, or `spec.sh claim {spec} --drop <red>`)", said, "back")
                     else:
                         j.setdefault("said", []).extend(said)
+                if head is None and name in jobs.EARLY:   # THE JUDGEMENT COPIED FORWARD, no worker held (SERVER-UPG-8 (1))
+                    head, body, state = jobs.early_turn(name, *self.early(j, log, tree, spec, name))
                 if head is None:
                     continue
-                eo = step("end", "--state", state or "none", "--why", head)[1] if seq else {}
-                seq = None
-                lines = [f"landing {j['seq']}: {eo['record']}"] if eo.get("record") else [f"seq {j['seq']}"] if j.get("seq") else []
-                lines += body + j.pop("said", []) + ([eo["restored"]] if eo.get("restored") else [])
-                return head, lines + (red_lines(tree, o.get("rec")) if head == "RED" else []), False
+                return end(head, body, state, o)
             return "NO VERDICT: the land steps ended with no verdict", [], False
         except Exception:
             if seq:   # (a landing cut by a fault of the service: its lane back, its door gone, before the NO VERDICT)
                 step("end", "--state", "none", "--why", "the service failed")
             raise
+
+    def early(self, j, log, tree, spec, name):
+        """THE FACTS OF THE JUDGEMENT COPIED FORWARD after the land step `name` (jobs.EARLY; SERVER-UPG-8 (1)) - (exit, facts) for
+        jobs.early_turn, each a verb's RESULT (its exit, its --json, its stdout), run in the spool with no worker held."""
+        out = os.path.join(self.S, "logs", f"{j['id']}.early-{name}.out")
+        spec_sh = os.path.join(LEAD, "scripts", "lead", "spec.sh")
+        if name == "dry-run":   # (the rebase's own refusals, before the build worker it waits for: never a replay - land.py:1152)
+            return self.spawn(j, [spec_sh, "rebase", spec, "--dry-run"], log, self.S, out=out).wait(), {"log": out}
+        if name == "rebase":
+            if tips(tree) == j["tips"]:   # (the lane already held the trunk: the dry-run judged this very tip)
+                return 0, {"moved": False}
+            jf = os.path.join(self.S, "logs", f"{j['id']}.early-rebase.json")
+            rc = self.spawn(j, [spec_sh, "land", spec, "--dry-run", "--json", jf], log, self.S, out=out).wait()
+            try:
+                with open(jf) as f:
+                    res = json.load(f)
+            except (OSError, ValueError):
+                res = None
+            return rc, dict(res if isinstance(res, dict) else {}, moved=True, result=isinstance(res, dict), log=out)
+        verdict = ((j.get("landing") or {}).get("door") or {}).get("verdict")
+        rc = self.spawn(j, [sys.executable, "-I", "-B", "-c", LOOK_PY, LEAD_LIB, verdict or "", j.get("ptree") or ""], log, self.S,
+                        out=out).wait()
+        try:
+            with open(out) as f:
+                look = f.read().strip()
+        except OSError:
+            look, rc = "", rc or 1
+        return rc, {"look": look, "log": out}
+
+    def trunk_held(self, tree, ptree):
+        """(the trunk's tip is under the lane's tip - None: unknown, the trunk's tip, the lane's tip) - jobs.trunk_guard's facts"""
+        if not ptree or not os.path.isdir(ptree):
+            return None, None, None
+        p, t = tips(ptree)["studio"], tips(tree)["studio"]
+        if not p or not t:
+            return None, p, t
+        rc = subprocess.run(["git", "-C", tree, "merge-base", "--is-ancestor", p, t], capture_output=True,
+                            stdin=subprocess.DEVNULL).returncode
+        return {0: True, 1: False}.get(rc), p, t
+
+
+# THE LOOK OWED, the lead's own law (queue.dry_run_look: the dry-run's), asked after the trunk-six step made the trunk's six: its
+# words on stdout, nothing when none is owed. The lead's lib first on the path (its queue.py, never the standard library's queue)
+LOOK_PY = ("import sys; sys.path.insert(0, sys.argv[1]); import queue; "
+           "print(queue.dry_run_look(sys.argv[2] or None, sys.argv[3] or None) or '')")
 
 
 def junit_cases(path):

@@ -154,6 +154,7 @@ class OverLinesOfTheJobsOwnRows(Svc):
         self.svc.release = lambda *a: None
         self.svc.build_phase = lambda *a: (None, [])
         self.svc.rows_step = lambda *a, **k: (0, [], None)
+        self.svc.early = lambda *a: (0, {})   # (SERVER-UPG-8 (1)'s judgements copied forward: all clean here - test_upg8's own)
         self.own = []
         p = mock.patch.object(jobd, "committed_declared", return_value={})   # (lead main's committed table, fed: declares nothing)
         p.start()
