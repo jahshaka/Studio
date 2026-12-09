@@ -109,7 +109,8 @@ exit 0
 APP
 chmod +x "$T/fake-app"
 F=(--app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$T/cold-none")
-# THE COLD ROWS' FAKES (the cold and coldcall parts): a fake that records how it ran and exits with its own red, and a
+# THE COLD ROWS' FAKES (the cold and coldcall parts): a fake that records how it ran and exits with its own red on a cold cache
+# (green on the cache its first run made, as a cold row's law is: E1), and a
 # fake that records its start and end (0.3 s apart: the one-at-a-time law reads their order, not their length)
 CR="$T/cold-rows"; mkdir -p "$T/cwd"; CS="$B/tests/.cold-rows"
 # (their build is a TOY's, $CB: a stamp says warm only when the bytes it names exist - REDS-C5 - so each fake, as a COLD engine
@@ -117,7 +118,7 @@ CR="$T/cold-rows"; mkdir -p "$T/cwd"; CS="$B/tests/.cold-rows"
 toy_tree "$T/ct"; CB="$T/ct/build"; ckey=$("$W" "$CB" --key); S="$CB/tests/s"
 dcl() { printf 'env\t__GL_SHADER_DISK_CACHE_PATH=%s/tests/dc/%s' "$CB" "$1"; }   # <row>: the line's private driver cache words
 DCW='mkdir -p "$__GL_SHADER_DISK_CACHE_PATH/GLCache"; echo b > "$__GL_SHADER_DISK_CACHE_PATH/GLCache/p.bin"'   # a fake's driver cache
-printf '#!/bin/sh\n%s\necho "$PWD|$1|${JAHSHAKA_SHADER_CACHE_DIR:-unset}|${__GL_SHADER_DISK_CACHE:-on}|${JAH_TIER_X:-none}|${JAH_GONE_X:-unset}" > "%s/cold-ran"\necho "FAIL: its own law"\nexit 3\n' "$DCW" "$T" > "$T/coldfx"
+printf '#!/bin/sh\n[ -f "$__GL_SHADER_DISK_CACHE_PATH/GLCache/p.bin" ] && w=1\n%s\necho "$PWD|$1|${JAHSHAKA_SHADER_CACHE_DIR:-unset}|${__GL_SHADER_DISK_CACHE:-on}|${JAH_TIER_X:-none}|${JAH_GONE_X:-unset}" > "%s/cold-ran"\necho run >> "%s/cold-runs"\n[ -n "$w" ] && exit 0\necho "FAIL: its own law"\nexit 3\n' "$DCW" "$T" "$T" > "$T/coldfx"
 chmod +x "$T/coldfx"
 printf 'x.cold\t%s\tJAH_TIER_X=epic photon\x1f-JAH_GONE_X\t%s\t%s\targ1\n' "$T/cwd" "$(dcl x.cold)" "$T/coldfx" > "$CR"
 C=(--app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$CR")
@@ -404,8 +405,9 @@ if want cold; then
 # THE COLD ROWS (cold-on, URGENT #119; SHIP-CUT-2 0b): a row declared COLD makes its own cache, so cold-on runs each listed
 # command once, uncapped, in its row's working directory, the shared-cache variable unset, ONE ROW AT A TIME, EACH ITS OWN HOLD
 # (the lock declared held here: nested, at once), and stamps EACH ROW it judged PRIMED (.cold-rows/<row>.driver-key: the key, the
-# row's line, the built digest). A FAKE cold row records where and how it ran, then exits 3: a row's own red, its run at its end
-# - PRIMED, the red printed.
+# row's line, the built digest). A FAKE cold row records where and how it ran, then exits 3 on its cold cache - a row's own red
+# - and 0 on the cache that run made: its run on that cache, in a second hold, is the prime's verdict (E1: a failed prime never
+# stamps) - PRIMED, the cold run's red printed. (red before E1: one run, "exit 3", PRIMED on the red)
 out=$("$W" "$CB" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
 [ $rc = 3 ] && echo "$out" | grep -q "the cold rows' own caches (cold-on): 1 of 1 to prime: x.cold (no prime recorded)" &&
     ok "a cold row listed, never primed at the key: cold-on cold, the row named, exit 3" || no "cold-on unstamped: '$out' rc $rc"
@@ -415,10 +417,11 @@ out=$(JAH_ROW_PRICES="$T/prices.txt" JAH_GONE_X=1 JAHSHAKA_SHADER_CACHE_DIR=/x _
 echo "$out" | grep -q "^warm-app-cache: booting .* (cold-on): 1 of 1 row(s) on :99, .*, expected ~13 s by the rows' prices (prices.txt): x.cold$" &&
     ok "cold-on says what it will prime before its first hold: the rows, their count, ~13 s by the price file (#204)" ||
     no "cold-on's line (#204): $(echo "$out" | grep 'booting' | head -1)"
-[ $rc = 0 ] && echo "$out" | grep -q '^warm_cold_rows: x.cold: PRIMED - its run [0-9]* s (exit 3; .*its own red, printed: FAIL: its own law' &&
+[ $rc = 0 ] && echo "$out" | grep -q '^warm_cold_rows: x.cold: PRIMED - its run [0-9]* s (exit 0; .*its cold run was RED (exit 3: FAIL: its own law), its run on the cache it made green' &&
+    [ "$(grep -c . "$T/cold-runs" 2>/dev/null)" = 2 ] &&
     [ "$(sed -n 1p "$CS/x.cold.driver-key" 2>/dev/null)" = "$("$W" "$CB" --cold-key)" ] &&   # (the cold rows' own key: TE-WARM-WHY (C))
     [ "$(cat "$T/cold-ran" 2>/dev/null)" = "$T/cwd|arg1|unset|on|epic photon|unset" ] &&
-    ok "cold-on runs the row's command once in its working directory with its args and its test tier (set and unset), the shared cache unset, the driver's cache on; its own red printed, the row PRIMED and stamped" ||
+    ok "cold-on runs the row's command in its working directory with its args and its test tier (set and unset), the shared cache unset, the driver's cache on; its cold run's red printed, run once more on the cache it made - green: PRIMED and stamped" ||
     no "cold-on run: '$out' rc $rc ran: $(cat "$T/cold-ran" 2>&1)"
 out=$("$W" "$CB" --check --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
 [ $rc = 0 ] && [ "$out" = "warm at $ckey" ] && ok "...and the next call reads cold-on warm" || no "cold-on after: '$out' rc $rc"
@@ -462,6 +465,18 @@ out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}
     ok "a prime that ended with ray builds in flight (the engine's abandon line, its own red beside it): NOT PRIMED, exit 1, the call's LAST line names the row, no stamp" ||
     no "an abandoned prime: '$out' rc $rc"
 sed -i '/^a\.cold/d' "$CR"
+# A FAILED PRIME NEVER STAMPS (TEST-COST-1 E1; app.window_answers and engine.build_sets_live were stamped PRIMED red at every new
+# key, landings 117 / 122 / 123): a fake row red on its cold cache AND on the cache its first run made - NOT PRIMED, exit 1, the
+# call's LAST line names it, no stamp, no entry published; both runs ran (red before: one run, PRIMED and stamped on the red)
+printf '#!/bin/sh\n%s\necho run >> "%s/red-runs"\necho "FAIL: its own law, warm or cold"\nexit 3\n' "$DCW" "$T" > "$T/redfx"; chmod +x "$T/redfx"
+printf 'r.cold\t%s\t\t%s\t%s\n' "$T/cwd" "$(dcl r.cold)" "$T/redfx" >> "$CR"
+out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$CB" --tests-dir "$B/tests" "${C[@]}" --only cold-on); rc=$?
+[ $rc = 1 ] && echo "$out" | grep -q '^warm_cold_rows: r.cold: NOT PRIMED - its run ended RED (exit 3, on the cache it made) after [0-9]* s: FAIL: its own law, warm or cold - its cold run exit 3: FAIL: its own law, warm or cold' &&
+    [ "$(echo "$out" | tail -1 | grep -c 'the cold-on boot FAILED after [0-9]* s - A PRIME FAILED, NOT STAMPED: r.cold (its run ended RED: exit 3, on the cache it made)')" = 1 ] &&
+    [ ! -e "$CS/r.cold.driver-key" ] && [ "$(grep -c . "$T/red-runs" 2>/dev/null)" = 2 ] &&
+    ok "a prime red on its cold cache and again on the cache it made: NOT PRIMED, exit 1, the call's LAST line names the row, no stamp (E1)" ||
+    no "a red prime: '$out' rc $rc runs $(grep -c . "$T/red-runs" 2>/dev/null)"
+sed -i '/^r\.cold/d' "$CR"
 # A STALE STARTUP SEED IS RE-MADE BY THE WARM-UP (SHIP-CUT-2 0d): a seed row primed at the key whose own --seed-check says stale
 # (a new Studio build) runs again; it is PRIMED only when its --seed-check says fresh after the run
 # (the fake seeds only under the warm-up's JAH_COLD_PRIME=1, as the real seed row does since SHIP-CUT-2 0d: every PRIMED below is

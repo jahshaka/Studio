@@ -135,7 +135,8 @@
 #   time from the COLD registrations with each row's test tier, tests/CMakeLists.txt _jah_cold_row) once, UNCAPPED (the
 #   call's end, never the 60-s cap), the driver's cache ON, ONE ROW AT A TIME, EACH ITS OWN HOLD (tests/support/
 #   warm_cold_rows.sh; SHIP-CUT-2 0b, URGENT #155: run all at once, a prime died out of GPU memory and was stamped).
-#   A STAMP PER ROW, written only for a run the runner judged PRIMED (it reached its own end; a seed fresh after it) whose
+#   A STAMP PER ROW, written only for a run the runner judged PRIMED (it ended GREEN on the cache it made - a failed prime never
+#   stamps, TEST-COST-1 E1; a seed fresh after it) whose
 #   own state holds bytes (REDS-C5: prime_carries - a COLD engine row's driver cache is its own, tests/CMakeLists.txt
 #   _jah_cold_driver_cache; a stamp whose bytes have gone reads cold):
 #   <tests>/.cold-rows/<row>.driver-key - the COLD key (--cold-key; NOT COVERED: a fork edit outside ShaderCompilePath.txt and
@@ -1063,8 +1064,8 @@ cold_boot() {
         return 1
     fi
     if [ $rc = 1 ]; then
-        echo "warm-app-cache: the cold-on boot FAILED after ${wall} s - A PRIME FAILED, NOT STAMPED: $(grep -E "^warm_cold_rows: .*: NOT PRIMED - (its run CRASHED|the seed is not fresh|its builds ABANDONED|its fixture's setup FAILED)" "$log" |
-             sed -E "s/^warm_cold_rows: ([^:]*): NOT PRIMED - (its run CRASHED|the seed is not fresh after its run|its builds ABANDONED|its fixture's setup FAILED) \(([^)]*)\).*/\1 (\2: \3)/" | tr '\n' ';' | sed 's/;$//; s/;/; /g')" \
+        echo "warm-app-cache: the cold-on boot FAILED after ${wall} s - A PRIME FAILED, NOT STAMPED: $(grep -E "^warm_cold_rows: .*: NOT PRIMED - (its run CRASHED|the seed is not fresh|its builds ABANDONED|its fixture's setup FAILED|its run ended RED)" "$log" |
+             sed -E "s/^warm_cold_rows: ([^:]*): NOT PRIMED - (its run CRASHED|the seed is not fresh after its run|its builds ABANDONED|its fixture's setup FAILED|its run ended RED) \(([^)]*)\).*/\1 (\2: \3)/" | tr '\n' ';' | sed 's/;$//; s/;/; /g')" \
              "- ${n} other row(s) primed and stamped; each row's log in $LOGS/cold-on"
         return 1
     fi
