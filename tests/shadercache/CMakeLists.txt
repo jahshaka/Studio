@@ -235,6 +235,24 @@ jah_gpu_row(shadercache.merge CLASS engine FRAMES 15
          COLD "the caches are the subject - two warm disjoint sets, the merge, a third boot and its control on their own"
          COMMAND test_shader_cache_merge $<TARGET_FILE:jahlab> WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.merge PROPERTIES TIMEOUT 60 LABELS "shadercache")
+# shadercache.property_regenerates (TEST-COST-1 stage A, the warm-up key's guard; test_property_regenerates.cpp says the law):
+# two boots on one cache directory, each its own process - the kArms row atom.discriminate 0 then 1 (an Hlms PASS property
+# of the same datablock); the second compiles in its frames and reads the discriminator's closed-form code, the first (the
+# control) the shaded face. COLD: the cache is the subject.
+add_executable(test_property_regenerates test_property_regenerates.cpp)
+set_target_properties(test_property_regenerates PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_property_regenerates PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_property_regenerates PRIVATE JahshakaEngine)
+add_dependencies(test_property_regenerates JahshakaEngineMedia)
+jah_gpu_row(shadercache.property_regenerates CLASS engine FRAMES 8
+         COLD "the cache is the subject - a decision's two boots on one directory of their own"
+         COMMAND test_property_regenerates WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(shadercache.property_regenerates PROPERTIES TIMEOUT 60 LABELS "shadercache")
 # shadercache.pipeline_guard (SHADER-SYSTEM-1 7.9) - THE PIPELINE CACHE's CRASH GUARD, live (test_pipeline_guard.cpp says
 # the law): four boots on one cache directory, each its own process - prime, the control (nothing planted: accepted), a
 # planted empty marker (guard, the microcode stood, the marker gone), the next boot (accepted). Its display is the one that
