@@ -35,7 +35,7 @@ def fmt(v):
 
 
 def script():
-    lines = ["routes gather reflection cards", "arm cards.force 1", "envcam 0", "rest %d" % REST_CAP]
+    lines = ["arm cards.force 1", "envcam 0", "rest %d" % REST_CAP]
     lines.append("cardat %s 0,0,1" % fmt(EMITTER))
     for _, p, n in points():
         lines.append("cardat %s %s" % (fmt(p), fmt(n)))

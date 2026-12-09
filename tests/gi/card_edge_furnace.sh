@@ -18,7 +18,8 @@ LAB=${1:?jahlab}; WD=${2:?work dir}
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
 rm -rf "$WD"; mkdir -p "$WD"
 HERE=$(cd "$(dirname "$0")" && pwd)
-python3 -I "$HERE/card_edge_furnace.py" script > "$WD/furnace.lab" || { echo "FAIL: the script"; exit 1; }
+{ echo "routes gather reflection cards"   # the route it measures, asserted on the next frame (R16)
+  python3 -I "$HERE/card_edge_furnace.py" script; } > "$WD/furnace.lab" || { echo "FAIL: the script"; exit 1; }
 "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/root" --env photon-furnace --script "$WD/furnace.lab" \
     > "$WD/furnace.log" 2>&1
 rc=$?
