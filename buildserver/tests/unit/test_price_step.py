@@ -179,6 +179,7 @@ def land(case, check, over):
     svc.take = lambda *a: True
     svc.release = lambda *a: None
     svc.rows_step = lambda *a, **k: (0, [], None)
+    svc.early = lambda *a: (0, {})   # (SERVER-UPG-8 (1)'s judgements copied forward: all clean here - test_upg8's own)
     j = jobs.new_job(jobs.job_id("20261207T130001.000000Z", 301), "land", "/t", {"studio": "s" * 40}, [], "toy", "at")
     with mock.patch.object(jobd, "tips", return_value={"studio": "s" * 40}):
         L["head"], L["body"], _ = svc.land(j, os.path.join(S, "logs", "x.log"), "/t", "LANE-X")

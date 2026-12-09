@@ -814,20 +814,71 @@ def kind_class(kind):
     return KIND_CLASS.get(kind, "PAPERWORK")
 
 
-def refusals(objections, on_trunk, parent, trunk):
+def refusals(objections, on_trunk, parent, trunk, ran=()):
     """Step 1's REFUSED lines from a fed `spec.sh land --dry-run --json` RESULT: every REFUSE / NOT CHECKED but a kind a later
-    step makes (STEP_MADE), each its CLASS first, then the objection's own line (gate.line_of's form); and a parent that is not
-    THE TRUNK (the job moves only the trunk). [] passes."""
+    step makes (STEP_MADE, its step not in `ran`: the steps already run - the land gate again at the rebased tip judges `base`),
+    each its CLASS first, then the objection's own line (gate.line_of's form); and a parent that is not THE TRUNK (the job moves
+    only the trunk). [] passes."""
     out = []
     for o in objections or []:
         c, k, t = (list(o) + ["", "", ""])[:3]
-        if c == "WARN" or k in STEP_MADE:
+        if c == "WARN" or (k in STEP_MADE and STEP_MADE[k] not in ran):
             continue
         out.append(f"{kind_class(k)} " + (f"NOT CHECKED: {k} (needs {t})" if c == "NOT CHECKED" else f"{c} {k}: {t}"))
     if not on_trunk:
         out.append(f"PAPERWORK REFUSE parent: the parent {parent} is not the trunk ({trunk or 'none on this box'}): a land job "
                    "moves only the trunk")
     return out
+
+
+# THE LAND JOB FAILS EARLY (SERVER-UPG-8 (1), the agents' audit: 356 min of land-job run in two days ended on what was knowable
+# before the check). After each step that passed, the judgement a LATER step or `spec.sh land` makes is copied to the first point
+# it can be known, with no worker held (Service.early gathers the facts): after the dry-run, `spec.sh rebase --dry-run` (a merge the
+# replay cannot drop, the tree dirty, a live check: its refusal at the rebase step came after the build worker's wait; a CONFLICT
+# stays the rebase step's own - the scratch replay, land.py:1163, the lead's ruling 2026-12-09); after a rebase that MOVED the lane,
+# the land gate again at the rebased tip (`spec.sh land --dry-run --json`: a final read that does not carry by patch identity,
+# done's product, `base` - what `spec.sh land` refused with exit 2 after a 90-min and a 104-min check, landings 98 and 99); after
+# trunk-six, THE LOOK OWED (queue.dry_run_look, the dry-run's own law) now that the trunk's six exists - the dry-run leaves a trunk
+# with no six at its tip to the check (queue.py:979), and every landing leaves the next one so (REDS-C8's 49-min LOOK OWED, seq 95).
+# And before each long step (TRUNK_GUARDED) THE TRUNK UNMOVED: its tip still under the lane's (land.py:568's fast-forward test).
+EARLY = {"dry-run": "`spec.sh rebase --dry-run`", "rebase": "the land gate at the rebased tip", "trunk-six": "the look owed"}
+TRUNK_GUARDED = ("code-whole", "check")
+
+
+def early_turn(step, rc, out):
+    """THE JUDGEMENT COPIED FORWARD after `step` (a key of EARLY) passed land_turn, from its exit `rc` and facts `out`: (None, [],
+    None) - the next step; or (head, body, None) - the job's end (nothing landed or sent back: the lane put back by `end`).
+    dry-run: `spec.sh rebase --dry-run`'s exit (0 goes on, 2 REFUSED - the rebase would refuse, nothing moved). rebase: `moved`
+    False (the lane already held the trunk) goes on; else the gate's RESULT (`result`, `objections`) judged as the dry-run's with
+    `base` no longer excused (refusals, ran=("rebase",)). trunk-six: `look` the LOOK OWED words (empty: none) - REFUSED, PAPERWORK,
+    as the dry-run says it. Any other exit: NO VERDICT (never a red)."""
+    out = out or {}
+    log = [f"its output: {out['log']}"] if out.get("log") else []
+    if step not in EARLY:
+        return None, [], None
+    if step == "rebase" and not out.get("moved"):
+        return None, [], None
+    if (step == "dry-run" and rc not in (0, 2)) or (step == "rebase" and not out.get("result")) or (step == "trunk-six" and rc):
+        return f"NO VERDICT: {EARLY[step]} exit {rc}" + (" and no result" if step == "rebase" else ""), log, None
+    if step == "dry-run":
+        return ("REFUSED: `spec.sh rebase --dry-run` exit 2 - the rebase would refuse (its words below), nothing moved", log, None) \
+            if rc == 2 else (None, [], None)
+    if step == "rebase":   # (the gate's exit 2 is its refusal: the objections decide, as at the dry-run)
+        lines = refusals(out.get("objections"), True, None, None, ran=("rebase",))
+        return ("REFUSED: " + lines[0] + " - at the rebased tip, before any build", lines[1:] + log, None) if lines else (None, [], None)
+    lines = refusals([["REFUSE", "look", out["look"]]], True, None, None) if out.get("look") else []
+    return ("REFUSED: " + lines[0], log, None) if lines else (None, [], None)
+
+
+def trunk_guard(step, held, ptip, tip):
+    """THE TRUNK UNMOVED before a long step (TRUNK_GUARDED; SERVER-UPG-8 (1)): `held` - the trunk's tip `ptip` is an ancestor of the
+    lane's `tip` (git merge-base --is-ancestor; None: unknown, the land step's own test decides as before). None: go on; else the
+    job's NO VERDICT line - `spec.sh land` would refuse NOT A FAST-FORWARD after the build and the check."""
+    if step not in TRUNK_GUARDED or held is not False:
+        return None
+    return (f"NO VERDICT: the trunk moved under the landing - its tip {(ptip or '-')[:12]} is not under the lane's {(tip or '-')[:12]} "
+            f"before {step}: `spec.sh land` would refuse NOT A FAST-FORWARD; nothing more built or run - `job.sh retry` (rebased "
+            "onto the trunk as it stands)")
 
 
 CLAIM_REFUSED = "REFUSED: the lane claimed a fix it did not make"   # (a claim the landing did not close: queue.claims, jobd)
