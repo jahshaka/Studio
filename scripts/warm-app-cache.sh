@@ -543,6 +543,7 @@ state_evict() {   # the state over its cap (JAH_SHADER_STATE_CAP_MB, default 819
 prime_publish() {   # <row> <line>: a row this call PRIMED, its stamp written - its prime into the box's state
     [ -n "$STATE" ] || return 0
     local e tmp rel pe nxt
+    seed_hw
     e=$(prime_entry "$2")
     if [ -d "$e" ]; then   # whole (another tree published it): kept; torn (its stamp not this one, no paths, no bytes): set aside first
         [ -f "$e/paths" ] && [ "$(cat "$e/stamp" 2>/dev/null)" = "$(cold_stamp "$2")" ] && entry_carries "$e" && return 0
@@ -599,10 +600,13 @@ state_take() {   # the cold rows this tree has not primed at their stamp: each w
 # its end (a stamp at the current cold key whose bytes had gone read warm on the seeded bytes - or on a crashed prime's own
 # partial bytes - when that prime crashed or was cut: the final read of 38bbe4b50; H7 laws 3b and 3c).
 # Only the *CACHE*PATH* driver caches seed; a startup seed (tree-key.txt) never does.
-seed_env() {   # <path>: the environment a stored copy of <path> is good for - the GPU (name, driver), its PCI id, the path
-    printf 'gpu %s\npci %s\npath %s\n' "$(gpu_line | sed 's/^gpu //')" \
-        "${JAH_SEED_PCI:-$(nvidia-smi --query-gpu=pci.device_id --format=csv,noheader 2>/dev/null | head -1)}" "$1"
+SEED_HW=""
+seed_hw() {   # the GPU (name, driver: the identity's own gpu line, FULL) and its PCI id, read ONCE a call (two nvidia-smi queries,
+    # ~0.13 s each, were paid for every path published or seeded: tooling.warm_cold_share 8.3 -> 9.8 s, over a CPU row's 10 s)
+    [ -n "$SEED_HW" ] || SEED_HW=$(printf 'gpu %s\npci %s' "$(printf '%s\n' "$FULL" | sed -n 's/^gpu //p' | head -1)" \
+        "${JAH_SEED_PCI:-$(nvidia-smi --query-gpu=pci.device_id --format=csv,noheader 2>/dev/null | head -1)}")
 }
+seed_env() { printf '%s\npath %s\n' "$SEED_HW" "$1"; }   # <path>: the environment a stored copy of <path> is good for (seed_hw first)
 cold_paths() {   # <line>: the row's declared private driver caches (its *CACHE*PATH* values under the build), present or not
     local f a v d
     readarray -t -d $'\t' f < <(tree_neutral "$1")
@@ -616,6 +620,7 @@ cold_paths() {   # <line>: the row's declared private driver caches (its *CACHE*
 cold_seed() {   # <rows>: each named row's empty driver caches seeded from the box's newest stored copy at an equal environment
     [ -n "$STATE" ] && [ -d "$STATE/cold-files" ] || return 0
     local line row rel want e best bt t seeded="" done_=$'\n'
+    seed_hw
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         row=${line%%$'\t'*}

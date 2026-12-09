@@ -738,7 +738,7 @@ s_tree() {   # <dir> [<its command's last word>]: a toy build at the real identi
 }
 stored() { find "$SR2/state/cold-files" -path "*/files/$1" 2>/dev/null | head -1; }   # <build-relative file>: its stored copy
 pentry() { local f; f=$(stored "$1"); echo "${f%%/files/*}"; }   # <build-relative file>: the path entry holding it
-SH() { local b="$1/build"; shift; DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR2" "$W" "$b" --app "$T/app" \
+SH() { local b="$1/build"; shift; DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR2" JAH_SEED_PCI=0xAAAA "$W" "$b" --app "$T/app" \
            --lab "$T/lab" --cold-rows "$b/tests/rows.txt" --only cold-on "$@"; }
 entries() { ls -1 "$SR2/state/cold" 2>/dev/null | grep -c .; }
 fi
