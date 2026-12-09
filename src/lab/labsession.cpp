@@ -1397,10 +1397,12 @@ bool Session::exec(const Command &c)
         }
         std::ostringstream o;
         static const char *kFace[6] = { "+x", "-x", "+y", "-y", "+z", "-z" };
+        const auto nameOf = [&](unsigned long long node) {
+            const auto it = std::lower_bound(mNodeNames.begin(), mNodeNames.end(), std::make_pair(node, QString()));
+            return (it != mNodeNames.end() && it->first == node) ? it->second.toStdString() : std::to_string(node);
+        };
         for (const auto &kv : by) {
-            const auto it = std::lower_bound(mNodeNames.begin(), mNodeNames.end(), std::make_pair(kv.first, QString()));
-            const std::string name = (it != mNodeNames.end() && it->first == kv.first) ? it->second.toStdString()
-                                                                                       : std::to_string(kv.first);
+            const std::string name = nameOf(kv.first);
             o << "LAB CARDS " << name << "\t" << kv.second.count << " cards\t" << kv.second.texels << " texels\t";
             for (unsigned b = 0; b < 6u; ++b)
                 if (kv.second.faces[b])
@@ -1409,6 +1411,17 @@ bool Session::exec(const Command &c)
         }
         o << "LAB CARDS TOTAL " << cards.size() << " cards on " << by.size() << " objects (cache frame " << cacheFrame
           << "; @N = frames since the face was last read)\n";
+        // ...and THE NAMED OBJECT's EVERY TEXEL (gi.card_edge_furnace's sealed case): its face, its card, the texel
+        // (x, y in the card's rows: row 0 its +v side) and its stored radiance
+        if (c.args.size() > 1)
+            for (const CardRadiance &r : cards)
+                if (nameOf((unsigned long long)r.node) == c.args[1])
+                    for (unsigned y = 0; y < r.size; ++y)
+                        for (unsigned x = 0; x < r.size; ++x) {
+                            const float *t = &r.rgb[(size_t(y) * r.size + x) * 3u];
+                            o << "LAB TEXEL " << (r.bucket < 6u ? kFace[r.bucket] : "?") << " " << r.card << " " << x
+                              << " " << y << " " << t[0] << " " << t[1] << " " << t[2] << "\n";
+                        }
         if (a0.empty()) std::printf("%s", o.str().c_str());
         else if (!ok) {
             // (no file before the check passes - the read failed: LAB-PATHS-2, ruling 17)
