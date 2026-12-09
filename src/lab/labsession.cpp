@@ -872,6 +872,23 @@ std::string Session::statusJson()
           << ",\"emittersOver\":" << rq.reflectEmittersOver << ",\"neeRays\":" << rq.reflectNeeRays
           << ",\"neeHits\":" << rq.reflectNeeHits << ",\"restNeedMax\":" << rq.reflectRestNeedMax
           << ",\"restStopVMax\":" << rq.reflectRestStopVMax;
+        // ...THE PORTAL SCAN's LANDINGS (PORTAL-LAG-1): scans adopted, the waits on their adoption frame, the last wait's
+        // ms and the last scan's own ms; and the table's words EXACT (each portal's centre, radius and radiance as their
+        // float bits: the emitter table's words 0-6, kPortalSlot's target)
+        o << ",\"portalScans\":" << rq.reflectPortalScans << ",\"portalBlocks\":" << rq.reflectPortalBlocks
+          << ",\"portalBlockMs\":" << rq.reflectPortalBlockMs << ",\"portalScanMs\":" << rq.reflectPortalScanMs
+          << ",\"portalWords\":[";
+        {
+            const auto bits = [](float f) { uint32_t u; std::memcpy(&u, &f, sizeof u); return u; };
+            bool first = true;
+            for (const RayQueryStatus::ReflectEmitter &e : rq.reflectPortalTable)
+                for (const float f : { e.centre[0], e.centre[1], e.centre[2], e.radius, e.radiance[0], e.radiance[1],
+                                       e.radiance[2] }) {
+                    o << (first ? "" : ",") << bits(f);
+                    first = false;
+                }
+        }
+        o << "]";
         // ...and THE SKY's PORTALS (RayQueryStatus::reflectPortalTable; REFLECT-ESTIMATOR-1 0c: rtreflect.c2_pair's case)
         // - each its sphere's centre and radius, [x, y, z, r]
         o << ",\"portalTable\":[";
