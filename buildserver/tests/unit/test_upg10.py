@@ -113,6 +113,26 @@ class ServedOwnRowsPricedFromTheTree(unittest.TestCase):
         self.write_runs("2026-12-09-b-69fb3a7f5.jsonl", self.other("f.row", 4.0, "22:23:50", "3c32"))
         self.assertEqual(self.child(self.land(["f.row"]), unpriced=True), ([["f.row", 11.0, 10.0]], {}))
 
+    def test_e_another_environments_record_never_prices(self):
+        # (FINAL-READ-36c7ff3f2's K5) the lane's PASS 4.0 at 62ea under an older card/driver, then its PASS 11.0 at 62ea under the
+        # box's (the record the check served): judged at 11 - OVER; never the other environment's 4.0
+        old = dict(self.mine("f.row", 4.0, "21:00:00", "62ea"), env={"card": "0ld", "fields": {"driver": "0.9"}})
+        new = self.mine("f.row", 11.0, "22:00:00", "62ea")
+        self.assertEqual(prices.tree_prices([old, new]), ({"f.row": 11.0}, {}))
+        self.write_runs("2026-12-09-a-b3d361954.jsonl", old, new)
+        self.assertEqual(self.child(self.land(["f.row"]), unpriced=True), ([["f.row", 11.0, 10.0]], {}))
+        # control: the same two records under ONE environment - the lowest, 4.0, is the price (within)
+        self.assertEqual(prices.tree_prices([dict(old, env=new["env"]), new]), ({"f.row": 4.0}, {}))
+
+    def test_f_another_trees_record_at_the_same_sha_and_version_never_prices_through_the_tree(self):
+        # (the TREE filter of jobd.tree_records: a record at the lane's tip whose build is ANOTHER tree's) another tree at the same
+        # sha and version ran the row in 4.0, then the lane's own run in 11.0 (the table's line at 62ea is the lowest of both, 4.0):
+        # the tree path holds the lane's own 11 alone - OVER
+        self.write_runs("2026-12-09-a-b3d361954.jsonl", u9.rec("f.row", 4.0, "21:00:00", LANE, data="62ea", tree="/another/tree"),
+                        self.mine("f.row", 11.0, "22:00:00", "62ea"))
+        self.assertEqual([r["seconds"] for r in jobd.tree_records(self.tree, "LANE-X", ["f.row"])], [11.0])
+        self.assertEqual(self.child(self.land(["f.row"]), unpriced=True), ([["f.row", 11.0, 10.0]], {}))
+
 
 if __name__ == "__main__":
     unittest.main()

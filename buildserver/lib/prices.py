@@ -238,10 +238,15 @@ def newest_versions(records):
 # rows were UNPRICED. A lane is judged on its own runs: the table answers only for a name its tree never priced.
 def tree_prices(records):
     """({name: seconds} facts, {name: seconds} compiled) of A TREE's OWN records (jobd.tree_records) at each name's NEWEST version
-    in them (newest_versions: a record at an older version - the row's files changed since - never counts): the lowest price fact
-    a name (lowest_facts), and the lowest PASS that is no fact only because it compiled in its frames (lowest_compiled)"""
-    at = newest_versions(records)
-    recs = [r for r in records if name_of(r) and ts_of(r) and at.get(name_of(r)) == version_of(r)]
+    AND ENVIRONMENT in them (its newest record's version_of and env_of: a record at an older version - the row's files changed
+    since - or under another card or driver never counts; CODING_RULES § 5, a record's input includes the environment - the table
+    restarts at a new env, fold): the lowest price fact a name (lowest_facts), and the lowest PASS that is no fact only because it
+    compiled in its frames (lowest_compiled)"""
+    newest = {}
+    for _, r in sorted(((ts_of(r), r) for r in records if ts_of(r)), key=lambda x: x[0]):
+        if name_of(r):
+            newest[name_of(r)] = (version_of(r), env_of(r))
+    recs = [r for r in records if name_of(r) and ts_of(r) and newest.get(name_of(r)) == (version_of(r), env_of(r))]
     row_of = row_records(records)
     return lowest_facts(recs, row_of), lowest_compiled(recs, row_of)
 
