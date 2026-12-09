@@ -822,6 +822,35 @@ S7 "$T/g5" --check > /dev/null; chk=$?
     [ "$(ls "$SR7/state/cold" | grep -c .)" = "$n0" ] &&
     ok "H7 law 3: a seeded prime that FAILS is never stamped nor published - the row stays cold (no verdict served from a seed)" ||
     no "H7 law 3: rc $rc check $chk saw [$(tr '\n' ' ' < "$T/seed-saw" 2>/dev/null)] stamp [$(ls "$T/g5/build/tests/.cold-rows" 2>/dev/null)] entries $n0 -> $(ls "$SR7/state/cold" | grep -c .)"
+# H7 law 3b A SEEDED ROW's OLD STAMP NEVER READS WARM (TEST-COST-1 A's final read of 38bbe4b50): a tree g6 primed and stamped at
+# its cold key; the box's state evicted (its LRU cap); g7 at another cold key publishes its copy of the same path; g6's bytes
+# gone - its stamp, at the CURRENT cold key, reads cold ("its prime's bytes are gone"); g6's warm-up SEEDS the row and its prime
+# CRASHES. The seed removed the row's stamp before its prime ran, so the row stays cold: no stamp, --check exit 3 (a row is
+# stamped only by a prime that ran to its end). (red on 38bbe4b50: the old stamp kept, the seeded 409600 bytes read it warm)
+SR7="$T/seed-root-b"; mkdir -p "$SR7"; rm -f "$T/seed-saw" "$T/seed-fail"
+s7 "$T/g6" f; S7 "$T/g6" > /dev/null 2>&1; k6=$(S7 "$T/g6" --cold-key)
+rm -rf "${SR7:?}/state"; s7 "$T/g7" 9; S7 "$T/g7" > /dev/null 2>&1
+rm -rf "$T/g6/build/tests/row/dc-in.js" "$T/g6/build/tests/row/seed-in.js"; pre=$(S7 "$T/g6" --check)
+rm -f "$T/seed-saw"; : > "$T/seed-fail"; out=$(S7 "$T/g6" 2>&1); rc=$?; rm -f "$T/seed-fail"
+post=$(S7 "$T/g6" --check); chk=$?
+echo "$pre" | grep -q "p.cold (its prime's bytes are gone" &&
+    [ "$k6" != "$(S7 "$T/g7" --cold-key)" ] && [ $rc = 1 ] && echo "$out" | grep -q "SEEDED from the box's newest stored copy .* p.cold:tests/row/dc-in.js" &&
+    echo "$out" | grep -q "A PRIME FAILED, NOT STAMPED: p.cold (its run CRASHED" && [ "$(cat "$T/seed-saw")" = seeded ] &&
+    [ $chk = 3 ] && [ ! -e "$T/g6/build/tests/.cold-rows/p.cold.driver-key" ] &&
+    ok "H7 law 3b: a row stamped at the current cold key, its bytes gone, SEEDED and its prime CRASHED - its old stamp removed by the seed, the row cold" ||
+    no "H7 law 3b: pre '$pre' rc $rc check $chk '$post' saw [$(tr '\n' ' ' < "$T/seed-saw" 2>/dev/null)] stamp [$(head -1 "$T/g6/build/tests/.cold-rows/p.cold.driver-key" 2>/dev/null)] cold key $k6"
+# H7 law 3c THE SAME WITHOUT A SEED: a tree g8 primed and stamped, the box's state evicted (nothing to seed or take), its bytes
+# gone; its re-prime writes PART of its driver cache and CRASHES - its own partial bytes never make the old stamp read warm.
+# (red on 38bbe4b50: the old stamp kept, the crashed prime's 4096 bytes read it warm)
+SR7="$T/seed-root-c"; mkdir -p "$SR7"
+s7 "$T/g8" f; S7 "$T/g8" > /dev/null 2>&1; rm -rf "${SR7:?}/state" "$T/g8/build/tests/row/dc-in.js" "$T/g8/build/tests/row/seed-in.js"
+printf '#!/bin/sh\nmkdir -p "$__GL_SHADER_DISK_CACHE_PATH"; head -c 4096 /dev/zero > "$__GL_SHADER_DISK_CACHE_PATH/GLCache.bin"; kill -TERM $$\n' > "$T/g8/build/tests/row/fx"
+pre=$(S7 "$T/g8" --check); out=$(S7 "$T/g8" 2>&1); rc=$?; post=$(S7 "$T/g8" --check); chk=$?
+echo "$pre" | grep -q "p.cold (its prime's bytes are gone" && [ $rc = 1 ] && ! echo "$out" | grep -q SEEDED &&
+    echo "$out" | grep -q "A PRIME FAILED, NOT STAMPED: p.cold (its run CRASHED" && [ -s "$T/g8/build/tests/row/dc-in.js/GLCache.bin" ] &&
+    [ $chk = 3 ] && [ ! -e "$T/g8/build/tests/.cold-rows/p.cold.driver-key" ] &&
+    ok "H7 law 3c: a row stamped at the current cold key, its bytes gone, its re-prime CRASHED after writing part of its cache - the old stamp removed before the prime, the row cold" ||
+    no "H7 law 3c: pre '$pre' rc $rc check $chk '$post' stamp [$(head -1 "$T/g8/build/tests/.cold-rows/p.cold.driver-key" 2>/dev/null)]"
 # H6 THE SEEDED LIBRARY TEMPLATE PER SEED KEY: a tree whose template is at its seed key publishes it; a second tree at the same key
 # takes it (copied) before seed_home.sh make, which then has nothing to make (the fake app would fail its NULL boot)
 seed_tree() {   # <dir>: a toy tests dir with seed key inputs (a producer line: no file)
