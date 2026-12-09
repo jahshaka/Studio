@@ -26,8 +26,6 @@ Env photonContact();
 Env photonFurnace();
 Env photonSeam();
 Env flatMirror();
-Env originSheet();
-Env originBumps();
 
 const std::vector<Env> &catalogue()
 {
@@ -35,8 +33,7 @@ const std::vector<Env> &catalogue()
                                         atomSmall(),  atomFlat(),   photonRoom(), photonCourt(),
                                         photonGlass(), photonSealed(), photonRamp(), photonShells(), photonRoof(), photonRough(),
                                         photonRoughNm(), photonFirefly(), photonGlint(),
-                                        photonArea(), photonContact(), photonFurnace(), photonSeam(), flatMirror(),
-                                        originSheet(), originBumps() };
+                                        photonArea(), photonContact(), photonFurnace(), photonSeam(), flatMirror() };
     return c;
 }
 
