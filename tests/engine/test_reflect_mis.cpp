@@ -51,8 +51,10 @@
 //     its glint lobe's: jahReflectImagePdfAt), rq_reflect.comp's combination modelled: E[ NEE + MIS ] = E[ BRDF only ] at
 //     every (alpha, mu) of (m)'s grid; E[ NEE ] = the sum over the targets of P( i ) x its draw's quadrature with the pick
 //     inside i's interval (the pick is piecewise constant in u.x). ONE FUNCTION ON BOTH SIDES: where the gate leaves the
-//     image out its BRDF-side density is 0, where it counts it is non-zero at every BRDF direction that meets the mirror's
-//     plane, and at the pick's own image draws it is the pick's pdfL bit for bit. CONTROLS: each kind's pick adds above 0
+//     image out its BRDF-side density is 0, where it counts it is non-zero at every BRDF direction well inside THE CUT (the
+//     lobe's slope disc: at (k)'s normal incidence the plane disc of radius K r d1 / D, atan( K r / D ) from x) and 0 at
+//     every direction outside the cut's sphere of K r about the image (its cone from x) - the rim between not judged -
+//     and at the pick's own image draws it is the pick's pdfL bit for bit. CONTROLS: each kind's pick adds above 0
 //     somewhere; the lobe gate leaves the image out at alpha 0.01 while its light is there, and takes it at 0.10.
 // (g) THE GLINT's OWN LOBE (REFLECT-ESTIMATOR-1 stage 3, a CASE of (m)): C2 - the hit's lobe - at a MATTE wall point x
 //     (roughness 1: alpha 1 about its normal) beside a MIRROR FLOOR (the plane z = 0) holding ONE lamp's glint: the field
@@ -64,12 +66,16 @@
 //     above the floor), 2^19 independent samples each (the shipped hash on the sample's index):
 //     (i)  THE SAME QUANTITY: the combined estimator's mean equals the lobe-only estimator's (gain x g, the BRDF draw
 //          alone) within 3 SE of their paired difference;
-//     (ii) THE SECOND MOMENT: E[ S^2 ] <= E_p[ ( f g / p )^2 ] + mu^2 / 2, S = s( L_lobe ) + s( L_image ). The bound of ANY
-//          density that covers the glint: E[ s_B^2 ] + E[ s_I^2 ] = int f^2 g^2 / ( q + p ) <= int f^2 g^2 / p, and the
+//     (ii) THE SECOND MOMENT: E[ S^2 ] <= E_p[ ( f g / p )^2 ] + E[ O^2 ; L_lobe outside the cut ] + mu^2 / 2, S =
+//          s( L_lobe ) + s( L_image ), O the lobe draw's alone. The bound of ANY density that covers the glint inside the
+//          cut C (the lobe truncated to its slope disc and the cone of the sphere of K r about the image: jah_rq_emitters.glsl
+//          jahImageLobeAt): E[ s_B^2 ] + E[ s_I^2 ] = int f^2 g^2 / ( q + p ) <= int_C f^2 g^2 / p + int_C' f^2 g^2 / q,
+//          the second term exactly E[ O^2 ] over the lobe draws outside C (C by the case's own geometry, independent of
+//          the shipped draw; taken at + 3 SE; the derivation's ( 1 + t_c^2 )^-3 E[ O^2 ] printed beside it), and the
 //          two independent draws' cross term 2 E[ s_B ] E[ s_I ] <= ( E[ s_B ] + E[ s_I ] )^2 / 2. For a density
 //          proportional to the glint E_p[ ( f g / p )^2 ] is E_p[ f^2 ] ( int g )^2: the image's draw estimates the glint
-//          at an almost constant weight. A density 0 over part of the glint breaks it - there the lobe draw keeps
-//          f g / q at weight 1 (the left side) and nothing of it reaches the right. Its first term by the midpoint rule
+//          at an almost constant weight. A density 0 over part of the glint INSIDE the cut breaks it - there the lobe
+//          draw keeps f g / q at weight 1 (the left side) and nothing of it reaches the right. Its first term by the midpoint rule
 //          over the image draw's own two uniforms (its bar added), the left side's 3 SE and mu's added: the bound taken at
 //          its largest;
 //     (iii) CONTROL (the case has teeth): the glint's mass outside the lamp's disc (the image's cone from x) over 0.5,
@@ -117,6 +123,7 @@ const int kNMax = 512;         // (the corner arrays' size; (k) runs at kNKinds)
 const int kNKinds = 192;       // case (k)'s grid: its 4 x 16 quadratures inside the CPU row's 10 s (its bar is the rule's own at that grid)
 const float kLe = 1.0f;        // the sphere's radiance
 const double kConeDeg = 10.0;  // its cone's half-angle
+const float kImageCutK = 5.0f;  // an image's lobe cut K (OgreRayQuery.cpp kImageCutK: the record's word 10 = K r)
 
 // THE TABLE: one target (the reflection's sphere = the gather's), slot 7, radiance Le
 void setTarget(vec3 c, float r)
@@ -332,9 +339,9 @@ void setKinds(vec3 cE, float rE, vec3 cP, float rP, vec3 cI, float rI, vec3 lamp
     gTable[6] = 3u;
     const float e[12] = { cE.x, cE.y, cE.z, rE, kLeE, kLeE, kLeE, 0.0f, cE.x, cE.y, cE.z, rE };
     const float pt[12] = { cP.x, cP.y, cP.z, rP, kLeP, kLeP, kLeP, 0.0f, cP.x, cP.y, cP.z, rP };
-    // (the image's words 8 / 9: its mirror's lobe alpha at the read's floor and the widening's constant, as the host
-    // writes them - RayQueryTier::updateHitTable)
-    const float im[12] = { cI.x, cI.y, cI.z, rI, weightI, 0.0f, 0.0f, 0.0f, 0.001f, kJahSphereLobeK, 0.0f, 0.0f };
+    // (the image's words 8 / 9 / 10: its mirror's lobe alpha at the read's floor, the widening's constant and the lobe's
+    // cut K r, as the host writes them - RayQueryTier::updateHitTable)
+    const float im[12] = { cI.x, cI.y, cI.z, rI, weightI, 0.0f, 0.0f, 0.0f, 0.001f, kJahSphereLobeK, kImageCutK * rI, 0.0f };
     for (int i = 0; i < 12; ++i) {
         gTable[8 + i] = floatBitsToUint(e[i]);
         gTable[20 + i] = floatBitsToUint(pt[i]);
@@ -468,18 +475,26 @@ void kindsCase(double &ctlE, double &ctlP, double &ctlI, double &gateOut, bool &
                                      }).sum);
             if (alpha == 0.1f) gateIn = gateIn || jahTargetAt(2u, s.x, s.g, R, lobeAlpha).counts;
             // ONE GATE AND ONE FUNCTION ON BOTH STRATEGIES: the image's density at a BRDF direction (jahReflectImagePdfAt,
-            // what rq_reflect.comp weighs the BRDF hit's image component by) is 0 where the gate leaves it out and non-zero
-            // at every direction that meets the mirror's plane where it counts (the glint's lobe covers the plane) - read on
-            // a 64 x 64 grid of BRDF draws (an expectation's bar cannot see it: a target the gate leaves out lies in the
-            // lobe's 1 % tail) and toward the image's centre - and at the pick's OWN image draws it is the pick's pdfL
+            // what rq_reflect.comp weighs the BRDF hit's image component by) is 0 where the gate leaves it out; where it
+            // counts it is non-zero at every direction well inside THE CUT and 0 at every direction outside the cut's
+            // sphere (x, the lamp and the image lie on the mirror's normal: the cut's disc is atan( K r / D ) from x, the
+            // sphere's cone asin( K r / D ); the rim between is not judged) - read on a 64 x 64 grid of BRDF draws (an
+            // expectation's bar cannot see it: a target the gate leaves out lies in the lobe's 1 % tail) and toward the
+            // image's centre - and at the pick's OWN image draws it is the pick's pdfL
             {
                 const JahNeePick w = jahReflectNeePick(s.x, s.g, R, lobeAlpha, R, vec3(0.5f));
                 const JahTarget t = jahTargetAt(2u, s.x, s.g, R, lobeAlpha);
-                const vec3 lampI = cI * 0.3f, planeN = normalize(lampI - cI);   // (the mirror's plane: setKinds' lamp)
+                const vec3 axisI = normalize(cI);
+                const double DI = double(std::sqrt(dot(cI, cI))), cutI = double(kImageCutK) * double(rI);
+                const double thDisc = std::atan(cutI / DI), thCone = std::asin(std::fmin(cutI / DI, 1.0));
                 int bad = 0, read = 0;
                 const auto judge = [&](vec3 L) {
                     const float got = jahReflectImagePdfAt(2u, s.x, s.g, R, lobeAlpha, L, w.W);
-                    bad += t.counts && dot(L, planeN) < 0.0f ? !(got > 0.0f) : got != 0.0f;
+                    const double th = std::acos(std::fmax(-1.0, std::fmin(1.0, double(dot(L, axisI)))));
+                    if (t.counts && th < 0.98 * thDisc)
+                        bad += !(got > 0.0f);
+                    else if (!t.counts || th > 1.001 * thCone)
+                        bad += got != 0.0f;
                     ++read;
                 };
                 for (int j = 0; j < 64; ++j)
@@ -537,7 +552,7 @@ void setGlint(const Glint &G)
     gTable[5] = 8u;
     gTable[6] = 1u;
     const float im[12] = { G.lamp.x, G.lamp.y, -G.lamp.z, G.r, float(kGlintI / (kPi * G.r * G.r)), 0.0f, 0.0f, 0.0f,
-                           kGlintCardAlpha, kJahSphereLobeK, 0.0f, 0.0f };
+                           kGlintCardAlpha, kJahSphereLobeK, kImageCutK * G.r, 0.0f };
     for (int i = 0; i < 12; ++i) gTable[8 + i] = floatBitsToUint(im[i]);
     gTable[8 + 5] = 9u;
     gTable[8 + 6] = 0u;
@@ -567,8 +582,38 @@ double glintAt(const Glint &G, vec3 L)
 // THE HIT's LOBE STRATEGY at its draw ( u0, u1 ) and ITS IMAGE DRAW at u3 (jah_rq_hit_radiance.glsl's combination,
 // modelled): S = the pair's two samples, O = the lobe draw's gain x g alone (the BRDF-only estimator)
 struct C2Sample {
-    double S = 0.0, O = 0.0;
+    double S = 0.0, O = 0.0, Oout = 0.0;   // Oout: O where the lobe draw's direction lies outside the cut
 };
+// THE CUT by the case's own geometry (independent of the shipped draw; jah_rq_emitters.glsl jahImageLobeAt's map): L
+// meets the floor at y, its slope m from y's offset to the exact mirror point y0 (m1 = K cos t delta.T, m2 = K / cos t
+// delta.B, K = ( 1 / d1 + 1 / d2 ) / 2), inside the slope disc | m | <= K_cut r / ( 2 d2 ) AND the cone of the sphere of
+// K_cut r about the image. `tc` the cut's slope radius over alpha' (the derivation's t_c).
+bool glintInCut(const Glint &G, vec3 L, double *tc = nullptr)
+{
+    const double hx = G.x.z, hl = G.lamp.z, cut = double(kImageCutK) * double(G.r);
+    const double c[3] = { G.lamp.x - G.x.x, G.lamp.y - G.x.y, -G.lamp.z - G.x.z };   // x -> the image
+    const double D = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+    const double w0[3] = { c[0] / D, c[1] / D, c[2] / D };
+    const double cosT = (hx + hl) / D, d1 = D * hx / (hx + hl), d2 = D * hl / (hx + hl), K = 0.5 * (1.0 / d1 + 1.0 / d2);
+    const double mc = 0.5 * cut / d2;
+    if (tc) {
+        const double ks = double(kJahSphereLobeK) * std::asin(std::fmin(double(G.r) / d2, 1.0));
+        *tc = mc / std::sqrt(double(kGlintCardAlpha) * kGlintCardAlpha + ks * ks);
+    }
+    const double Ld[3] = { L.x, L.y, L.z };
+    const double dc = Ld[0] * c[0] + Ld[1] * c[1] + Ld[2] * c[2];
+    if (!(Ld[2] < 0.0) || !(dc > 0.0) || dc * dc < D * D - cut * cut) return false;
+    double T[3] = { w0[0], w0[1], w0[2] + cosT };   // w0 + cos t n, n = +z
+    const double tl = std::sqrt(T[0] * T[0] + T[1] * T[1] + T[2] * T[2]);
+    for (double &v : T) v /= tl;
+    const double B[3] = { -T[1], T[0], 0.0 };       // n x T
+    const double t = -hx / Ld[2];
+    double dy[3];
+    for (int k = 0; k < 3; ++k) dy[k] = Ld[k] * t - w0[k] * d1;   // y - y0 (x the origin)
+    const double m1 = (dy[0] * T[0] + dy[1] * T[1] + dy[2] * T[2]) * K * cosT;
+    const double m2 = (dy[0] * B[0] + dy[1] * B[1] + dy[2] * B[2]) * K / cosT;
+    return m1 * m1 + m2 * m2 <= mc * mc;
+}
 C2Sample c2At(const Glint &G, float u0, float u1, vec3 u3)
 {
     const float alpha = 1.0f;
@@ -586,6 +631,7 @@ C2Sample c2At(const Glint &G, float u0, float u1, vec3 u3)
     C2Sample c;
     const double g2 = vndf ? glintAt(G, L2) : 0.0;
     c.O = double(gain) * g2;
+    c.Oout = vndf && !glintInCut(G, L2) ? c.O : 0.0;
     double cut = 0.0;   // imageCut: the BRDF hit's image component at ( 1 - qB / ( qB + p_k ) )
     if (img.W > 0.0f && g2 > 0.0) {
         const float pk = jahImagePdfAt(0u, G.x, G.Nw, L2, img.W);
@@ -606,7 +652,7 @@ double glintCase(const Glint &G, const char *name)
 {
     setGlint(G);
     // (i) and (ii)'s left side: the samples, each the shipped hash of its index (four independent streams)
-    double sumD = 0.0, sumD2 = 0.0, sumS = 0.0, sumS2 = 0.0, sumS4 = 0.0, sumO = 0.0, sumO2 = 0.0;
+    double sumD = 0.0, sumD2 = 0.0, sumS = 0.0, sumS2 = 0.0, sumS4 = 0.0, sumO = 0.0, sumO2 = 0.0, sumC2 = 0.0, sumC4 = 0.0;
     for (int i = 0; i < kGlintSamples; ++i) {
         const uint h0 = jahReflectPcg(uint(i) * 4u + 0x9E3779B9u), h1 = jahReflectPcg(h0 ^ 0x85EBCA6Bu),
                    h2 = jahReflectPcg(h1 ^ 0xC2B2AE35u), h3 = jahReflectPcg(h2 ^ 0x27D4EB2Fu);
@@ -620,12 +666,14 @@ double glintCase(const Glint &G, const char *name)
         sumS4 += c.S * c.S * c.S * c.S;
         sumO += c.O;
         sumO2 += c.O * c.O;
+        sumC2 += c.Oout * c.Oout;
+        sumC4 += c.Oout * c.Oout * c.Oout * c.Oout;
     }
     const double M = kGlintSamples;
     const double meanD = sumD / M, seD = std::sqrt(std::fmax(sumD2 / M - meanD * meanD, 0.0) / M);
     const double meanS = sumS / M, seS = std::sqrt(std::fmax(sumS2 / M - meanS * meanS, 0.0) / M);
     const double m2 = sumS2 / M, seM2 = std::sqrt(std::fmax(sumS4 / M - m2 * m2, 0.0) / M);
-    char what[300];
+    char what[420];
     std::snprintf(what, sizeof what,
                   "(g) %s: (i) the pair's mean %.6g = the lobe draw's alone %.6g within 3 SE (difference %.3g, SE %.3g)", name,
                   meanS, sumO / M, meanD, seD);
@@ -642,10 +690,15 @@ double glintCase(const Glint &G, const char *name)
         return float(v * v);
     }, 256);
     const double mu = std::fabs(meanS) + 3.0 * seS;
-    const double rhs = bound.sum + bound.bar + 0.5 * mu * mu;
+    // the cut's term: the lobe draw's second moment outside the cut, at + 3 SE; the derivation's ( 1 + t_c^2 )^-3 beside
+    const double cutM2 = sumC2 / M, seCut = std::sqrt(std::fmax(sumC4 / M - cutM2 * cutM2, 0.0) / M);
+    double tc = 0.0;
+    glintInCut(G, vec3(0.0f, 0.0f, -1.0f), &tc);
+    const double rhs = bound.sum + bound.bar + cutM2 + 3.0 * seCut + 0.5 * mu * mu;
     std::snprintf(what, sizeof what,
-                  "(g) %s: (ii) E[ S^2 ] %.4g (SE %.2g; the lobe draw alone %.4g) <= E_p[ ( f g / p )^2 ] %.4g + mu^2 / 2 "
-                  "%.4g", name, m2, seM2, sumO2 / M, bound.sum, 0.5 * mu * mu);
+                  "(g) %s: (ii) E[ S^2 ] %.4g (SE %.2g; the lobe draw alone %.4g) <= E_p[ ( f g / p )^2 ] %.4g + the cut's "
+                  "%.4g (%.3g of the lobe's; ( 1 + t_c^2 )^-3 %.3g at t_c %.3f) + mu^2 / 2 %.4g", name, m2, seM2, sumO2 / M,
+                  bound.sum, cutM2, sumO2 > 0.0 ? sumC2 / sumO2 : 0.0, std::pow(1.0 + tc * tc, -3.0), tc, 0.5 * mu * mu);
     check(m2 - 3.0 * seM2 <= rhs, what);
     // (iii) THE CONTROL: g over the floor about the mirror point y0 (polar: radius R0 v / ( 1 - v ), R0 the disc's
     // footprint d1 r / D), solid angle dw = cos_y dA / t^2; inside the disc = inside the image's cone from x
