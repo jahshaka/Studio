@@ -588,7 +588,7 @@ C2Sample c2At(const Glint &G, float u0, float u1, vec3 u3)
     c.O = double(gain) * g2;
     double cut = 0.0;   // imageCut: the BRDF hit's image component at ( 1 - qB / ( qB + p_k ) )
     if (img.W > 0.0f && g2 > 0.0) {
-        const float pk = jahImagePdfAt(0u, img, G.x, G.Nw, L2);
+        const float pk = jahImagePdfAt(0u, G.x, G.Nw, L2, img.W);
         if (pk > 0.0f) cut = g2 * (1.0 - double(qB) / std::fmax(double(qB) + double(pk), 1e-30));
     }
     c.S = double(gain) * (g2 - cut);
