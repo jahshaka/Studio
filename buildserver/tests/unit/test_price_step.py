@@ -141,10 +141,10 @@ class PriceStep(unittest.TestCase):
         self.assertEqual(L["record"]["reds_claimed_red"], {})
 
 
-def land(case, check, over):
+def land(case, check, over, unpriced=None):
     """THE SERVICE's LAND LOOP on fed steps (Service.land, its spawn faked): `check` the check step's output, `over` the price
-    step's answer (None: it answered none) - {steps, head, body, state (the `end` step's --state), record (the working record
-    the `end` step reads from the job's spool record)}"""
+    step's answer (None: it answered none), `unpriced` its UNPRICED names {name: "ran" | "served"} - {steps, head, body, state
+    (the `end` step's --state), record (the working record the `end` step reads from the job's spool record)}"""
     S = tempfile.mkdtemp(prefix="upg-spool-")
     case.addCleanup(shutil.rmtree, S, True)
     jobd.ensure(S)
@@ -173,7 +173,8 @@ def land(case, check, over):
         elif "price-step" in cmd:
             L["steps"].append("price-step")
             with open(cmd[-1], "w") as f:
-                json.dump({"over": over} if over is not None else {"over": None, "why": "a toy: no answer"}, f)
+                json.dump({"over": over, "unpriced": unpriced or {}} if over is not None else
+                          {"over": None, "why": "a toy: no answer"}, f)
         return Child()
     svc.spawn = spawn
     svc.take = lambda *a: True

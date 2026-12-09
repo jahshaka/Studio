@@ -538,8 +538,11 @@ def price_child(argv):
     tests/hygiene/row_budget.py `over`, the law's one definition - TEST-COST-1 call 5) over its build's ctest inventory (its
     scripts/gate_graph.py ctest_inventory) at the prices THE JOB is judged at (prices.judged, SERVER-UPG-9): a row it RAN at its
     own run's seconds (`--ran`'s {"ran": [rows], "secs": {name: s} - a card job's junit - or null: the gate's records of the
-    call at "tip" since "since", prices.own_prices}), every other row at the table's. Writes {"table", "folded", "over": [[row,
-    price, budget]] | None, "verdicts": {row: [v]} (the sessions' declared verdicts of the same inventory), "why"}; exit 0."""
+    call at "tip" since "since", prices.own_prices}), or at the table's line only at the version of its own record; a land
+    job's lane's own row it served ({"own": [rows], "spec"}) at the table's line only at THIS tree's newest record's version
+    (tree_records); every other row at the table's. Writes {"table", "folded", "over": [[row, price, budget]] | None,
+    "unpriced": {name: "ran" | "served"} (a name the law judges that has no price at its version: named, never judged),
+    "verdicts": {row: [v]} (the sessions' declared verdicts of the same inventory), "why"}; exit 0."""
     import importlib.util
     import prices
     import util
@@ -578,7 +581,7 @@ def price_child(argv):
     with open(tmp, "w") as f:
         f.write(prices.text(new))
     os.replace(tmp, path)
-    res = {"table": path, "folded": len(recs), "over": None, "verdicts": {}, "why": None}
+    res = {"table": path, "folded": len(recs), "over": None, "unpriced": {}, "verdicts": {}, "why": None}
     try:
         sys.path.insert(0, os.path.join(tree, "scripts"))
         import gate_graph
@@ -587,11 +590,19 @@ def price_child(argv):
         sp.loader.exec_module(rb)
         tests = json.loads(gate_graph.ctest_inventory(util.build_dir_of(tree))[0] or "{}").get("tests", [])
         ran = job.get("ran")
-        own = job.get("secs")
+        own, at = job.get("secs"), {}
         if ran is not None and own is None:
             own = prices.own_prices(recs, job.get("tip"), job_since, ran)
-        res["over"] = [list(x) for x in rb.over(tests, prices.judged(prices.prices(new), None if ran is None else set(ran),
-                                                                     own or {}))]
+            at = prices.newest_versions(prices.own_records(recs, job.get("tip"), job_since, ran))
+        served = sorted(set(job.get("own") or ()) - set(ran or ())) if ran is not None else []
+        if served:   # (a land job's lane's own rows it SERVED: at THIS tree's version - its newest record of each)
+            at.update({n: v for n, v in prices.newest_versions(tree_records(tree, job.get("spec"), served)).items()
+                       if n.split("::", 1)[0] in served})
+        held = None if ran is None else set(ran) | set(served)
+        judge = prices.judged(new["rows"], held, own or {}, at)
+        res["over"] = [list(x) for x in rb.over(tests, judge)]
+        res["unpriced"] = {n: "served" if n.split("::", 1)[0] in served else "ran"
+                           for n in sorted(prices.law_names(tests, held or ()) - set(judge))}
         for t in tests:   # (a session's DECLARED verdicts, JAH_VERDICTS as the law reads them: a claimed `<row>.<v>` is one of these)
             vs = {x["name"]: x["value"] for x in t.get("properties", [])}.get("JAH_VERDICTS") or []
             if vs:
@@ -601,6 +612,44 @@ def price_child(argv):
     with open(out, "w") as f:
         json.dump(res, f)
     return 0
+
+
+def tree_records(tree, spec, rows):
+    """THIS TREE's RECORDS of `rows` (the price step's served own rows, SERVER-UPG-9's fix round): the box's run records at the
+    tips of the lane's own calls (`spec`'s calls file; a runs file is named by its tip) whose build is `tree`'s (its configured
+    source dir), of the priced build type - never another tree's run of the row. [] without a spec."""
+    import prices
+    tips, out, seen = set(), [], {}
+    try:
+        with open(local.path("calls", str(spec).lower() + ".jsonl", lead=LEAD), errors="replace") as f:
+            for ln in f:
+                try:
+                    tips.add(str(json.loads(ln).get("tip") or "")[:12])
+                except (ValueError, AttributeError):
+                    continue
+    except (OSError, TypeError):
+        return []
+    tips.discard("")
+    here, rows, runs = canon(tree), set(rows), local.path("runs", lead=LEAD)
+    names = sorted(os.listdir(runs)) if os.path.isdir(runs) else []
+    for tip in sorted(tips):
+        for name in [n for n in names if n.endswith(f"-{tip[:9]}.jsonl")]:
+            with open(os.path.join(runs, name), errors="replace") as f:
+                for ln in f:
+                    try:
+                        r = json.loads(ln)
+                    except ValueError:
+                        continue
+                    if not (isinstance(r, dict) and r.get("source") == "run" and r.get("suite") in rows
+                            and prices.build_type_of(r) == prices.PRICED_BUILD_TYPE
+                            and str((r.get("tip") or {}).get("studio") or "").startswith(tip)):
+                        continue
+                    d = str(((r.get("config") or {}).get("options") or {}).get("JAH_CONFIGURED_SOURCE_DIR") or "")
+                    if d and d not in seen:
+                        seen[d] = canon(d)
+                    if d and seen[d] == here:
+                        out.append(r)
+    return out
 
 
 def build_run(argv):
@@ -1083,18 +1132,21 @@ class Service:
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-rows", tree, blog, rf], log, tree).wait()
         return rc, ([f"rows' targets: {len(rows)} row(s), build exit {rc} ({blog})"] if rc else []), rows
 
-    def price_step(self, j, log, tree, own=None, mine=None, ran=None, secs=None, tip=None):
+    def price_step(self, j, log, tree, own=None, mine=None, ran=None, secs=None, tip=None, spec=None):
         """THE PRICE STEP after a card job (price_child): (red, lines) - prices.over_lines of its answer (`mine`: the rows the job
         ran or served, None the full job's every row; `own`: a land job's lane's own rows, the check's call record - then a price
         DECLARED in lead main's committed OPEN_REDS and not reached by the lane's diff is listed DECLARED; an own row over its
         budget is RED, no declared door: prices.over_lines); a step that did not answer is said, never a verdict. `ran` (the rows
         THIS JOB RAN: SERVER-UPG-9) are judged on its own run - `secs` {row: seconds} (a card job's junit), else the gate's
-        records of its call at `tip` (the call record's) since the job started; None: every row at the table's price."""
+        records of its call at `tip` (the call record's) since the job started; None: every row at the table's price. A land
+        job's own rows it served are judged at `spec`'s tree's version (tree_records). Each name with no price at its version is
+        said on one UNPRICED line, never judged; a land job reads them from j["price_answer"] (its NO VERDICT: Service.land)."""
         import prices
         out = os.path.join(self.S, "logs", j["id"] + ".prices.json")
         rf = os.path.join(self.S, "logs", j["id"] + ".ran.json")
         with open(rf, "w") as f:
-            json.dump({"ran": None if ran is None else sorted(ran), "secs": secs, "tip": tip, "since": j.get("started")}, f)
+            json.dump({"ran": None if ran is None else sorted(ran), "secs": secs, "tip": tip, "since": j.get("started"),
+                       "own": None if own is None else sorted(own), "spec": spec}, f)
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "price-step", tree, "--ran", rf, out], log,
                         tree).wait()
         try:
@@ -1104,11 +1156,18 @@ class Service:
             o = {}
         if rc or o.get("over") is None:
             return False, [f"prices: the price step answered no budget judgement (exit {rc}: {o.get('why') or 'no result'})"]
+        unpriced = o.get("unpriced") or {}
         if own is not None:   # (a land job's: the answer kept for its claimed price reds - Service.land, prices.claimed_closes)
-            j["price_answer"] = {"over": [tuple(x) for x in o["over"]], "verdicts": o.get("verdicts") or {}}
+            j["price_answer"] = {"over": [tuple(x) for x in o["over"]], "verdicts": o.get("verdicts") or {},
+                                 "unpriced": sorted(unpriced)}
         decl = committed_declared() if own is not None else None
         red, lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine,
                                        prices.declared_names(decl) if decl is not None else None)
+        for how, why in (("ran", "ran with no price fact of its own and no table line at its own record's version"),
+                         ("served", "the lane's own, served: the table holds no price at this tree's version - it must run")):
+            names = [n for n, h in sorted(unpriced.items()) if h == how]
+            if names:
+                lines.append(f"UNPRICED ({why}; never judged): {', '.join(names)}")
         if own is not None and decl is None:
             lines.append("declared reds: lead main's committed SPECS/OPEN_REDS.md could not be read - every OVER row of the lane "
                          "is judged its own")
@@ -1279,7 +1338,7 @@ class Service:
                         unknown = ["prices: the check's call record names no `own` (the lane's added and changed rows could not "
                                    "be read) - every row the check selected is judged the lane's own"]
                     red, said = self.price_step(j, log, tree, set(own), set(rec.get("selected") or []), ran=rec.get("ran_rows"),
-                                                tip=rec.get("tip"))
+                                                tip=rec.get("tip"), spec=spec)
                     said += unknown
                     # THE CLAIMED PRICE REDS (REDS-SYSTEM-1 stage 3 walk 5): the claims the check OWED to this step, judged on its
                     # answer, moved into the landing record's maps (the `end` step reads the record from this job's spool record)
@@ -1287,7 +1346,11 @@ class Service:
                     W = (j.get("landing") or {}).get("record") or {}
                     owed = W.get("reds_claim_owed") or {}
                     A, ran = j.pop("price_answer", None) or {}, rec.get("ran_rows")   # (ran only, never served: the lead's record)
-                    pc, pr = prices.claimed_closes(owed, A.get("over"), None if ran is None else set(ran), A.get("verdicts"))
+                    pc, pr = prices.claimed_closes(owed, A.get("over"), None if ran is None else set(ran), A.get("verdicts"),
+                                                   A.get("unpriced"))
+                    # AN OWN ROW WITH NO PRICE AT ITS VERSION (SERVER-UPG-9's fix round, the lead's ruling): NO VERDICT on its
+                    # price - never a pass, never skipped
+                    nv = [n for n in A.get("unpriced") or () if n.split("::", 1)[0] in set(own)]
                     if pc or pr:
                         W.setdefault("reds_closed", {}).update(pc)
                         W.setdefault("reds_claimed_red", {}).update(pr)
@@ -1297,6 +1360,10 @@ class Service:
                             W.pop("reds_claim_owed")
                     if red:
                         head, body, state = "RED", [x for x in said if x.endswith(": RED")] + unknown, "back"   # (no "- DECLARED")
+                    elif nv:
+                        head, body, state = (f"NO VERDICT: prices: the lane's own row(s) with no price at their version: "
+                                             f"{', '.join(nv)} - judged neither at another run's version nor passed",
+                                             [x for x in said if x.startswith("UNPRICED")] + unknown, None)
                     elif pr:
                         head, body, state = (f"{jobs.CLAIM_REFUSED} (REDS-SYSTEM-1 C2) - "
                                              + "; ".join(f"{c}: {w}" for c, w in sorted(pr.items()))

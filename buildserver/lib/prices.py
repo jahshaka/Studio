@@ -153,15 +153,23 @@ def prices(table):
 # `OVER 10.18 > 10`: the table's one line a row is the NEWEST version of ANY tree - fold's `newest` - and that was another lane's
 # run of the row's old code; a bare-ctest card job writes no record at all): a row THE JOB RAN is judged on this job's own run
 # of it, at its tree; the box's table answers only for the rows the job SERVED.
-def own_prices(records, tip, since, ran):
-    """{name: seconds} of THIS JOB's OWN RUN from the gate's records (a test, land or full job's call: gate_runlog writes them):
-    each of a row in `ran` (the call record's `ran_rows`) or one of its verdicts `<row>::<v>` (name_of), at the call's studio
-    `tip` (its record's `tip`, a prefix of the record's tip.studio), at or after `since` (the job's start, a datetime), of this
-    box's priced build type - the LOWEST of its price facts (fact_seconds) there. A record of another tree or time never counts."""
+def own_records(records, tip, since, ran):
+    """THIS JOB's OWN RECORDS from the gate's records (a test, land or full job's call: gate_runlog writes them): each of a row
+    in `ran` (the call record's `ran_rows`), at the call's studio `tip` (its record's `tip`, a prefix of the record's
+    tip.studio), at or after `since` (the job's start, a datetime), of this box's priced build type. A record of another tree or
+    time never counts."""
     ran = set(ran or ())
-    recs = [r for r in records if isinstance(r, dict) and r.get("source") == "run" and build_type_of(r) == PRICED_BUILD_TYPE
+    return [r for r in records if isinstance(r, dict) and r.get("source") == "run" and build_type_of(r) == PRICED_BUILD_TYPE
             and tip and str((r.get("tip") or {}).get("studio") or "").startswith(tip)
             and ts_of(r) and since and ts_of(r) >= since and str(r.get("suite") or "") in ran]
+
+
+def own_prices(records, tip, since, ran):
+    """{name: seconds} of THIS JOB's OWN RUN: each of a row in `ran` or one of its verdicts `<row>::<v>` (name_of) - the LOWEST
+    of its price facts (fact_seconds) among own_records. The lowest STANDS (TEST-COST-1 call 4, the lead repo's
+    SPECS/TEST_COST_1_SPEC.md:51: a price is the LOWEST PASS - here of this job's own runs at this tip: a `--repeat`, a TIMEOUT's
+    solo re-run)."""
+    recs = own_records(records, tip, since, ran)
     row_inframe = {(r.get("suite"), r.get("run")): r.get("inframe") for r in recs if not r.get("arm")}
     own = {}
     for r in recs:
@@ -171,15 +179,46 @@ def own_prices(records, tip, since, ran):
     return own
 
 
-def judged(table, ran, own):
-    """THE PRICES A JOB IS JUDGED AT ({name: seconds}, row_budget.over's form): a name of a row the job RAN (the row's own and
-    its verdicts' `<row>::<v>`) at `own` alone - this job's own run (own_prices, or a card job's junit seconds) - never at
-    `table` (prices(): the box's newest record of any tree); every other name - a row the job SERVED or did not select - at
-    the table's. `ran` None (a job that cannot say what it ran): the table's."""
-    if ran is None:
-        return dict(table)
-    out = {n: s for n, s in table.items() if n.split("::", 1)[0] not in ran}
-    out.update({n: s for n, s in own.items() if n.split("::", 1)[0] in ran})
+def newest_versions(records):
+    """{name: version} of each name's NEWEST record in `records` (version_of; any verdict: the version is the row's code, not
+    its result)"""
+    out = {}
+    for _, r in sorted(((ts_of(r), r) for r in records if ts_of(r)), key=lambda x: x[0]):
+        n = name_of(r)
+        if n:
+            out[n] = version_of(r)
+    return out
+
+
+# A ROW WITH NO PRICE OF ITS OWN (SERVER-UPG-9's FINAL-READ-5c3779538, the lead's ruling): a land check's own row ran, PASS, but
+# compiled in its frames (no price fact) - the table's line was dropped and nothing judged it; the base had judged it OVER at
+# its same-version price. Such a name is judged at the table ONLY at the version THIS job ran (or, a lane's own row it served,
+# THIS tree's newest record of it): never at another version a later run of any tree set; otherwise it is UNPRICED, named.
+def judged(rows, held, own, at):
+    """THE PRICES A JOB IS JUDGED AT ({name: seconds}, row_budget.over's form). `rows`: the table's {name: (seconds, version,
+    run)}. A name of a row in `held` (the rows the job RAN; a land job's lane's own rows it SERVED too) - the row's own and its
+    verdicts' `<row>::<v>` - at `own` (this job's own run: own_prices, or a card job's junit seconds), else at the table's line
+    ONLY when its version is `at`'s for the name (the version of this job's own record of it; a served own row's: this tree's
+    newest record's); every other name - a row the job served or did not select - at the table's. `held` None (a job that cannot
+    say what it ran): the table's."""
+    if held is None:
+        return {n: s for n, (s, _, _) in rows.items()}
+    out = {n: s for n, (s, v, _) in rows.items() if n.split("::", 1)[0] not in held or (n not in own and at.get(n) == v)}
+    out.update({n: s for n, s in own.items() if n.split("::", 1)[0] in held})
+    return out
+
+
+def law_names(tests, rows):
+    """the names the budget law judges (row_budget.over: a row not labelled `measure`, and each of its session's declared
+    verdicts `<row>::<v>`) of the rows `rows`, from ctest's json-v1 `tests`"""
+    out = set()
+    for t in tests:
+        p = {x["name"]: x["value"] for x in t.get("properties", [])}
+        labels = p.get("LABELS") or []
+        if t.get("name") not in rows or "measure" in ([labels] if isinstance(labels, str) else labels):
+            continue
+        vs = p.get("JAH_VERDICTS") or []
+        out |= {t["name"]} | {f"{t['name']}::{v}" for v in (vs.split(";") if isinstance(vs, str) else vs)}
     return out
 
 
@@ -223,22 +262,24 @@ def over_lines(over, own=None, mine=None, declared=None):
 PRICE_RED = " (over its budget)"   # (a price red's name in OPEN_REDS: `<row> (over its budget)` - the lead's reds.PRICE)
 
 
-def claimed_closes(owed, over, ran, verdicts):
+def claimed_closes(owed, over, ran, verdicts, unpriced=()):
     """THE CLAIMED PRICE REDS AT A LANDING (REDS-SYSTEM-1 stage 3 walk 5): ({red: {row, price}} closed, {red: why} still red) of
     the claims the land job's check OWED to the price step (`owed`: its working record's `reds_claim_owed` - queue.claims,
     gate.judge_claims: each a claimed `<row> (over its budget)` of lead main's committed table) against the price step's answer
     `over` [(row, price, budget)] (None: it answered none), `ran` (the rows the landing's check RAN: its call record's
-    `ran_rows`, never a served row; None: the record cannot say) and `verdicts` ({row: [v]}: the sessions' declared verdicts,
-    the price step's answer): CLOSED when the claim names a row that RAN, or a DECLARED verdict `<row>.<v>` of one (never a
-    row's dotted name: `A.x` is a row of its own unless x is a verdict of A), and the answer has NO OVER line for it; an OVER
-    line, a name that did not run, or no answer - it stands, the lane's (the claimed fix not proved). A name that is no price
-    red is not judged here."""
+    `ran_rows`, never a served row; None: the record cannot say), `verdicts` ({row: [v]}: the sessions' declared verdicts,
+    the price step's answer) and `unpriced` (the price step's UNPRICED names, `<row>` or `<row>::<v>`: judged at no price):
+    CLOSED when the claim names a row that RAN, or a DECLARED verdict `<row>.<v>` of one (never a row's dotted name: `A.x` is a
+    row of its own unless x is a verdict of A), and the answer has NO OVER line for it and a price it judged; an OVER line, a
+    name that did not run, an UNPRICED name or no answer - it stands, the lane's (the claimed fix not proved). A name that is no
+    price red is not judged here."""
     def row(r):
         return r.split("::", 1)[0]
     overs = {}
     for r, p, b in over or []:
         overs[r.replace("::", ".", 1)] = overs[row(r)] = (r, p, b)
     ran_vs = {f"{m}.{v}" for m in ran or () for v in (verdicts or {}).get(m) or ()}
+    nameless = {u.replace("::", ".", 1) for u in unpriced or ()}
     closed, red = {}, {}
     for c in owed:
         if not c.endswith(PRICE_RED):
@@ -254,6 +295,9 @@ def claimed_closes(owed, over, ran, verdicts):
         elif n not in ran and n not in ran_vs:
             red[c] = (f"{n} did not run in the landing's check (served, or no declared verdict of a row it ran) - the claimed "
                       "fix is not proved")
+        elif n in nameless:
+            red[c] = (f"{n} ran with no price of its own at the landing (UNPRICED: no price fact, none at its version) - the "
+                      "claimed fix is not proved")
         else:
             closed[c] = {"row": n, "price": "within its budget at the landing"}
     return closed, red

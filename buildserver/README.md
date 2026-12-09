@@ -53,7 +53,7 @@ runs in the tree is NO VERDICT, never RED.
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with
 its first FAIL line and its log; a failed build's first error; the rows a PASS deferred; the call's id); the LAST line is the job's
 log path; after a card phase, `OVER <row> <price> > <budget>` lines for the rows THE JOB ran or served (the full job: every row; the price step: this box's prices, the tree's budget law - RED
-only for a land job's own row or verdict `<row>::<v>`, unless lead main's committed `SPECS/OPEN_REDS.md` declares it: then `- DECLARED`, listed). `job.sh wait` / `result` exit 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT. A NO VERDICT is never a red. A job that
+only for a land job's own row or verdict `<row>::<v>`, unless lead main's committed `SPECS/OPEN_REDS.md` declares it: then `- DECLARED`, listed); a row the job ran is judged on its own run, else at the table only at the version of its own record (a land job's own row it served: at this tree's newest record's) - a name with no price there is named on an `UNPRICED (...)` line, never judged. `job.sh wait` / `result` exit 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT. A NO VERDICT is never a red. A job that
 SELECTED rows and answered ZERO (a ctest that ran none or whose selection lists none; a call whose reach selected rows and
 that ran and served none) is NO VERDICT, never PASS; a call whose diff REACHED NO ROW passes with the line `no row reached by
 the diff`.
@@ -65,6 +65,8 @@ the diff`.
   row is named `DECLARED` in a PASS. A SKIPPED row is not a run row: a selection whose every row skipped is NO VERDICT.)
 - `NO VERDICT: the tree moved (...)`: you committed while it waited - submit again. Any other NO VERDICT (the owner's instance
   lives, the service is down, a timeout cold) is NOT a red: carry on with what needs no job and write it in your `SERVER:` line.
+  `NO VERDICT: prices: the lane's own row(s) with no price at their version: <rows>` (a `land`): run each at your tip -
+  `test --repeat 1 --rows <row>` (never served; a PASS with no compile in its frames is its price) - then `land` again.
 - `REFUSED: CODE ...`: fix your code, `land` again. `REFUSED: the lane claimed a fix it did not make ...`: a red your spec
   CLAIMS (`spec.sh claim`) is still red, its row did not run, or (a `<row> (over its budget)`) its row is still OVER or the price
   step answered none - fix it or drop the claim, `land` again. (A check record with no `own`: every row the check selected is

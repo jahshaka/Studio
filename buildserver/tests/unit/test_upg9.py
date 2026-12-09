@@ -22,10 +22,11 @@ import prices  # noqa: E402
 LANE, OTHER = "b3d3619549c2" + "0" * 28, "69fb3a7f5444" + "0" * 28   # (the fact's two trees: the lane's, the other lane's)
 
 
-def rec(suite, s, ts, tip, data="h", verdict="PASS", inframe=0, arm=None, run=None):
+def rec(suite, s, ts, tip, data="h", verdict="PASS", inframe=0, arm=None, run=None, tree=None, bt="Debug"):
     return {"source": "run", "suite": suite, "arm": arm, "seconds": s, "ts": f"2026-12-09T{ts}+01:00", "verdict": verdict,
             "declaration": {"hash": "d"}, "data_hash": data, "inframe": inframe, "env": tps.ENV, "run": run or f"r{ts}-{tip[:4]}",
-            "config": {"build_type": "Debug"}, "tip": {"studio": tip}}
+            "config": {"build_type": bt, "options": {"JAH_CONFIGURED_SOURCE_DIR": tree} if tree else {}},
+            "tip": {"studio": tip}}
 
 
 def read(path, how):
@@ -48,7 +49,7 @@ class TheFact(unittest.TestCase):
         self.write_runs("2026-12-09-spec-69fb3a7f5.jsonl", rec("f.row", 10.18, "19:19:17", OTHER, data="f806"),
                         rec("a.row", 70.0, "19:19:20", OTHER))
 
-    def child(self, job=None):
+    def child(self, job=None, unpriced=False):
         out = os.path.join(self.T, "o.json")
         argv = [self.tree, out]
         if job is not None:
@@ -57,7 +58,8 @@ class TheFact(unittest.TestCase):
                 json.dump(job, f)
             argv = [self.tree, "--ran", rf, out]
         self.assertEqual(jobd.price_child(argv), 0)
-        return read(out, json.load)["over"]
+        o = read(out, json.load)
+        return (o["over"], o["unpriced"]) if unpriced else o["over"]
 
     def test_the_fact_the_table_holds_the_other_trees_run(self):
         # (the fact reproduced - (c): the newest record of any tree set the row's line; and the control that reads non-zero: a
@@ -81,11 +83,85 @@ class TheFact(unittest.TestCase):
         job = {"ran": ["f.row", "a.row"], "secs": None, "tip": OTHER[:12], "since": "2026-12-09T19:19:00+01:00"}
         self.assertEqual(self.child(job), [["a.row", 70.0, 60.0], ["f.row", 10.18, 10.0]])
 
-    def test_a_ran_row_with_no_price_of_its_own_is_never_judged_at_the_tables(self):
-        # (a failed run, or a call record whose tip wrote no record since the job began: no own price - not another tree's)
-        self.assertEqual(self.child({"ran": ["f.row"], "secs": {}, "tip": None, "since": None}), [["a.row", 70.0, 60.0]])
+    def test_a_ran_row_with_no_price_of_its_own_is_named_never_judged_at_another_version(self):
+        # (a failed run, or a call record whose tip wrote no record since the job began: no own price, no own version - never
+        # another tree's line; NAMED, never silently skipped: FINAL-READ-5c3779538)
+        self.assertEqual(self.child({"ran": ["f.row"], "secs": {}, "tip": None, "since": None}, unpriced=True),
+                         ([["a.row", 70.0, 60.0]], {"f.row": "ran"}))
         job = {"ran": ["f.row"], "secs": None, "tip": LANE[:12], "since": "2026-12-09T19:00:00+01:00"}
-        self.assertEqual(self.child(job), [["a.row", 70.0, 60.0]])
+        self.assertEqual(self.child(job, unpriced=True), ([["a.row", 70.0, 60.0]], {"f.row": "ran"}))
+        # this job's own record compiled in its frames (no fact) at ITS version 3c32; another tree's run of the old code f806
+        # came after it, before the price step: the table's line is f806's 10.18 - never this job's judgement
+        self.write_runs("2026-12-09-spec-b3d361954b.jsonl", rec("f.row", 4.0, "19:30:00", LANE, data="3c32", inframe=2))
+        self.write_runs("2026-12-09-spec-69fb3a7f5b.jsonl", rec("f.row", 10.18, "19:31:00", OTHER, data="f806"))
+        job = {"ran": ["f.row"], "secs": None, "tip": LANE[:12], "since": "2026-12-09T19:29:00+01:00"}
+        self.assertEqual(self.child(job, unpriced=True), ([["a.row", 70.0, 60.0]], {"f.row": "ran"}))
+
+
+class NoPriceOfItsOwnAtItsVersion(unittest.TestCase):
+    """FINAL-READ-5c3779538's RED: a land check's own row ran, PASS, compiled in its frames (no price fact); the lane's earlier job
+    priced it at 70 s at the SAME version - the base judged it OVER, the first tip let it land unjudged. The lead's ruling: the
+    table's line judges it when that line is at the version of THIS job's own record of it"""
+    write_runs = tps.PriceStep.write_runs
+    child = TheFact.child
+    PRE, LANDED = "aaaaaaaaaaaa" + "0" * 28, "bbbbbbbbbbbb" + "0" * 28
+
+    def setUp(self):
+        tps.PriceStep.setUp(self)
+        self.write_runs("2026-12-09-spec-aaaaaaaaa.jsonl", rec("f.row", 70.0, "17:00:00", self.PRE))   # (a fact, 70 s)
+        self.write_runs("2026-12-09-spec-bbbbbbbbb.jsonl", rec("f.row", 75.0, "19:10:00", self.LANDED, inframe=2))
+
+    def test_judged_at_the_tables_line_at_its_own_records_version(self):
+        job = {"ran": ["f.row"], "secs": None, "tip": self.LANDED[:12], "since": "2026-12-09T19:00:00+01:00"}
+        self.assertEqual(self.child(job, unpriced=True), ([["f.row", 70.0, 10.0]], {}))
+
+
+class ServedOwnRows(unittest.TestCase):
+    """the served side (the lead's ruling (2)): a land job's lane's own row the check SERVED is judged at the table only at THIS
+    tree's version of it (its newest record's), never at whichever tree ran the row newest; else UNPRICED, named"""
+    write_runs = tps.PriceStep.write_runs
+    child = TheFact.child
+
+    def setUp(self):
+        tps.PriceStep.setUp(self)
+        calls = jobd.local.path("calls", "lane-x.jsonl", lead=jobd.LEAD)
+        os.makedirs(os.path.dirname(calls), exist_ok=True)
+        with open(calls, "w") as f:
+            f.write(json.dumps({"id": "c1", "tip": LANE[:12]}) + "\n")
+        self.addCleanup(os.remove, calls)
+        self.job = {"ran": ["a.row"], "secs": None, "tip": "f" * 12, "since": "2026-12-09T19:40:00+01:00", "own": ["f.row"],
+                    "spec": "LANE-X"}
+
+    def test_at_this_trees_version_the_tables_line_judges(self):
+        self.write_runs("2026-12-09-spec-b3d361954.jsonl", rec("f.row", 12.0, "18:59:12", LANE, data="3c32", tree=self.tree))
+        self.assertEqual(self.child(self.job, unpriced=True), ([["f.row", 12.0, 10.0]], {"a.row": "ran"}))
+
+    def test_another_trees_newer_version_is_no_price_named(self):
+        # (the fact's shape, served: this tree's record 3c32, then another tree's run of the old code f806 - the table's line)
+        self.write_runs("2026-12-09-spec-b3d361954.jsonl", rec("f.row", 12.0, "18:59:12", LANE, data="3c32", tree=self.tree),
+                        rec("f.row", 4.0, "19:19:00", LANE, data="f806", tree="/another/tree"))   # (another tree, same sha)
+        self.assertEqual(self.child(self.job, unpriced=True), ([], {"a.row": "ran", "f.row": "served"}))
+        # (a served row that is not the lane's own: the table's, as before)
+        self.assertEqual(self.child(dict(self.job, own=[]), unpriced=True), ([], {"a.row": "ran"}))
+
+
+class SinceLowered(unittest.TestCase):
+    """price_child opens a runs file older than the table's `through` when the job's own records may be in it (jobd.py's lowered
+    `since`): another job's price step advanced `through` past the file's last write, after this job began"""
+    write_runs = tps.PriceStep.write_runs
+    child = TheFact.child
+
+    def test_the_jobs_own_record_in_a_file_older_than_through_is_read(self):
+        with open(self.table, "w") as f:
+            f.write(f"# env {tps.ENV['card']} {tps.ENV['fields']['driver']}\n# through 2026-12-09T19:20:00+01:00\n"
+                    "f.row 5 d.old.Debug r0\n")
+        self.write_runs("2026-12-09-spec-b3d361954.jsonl", rec("f.row", 10.5, "19:05:00", LANE))
+        mtime = at("19:06:00").timestamp()
+        os.utime(os.path.join(self.runs, "2026-12-09-spec-b3d361954.jsonl"), (mtime, mtime))
+        job = {"ran": ["f.row"], "secs": None, "tip": LANE[:12], "since": "2026-12-09T19:00:00+01:00"}
+        self.assertEqual(self.child(job, unpriced=True), ([["f.row", 10.5, 10.0]], {}))
+
+    setUp = tps.PriceStep.setUp
 
 
 class OwnPrices(unittest.TestCase):
@@ -97,6 +173,7 @@ class OwnPrices(unittest.TestCase):
                 rec("f.row", 2.0, "19:00:00", LANE, verdict="FAIL"),                            # (no PASS)
                 rec("f.row", 1.0, "19:00:01", LANE, inframe=3),                                 # (compiled in its frames)
                 rec("x.row", 1.0, "19:00:02", LANE),                                            # (served, not ran)
+                rec("f.row", 0.5, "19:00:04", LANE, bt="Release"),                              # (a Release run: never)
                 rec("f.row", 6.0, "19:00:03", LANE)]                                            # (a second run: the lowest)
         self.assertEqual(prices.own_prices(recs, LANE[:12], at("18:58:00"), ["f.row"]), {"f.row": 5.65})
         self.assertEqual(prices.own_prices(recs, OTHER[:12], at("18:58:00"), ["f.row"]), {"f.row": 4.0})
@@ -109,10 +186,57 @@ class OwnPrices(unittest.TestCase):
 
 class Judged(unittest.TestCase):
     def test_a_ran_row_and_its_verdicts_leave_the_table(self):
-        table = {"f.row": 10.18, "s.row": 30.0, "s.row::v1": 12.0, "a.row": 70.0}
-        self.assertEqual(prices.judged(table, {"f.row", "s.row"}, {"f.row": 5.6}), {"f.row": 5.6, "a.row": 70.0})
-        self.assertEqual(prices.judged(table, None, {"f.row": 5.6}), table)   # (cannot say what it ran: the table's)
-        self.assertEqual(prices.judged(table, {"f.row"}, {"x.row": 1.0}), {"s.row": 30.0, "s.row::v1": 12.0, "a.row": 70.0})
+        rows = {"f.row": (10.18, "f806", "r"), "s.row": (30.0, "v", "r"), "s.row::v1": (12.0, "v", "r"), "a.row": (70.0, "v", "r")}
+        table = {n: s for n, (s, _, _) in rows.items()}
+        self.assertEqual(prices.judged(rows, {"f.row", "s.row"}, {"f.row": 5.6}, {}), {"f.row": 5.6, "a.row": 70.0})
+        self.assertEqual(prices.judged(rows, None, {"f.row": 5.6}, {}), table)   # (cannot say what it ran: the table's)
+        self.assertEqual(prices.judged(rows, {"f.row"}, {"x.row": 1.0}, {}), {"s.row": 30.0, "s.row::v1": 12.0, "a.row": 70.0})
+        # a held name with no own price: the table's line ONLY at the version `at` names (its own record's) - per name
+        self.assertEqual(prices.judged(rows, {"f.row", "s.row"}, {}, {"f.row": "3c32", "s.row": "v", "s.row::v1": "w"}),
+                         {"s.row": 30.0, "a.row": 70.0})
+        # (an own price beats a same-version line)
+        self.assertEqual(prices.judged(rows, {"f.row"}, {"f.row": 5.6}, {"f.row": "f806"})["f.row"], 5.6)
+
+    def test_the_law_names_a_rows_verdicts_never_a_measure_row(self):
+        tests = [{"name": "s.row", "properties": [{"name": "JAH_VERDICTS", "value": "v1;v2"}]}, {"name": "f.row"},
+                 {"name": "m.row", "properties": [{"name": "LABELS", "value": ["measure"]}]}, {"name": "x.row"}]
+        self.assertEqual(prices.law_names(tests, {"s.row", "f.row", "m.row"}), {"s.row", "s.row::v1", "s.row::v2", "f.row"})
+
+
+class AClaimedPriceRedOfAnUnpricedRowStands(unittest.TestCase):
+    def test_unpriced_stands_priced_closes(self):
+        c = "f.row (over its budget)"
+        closed, red = prices.claimed_closes({c: "owed"}, [], {"f.row"}, {}, ["f.row"])
+        self.assertEqual(closed, {})
+        self.assertIn("UNPRICED", red[c])
+        # (a verdict's claim by its declared name `<row>.<v>`)
+        v = "s.row.v1 (over its budget)"
+        self.assertIn(v, prices.claimed_closes({v: "owed"}, [], {"s.row"}, {"s.row": ["v1"]}, ["s.row::v1"])[1])
+        # control: priced (no UNPRICED name) and within its budget - closed
+        self.assertEqual(prices.claimed_closes({c: "owed"}, [], {"f.row"}, {}, [])[0],
+                         {c: {"row": "f.row", "price": "within its budget at the landing"}})
+
+
+class ALandJobsOwnUnpricedRowIsNoVerdict(unittest.TestCase):
+    """Service.land after the check: an OWN row UNPRICED is NO VERDICT on its price (never a pass, never skipped); another row's
+    is said and the land goes on"""
+    def check(self, own):
+        c = "f.row (over its budget)"
+        W = {"reds_closed": {}, "reds_claimed_red": {}, "reds_claim_owed": {c: "a PRICE red: the price step's"}}
+        return {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 1, "served": 0, "selected": ["f.row"], "own": own,
+                        "ran_rows": ["f.row"]}, "landing": {"door": {"seq": 7}, "record": W}}
+
+    def test_own_unpriced_no_verdict(self):
+        L = tps.land(self, self.check(["f.row"]), [], {"f.row": "ran"})
+        self.assertTrue(L["head"].startswith("NO VERDICT: prices:"), L["head"])
+        self.assertIn("f.row", L["head"])
+        self.assertEqual((L["state"], L["steps"][-1]), ("none", "end"))
+        self.assertTrue(any(x.startswith("UNPRICED") and "f.row" in x for x in L["body"]), L["body"])
+        self.assertIn("UNPRICED", L["record"]["reds_claimed_red"]["f.row (over its budget)"])   # (the claim stands)
+        # control: the row is not the lane's own - said, the land goes on (its claim still stands: REFUSED, back)
+        L = tps.land(self, self.check([]), [], {"f.row": "ran"})
+        self.assertTrue(L["head"].startswith(jobs.CLAIM_REFUSED), L["head"])
+        self.assertTrue(any(x.startswith("UNPRICED") for x in L["body"]), L["body"])
 
 
 class TheJobsHandTheirRunsToThePriceStep(unittest.TestCase):
@@ -162,7 +286,7 @@ class TheJobsHandTheirRunsToThePriceStep(unittest.TestCase):
                 mock.patch.object(jobd.subprocess, "run", return_value=mock.Mock(returncode=0)):
             self.svc.work(j, os.path.join(self.S, "logs", "J-card.log"))
         self.assertEqual(self.ran, [{"ran": ["f.fail", "tooling.warm_off_taken"], "secs": {"tooling.warm_off_taken": 5.6},
-                                     "tip": None, "since": "2026-12-09T19:28:26+01:00"}])
+                                     "tip": None, "since": "2026-12-09T19:28:26+01:00", "own": None, "spec": None}])
 
     def test_a_test_job_hands_its_calls_ran_rows_and_tip(self):
         tips = {"studio": LANE}
@@ -176,7 +300,8 @@ class TheJobsHandTheirRunsToThePriceStep(unittest.TestCase):
         with mock.patch.object(jobd, "tips", return_value=tips), \
                 mock.patch.object(jobd, "listed_specs", return_value=[{"spec": "LANE", "worktree": "/w/lane"}]):
             self.svc.work(j, os.path.join(self.S, "logs", "J-test.log"))
-        self.assertEqual(self.ran, [{"ran": ["f.row"], "secs": None, "tip": LANE[:12], "since": "2026-12-09T18:58:00+01:00"}])
+        self.assertEqual(self.ran, [{"ran": ["f.row"], "secs": None, "tip": LANE[:12], "since": "2026-12-09T18:58:00+01:00",
+                                     "own": None, "spec": None}])
 
 
 if __name__ == "__main__":
