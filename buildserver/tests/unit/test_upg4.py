@@ -27,30 +27,28 @@ def card(n, tree=B2):
     return job(n, "card", tree, ["--", "ctest", "-R", "^gi\\.walk_rough$"])
 
 
-class ATreeIsTakenWhenAPhaseStarts(unittest.TestCase):
+class AJobBetweenItsPhasesHoldsNoWorker(unittest.TestCase):
     """(2) B2's SERVER: line, 2026-12-08: B2's card job, its build phase done, waited ~2 h for the card worker behind two landings
-    - and held its TREE all that time: the lane's build jobs waited "its tree runs job ..." A running job BETWEEN ITS PHASES holds
-    no tree; its next phase takes the tree when it starts, and waits for it as a new job does."""
+    and `job.sh cancel` refused it as running. A running job BETWEEN ITS PHASES holds no WORKER and can be cancelled; it keeps its
+    TREE (SERVER-UPG-8 (2), the brief's ruling: the build-and-card pair one unit - test_upg8.ATreesSecondJobWaits)."""
 
-    def test_a_job_between_its_phases_holds_no_tree(self):
+    def test_a_job_between_its_phases_holds_no_worker_but_its_tree(self):
         waiting = dict(card(1), holds=[], want="card")              # (its build phase done: it gave the build worker up)
         landing = dict(job(2, "land", "/w/reds-c8"), holds=["card", "land"])   # (a landing runs its check on the card)
-        build = job(3, "build")
-        grants, waits = jobs.pick([build], [waiting, landing], None)
-        self.assertEqual([(g["id"], g["holds"]) for g in grants], [(build["id"], ["build"])])   # (the lane's build runs)
+        build, other = job(3, "build"), job(4, "build", "/w/other")
+        grants, waits = jobs.pick([build, other], [waiting, landing], None)
+        self.assertEqual([(g["id"], g["holds"]) for g in grants], [(other["id"], ["build"])])   # (another tree's build runs)
         self.assertEqual(waits[waiting["id"]], "waits: the card worker")
+        self.assertEqual(waits[build["id"]], f"waits: its tree runs job {waiting['id']} (one job a tree)")
 
-    def test_the_next_phase_waits_for_its_tree(self):
+    def test_the_next_phase_holds_no_worker_while_it_waits(self):
         waiting = dict(card(1), holds=[], want="card")
-        build = dict(job(3, "build"), holds=["build"])               # (the lane's build job runs in the tree now)
-        grants, waits = jobs.pick([], [waiting, build], None)        # (the card worker free)
-        self.assertEqual(grants, [])
-        self.assertEqual(waits[waiting["id"]], f"waits: its tree runs job {build['id']} (one job a tree)")
-        # (it holds no worker while it waits: another tree's card job, behind it in the queue, takes the card)
-        other = dict(card(4, "/w/other"), holds=[], want="card")
-        grants, _ = jobs.pick([], [waiting, build, other], None)
-        self.assertEqual([(g["id"], g["holds"]) for g in grants], [(other["id"], ["card"])])
-        # (its tree free: the card phase starts, and the tree is taken - a new job of it waits)
+        busy = dict(card(6, "/w/busy"), holds=["card"])              # (the card taken elsewhere)
+        other = dict(card(4, "/w/other"), holds=[], want="build")    # (another tree's job behind it, wanting the build worker)
+        grants, waits = jobs.pick([], [waiting, busy, other], None)
+        self.assertEqual([(g["id"], g["holds"]) for g in grants], [(other["id"], ["build"])])
+        self.assertEqual(waits[waiting["id"]], "waits: the card worker")
+        # (the card free: its card phase starts in its own tree; a new job of the tree waits)
         late = job(5, "build")
         grants, waits = jobs.pick([late], [waiting], None)
         self.assertEqual([g["id"] for g in grants], [waiting["id"]])
@@ -161,9 +159,10 @@ class AJobBetweenItsPhasesCancels(Svc):
     def test_a_tree_used_by_another_job_while_it_waits_is_no_verdict(self):
         # (THE FINAL READ of b3e653860, BACK: the lane's next job took the free tree, its build relinked part of it and FAILED, so
         # BUILT_FROM stayed (cmake/BuiltFrom.cmake:6-9) and the card phase ran on changed binaries at the old tips. The server's
-        # own record decides, never the stamp: the job's own card_phase() waits in take(); the real schedule() starts the other
-        # job on the free tree, then grants the card phase)
-        for other in (True, False):   # (control: no other job between - the card phase runs)
+        # own record decides, never the stamp: the job's own card_phase() waits in take(), then the card phase is granted.
+        # SERVER-UPG-8 (2): the real schedule() no longer starts the other job on the tree - it waits behind the pair ("waits");
+        # a use counted between the two grants anyway ("hole": the guard, the count) still voids)
+        for other in ("waits", "hole", None):   # (control: no other job between - the card phase runs)
             svc = jobd.Service(self.S)
             self.addCleanup(os.close, svc.r)
             self.addCleanup(os.close, svc.w)
@@ -183,16 +182,21 @@ class AJobBetweenItsPhasesCancels(Svc):
                 select.select([svc.r], [], [])                     # (the take's wake: it waits for the card now)
                 os.read(svc.r, 4096)
                 with mock.patch.object(jobd.threading, "Thread"):
-                    svc.schedule()                                 # (k starts on the free tree; j still waits for the card)
-                self.assertEqual(k["id"] in svc.running, other)
+                    svc.schedule()                                 # (k waits behind j's pair; j still waits for the card)
+                self.assertNotIn(k["id"], svc.running)
+                if other:
+                    self.assertEqual(svc.waits[k["id"]], f"waits: its tree runs job {j['id']} (one job a tree)")
+                if other == "hole":
+                    with svc.lock:
+                        svc.used(dict(k, holds=["build"]))         # (a phase of k counted on the tree anyway: the guard's case)
                 self.assertEqual(j.get("want"), "card")
-                svc.running.pop(k["id"], None)                     # (k ended)
                 svc.running.pop(landing["id"])                     # (the landing ended: the card free)
                 svc.schedule()                                     # (j's card phase granted)
                 t.join(60)                                         # (a bound on a hang only: the grant's notify ends it at once)
             self.assertFalse(t.is_alive())
             if other:
-                os.remove(os.path.join(self.S, "running", k["id"] + ".json"))
+                os.remove(os.path.join(self.S, "pending", k["id"] + ".json"))
+            if other == "hole":
                 self.assertEqual(got, [("NO VERDICT: its tree was used by another job while it waited for its worker (1 phase(s) of "
                                         "other jobs) - submit again", [], False)])
             else:

@@ -41,13 +41,13 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 | `land` | `[--fixes <seq>]`: dry-run, rebase, `--code --whole`, the check, `spec.sh land`, the warm-up (in the trunk tree, never under a job running there; an exit not 0 said in the PASS). What it can know before a build is judged at once, no worker held: `spec.sh rebase --dry-run` after the dry-run, the land gate again at the rebased tip, the look owed once the trunk's six exists, the trunk unmoved before `--code --whole` and the check | build and card, the landing |
 | `full` | none: every row once and the five, at a STAGE's CLOSE - THE LEAD's only (its last row slice: the rows no landing selects, `measure` and `long`) | build, then card in slices |
 `--fixes <red>` on any kind: A RED's FIXER, first in its worker's queue. Then a short card job's CARD phase, then a landing's step (ahead of every build phase, a short job's too), then the rest. A job runs at the tips it was SUBMITTED at. ONE JOB A
-TREE: a job whose tree another running job uses waits for it (status: `waits: its tree runs job <id>`), holding no worker; the tree
-is taken when a PHASE starts - a job waiting between its phases (its build done, the card busy) leaves its tree to the lane's
-other jobs, and its card phase waits for the tree and answers NO VERDICT if a commit came meanwhile or ANOTHER job ran a phase
-that can change the tree meanwhile - a build phase, a test, six or full job's card phase (its call builds first), a landing's
-step - never a card job's card phase, which builds nothing, nor a build phase that PASSED and changed nothing (its BUILT_FROM
-state equal and known before and after it) (submit again; a landing holds its tree to its end); a build refused
-because a check runs in the tree is NO VERDICT, never RED.
+TREE: a job whose tree another running job uses waits for it (status: `waits: its tree runs job <id>`), holding no worker; a job
+holds its tree from its start to its end - its build-and-card pair is ONE unit, so a job waiting between its phases (its build
+done, the card busy) still holds it, and the tree's next job (a second card job, the lane's build, a land step in the trunk
+tree) waits behind the pair instead of voiding it (`job.sh cancel` of the waiting job frees the tree). Its card phase still
+answers NO VERDICT if a commit came meanwhile (submit again), and the tree's use count stays the guard: a card phase never runs
+on binaries its own build phase did not make or check. A landing holds its tree to its end; a build refused because a check
+runs in the tree is NO VERDICT, never RED.
 
 ## 4. The result file (all you read)
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with

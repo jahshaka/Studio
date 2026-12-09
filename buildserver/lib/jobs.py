@@ -188,7 +188,8 @@ def holds(job):
 def between_phases(job):
     """A RUNNING job WAITING FOR ITS NEXT PHASE's WORKER, holding none (SERVER-UPG-4 (2), B2's SERVER: line 2026-12-08: a card job
     whose build phase was done waited ~2 h for the card worker behind two landings, its tree held against the lane's build jobs
-    and `job.sh cancel` refused it as running): it does not use its tree, and it can be cancelled. Never a land job (THE LANDING
+    and `job.sh cancel` refused it as running): it can be cancelled - which frees its tree. It still HOLDS its tree (SERVER-UPG-8
+    (2): its build-and-card pair is one unit for the tree; jobs.pick). Never a land job (THE LANDING
     held from its dry-run to its end: its rebase moved the tree) nor the full job (one card phase in slices, the worker given up
     between two)."""
     return bool(job.get("want")) and not holds(job) and job["kind"] != "land" and not sliced(job)
@@ -239,9 +240,10 @@ def build_changed_nothing(before, after):
 
 def tree_used(seen, now, own=0):
     """None, or the NO VERDICT of a card phase whose tree ANOTHER job changed while this one waited between its phases (SERVER-UPG-4
-    (2), the FINAL read of b3e653860 BACK, the lead's ruling: the tree is free to the lane's other jobs then, and a build of an
-    uncommitted edit - one that FAILS too, leaving part of the tree relinked and BUILT_FROM unwritten (cmake/BuiltFrom.cmake:6-9) -
-    is never run as this job's). `seen` / `now`: the tree's use count (Service.used: one for each grant on the tree that can change
+    (2), the FINAL read of b3e653860 BACK, the lead's ruling: a build of an uncommitted edit - one that FAILS too, leaving part of
+    the tree relinked and BUILT_FROM unwritten (cmake/BuiltFrom.cmake:6-9) - is never run as this job's). THE GUARD since
+    SERVER-UPG-8 (2): the job keeps its tree between its phases (jobs.pick), so no other job's phase runs there - the count says so
+    at every card grant, and a hole in that hold is a NO VERDICT, never a run on another's binaries. `seen` / `now`: the tree's use count (Service.used: one for each grant on the tree that can change
     it, changes_tree, by any job) at this job's build-phase grant and at its card-phase grant; `own`: 1 when that card-phase grant
     counted itself (a test, six or full job's), 0 when it builds nothing (a card job's); only its own between them: None. A count
     unknown (None): NO VERDICT, never a run."""
@@ -275,15 +277,18 @@ def pick(pending, running, owner, hold=None):
     waits while it stands, holding nothing, unless it is submitted `--fixes` one of those seqs (two land jobs: one after the
     other, each on the trunk as it stands when it starts). A SHORT card job (one at a time) starts beside a card user that is
     not sliced - the lock passes it at that holder's next release - and while a slice runs it waits for the slice's end. ONE JOB A
-    TREE: a job whose tree a running job uses waits, holding no worker - the tree is taken when a PHASE starts: a running job
-    between its phases (between_phases) uses none, and its next phase waits for its tree as a new job does."""
+    TREE: a job whose tree a running job uses waits, holding no worker - a running job holds its tree from its start to its end,
+    BETWEEN its phases too (SERVER-UPG-8 (2): its build-and-card pair is one unit, the tree's second job queued behind it)."""
     busy = set()
     for j in running:
         busy |= holds(j)
     # ONE JOB A TREE (SERVER-UPG-2, TEST-COST-1-B1's false REDs of 2026-12-08: four card jobs of one tree submitted at once - the
     # build phase of one BUILT the tree while another's card phase ran its rows there, and BuiltFrom refused the build: RED): a
-    # job whose tree a running (or just granted) job uses waits for it, holding NO worker - another tree's job takes the worker
-    in_use = {os.path.normpath(j["tree"]): j["id"] for j in running if j.get("tree") and not between_phases(j)}
+    # job whose tree a running (or just granted) job uses waits for it, holding NO worker - another tree's job takes the worker.
+    # A JOB BETWEEN ITS PHASES KEEPS ITS TREE (SERVER-UPG-8 (2): the 18 "its tree was used by another job" NO VERDICTs of 12-08,
+    # 253 min, were each a card job voided by a SIBLING of its tree whose phase ran between its two; Service.used's count stays
+    # the guard - a card phase never runs on binaries its own build phase did not make or check)
+    in_use = {os.path.normpath(j["tree"]): j["id"] for j in running if j.get("tree")}
     # THE TRUNK TREE IS A TREE (landing 107): a land job in a TRUNK_STEPS step holds the trunk tree too (trunk_of), once granted
     in_use.update({trunk_of(j): j["id"] for j in running if trunk_of(j) and not j.get("want")})
     mid_slice = any(sliced(j) and "card" in holds(j) for j in running)

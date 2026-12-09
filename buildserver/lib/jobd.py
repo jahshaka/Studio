@@ -842,8 +842,8 @@ class Service:
         return True
 
     def card_phase(self, j, tree):
-        """THE CARD PHASE BEGINS (SERVER-UPG-4 (2)): its worker taken (take), then - the tree was free to other jobs while this one
-        waited - the tree's tips and its USE checked again (jobs.moved; jobs.tree_used: no other job's phase that can change the
+        """THE CARD PHASE BEGINS (SERVER-UPG-4 (2)): its worker taken (take), then - the guard: the job kept its tree while it
+        waited (SERVER-UPG-8 (2)), and a commit is the lane's own - the tree's tips and its USE checked again (jobs.moved; jobs.tree_used: no other job's phase that can change the
         tree started there between this job's build-phase grant and its card-phase grant, Service.used). None: it runs; else the job's (head, body,
         re-queue): cancelled while it waited (NO VERDICT, done), the stop (re-queued), the tree moved or used (NO VERDICT)."""
         seen = j.get("tree_use")
