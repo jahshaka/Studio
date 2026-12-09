@@ -426,6 +426,7 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/portal_lag
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.portal_lag PROPERTIES TIMEOUT 60 LABELS "engine")
+    jah_builds(none ROWS rtreflect.portal_lag)   # (jahlab, its command's binary, alone)
     # rtreflect.contact (PHOTON-7 stage 6, AB E15 / ONE_PICTURE C3; READ_A findings 1-2) - THE CONTACT MEETS ITS
     # REFLECTION AND NO RAY HITS ITS OWN SURFACE: the post foot's reflection starts at the contact line and its top edge
     # lies where the mirror puts it (the lifted mirror), within 1 px, from
