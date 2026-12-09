@@ -18,6 +18,10 @@ DIST = [("1mm", 0.001), ("5mm", 0.005), ("1tx", TEXEL), ("1.5tx", 1.5 * TEXEL), 
 LINE_AT = -0.5                          # each line's other coordinate: off the pages' seam (0) and the other edges
 EMITTER = (-0.5, 1.7, EDGE_Z)           # wall-z0's inner face: the emitters' E
 CODE = 0.01                             # one code: 1 % of the value (jah_card_view.glsl jahCardMoveReport)
+# THE CLOSED FORM, never the engine's own numbers: the emitters' E is 1 (photon_room.cpp buildFurnace: pureEmitter(1)), the
+# floor's rho its material's sRGB code 188 by core/color.h's decode, ((188 / 255 + 0.055) / 1.055)^2.4 = 0.502886, so rho E = 0.502886.
+E_LAW = 1.0
+RHO_E_LAW = ((188.0 / 255.0 + 0.055) / 1.055) ** 2.4 * E_LAW
 REST_CAP = 600                          # the settle's bound (frames)
 
 
@@ -67,13 +71,17 @@ def judge(log):
         return 1
     print("  %s" % (rest or "LAB REST: none printed"))
     E = reads[0][2]
-    print("  the emitter (wall-z0's inner face): E %.6f" % E)
+    print("  the emitter (wall-z0's inner face): E %.6f against the closed form %.6f" % (E, E_LAW))
+    if abs(E - E_LAW) > CODE * E_LAW:
+        fails += 1
+        print("  FAIL the emitters' E is off the closed form by more than one code")
+    print("  the floor's rho E by the closed form: %.6f (each hit's rho E within one code of it)" % RHO_E_LAW)
     partial = 0
     interior = 0
     for (name, p, _), (tx, ty, L, fo, rho) in zip(pts, reads[1:]):
         law = rho * E
         dev = (L - law) / law if law > 0.0 else float("inf")
-        ok = abs(L - law) <= CODE * law
+        ok = abs(L - law) <= CODE * law and abs(law - RHO_E_LAW) <= CODE * RHO_E_LAW
         partial += 1 if fo < 1.0 else 0
         if name.endswith("10tx"):
             interior += 1 if ok else 0
