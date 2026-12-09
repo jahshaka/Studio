@@ -580,7 +580,6 @@ void Session::frame()
     if (mRoutesPending) judgeDeclaredRoutes();
     if (mFrames % (kStatsWindowFrames / 2) == 0) mEngine->publishRenderStats(kStatsWindowFrames);
     if (mOverlay && mFrames % kOverlayEveryFrames == 0) pushOverlay();
-    if (!mSeriesFile.empty()) std::ofstream(mSeriesFile, std::ios::app) << statusJson() << "\n";   // `series`
 }
 
 void Session::renderFrames(int n)
@@ -803,8 +802,7 @@ std::string Session::statusJson()
              std::string r;
              for (const auto &w : gi.cards.workRoots) r += std::string(1, w.kind) + std::to_string(w.frame) + " ";
              return r;
-         }() << "\",\"trace\":\"" << gi.cards.trace   // ARM (round 9's trace: the plan, listings, async readiness)
-      << "\",\"visibleRelights\":" << gi.cards.visibleRelights << ",\"subQuantumRelights\":"
+         }() << "\",\"visibleRelights\":" << gi.cards.visibleRelights << ",\"subQuantumRelights\":"
       << gi.cards.subQuantumRelights << ",\"cacheFrame\":" << gi.cards.cacheFrame
       << ",\"indirectReported\":" << gi.cards.indirectReported << ",\"indirectByRegion\":" << gi.cards.indirectByRegion
       << ",\"indirectOverflows\":" << gi.cards.indirectOverflows << ",\"admitted\":" << gi.cards.admitted
@@ -864,13 +862,6 @@ std::string Session::statusJson()
           << ",\"tolerance\":" << mLastProbe.tolerance << ",\"viewportHeight\":" << mLastProbe.viewportHeight << "}";
     else
         o << ",\"probe\":null";
-    // THE LAST STORE HASH (`storehash`): its lab frame, the cards' and the voxel store's hashes and what each read
-    if (mStoreHash.frame)
-        o << ",\"store\":{\"frame\":" << mStoreHash.frame << ",\"cards\":\"" << std::hex << mStoreHash.cards
-          << "\",\"voxels\":\"" << mStoreHash.voxels << std::dec << "\",\"cardCount\":" << mStoreHash.cardCount
-          << ",\"cascades\":" << mStoreHash.cascades << "}";
-    else
-        o << ",\"store\":null";
     {
         // THE REFLECTION'S REST AND ITS NEE (PHOTON-7 stage 11): the rest as the last view drew it, the emitter table and
         // the cone's hit rate (RayQueryStatus)
@@ -880,8 +871,7 @@ std::string Session::statusJson()
           << ",\"restCapped\":" << rq.reflectRestCapped << ",\"emitters\":" << rq.reflectEmitters << ",\"portals\":" << rq.reflectPortals
           << ",\"emittersOver\":" << rq.reflectEmittersOver << ",\"neeRays\":" << rq.reflectNeeRays
           << ",\"neeHits\":" << rq.reflectNeeHits << ",\"restNeedMax\":" << rq.reflectRestNeedMax
-          << ",\"restStopVMax\":" << rq.reflectRestStopVMax << ",\"restReleases\":" << rq.reflectRestReleases
-          << ",\"portalLaunches\":" << rq.reflectPortalLaunches << ",\"portalScans\":" << rq.reflectPortalScans;   // ARM (round 9)
+          << ",\"restStopVMax\":" << rq.reflectRestStopVMax;
         // ...and THE SKY's PORTALS (RayQueryStatus::reflectPortalTable; REFLECT-ESTIMATOR-1 0c: rtreflect.c2_pair's case)
         // - each its sphere's centre and radius, [x, y, z, r]
         o << ",\"portalTable\":[";
@@ -1374,50 +1364,6 @@ bool Session::exec(const Command &c)
             std::fclose(f);
             std::printf("LAB COLOURPICK %zu frames, %u fragments -> %s\n", order.size(), lines, verbFile(a0).c_str());
         }
-    } else if (c.verb == "storehash") {
-        // THE STORE's HASH (REFLECT-ESTIMATOR-1 stage 6, DECISION-stage6-landable round 2): the surface cache's lit
-        // radiance - every resident card by node and index, its face, side and texels' bits, never its frames - and
-        // every cascade's half store word for word (Scene::giHalfStoreWords), each one 64-bit FNV-1a: two sessions hold
-        // the same store only if both hashes agree. Two TEST readbacks (each flushes and blocks), taken when asked
-        // (after `rest ... held`: at the hold), never a frame's work.
-        std::vector<CardRadiance> cards;
-        unsigned long long cacheFrame = 0ull;
-        ok = mScene->readCardRadiance(cards, cacheFrame) && !cards.empty();
-        std::sort(cards.begin(), cards.end(), [](const CardRadiance &x, const CardRadiance &y) {
-            return x.node != y.node ? x.node < y.node : x.card < y.card;
-        });
-        unsigned long long h = 1469598103934665603ull;
-        const auto mix = [&h](const void *p, size_t n) {
-            for (size_t i = 0; i < n; ++i) { h ^= static_cast<const unsigned char *>(p)[i]; h *= 1099511628211ull; }
-        };
-        for (const CardRadiance &r : cards) {
-            mix(&r.node, sizeof r.node); mix(&r.card, sizeof r.card); mix(&r.bucket, sizeof r.bucket);
-            mix(&r.size, sizeof r.size); mix(r.rgb.data(), r.rgb.size() * sizeof(float));
-        }
-        StoreHash s;
-        s.frame = mFrames;
-        s.cards = h;
-        s.cardCount = cards.size();
-        h = 1469598103934665603ull;
-        s.cascades = mScene->published().gi.cascades.size();
-        std::vector<std::uint16_t> words;
-        for (size_t i = 0; ok && i < s.cascades; ++i) {
-            ok = mScene->giHalfStoreWords(int(i), words) && !words.empty();
-            mix(words.data(), words.size() * sizeof(std::uint16_t));
-        }
-        s.voxels = h;
-        ok = ok && s.cascades > 0u;
-        if (!ok) labFail("LAB FAILED storehash: %zu cards, %zu cascades - a store did not read back\n", s.cardCount, s.cascades);
-        else {
-            mStoreHash = s;
-            std::printf("LAB STOREHASH frame %llu cards %016llx (%zu cards) voxels %016llx (%zu cascades)\n", s.frame, s.cards,
-                        s.cardCount, s.voxels, s.cascades);
-        }
-    } else if (c.verb == "series") {
-        // THE SESSION's SERIES (REFLECT-ESTIMATOR-1 stage 6: the cards' relight totals and the reflection's release, frame
-        // by frame): every frame's status line appended to <file> from the next frame drawn; `off` ends it
-        mSeriesFile = a0 == "off" ? std::string() : verbFile(a0);
-        std::printf("LAB SERIES %s\n", mSeriesFile.empty() ? "off" : mSeriesFile.c_str());
     } else if (c.verb == "histdump") {
         const RayQueryStatus rq = mScene->published().rayQuery;
         // (the data root's file, opened only after the check passes: a failed call leaves none - LAB-PATHS-1)
