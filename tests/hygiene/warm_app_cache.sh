@@ -787,6 +787,41 @@ s_tree "$T/hG" fourth.js; out=$(JAH_SHADER_STATE_CAP_MB=2 SH "$T/hG"); rc=$?
     ok "H5b: the state's cap (2 MB) counts the cold primes only (1.2 MB) - a 3-MB published product beside them removes no prime" ||
     no "H5b the cap's direction: rc $rc entries $(entries) '$(echo "$out" | grep -i cap)'"
 rm -rf "${SR2:?}/state/off"
+# H7 THE COLD PRIME's SEED (TEST-COST-1 stage A, the lead's ruling (3)): a fresh tree at ANOTHER cold key (its pass-sources moved)
+# whose row's private driver cache is empty STARTS its prime from the box's newest stored copy of the same path - its fixture
+# finds the seed's bytes when it starts - and the prime still RUNS and stamps itself (law 1); a copy recorded at another card
+# (its PCI id) or with no record is REFUSED (law 2); a seeded prime that FAILS is never stamped nor published - the row stays
+# cold (law 3: no verdict is served from a seed; its fixture CRASHES - a row's own red, exit 1, still primes by design:
+# warm_cold_rows.sh's NOT PRIMED classes). (red before: no seed - the fixture starts on an empty cache every time)
+SR7="$T/seed-root"; mkdir -p "$SR7"
+s7() {   # <dir> <pass-sources prefix>: s_tree whose fixture notes whether its driver cache held bytes when it started
+    s_tree "$1"; sed -i "s/^pass-sources \([0-9a-f]\)/pass-sources $2\1/" "$1/build/identity.txt"
+    printf '#!/bin/sh\nd=$(dirname "$0"); [ -s "$__GL_SHADER_DISK_CACHE_PATH/GLCache.bin" ] && echo seeded >> %s/seed-saw || echo empty >> %s/seed-saw\n[ -e %s/seed-fail ] && kill -TERM $$\nmkdir -p "$__GL_SHADER_DISK_CACHE_PATH" "$d/seed-in.js"; head -c 409600 /dev/zero > "$__GL_SHADER_DISK_CACHE_PATH/GLCache.bin"; echo k > "$d/seed-in.js/tree-key.txt"\n' "$T" "$T" "$T" > "$1/build/tests/row/fx"
+}
+S7() { local b="$1/build"; shift; DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR7" JAH_SEED_PCI="${PCI:-0xAAAA}" \
+           "$W" "$b" --app "$T/app" --lab "$T/lab" --cold-rows "$b/tests/rows.txt" --only cold-on "$@"; }
+rm -f "$T/seed-saw" "$T/seed-fail"; s7 "$T/g1" a; S7 "$T/g1" > /dev/null 2>&1
+s7 "$T/g2" b; out=$(S7 "$T/g2"); rc=$?
+[ "$(S7 "$T/g2" --cold-key)" != "$(S7 "$T/g1" --cold-key)" ] && [ $rc = 0 ] && [ "$(cat "$T/seed-saw")" = "$(printf 'empty\nseeded')" ] &&
+    echo "$out" | grep -q "SEEDED from the box's newest stored copy of the same path .* p.cold:tests/row/dc-in.js" &&
+    echo "$out" | grep -q "primed at the cold key $(S7 "$T/g2" --cold-key) - 1 row(s)" &&
+    [ "$(S7 "$T/g2" --check)" = "warm at $(S7 "$T/g2" --key)" ] &&
+    ok "H7 law 1: a fresh tree at another cold key starts its prime from the newest stored copy of the same path - the prime still ran and stamped itself" ||
+    no "H7 law 1: rc $rc saw [$(tr '\n' ' ' < "$T/seed-saw" 2>/dev/null)] '$(echo "$out" | grep -E 'SEEDED|primed|FAILED' | head -3)'"
+rm -f "$T/seed-saw"; s7 "$T/g3" c; out=$(PCI=0xBBBB S7 "$T/g3"); rc=$?
+mv "$SR7/state/cold-files" "$T/cf.keep"; mkdir -p "$SR7/state/cold-files"; cp -a "$T/cf.keep/." "$SR7/state/cold-files/"
+find "$SR7/state/cold-files" -name env -delete
+s7 "$T/g4" d; out4=$(S7 "$T/g4"); rc4=$?
+rm -rf "$SR7/state/cold-files"; mv "$T/cf.keep" "$SR7/state/cold-files"
+[ $rc = 0 ] && [ $rc4 = 0 ] && [ "$(cat "$T/seed-saw")" = "$(printf 'empty\nempty')" ] && ! echo "$out$out4" | grep -q SEEDED &&
+    ok "H7 law 2: a stored copy recorded at another card (PCI 0xAAAA, this one 0xBBBB) or with no record is REFUSED - the prime starts empty" ||
+    no "H7 law 2: rc $rc/$rc4 saw [$(tr '\n' ' ' < "$T/seed-saw" 2>/dev/null)] '$(echo "$out$out4" | grep SEEDED | head -2)'"
+rm -f "$T/seed-saw"; : > "$T/seed-fail"; s7 "$T/g5" e; n0=$(ls "$SR7/state/cold" | grep -c .); out=$(S7 "$T/g5"); rc=$?; rm -f "$T/seed-fail"
+S7 "$T/g5" --check > /dev/null; chk=$?
+[ $rc = 1 ] && echo "$out" | grep -q "A PRIME FAILED, NOT STAMPED: p.cold (its run CRASHED" && [ $chk = 3 ] && [ "$(cat "$T/seed-saw")" = seeded ] && [ ! -e "$T/g5/build/tests/.cold-rows/p.cold.driver-key" ] &&
+    [ "$(ls "$SR7/state/cold" | grep -c .)" = "$n0" ] &&
+    ok "H7 law 3: a seeded prime that FAILS is never stamped nor published - the row stays cold (no verdict served from a seed)" ||
+    no "H7 law 3: rc $rc check $chk saw [$(tr '\n' ' ' < "$T/seed-saw" 2>/dev/null)] stamp [$(ls "$T/g5/build/tests/.cold-rows" 2>/dev/null)] entries $n0 -> $(ls "$SR7/state/cold" | grep -c .)"
 # H6 THE SEEDED LIBRARY TEMPLATE PER SEED KEY: a tree whose template is at its seed key publishes it; a second tree at the same key
 # takes it (copied) before seed_home.sh make, which then has nothing to make (the fake app would fail its NULL boot)
 seed_tree() {   # <dir>: a toy tests dir with seed key inputs (a producer line: no file)
