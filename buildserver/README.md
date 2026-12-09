@@ -66,7 +66,9 @@ the diff`.
 - `NO VERDICT: the tree moved (...)`: you committed while it waited - submit again. Any other NO VERDICT (the owner's instance
   lives, the service is down, a timeout cold) is NOT a red: carry on with what needs no job and write it in your `SERVER:` line.
   `NO VERDICT: prices: the lane's own row(s) with no price at their version: <rows>` (a `land`): run each at your tip -
-  `test --repeat 1 --rows <row>` (never served; a PASS with no compile in its frames is its price) - then `land` again.
+  `test --repeat 1 --rows <row>` (never served; a PASS with no compile in its frames is its price, a PASS that compiled in its
+  frames is judged at its own seconds when within its budget) - then `land` again. A row named `(compiled in its frames, over
+  its budget)` compiles on every run: make it fit its budget with its compile, or declare it COLD.
 - `REFUSED: CODE ...`: fix your code, `land` again. `REFUSED: the lane claimed a fix it did not make ...`: a red your spec
   CLAIMS (`spec.sh claim`) is still red, its row did not run, or (a `<row> (over its budget)`) its row is still OVER or the price
   step answered none - fix it or drop the claim, `land` again. (A check record with no `own`: every row the check selected is

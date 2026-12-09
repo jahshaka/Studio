@@ -7,8 +7,8 @@ PRICED_BUILD_TYPE) of the row's CURRENT
 version - the records whose declaration hash, data hash and build type equal the row's NEWEST record's - at this box's
 card and driver, with
 no in-frame compile (`inframe` 0; DEV_ERRORS 49) unless the row is COLD (`coldRow`). A pool's arm and a session's verdict (a record
-with `arm`) price `<suite>::<arm's short name>`; an arm record counts no compiles of its own, so its row's record of the same run
-answers for it. A newer version restarts the price; a row whose current version has no such PASS is UNPRICED (no line).
+with `arm`) price `<suite>::<arm's short name>`; an arm record counts no compiles of its own and is COLD as its row is, so its
+row's record of the same run answers for it. A newer version restarts the price; a row whose current version has no such PASS is UNPRICED (no line).
 THE TABLE (one a box: `$JAH_ROW_PRICES`, else the box-local root's prices.txt): `# env <card> <driver>` (the box the lines are of: a
 record of another card or driver is not this table's - the newest record's env restarts it, the old env's lines dropped), `#
 through <ts>` (the newest record folded: the next step folds from there), then `<name> <seconds> <version> <run>` sorted by name -
@@ -103,7 +103,7 @@ def fold(table, records):
     env = env_of(recs[-1][1])   # THE BOX's card and driver: the newest record's (another env: the table restarts)
     rows = dict(table["rows"]) if table["env"] in (None, env) else {}
     recs = [(t, r) for t, r in recs if env_of(r) == env]
-    row_inframe = {(r.get("suite"), r.get("run")): r.get("inframe") for _, r in recs if not r.get("arm")}
+    row_of = row_records(r for _, r in recs)
     newest, best = {}, {}
     for _, r in recs:   # (in time order: the last record of a name is its newest)
         n = name_of(r)
@@ -111,7 +111,7 @@ def fold(table, records):
             newest[n] = version_of(r)
     for _, r in recs:
         n = name_of(r)
-        s = fact_seconds(r, row_inframe)
+        s = fact_seconds(r, row_of)
         if not n or version_of(r) != newest[n] or s is None:
             continue
         if n not in best or s < best[n][0]:
@@ -128,15 +128,29 @@ def fold(table, records):
     return {"env": env, "through": recs[-1][0], "rows": rows}
 
 
-def fact_seconds(r, row_inframe):
-    """a record's seconds when it is a PRICE's FACT (call 4: a PASS with no in-frame compile unless the row is COLD; an arm counts
-    no compiles of its own - `row_inframe` {(suite, run): inframe} of the row records answers for it), else None"""
+def row_records(recs):
+    """{(suite, run): the row's record} of `recs` - the row record that answers for its arms (compile_of)"""
+    return {(r.get("suite"), r.get("run")): r for r in recs if not r.get("arm")}
+
+
+def compile_of(r, row_of):
+    """(inframe, cold) of a record: an arm counts no compiles of its own and is COLD as its row is (FINAL-READ-060415b57: a COLD
+    session's verdicts were never a fact) - its row's record in `row_of` (row_records) answers for both"""
+    inframe, cold = r.get("inframe"), r.get("coldRow")
+    if r.get("arm"):
+        row = row_of.get((r.get("suite"), r.get("run"))) or {}
+        inframe = row.get("inframe") if inframe is None else inframe
+        cold = cold or row.get("coldRow")
+    return inframe, bool(cold)
+
+
+def fact_seconds(r, row_of):
+    """a record's seconds when it is a PRICE's FACT (call 4: a PASS with no in-frame compile unless the row is COLD; an arm:
+    compile_of), else None"""
     if r.get("verdict") != "PASS":
         return None
-    inframe = r.get("inframe")
-    if inframe is None and r.get("arm"):
-        inframe = row_inframe.get((r.get("suite"), r.get("run")))
-    if not (inframe == 0 or r.get("coldRow")):
+    inframe, cold = compile_of(r, row_of)
+    if not (inframe == 0 or cold):
         return None
     try:
         return float(r.get("seconds"))
@@ -170,13 +184,33 @@ def own_prices(records, tip, since, ran):
     SPECS/TEST_COST_1_SPEC.md:51: a price is the LOWEST PASS - here of this job's own runs at this tip: a `--repeat`, a TIMEOUT's
     solo re-run)."""
     recs = own_records(records, tip, since, ran)
-    row_inframe = {(r.get("suite"), r.get("run")): r.get("inframe") for r in recs if not r.get("arm")}
+    row_of = row_records(recs)
     own = {}
     for r in recs:
-        n, s = name_of(r), fact_seconds(r, row_inframe)
+        n, s = name_of(r), fact_seconds(r, row_of)
         if n and s is not None and (n not in own or s < own[n]):
             own[n] = s
     return own
+
+
+def compiled_seconds(records, tip, since, ran):
+    """{name: seconds} of THIS JOB's OWN PASSes that are no price fact ONLY because they compiled in their frames (inframe over 0,
+    the row not COLD: compile_of) - the LOWEST a name (FINAL-READ-060415b57, the lead's ruling: a compile only ADDS time, so such
+    a run AT OR UNDER its budget proves the row within it - judged so; over its budget it proves nothing: UNPRICED)"""
+    recs = own_records(records, tip, since, ran)
+    row_of = row_records(recs)
+    out = {}
+    for r in recs:
+        inframe, cold = compile_of(r, row_of)
+        if r.get("verdict") != "PASS" or cold or not isinstance(inframe, int) or inframe <= 0:
+            continue
+        try:
+            n, s = name_of(r), float(r.get("seconds"))
+        except (TypeError, ValueError):
+            continue
+        if n and (n not in out or s < out[n]):
+            out[n] = s
+    return out
 
 
 def newest_versions(records):

@@ -541,7 +541,9 @@ def price_child(argv):
     call at "tip" since "since", prices.own_prices}), or at the table's line only at the version of its own record; a land
     job's lane's own row it served ({"own": [rows], "spec"}) at the table's line only at THIS tree's newest record's version
     (tree_records); every other row at the table's. Writes {"table", "folded", "over": [[row, price, budget]] | None,
-    "unpriced": {name: "ran" | "served"} (a name the law judges that has no price at its version: named, never judged),
+    "unpriced": {name: "ran" | "served" | "compiled"} (a name the law judges that has no price at its version: named, never
+    judged; "compiled": its own run compiled in its frames and is over its budget), "compiled": [names] (a ran name judged at
+    its own run that compiled in its frames, within its budget: prices.compiled_seconds),
     "verdicts": {row: [v]} (the sessions' declared verdicts of the same inventory), "why"}; exit 0."""
     import importlib.util
     import prices
@@ -581,7 +583,7 @@ def price_child(argv):
     with open(tmp, "w") as f:
         f.write(prices.text(new))
     os.replace(tmp, path)
-    res = {"table": path, "folded": len(recs), "over": None, "unpriced": {}, "verdicts": {}, "why": None}
+    res = {"table": path, "folded": len(recs), "over": None, "unpriced": {}, "compiled": [], "verdicts": {}, "why": None}
     try:
         sys.path.insert(0, os.path.join(tree, "scripts"))
         import gate_graph
@@ -590,18 +592,25 @@ def price_child(argv):
         sp.loader.exec_module(rb)
         tests = json.loads(gate_graph.ctest_inventory(util.build_dir_of(tree))[0] or "{}").get("tests", [])
         ran = job.get("ran")
-        own, at = job.get("secs"), {}
+        own, at, compiled = job.get("secs"), {}, {}
         if ran is not None and own is None:
             own = prices.own_prices(recs, job.get("tip"), job_since, ran)
             at = prices.newest_versions(prices.own_records(recs, job.get("tip"), job_since, ran))
+            compiled = prices.compiled_seconds(recs, job.get("tip"), job_since, ran)
         served = sorted(set(job.get("own") or ()) - set(ran or ())) if ran is not None else []
         if served:   # (a land job's lane's own rows it SERVED: at THIS tree's version - its newest record of each)
             at.update({n: v for n, v in prices.newest_versions(tree_records(tree, job.get("spec"), served)).items()
                        if n.split("::", 1)[0] in served})
         held = None if ran is None else set(ran) | set(served)
         judge = prices.judged(new["rows"], held, own or {}, at)
+        # A RAN name with no price but a run that COMPILED IN ITS FRAMES (FINAL-READ-060415b57, the lead's ruling): judged at its
+        # own seconds when the law passes them (a compile only adds time); over its budget - UNPRICED "compiled", never judged
+        cand = {n: compiled[n] for n in prices.law_names(tests, set(ran or ())) - set(judge) if n in compiled}
+        slow = {x[0] for x in rb.over(tests, cand)}
+        judge.update({n: s for n, s in cand.items() if n not in slow})
+        res["compiled"] = sorted(set(cand) - slow)
         res["over"] = [list(x) for x in rb.over(tests, judge)]
-        res["unpriced"] = {n: "served" if n.split("::", 1)[0] in served else "ran"
+        res["unpriced"] = {n: "served" if n.split("::", 1)[0] in served else "compiled" if n in slow else "ran"
                            for n in sorted(prices.law_names(tests, held or ()) - set(judge))}
         for t in tests:   # (a session's DECLARED verdicts, JAH_VERDICTS as the law reads them: a claimed `<row>.<v>` is one of these)
             vs = {x["name"]: x["value"] for x in t.get("properties", [])}.get("JAH_VERDICTS") or []
@@ -1159,15 +1168,19 @@ class Service:
         unpriced = o.get("unpriced") or {}
         if own is not None:   # (a land job's: the answer kept for its claimed price reds - Service.land, prices.claimed_closes)
             j["price_answer"] = {"over": [tuple(x) for x in o["over"]], "verdicts": o.get("verdicts") or {},
-                                 "unpriced": sorted(unpriced)}
+                                 "unpriced": sorted(unpriced), "compiled": [n for n, h in unpriced.items() if h == "compiled"]}
         decl = committed_declared() if own is not None else None
         red, lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine,
                                        prices.declared_names(decl) if decl is not None else None)
         for how, why in (("ran", "ran with no price fact of its own and no table line at its own record's version"),
+                         ("compiled", "compiled in its frames, over its budget on that run - proves nothing"),
                          ("served", "the lane's own, served: the table holds no price at this tree's version - it must run")):
             names = [n for n, h in sorted(unpriced.items()) if h == how]
             if names:
                 lines.append(f"UNPRICED ({why}; never judged): {', '.join(names)}")
+        if o.get("compiled"):
+            lines.append("COMPILED IN ITS FRAMES (judged at its own run, within its budget - a compile only adds time): "
+                         + ", ".join(o["compiled"]))
         if own is not None and decl is None:
             lines.append("declared reds: lead main's committed SPECS/OPEN_REDS.md could not be read - every OVER row of the lane "
                          "is judged its own")
@@ -1361,8 +1374,11 @@ class Service:
                     if red:
                         head, body, state = "RED", [x for x in said if x.endswith(": RED")] + unknown, "back"   # (no "- DECLARED")
                     elif nv:
+                        slow = set(A.get("compiled") or ())
                         head, body, state = (f"NO VERDICT: prices: the lane's own row(s) with no price at their version: "
-                                             f"{', '.join(nv)} - judged neither at another run's version nor passed",
+                                             + ", ".join(n + (" (compiled in its frames, over its budget)" if n in slow else "")
+                                                         for n in nv)
+                                             + " - judged neither at another run's version nor passed",
                                              [x for x in said if x.startswith("UNPRICED")] + unknown, None)
                     elif pr:
                         head, body, state = (f"{jobs.CLAIM_REFUSED} (REDS-SYSTEM-1 C2) - "

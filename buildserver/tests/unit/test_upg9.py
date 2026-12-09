@@ -90,12 +90,68 @@ class TheFact(unittest.TestCase):
                          ([["a.row", 70.0, 60.0]], {"f.row": "ran"}))
         job = {"ran": ["f.row"], "secs": None, "tip": LANE[:12], "since": "2026-12-09T19:00:00+01:00"}
         self.assertEqual(self.child(job, unpriced=True), ([["a.row", 70.0, 60.0]], {"f.row": "ran"}))
-        # this job's own record compiled in its frames (no fact) at ITS version 3c32; another tree's run of the old code f806
-        # came after it, before the price step: the table's line is f806's 10.18 - never this job's judgement
-        self.write_runs("2026-12-09-spec-b3d361954b.jsonl", rec("f.row", 4.0, "19:30:00", LANE, data="3c32", inframe=2))
+        # this job's own record compiled in its frames (no fact) at ITS version 3c32, OVER its budget on that run (12 > 10: the
+        # compile may be the 2 s - it proves nothing); another tree's run of the old code f806 came after it, before the price
+        # step: the table's line is f806's 10.18 - never this job's judgement
+        self.write_runs("2026-12-09-spec-b3d361954b.jsonl", rec("f.row", 12.0, "19:30:00", LANE, data="3c32", inframe=2))
         self.write_runs("2026-12-09-spec-69fb3a7f5b.jsonl", rec("f.row", 10.18, "19:31:00", OTHER, data="f806"))
         job = {"ran": ["f.row"], "secs": None, "tip": LANE[:12], "since": "2026-12-09T19:29:00+01:00"}
-        self.assertEqual(self.child(job, unpriced=True), ([["a.row", 70.0, 60.0]], {"f.row": "ran"}))
+        self.assertEqual(self.child(job, unpriced=True), ([["a.row", 70.0, 60.0]], {"f.row": "compiled"}))
+
+
+class NeverPricedRowsArePriced(unittest.TestCase):
+    """FINAL-READ-060415b57's RED: names that could NEVER be a fact - a COLD session's verdicts (their arm records carry no
+    coldRow: the box's shadercache.corrupt_layer) and a row that compiles in its frames on every run (engine.lod_rule_parity,
+    samples.cold_open.open, scripting.e2e.sky_swap_transient) - were UNPRICED on every land: NO VERDICT for good. The lead's
+    ruling: (1) an arm of a COLD row is priced as its row is; (2) a run that compiled in its frames is judged at its own seconds
+    at or under its budget (a compile only adds time), listed; over it, UNPRICED "compiled"."""
+    write_runs = tps.PriceStep.write_runs
+    child = TheFact.child
+    CC = "cccccccccccc" + "0" * 28
+
+    def setUp(self):
+        tps.PriceStep.setUp(self)
+
+    def cold_session(self, ts, run, s=19.0):
+        return [dict(rec("s.row", s, ts, self.CC, inframe=357, run=run), coldRow=True),
+                rec("s.row", 2.7, ts, self.CC, arm="s.row.v1", inframe=None, run=run),
+                rec("s.row", 2.7, ts, self.CC, arm="s.row.v2", inframe=None, run=run)]
+
+    def test_a_cold_sessions_verdicts_are_facts(self):
+        recs = self.cold_session("19:10:00", "R")
+        self.assertEqual(prices.own_prices(recs, self.CC[:12], at("19:00:00"), ["s.row"]),
+                         {"s.row": 19.0, "s.row::v1": 2.7, "s.row::v2": 2.7})
+        # (the table too: fold prices them by the same fact)
+        self.assertEqual(prices.prices(prices.fold(prices.parse(""), recs)), {"s.row": 19.0, "s.row::v1": 2.7, "s.row::v2": 2.7})
+        # control: the row not COLD and its run compiled - its verdicts are no fact
+        warm = [dict(r, coldRow=None) for r in recs]
+        self.assertEqual(prices.own_prices(warm, self.CC[:12], at("19:00:00"), ["s.row"]), {})
+
+    def test_a_run_that_compiled_within_its_budget_is_judged_at_its_own_seconds(self):
+        self.write_runs("2026-12-09-spec-ccccccccc.jsonl", rec("f.row", 4.4, "19:10:00", self.CC, inframe=2))
+        job = {"ran": ["f.row"], "secs": None, "tip": self.CC[:12], "since": "2026-12-09T19:00:00+01:00"}
+        out = os.path.join(self.T, "o.json")
+        self.assertEqual(self.child(job, unpriced=True), ([], {}))
+        self.assertEqual(read(out, json.load)["compiled"], ["f.row"])
+        # over its budget with a compile: UNPRICED "compiled", never OVER on it, never passed
+        self.write_runs("2026-12-09-spec-cccccccc2.jsonl", rec("f.row", 10.5, "19:11:00", "dddddddddddd" + "0" * 28, inframe=2))
+        job = dict(job, tip="dddddddddddd")
+        self.assertEqual(self.child(job, unpriced=True), ([], {"f.row": "compiled"}))
+
+    def test_the_readers_four_kinds_read_priced(self):
+        # (final-read-2/test_reader_neverlands.py's records: three earlier runs and the land's, all of the same shape)
+        for k, ts in enumerate(("17:00:00", "18:00:00", "19:10:00")):
+            self.write_runs(f"2026-12-09-spec-ccccccccc{k}.jsonl", *self.cold_session(ts, f"R{k}"),
+                            rec("f.row", 3.0, ts, self.CC, inframe=2, run=f"F{k}"))
+        job = {"ran": ["s.row", "f.row"], "secs": None, "tip": self.CC[:12], "since": "2026-12-09T19:00:00+01:00",
+               "own": ["s.row", "f.row"], "spec": None}
+        self.assertEqual(self.child(job, unpriced=True), ([], {}))
+
+    def test_a_land_names_the_compile_in_its_no_verdict(self):
+        check = ALandJobsOwnUnpricedRowIsNoVerdict.check(self, ["f.row"])
+        L = tps.land(self, check, [], {"f.row": "compiled"})
+        self.assertIn("f.row (compiled in its frames, over its budget)", L["head"])
+        self.assertTrue(L["head"].startswith("NO VERDICT: prices:"), L["head"])
 
 
 class NoPriceOfItsOwnAtItsVersion(unittest.TestCase):
