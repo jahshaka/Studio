@@ -22,6 +22,9 @@ SRC=${1:?source}; BUILD=${2:?build}; PART=${3:-all}
 case "$PART" in all|boots|fake|short|cold|coldcall|keys|share|seed|store|offmemo|offtake) ;; *) echo "warm_app_cache.sh: <part> is boots, fake, short, cold, coldcall, keys, share, seed, store, offmemo or offtake, not $PART" >&2; exit 64 ;; esac
 want() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
 W="$SRC/scripts/warm-app-cache.sh"
+# THE CARD IS FED, NEVER READ (CODING_RULES § 6: a toy never reads the live box): every call below keys on this one toy card
+# (name, driver, PCI id - nvidia-smi's own csv; a law that needs another card sets its own)
+export JAH_GPU_FAKE="Toy Card, 1.0, 0xAAAA"
 T=${KEEP_T:-$(mktemp -d)}; [ -n "${KEEP_T:-}" ] || trap 'rm -rf "$T"' EXIT   # (KEEP_T=<dir>: a hand debug run keeps its toys)
 CK="$SRC/tests/support/shadercache_check.py"
 # A TOY CACHE THAT IS ONE GENERATION (URGENT #117): its two files and a manifest naming them at their length and the
@@ -718,6 +721,18 @@ mv "$FK/Components.gone" "$FK/Components"; cp "$T/kcache.bak" "$KB/CMakeCache.tx
     echo "$o" | grep -q "moved: .*hlms-impl" && [ $r = 2 ] && echo "$e" | grep -q "no fork Hlms implementation" &&
     ok "C4: the fork's Hlms implementation is a cold-key term - an OgreMain edit leaves it equal, a Components/Hlms src or include edit moves it (named hlms-impl), the rig key unmoved by either; no Components/Hlms: exit 2" ||
     no "C4 the Hlms implementation term: keys [$c40 $c41 $c42 $c43] rig [$k40 $k43] '$(echo "$o" | head -1 | cut -c1-200)' missing rc $r '$e'"
+# C5 THE CARD IS READ ONCE A CALL, AND A TOY FEEDS IT (TEST-COST-1 A's second fix round: every box_dir re-queried nvidia-smi - 90
+# queries a tooling.warm_off_taken run, its price over a CPU row's 10 s at landing 123; CODING_RULES § 6): a counting nvidia-smi
+# first on PATH - a --where call (the key's gpu line, then a box directory named by the card) with no fed card queries it ONCE
+# and names the shim's card; with JAH_GPU_FAKE set it queries NOTHING and names the fed card. (red before: 2 queries, then 1)
+mkdir -p "$T/smibin"; printf '#!/bin/sh\necho q >> %s/smi-calls\necho "Shim Card, 9.9, 0xCCCC"\n' "$T" > "$T/smibin/nvidia-smi"; chmod +x "$T/smibin/nvidia-smi"
+nsmi() { { cat "$T/smi-calls" 2>/dev/null || true; } | grep -c q; }
+rm -f "$T/smi-calls"; w1=$(env -u JAH_GPU_FAKE PATH="$T/smibin:$PATH" JAH_SHADER_CACHE_ROOT="$T/c5root" "$W" "$KB" --where app.display); n1=$(nsmi)
+rm -f "$T/smi-calls"; w2=$(PATH="$T/smibin:$PATH" JAH_SHADER_CACHE_ROOT="$T/c5root" "$W" "$KB" --where app.display); n2=$(nsmi)
+gs=$(printf 'gpu Shim Card, 9.9\n' | sha256sum | cut -c1-16); gt=$(printf 'gpu %s\n' "${JAH_GPU_FAKE%, *}" | sha256sum | cut -c1-16)
+[ "$n1" = 1 ] && [ "$n2" = 0 ] && [ "${w1##*-}" = "$gs.display" ] && [ "${w2##*-}" = "$gt.display" ] &&
+    ok "C5: the card read once a call (1 query for the key and a box directory), and a fed card (JAH_GPU_FAKE) read with no query - each names its own card" ||
+    no "C5 the card's reads: queries $n1 then $n2 (want 1, 0) boxes [${w1##*/}] [${w2##*/}] want [*-$gs.display] [*-$gt.display]"
 fi
 if want share || want seed; then   # (the share and seed parts' toy trees and helpers)
 # THE COLD ROWS' PRIMES SHARED BY IDENTITY (WARM-SHARE-1 S3; the box's state, <root>/state): toy trees at the real printed identity
@@ -738,7 +753,7 @@ s_tree() {   # <dir> [<its command's last word>]: a toy build at the real identi
 }
 stored() { find "$SR2/state/cold-files" -path "*/files/$1" 2>/dev/null | head -1; }   # <build-relative file>: its stored copy
 pentry() { local f; f=$(stored "$1"); echo "${f%%/files/*}"; }   # <build-relative file>: the path entry holding it
-SH() { local b="$1/build"; shift; DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR2" JAH_SEED_PCI=0xAAAA "$W" "$b" --app "$T/app" \
+SH() { local b="$1/build"; shift; DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR2" "$W" "$b" --app "$T/app" \
            --lab "$T/lab" --cold-rows "$b/tests/rows.txt" --only cold-on "$@"; }
 entries() { ls -1 "$SR2/state/cold" 2>/dev/null | grep -c .; }
 fi
@@ -885,7 +900,7 @@ s7() {   # <dir> <pass-sources prefix>: s_tree whose fixture notes whether its d
     s_tree "$1"; sed -i "s/^pass-sources \([0-9a-f]\)/pass-sources $2\1/" "$1/build/identity.txt"
     printf '#!/bin/sh\nd=$(dirname "$0"); [ -s "$__GL_SHADER_DISK_CACHE_PATH/GLCache.bin" ] && echo seeded >> %s/seed-saw || echo empty >> %s/seed-saw\n[ -e %s/seed-fail ] && kill -TERM $$\nmkdir -p "$__GL_SHADER_DISK_CACHE_PATH" "$d/seed-in.js"; head -c 409600 /dev/zero > "$__GL_SHADER_DISK_CACHE_PATH/GLCache.bin"; echo k > "$d/seed-in.js/tree-key.txt"\n' "$T" "$T" "$T" > "$1/build/tests/row/fx"
 }
-S7() { local b="$1/build"; shift; DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR7" JAH_SEED_PCI="${PCI:-0xAAAA}" \
+S7() { local b="$1/build"; shift; DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR7" JAH_GPU_FAKE="Toy Card, 1.0, ${PCI:-0xAAAA}" \
            "$W" "$b" --app "$T/app" --lab "$T/lab" --cold-rows "$b/tests/rows.txt" --only cold-on "$@"; }
 rm -f "$T/seed-saw" "$T/seed-fail"; s7 "$T/g1" a; S7 "$T/g1" > /dev/null 2>&1
 s7 "$T/g2" b; out=$(S7 "$T/g2"); rc=$?
