@@ -55,7 +55,8 @@ QString startupPassKey(const QString &mediaDigest);
 
 /// `Jahshaka --print-shader-identity`: prints, one `<name> <value>` line each, the engine's identity lines
 /// (jahshaka::engine::shaderIdentityText: `shader-identity 1`, the four layer keys, `cache`, `engine`, `ray-spirv`, `media`,
-/// `engine-identity`), then the app's own: `pass-code` and `identity <startupPassKey>` (exactly what the pass writes into
+/// `engine-identity`), then the app's own: `pass-code`, `pass-sources` (the pass's own closure without the engine's terms:
+/// the warm-up's key, TEST-COST-1 stage A) and `identity <startupPassKey>` (exactly what the pass writes into
 /// warm-pass.key) - for the binary's own `mediaDir`. No window, no engine, no GPU (main.cpp proves it: exit 3 when a Vulkan driver is
 /// mapped). Returns the exit code (0).
 int printShaderIdentity(const QString &mediaDir);

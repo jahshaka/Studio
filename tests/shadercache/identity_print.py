@@ -10,9 +10,11 @@ a driver or a card is seen by the cache's load (ShaderCacheStats::layersNotLoade
 THE LAWS (CPU: no display, no card, a HOME of its own that stays empty):
   1  it answers with no display and no data root: exit 0, its HOME untouched, no Vulkan driver mapped (main.cpp's exit 3)
   2  the format: `shader-identity 1`, then layer.pipeline, layer.microcode, layer.hlms, layer.compute, cache, engine,
-     ray-spirv, media, engine-identity (the engine's lines), pass-code, identity (the app's) - one `<name> <value>` line
-     each, in that order
-  3  engine / ray-spirv / pass-code are the BUILD's generated ids (jahshaka_engine_build_id.h, jah_startup_pass_id.h)
+     ray-spirv, media, engine-identity (the engine's lines), pass-code, pass-sources, identity (the app's) - one
+     `<name> <value>` line each, in that order
+  3  engine / ray-spirv / pass-code / pass-sources are the BUILD's generated ids (jahshaka_engine_build_id.h,
+     jah_startup_pass_id.h); pass-sources (the pass's own closure, no engine term: the warm-up's key, TEST-COST-1 A) is
+     not pass-code
   4  JAHLAB prints the engine's lines with the same values (one engine, one media/), nothing of the app's; and
      engine-identity = "engine=<engine>|ray=<ray-spirv>|media=<media>|cache=<cache>" (the digest's own laws:
      engine.shader_cache_keys law 5)
@@ -29,7 +31,7 @@ exe, lab, build = sys.argv[1], sys.argv[2], sys.argv[3]
 fails = []
 ENGINE = ["shader-identity", "layer.pipeline", "layer.microcode", "layer.hlms", "layer.compute", "cache", "engine",
           "ray-spirv", "media", "engine-identity"]
-NAMES = ENGINE + ["pass-code", "identity"]
+NAMES = ENGINE + ["pass-code", "pass-sources", "identity"]
 
 
 def law(ok, text):
@@ -68,6 +70,9 @@ try:
         v.get("ray-spirv") == define(idh, "JAHSHAKA_RAY_SPIRV_ID") and v.get("ray-spirv") not in (None, ""),
         "3  engine and ray-spirv are the build's (%s / %s)" % (v.get("engine"), v.get("ray-spirv")))
     law(v.get("pass-code") == define(pch, "JAH_STARTUP_PASS_CODE_ID"), "3  pass-code is the build's (%s)" % v.get("pass-code"))
+    law(v.get("pass-sources") == define(pch, "JAH_STARTUP_PASS_SOURCES_ID") and len(v.get("pass-sources") or "") == 64 and
+        v.get("pass-sources") != v.get("pass-code"),
+        "3  pass-sources is the build's, 64 hex, not pass-code (%s)" % v.get("pass-sources"))
     lr = run(home, lab) if lab else subprocess.CompletedProcess([], 0, "\n".join(l for l in r.stdout.splitlines()
                                                                                    if l.split(" ")[0] in ENGINE), "")
     if not lab:

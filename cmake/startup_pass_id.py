@@ -85,9 +85,14 @@ files = sorted(files)
 h = hashlib.sha256()
 for f in files:
     h.update(f.encode() + b"\0" + hashlib.sha256(open(os.path.join(src, f), "rb").read()).digest())
+# THE PASS's OWN SOURCES' ID (TEST-COST-1 stage A): the closure alone, before the engine's terms - the warm-up keys on it (the
+# app's `pass-sources` identity line), so an engine edit that touches no shader input leaves the warm-up warm; the code id
+# below keeps the engine's terms (the app's startup gate keys on it).
+sources_id = h.copy().hexdigest()
 h.update(engine_terms(idh))
 text = ('// GENERATED - do not edit, do not commit. See cmake/startup_pass_id.py.\n#pragma once\n'
-        f'#define JAH_STARTUP_PASS_CODE_ID "{h.hexdigest()}"\n')
+        f'#define JAH_STARTUP_PASS_CODE_ID "{h.hexdigest()}"\n'
+        f'#define JAH_STARTUP_PASS_SOURCES_ID "{sources_id}"\n')
 if not os.path.isfile(out) or open(out).read() != text:
     open(out, "w").write(text)
 with open(depfile, "w") as d:

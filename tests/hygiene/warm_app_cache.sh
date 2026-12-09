@@ -311,21 +311,21 @@ ls "$T/gpu.lock.q" 2> /dev/null | grep -qE '^[0-9]{12}\.s50$' && ok "a boot that
     ok "the card held past the boot's wait (a tenth of a 10-s budget): exit 75 in $s s, nothing booted" ||
     no "the held card: '$out' rc $rc in $s s"
 # NO TOP-UP (WARM-SHARE-1 ruling 5; spikes/warm-share/drop-hlms.md: the top-up's --drop-hlms left the PBS recipes 41 -> 0 and
-# every row compiled again): the engine's code moved alone (the print's `engine` line: its full build id, WARM-SHARE-1 S2 - the
-# key is the identity) - the key moves and ONE app-off boot runs ON THE UNION: its hlms and compute layers kept (the same inodes),
+# every row compiled again): the startup pass's own code moved alone (the print's `pass-sources` line, a KEY term since
+# TEST-COST-1 stage A; no layer key moved) - the key moves and ONE app-off boot runs ON THE UNION: its hlms and compute layers kept (the same inodes),
 # nothing dropped; the next call is warm. (red on the old script: "a TOP-UP", a boot whose promotion dropped the hlms and compute
 # layers) This toy build has NO generated pass id: its record is not judged (the moved pass id is P1-P3 below)
 B2="$T/b2"; mkdir -p "$B2/tests" "$B2/engine/generated" "$B2/bin/media"; echo "$OGRE_LINE" > "$B2/CMakeCache.txt"; toy_cache "$B2/tests/.shadercache" 1 2; fake_print "$B2"
 cp "$BUILD/engine/generated/jahshaka_engine_build_id.h" "$B2/engine/generated/"; cp -r "$BUILD/bin/media/Hlms" "$BUILD/bin/media/Photon" "$B2/bin/media/" 2>/dev/null
 k2=$("$W" "$B2" --key); printf '%s\n%s\n%s\n' "$k2" "k1 k2 " "sets none" > "$B2/tests/.shadercache.warm-key"; used_by_hand "$B2/tests/.shadercache.warm-key"
-sed -i 's/^engine \([0-9a-f]\)/engine f\1/' "$B2/identity.txt"; k2b=$("$W" "$B2" --key)
+sed -i 's/^pass-sources \([0-9a-f]\)/pass-sources f\1/' "$B2/identity.txt"; k2b=$("$W" "$B2" --key)
 i2=$(stat -c %i "$B2/tests/.shadercache/hlms.1.bin")
 out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B2" --tests-dir "$B2/tests" "${F[@]}" --only app-off); rc=$?
 o2=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$B2" --tests-dir "$B2/tests" "${F[@]}" --only app-off --check)
 [ $rc = 0 ] && [ "$k2b" != "$k2" ] && echo "$out" | grep -q "cold at $k2b: .*(app-off): the key moved (warmed at $k2" &&
     grep -q '^file hlms\.1\.bin' "$B2/tests/.shadercache/cache-manifest.txt" && grep -q '^file compute\.bin' "$B2/tests/.shadercache/cache-manifest.txt" &&
     [ "$(stat -c %i "$B2/tests/.shadercache/hlms.1.bin")" = "$i2" ] && [ "$o2" = "warm at $k2b" ] &&
-    ok "NO TOP-UP: the engine's code moved alone (the print's engine line) - the key moves, ONE app-off boot on the union, its hlms and compute layers kept (the same inode), then warm" ||
+    ok "NO TOP-UP: the pass's code moved alone (the print's pass-sources line) - the key moves, ONE app-off boot on the union, its hlms and compute layers kept (the same inode), then warm" ||
     no "no top-up: rc $rc '$out' then '$o2' $(tr '\n' ';' < "$B2/tests/.shadercache/cache-manifest.txt")"
 # THE STARTUP PASS's RECORD IS NO TERM OF WARMTH (SHADER-REDS 0d750ac4f: the app's gate runs its global pass on EVERY launch and
 # never reads <cache>/warm-pass.key): a cache warm at the key whose record names ANOTHER build's pass id is WARM - --check answers
@@ -643,18 +643,38 @@ DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$KB" "${KX[@]}" --only cold-on > /dev/null
 # key's inputs, one line a term (red before (A): no why.txt)
 wy=$(ls -1t "$KT"/warm-logs/*/why.txt 2> /dev/null | head -1)
 [ -n "$wy" ] && grep -q "^cold at $kk: the cold rows' own caches (cold-on): 1 of 1 to prime: p.cold (no prime recorded)" "$wy" &&
-    grep -q '^inputs:$' "$wy" && grep -q '^layer\.hlms [0-9a-f]' "$wy" && grep -q '^engine [0-9a-f]' "$wy" && grep -q '^media [0-9a-f]' "$wy" &&
+    grep -q '^inputs:$' "$wy" && grep -q '^layer\.hlms [0-9a-f]' "$wy" && grep -q '^pass-sources [0-9a-f]' "$wy" && grep -q '^media [0-9a-f]' "$wy" &&
     grep -q '^gpu ' "$wy" && ok "A2: a booting call keeps why.txt in its log dir - the cold-at line and the key's inputs (the print's lines), a term a line" ||
     no "A2 why.txt: [${wy:-none}] $(tr '\n' '|' < "${wy:-/dev/null}" | cut -c1-300)"
 out=$("$W" "$KB" --check "${KX[@]}"); rc=$?
 [ $rc = 0 ] && [ "$out" = "warm at $kk" ] && ok "the toy tree warm at its printed key $kk (every boot)" || no "the toy tree warm: '$out' rc $rc"
-cp "$KB/identity.txt" "$T/ident.bak"; sed -i 's/^engine \([0-9a-f]\)/engine f\1/' "$KB/identity.txt"
+# K1 THE KEY IS WHAT THE SHADERS ARE MADE OF (TEST-COST-1 stage A): an ENGINE edit that touches no shader input moves the print's
+# engine build id and every line that holds it (engine, engine-identity, pass-code, identity) - the KEY stays EQUAL (every
+# -off/-on boot warm), the COLD key moves (call 11: its rows re-prime, naming the terms). (red on the old key: every boot cold)
+cp "$KB/identity.txt" "$T/ident.bak"
+sed -i 's/^engine \([0-9a-f]\)/engine f\1/; s/^engine-identity engine=\([0-9a-f]\)/engine-identity engine=f\1/; s/^pass-code \([0-9a-f]\)/pass-code f\1/; s/^identity pass=\([0-9a-f]\)/identity pass=f\1/' "$KB/identity.txt"
 o=$("$W" "$KB" --check "${KX[@]}"); r=$?
-[ $r = 3 ] && [ "$("$W" "$KB" --key)" != "$kk" ] && echo "$o" | grep -q '(app-off): the key moved' && echo "$o" | grep -q '(engine-on): the key moved' &&
-    echo "$o" | grep -q "(cold-on): 1 of 1 to prime: p.cold (the cold key moved (primed at $ck - moved: engine))" &&
-    ok "the print's engine line moved: the KEY moves, every -off/-on boot cold, and the cold rows re-prime naming it (engine)" ||
-    no "the print moved: '$o' rc $r"
+[ $r = 3 ] && [ "$("$W" "$KB" --key)" = "$kk" ] && [ "$("$W" "$KB" --cold-key)" != "$ck" ] && ! echo "$o" | grep -q '(app-off)\|(app-on)\|(engine-off)\|(engine-on)' &&
+    echo "$o" | grep -q "(cold-on): 1 of 1 to prime: p.cold (the cold key moved (primed at $ck - moved: engine, engine-identity, identity, pass-code))" &&
+    ok "K1: the engine's build id moved alone (engine, engine-identity, pass-code, identity): the KEY equal - every -off/-on boot warm; the cold key moves, the cold row re-primes naming the terms" ||
+    no "K1 the engine id alone: '$o' rc $r"
 cp "$T/ident.bak" "$KB/identity.txt"
+# K2 EACH NAMED TERM MOVES BOTH KEYS: a layer key, the ray SPIR-V, the pass's own sources (the media: the nonce below)
+# (the term is named on the cold-on line: its stamp carries its inputs; this toy's -off stamps are hand-written with none)
+for term in layer.hlms ray-spirv pass-sources; do
+    sed -i "s/^$term \([0-9a-f]\)/$term f\1/" "$KB/identity.txt"
+    o=$("$W" "$KB" --check "${KX[@]}"); r=$?
+    [ $r = 3 ] && [ "$("$W" "$KB" --key)" != "$kk" ] && [ "$("$W" "$KB" --cold-key)" != "$ck" ] && echo "$o" | grep -q "(app-off): the key moved (warmed at $kk" &&
+        echo "$o" | grep -q "(cold-on): 1 of 1 to prime: p.cold (the cold key moved (primed at $ck - moved: $term))" &&
+        ok "K2: the named term $term moved: both keys move, every boot cold, the cold row re-primes naming it" || no "K2 $term: '$o' rc $r"
+    cp "$T/ident.bak" "$KB/identity.txt"
+done
+# K3 A NAMED TERM THE PRINT LACKS GIVES NO KEY (exit 2, naming it): an older build's print, its pass-sources line gone
+sed -i '/^pass-sources /d' "$KB/identity.txt"
+e=$("$W" "$KB" --key 2>&1 >/dev/null); r=$?
+cp "$T/ident.bak" "$KB/identity.txt"
+[ $r = 2 ] && echo "$e" | grep -q 'no `pass-sources` line' && [ "$("$W" "$KB" --key)" = "$kk" ] &&
+    ok "K3: a print without a named line (pass-sources): no key, exit 2 naming it" || no "K3 the missing term: rc $r '$e'"
 cp "$KB/bin/media/Hlms/a.any" "$T/nonce.bak"; printf '// nonce' >> "$KB/bin/media/Hlms/a.any"
 o=$("$W" "$KB" --check "${KX[@]}"); r=$?
 [ $r = 3 ] && [ "$("$W" "$KB" --key)" != "$kk" ] && echo "$o" | grep -q '(app-on): the key moved' &&
@@ -891,7 +911,7 @@ sN 1 "$SR"
     [ "$(SX "$T/sN1/build" --check)" = "warm at $pk" ] &&
     ok "R2: a second tree at the same printed identity is warm from the memo - nothing booted, NO lock taken (the card held all through), no hold logged" ||
     no "R2 the memo: rc $rc still-held $still booted [$(cat "$T/s-booted" 2>/dev/null)] holds [$(cat "$T/gpuN.lock.holds" 2>/dev/null)] '$(echo "$out" | tail -2)'"
-toy_tree "$T/sK"; KB="$T/sK/build"; sed -i 's/^engine \([0-9a-f]\)/engine f\1/' "$KB/identity.txt"; rm -f "$T/s-booted"
+toy_tree "$T/sK"; KB="$T/sK/build"; sed -i 's/^pass-sources \([0-9a-f]\)/pass-sources f\1/' "$KB/identity.txt"; rm -f "$T/s-booted"
 out=$(FAKE_SHADERS=2 SX "$KB" --only engine-off); rc=$?
 pm=$(md5sum < "$PE/cache-manifest.txt")
 toy_tree "$T/sF"; FB="$T/sF/build"; sed -i 's/^cache \([0-9a-f]\)/cache f\1/' "$FB/identity.txt"; FE=$(where "$FB" engine)
@@ -1029,9 +1049,9 @@ OX() { local b="$1"; shift; env -u JAH_GPU_LOCK_HELD DISPLAY=:99 JAH_GPU_LOCK="$
 owhere() { DISPLAY=:99 JAH_SHADER_CACHE_ROOT="$OR" "$W" "$1" --where "$2"; }
 nholds() { { cat "$T/gpuO.lock.holds" 2>/dev/null || true; } | grep -c '^HOLD'; }
 nboots() { { cat "$T/o-booted" 2>/dev/null || true; } | grep -c BOOTED; }
-# o_warm <dir> [<engine id prefix>]: a toy tree (its own KEY by the prefix) whose two -off boots COMPILE (the box caches at 2
+# o_warm <dir> [<pass-sources prefix>]: a toy tree (its own KEY by the prefix) whose two -off boots COMPILE (the box caches at 2
 # shaders, each boot leaves 3) - its build dir in OB, its key in ok_, the box caches in OA / OE
-o_warm() { toy_tree "$1"; [ -n "${2:-}" ] && sed -i "s/^engine \([0-9a-f]\)/engine $2\1/" "$1/build/identity.txt"
+o_warm() { toy_tree "$1"; [ -n "${2:-}" ] && sed -i "s/^pass-sources \([0-9a-f]\)/pass-sources $2\1/" "$1/build/identity.txt"
            OB="$1/build"; ok_=$("$W" "$OB" --key); OA=$(owhere "$OB" app.display); OE=$(owhere "$OB" engine.display)
            printf 'app-off 1\nengine-off 1\n' > "$OB/tests/.warm-walls"   # (the toy boots' own walls: each fits the call's budget)
            toy_cache "$OA" 1 2; toy_cache "$OE" 1 2; rm -f "$T/o-booted"; oout=$(FAKE_SHADERS=3 OX "$OB" --only app-off,engine-off); orc=$?; }
@@ -1128,7 +1148,7 @@ nt=$(echo "$out" | grep -n -m1 "TAKEN from the box's published product at $okh: 
 # in the state; two trees at two keys each publish a 600-KB box cache under a 1-MB cap - the first key's product removed, the
 # second's kept, the cold prime kept
 mkdir -p "$OR/state/cold/c0/files"; head -c 700000 /dev/zero > "$OR/state/cold/c0/files/big"; : > "$OR/state/cold/c0/paths"
-o3() { toy_tree "$1"; sed -i "s/^engine \([0-9a-f]\)/engine $2\1/" "$1/build/identity.txt"; OB="$1/build"; ok_=$("$W" "$OB" --key)
+o3() { toy_tree "$1"; sed -i "s/^pass-sources \([0-9a-f]\)/pass-sources $2\1/" "$1/build/identity.txt"; OB="$1/build"; ok_=$("$W" "$OB" --key)
        OE=$(owhere "$OB" engine.display); toy_cache "$OE" 1 2 600000; printf 'engine-off 1\n' > "$OB/tests/.warm-walls"
        JAH_SHADER_OFF_CAP_MB=1 FAKE_SHADERS=3 OX "$OB" --only engine-off > "$1.out"; }
 o3 "$T/oC1" a; k31=$ok_; o3 "$T/oC2" b; k32=$ok_
