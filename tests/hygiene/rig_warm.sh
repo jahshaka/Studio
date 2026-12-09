@@ -19,6 +19,7 @@
 #   (n) a RELATIVE direct binary path builds its target; a program path that resolves to nothing is REFUSED;
 #   (o) a long call BUILDS the warm-up's binaries BEFORE its hold (row_boots.py --build-first; the lead's ruling 27 (b)) and its
 #       warm-up inside the hold builds nothing (JAH_BUILT_FIRST=1);
+#   (q) so does a long call of a script that names no row (the both pairs (p) warms: their binaries built before the hold);
 #   (l) rig.sh run --short warms BEFORE its hold (row_boots.py --warm-only): the short hold's span is the row alone; a long
 #       call's warm-up stays inside its hold; a refusing warm-up asks no hold.
 # Red once with the step removed (spikes/lane-c/red-once/tooling.rig_warm.txt); (l) red once on the rig.sh and row_boots.py
@@ -164,6 +165,22 @@ rm -rf "$T/b/build.ninja" "$T/b/bin" "$T/b/.ninja_log" "$T/b/.row-targets.pickle
     && [ "$(cat "$T/bf" 2> /dev/null)" = 1 ] && grep -q "the warm-up's binaries, before the hold - the targets of what it runs (2: Jahshaka, jahlab) built first: REBUILT" "$T/out" \
     && ok "(o) a long call: the warm-up's binaries built through the tree's build-run BEFORE the hold; the warm-up inside it told JAH_BUILT_FIRST=1 (builds nothing)" \
     || bad "(o) build first: rc $rc, log '$(log)' bf '$(cat "$T/bf" 2> /dev/null)' $(tr '\n' '|' < "$T/out" | cut -c1-400)"
+# (q) A LONG CALL OF A SCRIPT THAT NAMES NO ROW BUILDS ITS WARM-UP's BINARIES BEFORE THE HOLD (SERVER-UPG-7's FINAL-READ-e0d94e83e:
+# --warm gave it both pairs under JAH_BUILT_FIRST=1 while --build-first found no boots and built nothing - a stale jahlab booted
+# and the store stamped at the new app's key, URGENT #248): a script whose words name only the tree's root (rig.sh's own target
+# ensure builds nothing for it) - the tree's own build-linux's Jahshaka and jahlab built through build-run BEFORE hold-begin,
+# then both pairs warmed inside the hold told JAH_BUILT_FIRST=1, then the script.
+# (red on e0d94e83e's row_boots.py: no slot before the hold - spikes/server-upg-7/red-once/tooling.rig_warm.q.txt)
+O=$T/tree/build-linux; mkdir -p "$O/bin"; : > "$O/bin/Jahshaka"; : > "$O/bin/jahlab"
+printf 'rule t\n  command = touch $out\nbuild bin/Jahshaka: t\nbuild Jahshaka: phony bin/Jahshaka\nbuild bin/jahlab: t\nbuild jahlab: phony bin/jahlab\nbuild all: phony Jahshaka jahlab\ndefault all\n' > "$O/build.ninja"
+rig up > "$T/up.out" 2>&1 || bad "(q) rig.sh up on the fake server: $(tr '\n' '|' < "$T/up.out")"
+: > "$L"; rm -f "$T/bf"; rig run toy-long-script -- sh -c "echo script-ran >> $L" "$T/tree" > "$T/out" 2>&1; rc=$?
+rig down > /dev/null 2>&1; read -r xp _ 2> /dev/null < "$T/tree/rig-xvfb.pid" && kill "$xp" 2> /dev/null
+rm -rf "$O"
+[ $rc = 0 ] && [ "$(log)" = "slot|hold-begin|warm $O --only app-off,app-on,engine-off,engine-on root=unset|script-ran|hold-end|" ] \
+    && [ "$(cat "$T/bf" 2> /dev/null)" = 1 ] && grep -q "the warm-up's binaries, before the hold - the targets of what it runs (2: Jahshaka, jahlab) built first: REBUILT" "$T/out" \
+    && ok "(q) a long call of a script that names no row: the tree's build-linux's Jahshaka and jahlab built BEFORE the hold; both pairs warmed inside it, told JAH_BUILT_FIRST=1" \
+    || bad "(q) script build first: rc $rc, log '$(log)' bf '$(cat "$T/bf" 2> /dev/null)' $(tr '\n' '|' < "$T/out" | cut -c1-400)"
 # (i) THE LAW BY CLASS (#134's toy, moved here with the law from the lead's spec.py, URGENT #261): an engine row the engine pair,
 # an app row the app pair, a COLD row cold-on alone, a classless row none - unless it seeds a shared cache (fresh_home.sh --warm:
 # the app's; --cache engine: the engine's) or names a boot (JAH_BOOTS); an unknown class both pairs; a row the listing lacks both
