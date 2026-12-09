@@ -5,10 +5,12 @@ verbose stream, no GPU, no build, a scratch HOME and run-log dir):
       ctest inside --build; three holds were void);
   (2) two calls started together get two run ids, each carrying its pid (URGENT #209: two solo calls in one second shared
       20261122T115627-1c3544dd9, and the price reader read neither as solo);
-  (3) `inframe` counts a row's lines saying a frame COMPILED a shader - Ogre's ` - its shader COMPILED in the frame` and
-      `HlmsCompute: job '<j>' parsed its template in the frame (` - one printed past the 256-KB output cap too; a warm PSO-only
-      line (`built in the frame from CACHED shader code - a PSO only`) is 0; a row of <build>/tests/test-cold-rows.txt is
-      `coldRow` (DEV_ERRORS 49: six rows priced from half-cold runs);
+  (3) `inframe` is the SUM of a row's engine RESULT lines `inframe-compiles <n>` (TEST-COST-1 stage A, the lead's call 12: a
+      result, never a log line) - one printed past the 256-KB output cap too; Ogre's log lines (` - its shader COMPILED in the
+      frame`, a warm PSO-only line) count NOTHING; a row of <build>/tests/test-cold-rows.txt is `coldRow` (DEV_ERRORS 49: six
+      rows priced from half-cold runs); and THE COLD JUDGE (c): a TIMEOUT of a row NOT declared COLD whose run compiled in its
+      frames is NO VERDICT (`compiled <n> shaders in its frames`), recorded so; inframe 0 is a red; a COLD row's in-frame
+      compiles never make it one; the retry's (JAH_ROW_RETRY) TIMEOUT is a verdict;
   (4) `load` is the box's 1-minute load over the row ($JAH_LOADAVG_FILE's 42.5 here) and `ncpu` our CPUs (the affinity);
   (5) the cap edge (gate_runlog.no_verdict) reads the box's price table, $JAH_ROW_PRICES: unset = no prices, the cap edge never
       fires; a fed table: a row priced at least CAP_EDGE of its cap is NO VERDICT at its TIMEOUT, a cheaper one a red;
@@ -53,15 +55,21 @@ with tempfile.TemporaryDirectory(prefix="runlog-facts-") as tmp:
     with open(stream, "w") as f:
         f.write("test 1\n    Start 1: fake.halfcold\n1: Test command: /bin/true\n1: Test timeout computed to be: 60\n"
                 "1: Hlms: permutation 7 ('pbs', datablock 'm') built in the frame - its shader COMPILED in the frame (3.1 ms)\n"
+                "1: inframe-compiles 1\n"
                 + filler +
                 "1: HlmsCompute: job 'Photon/Gather' parsed its template in the frame (12 ms)\n"
-                "1/3 Test #1: fake.halfcold ....................   Passed    1.23 sec\n"
+                "1: inframe-compiles 2\n"
+                "1/4 Test #1: fake.halfcold ....................   Passed    1.23 sec\n"
                 "test 2\n    Start 2: fake.warm\n2: Test command: /bin/true\n2: Test timeout computed to be: 60\n"
                 "2: Hlms: permutation 7 ('pbs', datablock 'm') built in the frame from CACHED shader code - a PSO only\n"
-                "2/3 Test #2: fake.warm ........................   Passed    0.50 sec\n"
+                "2: Hlms: permutation 8 ('pbs', datablock 'n') built in the frame - its shader COMPILED in the frame (1 ms)\n"
+                "2/4 Test #2: fake.warm ........................   Passed    0.50 sec\n"
                 "test 3\n    Start 3: fake.cold\n3: Test command: /bin/true\n3: Test timeout computed to be: 60\n"
-                "3: Hlms: permutation 2 ('pbs', datablock 'c') built in the frame - its shader COMPILED in the frame (2 ms)\n"
-                "3/3 Test #3: fake.cold ........................   Passed    0.70 sec\n")
+                "3: inframe-compiles 1\n"
+                "3/4 Test #3: fake.cold ........................   Passed    0.70 sec\n"
+                "test 4\n    Start 4: fake.warmslow\n4: Test command: /bin/true\n4: Test timeout computed to be: 60\n"
+                "4: inframe-compiles 3\n"
+                "4/4 Test #4: fake.warmslow ....................***Timeout  60.02 sec\n")
     fake = os.path.join(tmp, "fake-ctest")
     with open(fake, "w") as f:
         f.write("#!/bin/sh\ncat '%s'\n" % stream)
@@ -96,10 +104,16 @@ with tempfile.TemporaryDirectory(prefix="runlog-facts-") as tmp:
     # (3) + (4) the price's facts on each record
     rec = {r["suite"]: r for r in records(r2) if r["run"].endswith("-p%d" % a.pid)}
     h, w, c = rec.get("fake.halfcold", {}), rec.get("fake.warm", {}), rec.get("fake.cold", {})
-    want(h.get("inframe") == 2 and "coldRow" not in h,
-         "(3) a half-cold row: inframe 2 (an Ogre compile line and a HlmsCompute parse printed past the 256-KB cap) (%s)"
-         % h.get("inframe"))
-    want(w.get("inframe") == 0, "(3) a warm row's PSO-only line is no compile: inframe 0 (%s)" % w.get("inframe"))
+    want(h.get("inframe") == 3 and "coldRow" not in h,
+         "(3) a half-cold row: inframe 3 - its two result lines summed (1, and 2 printed past the 256-KB cap), Ogre's log lines "
+         "beside them counting nothing (%s)" % h.get("inframe"))
+    want(w.get("inframe") == 0, "(3) a row with Ogre's log lines (a PSO-only one, a COMPILED one) and no result line: inframe 0 - "
+         "a log line is never read (%s)" % w.get("inframe"))
+    ws = rec.get("fake.warmslow", {})
+    want(ws.get("verdict") == "TIMEOUT" and ws.get("inframe") == 3
+         and str(ws.get("no_verdict", "")).startswith("compiled 3 shaders in its frames"),
+         "(3c) a warm row that compiled 3 in its frames and TIMED OUT is recorded NO VERDICT, naming them (%s, %s)"
+         % (ws.get("inframe"), ws.get("no_verdict")))
     want(c.get("inframe") == 1 and c.get("coldRow") is True,
          "(3) a row declared in tests/test-cold-rows.txt is coldRow (%s, %s)" % (c.get("inframe"), c.get("coldRow")))
     aff = len(os.sched_getaffinity(0))
@@ -118,6 +132,16 @@ with tempfile.TemporaryDirectory(prefix="runlog-facts-") as tmp:
     grl._PRICES.clear()
     want(grl.no_verdict("toy.edge", 60.0) is None and grl.prices() == {},
          "(5) no price table: a TIMEOUT at its cap is a verdict (the cap edge never fires) (%s)" % grl.no_verdict("toy.edge", 60.0))
+    # (3c) THE COLD JUDGE (c): a warm row's in-frame compiles make its TIMEOUT no verdict; none - a red; a COLD row's - a red
+    #      (its compiles are its subject: (a), the stamp, alone judges it); the retry's TIMEOUT is a verdict
+    c3, c0, cc = (grl.no_verdict("toy.warm", 60.0, 3, False), grl.no_verdict("toy.warm", 60.0, 0, False),
+                  grl.no_verdict("toy.cold", 60.0, 3, True))
+    os.environ["JAH_ROW_RETRY"] = "1"
+    cr = grl.no_verdict("toy.warm", 60.0, 3, False)
+    os.environ.pop("JAH_ROW_RETRY")
+    want(bool(c3) and c3.startswith("compiled 3 shaders in its frames") and c0 is None and cc is None and cr is None,
+         "(3c) a TIMEOUT: a warm row that compiled 3 in its frames is NO VERDICT; 0 compiles a red; a COLD row's 3 a red; the "
+         "retry's a red (%s; %s; %s; %s)" % (c3, c0, cc, cr))
     table = os.path.join(tmp, "prices.txt")
     with open(table, "w") as fh:
         fh.write("# env toy\ntoy.edge 50.0 v run\ntoy.small 10.0 v run\n")
