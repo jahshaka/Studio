@@ -44,8 +44,8 @@ static constexpr double kHoldForever = 100000.0;
 /// The hang guard of the creates' wait, under the hold (a build held past it would be joined and the held reading
 /// lost) - never the law's bar. A primed row's creates take milliseconds; a cold driver compile of the reflection is
 /// 64-73 s of wall time on this box (the reflect and reflect-compact creates of the cold-on primes,
-/// spikes/reds-c3/repro-engine.build_sets_live/), past these frames: the cold prime reads (2) held red and pays the
-/// compile at the end's join (below).
+/// spikes/reds-c3/repro-engine.build_sets_live/), past these frames: the cold prime's first run reads (2) held red and pays
+/// the compile at the end's join (below); its second run, on that cache, is the prime's verdict (tests/support/warm_cold_rows.sh).
 static constexpr int kCreateCap = 90000;
 /// The kAheadPipelines sum (irisgl engine/src/OgreRayQuery.cpp): 7 + 1 + 1 + 1 + 2 + 10 (the reflection's 7: the shown
 /// pixel's walk, REDS-C8).
@@ -169,7 +169,7 @@ int main()
     // EVERY BUILD THIS ROW LAUNCHED IS JOINED BEFORE ITS END (URGENT #255's cause): the process's end is the join-free
     // exit (OgreEngine::shutdownRayQuery -> RayQueryTier::abandonAhead: a create in flight is detached and stores
     // nothing), so a row that ended with the reflection's cold create in flight left its exe's driver cache cold - its
-    // own cold-on prime included (warm_cold_rows.sh stamps a red of the row's own law PRIMED) - and every later run met
+    // own cold-on prime included (its cold run red; warm_cold_rows.sh's verdict is its second run, on that cache) - and every later run met
     // the same 64-73-s create past kCreateCap: red for good. Joined here (Engine::waitForAsyncShaders joins the ray
     // builds), the prime stores the reflection; a primed run has nothing left to join. Law (3) is read before it.
     const bool joinedInFlight = !done(rays);
