@@ -193,6 +193,9 @@ int main(int argc, char **argv)
     const Vec3 eye(0.0f, 1.5f, 0.0f), at(0.0f, 1.5f, paneZ);
     enginetest::testCameraLookAt(view, eye, at);
     e->waitForAsyncShaders();
+    // THE ROUTE every mode measures (source.testing_rules R16): the gather and the ray reflection (the post chain's ssr),
+    // the field (ddgi On), the store (GiMode::Vct), GI paused (updateBudget 0)
+    enginetest::declareRoutes(view, scene, enginetest::Routes().gather().reflection().field().store().paused());
 
     // THE REST (gi.glass_pass's): the chain owes nothing, the cache relit nothing, for 30 frames in a row
     const auto settle = [&]() {
