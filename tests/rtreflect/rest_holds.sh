@@ -11,8 +11,10 @@
 #   (1) LIVENESS: the view's reflection HOLDS (refl_held: the rest's active count read back zero - no texel converging,
 #       none paused) within THE DERIVED BOUND B of the rest's last restart R, computed in the run (the lead's L1 and the
 #       peers' ruling of 2026-12-08: never a literal). THE DERIVATION (the stop law, RayQuery.h reflectRestNeedMax): every
-#       texel stops at v <= V = ceil64(need_max) + 320 samples (its window opens at the first checkpoint at or past its
-#       need, it stops 300 samples - 320 at the checkpoints - past it); a converging texel short of the view's checkpoint T
+#       texel stops at v <= V = ceil64(need_max) + 384 samples (at the checkpoint before its window opens it is out of its
+#       share, so its need there - taken at every checkpoint the view decides at, the pass's running maximum - is over
+#       that v; the window opens one checkpoint, 64 samples, on and it stops 300 samples - 320 at the checkpoints - past
+#       that: the architect's DECISION-release ADDENDUM 2); a converging texel short of the view's checkpoint T
 #       takes at least k >= 1 rest samples a frame (OgreRayQuery.cpp THE REST'S TAIL BUDGET: k_active = max(k, ...), k =
 #       GiQualityFacts::reflectRestRays >= 1), so the slowest reaches T within 64 frames of T's last move, and T moves on
 #       the frame after (the temporal pass's LAG / LIVE words, read by the next frame's trace: jah_reflect_check.glsl) - at
@@ -20,7 +22,7 @@
 #       (ScreenProbeGather.h). So B = R + 65 x V / 64 + 4, R the window frame of the rest's LAST RESTART - the last
 #       release, or the last rise of the converging count (a resumed region restarts its texels at v 0 and catches up to T
 #       at k a frame, inside the same 65 a checkpoint), else the window's start. need_max from the session's own `status`
-#       (RayQueryStatus::reflectRestNeedMax: the rest's largest v_need). The window runs kShotHoldFrames = 1024 frames (the
+#       (RayQueryStatus::reflectRestNeedMax: the last pass's largest v_need). The window runs kShotHoldFrames = 1024 frames (the
 #       still shot's own wait, src/bridge/stableoffscreenrender.h): a bound past it is no verdict on the bound - FAILED;
 #   (2) THE HOLD HOLDS: the two frames after the hold show the same picture (all_max 0: no pixel moved a code).
 # ITS CONTROL: the rest's first read-back counts texels still converging (the first refl_rest_active read, > 0 - the
@@ -66,7 +68,7 @@ if rows:
     end = first if first is not None else len(rows)
     rises = [k for k in range(1, end) if i(rows[k], 'refl_rest_active') > max(i(rows[k - 1], 'refl_rest_active'), 0)]
     R = max([0] + [k for k in rel if k < end] + rises)
-    V = (-(-int(need or 0) // 64)) * 64 + 320
+    V = (-(-int(need or 0) // 64)) * 64 + 384
     bound = R + (65 * V) // 64 + 4
     print("%d frames measured; the rest's first read-back active texels %s; releases at %s; the converging count rose "
           "last at %s; the hold at %s; need_max %s -> V %d samples; THE DERIVED BOUND B = %d + 65 x %d / 64 + 4 = %d "

@@ -980,8 +980,8 @@ public:
             unsigned reflectShotRestFrames = 0;
             bool    reflectShotHeld = false;
             unsigned reflectShotRests = 0;
-            /// THE REST'S STILL-CONVERGING AND CAPPED TEXELS (-1 none read), ITS SAMPLE LAW (the largest need at 2N and
-            /// the largest v at a stop after it, 0 until 2N is read) and THE NEE (PHOTON-7 stage 11; RayQueryStatus's).
+            /// THE REST'S STILL-CONVERGING AND CAPPED TEXELS (-1 none read), ITS SAMPLE LAW (the last pass's largest need
+            /// and largest v at a stop, 0 until 2N is read) and THE NEE (PHOTON-7 stage 11; RayQueryStatus's).
             int reflectRestActive = -1, reflectRestCapped = -1;
             unsigned reflectRestNeedMax = 0, reflectRestStopVMax = 0;
             unsigned long long reflectShapeRefusals = 0;   ///< (PHOTON-7-9A) recordings refused for a chain not at its view's stereo shape: 0 is the law
