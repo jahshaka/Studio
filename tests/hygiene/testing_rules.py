@@ -1220,8 +1220,12 @@ def fresh_home_behaves(source):
             "#define JAHSHAKA_COMPILE_PATH_COMPUTE_ID \"1\"\n")
         for d in ("Hlms", "Photon"):
             open(os.path.join(wb, "bin/media", d, "a.txt"), "w").write(d)
-        # (the key is the app's printed identity, WARM-SHARE-1 S2: the toy build's app prints one)
-        open(os.path.join(wb, "bin", "Jahshaka"), "w").write("#!/bin/sh\necho 'layer.hlms 1'\necho 'identity pass=1|media=1'\n")
+        # (the key is the app's printed identity, WARM-SHARE-1 S2; since TEST-COST-1 stage A its NAMED lines - a print without
+        # one gives no key: the toy build's app prints each of them)
+        open(os.path.join(wb, "bin", "Jahshaka"), "w").write(
+            "#!/bin/sh\n" + "".join("echo '%s 1'\n" % k for k in ("layer.pipeline", "layer.microcode", "layer.hlms",
+                                                                  "layer.compute", "cache", "ray-spirv", "media", "pass-sources"))
+            + "echo 'identity pass=1|media=1'\n")
         os.chmod(os.path.join(wb, "bin", "Jahshaka"), 0o755)
         for st in (".shadercache.warm-key", ".shadercache.driver-key"):
             open(os.path.join(wt, st), "w").write("0000000000000000\n")
