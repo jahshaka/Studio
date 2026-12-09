@@ -158,6 +158,12 @@ private:
     bool mProbed = false;                   ///< a probe has answered (the status carries its summary)
     AtomCutProbeSummary mLastProbe;
     unsigned long long mLastProbeFrame = 0;   ///< engine node id -> document node name
+    /// THE STORE's HASH (`storehash`, REFLECT-ESTIMATOR-1 stage 6): the lab frame it was taken on (0: never), the cards'
+    /// lit radiance and the voxel store's half light, each one 64-bit FNV-1a, and what each read (the status carries it)
+    struct StoreHash { unsigned long long frame = 0, cards = 0, voxels = 0; size_t cardCount = 0, cascades = 0; };
+    StoreHash mStoreHash;
+    /// `series <file>`: every frame's status line appended to it (empty: off)
+    std::string mSeriesFile;
 
     // THE LAB'S STATE — what it pushed (the host keeps what it set; the engine has no getters for these)
     int mAtomView = 0;
