@@ -227,17 +227,19 @@ RO=0; { [ "$CHECK" = 1 ] || [ -n "$WHERE" ] || [ "$KEYONLY" = 1 ]; } && RO=1
 [ "$RO" = 1 ] || mkdir -p "$TESTS"
 
 # ---- THE KEY: THE ENGINE's PRINTED IDENTITY (the header) ------------------------------------------------------------
-gpu_line() {
-    local gpu
-    gpu=$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null | head -1)
-    echo "gpu ${gpu:-unknown}"
-}
+# THE CARD - its name, driver and PCI id - READ ONCE A CALL, by ONE query (the key's `gpu` line, the box directories' names,
+# the seed's environment; each box_dir re-queried it: 90 nvidia-smi a tooling.warm_off_taken run, its price over a CPU row's
+# 10 s at landing 123). A TOY FEEDS IT (CODING_RULES § 6: a toy never reads the live box): JAH_GPU_FAKE="<name>, <driver>,
+# <pci id>", the query's own csv
+CARD=${JAH_GPU_FAKE-$(nvidia-smi --query-gpu=name,driver_version,pci.device_id --format=csv,noheader 2>/dev/null | head -1)}
+GPU_LINE="gpu ${CARD%, *}"; [ -n "$CARD" ] || GPU_LINE="gpu unknown"
+GPU_PCI=""; [ -z "$CARD" ] || GPU_PCI=${CARD##*, }
 identity_inputs() {   # the build's own app prints them (never --app: a guard row's fake boots, the build says what it is)
     local p x="$BUILD/bin/Jahshaka"
     p=$("$x" --print-shader-identity 2>/dev/null) && printf '%s\n' "$p" | grep -q '^identity ' ||
         { echo "warm-app-cache: no shader identity from $x --print-shader-identity (build the tree first)" >&2; return 1; }
     printf '%s\n' "$p" | grep -v '^shader-identity '
-    gpu_line
+    printf '%s\n' "$GPU_LINE"
 }
 # THE BINARIES IT KEYS ON AND BOOTS, BUILT FIRST (URGENT #248, GT-1 launch 21: a `--code` relinked the app but not jahlab, and
 # the engine-off boot - jahlab's - stamped the box store warm at the app's identity with the OLD ray SPIR-V): the app (whose
@@ -271,7 +273,7 @@ fi
 # (the boots' fresh_home.sh reads the root it is HANDED, set but empty = none - never the tree's record behind a refused root)
 export JAH_SHADER_CACHE_ROOT="$ROOT"
 box_dir() {   # <kind> <display|headless>
-    echo "$ROOT/$1/$(printf '%s\n' "$INPUTS" | sed -n 's/^cache //p')-$(printf '%s\n' "$INPUTS" | sed -n 's/^media //p' | cut -c1-16)-$(gpu_line | sha256sum | cut -c1-16).$2"
+    echo "$ROOT/$1/$(printf '%s\n' "$INPUTS" | sed -n 's/^cache //p')-$(printf '%s\n' "$INPUTS" | sed -n 's/^media //p' | cut -c1-16)-$(printf '%s\n' "$GPU_LINE" | sha256sum | cut -c1-16).$2"
 }
 if [ -n "$WHERE" ]; then
     [ -n "$ROOT" ] || exit 3
@@ -601,10 +603,8 @@ state_take() {   # the cold rows this tree has not primed at their stamp: each w
 # partial bytes - when that prime crashed or was cut: the final read of 38bbe4b50; H7 laws 3b and 3c).
 # Only the *CACHE*PATH* driver caches seed; a startup seed (tree-key.txt) never does.
 SEED_HW=""
-seed_hw() {   # the GPU (name, driver: the identity's own gpu line, FULL) and its PCI id, read ONCE a call (two nvidia-smi queries,
-    # ~0.13 s each, were paid for every path published or seeded: tooling.warm_cold_share 8.3 -> 9.8 s, over a CPU row's 10 s)
-    [ -n "$SEED_HW" ] || SEED_HW=$(printf 'gpu %s\npci %s' "$(printf '%s\n' "$FULL" | sed -n 's/^gpu //p' | head -1)" \
-        "${JAH_SEED_PCI:-$(nvidia-smi --query-gpu=pci.device_id --format=csv,noheader 2>/dev/null | head -1)}")
+seed_hw() {   # the GPU (name, driver: the identity's own gpu line, FULL) and its PCI id (the call's one read of THE CARD)
+    [ -n "$SEED_HW" ] || SEED_HW=$(printf 'gpu %s\npci %s' "$(printf '%s\n' "$FULL" | sed -n 's/^gpu //p' | head -1)" "$GPU_PCI")
 }
 seed_env() { printf '%s\npath %s\n' "$SEED_HW" "$1"; }   # <path>: the environment a stored copy of <path> is good for (seed_hw first)
 cold_paths() {   # <line>: the row's declared private driver caches (its *CACHE*PATH* values under the build), present or not
