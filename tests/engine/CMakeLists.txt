@@ -1678,6 +1678,20 @@ add_test(NAME engine.hit_shading_normal COMMAND test_hit_shading_normal)
 set_tests_properties(engine.hit_shading_normal PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.hit_shading_normal)
 
+# engine.reflect_composed_memory (FLAT-MIRROR-1 stage 4) — THE MOVING MIRROR's MEMORY FOLLOWS THE COMPOSED LOBE: the
+# shipped jah_reflect_draw.glsl (the hit's draw share, the composed chance, MaxFrames: the one text the temporal pass and
+# the filter read) compiled as C++ (the shim); a mirror of a sharp metal keeps one frame, of a rough hit 12, continuously
+# between, the cleared message keeps the primary's chance - the laws in test_reflect_composed_memory.cpp. CPU only.
+add_executable(test_reflect_composed_memory test_reflect_composed_memory.cpp)
+set_target_properties(test_reflect_composed_memory PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+jah_glsl_as_cpp(test_reflect_composed_memory OUT jah_reflect_draw_text.h
+    PIECES "${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_reflect_draw.glsl"
+    OUT_PARAMS 0 ARRAYS 0 OUT_VEC3 2 OUT_BOOL 2)
+add_test(NAME engine.reflect_composed_memory COMMAND test_reflect_composed_memory)
+set_tests_properties(engine.reflect_composed_memory PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.reflect_composed_memory)
+jah_builds(test_reflect_composed_memory ROWS engine.reflect_composed_memory)
+
 # lobe_picture (MATERIAL-ENERGY-1 stage 0; a TOOL, no row) — the owner's before/after PNG of the lobe, rendered through
 # engine.lobe_energy's own code path (tests/support/lobe_energy.h) and the viewport's display chain (thumbnailgrade.h).
 # Run by hand: lobe_picture <out.png>
