@@ -103,7 +103,7 @@ POSE=1.5,1.8,3.4,1.5,0.5,-3
 # 246 - the margin about 2x. A hold outside WIN is a red to investigate; WIN is NEVER widened to pass (the lead sets it).
 WIN=500
 LAGK=17,24,32,48,64,96   # (a2)'s frames after the stop: from the rest's hand-over (2N / 4 frames) + its 16
-WINP=600   # MEASURING ARM (REFLECT-ESTIMATOR-1 stage 6 round 7, M-B): the teleport's hold frame past 450; reverted by the next commit
+WINP=450
 if [ "$PART" = path ]; then
 cat > "$WD/run.lab" <<S
 routes gather reflection store
