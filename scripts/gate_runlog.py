@@ -15,8 +15,9 @@ ctest runs INSIDE --build (its cwd): a ctest `--test-dir` is REFUSED by name, be
 void - a relative one was read from inside the build and ctest failed to start). A run's id is unique per call: the second,
 the tip and the call's pid (URGENT #209: two solo calls in one second shared an id, and the solo test read neither as solo).
 A PRICE's FACTS (DEV_ERRORS 49: rows priced from runs that compiled shaders in their frames, or at load 12): each row record
-carries `inframe` (its output's lines saying a frame compiled a shader: Ogre's ` - its shader COMPILED in the frame` and
-`HlmsCompute: job '<name>' parsed its template in the frame (`, fork OgreHlms.cpp:3035 / OgreHlmsCompute.cpp:381; counted
+carries `inframe` (the shaders its frames compiled: the sum of the engine's RESULT lines `inframe-compiles <n>`, each a
+delta the engine prints after a frame that compiled - the fork's graphics compiles and the engine's compute parses,
+irisgl/engine/src/OgreEngine.cpp runFrame; TEST-COST-1 stage A, the lead's call 12: a result, never Ogre's log lines; counted
 past the output cap), `coldRow` (the row is declared COLD: tests/test-cold-rows.txt - its in-frame compiles are its subject),
 `load` (the box's 1-minute load averaged over the row: /proc/loadavg sampled at its start, every 2 s and at its end;
 $JAH_LOADAVG_FILE a toy's) and `ncpu` (our CPUs: this process's affinity). The build server's price step (buildserver/lib/
@@ -70,10 +71,10 @@ TAIL_LINES = 40
 # THE LAW LINE (tests/support/lawline.h): `LAW <name> <value> <unit> [<op> <bar>]` - collected past OUTPUT_CAP too
 _LAW = re.compile(r"^\s*LAW\s+([A-Za-z0-9_.:+\-]+)\s+(\S+)\s+(\S+)(?:\s+(<=|<|>=|>|==)\s+(\S+))?\s*$")
 _NONFINITE = ("nan", "inf", "infinity")
-# A FRAME THAT COMPILED (DEV_ERRORS 49; spikes/hlms-cache-outofdate/DIAGNOSIS.md "How a row can DETECT a half-cold run"): Ogre's
-# line for a permutation whose shader compiled inside a frame, and HlmsCompute's for a job whose template was parsed inside one.
-# "built in the frame from CACHED shader code - a PSO only" is warm and never matches.
-_INFRAME = re.compile(r" - its shader COMPILED in the frame|HlmsCompute: job '.*' parsed its template in the frame \(")
+# A FRAME THAT COMPILED (DEV_ERRORS 49; spikes/hlms-cache-outofdate/DIAGNOSIS.md "How a row can DETECT a half-cold run"): the
+# engine's RESULT line, `inframe-compiles <n>` - the shaders compiled in the frames since its last such line (a PSO built from
+# cached shader code is warm and never counted).
+_INFRAME = re.compile(r"^inframe-compiles (\d+)$")
 
 
 # THE VERDICTS A RECORD WRITES that are not green - the one list (verdict_of below writes all but NOADMIT, the admission
@@ -441,7 +442,11 @@ def env_fingerprint(build):
 #       and hands the answer over as JAH_ROW_COLD ({row: why} for the batch's cold rows); or
 #   (b) AT THE CAP EDGE: its price (the box's table, $JAH_ROW_PRICES) is at least CAP_EDGE of its cap (the TIMEOUT's own
 #       wall: ctest killed it there). CAP_EDGE = 1/1.3: a sibling's full-width build raised every 60-s row's wall ~30 % (URGENT #121, measured
-#       2026-10-29), so a row priced over cap/1.3 can cross its cap by load alone - its TIMEOUT measured the load, not the row.
+#       2026-10-29), so a row priced over cap/1.3 can cross its cap by load alone - its TIMEOUT measured the load, not the row; or
+#   (c) IT COMPILED IN ITS FRAMES (TEST-COST-1 stage A): a row NOT declared COLD whose run counted in-frame compiles (`inframe` > 0,
+#       the engine's result lines) found the cache short of a permutation - since stage A an engine edit that changes an Hlms
+#       property leaves the warm-up WARM and the first rows to draw the new permutation make it in their frames - so its TIMEOUT
+#       measured the cache, not the row (CODING_RULES § 5). A COLD row's in-frame compiles are its subject: (a) alone judges it.
 # A no-verdict record is never served red (ci_gate_check.py); the caller runs the row once more, warm (JAH_ROW_RETRY=1: that run's
 # TIMEOUT is a verdict unless it is cold again - the cap edge is judged once).
 CAP_EDGE = 1 / 1.3
@@ -468,8 +473,9 @@ def prices():
     return _PRICES[0]
 
 
-def no_verdict(row, secs):
-    """Why a TIMEOUT of `row` after `secs` s is no verdict, or None (it is a red)."""
+def no_verdict(row, secs, inframe=0, cold_row=False):
+    """Why a TIMEOUT of `row` after `secs` s is no verdict, or None (it is a red); `inframe` its run's in-frame compiles,
+    `cold_row` whether it is declared COLD."""
     try:
         cold = json.loads(os.environ.get("JAH_ROW_COLD") or "{}").get(row)
     except (ValueError, AttributeError):
@@ -478,6 +484,8 @@ def no_verdict(row, secs):
         return "cold: " + str(cold)[:200]
     if os.environ.get("JAH_ROW_RETRY") == "1":
         return None
+    if inframe and not cold_row:
+        return f"compiled {inframe} shaders in its frames (a warm row: the cache lacked them, the run measured it)"
     p = prices().get(row)
     if p and secs and p >= CAP_EDGE * secs:
         return f"cap edge: priced {p:g} s, its cap {secs:.1f} s (a 30 % load inflation, #121, crosses it)"
@@ -697,8 +705,9 @@ def run_ctest(cmd, build, tier, lane, echo=True):
                 armbuf.setdefault(i, []).append(txt)        # (a session verdict's laws: the ones inside its span)
             elif _FAILLINE.match(txt):
                 armbuf.setdefault(i, []).append(txt)        # (a session's red OUTSIDE every verdict: verdicts_of)
-            if _INFRAME.search(txt):                        # past the output cap too (DEV_ERRORS 49)
-                inframe[i] = inframe.get(i, 0) + 1
+            mi = _INFRAME.match(txt.strip())
+            if mi:                                          # past the output cap too (DEV_ERRORS 49)
+                inframe[i] = inframe.get(i, 0) + int(mi.group(1))
             if _ARM.match(txt) or _ARM_BEGIN.match(txt):   # a pool's arm lines, past the cap too (TE7: run_pool echoes
                 armbuf.setdefault(i, []).append(txt)        # every arm's output, so a pool's output passes 256 KB)
             if size.get(i, 0) < OUTPUT_CAP:
@@ -749,8 +758,8 @@ def run_ctest(cmd, build, tier, lane, echo=True):
         # NOT RUN BEHIND ITS FIXTURE (URGENT #123): a row ctest did not run because a row it needs is red is RECORDED so,
         # the rows it waited on named - ci_gate_check.py serve reads it served-red while they stay red at this tree, so a
         # plan never lists it to run again for nothing (8B's master check re-ran its part seven times: ~25 min of card)
-        if v == "TIMEOUT" and no_verdict(name, secs):   # 5.2: it measured the cache or the load, not the row
-            row["no_verdict"] = no_verdict(name, secs)
+        if v == "TIMEOUT" and no_verdict(name, secs, nframe, name in cold):   # 5.2: it measured the cache or the load, not the row
+            row["no_verdict"] = no_verdict(name, secs, nframe, name in cold)
         if v == "NOTRUN" and behind:
             row["behind"] = behind
             row["status"] = "behind " + ", ".join(behind)
