@@ -225,13 +225,26 @@ TESTS=${TESTS:-$BUILD/tests}
 # A READ-ONLY CALL (--check, --where, --key, --cold-key) WRITES AND DELETES NOTHING (B2-TRAIN's red, 2026-11-29: a --check run
 # with the root unset deleted the tree's record of the box root, and every later row of that call booted on no shared cache)
 RO=0; { [ "$CHECK" = 1 ] || [ -n "$WHERE" ] || [ "$KEYONLY" = 1 ]; } && RO=1
-[ "$RO" = 1 ] || mkdir -p "$TESTS"
 
 # ---- THE KEY: THE ENGINE's PRINTED IDENTITY (the header) ------------------------------------------------------------
 # THE CARD - its name, driver and PCI id - READ ONCE A CALL, by ONE query (the key's `gpu` line, the box directories' names,
 # the seed's environment; each box_dir re-queried it: 90 nvidia-smi a tooling.warm_off_taken run, its price over a CPU row's
 # 10 s at landing 123). A TOY FEEDS IT (CODING_RULES § 6: a toy never reads the live box): JAH_GPU_FAKE="<name>, <driver>,
-# <pci id>", the query's own csv
+# <pci id>", the query's own csv. A FED CARD IS A TOY's INPUT, NEVER A REAL CALL's (TEST-COST-1 E1; FINAL-READ-b3d361954.md item 1:
+# honoured by every call and counted as no fake, an operator's box-wide export would key the real store on a toy card with no
+# line): a call that WRITES (not --check/--where/--key) with it is a toy's shape (FAKED: no build-first, the box root unused
+# unless the toy says the root is its own scratch, JAH_CACHE_ROOT_ALLOW_FAKES=1), and one with no other toy input and no such
+# word - a REAL warm-up - is REFUSED (exit 2) before it reads the card or writes a byte. A read-only call writes nothing: it
+# answers for the fed card's directory and key (the root toys' fresh_home.sh --where, under the toy's own root)
+if [ -n "${JAH_GPU_FAKE+set}" ] && [ "$RO" = 0 ]; then
+    if [ -z "$FAKED" ] && [ "${JAH_CACHE_ROOT_ALLOW_FAKES:-}" != 1 ]; then
+        echo "warm-app-cache: REFUSED (exit 2): JAH_GPU_FAKE is set (\"$JAH_GPU_FAKE\") on a REAL warm-up of $BUILD - a fed card is a" \
+             "toy's input (CODING_RULES § 6); a real warm-up reads the card itself: env -u JAH_GPU_FAKE ${ARGV[*]}" >&2
+        exit 2
+    fi
+    FAKED="$FAKED JAH_GPU_FAKE"
+fi
+[ "$RO" = 1 ] || mkdir -p "$TESTS"
 CARD=${JAH_GPU_FAKE-$(nvidia-smi --query-gpu=name,driver_version,pci.device_id --format=csv,noheader 2>/dev/null | head -1)}
 GPU_LINE="gpu ${CARD%, *}"; [ -n "$CARD" ] || GPU_LINE="gpu unknown"
 GPU_PCI=""; [ -z "$CARD" ] || GPU_PCI=${CARD##*, }

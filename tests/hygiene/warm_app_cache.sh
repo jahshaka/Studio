@@ -748,6 +748,18 @@ gs=$(printf 'gpu Shim Card, 9.9\n' | sha256sum | cut -c1-16); gt=$(printf 'gpu %
 [ "$n1" = 1 ] && [ "$n2" = 0 ] && [ "${w1##*-}" = "$gs.display" ] && [ "${w2##*-}" = "$gt.display" ] &&
     ok "C5: the card read once a call (1 query for the key and a box directory), and a fed card (JAH_GPU_FAKE) read with no query - each names its own card" ||
     no "C5 the card's reads: queries $n1 then $n2 (want 1, 0) boxes [${w1##*/}] [${w2##*/}] want [*-$gs.display] [*-$gt.display]"
+# C6 A FED CARD IS A TOY's INPUT, NEVER A REAL CALL's (TEST-COST-1 E1; FINAL-READ-b3d361954.md item 1): a warm-up that would
+# write a tree with JAH_GPU_FAKE set and no other toy input is REFUSED (exit 2) - no card query, nothing written; the control:
+# the same call saying it is a root toy (JAH_CACHE_ROOT_ALLOW_FAKES=1) is not refused and writes its tests dir. (red before:
+# the refused call ran on and wrote the tree)
+rm -f "$T/smi-calls"; mkdir -p "$T/c6"; cp -r "$KB" "$T/c6/b"; rm -rf "$T/c6/b/tests"
+o6=$(PATH="$T/smibin:$PATH" JAH_SHADER_CACHE_ROOT="$T/c6root" "$W" "$T/c6/b" --only cold-on 2>&1); r6=$?; n6=$(nsmi)
+[ -e "$T/c6/b/tests" ] || [ -e "$T/c6root" ]; t6=$?
+c6=$(PATH="$T/smibin:$PATH" JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$T/c6root" "$W" "$T/c6/b" --only cold-on 2>&1)
+[ $r6 = 2 ] && echo "$o6" | grep -q 'REFUSED (exit 2): JAH_GPU_FAKE is set' && [ "$n6" = 0 ] && [ $t6 = 1 ] &&
+    ! echo "$c6" | grep -q 'JAH_GPU_FAKE is set' && [ -d "$T/c6/b/tests" ] &&
+    ok "C6: a fed card on a warm-up that writes a tree with no toy input: REFUSED exit 2, no query, nothing written; the root toy's same call runs (the control)" ||
+    no "C6 the fed card's refusal: rc $r6 queries $n6 '$(echo "$o6" | head -2)' tests dir or root written: $t6 (want 1, none); control '$(echo "$c6" | head -2)'"
 fi
 if want share || want seed; then   # (the share and seed parts' toy trees and helpers)
 # THE COLD ROWS' PRIMES SHARED BY IDENTITY (WARM-SHARE-1 S3; the box's state, <root>/state): toy trees at the real printed identity
