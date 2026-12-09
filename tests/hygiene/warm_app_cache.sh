@@ -13,13 +13,13 @@
 # keys (tooling.warm_key: the key's terms, no top-up, the path-free stamps) or share (tooling.warm_cold_share: the cold rows'
 # primes shared by identity in the box's state) or seed (tooling.warm_cold_seed: the cold prime's seed, H7 laws 1-3c) or store (tooling.warm_store: the box's warm store) or offmemo
 # (tooling.warm_off_first_memo: every promoted -off boot writes the memo and publishes its product) or offtake
-# (tooling.warm_off_taken: a tree whose box cache another key replaced takes its key's product back - no boot, no hold - and the
-# published products' own cap); none = all ten, a hand run.
-# usage: warm_app_cache.sh <source-dir> <build-dir> [boots|fake|short|cold|coldcall|keys|share|seed|store|offmemo|offtake]
+# (tooling.warm_off_taken: a tree whose box cache another key replaced takes its key's product back - no boot, no hold) or
+# offtorn (tooling.warm_off_torn: a torn product never taken, and the published products' own cap); none = all twelve, a hand run.
+# usage: warm_app_cache.sh <source-dir> <build-dir> [boots|fake|short|cold|coldcall|keys|share|seed|store|offmemo|offtake|offtorn]
 set -u
 # (the boots' DISPLAY is :99 - a RIG number, URGENT #195: warm-app-cache.sh refuses any other; the fakes connect to nothing)
 SRC=${1:?source}; BUILD=${2:?build}; PART=${3:-all}
-case "$PART" in all|boots|fake|short|cold|coldcall|keys|share|seed|store|offmemo|offtake) ;; *) echo "warm_app_cache.sh: <part> is boots, fake, short, cold, coldcall, keys, share, seed, store, offmemo or offtake, not $PART" >&2; exit 64 ;; esac
+case "$PART" in all|boots|fake|short|cold|coldcall|keys|share|seed|store|offmemo|offtake|offtorn) ;; *) echo "warm_app_cache.sh: <part> is boots, fake, short, cold, coldcall, keys, share, seed, store, offmemo, offtake or offtorn, not $PART" >&2; exit 64 ;; esac
 want() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
 W="$SRC/scripts/warm-app-cache.sh"
 # THE CARD IS FED, NEVER READ (CODING_RULES § 6: a toy never reads the live box): every call below keys on this one toy card
@@ -1147,7 +1147,7 @@ o11=$(wm); sed -i "1s/.*/0000000000000000/" "$CB/tests/.shadercache.warm-key"; o
     ok "R11: the census reads the tree's OWN copy of its warm-up's modules - the box's shared caches replaced by another key's promotion change nothing ($o11); a stamp at another key is refused, named" ||
     no "R11 the census's own copy: [$o11] [$(echo "$o11b" | cut -c1-160)]"
 fi
-if want offmemo || want offtake; then
+if want offmemo || want offtake || want offtorn; then
 # THE -off BOOTS ONCE PER KEY, PUBLISHED FOR EVERY TREE AT THAT KEY (WORKFLOW-REDESIGN-1 S2D, the lead's ruling 2026-12-01; the
 # census: 62 app-off and 73 engine-off holds at a (boot, KEY) already warmed - the memo only from a boot that compiled nothing, and
 # one box cache per cache id that another KEY's promotion replaces). A root of their own, a recorder app (each boot a line), a
@@ -1242,6 +1242,9 @@ rm -f "$T/t-evicted" "$T/t-made"; out=$(PATH="$T/tbin:$PATH" FAKE_SHADERS=3 OX "
 [ $rc = 0 ] && [ -e "$T/t-evicted" ] && [ ! -e "$T/t-made" ] && [ ! -f "$OR/state/off/$okg.app-off" ] && ! echo "$out" | grep -q "TAKEN from the box's published product" &&
     ok "O2c off_evicted: the entry removed between the take's test and its touch - no file made at its path, nothing taken, the boot ran" ||
     no "O2c off_evicted: rc $rc evicted [$(ls "$T/t-evicted" 2>/dev/null)] made [$(cat "$T/t-made" 2>/dev/null)] '$(echo "$out" | grep -E 'REFUSED|TAKEN|FAIL' | tail -2)'"
+fi
+if want offtorn; then   # (split from offtake by proof, TEST-COST-1 E1: offtake read 9.14 s of its 10 s loaded, 5.6-5.8 s quiet;
+# O2b and O3 build their own trees - 1.55 + 1.22 s of its 5.79 s WALL, lawtimes at load 2.4)
 # O2b A TORN PRODUCT IS NEVER PUT IN THE BOX DIRECTORY (the final read's BACK: a copy taken while another tree re-publishes the
 # entry mixes two generations and cp exits 0): a toy tree's product with one layer byte flipped after its publish (its stamp and
 # layer keys still right: only its own manifest's hash catches it), the box caches replaced at another key - the take REFUSES it,

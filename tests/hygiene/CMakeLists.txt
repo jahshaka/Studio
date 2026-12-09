@@ -380,7 +380,7 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(source.timeout_cap PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(source.timeout_cap)
     # tooling.warm_app_cache / warm_cold_rows / warm_cold_calls / warm_key — scripts/warm-app-cache.sh on a scratch tests
-    # dir and toy trees, never the tree's shared cache (warm_app_cache.sh <part>; ONE SCRIPT, TEN ROWS split by proof,
+    # dir and toy trees, never the tree's shared cache (warm_app_cache.sh <part>; ONE SCRIPT, TWELVE ROWS split by proof,
     # TEST-STREAMLINE-1: the whole ran 35.8 s quiet against a CPU row's 10 s): boots - warm at the build's key it answers at
     # once and boots nothing, no stamp / a moved key / a replaced or missing cache read cold; fake_boots - the fake boots, the
     # budget and the bounded wait (URGENT #52, #106; split from boots by proof, ROW-BUDGET-3: 9.3-12.6 s together); short - the boot's own printed wall, the hold's label (split from boots by proof, TE-WARM-C: 13.5 s); cold - the cold-on runner's rows (#119, #155, the seeds); coldcall - a call's own
@@ -392,11 +392,13 @@ if(Python3_Interpreter_FOUND)
     # at another card or with no record, a row stamped only by a prime that ran to its end (laws 3, 3b, 3c); store - THE BOX's
     # ONE CACHE PER KIND AND ITS MEMO (WARM-SHARE-1 S2): one warm per identity per box, a torn memo never read, unset = refused,
     # the lab's warm-up (scripts/lab/warm.sh) handed the engine entry by --shader-cache-from (SHADER-SYSTEM-1 lab 0.5);
-    # off_first_memo / off_taken - THE -off BOOTS ONCE PER KEY (WORKFLOW-REDESIGN-1 S2D): every promoted boot writes the memo
-    # and publishes its product to <root>/state/off/<KEY>.<boot>; a tree whose box cache another key replaced takes it back (no
-    # boot, no hold) only when its private copy passes its own manifest; the products' own cap.
+    # off_first_memo / off_taken / off_torn - THE -off BOOTS ONCE PER KEY (WORKFLOW-REDESIGN-1 S2D): every promoted boot writes
+    # the memo and publishes its product to <root>/state/off/<KEY>.<boot>; a tree whose box cache another key replaced takes it
+    # back (no boot, no hold); off_torn (split from off_taken by proof, TEST-COST-1 E1: 9.14 s of its 10 s loaded) - only when
+    # its private copy passes its own manifest; the products' own cap.
     foreach(_wp IN ITEMS "warm_app_cache:boots" "warm_fake_boots:fake" "warm_short:short" "warm_cold_rows:cold" "warm_cold_calls:coldcall" "warm_key:keys" "warm_cold_share:share" "warm_cold_seed:seed"
-                         "warm_store:store" "warm_off_first_memo:offmemo" "warm_off_taken:offtake")
+                         "warm_store:store" "warm_off_first_memo:offmemo" "warm_off_taken:offtake"
+                         "warm_off_torn:offtorn")
         string(REPLACE ":" ";" _wp "${_wp}")
         list(GET _wp 0 _wrow)
         list(GET _wp 1 _wpart)
@@ -1129,7 +1131,7 @@ jah_builds(none ROWS source.abandon_line_pinned)   # the sources and <build>/tes
 # the warm-up's key of this build (scripts/warm-app-cache.sh --key: the app's printed shader identity; the cold key: it and the staged media; the toys' header copy: the engine's build id):
 jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS tooling.warm_app_cache tooling.warm_fake_boots tooling.warm_short tooling.warm_cold_rows
     tooling.warm_cold_calls tooling.warm_key tooling.warm_cold_share tooling.warm_cold_seed tooling.warm_store tooling.warm_off_first_memo tooling.warm_off_taken
-    source.display_guard)
+    tooling.warm_off_torn source.display_guard)
 # (and the warm-up's key read by a row of its modules, with the ray tier's *_spv.h the build-id header's edge makes first)
 jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS source.shader_local_arrays)
 jah_builds(JahshakaEngineMedia ROWS source.compute_size_keys)                  # <build>/bin/media, the staged media
