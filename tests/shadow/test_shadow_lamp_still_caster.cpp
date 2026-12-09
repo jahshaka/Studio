@@ -202,6 +202,10 @@ int main(int argc, char **argv)
     if (!scene->setLight(lamp, ld)) { std::printf("FAIL: the lamp\nshadow.lamp_still_caster: FAILED (1)\n"); return 1; }
     const Vec3 eye(3.6f, 0.6f, 1.6f), at(0.4f, 0.0f, -0.7f);
     enginetest::testCameraLookAt(view, eye, at);
+    // THE ROUTE (CODING_RULES § 6, the final read's point 1): the fix lives in the prepass branch, which this view takes only
+    // because ssr 1 builds the reflection route (ChainDesc::prepass, OgreChain.cpp: GI off, so no gather); frame 1 asserts it,
+    // so a chain that stopped making the prepass reds here instead of passing on the forward branch
+    enginetest::declareRoutes(view, scene, enginetest::Routes().reflection(), "shadow.lamp_still_caster's view");
 
     // the brightest channel at a floor point; the largest over a square (every point of an umbra must read 0)
     ImageF img;
