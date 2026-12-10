@@ -398,6 +398,18 @@ jah_gpu_row(gi.probe_court CLASS engine FRAMES 30
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.probe_court PROPERTIES TIMEOUT 60 LABELS "engine")
 
+# gi.back_face_blocks (GATHER-TRUTH-1 stage 9b; the architect's back-face law) — THE BACK OF A ONE-SIDED SURFACE IS THE
+# INSIDE OF A SOLID: it blocks and answers no light in every reader (jah_rq_hit_radiance.glsl jahHitIsBack, one test). A
+# closed room whose +z wall is one emissive one-sided quad facing OUT: (1) the room reads the codes of the same room with
+# the quad's emission 0 at every pixel (the screen gather on the matte floor, the reflection's rays on the mirror floor);
+# (2) CONTROL: its two-sided twin lights both; (3) a FAR hit (93 m, past the near length) on a one-sided back reads its
+# two-sided twin's codes, above zero (back_face_blocks.js says the fixture and the red-once). Five views, 40 frames + 5
+# read frames.
+jah_gpu_row(gi.back_face_blocks CLASS engine FRAMES 45
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/back_face_blocks.js" --test-doors --name gi.back_face_blocks
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.back_face_blocks PROPERTIES TIMEOUT 60 LABELS "engine")
+
 # gi.directional_seam (PHOTON-7 stage 1, AB A11; stage 1's read F2) — THE PACKED HALVES OF A DIRECTIONAL VOLUME DO NOT
 # BLEED INTO EACH OTHER, AT ANY LEVEL: the hit read at either x face of every cascade, the first half's +x face at levels
 # 0 / 0.5 / last / past it, the read past the last level, and a fractional level at a face under a roofed strip
