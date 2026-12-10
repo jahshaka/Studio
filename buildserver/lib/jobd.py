@@ -1370,6 +1370,12 @@ class Service:
                     # AN OWN ROW WITH NO PRICE AT ITS VERSION (SERVER-UPG-9's fix round, the lead's ruling): NO VERDICT on its
                     # price - never a pass, never skipped
                     nv = [n for n in A.get("unpriced") or () if n.split("::", 1)[0] in set(own)]
+                    # AN EXPOSED DEFECT's ROW (GATE-EXPOSED): a row the lead's record names in `own_door` (a tests-only range
+                    # changed it) AND red at the check leaves the stop - the land gate's C4 door judged its red; any other as above
+                    door = set(rec.get("own_door") or ()) & set(rec.get("reds") or ())
+                    said += [f"UNPRICED {r}: an exposed defect's row (the lead's record: own_door) - its price is owed to the "
+                             "landing that greens it" for r in sorted({n.split("::", 1)[0] for n in nv} & door)]
+                    nv = [n for n in nv if n.split("::", 1)[0] not in door]
                     if pc or pr:
                         W.setdefault("reds_closed", {}).update(pc)
                         W.setdefault("reds_claimed_red", {}).update(pr)
