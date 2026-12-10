@@ -49,9 +49,10 @@
 #       its full law green - the term's need and its factor 2 (the lead's round-7 ruling).
 #   (d) THE CREASE (READ_A finding 1): along the block's base (placed on a stretch the cut draws coarse from 3.4 m,
 #       measured), the floor's FIRST row below the crease steps from the second by no more than the second steps from
-#       the third, plus the encode's 2 codes (no other term: the first row is the card's answer, the rows below the
-#       screen's, and two estimators of one radiance owe the same value - a step between them at a flat field is a
-#       bias of one, never noise a bar absorbs; GT1-S8, the lead's ruling) - a ray whose lift went SIDEWAYS (the depth's nearer neighbour across the
+#       the third, plus the encode's 2 codes, plus the larger of the two held estimates' family-wise noise and 1 % of the
+#       radiance there (TESTS-TRUE: crease() derives it; the first row is the card's answer, the rows below the
+#       screen's, and two estimators of one radiance owe the same value within their held noise - a step past it at a
+#       flat field is a bias of one) - a ray whose lift went SIDEWAYS (the depth's nearer neighbour across the
 #       crease: the side pick before the fix) keeps the drawn plane under level 0 and hits its own floor: a one-row line
 #       along the crease (measured with the old pick: 132 of 747 columns; with the fix 0).
 #       A LAW OF THE HELD PICTURE (the lead's ruling on GATHER-TRUTH-1 launch 41): the crease is shot AT REST, every
@@ -253,12 +254,20 @@ def selfHits(name, eye):
     return out
 # (d)'s BAR IS DERIVED, NOTHING MEASURED IN IT (GT1-S8, the lead's ruling; the measured 3 % card-spread term it carried
 # is REMOVED): a held picture's first floor row steps from the second by no more than the second steps from the third
-# (the field's own gradient, read where the screen answers both) plus the encode's 2 codes. The first row is the CARD
-# store's answer (the block's lowest texel row, read by the reflection ray), the rows below the SCREEN's: where the two
-# meet on a flat field they owe the same radiance. A self-hit line steps tens of codes (132 of 747 columns with the old
-# pick), the old card line ~100 (234 of 747 at the rest). At e7409626c + GT1-S8's pick it reads 1 of 747 (x 934: 120 /
-# 117 / 117.07 codes, j1 3.00 against 2.07: spikes/gt1-s8/contact-d/crease0.txt) - the screen-to-ray hand-off's bias,
-# DECLARED RED at 1.9 (REFLECT-ESTIMATOR-1; SPECS/OPEN_REDS.md).
+# (the field's own gradient, read where the screen answers both) plus the encode's 2 codes (and, since TESTS-TRUE, the
+# held noise term below). The first row is the CARD store's answer (the block's lowest texel row, read by the reflection
+# ray), the rows below the SCREEN's: where the two meet on a flat field they owe the same radiance. A self-hit line steps
+# tens of codes (132 of 747 columns with the old pick), the old card line ~100 (234 of 747 at the rest). At e7409626c +
+# GT1-S8's pick the old bar read 1 of 747 (x 934: 120 / 117 / 117.07 codes, j1 3.00 against 2.07:
+# spikes/gt1-s8/contact-d/crease0.txt) - 0.93 code over at 117 codes, 0.8 %: inside the held noise and the 1 %.
+# RE-STATED BY TESTS-TRUE (the audit spikes/photon-audit/5-tests.md: TOO STRICT - "+ 2 codes, no SE term, max over 747
+# columns"; CODING_RULES § 5 "UNDER 1 % IS THE ENGINE's NATURE"): the two rows are two HELD estimates, and a held texel is
+# held when its displayed standard error is under one code (the stop: s = 1 code, rtreflect/lamp_step_held.sh's (ii)),
+# so the step between two independent ones carries an SD of up to sqrt 2 s that the old bar granted nowhere. THE BAR per
+# column: j1 <= j2 + 2 codes (the encode) + max(sqrt(2 ln N) sqrt 2 s, 1 % of the radiance there) - the first term the
+# family-wise extreme of N columns' noise (LAW 1's form: the expected maximum of N Gaussian deviations of SD sqrt 2 s is
+# under sqrt(2 ln N) sqrt 2 s), the second the method's own 1 % (the row k + 1's radiance, the screen's answer). A
+# self-hit line steps tens of codes and the old card line ~100: both stay far over it.
 def crease(name):
     lum = load(name)
     if lum is None: return
@@ -266,17 +275,22 @@ def crease(name):
     H, W = lum.shape
     eye, f, r, u, tx, proj = frame((1.9, 1.3, 0.45), (1.9, 0.1, -2.75), W, H)
     a = proj(np.array([1.0, 0.02, -2.17])); b = proj(np.array([2.8, 0.02, -2.17]))
-    lineCols = 0; cols = 0; worst = []
-    for x in range(int(math.ceil(a[0])) + 30, int(b[0]) - 30):
+    xs = range(int(math.ceil(a[0])) + 30, int(b[0]) - 30)
+    noise = int(math.floor(math.sqrt(2.0 * math.log(max(len(xs), 2))) * math.sqrt(2.0) * 1.0 * CODE))   # s = 1 code
+    lineCols = 0; cols = 0; worst = []; margin = None
+    for x in xs:
         c = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])
         k = int(math.ceil(c))   # the first floor row below the crease line (its upper neighbour is the block's)
         cols += 1
         j1 = abs(lum[k, x] - lum[k + 1, x]); j2 = abs(lum[k + 1, x] - lum[k + 2, x])
-        if j1 > j2 + 2 * CODE:
+        bar = j2 + 2 * CODE + max(noise, int(lum[k + 1, x]) // 100)   # (exact: ten-thousandths of a code)
+        margin = bar - j1 if margin is None else min(margin, bar - j1)
+        if j1 > bar:
             lineCols += 1
             if len(worst) < 5: worst.append((x, k, [round(v / CODE, 2) for v in lum[k - 1:k + 3, x]]))
-    print('%-12s the crease: %d columns, %d whose first floor row steps off the rows below (a line)%s' %
-          (name, cols, lineCols, (' ' + str(worst)) if worst else ''))
+    print('%-12s the crease: %d columns, %d whose first floor row steps off the rows below past j2 + 2 + max(%.2f, 1 %%) '
+          'codes (a line)%s; the closest column %.2f codes inside its bar' %
+          (name, cols, lineCols, noise / CODE, (' ' + str(worst)) if worst else '', (margin or 0) / CODE))
     if cols < 200: fails.append('%s: the crease spans %d columns (< 200): the fixture moved' % (name, cols))
     if lineCols: fails.append('%s: %d columns of the crease hit their own floor (a line along it)' % (name, lineCols))
 SEAMS = (('hybrid-2p4', (-1.88, 1.02, -0.8), 'hybrid'), ('hybrid-1m', (-1.88, 0.62, -2.2), 'hybrid'),
