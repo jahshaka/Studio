@@ -13,17 +13,15 @@
 //   tan 22.5) = 108.64 px a metre, the plane 0.9907 m = 107.63 px.
 // THE LAW (the lead's ruling, 2026-11-22, its form from the measured run): the picture with the visibility buffer's door
 // OPEN (Scene::setAtomDrawEnabled(true): the decode) against the door SHUT (false: every item through stock PBS,
-// Engine.h:941-944), in LINEAR radiance (readPixelsHdr), at every pixel outside the class: |decode - stock| <= max(eps G
-// + q, 1 % of stock) per channel (law() below: eps the decode's sub-pixel snap, q one fp16 quantum of the target, the 1 %
-// floor TESTS-TRUE's); the display corollary
+// Engine.h:941-944), in LINEAR radiance (readPixelsHdr), at every pixel outside the class: |decode - stock| <= eps G + q
+// per channel (law() below: eps the decode's sub-pixel snap, q one fp16 quantum of the target); the display corollary
 // beside it (a code moves by at most 1, and only where the linear values differ).
 // The open arm proves every item rides Atom (pbsItems 0, the masked and two-sided cells counted); the shut arm proves it
 // has no id pass (readAtomIds false). Each picture is read until two reads 2 frames apart are byte-equal (frames, never time).
 // THE ROWS (one per proof; every row builds the same scene, the law counts its own cells):
 //   materials: one sun; cells dielectric rough, metal, smooth (a highlight), emissive, normal-mapped (magnified), the
 //     minified plane above, a two-sided open plane seen from its BACK, a 1-texel cut-out checker (magnified 8.7x, its UVs inset).
-//     NEGATIVE CONTROL: the shut arm with the rough cell's albedo one code (1/255) up - its pixels break the bound (the
-//     blue channel's 1/255 on 0.30 is 1.3 %, past the 1 % floor).
+//     NEGATIVE CONTROL: the shut arm with the rough cell's albedo one code (1/255) up - its pixels break the bound.
 //     The law counts every cell but the normal map (its own row).
 //   normal_map: the normal-mapped cell alone, under the sun, a point and a spot (DECLARED RED, SPECS/OPEN_REDS.md, 3.6).
 //   point / spot: every cell but the normal map under that lamp alone.
@@ -405,12 +403,7 @@ static std::vector<Tally> compare(const Fixture &F, const Image &open, const Ima
 ///     at most half of it).
 /// THE DISPLAY COROLLARY beside it: outside the class a display code differs by at most 1, and only where the linear values
 /// differ. Printed: the pixels over the bound, the worst excess in quanta ((|D| - EPS G) / q) and in EPS ((|D| - q) / G).
-/// THE FLOOR (TESTS-TRUE; the audit spikes/photon-audit/5-tests.md section 7, CODING_RULES § 5 "UNDER 1 % IS THE
-/// ENGINE's NATURE"): EPS G + q shrinks to one fp16 quantum (~0.1 % of the value) on a flat field, a bar tighter than
-/// the method's own 1 % (normal_map: 6 px over at 1.92 q, 0 display codes moved) - so the bound per channel is
-///     max(EPS x G + q, 1 % of the stock value);
-/// a decode biased past 1 % of the radiance is still over it.
-static const double kEps = 1.0 / 256.0, kFloor = 0.01;
+static const double kEps = 1.0 / 256.0;
 
 static double fp16Quantum(double v)
 {
@@ -459,7 +452,7 @@ static Law law(const Fixture &F, const char *arm, const ImageF *open, const Imag
             double xq = 0.0, xe = 0.0;
             for (int c = 0; c < 3; ++c) {
                 const double sv = double(shut->rgba[p * 4 + size_t(c)]), dv = std::fabs(double(open->rgba[p * 4 + size_t(c)]) - sv);
-                const double q = fp16Quantum(sv), bound = std::max(kEps * G[c] + q, kFloor * std::fabs(sv));
+                const double q = fp16Quantum(sv), bound = kEps * G[c] + q;
                 linDiffer = linDiffer || dv > 0.0;
                 if (dv > bound) {
                     over = true;
@@ -554,7 +547,7 @@ static void arm(Fixture &F, const char *name, bool control)
     for (const Tally &a : t) everyCellSeen = everyCellSeen && a.px > a.inClass;
     CHECK_MSG(everyCellSeen && unowned == 0u, "[%s] every cell has pixels outside the class, every pixel a cell's (%zu unowned)",
               name, unowned);
-    std::printf("   [%s] THE LAW: %zu px outside the class, %zu over |D| <= max(eps G + q, 1 %%) (worst excess %.2f q at (%u, %u), "
+    std::printf("   [%s] THE LAW: %zu px outside the class, %zu over |D| <= eps G + q (worst excess %.2f q at (%u, %u), "
                 "%.2f eps); the display corollary broken on %zu px\n", name, L.px, L.over, L.worstQ, L.worstX, L.worstY,
                 L.worstEps, L.corollaryBad);
     if (control)
@@ -562,8 +555,8 @@ static void arm(Fixture &F, const char *name, bool control)
                   "[%s] NEGATIVE CONTROL: the rough cell one albedo code up on the shut arm breaks the bound (%zu px)", name,
                   L.controlOver);
     CHECK_MSG(L.read && L.over == 0u && L.corollaryBad == 0u,
-              "[%s] THE DECODE IS STOCK PBS: |decode - stock| <= max(eps G + q, 1 %% of stock) at every pixel outside the class, "
-              "eps = 1/256 px, q one fp16 quantum (%zu of %zu over, worst %.2f q / %.2f eps; corollary broken on %zu)", name, L.over, L.px,
+              "[%s] THE DECODE IS STOCK PBS: |decode - stock| <= eps G + q at every pixel outside the class, eps = 1/256 px, "
+              "q one fp16 quantum (%zu of %zu over, worst %.2f q / %.2f eps; corollary broken on %zu)", name, L.over, L.px,
               L.worstQ, L.worstEps, L.corollaryBad);
 }
 
@@ -581,8 +574,7 @@ int main(int argc, char **argv)
         std::printf("FAIL: usage: test_atom_decode_parity materials|normal_map|point|spot|area\n");
         return 2;
     }
-    std::printf("== atom.decode_parity.%s: the decode = stock PBS, |decode - stock| <= max(eps G + q, 1 %% of stock) outside "
-                "the named class\n",
+    std::printf("== atom.decode_parity.%s: the decode = stock PBS, |decode - stock| <= eps G + q outside the named class\n",
                 mode.c_str());
     Fixture F;
     F.scope = mode == "normal_map" ? "normal_map" : mode == "area" ? "all" : "no_normal_map";
