@@ -794,6 +794,7 @@ std::string Session::statusJson()
       << ",\"instancesResident\":" << gi.cards.instancesResident << ",\"cardsResident\":" << gi.cards.cardsResident
       << ",\"residentHash\":\"" << std::hex << gi.cards.residentHash << std::dec << "\",\"restDecisions\":" << gi.cards.restDecisions
       << ",\"decisionRefused\":" << gi.cards.decisionRefused
+      << ",\"readersHoldOwed\":" << (gi.cards.readersHoldOwed ? "true" : "false")
       // ...and THE ROUNDS (PHOTON-7 stage 10-3, the round chain's read): the newest relight reading's largest move in codes
       // and the cache frame it was relit at, the deepest round among the last plan's roots and those roots (kind+frame),
       // the visible and sub-quantum relight frames
@@ -872,7 +873,8 @@ std::string Session::statusJson()
           << ",\"restCapped\":" << rq.reflectRestCapped << ",\"emitters\":" << rq.reflectEmitters << ",\"portals\":" << rq.reflectPortals
           << ",\"emittersOver\":" << rq.reflectEmittersOver << ",\"neeRays\":" << rq.reflectNeeRays
           << ",\"neeHits\":" << rq.reflectNeeHits << ",\"restNeedMax\":" << rq.reflectRestNeedMax
-          << ",\"restStopVMax\":" << rq.reflectRestStopVMax;
+          << ",\"restStopVMax\":" << rq.reflectRestStopVMax << ",\"rests\":" << rq.reflectRests
+          << ",\"restReleases\":" << rq.reflectRestReleases;
         // ...THE PORTAL SCAN's LANDINGS (PORTAL-LAG-1): scans adopted, the waits on their adoption frame, the last wait's
         // ms and the last scan's own ms; and the table's words EXACT (each portal's centre, radius and radiance as their
         // float bits: the emitter table's words 0-6, kPortalSlot's target)

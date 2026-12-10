@@ -144,6 +144,29 @@ void Arrays::orientedBox(const iris::Vec3 &c, const iris::Vec3 &u, const iris::V
     quad(P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1), v * -1.0f);
 }
 
+void Arrays::torus(float major, float minor, unsigned nu, unsigned nv)
+{
+    const float twoPi = 6.28318531f;
+    for (unsigned i = 0; i <= nu; ++i) {
+        const float u = twoPi * float(i % nu) / float(nu);
+        const float cu = std::cos(u), su = std::sin(u);
+        for (unsigned j = 0; j <= nv; ++j) {
+            const float v = twoPi * float(j % nv) / float(nv);
+            const float cv = std::cos(v), sv = std::sin(v);
+            p.insert(p.end(), { (major + minor * cv) * cu, (major + minor * cv) * su, minor * sv });
+            n.insert(n.end(), { cv * cu, cv * su, sv });
+            uv.insert(uv.end(), { float(i) / float(nu), float(j) / float(nv) });
+        }
+    }
+    // counter-clockwise seen from outside (the normal's side): (i, j) -> (i + 1, j) -> (i + 1, j + 1)
+    const unsigned row = nv + 1;
+    for (unsigned i = 0; i < nu; ++i)
+        for (unsigned j = 0; j < nv; ++j) {
+            const unsigned k00 = i * row + j, k10 = (i + 1) * row + j, k11 = (i + 1) * row + j + 1, k01 = i * row + j + 1;
+            idx.insert(idx.end(), { k00, k10, k11, k00, k11, k01 });
+        }
+}
+
 void cardSoup(Arrays &a, unsigned cards, float half, float radius, const iris::Vec3 &centre, unsigned seedIn)
 {
     unsigned seed = seedIn;

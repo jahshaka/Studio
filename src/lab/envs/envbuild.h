@@ -33,6 +33,8 @@ struct Arrays
                      const iris::Vec3 &h);
     /// one quad (2 triangles) with corners a, b, c, d counter-clockwise seen from the side `normal` points to
     void quad(const iris::Vec3 &a, const iris::Vec3 &b, const iris::Vec3 &c, const iris::Vec3 &d, const iris::Vec3 &normal);
+    /// a smooth torus about the origin: the ring in the xy plane (its axis +z), nu x nv quads, its ANALYTIC vertex normals
+    void torus(float major, float minor, unsigned nu, unsigned nv);
 };
 
 /// The deterministic generator every environment draws from (tests/meshbake's fixtures' LCG: seed * 1664525 +
