@@ -95,4 +95,5 @@ elif mode == 'reference':
     ok = all(abs(res[n][4]) <= sePx / math.sqrt(max(res[n][3], 1)) + 1.0 for n, _ in [('rough (all)', rough)] + strips)
     check(ok, 'THE LOBE HOLDS THE TRUTH\'S ENERGY: the rough class\'s and every strip\'s mean signed error within the '
               'reference\'s SE (%.3f codes) + 1 code (the class %+.2f)' % (seMean, a[4]))
+    print('LAW class_energy %.4f codes' % a[4], flush=True)
 sys.exit(1 if fails else 0)
