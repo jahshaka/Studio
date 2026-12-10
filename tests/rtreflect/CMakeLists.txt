@@ -442,12 +442,13 @@ if(TARGET jahlab)
     # camera-reversal fade crosses one half inside it), the screen's share of the hybrid picture (B - R, R the ray's own
     # picture under the test arm reflect.screenOff, taken twice - the control) never steps from nothing to the whole
     # screen-ray difference between neighbouring pixels away from the ray picture's edges; the base's fixed coin did,
-    # along a seam (mirror_blend.sh). Every take a SETTLED picture of its arm: `until reflect.restFrames >= 39` (2N + 1,
-    # the reflection's hand-over: mirror_blend.sh's derivation). ONE SESSION, A VERDICT PER LAW (TEST-COST-1 B2;
-    # tests/support/session.sh): routes, control (R taken twice), mirror (the fixture in view), share (the fade in view),
-    # seam (the law: LAW seam_pairs). 960x540; one jahlab session, 445 frames (MIRROR-HANDOVER's run, LAB END: each of
-    # the 9 takes met its wait at 40 frames).
-    jah_gpu_row(rtreflect.mirror_blend CLASS engine FRAMES 445 VERDICTS routes control mirror share seam
+    # along a seam (mirror_blend.sh). Every take a SETTLED picture of its arm: `until reflect.restFrames >= 134` (the
+    # accumulator's seed weighs under half a code: mirror_blend.sh's derivation, the settle rebuild's sub-step A). ONE
+    # SESSION, A VERDICT PER LAW (TEST-COST-1 B2; tests/support/session.sh): routes, control (R taken twice, within
+    # max( one code, 1 % ) a pixel), mirror (the fixture in view), share (the fade in view), seam (the law: LAW seam_pairs).
+    # 960x540; one jahlab session, 1,299 frames (60 + 9 takes of 135 + 3 x 8: settle-a's run, each take met its wait at
+    # 135 frames).
+    jah_gpu_row(rtreflect.mirror_blend CLASS engine FRAMES 1299 VERDICTS routes control mirror share seam
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/mirror_blend.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/mirror_blend
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})

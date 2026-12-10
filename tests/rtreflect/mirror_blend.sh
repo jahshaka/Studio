@@ -9,21 +9,29 @@
 # THE RAY'S OWN PICTURE R WITH NO MODE (PHOTON-7-9A: the reflection has none): the test arm reflect.screenOff (the lead's
 # ruling; latched per frame, set by no product frame) - the hybrid's screen half gives no answer, the ray's hits shaded as
 # shipped - settled at the pose, then settled with the arm off (B): the base's Both/Rays pairing. THE CONTROL: R taken
-# twice (the arm on, off for 8 frames, on again) agrees within a code on the mirror - a reference that moved between its
-# two takes is no reference (a camera cut's frame failed exactly this: spikes/photon-7-9a/mirror_blend/). The world is
-# held (the arm gi.freeze 2: no GI cache works, the reflections run live) so nothing but the screen's share moves.
-# EVERY TAKE IS A SETTLED PICTURE OF ITS ARM (MIRROR-BLEND-SETTLED, from MIRROR-HANDOVER): the arm is in the reflection's
-# rest key, so each toggle (and the pose's move) restarts the rest, and a texel's answer goes from its moving history -
-# the previous picture - to its rest mean over the hand-over's 2N rest samples (jahRestAnswer, jah_reflect_rest.glsl:61-84;
-# a centre-only texel, the mirror's own, takes its rest mean from its first rest sample: rq_reflect_temporal.comp:449-450).
-# A converging texel takes at least one rest sample a frame, so 2N rest frames bound every texel's hand-over (irisgl
-# OgreRayQuery.cpp:10298-10302, the engine's own reflection term of giAtRest). N = 19: the moving window
-# kReflectMaxFrames 12 (OgreRayQuery.cpp:289; no reflect.window arm here) through reflectRestLength =
-# gatherSettleFramesOf (:307; "51 -> 19", :288) - N is not in the status, so it is read from the code. So each take
-# waits on the PUBLISHED count, `until reflect.restFrames >= 39` (2N + 1: one frame past the engine's bound; measured:
-# the reflection's term met on the 39th frame after a toggle, spikes/mirror-handover/te-diag/), bounded at 120 frames -
-# never a fixed count (8 frames was inside the hand-over), and never `rest`: giAtRest also waits on the gather's rest,
-# which gi.freeze 2 holds at 0 (PhotonGi.cpp:1351).
+# twice (the arm on, off for 8 frames, on again) agrees per mirror pixel within the estimator's own bound (below) - a
+# reference that moved between its two takes is no reference (a camera cut's frame failed exactly this:
+# spikes/photon-7-9a/mirror_blend/). The world is held (the arm gi.freeze 2: no GI cache works, the reflections run live)
+# so nothing but the screen's share moves.
+# EVERY TAKE IS A SETTLED PICTURE OF ITS ARM (the settle rebuild, sub-step A: SPECS/team/architect/DECISION-settle-rebuild.md;
+# the bar re-stated by the lead's ruling, DECISION `bar`): the arm is in the reflection's rest key, so each toggle (and
+# the pose's move) restarts the rest (v := 0), and the shown answer is THE ACCUMULATOR, seeded from the moving history H
+# (the previous picture) and folding each rest sample with blend 1 / W(v), W(v) = max( N, 1 + v / 2 ) (jah_reflect_rest.glsl
+# jahRestWindow; N the texel's moving count, at most kReflectMaxFrames 12, OgreRayQuery.cpp:289). THE SEED's WEIGHT after
+# v rest samples is omega(v) = prod_{j < v} ( 1 - 1 / W(j) ) = ( 1 - 1 / N )^a x a ( a + 1 ) / ( v ( v + 1 ) ), a = 2 ( N - 1 ),
+# for v >= a (engine.settle_window_law proves the forgetting); its worst over N <= 12 is N = 12: omega(39) 0.048,
+# omega(95) 0.0082, omega(134) 0.0041. THE BOUND: the mirror is the centre ray, deterministic with the world held (no
+# noise of its own: the samples' SE term is 0), so a take differs from the integral R_inf only by omega(v) x (H - R_inf);
+# the two takes are seeded from different pictures (R after the pose's move or the B frames, R' after 8 frames of B), each
+# within |screen - ray| < 60 codes of R_inf in this room (THE LAW's paragraph below), so |R - R'| <= omega(v) x 120 codes.
+# A factor of 2 for the display curve (the seed's step is folded in the denoiser space, read in display codes - the curve's
+# slope at the take may exceed its mean over the step) asks omega(v) x 120 <= 0.5 code: v >= 134 rest samples (the worst N).
+# A converging texel takes at least one rest sample a frame and none stops before kReflectStopSamples = 300 samples, so
+# each take waits on the PUBLISHED count `until reflect.restFrames >= 134`, bounded at 200 frames - never a fixed frame
+# count, and never `rest`: giAtRest also waits on the gather's rest, which gi.freeze 2 holds at 0 (PhotonGi.cpp:1351). The
+# control's bar per mirror pixel is then that bound (<= 0.5 code) floored at max( one display code, 1 % of the take's
+# value ): |R - R'| <= max( 1, 0.01 x max( R, R' ) ) codes (the 1 % the settle law's relative floor, the design's law 5).
+# (At the old 2N + 1 = 39 rest frames the seed still weighs 0.048: 4-6 mirror px of ~34,000 read over a code.)
 # THE LAW, read on the hybrid (B) against the ray's picture (R) at the same pose: the mirror is deterministic (the centre
 # ray, no noise of its own), so the screen's share E = B - R is exactly 0 where the ray answers alone and
 # vouch x (screen - ray) inside the fade. Its step between neighbouring pixels is then at most |screen - ray| x the
@@ -45,7 +53,7 @@
 # ONE SESSION, A VERDICT PER LAW (TEST-COST-1 B2; tests/support/session.sh): the jahlab session and the measure of its
 # shots (no verdict of their own: the verdicts' shared product), then
 #   routes    the declared routes {gather reflection store} judged ok by the lab (LAW routes_frame: the frame they matched)
-#   control   R and R' agree within a code on the mirror at every pose (LAW control_px: the mirror px apart, total; 0)
+#   control   R and R' agree per mirror pixel within max( one code, 1 % ) at every pose (LAW control_px: the mirror px apart, total; 0)
 #   mirror    the mirror covers >= 20000 px at every pose - the fixture in view (LAW mirror_px_min)
 #   share     >= 500 mirror px carry a screen share (|B - R| > 1 code) at every pose - the fade in view (LAW share_px_min)
 #   seam      THE LAW (LAW seam_pairs: the seam pairs, total over the three poses; 0) - NOT RUN behind control, mirror or
@@ -56,7 +64,7 @@ set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
 rm -rf "$WD"; mkdir -p "$WD"
-SETTLED='until reflect.restFrames >= 39 120'   # 2N + 1, N = 19 (the derivation above)
+SETTLED='until reflect.restFrames >= 134 200'   # the seed's weight under half a code (the derivation above)
 {
     echo 'routes gather reflection store'   # THE ROUTE (URGENT #177): judged on the first frame, the store by the 16th
     echo 'camera 1.5,3.0,1.0,0,0.8,-4'
@@ -120,8 +128,9 @@ for x in ('1.2', '1.5', '1.8'):
     B, R, Q = lum('b' + x), lum('r' + x), lum('q' + x)
     if B is None or R is None or Q is None: continue
     M = mirrorMask((float(x), 3.0, 1.0), (0.0, 0.8, -4.0))
-    # THE CONTROL: R is the ray's alone only if no previous picture reached it - two different ones give one picture
-    ctl = int((M & (np.abs(R - Q) > 1.0)).sum())
+    # THE CONTROL: R is the ray's alone only if no previous picture reached it - two different ones give one picture,
+    # within the accumulator's seed bound (<= 0.5 code at the wait) floored at max( one code, 1 % of the value )
+    ctl = int((M & (np.abs(R - Q) > np.maximum(1.0, 0.01 * np.maximum(R, Q)))).sum())
     E = B - R
     band = int((M & (np.abs(E) > 1.0)).sum())
     # THE RAY PICTURE'S EDGES, 3 px around (a reflected silhouette): there the screen's own same-surface acceptance is
@@ -179,7 +188,7 @@ P = M['poses']
 fails = []
 if v == 'control':
     for p in P:
-        print("pose x %s: the two takes of R differ by more than a code on %d of the mirror's px (the control: 0)"
+        print("pose x %s: the two takes of R differ by more than max( one code, 1 %% ) on %d of the mirror's px (the control: 0)"
               % (p['x'], p['control']))
         if p['control']: fails.append('pose x %s: the two takes of R differ on %d mirror px - the reference moved'
                                       % (p['x'], p['control']))
