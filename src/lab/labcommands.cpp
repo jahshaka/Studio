@@ -1,6 +1,8 @@
 #include "labcommands.h"
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <sstream>
 
@@ -40,6 +42,12 @@ const std::vector<VerbDoc> &verbs()
           "every reader HELD - the gather held and, where the reflection traces, the reflection held (the state the "
           "stillness door's `freeze` requires; giAtRest's reflection term is its hand-over, not its hold); at least one "
           "frame; prints LAB REST after n frames; past the cap (default 1200) the run is REFUSED - a cap, never a wait" },
+        { "until", "until <status key> >=|== <number> <bound frames>", 4, 4,
+          "render until ONE field of the status (the `status` verb's own JSON line, a dotted key: reflect.restFrames, "
+          "gi.gather.restFrames) satisfies the comparison - a wait on one published term where `rest`'s whole predicate "
+          "is broader than the law (under gi.freeze 2 the gather's rest never comes); at least one frame; prints LAB UNTIL "
+          "after n frames; past the bound, or at a key that names no number, the run is REFUSED (LAB REFUSED until "
+          "<key>) - a bound, never a wait" },
         { "shot", "shot [name]", 0, 1, "a PNG of the frame to <data-root>/shots/<name>.png (headless: readPixels; window: the frame capture)" },
         { "hdr", "hdr", 0, 0,
           "THE LINEAR SHOT (REFLECT-ESTIMATOR-1 ruling 6: rtreflect.c2_pair reads its law in radiance): the view's float readback on from the next "
@@ -334,6 +342,11 @@ bool parse(const std::string &lineIn, Command &out, std::string &error)
             error = "'" + line + "': '" + out.args[1] + "' is not 'held' (" + v_usage(out.verb) + ")";
             return false;
         }
+        if (out.verb == "until") {
+            UntilWait w;
+            std::string why;
+            if (!parseUntil(out.args, w, why)) { error = "'" + line + "': " + why + " (" + v_usage(out.verb) + ")"; return false; }
+        }
         if ((out.verb == "envcam" || out.verb == "measure") && !number(0, 0, false)) return false;
         if (out.verb == "move" && !number(1, 0, true)) return false;
         if (out.verb == "slide" && !number(2, 0, true)) return false;
@@ -365,6 +378,116 @@ bool parse(const std::string &lineIn, Command &out, std::string &error)
     }
     error = "'" + line + "': unknown command '" + out.verb + "' (help lists them)";
     return false;
+}
+
+bool parseUntil(const std::vector<std::string> &words, UntilWait &out, std::string &error)
+{
+    out = UntilWait();
+    if (words.size() != 4) { error = "until takes a key, an operator, a number and a bound"; return false; }
+    if (words[0].empty() || words[0].front() == '.' || words[0].back() == '.') {
+        error = "'" + words[0] + "' is not a dotted key";
+        return false;
+    }
+    if (words[1] != ">=" && words[1] != "==") { error = "'" + words[1] + "' is not >= or =="; return false; }
+    char *end = nullptr;
+    const double v = std::strtod(words[2].c_str(), &end);
+    if (!end || *end || !std::isfinite(v)) { error = "'" + words[2] + "' is not a number"; return false; }
+    const double b = std::strtod(words[3].c_str(), &end);
+    if (!end || *end || b < 1.0 || b > 1e6 || b != double((long long)b)) {
+        error = "'" + words[3] + "' is not a whole number of frames >= 1";
+        return false;
+    }
+    out.key = words[0];
+    out.equal = words[1] == "==";
+    out.value = v;
+    out.bound = int(b);
+    return true;
+}
+
+namespace {
+size_t skipSpace(const std::string &s, size_t i)
+{
+    while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i]))) ++i;
+    return i;
+}
+/// The end of the JSON value that starts at i (npos: the text ends inside it).
+size_t skipValue(const std::string &s, size_t i)
+{
+    i = skipSpace(s, i);
+    if (i >= s.size()) return std::string::npos;
+    if (s[i] == '"') {
+        for (++i; i < s.size(); ++i) {
+            if (s[i] == '\\') ++i;
+            else if (s[i] == '"') return i + 1;
+        }
+        return std::string::npos;
+    }
+    if (s[i] == '{' || s[i] == '[') {
+        int depth = 0;
+        while (i < s.size()) {
+            if (s[i] == '"') {
+                i = skipValue(s, i);
+                if (i == std::string::npos) return i;
+                continue;
+            }
+            if (s[i] == '{' || s[i] == '[') ++depth;
+            else if ((s[i] == '}' || s[i] == ']') && --depth == 0) return i + 1;
+            ++i;
+        }
+        return std::string::npos;
+    }
+    while (i < s.size() && s[i] != ',' && s[i] != '}' && s[i] != ']') ++i;
+    return i;
+}
+}   // namespace
+
+bool statusNumber(const std::string &json, const std::string &key, double &out)
+{
+    size_t pos = 0, from = 0;
+    while (from <= key.size()) {
+        const size_t dot = std::min(key.find('.', from), key.size());
+        const std::string name = key.substr(from, dot - from);
+        from = dot + 1;
+        // the member `name` of the object at pos
+        pos = skipSpace(json, pos);
+        if (pos >= json.size() || json[pos] != '{') return false;
+        ++pos;
+        for (;;) {
+            pos = skipSpace(json, pos);
+            if (pos < json.size() && json[pos] == ',') pos = skipSpace(json, pos + 1);
+            if (pos >= json.size() || json[pos] != '"') return false;   // the object's end: no such member
+            const size_t nameEnd = skipValue(json, pos);
+            if (nameEnd == std::string::npos) return false;
+            const bool match = json.compare(pos + 1, nameEnd - pos - 2, name) == 0 && nameEnd - pos - 2 == name.size();
+            pos = skipSpace(json, nameEnd);
+            if (pos >= json.size() || json[pos] != ':') return false;
+            ++pos;
+            if (match) break;
+            pos = skipValue(json, pos);
+            if (pos == std::string::npos) return false;
+        }
+    }
+    // the member's value: a number, the whole of it
+    pos = skipSpace(json, pos);
+    if (pos >= json.size() || !(json[pos] == '-' || std::isdigit(static_cast<unsigned char>(json[pos])))) return false;
+    char *end = nullptr;
+    const double v = std::strtod(json.c_str() + pos, &end);
+    const size_t after = skipSpace(json, size_t(end - json.c_str()));
+    if (after < json.size() && json[after] != ',' && json[after] != '}' && json[after] != ']') return false;
+    out = v;
+    return true;
+}
+
+UntilResult runUntil(const UntilWait &w, const std::function<bool()> &step, const std::function<std::string()> &status)
+{
+    UntilResult r;
+    while (r.frames < w.bound && step()) {
+        ++r.frames;
+        if (!statusNumber(status(), w.key, r.last)) { r.verdict = UntilVerdict::NoNumber; return r; }
+        if (w.equal ? r.last == w.value : r.last >= w.value) { r.verdict = UntilVerdict::Met; return r; }
+    }
+    r.verdict = UntilVerdict::Bound;
+    return r;
 }
 
 std::string helpText()

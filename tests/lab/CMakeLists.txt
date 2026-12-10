@@ -104,6 +104,17 @@ add_test(NAME lab.strip_hits COMMAND test_lab_strip_hits)
 set_tests_properties(lab.strip_hits PROPERTIES TIMEOUT 60 LABELS "lab" JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(lab.strip_hits)
 
+# lab.until_verb (LAB-UNTIL) — THE UNTIL VERB WAITS ON ONE PUBLISHED FIELD (test_lab_until_verb.cpp says the law):
+# `until <status key> >=|== <number> <bound>` parses, reads the number at its dotted key of the `status` verb's JSON line,
+# and returns on the frame the field first satisfies the comparison - refused past the bound. The parser and the wait
+# compile alone (src/lab/labcommands.cpp): a CPU code row.
+add_executable(test_lab_until_verb test_lab_until_verb.cpp ${CMAKE_SOURCE_DIR}/src/lab/labcommands.cpp)
+set_target_properties(test_lab_until_verb PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_lab_until_verb PRIVATE ${CMAKE_SOURCE_DIR}/src/lab)
+add_test(NAME lab.until_verb COMMAND test_lab_until_verb)
+set_tests_properties(lab.until_verb PROPERTIES TIMEOUT 60 LABELS "lab" JAHSHAKA_TEST_FRAMES 0)
+jah_no_display(lab.until_verb)
+
 # lab.js_folder (LAB-SCRIPTS-1 stage 2, the lead's ruling on Load) — THE SCRIPTS FOLDER Load walks (test_lab_js_folder.cpp
 # says the law): every .js in bytewise order, re-read at every press (files added or deleted between presses seen),
 # wrapping; an empty folder answers `no scripts in <folder>`. src/lab/labscripts.cpp compiles alone: a CPU code row.
