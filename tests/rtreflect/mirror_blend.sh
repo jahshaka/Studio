@@ -8,10 +8,22 @@
 # with the camera.
 # THE RAY'S OWN PICTURE R WITH NO MODE (PHOTON-7-9A: the reflection has none): the test arm reflect.screenOff (the lead's
 # ruling; latched per frame, set by no product frame) - the hybrid's screen half gives no answer, the ray's hits shaded as
-# shipped - for 8 frames at the pose, then 8 frames off (B): the base's Both/Rays pairing. THE CONTROL: R taken twice (the
-# arm on, off for 8 frames, on again) agrees within a code on the mirror - a reference that moved between its two takes is
-# no reference (a camera cut's frame failed exactly this: spikes/photon-7-9a/mirror_blend/). The world is held (the arm
-# gi.freeze 2: no GI cache works, the reflections run live) so nothing but the screen's share moves.
+# shipped - settled at the pose, then settled with the arm off (B): the base's Both/Rays pairing. THE CONTROL: R taken
+# twice (the arm on, off for 8 frames, on again) agrees within a code on the mirror - a reference that moved between its
+# two takes is no reference (a camera cut's frame failed exactly this: spikes/photon-7-9a/mirror_blend/). The world is
+# held (the arm gi.freeze 2: no GI cache works, the reflections run live) so nothing but the screen's share moves.
+# EVERY TAKE IS A SETTLED PICTURE OF ITS ARM (MIRROR-BLEND-SETTLED, from MIRROR-HANDOVER): the arm is in the reflection's
+# rest key, so each toggle (and the pose's move) restarts the rest, and a texel's answer goes from its moving history -
+# the previous picture - to its rest mean over the hand-over's 2N rest samples (jahRestAnswer, jah_reflect_rest.glsl:61-84;
+# a centre-only texel, the mirror's own, takes its rest mean from its first rest sample: rq_reflect_temporal.comp:449-450).
+# A converging texel takes at least one rest sample a frame, so 2N rest frames bound every texel's hand-over (irisgl
+# OgreRayQuery.cpp:10298-10302, the engine's own reflection term of giAtRest). N = 19: the moving window
+# kReflectMaxFrames 12 (OgreRayQuery.cpp:289; no reflect.window arm here) through reflectRestLength =
+# gatherSettleFramesOf (:307; "51 -> 19", :288) - N is not in the status, so it is read from the code. So each take
+# waits on the PUBLISHED count, `until reflect.restFrames >= 39` (2N + 1: one frame past the engine's bound; measured:
+# the reflection's term met on the 39th frame after a toggle, spikes/mirror-handover/te-diag/), bounded at 120 frames -
+# never a fixed count (8 frames was inside the hand-over), and never `rest`: giAtRest also waits on the gather's rest,
+# which gi.freeze 2 holds at 0 (PhotonGi.cpp:1351).
 # THE LAW, read on the hybrid (B) against the ray's picture (R) at the same pose: the mirror is deterministic (the centre
 # ray, no noise of its own), so the screen's share E = B - R is exactly 0 where the ray answers alone and
 # vouch x (screen - ray) inside the fade. Its step between neighbouring pixels is then at most |screen - ray| x the
@@ -28,12 +40,23 @@
 # far wall: incidence near 28 degrees, where the camera-reversal fade crosses one half inside the mirror).
 # THE BASE (the fixed coin, measured on this pan): red - the seam runs across the mirror's lower half at every pose.
 # jahlab at 960x540; one session: a 60-frame prime, then per pose
-# 8 frames under reflect.screenOff (R), 8 without, 8 under it again (the control R'), then 8 without (B) - 156 frames.
+# the reflection's settle under reflect.screenOff (R), 8 frames without, the settle under it again (the control R'),
+# then the settle without (B).
+# ONE SESSION, A VERDICT PER LAW (TEST-COST-1 B2; tests/support/session.sh): the jahlab session and the measure of its
+# shots (no verdict of their own: the verdicts' shared product), then
+#   routes    the declared routes {gather reflection store} judged ok by the lab (LAW routes_frame: the frame they matched)
+#   control   R and R' agree within a code on the mirror at every pose (LAW control_px: the mirror px apart, total; 0)
+#   mirror    the mirror covers >= 20000 px at every pose - the fixture in view (LAW mirror_px_min)
+#   share     >= 500 mirror px carry a screen share (|B - R| > 1 code) at every pose - the fade in view (LAW share_px_min)
+#   seam      THE LAW (LAW seam_pairs: the seam pairs, total over the three poses; 0) - NOT RUN behind control, mirror or
+#             share (a moved reference, a fixture out of view or no fade in view proves no absence of a seam)
+# control, mirror and share are NOT RUN behind routes (a failed declaration ends the lab's run: no takes).
 # usage: mirror_blend.sh <jahlab> <work dir>
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
 rm -rf "$WD"; mkdir -p "$WD"
+SETTLED='until reflect.restFrames >= 39 120'   # 2N + 1, N = 19 (the derivation above)
 {
     echo 'routes gather reflection store'   # THE ROUTE (URGENT #177): judged on the first frame, the store by the 16th
     echo 'camera 1.5,3.0,1.0,0,0.8,-4'
@@ -41,31 +64,32 @@ rm -rf "$WD"; mkdir -p "$WD"
     echo 'arm gi.freeze 2'
     for x in 1.2 1.5 1.8; do
         echo "camera $x,3.0,1.0,0,0.8,-4"
-        echo 'arm reflect.screenOff 1'; echo 'frames 8'; echo "shot r$x"
+        echo 'arm reflect.screenOff 1'; echo "$SETTLED"; echo "shot r$x"
         echo 'arm reflect.screenOff 0'; echo 'frames 8'
-        echo 'arm reflect.screenOff 1'; echo 'frames 8'; echo "shot q$x"
+        echo 'arm reflect.screenOff 1'; echo "$SETTLED"; echo "shot q$x"
         echo 'arm reflect.screenOff 0'
-        echo 'frames 8'; echo "shot b$x"
+        echo "$SETTLED"; echo "shot b$x"
     done
     echo 'quit'
 } > "$WD/pan.lab"
 sed -i '1i row aaDesktop 0' "$WD/pan.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
 "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-glass --script "$WD/pan.lab" \
     > "$WD/pan.log" 2>&1
-rc=$?
-[ $rc -eq 0 ] || { echo "FAIL: jahlab exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR' "$WD/pan.log" | head; exit 1; }
-python3 -I - "$WD/data/shots" <<'PY'
-import math, os, sys
+LABRC=$?
+# THE MEASURE (the verdicts' shared product): per pose the control, the mirror, the screen share and the seam pairs, into
+# measure.json; a missing shot is listed there, never judged here
+python3 -I - "$WD/data/shots" "$WD/measure.json" <<'PY'
+import json, math, os, sys
 import numpy as np
 from PIL import Image
-shots = sys.argv[1]
+shots, out = sys.argv[1], sys.argv[2]
 W, H = 960, 540
 TY = math.tan(math.radians(22.5)); TX = TY * W / H
-fails = []
+missing = []
 def lum(name):
     path = os.path.join(shots, name + '.png')
     if not os.path.exists(path):
-        fails.append('%s: no shot' % name); return None
+        missing.append(name); return None
     return np.asarray(Image.open(path).convert('RGB')).astype(float) @ np.array([0.2126, 0.7152, 0.0722])
 def mirrorMask(eye, tgt):
     # the mirror's front face (x -0.8 .. 0.8, y 0.4 .. 2.4, z -3.97), eroded 6 px: each pixel's ray against its plane
@@ -91,15 +115,13 @@ def dilate(mask, k):
         for dx in range(-k, k + 1):
             out |= np.roll(np.roll(mask, dy, 0), dx, 1)
     return out
-total = 0
+poses = []
 for x in ('1.2', '1.5', '1.8'):
     B, R, Q = lum('b' + x), lum('r' + x), lum('q' + x)
     if B is None or R is None or Q is None: continue
     M = mirrorMask((float(x), 3.0, 1.0), (0.0, 0.8, -4.0))
     # THE CONTROL: R is the ray's alone only if no previous picture reached it - two different ones give one picture
     ctl = int((M & (np.abs(R - Q) > 1.0)).sum())
-    print('pose x %s: the two takes of R differ by more than a code on %d of the mirror\'s px (the control: 0)' % (x, ctl))
-    if ctl: fails.append('pose x %s: the two takes of R differ on %d mirror px - the reference moved' % (x, ctl))
     E = B - R
     band = int((M & (np.abs(E) > 1.0)).sum())
     # THE RAY PICTURE'S EDGES, 3 px around (a reflected silhouette): there the screen's own same-surface acceptance is
@@ -113,21 +135,82 @@ for x in ('1.2', '1.5', '1.8'):
     edgeR[:, 2:-2] |= np.abs(R[:, 4:] - R[:, :-4]) > 8.0
     edgeR[2:-2, :] |= np.abs(R[4:, :] - R[:-4, :]) > 8.0
     smooth = M & ~dilate(edgeR, 3)
-    seams = 0
+    seams, where = 0, []
     for ax in (0, 1):
         a = (slice(None), slice(0, -1)) if ax == 1 else (slice(0, -1), slice(None))
         b = (slice(None), slice(1, None)) if ax == 1 else (slice(1, None), slice(None))
         both = smooth[a] & smooth[b]
         lo = np.minimum(np.abs(E[a]), np.abs(E[b])); hi = np.maximum(np.abs(E[a]), np.abs(E[b]))
-        seams += int((both & (lo <= 1.0) & (hi >= 12.0)).sum())
-    print('pose x %s: the mirror %d px, %d of them carrying a screen share (|B - R| > 1 code); neighbour pairs whose '
-          'screen share steps from <= 1 to >= 12 codes (a seam): %d' % (x, int(M.sum()), band, seams))
-    if M.sum() < 20000: fails.append('pose x %s: the mirror covers %d px (< 20000): the fixture moved' % (x, int(M.sum())))
-    if band < 500: fails.append('pose x %s: only %d mirror px carry a screen share - the fade is not in view' % (x, band))
-    total += seams
-if total: fails.append('%d seam pairs: the mirror takes the screen or the ray whole across the fade' % total)
+        pair = both & (lo <= 1.0) & (hi >= 12.0)
+        seams += int(pair.sum())
+        for py, px in np.argwhere(pair)[:8]:
+            qy, qx = (py, px + 1) if ax == 1 else (py + 1, px)
+            where.append('(%d,%d) E %.0f | (%d,%d) E %.0f' % (px, py, E[py, px], qx, qy, E[qy, qx]))
+    poses.append({'x': x, 'control': ctl, 'mirror': int(M.sum()), 'share': band, 'seams': seams, 'where': where})
+with open(out, 'w') as f:
+    json.dump({'poses': poses, 'missing': missing}, f)
+PY
+judge() {   # <verdict>: its law, from the lab's log (routes) or measure.json (the others) - its LAW line, a FAIL line per breach
+    python3 -I - "$1" "$WD/pan.log" "$WD/measure.json" "$LABRC" <<'PY'
+import json, os, re, sys
+v, log, meas, labrc = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+text = open(log, errors='replace').read() if os.path.exists(log) else ''
+lab = [l for l in text.splitlines() if re.search(r'LAB (REFUSED|FAILED)|ERROR', l)][:10]
+if v == 'routes':
+    m = re.search(r'^LAB ROUTES declared .* \(frame (\d+) after the declaration\) - ok$', text, re.M)
+    if not m:
+        print('FAIL: the declared routes were never judged ok (jahlab exited %d)' % labrc)
+        for l in lab: print('  ' + l)
+        sys.exit(1)
+    print(m.group(0))
+    print('LAW routes_frame %s frames' % m.group(1))
+    sys.exit(0)
+if labrc != 0:
+    print('FAIL: jahlab exited %d - the session has no settled takes' % labrc)
+    for l in lab: print('  ' + l)
+    sys.exit(1)
+try:
+    M = json.load(open(meas))
+except (OSError, ValueError) as e:
+    print('FAIL: no measure of the shots (%s)' % e); sys.exit(1)
+if M['missing']:
+    print('FAIL: no shot %s' % ', '.join(M['missing'])); sys.exit(1)
+P = M['poses']
+fails = []
+if v == 'control':
+    for p in P:
+        print("pose x %s: the two takes of R differ by more than a code on %d of the mirror's px (the control: 0)"
+              % (p['x'], p['control']))
+        if p['control']: fails.append('pose x %s: the two takes of R differ on %d mirror px - the reference moved'
+                                      % (p['x'], p['control']))
+    print('LAW control_px %d px <= 0' % sum(p['control'] for p in P))
+elif v == 'mirror':
+    for p in P:
+        print('pose x %s: the mirror covers %d px' % (p['x'], p['mirror']))
+        if p['mirror'] < 20000: fails.append('pose x %s: the mirror covers %d px (< 20000): the fixture moved'
+                                             % (p['x'], p['mirror']))
+    print('LAW mirror_px_min %d px >= 20000' % min(p['mirror'] for p in P))
+elif v == 'share':
+    for p in P:
+        print('pose x %s: %d mirror px carry a screen share (|B - R| > 1 code)' % (p['x'], p['share']))
+        if p['share'] < 500: fails.append('pose x %s: only %d mirror px carry a screen share - the fade is not in view'
+                                          % (p['x'], p['share']))
+    print('LAW share_px_min %d px >= 500' % min(p['share'] for p in P))
+elif v == 'seam':
+    for p in P:
+        print('pose x %s: neighbour pairs whose screen share steps from <= 1 to >= 12 codes (a seam): %d%s'
+              % (p['x'], p['seams'], ''.join('\n    ' + w for w in p['where'])))
+    total = sum(p['seams'] for p in P)
+    print('LAW seam_pairs %d pairs <= 0' % total)
+    if total: fails.append('%d seam pairs: the mirror takes the screen or the ray whole across the fade' % total)
+else:
+    fails.append("judge: no verdict '%s'" % v)
 for f in fails: print('FAIL: ' + f)
-print('rtreflect.mirror_blend: %s' % ('FAIL' if fails else 'PASS'))
 sys.exit(1 if fails else 0)
 PY
-exit $?
+}
+. "$(dirname "$0")/../support/session.sh" rtreflect.mirror_blend
+verdict_run routes judge routes
+for v in control mirror share; do verdict_needs $v routes && verdict_run $v judge $v; done
+verdict_needs seam control mirror share && verdict_run seam judge seam
+session_end
