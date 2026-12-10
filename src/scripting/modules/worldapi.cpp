@@ -1362,6 +1362,10 @@ static QVariantMap rayQueryToJs(const IEditorViewport::GiStatusInfo::RayQueryInf
                         { QStringLiteral("reflectRestCapped"), rq.reflectRestCapped },
                         { QStringLiteral("reflectRestNeedMax"), double(rq.reflectRestNeedMax) },
                         { QStringLiteral("reflectRestStopVMax"), double(rq.reflectRestStopVMax) },
+                        // ...ITS RELEASES (cumulative) AND ITS DISPLAYED SE in codes (MIRROR-REST: <= 1 at a hold)
+                        { QStringLiteral("reflectRestReleases"), double(rq.reflectRestReleases) },
+                        { QStringLiteral("reflectRestSawOwed"), rq.reflectRestSawOwed },
+                        { QStringLiteral("reflectRestShownSeMax"), rq.reflectRestShownSeMax },
                         // ...AND ITS SHAPE REFUSALS (PHOTON-7-9A: a recording on a chain not at its view's stereo shape -
                         // a defect counter, the tier's; 0 is the law)
                         { QStringLiteral("reflectShapeRefusals"), double(rq.reflectShapeRefusals) },
@@ -1437,6 +1441,7 @@ static QVariantMap cardsToJs(const IEditorViewport::GiStatusInfo::CardsInfo &c)
         { QStringLiteral("subQuantumRelights"), c.subQuantumRelights },
         { QStringLiteral("restDecisions"), c.restDecisions },
         { QStringLiteral("decisionReaders"), c.decisionReaders },
+        { QStringLiteral("readersHoldOwed"), c.readersHoldOwed },
         { QStringLiteral("captureMs"), c.captureMs },
         { QStringLiteral("cardRecords"), c.cardRecords },
         { QStringLiteral("instanceSlots"), c.instanceSlots },
@@ -1532,6 +1537,7 @@ QVariantMap WorldApi::giStatusBase()
                             { QStringLiteral("ifdOwedRestarts"), 0 },
                             { QStringLiteral("ifdOwedRefines"), 0 },
                             { QStringLiteral("giAtRest"), true },
+                            { QStringLiteral("readersHeld"), true },
                             { QStringLiteral("ssaoSuppressed"), false },
                             { QStringLiteral("ssaoSuppressedReason"), QString() },
                             { QStringLiteral("ifdProbesPerFrame"), 0 },
@@ -1650,6 +1656,7 @@ QVariantMap WorldApi::giStatusBase()
                         // THE ONE SETTLE PREDICATE (PHOTON-FIELD-ROTATE-1): GI owes
                         // nothing that would change the picture.
                         { QStringLiteral("giAtRest"), st.giAtRest },
+                        { QStringLiteral("readersHeld"), st.readersHeld },
                         // SSAO-DOUBLE-1: the chain refuses SSAO while the GI
                         // carries the occlusion — the row may say otherwise.
                         { QStringLiteral("ssaoSuppressed"), st.ssaoSuppressed },

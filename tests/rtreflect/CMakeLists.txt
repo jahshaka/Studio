@@ -378,6 +378,14 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/still_after_stop_path path
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.still_after_stop.hold rtreflect.still_after_stop.path PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.mirror_room_holds (MIRROR-REST piece 1) - A STILL MIRROR ROOM OPENED COLD HOLDS AFTER ONE TAIL: jahlab's
+    # mirror-hold at 960x540, the eye still from frame 1 - one release at most, the release and the hold within their counted
+    # bounds, 0 codes moved after the hold (mirror_room_holds.sh says the derivations; the capped count and the displayed SE
+    # printed, the open red's)
+    jah_gpu_row(rtreflect.mirror_room_holds CLASS engine FRAMES 4277
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/mirror_room_holds.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/mirror_room_holds
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.mirror_room_holds PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.lamp_step_held ONE SESSION, A VERDICT PER PROOF (TEST-COST-1 B2; tests/support/session.sh): ref (the
     # reference session + its own laws), then step (the step session's laws + (e); NOT RUN behind ref) - each by its split
     # row's name (call 8). 1,222 + 1,437 frames.

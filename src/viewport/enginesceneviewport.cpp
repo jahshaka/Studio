@@ -3037,6 +3037,7 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     out.ifdOwedRestarts      = st.ifdOwedRestarts;
     out.ifdOwedRefines       = st.ifdOwedRefines;
     out.giAtRest             = st.giAtRest;
+    out.readersHeld          = st.readersHeld;
     out.ssaoSuppressed       = st.ssaoSuppressed;
     out.ssaoSuppressedReason = QString::fromStdString(st.ssaoSuppressedReason);
     out.ifdProbesPerFrame    = st.ifdProbesPerFrame;
@@ -3139,6 +3140,7 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     out.cards.instances         = int(st.cards.instancesResident);
     out.cards.cards             = int(st.cards.cardsResident);
     out.cards.decisionReaders   = int(st.cards.decisionReaders);
+    out.cards.readersHoldOwed   = st.cards.readersHoldOwed;
     out.cards.residentHash      = st.cards.residentHash
                                       ? QStringLiteral("%1").arg(qulonglong(st.cards.residentHash), 16, 16, QLatin1Char('0'))
                                       : QString();
@@ -3196,6 +3198,9 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
         out.rayQuery.reflectRestCapped = rq.reflectRestCapped;
         out.rayQuery.reflectRestNeedMax = rq.reflectRestNeedMax;
         out.rayQuery.reflectRestStopVMax = rq.reflectRestStopVMax;
+        out.rayQuery.reflectRestReleases = rq.reflectRestReleases;
+        out.rayQuery.reflectRestSawOwed = rq.reflectRestSawOwed;
+        out.rayQuery.reflectRestShownSeMax = double(rq.reflectRestShownSeMax);
         out.rayQuery.reflectShapeRefusals = rq.reflectShapeRefusals;
         out.rayQuery.reflectEmitters = rq.reflectEmitters;
         out.rayQuery.reflectNeeRays = rq.reflectNeeRays;

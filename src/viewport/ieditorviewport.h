@@ -767,6 +767,8 @@ public:
         unsigned ifdTargetSamples = 0;
         unsigned ifdOwedRestarts = 0, ifdOwedRefines = 0;
         bool giAtRest = true;
+        /// THE GATHER's READERS HOLD (GiStatus::readersHeld): every reader of the cards' light held this frame.
+        bool readersHeld = true;
         /// THE CHAIN REFUSES SSAO HERE (SSAO-DOUBLE-1; engine
         /// GiStatus::ssaoSuppressed): the GI carries the occlusion, so no view of
         /// the scene runs the SSAO passes whatever the row says, and why.
@@ -923,6 +925,8 @@ public:
             QString  residentHash;
             /// The readers the last rest decision armed with (CardCacheStatus::decisionReaders): 1 the reflection, 2 the gather.
             int      decisionReaders = 0;
+            /// The readers' hold is owed (CardCacheStatus::readersHoldOwed): an input a rest must release for.
+            bool     readersHoldOwed = false;
             /// Residency by the readers' demand (PHOTON-7 stage 5, 5-2): admitted, evicted, compaction moves.
             double   admitted = 0.0, evicted = 0.0, compactionMoves = 0.0;
             int      queue = 0, budgetTexels = 0, capturesLastFrame = 0, texelsLastFrame = 0;
@@ -984,6 +988,10 @@ public:
             /// the largest v at a stop after it, 0 until 2N is read) and THE NEE (PHOTON-7 stage 11; RayQueryStatus's).
             int reflectRestActive = -1, reflectRestCapped = -1;
             unsigned reflectRestNeedMax = 0, reflectRestStopVMax = 0;
+            /// THE REST's RELEASES (cumulative) and its DISPLAYED SE in codes (RayQueryStatus's, MIRROR-REST).
+            unsigned reflectRestReleases = 0;
+            bool reflectRestSawOwed = false;
+            double reflectRestShownSeMax = 0.0;
             unsigned long long reflectShapeRefusals = 0;   ///< (PHOTON-7-9A) recordings refused for a chain not at its view's stereo shape: 0 is the law
             int reflectEmitters = -1;
             unsigned long long reflectNeeRays = 0, reflectNeeHits = 0;
