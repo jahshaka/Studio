@@ -69,7 +69,6 @@ namespace {
 const float kE = 1.0f, kRho = 0.5f;
 const float kHalfX = 4.0f, kHalfZ = 4.0f, kHeight = 4.0f, kThick = 0.3f;
 
-float gArmEmit = 1.0f;   // ARM (REDS-BUDGET-3 red-once, reverted by the next commit): truth's room emits 1.02 E
 double quantumOf(double R) { return R > 0.0 ? std::ldexp(1.0, int(std::floor(std::log2(R))) - 10) : 0.0; }
 
 NodeId slab(Scene *s, const Vec3 &centre, const Vec3 &size)
@@ -77,7 +76,7 @@ NodeId slab(Scene *s, const Vec3 &centre, const Vec3 &size)
     PbrParams p;
     p.albedo = Colour(kRho, kRho, kRho);
     p.roughness = 1.0f;
-    p.emissive = Colour(kE * gArmEmit, kE * gArmEmit, kE * gArmEmit);   // ARM (REDS-BUDGET-3 red-once, reverted)
+    p.emissive = Colour(kE, kE, kE);
     const NodeId n = s->createNode();
     MeshData d = enginetest::unitCubeMesh();
     d.cards = enginetest::boxCards(0.5f);
@@ -115,7 +114,6 @@ int main(int argc, char **argv)
     std::printf("   a' = rho (1 - Es-bar) + Es-bar = %.5f (Es-bar %.5f, the diffuse share's quadrature %.5f); the inner faces' "
                 "limit E / (1 - a') = %.5f\n", aTrue, lobe.esBar(), lobe.albedoHemi(), limit);
     const auto room = [&](int rays) {
-        gArmEmit = rays == 128 ? 1.02f : 1.0f;   // ARM (REDS-BUDGET-3 red-once, reverted by the next commit)
         e->setArm("gi.truthRays", rays == 16 ? 0.0 : double(rays));
         View *in = e->createOffscreenView("closed_in", 128, 128, Colour(0, 0, 0), OffscreenContract::StillPicture);
         Scene *s = e->createScene("closed_form");
