@@ -202,7 +202,6 @@ QVariantMap postFxMap(const View &view, const ViewFrames &pv)
     m[QStringLiteral("aa")] = QLatin1String(iris::aaMethodName(iris::AaMethod(int(fx.aa))));
     m[QStringLiteral("aaQuality")] = fx.aaQuality;
     m[QStringLiteral("ssr")] = fx.ssr;
-    m[QStringLiteral("reflectionRoughnessCutoff")] = fx.reflectionRoughnessCutoff;
     m[QStringLiteral("refractions")] = fx.refractions;
     m[QStringLiteral("distortion")] = fx.distortion;
     m[QStringLiteral("distortionStrength")] = fx.distortionStrength;

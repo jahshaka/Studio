@@ -657,8 +657,6 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
     scene->ssrMarch = qBound(0, sceneObj.value("ssrMarch").toInt(scene->ssrMarch), 2);
     scene->reflectionResolution =
         qBound(0, sceneObj.value("reflectionResolution").toInt(scene->reflectionResolution), 2);
-    // Absent = 40, clamped to the row — the helper carries why (sceneformat.h).
-    scene->reflectionRoughnessCutoff = sceneformat::readReflectionRoughnessCutoff(sceneObj);
     scene->refractionsMode = qBound(0, sceneObj.value("refractionsMode").toInt(scene->refractionsMode), 2);
     // Distortion: absent = AUTO, which is what a document written before the
     // feature existed means (it holds no distortion material, so auto costs it

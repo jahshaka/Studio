@@ -28,14 +28,10 @@
 //      from this frame's depth buffer. A parallax-corrected probe would need a
 //      six-face re-render to notice; a planar reflector would need its own
 //      extra scene pass. This assertion is the reason the feature exists.
-//   4. THE ROUGHNESS CUTOFF IS HONOURED. Raise the floor's roughness above
-//      PostFxDesc::reflectionRoughnessCutoff — the World panel's "Roughness Cutoff"
-//      row, the ONE number both the march and the traced ray gate on since lane
-//      SSR-3 — and the reflection disappears, because a v1 with no
-//      roughness-varying blur must not draw a sharp mirror image on a matte
-//      surface. Section 13 is the sharp version of the same statement: it pins
-//      what the cutoff is MEASURED AGAINST to within 0.29..0.31 on a floor
-//      authored at perceptual 0.30.
+//   4. A ROUGH FLOOR DRAWS NO SHARP IMAGE. Raise the floor's roughness far above
+//      the engine's hand-over (kRayReflectHandover, Planar.h: where the traced
+//      reflection hands the lobe to the gather's) and the sharp red image
+//      disappears: a matte surface must not draw a mirror image.
 //   5. SSR OFF IS BYTE-IDENTICAL TO TODAY. The frame captured before SSR was
 //      ever enabled and the frame captured after it is switched off again must
 //      match exactly, pixel for pixel. That is the offscreen-determinism law
@@ -43,10 +39,8 @@
 //      preview and pixel suite in the tree renders through a view whose
 //      PostFxDesc has ssr == 0.
 //   6. The quality row is a SHAPE change (half-res rays -> full-res rays
-//      rebuilds the workspace) and the tuning is NOT (max distance, thickness,
-//      cutoff and intensity are uniforms and must never rebuild anything) —
-//      dragging the Roughness Cutoff row must not rebuild a workspace, which
-//      section 13 drags through five values to say again.
+//      rebuilds the workspace) and the tuning is NOT (max distance, thickness
+//      and intensity are uniforms and must never rebuild anything).
 //   7. Full-resolution rays still produce the reflection.
 //   8. SHADOWS SURVIVE THE PREPASS, on their own fixture. This is the thing
 //      `use_prepass` changes that has nothing to do with reflections: the main
@@ -55,11 +49,6 @@
 //      whole world silently loses its shadows while SSR is on, with no error
 //      anywhere. The fixture is a MATTE floor SSR cannot touch, so the only
 //      thing that can move a pixel is the shadow.
-//   9. THE PREPASS RESTRUCTURE IS SHADING-NEUTRAL. With the roughness cutoff at
-//      zero the reflection is empty everywhere, but the whole prepass shape is
-//      still in the graph — and the frame comes back within 1/255 of the
-//      SSR-off frame on 129 of 65536 silhouette pixels, which is the normals
-//      G-buffer's R10G10B10A2 quantization and nothing else.
 //  10. SSR AND REFRACTIVE GLASS COMPOSE. POST_CHAIN_SPEC §13 item 7 called this
 //      "the one combination phases 6 and 7 must prove jointly". As built the
 //      question does not arise — refractives render in their own later pass and
@@ -125,6 +114,7 @@
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Pictures.h"
+#include "jahshaka/engine/Planar.h"
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Sky.h"
 #include "../support/enginetesthelpers.h"
@@ -387,13 +377,13 @@ int main()
         render(engine.get(), 3);
     }
 
-    // ---- 4. the roughness cutoff -------------------------------------------
+    // ---- 4. a rough floor ---------------------------------------------------
     {
         PbrParams rough = floorParams;
-        rough.roughness = 0.9f;                        // far above the 0.40 cutoff
+        rough.roughness = 0.9f;                        // far above the 0.40 hand-over
         CHECK(s->setPbrMaterial(floorMat, rough), "the floor accepts a rough material");
         const float redRough = measure(engine.get(), view, "rough floor, ssr on", 4);
-        CHECK(redRough < 0.06f, "a ROUGH floor shows no screen-space reflection (cutoff honoured)");
+        CHECK(redRough < 0.06f, "a ROUGH floor shows no sharp screen-space reflection");
         CHECK(s->setPbrMaterial(floorMat, floorParams), "the floor goes back to glossy");
         const float redGlossy = measure(engine.get(), view, "glossy floor again", 4);
         CHECK(redGlossy > redRough + 0.10f, "and the reflection comes back with it");
@@ -407,12 +397,10 @@ int main()
         tuned.ssrMaxDistance = 40.0f;
         tuned.ssrThickness = 0.8f;
         tuned.ssrIntensity = 0.9f;
-        tuned.reflectionRoughnessCutoff = 0.55f;   // the World row, mid-drag
         view->setPostFx(tuned);
         render(engine.get(), 1);   // the snapshot moves at a frame's close (U3 stage 2b)
         CHECK(view->published().workspaceGeneration == gen,
-              "SSR distance/thickness/intensity/roughness-cutoff are UNIFORMS, "
-              "not graph changes");
+              "SSR distance/thickness/intensity are UNIFORMS, not graph changes");
         render(engine.get(), 3);
 
         PostFxDesc hq = fx;
@@ -550,64 +538,6 @@ int main()
         render(engine.get(), 3);
     }
 
-    // ---- 9. THE PREPASS RESTRUCTURE IS SHADING-NEUTRAL ---------------------
-    //
-    // The strongest statement this suite can make, and the one that answers
-    // "what ELSE did use_prepass change?": with the roughness cutoff at zero
-    // every ray is rejected before it is cast, so the reflection buffer is zero
-    // everywhere and HlmsPbs' lerp is a no-op — but the whole prepass shape is
-    // still in the graph, the main pass still shades from the G-buffer, and its
-    // depth is still the prepass'. If the frame is not the frame SSR-off
-    // produces, something about `use_prepass` moved the picture: normals,
-    // shadows, roughness or depth. It is not; the pixels match exactly.
-    {
-        // THE REFERENCE IS THE SAME DISPLAY PICTURE WITHOUT SSR (SRGB-ENCODE-1):
-        // `plain` above is the linear Plain instrument, another colour space.
-        PostFxDesc bare;
-        bare.allowOffscreen = true;
-        view->setPostFx(bare);
-        render(engine.get(), 4);
-        Image plain;
-        CHECK(view->readPixels(plain), "readPixels, the display picture with no SSR");
-        PostFxDesc neutral;
-        neutral.allowOffscreen = true;
-        neutral.ssr = 1;
-        neutral.reflectionRoughnessCutoff = 0.0f;  // reject every surface
-        view->setPostFx(neutral);
-        render(engine.get(), 4);
-        Image flat;
-        CHECK(view->readPixels(flat), "readPixels with SSR structurally on and zero confidence");
-        // IN LINEAR LIGHT (SRGB-ENCODE-1): the G-buffer's precision bar was measured
-        // on linear 8-bit pictures; the encode's finer dark steps would otherwise
-        // count sub-code float noise the old target rounded away.
-        enginetest::linearise(plain);
-        enginetest::linearise(flat);
-        unsigned diff = 0, big = 0;
-        float worst = 0.0f;
-        identical(plain, flat, &diff);
-        for (unsigned y = 0; y < plain.height; ++y)
-            for (unsigned x = 0; x < plain.width; ++x) {
-                const Colour a = plain.at(x, y), b = flat.at(x, y);
-                const float d = std::max(std::max(std::fabs(a.r - b.r), std::fabs(a.g - b.g)),
-                                         std::fabs(a.b - b.b));
-                if (d > worst) worst = d;
-                if (d > 4.0f / 255.0f) ++big;
-            }
-        std::printf("    pixels differing from the SSR-off frame: %u of %u "
-                    "(%u by more than 4/255; worst channel delta %.1f/255)\n",
-                    diff, plain.width * plain.height, big, worst * 255.0f);
-        // MEASURED, not guessed: 129 of 65536 pixels move, every one of them by
-        // exactly 1/255, and every one of them on a silhouette. That is the
-        // R10G10B10A2 normals G-buffer quantizing a normal the forward path
-        // interpolates at full precision — inherent to shading from a G-buffer,
-        // and the reason this assertion has a tolerance instead of demanding
-        // byte equality (which the SSR-OFF assertion, further down, does).
-        CHECK_MSG(worst <= 4.0f / 255.0f && diff * 200u <= plain.width * plain.height,
-                  "the SSR PREPASS alone is shading-neutral to within the G-buffer's precision: "
-                  "%u of %u pixels moved, worst channel delta %.1f/255",
-                  diff, plain.width * plain.height, worst * 255.0f);
-    }
-
     // ---- 8. SHADOWS SURVIVE THE PREPASS ------------------------------------
     //
     // The one thing `use_prepass` changes that has nothing to do with
@@ -620,7 +550,7 @@ int main()
     // scene and its own assertion.
     //
     // The scene is deliberately one SSR CANNOT TOUCH: a matte floor, roughness
-    // 0.8, far above the cutoff, so the reflection is zero everywhere and the
+    // 0.8, far above the hand-over, so the reflection is zero everywhere and the
     // ONLY thing that can move a pixel is the shadow term.
     {
         Scene *sh = engine->createScene("ssr-shadow");
@@ -2063,12 +1993,9 @@ int main()
     // ---- 13. THE PREPASS MUST HAND BACK THE ROUGHNESS IT WROTE -------------
     //          (lane HDR-1, fork 16d8e29d4 (was 0043))
     //
-    // Assertion 9 above says the prepass RESTRUCTURE is shading-neutral: with the
-    // roughness cutoff at zero the reflection is empty everywhere, the whole
-    // prepass shape is still in the graph, and the frame comes back within the
-    // normals G-buffer's quantization of the SSR-off frame. It says that on an
-    // UNTEXTURED, fairly rough material. It was NOT true of a MIRROR-SMOOTH one,
-    // and the reason was a real picture defect rather than a test gap.
+    // The prepass must hand the shading pass back the roughness it wrote. It was
+    // NOT true of a MIRROR-SMOOTH material, and the reason was a real picture
+    // defect rather than a test gap.
     //
     // In PrePassUse mode the shading pass takes the roughness back out of the
     // G-buffer, where the prepass packed it as `(alpha - 0.02) * 1.0204` — a
@@ -2091,9 +2018,9 @@ int main()
     // construction; the gate's own half is not separable on a synthetic fixture
     // because fork 16d8e29d4 (was 0022)'s kernel is ~0 wherever the normal map is well behaved.
     //
-    // THE MEASUREMENT is the one assertion 9 makes — the prepass at zero
-    // confidence against no prepass at all, so everything that is not the prepass
-    // cancels.
+    // THE MEASUREMENT: the prepass at zero trace confidence (the measuring arm
+    // reflect.handover at 0: no ray on this surface) against no prepass at all,
+    // so everything that is not the prepass cancels.
     {
         Scene *rs = engine->createScene("ssr-roughness-gate");
         View  *rv = engine->createOffscreenView("ssr-roughness-gate", 256, 256, Colour(0, 0, 0), jahshaka::engine::OffscreenContract::Live);
@@ -2168,10 +2095,11 @@ int main()
             PostFxDesc pfx;
             pfx.allowOffscreen = true;
             pfx.ssr = 2;                     // full-res rays, so nothing is half-res
-            pfx.reflectionRoughnessCutoff = 0.0f;  // ...and the reflection is empty everywhere
+            CHECK(engine->setArm("reflect.handover", 0.0), "the arm reflect.handover takes 0");   // ...and no ray
             rv->setPostFx(pfx);
             render(engine.get(), 5);
             CHECK(enginetest::readLinear(rv, withPrepass), "readPixels (prepass, zero confidence)");
+            engine->setArm("reflect.handover", double(kRayReflectHandover));
 
             if (envOn("JAH_SSR_DUMP")) {
                 writePpm(noPrepass, "ssr-roughgate-off.ppm");
@@ -2213,175 +2141,6 @@ int main()
             engine->destroyScene(rs);
         } else {
             CHECK_MSG(false, "could not build the roughness-gate fixture");
-        }
-    }
-
-    // ---- 13. WHAT THE CUTOFF IS MEASURED AGAINST ---------------------------
-    //
-    // THE DEFECT THIS SECTION EXISTS FOR (lane SSR-3; found by the PHOTON-R5
-    // readers, ledger §432/§440). The march decoded the prepass G-buffer's
-    // roughness channel with the PRE-fork 16d8e29d4 (was 0043) range (`.y * 0.98 + 0.02`)
-    // and then compared the result to its cutoff as though it were a perceptual
-    // roughness. Both halves were wrong: fork 16d8e29d4 (was 0043) packs the GGX ALPHA over
-    // [0.001, 1], and the alpha is the perceptual roughness SQUARED
-    // (`mPerceptualRoughness` is true on this pin). The band the frame actually
-    // applied for a cutoff of 0.35 was therefore
-    //
-    //     0.980981 * alpha + 0.019019 > 0.35   ->   alpha > 0.3374
-    //                                          ->   PERCEPTUAL > 0.581
-    //
-    // — half again the number anyone could read, and in a unit nothing in the
-    // product is stated in. Nothing failed: the reflection appeared and
-    // disappeared, just at the wrong roughness.
-    //
-    // HOW A PIXEL SUITE PINS A DECODE. The shader hands out no numbers, so the
-    // cutoff itself is the probe. The resolve's roughness ramp is
-    //
-    //     roughFade = 1 - smoothstep( cutoff - feather, cutoff, roughness )
-    //
-    // with `feather` = kRayReflectFeather = 0.1, the one the traced half fades
-    // over (EnginePrivate.h). The march is skipped outright above the cutoff, so
-    // for a floor authored at a known roughness r the screen's contribution is
-    // EXACTLY FULL while `cutoff - 0.1 >= r`, EXACTLY ZERO while `cutoff <= r`,
-    // and in between it is a known fraction of full. That is three different
-    // shapes of evidence about one number:
-    //
-    //     the floor is authored at   r          = 0.300 (perceptual)
-    //     a correct read gives                    0.300
-    //     reading the raw packed alpha gives      0.090
-    //     the pre-0043 decode of it gives         0.107
-    //
-    //   * `cutoff = 0.29` — a correct read marches NOTHING. Both wrong reads sit
-    //     below `cutoff - 0.1` and would march at FULL strength. So r >= 0.29.
-    //   * `cutoff = 0.41` — the ramp's full-strength edge lands at 0.31, so a
-    //     correct read must match the wide-open shot exactly. So r <= 0.31.
-    //   * `cutoff = 0.35` — the floor sits at the ramp's MIDPOINT (0.25..0.35),
-    //     where smoothstep is exactly 0.5, so the reflection must be HALF the
-    //     wide-open one. This is the sharp one: r = 0.29 would score 0.65 of
-    //     full and r = 0.31 would score 0.35 of it, so a 5 % tolerance on the
-    //     half pins the value the shader read to about 0.300 +/- 0.0033.
-    //
-    // ...and `cutoff = 0.40`, the shipped default, must leave this floor's
-    // reflection WHOLE: 0.30 is a feather below the cutoff. That is the lane's
-    // round-2 change in one assertion — with the old `cutoff/2` ramp the same
-    // surface kept only half of it (measured, 0.424 against 0.847).
-    //
-    // AND THE ROW IS A UNIFORM. The five shots below run through five cutoffs
-    // on one workspace; a drag of the World panel's slider must not rebuild a
-    // compositor graph, and this is that assertion with a real drag in it.
-    {
-        Scene *cs = engine->createScene("ssr-cutoff");
-        View  *cv = engine->createOffscreenView("ssr-cutoff", 256, 256, Colour(0, 0, 0), jahshaka::engine::OffscreenContract::Live);
-        if (cs && cv) {
-            cv->setScene(cs);
-            cs->setAmbient(Colour(0.15f, 0.15f, 0.15f), Colour(0.10f, 0.10f, 0.10f));
-
-            const float kFloorRoughness = 0.30f;
-            {
-                PbrParams p;
-                p.albedo = Colour(1.0f, 1.0f, 1.0f);
-                p.metalness = 1.0f;
-                p.roughness = kFloorRoughness;   // PERCEPTUAL: alpha 0.09
-                const NodeId n = cs->createNode();
-                CHECK(n && cs->attachMesh(n, cs->createMesh(enginetest::unitCubeMesh()),
-                                          cs->createPbrMaterial(p)),
-                      "cutoff fixture: a floor authored at perceptual roughness 0.30");
-                enginetest::setNodeScale(cs, n, Vec3(12.0f, 0.2f, 12.0f));
-                enginetest::setNodePosition(cs, n, Vec3(0.0f, -0.1f, 0.0f));
-            }
-            {
-                PbrParams p;
-                p.albedo = Colour(0.05f, 0.05f, 0.05f);
-                // 1.0, not the 3.0 it was (SRGB-ENCODE-1): an HDR-off chain's scene
-                // target is FLOAT now, so the reflection carries the emitter's
-                // radiance above 1 instead of the 8-bit target's clip at 1, and at
-                // 3.0 the reflection's peak saturated at every cutoff. 1.0 is the
-                // light the old clipped target actually reflected.
-                p.emissive = Colour(1.0f, 0.0f, 0.0f);
-                p.roughness = 0.5f;
-                const NodeId n = cs->createNode();
-                CHECK(n && cs->attachMesh(n, cs->createMesh(enginetest::unitCubeMesh()),
-                                          cs->createPbrMaterial(p)),
-                      "cutoff fixture: the emissive cube");
-                enginetest::setNodeScale(cs, n, Vec3(1.5f, 1.5f, 1.5f));
-                enginetest::setNodePosition(cs, n, Vec3(0.0f, 2.2f, 0.0f));
-            }
-            enginetest::addDirectionalLight(cs, Vec3(-0.3f, -1.0f, -0.4f), 3.0f);
-            enginetest::testCameraLookAt(cv, Vec3(0.0f, 1.4f, 7.0f), Vec3(0.0f, 0.6f, 0.0f));
-
-            PostFxDesc base;
-            base.allowOffscreen = true;
-            base.ssr = 2;                      // full-res rays: no half-res blockiness
-            base.reflectionRoughnessCutoff = 1.0f;
-            cv->setPostFx(base);
-            render(engine.get(), 5);
-            const unsigned genCut = cv->published().workspaceGeneration;
-
-            auto atCutoff = [&](float cutoff, const char *what) {
-                PostFxDesc p = base;
-                p.reflectionRoughnessCutoff = cutoff;
-                cv->setPostFx(p);
-                return measure(engine.get(), cv, what, 5);
-            };
-
-            const float wide  = atCutoff(1.00f, "cutoff 1.00, wide open");
-            const float full  = atCutoff(0.41f, "cutoff 0.41, the feather's full-strength edge at 0.31");
-            const float shut  = atCutoff(0.29f, "cutoff 0.29, just below the floor's roughness");
-            const float mid   = atCutoff(0.35f, "cutoff 0.35, the floor at the feather's midpoint");
-            const float dflt  = atCutoff(0.40f, "cutoff 0.40, the shipped default");
-
-            CHECK_MSG(wide > 0.10f,
-                      "the 0.30-roughness floor reflects the cube at all (red excess %.3f)", wide);
-            // THE UPPER BRACKET.
-            CHECK_MSG(std::fabs(full - wide) <= 0.01f,
-                      "at cutoff 0.41 the feather's full-strength edge is 0.31, so the frame "
-                      "matches the wide-open one: the roughness the shader read is at most 0.31 "
-                      "(%.3f vs %.3f)", full, wide);
-            // THE LOWER BRACKET, and the one that kills both wrong decodes.
-            CHECK_MSG(shut < 0.06f,
-                      "at cutoff 0.29 NOTHING is marched: the roughness the shader read is at "
-                      "least 0.29, so it is neither the raw packed alpha (0.090) nor the "
-                      "pre-0043 decode of it (0.107) — either would have marched at full "
-                      "strength here (red excess %.3f)", shut);
-            // THE SHARP ONE: the floor sits at the ramp's midpoint, where
-            // smoothstep is exactly 0.5 whatever the fixture's brightness is.
-            CHECK_MSG(std::fabs(mid - 0.5f * wide) <= 0.05f * wide,
-                      "at cutoff 0.35 the floor sits at the feather's MIDPOINT and scores half "
-                      "the wide-open reflection: %.3f against %.3f/2 = %.3f, which pins the "
-                      "roughness the shader read to 0.300 +/- 0.0033 (0.29 would score %.3f, "
-                      "0.31 would score %.3f)",
-                      mid, wide, 0.5f * wide, 0.648f * wide, 0.352f * wide);
-            // AND THE DEFAULT COSTS THIS SURFACE NOTHING, which is the whole
-            // point of sharing the ray tier's feather instead of halving the
-            // cutoff: 0.30 is a feather below 0.40.
-            CHECK_MSG(std::fabs(dflt - wide) <= 0.01f,
-                      "at the SHIPPED DEFAULT of 0.40 a satin floor at 0.30 keeps its screen "
-                      "reflection WHOLE (%.3f vs %.3f) - with the old cutoff/2 ramp the same "
-                      "surface kept half of it (0.424 of 0.847, measured)", dflt, wide);
-            // THE DRAG.
-            CHECK_MSG(cv->published().workspaceGeneration == genCut,
-                      "five cutoffs on one workspace: dragging the Roughness Cutoff row is a "
-                      "UNIFORM and never rebuilds the chain (generation %u throughout)", genCut);
-
-            if (envOn("JAH_SSR_DUMP")) {
-                PostFxDesc p = base;
-                p.reflectionRoughnessCutoff = 1.0f;
-                cv->setPostFx(p);
-                render(engine.get(), 5);
-                Image img;
-                if (cv->readPixels(img)) writePpm(img, "ssr-cutoff-wide.ppm");
-                p.reflectionRoughnessCutoff = 0.29f;
-                cv->setPostFx(p);
-                render(engine.get(), 5);
-                if (cv->readPixels(img)) writePpm(img, "ssr-cutoff-shut.ppm");
-            }
-
-            cv->setPostFx(PostFxDesc());
-            render(engine.get(), 2);
-            engine->destroyView(cv);
-            engine->destroyScene(cs);
-        } else {
-            CHECK_MSG(false, "could not build the cutoff fixture");
         }
     }
 

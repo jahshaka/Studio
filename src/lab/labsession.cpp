@@ -1619,7 +1619,7 @@ bool Session::exec(const Command &c)
         if (!ok) labFail("LAB REFUSED arm: no arm '%s' (or %s out of its range)\n", c.args[0].c_str(), c.args[1].c_str());
         else std::printf("LAB ARM %s = %s\n", c.args[0].c_str(), c.args[1].c_str());
     } else if (c.verb == "row") {
-        // A WORLD ROW, through the panel's own setter (PHOTON-7 stage 7, 7-3's reference: the reflection's cutoff)
+        // A WORLD ROW, through the panel's own setter (PHOTON-7 stage 7)
         const worldmodes::Row *r = worldmodes::row(c.args[0]);
         if (!r || !r->set) {
             ok = false;

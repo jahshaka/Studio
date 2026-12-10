@@ -2,7 +2,7 @@
 # rtreflect.c2_pair (REFLECT-ESTIMATOR-1 stage 0c; the lead's calls E and 4) - THE HIT's OWN SPECULAR (C2) WITH ITS TWO
 # PICKS HAS THE EXPECTATION OF ITS BRDF DRAW ALONE, AND THE SKY's PORTALS ARE PUBLISHED WHERE THE ROOM IS OPEN.
 # jahlab on photon-glass (photon-room's shell with its 1 x 1 m opening in the +Z wall, the far wall's mirror), 480x270,
-# Epic, the rays alone (reflect.screenOff 1; cutoff 100), both floor panes made ROUGH METAL (roughness 1: C2's lobe at a
+# Epic, the rays alone (reflect.screenOff 1; reflect.handover 1), both floor panes made ROUGH METAL (roughness 1: C2's lobe at a
 # pane hit is wide and a large share of its draws leaves the surface), the camera high, looking down at the mirror, whose
 # centre ray meets a pane steeply: C2 runs at the pane hit and its portal pick draws toward the opening. The sky at its
 # brightest (10: the portal's part large against the references' noise) and THE LAMP ON (the env's own): the lamp's image
@@ -59,7 +59,7 @@ material pane-r0.3 roughness 1
 material pane-r0.1 roughness 1
 sky brightness 10
 routes gather reflection
-row reflectionRoughnessCutoff 100
+arm reflect.handover 1
 arm reflect.screenOff 1
 arm reflect.restReference 1
 arm reflect.c2Picks $v

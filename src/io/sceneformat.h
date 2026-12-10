@@ -117,18 +117,6 @@ inline QString treeRefusal(const QJsonObject &projectObj)
     return QStringLiteral("missing its tree (no scene.rootNode object with its children array)");
 }
 
-/// The reflection roughness cutoff, in whole per cent, out of a scene object:
-/// the `reflectionRoughnessCutoff` key (the World row's id, the engine desc's
-/// field and the mirror push all share the name), clamped to the row's 5..100.
-///
-/// ABSENT = 40, which is the renderer's own answer — the reader-defaults trap:
-/// an absent-key fallback that disagrees with the constructor ships the whole
-/// corpus at the wrong value. document.characterisation asserts both.
-inline int readReflectionRoughnessCutoff(const QJsonObject &sceneObj)
-{
-    return qBound(5, sceneObj.value(QStringLiteral("reflectionRoughnessCutoff")).toInt(40), 100);
-}
-
 /// THE ANTI-ALIASING PROFILE (AA-PROFILES-1) out of a scene object: `aaDesktop` and `aaHeadset` by NAME
 /// (iris::aaMethodName), `aaQuality` (the render tier's SMAA preset, 0..3) clamped where read. ABSENT = the value the
 /// caller passes in, which is the constructor's (the reader-defaults trap; document.aa_profile_round_trip asserts

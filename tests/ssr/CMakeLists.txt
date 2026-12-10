@@ -36,7 +36,7 @@ target_link_libraries(test_ssr PRIVATE JahshakaEngine)
 jah_gpu_row(ssr.engine SHIP CLASS engine COMMAND test_ssr
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(ssr.engine PROPERTIES TIMEOUT 60 LABELS "engine")
-set_tests_properties(ssr.engine PROPERTIES JAHSHAKA_TEST_FRAMES 676)
+set_tests_properties(ssr.engine PROPERTIES JAHSHAKA_TEST_FRAMES 636)
 
 if(JAHSHAKA_ASAN)
     jahshaka_ssr_test(test_ssr_asan)
@@ -54,7 +54,7 @@ if(JAHSHAKA_ASAN)
     # library's two asan halves guard memory there); a feature's end runs it whenever its diff reaches it, and LONG runs it.
     set_tests_properties(ssr.engine_asan PROPERTIES TIMEOUT 60 LABELS "engine;long"
                          ENVIRONMENT "${JAH_ASAN_ENGINE_OPTIONS}")
-    set_tests_properties(ssr.engine_asan PROPERTIES JAHSHAKA_TEST_FRAMES 676)
+    set_tests_properties(ssr.engine_asan PROPERTIES JAHSHAKA_TEST_FRAMES 636)
 endif()
 
 # ssr.rings (archived: archive/tests/ssr) — SSR-RINGS-1's measurement of the concentric staircase on a curved

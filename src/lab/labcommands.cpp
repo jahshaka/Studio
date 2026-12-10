@@ -176,8 +176,7 @@ const std::vector<VerbDoc> &verbs()
           "a measuring arm (Engine::setArm, the engine's arm registry - e.g. gather.classOff 1); no frame is drawn" },
         { "row", "row <id> <value>", 2, 2,
           "a WORLD ROW set on the document through the World panel's own setter (irisgl worldmodes::row - e.g. "
-          "reflectionRoughnessCutoff 100, in the row's own units); the mirror pushes it with the next frame; no frame is "
-          "drawn" },
+          "aaDesktop 0, in the row's own units); the mirror pushes it with the next frame; no frame is drawn" },
         { "particles", "particles x,y,z", 1, 1,
           "a particle system at a point (the document's emitter, slow and small: untextured white quads; it draws while "
           "`play on` runs the clock) - REDS-C8's raster change no reflection ray reads; no frame is drawn" },

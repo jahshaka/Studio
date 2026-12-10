@@ -60,8 +60,6 @@
 // The reparent command's cycle guard is header-only document logic (its
 // undo/redo bodies live in the app; only the static guard is exercised here).
 #include "commands/reparentscenenodecommand.h"
-// The scene FILE format's retired-node-type table (header-only, no reader).
-#include "io/sceneformat.h"
 #include "services/imagedecode.h"
 #include "irisgl/document/srgbcolor.h"
 
@@ -903,47 +901,6 @@ int main(int argc, char **argv)
         node->setMesh(testmesh::load(res));
         CHECK(!!node->getMesh(),
               "...through MeshNode::setMesh too — the default scene's ground path");
-    }
-
-    // --- The reflection roughness cutoff: one key, absent = the ctor's ------
-    // The document field, the engine desc, the mirror push, the file key and
-    // the World row's id are ONE name — `reflectionRoughnessCutoff`. Asserted
-    // where the helper lives (SceneReader itself links a Database and a
-    // Project and is not unit-testable; it calls exactly this function).
-    {
-        QJsonObject fresh;
-        fresh[QStringLiteral("reflectionRoughnessCutoff")] = 65;
-        CHECK(sceneformat::readReflectionRoughnessCutoff(fresh) == 65,
-              "cutoff: a document written today reads its own key");
-
-        // ABSENT = the renderer's own answer, not zero (the reader-defaults
-        // trap: a fallback that disagrees with iris::Scene's constructor ships
-        // the whole corpus at the wrong value).
-        CHECK(sceneformat::readReflectionRoughnessCutoff(QJsonObject()) == 40,
-              "cutoff: absent reads 40, the constructor's value");
-        {
-            iris::ScenePtr defaults = iris::Scene::create();
-            CHECK(defaults->reflectionRoughnessCutoff ==
-                      sceneformat::readReflectionRoughnessCutoff(QJsonObject()),
-                  "cutoff: the absent-key fallback IS the constructor's value");
-        }
-
-        // The row is 5..100 per cent; a hand-edited or newer-build file is
-        // clamped rather than trusted.
-        QJsonObject wild;
-        wild[QStringLiteral("reflectionRoughnessCutoff")] = 900;
-        CHECK(sceneformat::readReflectionRoughnessCutoff(wild) == 100,
-              "cutoff: an out-of-range value is clamped to the row's maximum");
-        wild[QStringLiteral("reflectionRoughnessCutoff")] = -4;
-        CHECK(sceneformat::readReflectionRoughnessCutoff(wild) == 5,
-              "cutoff: a negative value is clamped to the row's minimum");
-
-        // FORWARD-BUILDING: the retired `rayReflectRoughness` spelling is not
-        // read — a blob carrying only it opens at the default.
-        QJsonObject retired;
-        retired[QStringLiteral("rayReflectRoughness")] = 65;
-        CHECK(sceneformat::readReflectionRoughnessCutoff(retired) == 40,
-              "cutoff: the retired spelling is not read (absent = 40)");
     }
 
     // --- Platform deep audit 2026-09-10, document-layer defects (B5.1, B5.2, B8.1, B11.1)

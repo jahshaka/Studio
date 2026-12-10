@@ -193,8 +193,6 @@ void SceneWriter::writeScene(QJsonObject& projectObj, iris::ScenePtr scene)
     sceneObj["ssrMode"] = scene->ssrMode;
     sceneObj["ssrMarch"] = scene->ssrMarch;
     sceneObj["reflectionResolution"] = scene->reflectionResolution;
-    // ONE name, the World row's (lane SMALL-ITEMS D).
-    sceneObj["reflectionRoughnessCutoff"] = scene->reflectionRoughnessCutoff;
     sceneObj["refractionsMode"] = scene->refractionsMode;
     sceneObj["distortionMode"] = scene->distortionMode;
     sceneObj["distortionStrength"] = scene->distortionStrength;

@@ -23,8 +23,8 @@
 #              markCoverage) and the walk shows those live; it moves no raster-change serial. `particles` before the
 #              mirror, the clock running (`play on`), the view still, the bloom off (`row bloom 0`: it runs after the walk
 #              and spreads the quads' glow over the mirror every frame - a post the walk never bounds, as the AA). The
-#              floor panes keep their own roughness (0.1 and 0.3, under the reflection's ray cutoff,
-#              PostFx::reflectionRoughnessCutoff 0.4: REFLECTION-ANSWERED, the walk's pixels) and the hybrid's screen
+#              floor panes keep their own roughness (0.1 and 0.3, under the reflection's hand-over,
+#              kRayReflectHandover 0.4: REFLECTION-ANSWERED, the walk's pixels) and the hybrid's screen
 #              half is off (`arm reflect.screenOff 1`): a glossy pane's screen half reads the quads in the last frame's
 #              picture, so its texels never stop within a row (measured: 373 still active at frame 1,500); the rays read
 #              no particle. THE LAWS: on every walk frame the mirror moves by more than one code (the particles shown as

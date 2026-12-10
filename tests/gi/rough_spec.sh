@@ -1,7 +1,7 @@
 #!/bin/bash
 # THE ROUGH SPECULAR'S TWO LAWS (PHOTON-7 stage 7, 7-3; the lead's ruling: the split sum on the probes, B + history).
 # jahlab on photon-rough (its four rough metal strips, 0.45 - 0.75), Epic, 960x540 (--reference: 640x360, below), the walk's start pose 0,1.6,2.4 ->
-# 0,0,-3, the reflection's cutoff 0 (no traced reflection: the strips' environment term is the probes' lobe whole), the
+# 0,0,-3, the reflection's hand-over at 0 (the arm reflect.handover; no traced reflection: the strips' environment term is the probes' lobe whole), the
 # strips' masks from the stillness door's geometry dump (the class map and the view distance at the pose).
 #   --quadrature  gi.rough_lobe_quadrature - THE SPLIT SUM KEEPS THE ENERGY: the shipped read (the prefiltered levels
 #                 along the dominant direction) against the BRUTE-FORCE quadrature of THE SAME probe map (the door
@@ -15,7 +15,7 @@
 #                 views), the lerp between levels 0.2 apart, and the clamp at the last level (0.7: the 0.75 strip). A
 #                 level weighting or a normalisation error shifts the mean - the law fails.
 #   --reference   gi.rough_reference - THE LOBE AGAINST THE TRUTH (re-pointed in 10-3, R12): the held picture against
-#                 the traced reflection's reference (cutoff 100, THE RAYS ALONE - the test arm reflect.screenOff: the
+#                 the traced reflection's reference (reflect.handover 1, THE RAYS ALONE - the test arm reflect.screenOff: the
 #                 reflection has no mode since PHOTON-7-9A and a row that tests the ray sets the arm, the lead's ruling R7 -
 #                 reflect.restReference: 4,096 raw GGX
 #                 samples a texel at rest, composited unfiltered). THE LAW: the rough class's and every strip's mean SIGNED
@@ -54,7 +54,7 @@ frames 30
 stillness teleport:$P/hold:1 30 age=1 trail=1 dump=geo out=geo"
 if [ "$MODE" = "--quadrature" ]; then
     cat > "$WD/quad.lab" <<EOF
-row reflectionRoughnessCutoff 0
+arm reflect.handover 0
 $GEO
 arm gather.roughQuadrature 1
 arm gather.freezeFrame 1
@@ -70,14 +70,14 @@ EOF
     python3 -I "$HERE/rough_spec.py" "$WD" quadrature
 elif [ "$MODE" = "--reference" ]; then
     cat > "$WD/lobe.lab" <<EOF
-row reflectionRoughnessCutoff 0
+arm reflect.handover 0
 $GEO
 frames 200
 shot lobe.png
 quit
 EOF
     cat > "$WD/ref.lab" <<EOF
-row reflectionRoughnessCutoff 100
+arm reflect.handover 1
 arm reflect.screenOff 1
 arm reflect.restReference 1
 camera $P
