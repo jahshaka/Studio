@@ -322,11 +322,12 @@ jah_gpu_row(gi.card_truth CLASS engine COMMAND test_gi_card_truth
 set_tests_properties(gi.card_truth PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      TIMEOUT 60 LABELS "engine")
 set_tests_properties(gi.card_truth PROPERTIES JAHSHAKA_TEST_FRAMES 261)
-# gi.card_closed_form + gi.card_closed_form.truth — THE CARDS CONVERGE TO THE SERIES' LIMIT INSIDE A SEALED ROOM, AND
-# NOTHING REACHES THE OUTSIDE (PHOTON-7 stage 10-3, R12): bounce_series' emitting room with the cards on at the ray tier -
-# the inner faces' area mean within q of E / (1 - a') (a' by direct integration); an outer face within q of E. ONE PROOF
-# A ROW (REDS-BUDGET-3: one process of both was 10.4 s against the fixture's 10): `tier` the tier's 16 rays, `truth` the
-# truth door's 128, each run to its cards' rest and not past it (test_gi_card_closed_form.cpp: the laws, the fewest frames).
+# gi.card_closed_form — THE CARDS CONVERGE TO THE SERIES' LIMIT INSIDE A SEALED ROOM, AND NOTHING REACHES THE OUTSIDE
+# (PHOTON-7 stage 10-3, R12): bounce_series' emitting room with the cards on at the ray tier - the inner faces' area mean
+# within q of E / (1 - a') (a' by direct integration); an outer face within q of E. A SESSION, ONE VERDICT A PROOF
+# (REDS-BUDGET-3: the unnamed process of both read 10.44 s against the fixture's 10): `tier` the tier's 16 rays, `truth`
+# the truth door's 128, each run to its cards' rest decision and not past it (test_gi_card_closed_form.cpp: the laws, the
+# fewest frames).
 add_executable(test_gi_card_closed_form test_gi_card_closed_form.cpp)
 set_target_properties(test_gi_card_closed_form PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -339,14 +340,13 @@ target_compile_definitions(test_gi_card_closed_form PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_card_closed_form PRIVATE JahshakaEngine)
 add_dependencies(test_gi_card_closed_form JahshakaEngineMedia)
-jah_gpu_row(gi.card_closed_form CLASS engine COMMAND test_gi_card_closed_form tier
+jah_gpu_row(gi.card_closed_form CLASS engine FRAMES 276 VERDICTS tier truth
+         COMMAND ${JAH_SESSION_RUN} --row gi.card_closed_form --class engine
+                 -- $<TARGET_FILE:test_gi_card_closed_form> gi.card_closed_form -- tier truth
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-jah_gpu_row(gi.card_closed_form.truth CLASS engine COMMAND test_gi_card_closed_form truth
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(gi.card_closed_form gi.card_closed_form.truth PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+jah_builds(test_gi_card_closed_form ROWS gi.card_closed_form)
+set_tests_properties(gi.card_closed_form PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      TIMEOUT 60 LABELS "engine")
-set_tests_properties(gi.card_closed_form PROPERTIES JAHSHAKA_TEST_FRAMES 219)
-set_tests_properties(gi.card_closed_form.truth PROPERTIES JAHSHAKA_TEST_FRAMES 219)
 # gi.mirror_closed_form — A MIRROR WALL CONSERVES ENERGY IN THE STORE (PHOTON-7 11-2 (7)): card_closed_form's emitting
 # room twice, all matte and with one wall a near-mirror; the matte faces' mean ratio within q of a seeded path-traced
 # reference's (test_gi_mirror_closed_form.cpp states the law).
