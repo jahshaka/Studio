@@ -13,8 +13,8 @@
 #     by chance) - the moving frames 1-59; the trail's frame 0 is the held start, whose noise is the stop's (printed). The mirror is no exception: its hit's own traced lobe (C2) is a draw, so its memory and its SE follow
 #     the composed chance (jah_reflect_draw.glsl:12-16). The old bars - the noise map's and the mirror's whole M1's
 #     "p99 <= 2 and share over one code <= 1 %" - asked a ~12-sample moving estimate to carry no noise: they are PRINTED
-#     (walk_noise.py), no bar. This row also holds the deleted rtreflect.flat_mirror.moving's law (a moving flat
-#     mirror's seed twins: photon-glass's far-wall mirror is a flat roughness-0 metal panel).
+#     (walk_noise.py), no bar. (photon-glass's far-wall mirror is a flat roughness-0 metal panel: the mirror half is a
+#     moving flat mirror's seed twins.)
 # ONE ARM A ROW (the reflection has no mode since PHOTON-7-9A: both arms run the hybrid, the one shape):
 #   raysflat (rtreflect.walk_world): THE RAYS' HITS FLATTENED (reflect.flatHits) - the reflection's own bar, the RAY estimator
 #     and its denoiser alone, the caches out: under the arm the screen gives no answer too (its read of the previous
