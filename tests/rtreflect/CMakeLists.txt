@@ -452,8 +452,7 @@ if(TARGET jahlab)
     # camera-reversal fade crosses one half inside it), the screen's share of the hybrid picture (B - R, R the ray's own
     # picture under the test arm reflect.screenOff, taken twice - the control) never steps from nothing to the whole
     # screen-ray difference between neighbouring pixels away from the ray picture's edges; the base's fixed coin did,
-    # along a seam (mirror_blend.sh). Every take a SETTLED picture of its arm, on the engine's published rest (the lab's
-    # `rest`, bounded: mirror_blend.sh says why). 960x540; one jahlab session, FRAMES counted from the run (LAB END).
+    # along a seam (mirror_blend.sh). 960x540; one jahlab session, 156 frames.
     jah_gpu_row(rtreflect.mirror_blend CLASS engine FRAMES 156
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/mirror_blend.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/mirror_blend
