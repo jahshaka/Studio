@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""flat_mirror.py <image|edges|sparkles> <shots dir> - rtreflect.flat_mirror's laws (flat_mirror.sh says
+"""flat_mirror.py <image|edges|sparkles|moving> <shots dir> [<shots dir B>] - rtreflect.flat_mirror's laws (flat_mirror.sh says
 the rows, the fixture and the derivations). The scene is jahlab's `flat-mirror` (src/lab/envs/flat_mirror.cpp): its numbers
 below are that env's, the camera the lab's look-at (vertical field 45 degrees, up +Y)."""
 import math
@@ -212,9 +212,29 @@ def law_sparkles(shots):
     return 0
 
 
+def law_moving(shotsA, shotsB):
+    fails = 0
+    for name, x in (('w30', -0.9), ('w60', -0.6), ('w90', -0.3)):
+        a, b = load('%s/%s.png' % (shotsA, name)), load('%s/%s.png' % (shotsB, name))
+        H, W = a.shape[:2]
+        m = panel_mask((x, EYE[1], EYE[2]), W, H)
+        d = codes(a, b)[m]
+        share = (d > 1).mean()
+        print('walk frame %s (eye x %.1f): mirror %d px, seed twins over one code %.2f %% (bar 1 %%), p99 %.1f, max %.1f' % (
+            name[1:], x, m.sum(), 100 * share, np.percentile(d, 99), d.max()))
+        if m.sum() < 1000 or share > 0.01:
+            fails += 1
+    if fails:
+        print('FAIL: the moving mirror\'s seed twins differ by over one code on more than 1 %% at %d walk frame(s)' % fails)
+    return 1 if fails else 0
+
+
 def main():
     mode = sys.argv[1]
-    rc = {'image': law_image, 'edges': law_edges, 'sparkles': law_sparkles}[mode](sys.argv[2])
+    if mode == 'moving':
+        rc = law_moving(sys.argv[2], sys.argv[3])
+    else:
+        rc = {'image': law_image, 'edges': law_edges, 'sparkles': law_sparkles}[mode](sys.argv[2])
     sys.stdout.flush()
     sys.exit(rc)
 

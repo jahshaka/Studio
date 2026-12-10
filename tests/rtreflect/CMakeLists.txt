@@ -289,15 +289,15 @@ set_tests_properties(rtreflect.nee_pane_pair PROPERTIES TIMEOUT 60 LABELS "engin
 # rtreflect.walk_world / rtreflect.walk_world_hybrid (PHOTON-7 stage 6 commit 7; the lead's rulings: two arms after
 # REFLECT-MOVING-1, round 5's measures; PHOTON-7-9A: the hybrid - screen first, then rays - is the one shape) — THE REFLECTION'S
 # WALKING BARS: gi.walk_glass's walk with THE WORLD HELD (gi.freeze = 2: no cache work, the gather held, the reflections
-# live), seeds 0 and 7919 - GLOSSY and THE MIRROR by THE SEED-TWINS LAW (TESTS-TRUE): per pixel at each walk frame
-# |A - B| <= 3 sqrt(SE_A^2 + SE_B^2) + 1, SE each walk's published moving SE, breaking <= 1 % (the noise map and whole M1
-# against the frozen walk printed as information) (walk_world.sh, walk_noise.py). One arm a row: walk_world = the hits flattened and the screen silent (reflect.flatHits, PHOTON-7-9A ruling (A)): the ray
+# live), seeds 0 and 7919, against the frozen walk - GLOSSY by the NOISE MAP (rA - rB) / sqrt 2 and THE MIRROR by whole
+# M1, each p99 <= 2 codes and share over one code <= 1 % (whole glossy M1 printed as information: the noise plus the
+# signal) (walk_world.sh, walk_noise.py). One arm a row: walk_world = the hits flattened and the screen silent (reflect.flatHits, PHOTON-7-9A ruling (A)): the ray
 # estimator and denoiser alone, the caches out - the stereo chain's route (stage 6's own bar); walk_world_hybrid = the hybrid on real hits, the product's walking reflection (no other walking row reads its hits: walk_world
 # flattens them, gi.walk_glass is the unfrozen world). 960x540; four jahlab sessions each: the prime's 7 + three walks
 # from `rest 1200 held` (HARNESS-3 (f); was 500 frames): flat 3 x 312 (rest 241) + 7 - each arm one session below.
 if(TARGET jahlab)
     # ONE SESSION AN ARM, A VERDICT PER WALK (TEST-COST-1 B2; tests/support/session.sh): frozen (the prime + the frozen
-    # walk), worldA (seed 0), worldB (seed 7919, then the seed-twins law on the glossy and the mirror) - each by its split row's name
+    # walk), worldA (seed 0), worldB (seed 7919, then the noise map and the mirror's M1) - each by its split row's name
     # (call 8: rtreflect.walk_world_hybrid.worldB ...). Whole, the raysflat arm ran 47.85 s solo at photon-7 188268ffc
     # (HARNESS-3 (f) split it then); the hybrid's frames 906 + 899 + 869.
     jah_gpu_row(rtreflect.walk_world CLASS engine TOKENS 8 FRAMES 943 VERDICTS frozen worldA worldB
@@ -485,10 +485,9 @@ if(TARGET jahlab)
     # SPLIT BY PROOF (RULINGS.md 3): .held SETS UP the fixture - one session holding both views twice, the second time on
     # the lobe draw's seed 7919 (8,561 frames, LAB END); .image (the share over 2 codes within the same run's noise pair),
     # .edges (the mirrored checker off its analytic edges) and .sparkles (LAW 1's family-wise max at rest) each REQUIRE it
-    # and read its pictures, booting nothing; .clean (no card) removes them after every part that ran. (each part by name:
-    # a loop's variable sends the selector to the whole directory - HARNESS-2's rule) The moving mirror's seed twins
-    # (.moving, deleted by TESTS-TRUE) are rtreflect.walk_world_hybrid's mirror half: photon-glass's flat mirror, judged
-    # within its published moving SE.
+    # and read its pictures, booting nothing; .clean (no card) removes them after every part that ran. .moving stands
+    # alone: the walk's seed twins (two sessions). (each part by name: a loop's variable sends the selector to the whole
+    # directory - HARNESS-2's rule)
     jah_gpu_row(rtreflect.flat_mirror.held CLASS engine FRAMES 8561
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror held
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
@@ -510,6 +509,10 @@ if(TARGET jahlab)
     set_tests_properties(rtreflect.flat_mirror.clean PROPERTIES TIMEOUT 60 LABELS "engine"
                          FIXTURES_CLEANUP rtreflect_flat_mirror_held)
     jah_no_display(rtreflect.flat_mirror.clean)
+    jah_gpu_row(rtreflect.flat_mirror.moving CLASS engine FRAMES 3012
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror_moving moving
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.flat_mirror.moving PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.release_no_pop (REDS-C8, the lead's rulings 1, 4 and 15) - A REST's RELEASE DOES NOT POP, AND ITS RE-REST IS
     # NO SLOWER THAN THE REST: photon-sealed at sky_invariant's view, one stillness window from the stop, two cases (the room
     # as built; the lamp at 100x with the mirror white); a rest that saw an input owed releases on the frame it would hold
