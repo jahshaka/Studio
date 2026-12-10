@@ -10,7 +10,7 @@
 #     world, two independent estimates of one radiance, each with the moving SE the engine publishes (the door's .rse,
 #     as rtreflect.lag_law's SE_walk) - per pixel |A - B| <= 3 sqrt(SE_A^2 + SE_B^2) + 1 (the +1 the two pictures'
 #     8-bit rounding), the breaking share <= 1 % of the class's pixels at every walk frame (an honest pair breaks ~0.27 %
-#     by chance). The mirror is no exception: its hit's own traced lobe (C2) is a draw, so its memory and its SE follow
+#     by chance) - the moving frames 1-59; the trail's frame 0 is the held start, whose noise is the stop's (printed). The mirror is no exception: its hit's own traced lobe (C2) is a draw, so its memory and its SE follow
 #     the composed chance (jah_reflect_draw.glsl:12-16). The old bars - the noise map's and the mirror's whole M1's
 #     "p99 <= 2 and share over one code <= 1 %" - asked a ~12-sample moving estimate to carry no noise: they are PRINTED
 #     (walk_noise.py), no bar. This row also holds the deleted rtreflect.flat_mirror.moving's law (a moving flat
@@ -97,8 +97,14 @@ if 'twins_fail' in m:
     print('FAIL: %s: the seed twins cannot be judged - %s' % (label, m['twins_fail'])); sys.exit(1)
 # THE SEED-TWINS LAW (walk_noise.py twin_frame says the derivation): per pixel |A - B| <= 3 sqrt(SE_A^2 + SE_B^2) + 1,
 # the breaking share <= 1 % of the class's pixels at EVERY walk frame (by chance ~0.27 %)
+# (the trail's frame 0 is the HELD START, not a walk frame: its pixels show each session's rest mean, whose noise is the
+# stop's, not the moving SE the law reads - two holds of two seeds, the held rows' law; printed, no bar)
 for what, c in (('glossy', g), ('mirror', mi)):
-    t = c.get('twins') or []
+    t0 = [x for x in (c.get('twins') or []) if x[0] == 0]
+    if t0:
+        print('  (information, no bar: %s at the held start, frame 0, %.3f %% past the moving-SE bound, max |A - B| %.0f)' % (
+              what, 100.0 * t0[0][2] / float(t0[0][1]), t0[0][5]))
+    t = [x for x in (c.get('twins') or []) if x[0] >= 1]
     if len(t) < 2:
         print('FAIL: %s %s: the seed twins were judged on %d walk frame(s)' % (label, what, len(t))); fails += 1; continue
     share = [(b / float(px), f) for f, px, b, _, _, _ in t]
