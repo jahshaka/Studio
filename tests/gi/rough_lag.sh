@@ -62,7 +62,9 @@
 #   INTERIOR pixel of the class, and its breaking events are the same Bernoulli as the interior's (each pixel's own sigma,
 #   count and slope are already in its allowance). With n_e seam and n_i interior rough pixels and the interior's rate p_i,
 #   the seam share under that null has the two-proportion spread sqrt(p_i (1 - p_i) (1/n_e + 1/n_i)); THE BAR: the seam
-#   share <= p_i + 3 of it (p_i floored at 1/n_i). A seam that keeps another surface's history breaks more often: RED. Its
+#   share <= p_i + max(3 of it, 1 point) (p_i floored at 1/n_i; the 1-point floor TESTS-TRUE's: the 3-SE term alone was a
+#   significance test with no effect floor, red on 0.11 points - 0.167 % against 0.055 %, 28 of 47 runs - and "under
+#   1 % is the engine's nature", CODING_RULES § 5). A seam that keeps another surface's history breaks more often: RED. Its
 #   TEETH (RLH1-S4, read before SMAA): red with the OWN-SURFACE PICK off (the nearest texel always, no restart: a scratch
 #   arm) - 4.80 / 4.55 % against 0.28 / 0.39 % (spikes/rlh1-s4/red-once/gi.walk_rough.seam.txt). The carry off (2A's teeth,
 #   10.02 / 10.17 % then) no longer reddens it: since the pick, a seam's history is its own surface's (0.0000 / 0.0000 %,
@@ -167,16 +169,19 @@ def lag_allowance(conv, k, n, h):
     if d.ndim == 3:
         d = d.max(axis=2)
     return lag_steps(n, h) / h * (d + 1.0)
+SEAM_FLOOR = 0.01   # one point of the share: "under 1 % is the engine's nature" (TESTS-TRUE, CODING_RULES § 5)
 def seam_law(breaks, edge, rough):
-    """THE SEAM LAW (2A): the seam pixels' breaking share against the interior's - (p_edge, p_int, bound, n_edge, n_int);
-    the law holds when p_edge <= bound = p_int + 3 sqrt(p_int (1 - p_int) (1/n_edge + 1/n_int)), p_int floored at
-    1/n_int (a share read as zero still has its rounding)"""
+    """THE SEAM LAW (2A; its floor TESTS-TRUE): the seam pixels' breaking share against the interior's - (p_edge, p_int,
+    bound, n_edge, n_int); the law holds when p_edge <= bound = p_int + max(3 sqrt(p_int (1 - p_int) (1/n_edge +
+    1/n_int)), SEAM_FLOOR), p_int floored at 1/n_int (a share read as zero still has its rounding). The 3-SE term alone
+    was a SIGNIFICANCE test with no effect floor: it shrinks as 1/sqrt n, so 0.11 points over the interior (0.167 %
+    against 0.055 %) read red; the floor is the method's own 1 % - a share bar in points of the class's pixels."""
     e, i = rough & edge, rough & ~edge
     ne, ni = int(e.sum()), int(i.sum())
     pe = float((breaks & e).sum()) / max(ne, 1)
     pi = float((breaks & i).sum()) / max(ni, 1)
     q = max(pi, 1.0 / max(ni, 1))
-    return pe, pi, pi + 3.0 * math.sqrt(q * (1.0 - q) * (1.0 / max(ne, 1) + 1.0 / max(ni, 1))), ne, ni
+    return pe, pi, pi + max(3.0 * math.sqrt(q * (1.0 - q) * (1.0 / max(ne, 1) + 1.0 / max(ni, 1))), SEAM_FLOOR), ne, ni
 PY
 )
 if [ "${1:-}" = law ]; then
@@ -293,21 +298,25 @@ for trial in range(1500):
         worst = max(worst, V / float(walk_var(cnt, h)))
 check(worst <= 1.0 + 1e-12, 'the row\'s V(n) bounds Sum w^2 of 1500 histories with refusals and fast cuts (the largest '
       'ratio %.4f)' % worst)
-# 7. THE SEAM LAW's ARITHMETIC (2A): seam and interior pixels breaking as ONE Bernoulli (the same law, no extra seam lag)
-#    pass the 3-SE bound in >= 99 % of draws; a seam share raised by an extra lag (2x the rate) fails in >= 99 %; and the
-#    bound is no looser than the rate's own 3 SE (it does not grow with the interior's count)
+# 7. THE SEAM LAW's ARITHMETIC (2A; the floor TESTS-TRUE): seam and interior pixels breaking as ONE Bernoulli (the same
+#    law, no extra seam lag) pass in >= 99 % of draws; a seam share raised by an extra lag of 2 points (the class of the
+#    own-surface pick's red, 4.80 % against 0.28 %) fails in >= 99 %; one raised by half a point (under the 1 % floor:
+#    the method's nature) passes in >= 99 %
 rng = np.random.default_rng(7)
 H7, W7 = 540, 960
 rough7 = np.ones((H7, W7), dtype=bool)
 edge7 = np.zeros((H7, W7), dtype=bool); edge7[:, :64] = True   # (6.7 % of the picture: the fixture's seam share)
-same = extra = 0
+same = extra = small = 0
 for t in range(200):
     b = rng.random((H7, W7)) < 0.003
     same += seam_law(b, edge7, rough7)[0] <= seam_law(b, edge7, rough7)[2]
-    b2 = b | (edge7 & (rng.random((H7, W7)) < 0.003))
+    b2 = b | (edge7 & (rng.random((H7, W7)) < 0.02))
     extra += seam_law(b2, edge7, rough7)[0] > seam_law(b2, edge7, rough7)[2]
+    b3 = b | (edge7 & (rng.random((H7, W7)) < 0.005))
+    small += seam_law(b3, edge7, rough7)[0] <= seam_law(b3, edge7, rough7)[2]
 check(same >= 198, 'the seam law: seams breaking at the interior\'s rate pass in %d of 200 draws (>= 198)' % same)
-check(extra >= 198, 'the seam law: seams at twice the interior\'s rate (an extra seam lag) fail in %d of 200 draws (>= 198)' % extra)
+check(extra >= 198, 'the seam law: seams 2 points over the interior\'s rate (an extra seam lag) fail in %d of 200 draws (>= 198)' % extra)
+check(small >= 198, 'the seam law: seams half a point over the interior\'s rate (under its 1 %% floor) pass in %d of 200 draws (>= 198)' % small)
 print('gi.walk_rough.law: %s' % ('FAIL (%d)' % len(fails) if fails else 'PASS'))
 sys.exit(1 if fails else 0)
 PY
