@@ -8,10 +8,23 @@
 # with the camera.
 # THE RAY'S OWN PICTURE R WITH NO MODE (PHOTON-7-9A: the reflection has none): the test arm reflect.screenOff (the lead's
 # ruling; latched per frame, set by no product frame) - the hybrid's screen half gives no answer, the ray's hits shaded as
-# shipped - for 8 frames at the pose, then 8 frames off (B): the base's Both/Rays pairing. THE CONTROL: R taken twice (the
-# arm on, off for 8 frames, on again) agrees within a code on the mirror - a reference that moved between its two takes is
-# no reference (a camera cut's frame failed exactly this: spikes/photon-7-9a/mirror_blend/). The world is held (the arm
-# gi.freeze 2: no GI cache works, the reflections run live) so nothing but the screen's share moves.
+# shipped - SETTLED at the pose, then the arm off and settled (B): the base's Both/Rays pairing. THE CONTROL: R taken twice
+# (the arm on, off for 8 frames, on again) agrees within a code on the mirror - a reference that moved between its two
+# takes is no reference (a camera cut's frame failed exactly this: spikes/photon-7-9a/mirror_blend/). The world is held (the
+# arm gi.freeze 2: no GI cache works, the reflections run live) so nothing but the screen's share moves.
+# EVERY SHOT IS A SETTLED PICTURE OF ITS ARM, taken on the engine's published rest (the lab's `rest`: GiStatus::giAtRest),
+# never a fixed count of frames after a toggle: the arm is in the reflection's rest key (OgreRayQuery.cpp:8085, :8090-8101),
+# so each toggle (and each camera move) restarts the rest, and a texel with a moving history then EASES from that history -
+# the previous arm's picture - to its rest mean over 2N rest samples (jah_reflect_rest.glsl:62-85, jahRestAnswer), at least
+# one a frame, so 2N rest frames bound it (OgreRayQuery.cpp:10291-10295, reflectRestPastHandOver; N = reflectRestLength of
+# the window, 19 here: 38 frames). giAtRest holds only past that hand-over (PhotonGi.cpp:1341-1350): every mirror texel then
+# shows its rest mean, a function of the pose and the arm alone - the picture this law is about (a take inside the hand-over
+# mixes in the other arm's picture, and the control reads it: 1,149 / 794 / 631 px at 8 frames). THE BOUND: 120 frames a
+# take (3x the 38-frame hand-over: the gather's own hand-over, N, runs inside it from the same stop); a rest not reached by
+# then is `LAB REFUSED rest`, the row's named FAIL. The freeze holds the world AS IT STANDS (no card decision, capture or
+# cascade work runs under it: PhotonGi.cpp:4280-4282, :9610-9614), so the world is primed TO ITS REST before it is frozen
+# (`rest 600`: gi.walk_rough's rest came at 172-245 frames after a pose change, labsession.cpp:1040) - else a reader's
+# owed work would never be served and no take could rest.
 # THE LAW, read on the hybrid (B) against the ray's picture (R) at the same pose: the mirror is deterministic (the centre
 # ray, no noise of its own), so the screen's share E = B - R is exactly 0 where the ray answers alone and
 # vouch x (screen - ray) inside the fade. Its step between neighbouring pixels is then at most |screen - ray| x the
@@ -27,8 +40,8 @@
 # poses of a slow pan (the camera 3 m up, 1.2 / 1.5 / 1.8 m to the side, looking down at photon-glass's mirror on the
 # far wall: incidence near 28 degrees, where the camera-reversal fade crosses one half inside the mirror).
 # THE BASE (the fixed coin, measured on this pan): red - the seam runs across the mirror's lower half at every pose.
-# jahlab at 960x540; one session: a 60-frame prime, then per pose
-# 8 frames under reflect.screenOff (R), 8 without, 8 under it again (the control R'), then 8 without (B) - 156 frames.
+# jahlab at 960x540; one session: the prime to the world's rest, then per pose reflect.screenOff on to its rest (R), 8
+# frames without, on again to its rest (the control R'), then off to its rest (B).
 # usage: mirror_blend.sh <jahlab> <work dir>
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}
@@ -37,15 +50,15 @@ rm -rf "$WD"; mkdir -p "$WD"
 {
     echo 'routes gather reflection store'   # THE ROUTE (URGENT #177): judged on the first frame, the store by the 16th
     echo 'camera 1.5,3.0,1.0,0,0.8,-4'
-    echo 'frames 60'
+    echo 'rest 600'
     echo 'arm gi.freeze 2'
     for x in 1.2 1.5 1.8; do
         echo "camera $x,3.0,1.0,0,0.8,-4"
-        echo 'arm reflect.screenOff 1'; echo 'frames 8'; echo "shot r$x"
+        echo 'arm reflect.screenOff 1'; echo 'rest 120'; echo "shot r$x"
         echo 'arm reflect.screenOff 0'; echo 'frames 8'
-        echo 'arm reflect.screenOff 1'; echo 'frames 8'; echo "shot q$x"
+        echo 'arm reflect.screenOff 1'; echo 'rest 120'; echo "shot q$x"
         echo 'arm reflect.screenOff 0'
-        echo 'frames 8'; echo "shot b$x"
+        echo 'rest 120'; echo "shot b$x"
     done
     echo 'quit'
 } > "$WD/pan.lab"
@@ -54,6 +67,7 @@ sed -i '1i row aaDesktop 0' "$WD/pan.lab"   # the GI's own picture, before the A
     > "$WD/pan.log" 2>&1
 rc=$?
 [ $rc -eq 0 ] || { echo "FAIL: jahlab exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR' "$WD/pan.log" | head; exit 1; }
+grep -E '^LAB (REST|END)' "$WD/pan.log"   # the waits the takes took (the prime's, then R, R', B per pose)
 python3 -I - "$WD/data/shots" <<'PY'
 import math, os, sys
 import numpy as np
