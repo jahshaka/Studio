@@ -727,6 +727,15 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
         // wrong one here: it pins the shot to the on-screen view's MEASURED exposure,
         // which is a temporal filter's state, and a fence may not depend on one.
         // Viewport is deterministic by construction (`resetExposureHistory`).
+        // MEASURING ARM (settle-a, the lead's measure; one card job, reverted by its own commit): the still poses' shots
+        // under the reflection's raw-sample reference (reflect.restReference), each to the settle's cap
+        const bool referenceArm = qEnvironmentVariableIsSet("JAHSHAKA_SELFTEST_REFLECT_REFERENCE");
+        if (referenceArm) {
+            const ScriptResult r = scripting->evaluate(QStringLiteral("engine.arm('reflect.restReference', 1)"),
+                                                       QStringLiteral("selftest-reference-arm"), true, 0, ScriptRunPolicy::Off);
+            std::fprintf(stderr, "engine-selftest: REFERENCE ARM - reflect.restReference %s\n", r.ok ? "ON" : "REFUSED");
+            if (!r.ok) return 1;
+        }
         const QString b1Png = taggedPath(outPng, QStringLiteral("B1"));
         settleShotIfGathering(window);
         QImage imgB1 = window.viewport()->takeScreenshot(256, 256,
@@ -736,7 +745,7 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
                          qPrintable(b1Png));
             return 1;
         }
-        if (!reportShotSettle(window, "pose B1")) return 1;
+        if (!reportShotSettle(window, "pose B1") && !referenceArm) return 1;
         const QString hashB1 = fileSha256(b1Png);
         std::fprintf(stderr, "engine-selftest: pose B1 (rays) sha256 %s (%s)\n",
                      qPrintable(hashB1), qPrintable(b1Png));
@@ -764,7 +773,7 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
                          qPrintable(moverPng));
             return 1;
         }
-        if (!reportShotSettle(window, "pose mover")) return 1;
+        if (!reportShotSettle(window, "pose mover") && !referenceArm) return 1;
         const QString hashMover = fileSha256(moverPng);
         std::fprintf(stderr, "engine-selftest: pose mover sha256 %s (%s)\n",
                      qPrintable(hashMover), qPrintable(moverPng));
