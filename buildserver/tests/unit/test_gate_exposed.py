@@ -1,7 +1,9 @@
-"""GATE-EXPOSED (c): THE PRICE STEP's DOOR ROW (Service.land after the check). A row the lead's check record names in `own_door`
-(a changed row of a tests-only range: the lead's spec.py) that is RED at the check leaves the UNPRICED stop and is said owed to
-the landing that greens it - the land gate's C4 door judged its red; a door row that is not red, and a record with no `own_door`,
-take today's path byte for byte. Fed check records through test_price_step's toy land loop - nothing of the box.
+"""GATE-EXPOSED (c): THE PRICE STEP's DOOR ROW (Service.land after the check); and the lead's RULING 2: a test job's judgement
+of an own red through the land gate's one door, gate.exposed (TheTestJobsJudgement). A row the lead's check record names in
+`own_door` (a changed row of a tests-only range: the lead's spec.py) that is RED at the check leaves the UNPRICED stop and is
+said owed to the landing that greens it - the land gate's C4 door judged its red; a door row that is not red, and a record
+with no `own_door`, take today's path byte for byte. Fed check records through test_price_step's toy land loop - nothing
+of the box.
 Run: python3 -I -B -m unittest discover -s buildserver/tests/unit"""
 import os
 import sys
@@ -11,6 +13,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_price_step as tps  # noqa: E402   (its toy land loop; it sets the toy local root first)
 import jobd  # noqa: E402
+import jobs  # noqa: E402
 
 DOOR_LINE = ("UNPRICED m.row: an exposed defect's row (the lead's record: own_door) - its price is owed to the landing that "
              "greens it")
@@ -61,6 +64,51 @@ class TheDoorRow(unittest.TestCase):
         # (an EMPTY own_door - a lone ordinary lane, or a batch - reads the same)
         E = self.land(check(own_door=[]))
         self.assertEqual((E["head"], E["body"], E["state"]), (L["head"], L["body"], L["state"]))
+
+
+class TheTestJobsJudgement(unittest.TestCase):
+    """jobd.declared_judged (a test or six job's reds): an own red of the record's `own_door` is judged by the land gate's ONE
+    door, gate.exposed (the lead's RULING 2) - patched here (create: lead main's gate.py has none before the lead half), so the
+    toy reads which function the server calls and with what, never a second judge"""
+    DECL = {"m.row.seam": {"line": 30, "stage": "1.13", "band": {"law": "seam_pairs", "lo": 1.0, "hi": 1.0, "unit": "pairs"}}}
+
+    def judged(self, rec, answer=None):
+        import gate
+        calls = []
+
+        def exposed(P, r, declared, tree, tip, frm=None):
+            calls.append((r, declared, tree, tip, frm))
+            if answer is None:
+                raise AssertionError("the door ran")
+            return answer
+        with mock.patch.object(jobd, "committed_declared", return_value=dict(self.DECL)), \
+                mock.patch.object(jobd, "tips", return_value={"studio": "t" * 40}), \
+                mock.patch.object(gate, "exposed", side_effect=exposed, create=True):
+            return jobd.declared_judged("/t", rec), calls
+
+    def rec(self, **more):
+        r = {"reds": ["m.row"], "own": ["m.row"], "own_door": ["m.row"]}
+        r.update(more)
+        return {k: v for k, v in r.items() if v is not None}
+
+    def test_a_door_row_the_door_passes_is_not_the_jobs_red(self):
+        out, calls = self.judged(self.rec(), (True, ["  red m.row: an EXPOSED defect ..."]))
+        self.assertEqual(out, {"m.row": None})
+        self.assertEqual(calls, [("m.row", self.DECL, "/t", "t" * 40, None)])
+        head, _ = jobs.test_verdict(1, {"reds": ["m.row"], "exit": 1}, declared=out)
+        self.assertEqual(head, "PASS")
+
+    def test_a_door_row_the_door_refuses_is_the_jobs_red(self):
+        out, _ = self.judged(self.rec(), (False, "2 red verdicts (m.row.control, m.row.seam): the door passes EXACTLY ONE"))
+        self.assertEqual(out, {"m.row": "2 red verdicts (m.row.control, m.row.seam): the door passes EXACTLY ONE"})
+        self.assertEqual(jobs.test_verdict(1, {"reds": ["m.row"], "exit": 1}, declared=out)[0], "RED")
+
+    def test_an_own_red_outside_the_door_is_todays_red(self):
+        for rec in (self.rec(own_door=None), self.rec(own_door=[]), self.rec(own_door=["other.row"])):
+            with self.subTest(rec=rec):
+                out, calls = self.judged(rec)   # (the door patched to raise: it never runs)
+                self.assertEqual((out, calls), ({}, []))
+                self.assertEqual(jobs.test_verdict(1, {"reds": ["m.row"], "exit": 1}, declared=out)[0], "RED")
 
 
 if __name__ == "__main__":

@@ -62,7 +62,9 @@ the diff`.
 - `PASS`: go on (a `land` PASS = landed: hand back).
 - `RED`: fix the named row of YOUR code; the fix's diff re-read; submit again. (A `test` or `six` job is never RED for a row
   declared in lead main's committed `SPECS/OPEN_REDS.md` that the land gate's own judgement passes - inside its Band: such a
-  row is named `DECLARED` in a PASS. A SKIPPED row is not a run row: a selection whose every row skipped is NO VERDICT.)
+  row is named `DECLARED` in a PASS; nor for its own row the call record names in `own_door` that the land gate's one door,
+  `gate.exposed`, passes - an exposed defect's one banded red verdict. A SKIPPED row is not a run row: a selection whose
+  every row skipped is NO VERDICT.)
 - `NO VERDICT: the tree moved (...)`: you committed while it waited - submit again. Any other NO VERDICT (the owner's instance
   lives, the service is down, a timeout cold) is NOT a red: carry on with what needs no job and write it in your `SERVER:` line.
   `NO VERDICT: prices: the lane's own row(s) with no price at their version: <rows>` (a `land`): run each at your tip -
