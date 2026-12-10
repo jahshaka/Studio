@@ -31,9 +31,11 @@
 # commits, the voxels their delta injections lit (the slab's + the changed direct set) against the cascade, the cells
 # the direct was computed over and one pass covered, the lag; and the frames a commit waited for its shader.
 # THE ROW ASSERTS ONLY ITS OWN LAWS (the bars are set by the stages that improve the numbers; the base is below):
-#   (L1) FROZEN = FROZEN: the second frozen walk byte-equal to the first on every frame - the first with the gather's
+#   (L1) FROZEN = FROZEN: the second frozen walk equal to the first on every frame - the first with the gather's
 #        history readback (its dump), the second without (dumprgb): the readback changes no picture;
-#   (L2) THE ARMS START EQUAL: the converged hold before the walk byte-equal live vs frozen (one warm cache: AB G10);
+#   (L2) THE ARMS START EQUAL: the converged hold before the walk equal live vs frozen (one warm cache: AB G10);
+#        "equal" is BYTE-EQUAL for the court and the area (their arms replay one frame count, no hold waited) and THE
+#        TWO-HOLDS LAW for the glass, whose arms each walk from their own hold (TESTS-TRUE; walk_m1.py --two-holds);
 #   (L3) THE CLASSES COVER THE COUNTED PIXELS: no pixel M1 counts is unclassified, and every pair has its class map
 #        (--classes: an environment's map is the law, never vacuous - PHOTON-7 stage 0's read R5).
 # THE BASE (PHOTON-7 stage 0, irisgl b0371442, Epic, 960x540, warm, clocks unlocked; M1 mean / p99 / share > 1 code;
@@ -181,11 +183,13 @@ if [ "$MODE" = "--area" ]; then
 fi
 SETTLE=160    # the court: its cards' last relight at frame 127 + the gather's 17-frame hold, rounded up (PHOTON-7 10-2: the
               # card-to-card re-listing's rounds at 4 cards a frame, the RGBA16F store's quantum - was the GI's rest at 80)
-# the glass: every reader HELD before a walk (the door's freeze precondition; the header says why). THE THREE ARMS START
-# ON ONE FRAME (L2: their first frames byte-equal): the predicate is read back with a lag, so a wait on it ends a frame
-# apart between sessions (measured: live 828, frozen 827 - 2,712 px apart). So the LIVE arm waits on it, `rest 1200
-# held`, then 4 frames more (the read-back's bound: ScreenProbeGather.h kReaderStaleFrames, the 3 frames in flight + the
-# cache's one frame late), and records n + 4; the frozen arms replay exactly that count - held there by construction.
+# the glass: every reader HELD before a walk (the door's freeze precondition; the header says why). EACH ARM WALKS FROM
+# ITS OWN HOLD (TESTS-TRUE): `rest 1200 held`, then 4 frames more (the read-back's bound: ScreenProbeGather.h
+# kReaderStaleFrames, the 3 frames in flight + the cache's one frame late). The held picture is a function of the
+# session's sample history - the hold lands where each session's stop lands (OPEN_REDS gi.walk_glass.frozen: 465 vs
+# 449) - so the arms' starts and the two frozen walks are TWO HOLDS, judged by the two-holds law (walk_m1.py
+# --two-holds, lamp_step_held.sh's LAW 1 and LAW 2), never byte for byte; the old replay of the live arm's count (n + 4)
+# put a frozen arm's walk before its own hold ("the reflection not held: rest 341") and is deleted.
 GSETTLE="rest 1200 held
 frames 4"
 if [ "$MODE" = "--court" ]; then
@@ -209,28 +213,24 @@ restore_cache() {   # the frozen walks: the live walk's primed cache bytes in th
 if [ "$MODE" = "--glass" ]; then   # gi.walk_glass: the session (the usage above)
     . "$HERE/../support/session.sh" gi.walk_glass
     glass_live() {   # the prime and the live walk (the hitch law's clocks, alone)
-        local n
-        SNAP_SAVE="$WD/cache.snap" glass_walk live || return 1
-        n=$(sed -n 's/^LAB REST after \([0-9]*\) frames.*/\1/p' "$WD/glass-live.log" | head -1)
-        [ -n "$n" ] || { echo "FAIL: the live arm's rest count is missing"; return 1; }
-        GSETTLE=$((n + 4))
-        echo "gi.walk_glass.live: the arms' settle $GSETTLE frames (rest $n + 4)"
+        SNAP_SAVE="$WD/cache.snap" glass_walk live
     }
-    glass_frozen() {   # the frozen walk, then M1 (live against frozen)
+    glass_frozen() {   # the frozen walk, then M1 (live against frozen) and L2 by the two-holds law
         PRIME=0
         restore_cache || return 1
         glass_walk frozen || return 1
         python3 -I "$HERE/walk_m1.py" "$WD/data/stillness" glass glass-live glass-frozen \
-            --tsv "$WD/data/stillness/glass-live.tsv" --classes > "$WD/glass-m1.out" 2>&1
+            --tsv "$WD/data/stillness/glass-live.tsv" --classes \
+            --two-holds "$WD/glass-live.log,$WD/glass-frozen.log" > "$WD/glass-m1.out" 2>&1
         local rc=$?
         cat "$WD/glass-m1.out"
         return $rc
     }
-    glass_frozen2() {   # the second frozen walk, then L1 (byte for byte)
+    glass_frozen2() {   # the second frozen walk, then L1 by the two-holds law
         restore_cache || return 1
         glass_walk frozen2 || return 1
         python3 -I "$HERE/walk_m1.py" "$WD/data/stillness" glass glass-live glass-frozen glass-frozen2 --l1-only \
-            > "$WD/glass-l1.out" 2>&1
+            --two-holds "$WD/glass-frozen.log,$WD/glass-frozen2.log" > "$WD/glass-l1.out" 2>&1
         local rc=$?
         cat "$WD/glass-l1.out"
         return $rc

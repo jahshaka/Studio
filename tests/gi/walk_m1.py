@@ -8,7 +8,7 @@ the GI's stepping): per class the mean, the 99th percentile and the share over o
 The geometry (distance, test, classes, cameras) is the live walk's: the two walks share the camera path and the scene.
 
 usage: walk_m1.py <dump root> <scene> <live> <frozen> [<frozen2>] [--parts name:first:last,...] [--tsv <live tsv>]
-                  [--classes] [--l1-only]
+                  [--classes] [--l1-only] [--two-holds <log>[,<log>...]]
   <dump root>/dump-<name>/<name>-tNNN.{rgb,dist,flg,gsize,cls} and <name>-cams.txt (the stillness door's dump);
   --parts splits the pairs (by the index of the pair's newer frame) into named parts (Bistro: the walk, the fly);
   --tsv: the live walk's stillness TSV - the hitch law and the frame clock over its moving frames;
@@ -22,6 +22,17 @@ Prints the scene's lines; exits 1 on a broken instrument law (walk.sh asserts):
   (L2) THE ARMS START EQUAL: the trail's first frame (the converged hold before the walk) byte-equal live vs frozen - both
        booted on one warm shader cache (AB G10: a cold boot draws other variants on vertical silhouettes);
   (L3) THE CLASSES COVER THE COUNTED PIXELS: no pixel M1 counts is unclassified (--classes: the map exists on every pair).
+  --two-holds <log>[,<log>...] (gi.walk_glass; TESTS-TRUE, the audit spikes/photon-audit/5-tests.md section 5): L1 and L2
+  compare TWO HOLDS - each arm walks from ITS OWN published hold, and the engine's held picture is a function of its
+  sample history (the hold lands where each session's stop lands: OPEN_REDS gi.walk_glass.frozen, 465 vs 449), so the
+  byte-equal laws asked two histories for one picture. THE TWO-HOLDS LAW (rtreflect/lamp_step_held.sh:13-28, LAW 1 and
+  LAW 2, derived there): two holds at equal inputs differ by (i) the store's band, zg = 2 B x 0.01 x g codes, B the
+  largest band the sessions (the logs) PUBLISH (tests/support/store_band.py), (ii) the stop's standard error, s = 1
+  code (both holds draw the same seed's rest sequence index for index: two means of one sequence at counts v1 < v2
+  differ with SD <= SE sqrt(1 - v1 / v2) <= the stop's SE), (iii) one 8-bit rounding: LAW 1 every pixel |A - B| <=
+  floor(zg + sqrt(2 ln N) s) + 1, N the pixels judged (L1: every frame of the walk, one family); LAW 2 at each
+  picture the share over floor(zg + 3 s) + 1 codes <= 0.27 % (the two-sided 3-sigma tail). A frozen walk takes no
+  sample, so its frames carry its hold's difference and nothing more.
 """
 import json, math, os, sys
 import numpy as np
@@ -31,7 +42,7 @@ def opt(name):
     if name in args:
         k = args.index(name); v = args[k + 1]; del args[k:k + 2]; return v
     return None
-parts_arg, tsv_path = opt('--parts'), opt('--tsv')
+parts_arg, tsv_path, two_holds_logs = opt('--parts'), opt('--tsv'), opt('--two-holds')
 want_classes = '--classes' in args
 if want_classes: args.remove('--classes')
 l1_only = '--l1-only' in args
@@ -56,21 +67,66 @@ def raw(name, i):
     p = os.path.join(d(name), '%s-t%03d.rgb' % (name, i))
     return open(p, 'rb').read() if os.path.exists(p) else None
 
-# (L1) frozen = frozen, (L2) the arms start equal
+# (L1) frozen = frozen, (L2) the arms start equal - byte for byte, or (--two-holds) by THE TWO-HOLDS LAW
+holds = None
+if two_holds_logs is not None:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'support'))
+    import store_band
+    bands = []
+    for p in two_holds_logs.split(','):
+        b = store_band.published_band(open(p).read()) if os.path.exists(p) else None
+        if b is None:
+            print('FAIL: (L1/L2) %s: the session %s published no band (the lab\'s status "band"): the two-holds law '
+                  'cannot be judged' % (scene, os.path.basename(p)))
+            sys.exit(1)
+        bands.append(b)
+    holds = store_band.display_term(max(bands))
+    print('%s (L1/L2) THE TWO-HOLDS LAW: the store\'s band B %.5f q (the largest over %d sessions): zg = 2 x B x 0.01 x %.1f '
+          '= %.2f codes, s = 1 code' % (scene, max(bands), len(bands), store_band.G_MAX, holds))
+def held_pair(what, pics, n_family):
+    """THE TWO-HOLDS LAW on pairs of pictures (lists of (a, b)): LAW 1 the max over every pixel <= floor(zg + sqrt(2 ln
+    N) s) + 1, N the family's pixels; LAW 2 at each picture the share over floor(zg + 3 s) + 1 <= 0.27 %"""
+    s = 1.0
+    bound1 = int(math.floor(holds + math.sqrt(2.0 * math.log(n_family)) * s)) + 1
+    code2 = int(math.floor(holds + 3.0 * s)) + 1
+    worst, tails = 0, []
+    for a, b in pics:
+        dd = np.abs(a.astype(np.int16) - b.astype(np.int16)).max(axis=2)
+        worst = max(worst, int(dd.max()))
+        tails.append(float((dd > code2).mean()))
+    print('%s %s: LAW 1 max |A - B| %d codes (bound floor(%.2f + sqrt(2 ln %d) x 1) + 1 = %d); LAW 2 the share over %d '
+          'codes worst %.4f %% (bar 0.27 %%) over %d picture(s)' % (scene, what, worst, holds, n_family, bound1, code2,
+                                                                   100.0 * max(tails), len(pics)))
+    out = []
+    if worst > bound1: out.append('%s: LAW 1, every pixel within %d codes: max %d' % (what, bound1, worst))
+    bad = sum(1 for t in tails if t > 0.0027)
+    if bad: out.append('%s: LAW 2, <= 0.27 %% of the pixels over %d codes: broken on %d picture(s), worst %.4f %%'
+                       % (what, code2, bad, 100.0 * max(tails)))
+    return out
 if frozen2:
-    differ = []
-    for i in frames:
-        a = raw(frozen, i)
-        if a is None or a != raw(frozen2, i): differ.append(i)
-    print('%s (L1) frozen vs frozen: %d of %d frames differ%s' % (scene, len(differ), len(frames),
-          (' (first t%03d)' % differ[0]) if differ else ''))
-    if differ: fails.append('(L1) %s: the two frozen walks differ on %d frames (first t%03d)' % (scene, len(differ), differ[0]))
+    if holds is not None:
+        pics = [(rgb(frozen, i), rgb(frozen2, i)) for i in frames]
+        if any(a is None or b is None for a, b in pics):
+            fails.append('(L1) %s: a frozen walk\'s frame is missing' % scene)
+        else:
+            fails += ['%s ' % scene + f for f in held_pair('(L1) frozen vs frozen2, every walk frame', pics,
+                                                                 len(pics) * W * H)]
+    else:
+        differ = []
+        for i in frames:
+            a = raw(frozen, i)
+            if a is None or a != raw(frozen2, i): differ.append(i)
+        print('%s (L1) frozen vs frozen: %d of %d frames differ%s' % (scene, len(differ), len(frames),
+              (' (first t%03d)' % differ[0]) if differ else ''))
+        if differ: fails.append('(L1) %s: the two frozen walks differ on %d frames (first t%03d)' % (scene, len(differ), differ[0]))
 if l1_only:
     for f in fails: print('FAIL: %s' % f)
     sys.exit(1 if fails or not frozen2 else 0)
 a0, b0 = rgb(live, frames[0]), rgb(frozen, frames[0])
 if a0 is None or b0 is None:
     fails.append('(L2) %s: the trail\'s first frame is missing' % scene)
+elif holds is not None:
+    fails += ['%s ' % scene + f for f in held_pair('(L2) the arms\' held start, live vs frozen', [(a0, b0)], W * H)]
 else:
     n0 = int((np.abs(a0.astype(np.int16) - b0.astype(np.int16)).max(axis=2) > 0).sum())
     print('%s (L2) the arms\' first frame (the converged hold): %d px differ live vs frozen' % (scene, n0))
