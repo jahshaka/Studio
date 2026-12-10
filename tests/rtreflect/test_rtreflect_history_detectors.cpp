@@ -13,7 +13,7 @@
 //       (held) one by no more than the LAG LAW allows per pixel (slideLaw, PHOTON-7-9A stage 2).
 //
 // FIXTURES (High, rays on, 384 x 216):
-//   (a) a glossy metal floor (perceptual roughness 0.2 - above the mirror ramp, where the
+//   (a) a glossy metal floor (perceptual roughness 0.2 - above the mirror floor, where the
 //       mean HAS a memory; a true mirror takes every sample whole) reflecting a matte box
 //       lit by one lamp; the lamp's intensity doubles at frame 40. The floor patch where
 //       the box is reflected AND THE BOX'S OWN PATCH - THE REFLECTION'S SOURCE, the shaded

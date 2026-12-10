@@ -526,9 +526,9 @@ int main(int argc, char **argv)
     // (Second reader, H1.) The temporal mean exists for VARIANCE, and a mirror
     // has none: every sample is the same ray. If the mean kept its memory there,
     // a pan would drag the reflection of where the camera used to be across the
-    // wall for as long as the mean remembers. The mirror ramp (PHOTON-7 stage 6,
-    // jah_reflect_draw.glsl) takes the lobe's centre ray where its footprint is
-    // under a texel and gives it ONE frame of memory, so one frame after a pan a
+    // wall for as long as the mean remembers. The draw from the surface
+    // (jah_reflect_draw.glsl) takes a mirror's centre ray (roughness 0, the
+    // packing floor) and gives it ONE frame of memory, so one frame after a pan a
     // mirror must already match a fresh render of the same pose.
     {
         const Vec3 eye(0.0f, 2.0f, -6.0f);
