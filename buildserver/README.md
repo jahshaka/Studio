@@ -68,7 +68,9 @@ the diff`.
   `NO VERDICT: prices: the lane's own row(s) with no price at their version: <rows>` (a `land`): run each at your tip -
   `test --repeat 1 --rows <row>` (never served; a PASS with no compile in its frames is its price, a PASS that compiled in its
   frames is judged at its own seconds when within its budget) - then `land` again. A row named `(compiled in its frames, over
-  its budget)` compiles on every run: make it fit its budget with its compile, or declare it COLD.
+  its budget)` compiles on every run: make it fit its budget with its compile, or declare it COLD. A row the check's record
+  names in `own_door` (the lead's: a changed row of a tests-only range) that is RED there is never in that stop: the land gate's
+  C4 door judged its red, and the step says `UNPRICED <row>: an exposed defect's row ... owed to the landing that greens it`.
 - `REFUSED: CODE ...`: fix your code, `land` again. `REFUSED: the lane claimed a fix it did not make ...`: a red your spec
   CLAIMS (`spec.sh claim`) is still red, its row did not run, or (a `<row> (over its budget)`) its row is still OVER or the price
   step answered none - fix it or drop the claim, `land` again. (A check record with no `own`: every row the check selected is
