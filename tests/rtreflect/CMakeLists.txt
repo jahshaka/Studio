@@ -76,27 +76,6 @@ set_tests_properties(rtreflect.history_detectors PROPERTIES ENVIRONMENT "QT_QPA_
 set_tests_properties(rtreflect.history_detectors PROPERTIES JAHSHAKA_TEST_FRAMES 578)
 jah_ship_row(rtreflect.history_detectors)   # THE SHIP SET: PHOTON-5's end-to-end row (the lead's promotion at the merge)
 
-# rtreflect.slew_law (REDS-C8, the lead's rulings 8' and 19) - THE SHOWN PIXEL's WALK MOVES WHAT IS SHOWN BY AT MOST ONE
-# DISPLAYED CODE A FRAME IN EVERY CHANNEL, AND ARRIVES: the shipped jahWalkStep (jah_reflect_walk.glsl, the walk's) through
-# Engine::giLaw's test-only job (rq_slew_law.comp), walked frame by frame on the half store against the tonemap pass's
-# colour path ported as the oracle, greys and colours (test_slew_law.cpp says the laws). An engine fixture: one dispatch
-# a frame of the walks.
-add_executable(test_slew_law test_slew_law.cpp)
-set_target_properties(test_slew_law PROPERTIES
-    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
-    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-    BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
-    INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
-target_compile_definitions(test_slew_law PRIVATE
-    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
-    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
-target_link_libraries(test_slew_law PRIVATE JahshakaEngine)
-add_dependencies(test_slew_law JahshakaEngineMedia)
-jah_gpu_row(rtreflect.slew_law CLASS engine FRAMES 2 COMMAND test_slew_law
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(rtreflect.slew_law PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
-
 # rtreflect.emitters — THE EMITTER TABLE (PHOTON-7 stage 11, 11-1a): the reflection's NEE targets as the hit table carries
 # them - seven emissive pillars are seven targets (their row's radiance bit for bit, their world box's sphere, ordered by
 # slot); a move is no new set; the pillars dark are zero (the negative control); the tier's cap keeps the brightest and
@@ -378,6 +357,17 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/still_after_stop_path path
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.still_after_stop.hold rtreflect.still_after_stop.path PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.stop_no_step (the settle rebuild, sub-step A) - THE FRAME THE CAMERA STOPS SHOWS NO STEP BEYOND THE
+    # ESTIMATOR's OWN PUBLISHED ERROR: still_after_stop's walk on photon-glass, every frame from the stop to 40 after the
+    # rest's first, per reflection-answered pixel |frame(k) - frame(k - 1)| <= 3 SE + 1 code (SE the moving mean's at the
+    # stop), the breaking share <= 1 % (stop_no_step.sh says the law and its controls). 960x540; one session (LAB END:
+    # 232 + its 60-frame window).
+    jah_gpu_row(rtreflect.stop_no_step CLASS engine FRAMES 292
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/stop_no_step.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/stop_no_step
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.stop_no_step PROPERTIES TIMEOUT 60 LABELS "engine")
+    jah_builds(none ROWS rtreflect.stop_no_step)   # (jahlab, its command's binary, alone)
     # rtreflect.lamp_step_held ONE SESSION, A VERDICT PER PROOF (TEST-COST-1 B2; tests/support/session.sh): ref (the
     # reference session + its own laws), then step (the step session's laws + (e); NOT RUN behind ref) - each by its split
     # row's name (call 8). 1,222 + 1,437 frames.
@@ -513,45 +503,14 @@ if(TARGET jahlab)
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror_moving moving
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.flat_mirror.moving PROPERTIES TIMEOUT 60 LABELS "engine")
-    # rtreflect.release_no_pop (REDS-C8, the lead's rulings 1, 4 and 15) - A REST's RELEASE DOES NOT POP, AND ITS RE-REST IS
-    # NO SLOWER THAN THE REST: photon-sealed at sky_invariant's view, one stillness window from the stop, two cases (the room
-    # as built; the lamp at 100x with the mirror white); a rest that saw an input owed releases on the frame it would hold
-    # (every texel re-rests on the settled inputs), across the release and the re-rest the shown picture moves by at most
-    # one code a frame (the shown pixel's walk), and the re-rest takes no more frames than the rest it replaces - with its
-    # controls: a release ran, and the view holds after it in the window (release_no_pop.sh says the laws). The picture
-    # judged is the AA's input (`row aaDesktop 0`, the lead's ruling 7: SMAA's edge amplification is U.6's). 960x540; two
-    # sessions, FRAMES counted from the run (LAB END: 654 + 814).
-    jah_gpu_row(rtreflect.release_no_pop CLASS engine FRAMES 1468
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/release_no_pop.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/release_no_pop
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.release_no_pop PROPERTIES TIMEOUT 60 LABELS "engine")
-    # rtreflect.release_no_pop.pane (REDS-C8, the lead's ruling 23) - the release behind a plain alpha-blended box (a = 0.25)
-    # is walked: a blended surface keeps the composite's alpha (only particles and billboards mark coverage).
-    jah_gpu_row(rtreflect.release_no_pop.pane CLASS engine FRAMES 683
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/release_no_pop.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/release_no_pop_pane pane
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.release_no_pop.pane PROPERTIES TIMEOUT 60 LABELS "engine")
-    # rtreflect.walk_real_change.step / .particles (REDS-C8, the lead's rulings 17 (i), 17'' and 20 (a)) - A REAL CHANGE IS
-    # NEVER LAGGED BY THE SHOWN PIXEL's WALK (rq_reflect_walk.comp), one case a row: .step - the lamp stepped 4x mid-walk
-    # shows on the mirror in its first frame (> 1 code) and the walk stays off until the rest stops again; .particles - an
-    # emitter playing before the mirror at rest (the bloom off) is never walked nor smeared and the release fires under it
-    # (the coverage mark, ruling 22'); a frozen session measures the step a cover leaves unwalked; .clocked - a scrolling
-    # material keeps the wait (the walk never runs, the release waits).
-    # walk_real_change.sh says the laws and controls. The AA's input judged (`row aaDesktop 0`). 960x540; FRAMES from the runs.
+    # rtreflect.walk_real_change.step (REDS-C8, the lead's ruling 17 (i); re-stated by the settle rebuild, sub-step A: the
+    # shown answer IS the reflection's accumulator, no walk, no hold on the displayed colour) - A REAL CHANGE SHOWS IN ITS
+    # FIRST FRAME: the lamp stepped 4x with the mirror at rest moves the mirror by more than one code on the light's frame
+    # (walk_real_change.sh says the law and its control). The AA's input judged (`row aaDesktop 0`). 960x540; FRAMES from
+    # the run.
     jah_gpu_row(rtreflect.walk_real_change.step CLASS engine FRAMES 1153
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_real_change.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change_step step
+                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change_step
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    jah_gpu_row(rtreflect.walk_real_change.particles CLASS engine FRAMES 1426
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_real_change.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change_particles particles
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    jah_gpu_row(rtreflect.walk_real_change.clocked CLASS engine FRAMES 713
-        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/walk_real_change.sh $<TARGET_FILE:jahlab>
-                ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change_clocked clocked
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(rtreflect.walk_real_change.step rtreflect.walk_real_change.particles
-                         rtreflect.walk_real_change.clocked PROPERTIES TIMEOUT 60 LABELS "engine")
+    set_tests_properties(rtreflect.walk_real_change.step PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()

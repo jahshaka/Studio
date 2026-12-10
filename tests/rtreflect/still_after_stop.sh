@@ -29,22 +29,12 @@
 #       stationarity) - reached inside the window, from it on the glossy panes and the mirror change 0 codes, and at the
 #       hold NO CAPPED TEXEL (the door's refl_rest_capped 0: every texel stopped by its own standard error within its
 #       share of the one-code display budget, sqrt( n_eff ) codes at its pixel - so the displayed SE is under one code
-#       where the neighbours' n_eff match, the stop's own guarantee; a capped one stopped at its count's ceiling);
-#       and THE STOP LAW IN SAMPLES (the final read's M1, the lead's ruling A): at rest frame 2N a texel still converging
-#       needs v_need = v ( e / share )^2 samples to come within its share (its SE e over v samples: sigma^2 = e^2 v, and
-#       sigma^2 / v_need = share^2); its stop window opens at that crossing and closes after kReflectStopSamples = 300
-#       samples AND kReflectStopFrames = 8 frames (jah_reflect_rest.glsl), at most kReflectRestRaysCap = 64 samples a
-#       frame, one frame's batch of overshoot past the 300 - so it stops at v <= v_need + max( 300 + 64, 8 x 64 ) =
-#       v_need + 512, and THE LAW: the largest v at which a texel stopped past 2N (the lab's status restStopVMax) <= the
-#       largest v_need at 2N (restNeedMax) + 512. THE RESIDUALS, named: (i) v_need is the 2N estimate of e (sigma over the
-#       samples a texel holds at 2N, ~150 at 960x540) - a heavy-tailed texel whose e rises after 2N owes more, the stop
-#       law's own delta (kReflectStopSamples' note); (ii) RE-ENTRY: the window's frame count restarts on any frame out of
-#       the share (rq_reflect_temporal.comp's st.stop = 0) while its start (refine.z) stands, so the 512 runs from the LAST
-#       time a texel re-enters its share - which can come well after v_need for a texel whose e wanders across it. And the
-#       law is a WEAK FORM: it compares two population maxima (the largest stop v against the LARGEST need), so it reds
-#       only a texel that stops past the WORST texel's need + 512, never a light texel that ran long (measured 2,638
-#       against 14,227 / 14,739) - a per-texel form needs each texel's own need, which the engine does not publish. The FRAMES the hold takes are not a stop law (the converging texels
-#       share the tail's ray budget, held to its ramp, and a batch ends at a record): see WIN below;
+#       where the neighbours' n_eff match, the stop's own guarantee; a capped one stopped at its count's ceiling). (The
+#       stop law in samples, v_stop <= v_need + 512, left with the settle rebuild's sub-step A: its v_need assumed SE^2 =
+#       sigma^2 / v, and the windowed accumulator's SE^2 = sigma^2 x 2 / (3 W) is flat at the moving count until
+#       v = 2 (N - 1) - the settle law (the design's law 5, sub-step C) re-states it.) The FRAMES the hold takes are not a
+#       stop law (the converging texels share the tail's ray budget, held to its ramp, and a batch ends at a record): see
+#       WIN below;
 #   (c) THE MIRROR CONVERGES (PHOTON-7-9A stage 2, the lead's ruling C2; the old "<= 1 code mean change" bar, a picked
 #       number, deleted): the mirror is a fixed estimator (the centre ray, M = 1) - at rest it takes its mean from its
 #       first rest sample and folds k a frame, so a frame's change of a texel's mean has variance sigma^2 k / (v_{t-1} v_t)
@@ -187,7 +177,7 @@ PY
 exit $?
 fi
 LAGK=$LAGK python3 -I - "$WD" "$WIN" "$HERE/../support" <<'PY'
-import csv, math, os, re, sys
+import csv, os, sys
 wd, win = sys.argv[1], int(sys.argv[2])
 sys.path.insert(0, sys.argv[3])
 import owed_rows, rise_law
@@ -205,7 +195,6 @@ def holdOf(rows):
     late = [i for i in range(1, len(rows)) if rows[i]["refl_held"] != "1"]
     return (late[-1] + 1) if late else 1
 rows = window("still")
-log = open(os.path.join(wd, "run.log")).read()
 if rows is None or len(rows) != win + 1:
     fails.append("the walk window's %d frames: %s" % (win + 1, "no TSV" if rows is None else len(rows)))
     rows = None
@@ -228,19 +217,6 @@ if rows:
     rest = int(rows[hold]["refl_rest_frames"]) if held else -1
     capped = int(rows[hold]["refl_rest_capped"]) if held else -1
     print("(b') at the hold: %d rest frames; capped texels %d (the door's refl_rest_capped)" % (rest, capped))
-    # (b') THE STOP LAW IN SAMPLES (the header's): the largest v at a stop past 2N <= the largest need at 2N + 512, both
-    # this rest's, published by the lab's `status` after the window (the rest that held)
-    mn = re.findall(r'"restNeedMax":(-?\d+)', log)
-    ms = re.findall(r'"restStopVMax":(-?\d+)', log)
-    need = int(mn[-1]) if mn else -1
-    stopv = int(ms[-1]) if ms else -1
-    print("(b') the stop law in samples: the largest v at a stop past 2N %d, the largest need at 2N %d, the bound %d "
-          "(need + 512)" % (stopv, need, need + 512))
-    if need <= 0 or stopv <= 0:
-        fails.append("(b') the engine published no stop-law words (status restNeedMax %s, restStopVMax %s): the law "
-                     "cannot be judged" % (mn[-1] if mn else "absent", ms[-1] if ms else "absent"))
-    elif stopv > need + 512:
-        fails.append("(b') a texel stopped at v %d, past its stop law's need %d + 512" % (stopv, need))
     # (b') THE STATED BEHAVIOUR (the header's WIN note): the hold inside WIN - the window frame it lands at, beside WIN
     rest0 = hold - rest if held else -1   # the window frame of the rest's frame 0
     print("(b') the stated behaviour: the hold at window frame %s (the rest began at %d, held at rest frame %d) inside "

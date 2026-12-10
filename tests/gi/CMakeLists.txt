@@ -1538,7 +1538,8 @@ set_tests_properties(gi.route_landing.gather PROPERTIES ENVIRONMENT "QT_QPA_PLAT
 # jobs taken by the service while the frame's own queue held a job (the fork's count in its take, exact; 0 by the take's
 # construction, so it guards those lines against an edit), its control ON's ahead class ran jobs (> 0) and OFF's none;
 # (3) THE OWNER's LAW, the time: the room's held picture with P3 ON no later than OFF + 132 frames (twice the OFF spread of
-# five solo runs); and (2) the two held pictures the same codes. RED with the take serving the ahead class first (the
+# five solo runs) ((2), the two held pictures the same codes, left with the settle rebuild's sub-step A: a rest seeded
+# from its moving history is not equal across two arrival orders). RED with the take serving the ahead class first (the
 # count > 0) and with the ahead class removed (ON 763 against OFF 505: the time). COLD: its subject is the room's
 # permutations still unbuilt. A new row: priced from its solo run, never SHIP.
 jah_gpu_row(gi.route_landing.order CLASS engine COMMAND test_gi_card_build_late landing_order

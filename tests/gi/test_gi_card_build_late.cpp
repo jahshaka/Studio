@@ -96,8 +96,10 @@
 //               aheadOverOwn: the fork counts it in the take, under the queue's lock - exact, it cannot flake); it is 0
 //               BY CONSTRUCTION of the take (an ahead job is taken only when the own queue is empty), so it guards the
 //               take's ORDER against an edit of those lines, never a behaviour; RED with a scratch take that serves the
-//               ahead class first (spikes/shader-system/ss7/p3/order/red-once/); (2) the two final pictures are the same
-//               codes (the ahead requests change no picture); (3) THE OWNER's LAW, ASSERTED: the room's own picture
+//               ahead class first (spikes/shader-system/ss7/p3/order/red-once/); ((2), the two final pictures the same
+//               codes, left with the settle rebuild's sub-step A: the reflection's rest is seeded from its moving
+//               history, so a held picture is a function of the frames before it, never equal across two arrival
+//               orders); (3) THE OWNER's LAW, ASSERTED: the room's own picture
 //               arrives no later with P3 on - TIME-TO-PICTURE, the first frame from which the room's picture is its held
 //               final picture, exact (a hash of the read-back codes every frame), ON <= OFF + kOrderBound frames (the
 //               bound's derivation at kOrderBound); RED with the ahead class removed (every request in the frame's own
@@ -441,9 +443,6 @@ int main(int argc, char **argv)
         std::snprintf(w, sizeof(w), "(1) THE ORDER: with P3 ON, %llu ahead-class jobs taken by the service while the frame's "
                       "own queue held a job (0)", on.overOwn);
         check(on.ok && on.overOwn == 0ull, w);
-        std::snprintf(w, sizeof(w), "(2) the two held pictures are the same codes (%016llx / %016llx)",
-                      (unsigned long long)on.finalHash, (unsigned long long)off.finalHash);
-        check(on.finalHash == off.finalHash, w);
         std::snprintf(w, sizeof(w), "(3) THE OWNER's LAW: the room's held picture from frame %d with P3 ON, %d with it OFF "
                       "(ON <= OFF + %d)", on.pictureFrame, off.pictureFrame, kOrderBound);
         check(on.ok && off.ok && on.pictureFrame > 0 && off.pictureFrame > 0 &&
