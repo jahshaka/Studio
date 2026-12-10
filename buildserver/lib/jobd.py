@@ -1371,10 +1371,11 @@ class Service:
                     # price - never a pass, never skipped
                     nv = [n for n in A.get("unpriced") or () if n.split("::", 1)[0] in set(own)]
                     # AN EXPOSED DEFECT's ROW (GATE-EXPOSED): a row the lead's record names in `own_door` (a tests-only range
-                    # changed it) AND red at the check leaves the stop - the land gate's C4 door judged its red; any other as above
-                    door = set(rec.get("own_door") or ()) & set(rec.get("reds") or ())
-                    said += [f"UNPRICED {r}: an exposed defect's row (the lead's record: own_door) - its price is owed to the "
-                             "landing that greens it" for r in sorted({n.split("::", 1)[0] for n in nv} & door)]
+                    # changed it) or `own_changed` (a changed row of any range: the second proof) AND red at the check leaves the
+                    # stop - the land gate's C4 door (gate.exposed) judged its red; any other as above
+                    door = (set(rec.get("own_door") or ()) | set(rec.get("own_changed") or ())) & set(rec.get("reds") or ())
+                    said += [f"UNPRICED {r}: an exposed defect's row (the lead's record: own_door / own_changed) - its price is "
+                             "owed to the landing that greens it" for r in sorted({n.split("::", 1)[0] for n in nv} & door)]
                     nv = [n for n in nv if n.split("::", 1)[0] not in door]
                     if pc or pr:
                         W.setdefault("reds_closed", {}).update(pc)
@@ -1499,21 +1500,27 @@ def declared_judged(tree, rec):
     record's `own`: the rows its diff adds or reaches through their own files) is never handed to the judgement - declared or
     not, it is the job's red (SPECS/REDS_SYSTEM_1_SPEC.md C4, the owner's: never a lane's own red carried through) - BUT ONE
     DOOR (GATE-EXPOSED, the lead's RULING 2 on FINAL-READ-f065d23a1): an own red the record names in `own_door` (the lead's
-    spec.py: a changed row of a tests-only range) is judged by the land gate's ONE door, gate.exposed - None when it passes, its
-    why when it refuses; a record with no `own_door` (every record before the lead's half) never calls it."""
+    spec.py: a changed row of a tests-only range) or `own_changed` (a changed row of any range, with the record's `own_base`: the
+    second proof) is judged by the land gate's ONE door, gate.exposed - None when it passes, its why when it refuses; a record
+    with neither (every record before the lead's half) never calls it. A DIRTY --code call writes no run record (#182): its
+    record's `ran_reds` {row: {verdict, laws}} (the lead's spec.ran_reds: the rows it RAN red) is handed to gate.judge_declared
+    as `ran`, the record it judges - only when the record carries it (inert before the lead's half)."""
     import gate
     import util
     decl = committed_declared()
     if decl is None:
         return None
     P, tip, out = util.Paths(), tips(tree)["studio"], {}
-    own, door = set(rec.get("own") or ()), set(rec.get("own_door") or ())
+    own, door, changed = set(rec.get("own") or ()), set(rec.get("own_door") or ()), set(rec.get("own_changed") or ())
     for red in rec.get("reds") or []:
-        if red in door and red in own:
-            ok, got = gate.exposed(P, red, decl, tree, tip, (rec.get("sreds") or {}).get(red))
+        if red in own and red in door | changed:
+            ok, got = gate.exposed(P, red, decl, tree, tip, (rec.get("sreds") or {}).get(red),
+                                   base=rec.get("own_base") if red in changed else None, tests_only=red in door)
             out[red] = None if ok else got
         elif red in decl and red not in own:
-            ok, line = gate.judge_declared(P, red, decl, tree, tip, (rec.get("sreds") or {}).get(red))
+            ran = (rec.get("ran_reds") or {}).get(red)   # (a DIRTY --code call's own result of a row it ran: no run record)
+            ok, line = gate.judge_declared(P, red, decl, tree, tip, (rec.get("sreds") or {}).get(red),
+                                           **({"ran": ran} if ran is not None else {}))
             out[red] = None if ok else line.strip()
     return out
 

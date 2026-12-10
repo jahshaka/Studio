@@ -62,8 +62,8 @@ the diff`.
 - `PASS`: go on (a `land` PASS = landed: hand back).
 - `RED`: fix the named row of YOUR code; the fix's diff re-read; submit again. (A `test` or `six` job is never RED for a row
   declared in lead main's committed `SPECS/OPEN_REDS.md` that the land gate's own judgement passes - inside its Band: such a
-  row is named `DECLARED` in a PASS; nor for its own row the call record names in `own_door` that the land gate's one door,
-  `gate.exposed`, passes - an exposed defect's one banded red verdict. A SKIPPED row is not a run row: a selection whose
+  row is named `DECLARED` in a PASS; nor for its own row the call record names in `own_door` or `own_changed` that the land
+  gate's one door, `gate.exposed`, passes - an exposed defect's one banded red. A SKIPPED row is not a run row: a selection whose
   every row skipped is NO VERDICT.)
 - `NO VERDICT: the tree moved (...)`: you committed while it waited - submit again. Any other NO VERDICT (the owner's instance
   lives, the service is down, a timeout cold) is NOT a red: carry on with what needs no job and write it in your `SERVER:` line.
@@ -71,7 +71,7 @@ the diff`.
   `test --repeat 1 --rows <row>` (never served; a PASS with no compile in its frames is its price, a PASS that compiled in its
   frames is judged at its own seconds when within its budget) - then `land` again. A row named `(compiled in its frames, over
   its budget)` compiles on every run: make it fit its budget with its compile, or declare it COLD. A row the check's record
-  names in `own_door` (the lead's: a changed row of a tests-only range) that is RED there is never in that stop: the land gate's
+  names in `own_door` or `own_changed` (the lead's: a changed row) that is RED there is never in that stop: the land gate's
   C4 door judged its red, and the step says `UNPRICED <row>: an exposed defect's row ... owed to the landing that greens it`.
 - `REFUSED: CODE ...`: fix your code, `land` again. `REFUSED: the lane claimed a fix it did not make ...`: a red your spec
   CLAIMS (`spec.sh claim`) is still red, its row did not run, or (a `<row> (over its budget)`) its row is still OVER or the price
