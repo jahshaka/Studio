@@ -1,12 +1,9 @@
-"""rtreflect.walk_world's measures (PHOTON-7 stage 6; the lead's round-5 ruling, ledger §2849): per pair of a walk's
-frames, per pixel, walk_m1.py's residual - this frame against the previous one reprojected through the gather's distance
-and the two cameras, max channel - of walk A (seed 0) and walk B (seed 7919) against the fully frozen walk's:
-rA = res(A) - res(frozen), rB = res(B) - res(frozen); the two walks differ only in the lobe draw's seed.
-  GLOSSY is judged by the NOISE MAP (rA - rB) / sqrt 2 - the seed's part of the frame-to-frame change alone, at M1's
-  scale: its p99 and its share over one code, each the mean over the pairs (M1's convention). Whole glossy M1 (rA) is
-  printed as INFORMATION only: for a glossy surface it is the noise PLUS THE SIGNAL - the estimator correctly following
-  the view-dependent change - so it rewards lag and counts a correct update as flicker (the lag is the lag law's row).
-  THE MIRROR is judged by whole M1 (rA): its estimator is the centre ray, no noise of its own, every change a defect.
+"""rtreflect.walk_world's measures (PHOTON-7 stage 6; re-stated by TESTS-TRUE): THE LAW is the SEED-TWINS law below
+(twin_frame: per pixel, at each walk frame, walk A (seed 0) against walk B (seed 7919) within their own published
+standard errors), for the glossy and the mirror classes. PRINTED AS INFORMATION (no bar): per pair of a walk's frames,
+per pixel, walk_m1.py's residual - this frame against the previous one reprojected through the gather's distance and the
+two cameras, max channel - of A and B against the fully frozen walk's: rA = res(A) - res(frozen), rB = res(B) -
+res(frozen); the NOISE MAP (rA - rB) / sqrt 2 and whole M1 (rA), each the mean over the pairs (M1's convention).
 usage: walk_noise.py <dump root> <walk A> <walk B> <frozen>   (prints the measures; exit 1 on a missing dump)"""
 import json
 import math
@@ -116,4 +113,55 @@ for n in CLASSES:
         continue
     out[n] = {'noise_p99': float(np.mean(acc[n]['np99'])), 'noise_over1': float(np.mean(acc[n]['nover'])),
               'm1_p99': float(np.mean(acc[n]['ap99'])), 'm1_over1': float(np.mean(acc[n]['aover']))}
+
+
+# THE SEED-TWINS LAW (TESTS-TRUE; the audit spikes/photon-audit/5-tests.md section 6, CODING_RULES § 5 "AN UNREALISTIC
+# TEST IS CHANGED"): at each walk frame the two walks stand at the same pose in the same held world and differ only by the
+# lobe draw's seed, so per pixel A and B are two INDEPENDENT estimates of one radiance, each with the standard error the
+# engine PUBLISHES for its moving mean (the door's .rse, RayQueryStatus::reflectHistorySe, display codes - the lag law's
+# SE_walk, rtreflect/lag_law.sh:10-15). A - B then has the SD sqrt(SE_A^2 + SE_B^2) and the law per pixel is
+#     |A - B| <= 3 sqrt(SE_A^2 + SE_B^2) + 1
+# (the +1 the two 8-bit pictures' rounding: |round(a) - round(b)| <= |a - b| + 1); an honest pair breaks it on ~0.27 % of
+# the pixels by chance (the two-sided 3-sigma tail), so THE BAR is a breaking share <= 1 % of the class's pixels at each
+# walk frame. A twin whose estimate is BIASED (its expectation not the other's) breaks it wherever the bias passes its
+# noise. The old "share over one code <= 1 %" asked a ~12-sample moving estimate to carry no noise: deleted.
+def twin_frame(i):
+    """(per class: (pixels, breaking, median SE, p90 SE, worst |A - B|)) at walk frame i, or a FAIL string"""
+    a, b = rgb(A, i), rgb(B, i)
+    base_a, base_b = os.path.join(d(A), '%s-t%03d' % (A, i)), os.path.join(d(B), '%s-t%03d' % (B, i))
+    for p in (base_a + '.cls', base_a + '.rse', base_a + '.rsize', base_b + '.rse', base_b + '.rsize'):
+        if not os.path.exists(p):
+            return 'walk frame %d: no %s' % (i, os.path.basename(p))
+    if a is None or b is None:
+        return 'walk frame %d: no picture' % i
+    for p in (base_a, base_b):
+        if open(p + '.rsize').read().split() != [str(W), str(H)]:
+            return 'walk frame %d: the trace grid %s is not the picture\'s %dx%d' % (i, open(p + '.rsize').read().strip(), W, H)
+    cls = np.fromfile(base_a + '.cls', dtype=np.uint8).reshape(H, W)
+    sa = np.fromfile(base_a + '.rse', dtype=np.float32).reshape(H, W).astype(np.float64)
+    sb = np.fromfile(base_b + '.rse', dtype=np.float32).reshape(H, W).astype(np.float64)
+    diff = np.abs(a - b).max(axis=2)
+    bound = 3.0 * np.sqrt(sa * sa + sb * sb) + 1.0
+    res = {}
+    for n, k in CLASSES.items():
+        m = cls == k
+        if not m.any():
+            continue
+        s = np.sqrt(0.5 * (sa * sa + sb * sb))[m]
+        res[n] = (int(m.sum()), int((m & (diff > bound)).sum()), float(np.median(s)), float(np.percentile(s, 90)),
+                  float(diff[m].max()))
+    return res
+
+
+twins = {n: [] for n in CLASSES}
+for i in sorted(cams):
+    r = twin_frame(i)
+    if isinstance(r, str):
+        out['twins_fail'] = r
+        break
+    for n, v in r.items():
+        twins[n].append([i] + list(v))
+for n in CLASSES:
+    if twins[n]:
+        out.setdefault(n, {})['twins'] = twins[n]   # [frame, px, breaking, SE median, SE p90, max |A - B|] a walk frame
 print(json.dumps(out))

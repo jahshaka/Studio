@@ -5,11 +5,16 @@
 # hold) with THE WORLD HELD - the arm gi.freeze = 2 from the walk's first frame (the stillness door's freeze=world): no
 # GI cache works and the gather keeps its histories, so no hit radiance can change, while the reflections run live -
 # twice, with the lobe draw's seed 0 and 7919, against the fully frozen walk (walk_noise.py, walk_m1.py's residual):
-#   GLOSSY: THE NOISE MAP (rA - rB) / sqrt 2, p99 <= 2 codes and share over one code <= 1 %. Whole glossy M1 is printed
-#     as information only - for a glossy surface it is the noise PLUS THE SIGNAL, the estimator correctly following the
-#     view-dependent change: it rewards lag and counts a correct update as flicker (the lag is rtreflect.lag_law's).
-#   THE MIRROR: whole M1, p99 <= 2 codes and share over one code <= 1 % (its estimator is the centre ray: no noise of
-#     its own, every change a defect).
+#   THE LAW, GLOSSY AND MIRROR ALIKE (TESTS-TRUE, re-stated from the audit spikes/photon-audit/5-tests.md section 6 under
+#     CODING_RULES § 5 "AN UNREALISTIC TEST IS CHANGED"): THE SEED TWINS at each walk frame stand at one pose in one held
+#     world, two independent estimates of one radiance, each with the moving SE the engine publishes (the door's .rse,
+#     as rtreflect.lag_law's SE_walk) - per pixel |A - B| <= 3 sqrt(SE_A^2 + SE_B^2) + 1 (the +1 the two pictures'
+#     8-bit rounding), the breaking share <= 1 % of the class's pixels at every walk frame (an honest pair breaks ~0.27 %
+#     by chance). The mirror is no exception: its hit's own traced lobe (C2) is a draw, so its memory and its SE follow
+#     the composed chance (jah_reflect_draw.glsl:12-16). The old bars - the noise map's and the mirror's whole M1's
+#     "p99 <= 2 and share over one code <= 1 %" - asked a ~12-sample moving estimate to carry no noise: they are PRINTED
+#     (walk_noise.py), no bar. This row also holds the deleted rtreflect.flat_mirror.moving's law (a moving flat
+#     mirror's seed twins: photon-glass's far-wall mirror is a flat roughness-0 metal panel).
 # ONE ARM A ROW (the reflection has no mode since PHOTON-7-9A: both arms run the hybrid, the one shape):
 #   raysflat (rtreflect.walk_world): THE RAYS' HITS FLATTENED (reflect.flatHits) - the reflection's own bar, the RAY estimator
 #     and its denoiser alone, the caches out: under the arm the screen gives no answer too (its read of the previous
@@ -20,7 +25,7 @@
 #     previous picture where it vouches), the rays for the rest (the cards, the voxels and the decode at their hits).
 #     (PHOTON-7-9A: the rays alone read 2.49 % here - the lobe's own variance - and never rested after the walk; the
 #     owner ruled the hybrid the one shape. As the Both arm it read 1.16 % from a held start at photon-7 188268ffc.)
-# MEASURED at stage 6's tip: raysflat glossy noise 0.71 / 0.39 %, mirror 0.00 / 0.00 % (whole glossy M1 2.90 / 2.83 %);
+# MEASURED under the OLD bars at stage 6's tip: raysflat glossy noise 0.71 / 0.39 %, mirror 0.00 / 0.00 % (whole glossy M1 2.90 / 2.83 %);
 # from a held start at photon-7 188268ffc 0.84 %, mirror 0.00.
 # (The split by arm, not by measure: the noise map needs the frozen walk the mirror's M1 reads, so each arm's three
 # walks serve both measures. The unfrozen walk - the world's half - is gi.walk_glass's.) The spatial filter's GPU time over the
@@ -88,14 +93,29 @@ except ValueError:
 g, mi = m.get('glossy'), m.get('mirror')
 if g is None or mi is None:
     print('FAIL: %s: the walks counted no %s pixel' % (label, 'glossy' if g is None else 'mirror')); sys.exit(1)
-for what, p99, over in (('glossy NOISE MAP (rA - rB) / sqrt 2', g['noise_p99'], g['noise_over1']),
-                        ('mirror whole M1', mi['m1_p99'], mi['m1_over1'])):
-    ok = p99 <= 2.0 and over <= 0.01
-    print('%s: %s %s p99 %.2f (bar 2), share over one code %.2f %% (bar 1) - %d pairs' % (
-          'ok' if ok else 'FAIL', label, what, p99, 100.0 * over, m['pairs']))
-    fails += 0 if ok else 1
-print('  (information, no bar: whole glossy M1 p99 %.2f, share over one code %.2f %% - the noise and the signal)' % (
-      g['m1_p99'], 100.0 * g['m1_over1']))
+if 'twins_fail' in m:
+    print('FAIL: %s: the seed twins cannot be judged - %s' % (label, m['twins_fail'])); sys.exit(1)
+# THE SEED-TWINS LAW (walk_noise.py twin_frame says the derivation): per pixel |A - B| <= 3 sqrt(SE_A^2 + SE_B^2) + 1,
+# the breaking share <= 1 % of the class's pixels at EVERY walk frame (by chance ~0.27 %)
+for what, c in (('glossy', g), ('mirror', mi)):
+    t = c.get('twins') or []
+    if len(t) < 2:
+        print('FAIL: %s %s: the seed twins were judged on %d walk frame(s)' % (label, what, len(t))); fails += 1; continue
+    share = [(b / float(px), f) for f, px, b, _, _, _ in t]
+    worst, wf = max(share)
+    bad = [f for s, f in share if s > 0.01]
+    print('%s: %s %s SEED TWINS |A - B| <= 3 sqrt(SE_A^2 + SE_B^2) + 1: breaking share mean %.3f %%, worst %.3f %% at walk '
+          'frame %d (bar 1 %% at each of %d frames); SE median %.2f codes (p90 %.2f); max |A - B| %.0f' % (
+          'FAIL' if bad else 'ok', label, what, 100.0 * sum(s for s, _ in share) / len(share), 100.0 * worst, wf, len(t),
+          sorted(x[3] for x in t)[len(t) // 2], sorted(x[4] for x in t)[len(t) // 2], max(x[5] for x in t)))
+    if bad:
+        print('FAIL: %s %s: the seed twins differ past their published noise on more than 1 %% of the pixels at %d walk '
+              'frame(s) (first %d)' % (label, what, len(bad), bad[0]))
+        fails += 1
+print('  (information, no bar - the old measures: glossy NOISE MAP (rA - rB) / sqrt 2 p99 %.2f, over one code %.2f %%; '
+      'whole M1 glossy p99 %.2f / %.2f %%, mirror p99 %.2f / %.2f %% - %d pairs)' % (
+      g['noise_p99'], 100.0 * g['noise_over1'], g['m1_p99'], 100.0 * g['m1_over1'], mi['m1_p99'],
+      100.0 * mi['m1_over1'], m['pairs']))
 ms = {}
 for x in csv.DictReader(open(os.path.join(root, 'glass-worldA.tsv')), delimiter='\t'):
     if x.get('window') != 'walk-move' or x.get('gpu_rows', '-') == '-': continue
