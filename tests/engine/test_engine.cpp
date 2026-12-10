@@ -4938,7 +4938,6 @@ void vr_view_policy_keeps_the_project_and_drops_what_has_no_per_eye_form() {
     world.distortion = true;
     world.distortionStrength = 0.75f;
     world.hzb = true;
-    world.reflectionRoughnessCutoff = 0.55f;
     world.image.contrast = 1.1f; world.image.saturation = 1.3f; world.image.vignette = 0.6f;
     world.image.whiteTemperature = 5600.0f;
     LookDesc blur;   blur.kind = LookKind::RadialBlur;   blur.p[0] = 0.5f;
@@ -4972,8 +4971,7 @@ void vr_view_policy_keeps_the_project_and_drops_what_has_no_per_eye_form() {
                   eye.meterLowPercent == world.meterLowPercent &&
                   eye.meterHighPercent == world.meterHighPercent,
               "so is the meter's pattern and its percentile clips");
-    CHECK_MSG(eye.ssr == world.ssr && eye.distortionStrength == world.distortionStrength &&
-                  eye.reflectionRoughnessCutoff == world.reflectionRoughnessCutoff,
+    CHECK_MSG(eye.ssr == world.ssr && eye.distortionStrength == world.distortionStrength,
               "so is the reflection row and every tuning value");
 
     // ---- the looks and the image block ride WHOLE -------------------------

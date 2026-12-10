@@ -1,7 +1,7 @@
 #!/bin/bash
 # rtreflect.nee_pair (REFLECT-ESTIMATOR-1 stage 0b) - THE REFLECTION's NEE + MIS HAS THE BRDF-ONLY ESTIMATOR's EXPECTATION.
 # jahlab on photon-rough (its four rough metal strips 0.45 - 0.75 under the far wall's emitter panel), 480x270, Epic, the
-# rays alone (reflect.screenOff 1; cutoff 100), the rest's 4,096-sample reference (reflect.restReference 1: raw samples
+# rays alone (reflect.screenOff 1; reflect.handover 1), the rest's 4,096-sample reference (reflect.restReference 1: raw samples
 # averaged unfiltered, the view held past 4,096 rest frames), TWO sessions: reflect.nee 1 (shipped: the emitter table's
 # NEE by the balance heuristic) and 0 (the BRDF-only estimator - the acceptance's reference, rq_reflect.comp's arm).
 # THE LAW: both estimate the same lobe integral, so every strip's mean (the channels' mean, 8-bit codes) agrees within
@@ -31,7 +31,7 @@ stillness teleport:$P/hold:1 30 age=1 trail=1 dump=geo out=geo"
     cat > "$WD/$run.lab" <<EOF
 $geo
 routes gather reflection
-row reflectionRoughnessCutoff 100
+arm reflect.handover 1
 arm reflect.screenOff 1
 arm reflect.restReference 1
 arm reflect.nee $v

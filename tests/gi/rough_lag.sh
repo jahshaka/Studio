@@ -1,7 +1,7 @@
 #!/bin/bash
 # gi.walk_rough (PHOTON-7 stage 7, 7-3; re-pointed in 10-3 R12; THE LAW RE-DERIVED in ROUGH-LOBE-HISTORY-1 stage 2C) — THE
 # ROUGH SPECULAR'S WALK LAGS ITS CONVERGED PICTURE BY NO MORE THAN ITS HISTORY'S OWN LAG AND ITS OWN NOISE: photon-rough's
-# four rough metal strips (0.45 - 0.75), the reflection's cutoff 0 (no traced reflection: the strips' environment term is
+# four rough metal strips (0.45 - 0.75), the reflection's hand-over at 0 (the arm reflect.handover; no traced reflection: the strips' environment term is
 # the probes' prefiltered lobe whole, riding the gather's history), Epic, 960x540; a 2 m walk along them (0,1.6,2.4 ->
 # 0,1.6,0.4 looking at 0,0,-3, 60 frames from a converged hold), and at walk frames k = 14, 28 and 59, per ROUGH pixel
 # (the class map's 2)
@@ -320,7 +320,7 @@ if [ "$PART" = starts ]; then   # gi.walk_rough.nm_starts (the header): one sess
     WD=$WALK; rm -rf "$WD"; mkdir -p "$WD"
     S=0,1.6,2.4; T=0,0,-3; E=0,1.6,0.4
     {
-        printf 'row reflectionRoughnessCutoff 0\nrow aaDesktop 0\nroutes gather reflection field cards store\n'
+        printf 'arm reflect.handover 0\nrow aaDesktop 0\nroutes gather reflection field cards store\n'
         printf 'camera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 out=nm-walk\n' "$S" "$T" "$S" "$T" "$E" "$T"
         for s in 45 55 65 75; do printf 'material rough-%s normalmap off\n' "$s"; done
         printf 'camera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 out=ctl-walk\nquit\n' "$S" "$T" "$S" "$T" "$E" "$T"
@@ -373,7 +373,7 @@ walk() {   # THE WALK: a converged hold at the start, the teleport, hold:1, the 
     local arm=() n S=0,1.6,2.4 T=0,0,-3 E=0,1.6,0.4
     rm -rf "$WALK"; mkdir -p "$WALK"
     [ -n "${ROUGH_LAG_WALK_ARM:-}" ] && arm=(--arm "$ROUGH_LAG_WALK_ARM") && echo "the walk: ARM $ROUGH_LAG_WALK_ARM"
-    printf 'row reflectionRoughnessCutoff 0\nrow aaDesktop 0\nroutes gather reflection field cards store\ncamera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=rough-walk out=rough-walk\nquit\n' \
+    printf 'arm reflect.handover 0\nrow aaDesktop 0\nroutes gather reflection field cards store\ncamera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=rough-walk out=rough-walk\nquit\n' \
         "$S" "$T" "$S" "$T" "$E" "$T" > "$WALK/walk.lab"
     lab walk "$WALK" "${arm[@]}" || return 1
     find "$DUMP" -type f ! -name 'rough-walk-t014.*' ! -name 'rough-walk-t028.*' ! -name 'rough-walk-t059.*' -delete
@@ -409,7 +409,7 @@ conv() {   # work dir, k...: ONE session - for each k the converged poses k - h 
     shift
     rm -rf "$wd"; mkdir -p "$wd"
     {
-        printf 'row reflectionRoughnessCutoff 0\nrow aaDesktop 0\nroutes gather reflection field cards store\n'
+        printf 'arm reflect.handover 0\nrow aaDesktop 0\nroutes gather reflection field cards store\n'
         for k in "$@"; do
             [ $((k - HH)) -ge 0 ] || { echo "FAIL: walk frame $k is younger than the history's floor $HH: no converged pose $((k - HH))" >&2; return 1; }
             for p in $((k - HH)) $k; do

@@ -29,10 +29,9 @@
 //   4. A GLOSSY SURFACE CONVERGES AND HOLDS STILL. At roughness 0.3 one ray per
 //      pixel per frame is noise; the temporal mean is the integral. Within 16
 //      frames the frame-to-frame change must fall below 2/255 — no flicker.
-//   5. THE ROUGHNESS GATE. Above `PostFxDesc::reflectionRoughnessCutoff` — the World
-//      panel's "Roughness Cutoff" row, and since lane SSR-3 the one number the
-//      screen-space march gates on too — the probe's own
-//      photograph is the better answer and no ray answers: a wall at roughness
+//   5. THE ROUGHNESS GATE. Above the engine's hand-over (`kRayReflectHandover`,
+//      Planar.h) by more than its feather the gather's lobe owns the specular
+//      and no ray answers: a wall at roughness
 //      0.8 reads the same with the reflection's trace on as with no trace, each
 //      at the gather's hold (the mirror the control: there the trace shows).
 //   6. THE TIER RULE. With the view's SSR row OFF there is no trace at all,
@@ -45,6 +44,7 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Monitor.h"
 #include "jahshaka/engine/Pictures.h"
+#include "jahshaka/engine/Planar.h"
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/RayQuery.h"
 #include "jahshaka/engine/Sky.h"
@@ -436,7 +436,7 @@ int main(int argc, char **argv)
     // ---- 5: the roughness gate ----------------------------------------------
     // LAW 5, RE-DERIVED ON THE GATHER (ROUTE-ROWS-1 stage 3; it read the rays on against the rays off, which since the view
     // gathers switched the DIFFUSE producer as well as the reflection, and read 0 against 0). Above the cutoff by more
-    // than its feather (PostFxDesc::reflectionRoughnessCutoff 0.4, kRayReflectFeather 0.1) the ray's confidence is ZERO:
+    // than its feather (kRayReflectHandover 0.4, kRayReflectFeather 0.1) the ray's confidence is ZERO:
     // the lobe is the gather's rough specular alone, so the picture with the reflection's trace ON (ssr 2) is the picture
     // with NO trace (ssr 0: law 6's tier rule). Each arm is read at the gather's HOLD (GiGather.h: one N-sample rest mean
     // of the same scene and camera, held) and rounded once into the 8-bit readback, so the two agree within ONE code with
@@ -703,23 +703,21 @@ int main(int argc, char **argv)
         Image img2;
         if (!view->readPixels(img2)) { std::printf("FAIL: readPixels (gradient)\n"); ++failures; }
         // WHAT THE TRACE ACTUALLY CONTRIBUTES PER PANEL, and it is measured by
-        // moving the CUTOFF, not by switching the tier off. Switching the tier
+        // moving the HAND-OVER, not by switching the tier off. Switching the tier
         // off rebuilds the whole post chain (`rayReflect` is a graph term), and
         // a rebuild resets the HDR adaptation and the SSR colour history — so
         // the difference between the two frames is dominated by the rebuild and
         // says nothing about tracing. It measured a rise where the trace was
         // OFF, which is how the first form of this was caught.
         //
-        // `reflectionRoughnessCutoff` is a UNIFORM. Dropping it to 0.05 closes the
+        // The hand-over is a UNIFORM, moved by its measuring arm (reflect.handover). Dropping it to 0.05 closes the
         // gate on every panel in the band and changes nothing else in the
         // frame, so the difference IS the traced share.
-        PostFxDesc noTrace = fx;
-        noTrace.reflectionRoughnessCutoff = 0.05f;
-        view->setPostFx(noTrace);
+        CHECK(e->setArm("reflect.handover", 0.05), "the arm reflect.handover takes 0.05");
         render(e, 48);
         Image img2NoRays;
         view->readPixels(img2NoRays);
-        view->setPostFx(fx);
+        e->setArm("reflect.handover", double(kRayReflectHandover));
         render(e, 48);
         // WHERE EACH PANEL ACTUALLY LANDS ON THE SCREEN, derived rather than
         // assumed (second reader, H2). The row spans x in [-7, +7] at z = +5,
@@ -856,7 +854,7 @@ int main(int argc, char **argv)
         enginetest::setNodeScale(s, one, Vec3(12.0f, 9.0f, 0.3f));
         enginetest::setNodePosition(s, one, Vec3(0.0f, 2.0f, 5.0f));
         s->refreshGlobalIllumination();
-        // Cutoffs either side of the panel's own roughness. The gate's ramp is
+        // Hand-overs (the arm reflect.handover) either side of the panel's own roughness. The gate's ramp is
         // `1 - smoothstep(cut - 0.1, cut + 0.1, 0.35)`, so the traced share must
         // go from 0 (cut = 0.20, the panel is past the far edge) to 1
         // (cut = 0.50, it is inside the near edge) and be MONOTONE and SMOOTH
@@ -874,8 +872,8 @@ int main(int argc, char **argv)
         ImageF ref;
         {
             PostFxDesc closed = fx;
-            closed.reflectionRoughnessCutoff = 0.05f;      // nothing traced at all
             closed.hdrReadback = true;
+            e->setArm("reflect.handover", 0.05);         // nothing traced at all
             view->setPostFx(closed);
             render(e, 48);
             if (!view->readPixelsHdr(ref)) { std::printf("FAIL: readPixelsHdr (the closed reference)\n"); ++failures; }
@@ -883,8 +881,8 @@ int main(int argc, char **argv)
         double refMean = 0.0, openMean = 0.0;
         for (int k = 0; k < 7; ++k) {
             PostFxDesc atCut = fx;
-            atCut.reflectionRoughnessCutoff = cuts[k];
             atCut.hdrReadback = true;
+            e->setArm("reflect.handover", double(cuts[k]));
             view->setPostFx(atCut);
             render(e, 48);
             ImageF img3;
@@ -912,6 +910,7 @@ int main(int argc, char **argv)
                     "traced reflection) %.4f - %.2fx\n",
                     refMean, openMean, openMean > 0.0 ? refMean / openMean : 0.0);
         view->setPostFx(fx);
+        e->setArm("reflect.handover", double(kRayReflectHandover));
         std::printf("    ONE panel at roughness 0.35, cutoff swept 0.20..0.50 — traced share:");
         for (int k = 0; k < 7; ++k) std::printf(" %.3f", sweep[k]);
         std::printf("\n");

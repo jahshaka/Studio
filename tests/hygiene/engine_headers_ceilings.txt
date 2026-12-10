@@ -66,9 +66,9 @@ lines PhotonStatus.h 96
 fanout PhotonStatus.h 0
 lines Pictures.h 82
 fanout Pictures.h 1
-lines Planar.h 90
+lines Planar.h 80
 fanout Planar.h 2
-lines PostFx.h 633
+lines PostFx.h 600
 fanout PostFx.h 4
 lines ProcessExit.h 29
 fanout ProcessExit.h 0
