@@ -577,6 +577,7 @@ for d in sys.argv[1:]:
     pe, pi, sb, ne, ni = seam_law(breaks, edge, rough)
     print('LAW k%d.seam_breaking %.4f %% <= %.4f %% (the interior %.4f %%; %d seam / %d interior rough px; the 2C share %.4f %%)'
           % (k, 100 * pe, 100 * sb, 100 * pi, ne, ni, 100 * breaks.sum() / rough.sum()))
+    print('LAW k%d.seam_breaking %.4f %% <= %.4f' % (k, 100 * pe, 100 * sb))
     if not edge.any():
         fails.append('walk frame %d: no edge mask (the dump had no .dist)' % k)
     elif pe > sb:
