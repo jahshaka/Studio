@@ -1269,6 +1269,18 @@ set_tests_properties(engine.feedback_budget_law PROPERTIES TIMEOUT 60 LABELS "en
 jah_no_display(engine.feedback_budget_law)
 jah_builds(test_feedback_budget_law ROWS engine.feedback_budget_law)
 
+# engine.settle_window_law — THE REFLECTION ACCUMULATOR's WINDOW as closed forms (the settle rebuild, sub-step A; the laws
+# in test_settle_window_law.cpp): the window W = max( N, 1 + v / 2 ) and the SE factor read from jah_reflect_rest.glsl by
+# expression, then the weights' sum, the moving blend at v = 0, the forgetting v0 (v0 + 1) / (v (v + 1)), n_eff >= 3 v / 4
+# and the SE law conservative over the state's N field. The shader text its input: a CPU code row.
+add_executable(test_settle_window_law test_settle_window_law.cpp)
+set_target_properties(test_settle_window_law PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+add_test(NAME engine.settle_window_law COMMAND test_settle_window_law
+    ${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_reflect_rest.glsl)
+set_tests_properties(engine.settle_window_law PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.settle_window_law)
+jah_builds(test_settle_window_law ROWS engine.settle_window_law)
+
 # engine.hit_list_reattach — THE HIT LIST IS THE VIEW's, NEVER ITS PAST SCENE's (HISTORY-1 stage 2; the law and the path in
 # test_engine_hit_list_reattach.cpp): a list grown by scene A's overflow and baked by one definition rebuild; A detached;
 # B, A's shape, attached: B's first read-back reads the view's creation records.
