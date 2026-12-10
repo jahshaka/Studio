@@ -6,6 +6,7 @@
 // print the table this file holds, so the help cannot drift from the grammar.
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -67,6 +68,21 @@ constexpr int kRouteProductFrames = 16;   ///< enginetest::kRouteProductFrames' 
 bool parseRoutes(const std::vector<std::string> &words, RouteSet &out, std::string &error);
 std::string routesText(const RouteSet &r);
 RouteVerdict judgeRoutes(const RouteSet &declared, const RouteSet &actual, int frame);
+
+/// THE UNTIL VERB (`until <status key> >=|== <number> <bound frames>`; MIRROR-HANDOVER): a wait on ONE published field
+/// where `rest`'s whole predicate is broader than a row's law. The field is read from the `status` verb's own JSON line
+/// (a dotted key: `reflect.restFrames`, `gi.gather.restFrames`) - no second reader. Held by lab.until_verb
+/// (tests/lab/test_lab_until_verb.cpp).
+struct UntilWait { std::string key; bool equal = false; double value = 0.0; int bound = 1; };
+enum class UntilVerdict { Met, Bound, NoNumber };
+struct UntilResult { UntilVerdict verdict = UntilVerdict::Bound; int frames = 0; double last = 0.0; };
+bool parseUntil(const std::vector<std::string> &words, UntilWait &out, std::string &error);
+/// The number at a dotted key of a status JSON line: false where the path names no number.
+bool statusNumber(const std::string &json, const std::string &key, double &out);
+/// THE WAIT: `step` draws one frame (false: the lab is quitting), then the key is read from `status()`; it returns on
+/// the first frame whose status satisfies the comparison, or after `bound` frames, or at a status with no number at the
+/// key (NoNumber) - at least one frame, so a status published before a change never answers for the frame after it.
+UntilResult runUntil(const UntilWait &w, const std::function<bool()> &step, const std::function<std::string()> &status);
 
 /// The whole help text: the keys, the verbs and the flags.
 std::string helpText();

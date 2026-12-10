@@ -1059,6 +1059,23 @@ bool Session::exec(const Command &c)
         else
             labFail("LAB REFUSED rest: the GI not at rest%s after %d frames (the cap)\n", held ? " and held" : "", n);
         ok = rest;
+    } else if (c.verb == "until") {
+        // ONE PUBLISHED FIELD (MIRROR-HANDOVER): read from the `status` verb's own line every frame, never a second reader
+        UntilWait w;
+        std::string why;
+        parseUntil(c.args, w, why);   // the parser accepted the line
+        const double t0 = msSinceStart();
+        const UntilResult r = runUntil(w, [this] { if (mQuit) return false; frame(); return true; },
+                                       [this] { return statusJson(); });
+        ok = r.verdict == UntilVerdict::Met;
+        if (ok)
+            std::printf("LAB UNTIL %s %s %g: %.9g after %d frames (%.0f ms)\n", w.key.c_str(), c.args[1].c_str(), w.value,
+                        r.last, r.frames, msSinceStart() - t0);
+        else if (r.verdict == UntilVerdict::NoNumber)
+            labFail("LAB REFUSED until %s: the status has no number at that key (frame %d)\n", w.key.c_str(), r.frames);
+        else
+            labFail("LAB REFUSED until %s: %s %g not met after %d frames (the bound; last %.9g)\n", w.key.c_str(),
+                    c.args[1].c_str(), w.value, r.frames, r.last);
     } else if (c.verb == "shot") {
         ok = shot(a0);
     } else if (c.verb == "status") {

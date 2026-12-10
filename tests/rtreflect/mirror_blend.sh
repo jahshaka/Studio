@@ -8,10 +8,20 @@
 # with the camera.
 # THE RAY'S OWN PICTURE R WITH NO MODE (PHOTON-7-9A: the reflection has none): the test arm reflect.screenOff (the lead's
 # ruling; latched per frame, set by no product frame) - the hybrid's screen half gives no answer, the ray's hits shaded as
-# shipped - for 8 frames at the pose, then 8 frames off (B): the base's Both/Rays pairing. THE CONTROL: R taken twice (the
-# arm on, off for 8 frames, on again) agrees within a code on the mirror - a reference that moved between its two takes is
-# no reference (a camera cut's frame failed exactly this: spikes/photon-7-9a/mirror_blend/). The world is held (the arm
-# gi.freeze 2: no GI cache works, the reflections run live) so nothing but the screen's share moves.
+# shipped - settled at the pose, then settled with the arm off (B): the base's Both/Rays pairing. THE CONTROL: R taken
+# twice (the arm on, off for 8 frames, on again) agrees within a code on the mirror - a reference that moved between its
+# two takes is no reference (a camera cut's frame failed exactly this: spikes/photon-7-9a/mirror_blend/). The world is
+# held (the arm gi.freeze 2: no GI cache works, the reflections run live) so nothing but the screen's share moves.
+# EVERY TAKE IS A SETTLED PICTURE OF ITS ARM (MIRROR-HANDOVER): the arm is in the reflection's rest key, so each toggle
+# (and the pose's move) restarts the rest, and a mirror texel EASES from its moving history - the previous picture - to
+# its rest mean over the hand-over's 2N rest samples (jah_reflect_rest.glsl:62-70, :78-85). A converging texel takes at
+# least one rest sample a frame, so 2N rest frames bound every texel's hand-over (irisgl OgreRayQuery.cpp:10290-10295,
+# the engine's own reflection term of giAtRest). N = 19: the moving window kReflectMaxFrames 12 (OgreRayQuery.cpp:289; no
+# reflect.window arm here) through reflectRestLength = gatherSettleFramesOf (:307; "51 -> 19", :288) - N is not in the
+# status, so it is read from the code. So each take waits on the PUBLISHED count, `until reflect.restFrames >= 39`
+# (2N + 1: one frame past the engine's bound; measured: the reflection's term met on the 39th frame after a toggle,
+# spikes/mirror-handover/te-diag/), bounded at 120 frames - never a fixed count (8 frames was inside the hand-over), and
+# never `rest`: giAtRest also waits on the gather's rest, which gi.freeze 2 holds at 0 (PhotonGi.cpp:1351).
 # THE LAW, read on the hybrid (B) against the ray's picture (R) at the same pose: the mirror is deterministic (the centre
 # ray, no noise of its own), so the screen's share E = B - R is exactly 0 where the ray answers alone and
 # vouch x (screen - ray) inside the fade. Its step between neighbouring pixels is then at most |screen - ray| x the
@@ -28,12 +38,14 @@
 # far wall: incidence near 28 degrees, where the camera-reversal fade crosses one half inside the mirror).
 # THE BASE (the fixed coin, measured on this pan): red - the seam runs across the mirror's lower half at every pose.
 # jahlab at 960x540; one session: a 60-frame prime, then per pose
-# 8 frames under reflect.screenOff (R), 8 without, 8 under it again (the control R'), then 8 without (B) - 156 frames.
+# the reflection's settle under reflect.screenOff (R), 8 frames without, the settle under it again (the control R'),
+# then the settle without (B).
 # usage: mirror_blend.sh <jahlab> <work dir>
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}
 [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
 rm -rf "$WD"; mkdir -p "$WD"
+SETTLED='until reflect.restFrames >= 39 120'   # 2N + 1, N = 19 (the derivation above)
 {
     echo 'routes gather reflection store'   # THE ROUTE (URGENT #177): judged on the first frame, the store by the 16th
     echo 'camera 1.5,3.0,1.0,0,0.8,-4'
@@ -41,11 +53,11 @@ rm -rf "$WD"; mkdir -p "$WD"
     echo 'arm gi.freeze 2'
     for x in 1.2 1.5 1.8; do
         echo "camera $x,3.0,1.0,0,0.8,-4"
-        echo 'arm reflect.screenOff 1'; echo 'frames 8'; echo "shot r$x"
+        echo 'arm reflect.screenOff 1'; echo "$SETTLED"; echo "shot r$x"
         echo 'arm reflect.screenOff 0'; echo 'frames 8'
-        echo 'arm reflect.screenOff 1'; echo 'frames 8'; echo "shot q$x"
+        echo 'arm reflect.screenOff 1'; echo "$SETTLED"; echo "shot q$x"
         echo 'arm reflect.screenOff 0'
-        echo 'frames 8'; echo "shot b$x"
+        echo "$SETTLED"; echo "shot b$x"
     done
     echo 'quit'
 } > "$WD/pan.lab"
