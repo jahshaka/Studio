@@ -34,16 +34,14 @@
 #   sparkles (.sparkles): at rest, held, every mirror px outside the band: the max |A - B| <= floor(0.57 + sqrt(2 ln N) s)
 #     + 1, s = 1 code (still_after_stop.sh's LAW 1: each held texel's standard error under one code, the family-wise
 #     extreme over N, one 8-bit rounding); the same law on the noise pair A1 - A2 printed beside it.
-#   moving (.moving): its OWN sessions - the walk of stage 1 (from (-1.2,1.3,1.6) by 0.3 m per 30 frames to (-0.3,1.3,1.6),
-#     the world held: gi.freeze 2) from `rest 3000 held`, twice, the lobe draw's seed 0 and 7919 set after the rest; at walk
-#     frames 30, 60, 90 the twins' share over one code on the panel's px <= 1 % (the mirror's estimator is its centre ray:
-#     what moves between the twins is the hit's own stochastic shading - the spec's stage 4). Both sessions boot on ONE
-#     cache's bytes (a grown cache draws other variants: walk_world.sh).
+#   (the MOVING mirror's seed twins - the part `moving`, "over one code on <= 1 %", which asked a moving estimate to carry
+#     no noise - DELETED by TESTS-TRUE: rtreflect.walk_world_hybrid's mirror half holds the law, photon-glass's flat
+#     mirror's twins within their published moving SE.)
 # THE SPLIT (RULINGS.md 3): `held` SETS UP the fixture (its pictures in the work dir); image, edges and sparkles each
-# REQUIRE it and only read (no jahlab); `clean` (no card) removes them after every part that ran. `moving` stands alone.
-# usage: flat_mirror.sh <jahlab> <work dir> <held|image|edges|sparkles|moving|clean>
+# REQUIRE it and only read (no jahlab); `clean` (no card) removes them after every part that ran.
+# usage: flat_mirror.sh <jahlab> <work dir> <held|image|edges|sparkles|clean>
 set -u
-LAB=${1:?jahlab}; WD=${2:?work dir}; PART=${3:?part (held|image|edges|sparkles|moving|clean)}
+LAB=${1:?jahlab}; WD=${2:?work dir}; PART=${3:?part (held|image|edges|sparkles|clean)}
 HERE=$(cd "$(dirname "$0")" && pwd)
 SHOTS=$WD/data/shots
 if [ "$PART" = clean ]; then
@@ -78,22 +76,5 @@ image|edges|sparkles)
     rc=$?
     echo "rtreflect.flat_mirror.$PART: $([ $rc -eq 0 ] && echo PASS || echo FAIL)"
     exit $rc ;;
-moving)
-    [ -n "${DISPLAY:-}" ] || { echo "FAIL: no DISPLAY (the rig's)"; exit 1; }
-    rm -rf "$WD"; mkdir -p "$WD"
-    if [ -n "${JAHSHAKA_SHADER_CACHE_DIR:-}" ]; then rm -rf "$WD/cache.snap"; cp -a "$JAHSHAKA_SHADER_CACHE_DIR" "$WD/cache.snap"; fi
-    for seed in 0 7919; do
-        if [ $seed = 7919 ] && [ -d "$WD/cache.snap" ]; then
-            rm -rf "$JAHSHAKA_SHADER_CACHE_DIR"; cp -a "$WD/cache.snap" "$JAHSHAKA_SHADER_CACHE_DIR"
-        fi
-        printf 'routes gather reflection store\ncamera -1.2,1.3,1.6,0,1.0,-1\nrest 3000 held\narm gi.freeze 2\narm reflect.seedOffset %d\nmove -0.9,1.3,1.6,0,1.0,-1 30\nshot w30\nmove -0.6,1.3,1.6,0,1.0,-1 30\nshot w60\nmove -0.3,1.3,1.6,0,1.0,-1 30\nshot w90\nquit\n' \
-            "$seed" > "$WD/walk$seed.lab"
-        session "$WD/walk$seed" walk$seed
-    done
-    rm -rf "$WD/cache.snap"
-    python3 -I "$HERE/flat_mirror.py" moving "$WD/walk0/shots" "$WD/walk7919/shots"
-    rc=$?
-    echo "rtreflect.flat_mirror.moving: $([ $rc -eq 0 ] && echo PASS || echo FAIL)"
-    exit $rc ;;
-*) echo "FAIL: the part '$PART' (held|image|edges|sparkles|moving|clean)"; exit 1 ;;
+*) echo "FAIL: the part '$PART' (held|image|edges|sparkles|clean)"; exit 1 ;;
 esac
