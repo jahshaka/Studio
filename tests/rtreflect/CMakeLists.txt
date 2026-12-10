@@ -378,6 +378,14 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/still_after_stop_path path
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.still_after_stop.hold rtreflect.still_after_stop.path PROPERTIES TIMEOUT 60 LABELS "engine")
+    # THE MIRROR DOES NOT POP AT THE STOP (MIRROR-HANDOVER): the same walk, its window cut to the two frames before the
+    # rest and the rest's first three - every mirror pixel's change within the larger of the moving frames' max and its
+    # bar, sqrt( 2 ln N ) sqrt( 2 ) s_m + 1 (mirror_handover.sh derives it). 231 + 8 + 1 frames.
+    jah_gpu_row(rtreflect.still_after_stop.mirror_handover CLASS engine FRAMES 240
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/mirror_handover.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/mirror_handover
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.still_after_stop.mirror_handover PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.lamp_step_held ONE SESSION, A VERDICT PER PROOF (TEST-COST-1 B2; tests/support/session.sh): ref (the
     # reference session + its own laws), then step (the step session's laws + (e); NOT RUN behind ref) - each by its split
     # row's name (call 8). 1,222 + 1,437 frames.
