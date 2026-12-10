@@ -63,6 +63,12 @@ def active_at(run, k):
     for r in rs[run]:
         if int(r["refl_rest_frames"]) == k and int(r["refl_rest_active"]) >= 0:
             return int(r["refl_rest_active"])
+    # A VIEW HELD BEFORE REST FRAME k AND TO THE WINDOW's END has 0 texels converging at k (the settle rebuild, sub-step
+    # A: the seeded rest holds sooner, NEE at rest frame ~201 here): the door's refl_held 1 IS the read-back active count
+    # 0 with the trace no longer dispatched, a held texel takes no sample, and the rest's frame count stops at the hold.
+    h = next((i for i, r in enumerate(rs[run]) if r["refl_held"] == "1"), None)
+    if h is not None and int(rs[run][h]["refl_rest_frames"]) < k and all(r["refl_held"] == "1" for r in rs[run][h:]):
+        return 0
     return None
 a_on, a_off = active_at("on", 300), active_at("off", 300)
 print("(b) texels still converging at rest frame 300: NEE %s, BRDF-only %s" % (a_on, a_off))
