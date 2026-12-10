@@ -836,7 +836,8 @@ std::string Session::statusJson()
     // ones a full list dropped (no sample) - read back a few frames late
     {
         const RayQueryStatus &rq = mScene->published().rayQuery;
-        o << ",\"hits\":{\"records\":" << rq.hitRecords << ",\"dropped\":" << rq.hitDropped << ",\"capacity\":"
+        o << ",\"hits\":{\"records\":" << rq.hitRecords << ",\"dropped\":" << rq.hitDropped << ",\"overflowFrames\":"
+          << rq.hitOverflowFrames << ",\"lastOverflowFrame\":" << rq.hitLastOverflowFrame << ",\"capacity\":"
           << rq.hitCapacity << "}";
         o << ",\"escapes\":{\"records\":" << rq.escapeRecords << ",\"dropped\":" << rq.escapeDropped
           << ",\"capacity\":" << rq.escapeCapacity << ",\"traced\":" << rq.escapeTraced << ",\"card\":" << rq.escapeCard

@@ -461,12 +461,12 @@ if(TARGET jahlab)
     # rtreflect.sky_invariant (PHOTON-7-9A, the lead's ruling R6) - A SEALED ROOM IS THE SAME UNDER ANY SKY: photon-sealed
     # (photon-glass's fixture in the closed shell) under two skies (`sky brightness 4` + `sky rayleigh 3`) gives EXACT equal
     # codes (sky_invariant.sh says the physics). ONE ROW PER PROOF: .first = a new scene's build frames k1..k8 on ONE
-    # schedule (every sky set by verbs), bounded by the first frames' own noise measured in the same run (a third session
-    # of the first sky's lines; + the control: photon-glass, whose 1 m opening lets the sky in, must differ at k8; five
-    # sessions, 16 frames each), .hold = the hold (`rest 1200 held`, two sessions: exact codes). Each session declares its
-    # route through the lab's `routes` verb. 960x540. FRAMES counted from the runs (LAB END): .first 5 sessions x 17 = 85
-    # (2026-11-30); .hold 543 + 560 = 1103 (each rest + 3, the rest past its release: REDS-C8, 2026-12-04).
-    jah_gpu_row(rtreflect.sky_invariant.first CLASS engine FRAMES 85
+    # schedule (every sky set by verbs), within the store's band (equal skies are exact: gi.first_frames; + the control:
+    # photon-glass, whose 1 m opening lets the sky in, must differ at k8; four sessions, 16 frames each), .hold = the hold
+    # (`rest 1200 held`, two sessions: the store's band). Each session declares its route through the lab's `routes` verb.
+    # 960x540. FRAMES counted from the runs (LAB END): .first 4 sessions x 17 = 68 (FIRST-FRAMES-FIX, 2026-12-10); .hold
+    # 543 + 560 = 1103 (each rest + 3, the rest past its release: REDS-C8, 2026-12-04).
+    jah_gpu_row(rtreflect.sky_invariant.first CLASS engine FRAMES 68
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/sky_invariant.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/sky_invariant_first first
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})

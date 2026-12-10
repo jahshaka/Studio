@@ -1644,6 +1644,18 @@ if(TARGET jahlab)
     set_tests_properties(gi.sealed_store_sky PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
 
+# gi.first_frames (FIRST-FRAMES-FIX; plan 1.6) — TWO PROCESSES AT AN EQUAL INPUT DRAW EQUAL CODES FROM THE FIRST FRAME:
+# jahlab twice on photon-sealed, frames 1..8 shot from the first frame (before the GI arm exists and while it builds), every
+# shot EXACT; its control: a third process with the camera 1 cm aside differs at every frame (first_frames.sh says the law
+# and the base: a full hit list kept its records in the GPU's order). 960x540; FRAMES counted from the runs (LAB END 9 x 3).
+if(TARGET jahlab)
+    jah_gpu_row(gi.first_frames CLASS engine FRAMES 27
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/first_frames.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/first_frames
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(gi.first_frames PROPERTIES TIMEOUT 60 LABELS "engine")
+endif()
+
 # gi.card_edge_furnace (GATHER-TRUTH-1 stage 9f item 2) — A CARD's TEXEL AT A CONTACT EDGE HOLDS THE OPEN SURFACE's
 # RADIANCE: jahlab on photon-furnace (a closed box of pure emitters on one Lambert floor, two contact edges placed inside
 # a card texel), the floor's card read at 1 mm .. 10 texels from each edge at rho E within one code; its controls: a hit
