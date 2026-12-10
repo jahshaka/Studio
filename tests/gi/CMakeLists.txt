@@ -409,6 +409,7 @@ jah_gpu_row(gi.back_face_blocks CLASS engine FRAMES 45
          COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/back_face_blocks.js" --test-doors --name gi.back_face_blocks
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.back_face_blocks PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_builds(jahengine ROWS gi.back_face_blocks)   # jahengine --script back_face_blocks.js (the script read from the source tree)
 
 # gi.directional_seam (PHOTON-7 stage 1, AB A11; stage 1's read F2) — THE PACKED HALVES OF A DIRECTIONAL VOLUME DO NOT
 # BLEED INTO EACH OTHER, AT ANY LEVEL: the hit read at either x face of every cascade, the first half's +x face at levels
