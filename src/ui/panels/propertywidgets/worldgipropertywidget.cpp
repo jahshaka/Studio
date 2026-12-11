@@ -230,8 +230,8 @@ void WorldGiPropertyWidget::rebuild()
     // with the technique (PHOTON_SPEC §7 E2 (4)).
     // ONE TEXT SOURCE (STUDIO-CRUD-1 item 6): the names are the giMode row's
     // own (worldmodes::optionLabel — the same call the World Modes section and
-    // world.modeTable make: "VCT + rays" wherever probeGridByRays holds for
-    // THIS scene), the tooltips the registry rows' own texts.
+    // world.modeTable make: the hybrid reads "VCT + rays", its reflection the
+    // trace at every tier), the tooltips the registry rows' own texts.
     if (const worldmodes::Row *modeRow = worldmodes::row((QStringLiteral("giMode")).toStdString()))
         for (const worldmodes::EnumOption &o : modeRow->options)
             modeSelector->addItem(QString::fromStdString(worldmodes::optionLabel(*modeRow, o, scene)));
