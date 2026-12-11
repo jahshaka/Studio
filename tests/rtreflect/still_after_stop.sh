@@ -27,12 +27,9 @@
 #       (the dump's window frames, dumpwin=; measured 2026-10-27: 0.001-0.08 %, |frame - hold| p99 1-3 codes);
 #   (b') the HOLD - no texel left converging (the door's refl_held: the rest's active count 0, never the picture's
 #       stationarity) - reached inside the window, from it on the glossy panes and the mirror change 0 codes, and at the
-#       hold NO CAPPED TEXEL (the door's refl_rest_capped 0: every texel stopped by its own standard error within its
-#       share of the one-code display budget, sqrt( n_eff ) codes at its pixel - so the displayed SE is under one code
-#       where the neighbours' n_eff match, the stop's own guarantee; a capped one stopped at its count's ceiling). (The
-#       stop law in samples, v_stop <= v_need + 512, left with the settle rebuild's sub-step A: its v_need assumed SE^2 =
-#       sigma^2 / v, and the windowed accumulator's SE^2 = sigma^2 x 2 / (3 W) is flat at the moving count until
-#       v = 2 (N - 1) - the settle law (the design's law 5, sub-step C) re-states it.) The FRAMES the hold takes are not a
+#       hold its CAPPED texels within the variance law of a bounded value (the settle rebuild's law 5: a texel settles by
+#       its own SE within the shown pixel's bar, or ends capped at 1,024 samples by design; the capped count and their
+#       SE over their bar printed, not judged - the derivation at the judgement). The FRAMES the hold takes are not a
 #       stop law (the converging texels share the tail's ray budget, held to its ramp, and a batch ends at a record): see
 #       WIN below;
 #   (c) THE MIRROR CONVERGES (PHOTON-7-9A stage 2, the lead's ruling C2; the old "<= 1 code mean change" bar, a picked
@@ -113,7 +110,15 @@ quit
 S
 fi
 for run in run; do
-    [ "$PART" = path ] && sed -i '1i row aaDesktop 0' "$WD/$run.lab"   # the GI's own picture, before the AA (RLH1-S4 ruling 1; U.6's smoothed SMAA at rest is the AA's law, not this row's)
+    # THE GI's OWN PICTURE, BEFORE THE AA, in both parts (RLH1-S4 ruling 1; SETTLE-C, the lead's ruling): the reflection's
+    # law is "held from its hold", proved EXACTLY here - 0 px from the hold. The hold part kept the product's AA until the
+    # settle rebuild's stop (bb17a6358): the smoothed SMAA converges on its OWN clock (JahSmaaSmooth_ps.glsl:6-16: its
+    # weights step toward this frame's decision, up to 194 frames after the last change under them), so a view that holds
+    # right after its last change still shows the AA creeping - measured at the stop (spikes/settle-c/heldmove/): the hold
+    # at window frame 219, AA on 1 px at (382,302) at 219 and 1 px at (393,302) at 223; AA off 0 px from 216 to 226. "The
+    # SCREEN is still when the engine says settled, AA included" is the arbiter's law (settled waits for the AA's own
+    # bound) and its row - not this one.
+    sed -i '1i row aaDesktop 0' "$WD/$run.lab"
     "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-glass --script "$WD/$run.lab" \
         > "$WD/$run.log" 2>&1
     rc=$?
@@ -177,7 +182,7 @@ PY
 exit $?
 fi
 LAGK=$LAGK python3 -I - "$WD" "$WIN" "$HERE/../support" <<'PY'
-import csv, os, sys
+import csv, json, os, sys
 wd, win = sys.argv[1], int(sys.argv[2])
 sys.path.insert(0, sys.argv[3])
 import owed_rows, rise_law
@@ -223,8 +228,28 @@ if rows:
           "WIN %d (%.1f s at 60 fps)" % (hold if held else "none", rest0, rest, win, win / 60.0))
     if not held: fails.append("(b') THE STATED BEHAVIOUR: the glass never held (no texel active) inside WIN, %d frames "
                               "(%.1f s at 60 fps) - a red to investigate, never a wider WIN" % (len(rows) - 1, (len(rows) - 1) / 60.0))
-    elif capped != 0: fails.append("(b') capped texels at the hold: %d (the rest's defect reading must be 0)" % capped)
     elif not still: fails.append("(b') the glass moved after the hold")
+    if held:
+        # THE CAPPED TEXELS AT THE HOLD (law 5 of the settle rebuild, its addendum 1 point 4; rtreflect.mirror_room_holds'
+        # (4) and (5)): a texel the stop's SE law did not settle within kReflectRestCap = 1,024 samples of its window's
+        # open ENDS capped - by design, counted, never hidden. ITS LAW: a sample's denoiser-space luma lies in [0, R), so
+        # its variance is at most mu ( R - mu ), and at v >= 1,024 samples (n_eff >= 3 v / 4) SE^2 <= mu ( R - mu ) x 4 /
+        # ( 3 x 1,024 ): the engine publishes the largest ratio over this rest's capped texels (the lab's status
+        # reflect.restCappedVar, held across the rest; the status after the window, the view still held) - over 1 is a
+        # broken fold or moment, never noise. PRINTED, NOT JUDGED: the capped count (above) and their largest SE over
+        # their bar (reflect.restCappedSe) - the stream's residual, the reflection stream's own finding, not this row's.
+        st = next((json.loads(l[len("LAB STATUS "):]) for l in open(os.path.join(wd, "run.log"))
+                   if l.startswith("LAB STATUS ")), {}).get("reflect")
+        print("LAW b.capped_texels %d (printed)" % capped)
+        if not st or not st.get("held"):
+            fails.append("(b') the status after the window: %s (the held rest's capped law needs it held)"
+                         % ("none" if not st else "not held"))
+        else:
+            print("LAW b.capped_se_over_bar %.3f (printed)" % st["restCappedSe"])
+            print("LAW b.capped_var %.4f <= 1" % st["restCappedVar"])
+            if st["restCappedVar"] > 1.0:
+                fails.append("(b') a capped texel's SE^2 is %.4f x its variance bound (a broken fold or moment)"
+                             % st["restCappedVar"])
     end = hold if held else len(rows)
     glossy = [float(r["glossy_mean"]) for r in rows]
     # FROM THE REST'S OWN SETTLE: 16 frames past the later of its last start and the last change of its inputs (a visible

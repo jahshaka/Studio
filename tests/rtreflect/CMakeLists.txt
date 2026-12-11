@@ -327,13 +327,13 @@ endif()
 # rtreflect.still_after_stop (PHOTON-2 stage 1, its fix round and round 2's R1, rev 6's bars; split in round 4) — THE
 # GLASS IS STILL AFTER A STOP: jahlab's stillness door on photon-glass after a walk inside one lattice cell and the
 # path's teleport at equal placements — (a) no rise to the hold (the rise law), (a2) the lag law at the stop (each frame
-# within its noise of the hold, R12), (b') the hold inside the window, 0 codes from it, no capped texel at it, (c) the mirror's estimator
+# within its noise of the hold, R12), (b') the hold inside the window, 0 codes from it, its capped texels in law 5's variance law, (c) the mirror's estimator
 # fixed, (d) walk vs teleport on the glossy panes; (f), the 4,096-sample reference, is a measurement over a row's
 # minute (still_after_stop.sh says the law and the base). 960x540; two rows since 8B B2 (below).
 # rtreflect.lamp_step_held (rev 6's (e), split out of the row above in round 4 so each runs its law under a minute) —
 # a small lamp step held at rest against a session converged at the new light, each through the door's 1,200-frame
-# window (HARNESS-3 (f); was 600 - the holds measured 522 / 622 at photon-7 188268ffc), each hold with no capped texel
-# (lamp_step_held.sh). 960x540; two jahlab sessions, one row: the reference's 1,222 frames, the step's `rest 1200`
+# window (HARNESS-3 (f); was 600 - the holds measured 522 / 622 at photon-7 188268ffc), each hold's capped texels in law 5's
+# variance law (lamp_step_held.sh). 960x540; two jahlab sessions, one row: the reference's 1,222 frames, the step's `rest 1200`
 # (234) + its door's 1,203 = 1,437.
 if(TARGET jahlab)
     # rtreflect.still_after_stop SPLIT BY PROOF (PHOTON-7 8B B2: the hold at 828 since the stop counts samples - the
@@ -382,8 +382,8 @@ if(TARGET jahlab)
     # rtreflect.nee_firefly (PHOTON-7 stage 11, 11-1b) - THE REFLECTION FINDS ITS EMITTERS BY NEXT-EVENT ESTIMATION:
     # photon-firefly (one small bright emitter over a rough metal plate), Both, the arm reflect.nee on and off: (a) the
     # table's one emitter, NEE rays with it on and none off, the cone's hit rate printed; (b) at rest frame 300 NEE's
-    # still-converging texels at most a quarter of the BRDF-only's; (c) NEE's hold inside the window with no capped
-    # texel, the control's none (nee_firefly.sh). 480x270; two jahlab sessions - about 1,500 frames.
+    # still-converging texels at most a quarter of the BRDF-only's; (c) NEE's hold inside the window, its capped
+    # texels in law 5's variance law, the control's capped count at least 4 x NEE's (nee_firefly.sh). 480x270; two jahlab sessions - about 1,500 frames.
     jah_gpu_row(rtreflect.nee_firefly CLASS engine FRAMES 1750
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/nee_firefly.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/nee_firefly

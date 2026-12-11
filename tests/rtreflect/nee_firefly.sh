@@ -11,8 +11,11 @@
 #       after R frames is the count whose sigma^2 exceeds R k share^2: a lower variance, fewer). Measured at 960x540:
 #       3,221 against 82,273 at rest 300 (1 : 25); the 4,096-sample references put sigma a sample at 27.3 codes against
 #       285 (the bias -0.05 codes, 1.5 of the references' SE: spikes/photon-7/stage11/11-1b/reference.txt).
-#   (c) THE HOLD: with NEE the reflection HOLDS with no capped texel inside the window (640 frames: its first stop - no
-#       rest re-runs since the settle rebuild deleted the release); the BRDF-only control does not hold inside it.
+#   (c) THE HOLD: with NEE the reflection HOLDS inside the window (640 frames: its first stop - no rest re-runs since the
+#       settle rebuild deleted the release), its capped texels within the variance law of a bounded value (law 5: a
+#       texel ends capped at 1,024 samples by design; their count and SE over their bar printed, not judged - the
+#       derivation at the judgement); THE CONTROL: the BRDF-only estimator caps at least 4 x NEE's capped texels (the
+#       quarter of (b); the old "the control does not hold inside the window" superseded by law 5's cap).
 # 480x270; two sessions, each 230 frames of the GI's settle (its rest from ~frame 217) and a 640-frame window -
 # about 1,750 frames.
 # Every judgement is a FAIL line, never a traceback.
@@ -83,8 +86,39 @@ print("(c) the hold: NEE %s, BRDF-only %s (window frame, rest frames, capped); t
       % (h_on, h_off, bound, len(rs["on"])))
 if h_on is None: fails.append("(c) with NEE the reflection holds by its derived bound %d (it did not hold)" % bound)
 elif h_on[0] > bound: fails.append("(c) with NEE the reflection holds by its derived bound %d (held at %d)" % (bound, h_on[0]))
-elif h_on[2] > 0: fails.append("(c) no capped texel at the hold (%d)" % h_on[2])
-if h_off is not None: fails.append("(c) the BRDF-only control does not hold inside the window (held at %s)" % (h_off,))
+else:
+    # THE CAPPED TEXELS AT THE HOLD (law 5 of the settle rebuild, its addendum 1 point 4; rtreflect.mirror_room_holds'
+    # (4) and (5)): a texel the stop's SE law did not settle within kReflectRestCap = 1,024 samples of its window's open
+    # ENDS capped - by design, counted, never hidden. ITS LAW: a sample's denoiser-space luma lies in [0, R), so its
+    # variance is at most mu ( R - mu ), and at v >= 1,024 samples (n_eff >= 3 v / 4) SE^2 <= mu ( R - mu ) x 4 / ( 3 x
+    # 1,024 ): the engine publishes the largest ratio over this rest's capped texels (the status's reflect.restCappedVar,
+    # held across the rest; the status after the window, the view still held) - over 1 is a broken fold or moment,
+    # never noise. PRINTED, NOT JUDGED: the capped count (the door's refl_rest_capped at the hold) and their largest SE
+    # over their bar (reflect.restCappedSe) - the stream's residual, the reflection stream's own finding, not this row's.
+    print("LAW c.capped_texels %d (printed)" % h_on[2])
+    if not on.get("held"):
+        fails.append("(c) the NEE session's status after its window is not held (the held rest's capped law needs it)")
+    else:
+        print("LAW c.capped_se_over_bar %.3f (printed)" % on["restCappedSe"])
+        print("LAW c.capped_var %.4f <= 1" % on["restCappedVar"])
+        if on["restCappedVar"] > 1.0:
+            fails.append("(c) a capped texel's SE^2 is %.4f x its variance bound (a broken fold or moment)" % on["restCappedVar"])
+# (c) THE CONTROL: the BRDF-only estimator CAPS FAR MORE TEXELS than NEE - capped_off >= 4 x capped_on, the same quarter
+# as (b): the stop settles a texel by its SE within its bar, so the texels whose sample variance is too high to settle in
+# kReflectRestCap = 1,024 samples are the ones that cap, and an estimator whose variance is lower (NEE: sigma a sample
+# 27.3 codes against 285 here) leaves at most a quarter as many. The old control ("the BRDF-only control does not hold
+# inside the window") is SUPERSEDED by the settle rebuild's law 5: every texel now ends by the cap within 1,024 samples of
+# its window's open, the control included (measured: held at window frame 242 with 24,282 capped texels against NEE's 60).
+c_off = None
+if h_off is not None:
+    c_off = int(h_off[2])
+else:
+    c_off = next((int(r["refl_rest_capped"]) for r in reversed(rs["off"]) if int(r["refl_rest_capped"]) >= 0), None)
+print("LAW c.control_capped %s >= 4 x %s" % (c_off, h_on[2] if h_on else None))
+# (a control that reads above zero: with none capped the comparison says nothing)
+if h_on is not None and (c_off is None or not c_off > 0 or not c_off >= 4 * h_on[2]):
+    fails.append("(c) THE CONTROL: the BRDF-only estimator caps at least 4 x NEE's capped texels, above 0 (%s vs %d)"
+                 % (c_off, h_on[2]))
 for f in fails: print("FAIL:", f)
 print("rtreflect.nee_firefly: %s" % ("FAIL" if fails else "PASS"))
 sys.exit(1 if fails else 0)

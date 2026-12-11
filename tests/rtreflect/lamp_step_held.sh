@@ -26,8 +26,9 @@
 #       - the expected maximum of N Gaussian deviations of SD s is under s sqrt(2 ln N); N computed and printed.
 #       LAW 2 (the tail): the share of pixels over floor(zg + 3 s) + 1 codes is <= 0.27 %, the two-sided 3-sigma
 #       tail. The measured max is PRINTED beside LAW 1's bound (how far inside the law it sits);
-#       each session's hold inside its window with NO CAPPED TEXEL (the
-#       door's refl_rest_capped 0: every live texel's displayed standard error under a code) and 0 codes after it, and
+#       each session's hold inside its window, its CAPPED texels within the variance law of a bounded value (the
+#       settle rebuild's law 5: a texel ends capped at 1,024 samples by design; their count and SE over their bar
+#       printed, not judged - the derivation at the judgement below) and 0 codes after it, and
 #       NO RISE over the rest's own settle (16 frames past the rest's last start - the GI relights first, and its rows
 #       break the reflection's rest - to the hold: tests/support/rise_law.py, as rtreflect.still_after_stop's (a); each
 #       frame also against the frame before, phase-free, URGENT #138).
@@ -39,7 +40,7 @@
 # 600"). No frame count holds a rest (K_max deleted, the rest stops each texel by its own standard error), so the window is
 # the OBSERVATION SPAN the law asks the hold inside, sized under the row's 45-s law - never a physics bound.
 # ONE SESSION, A VERDICT PER PROOF (TEST-COST-1 B2; tests/support/session.sh; the row rtreflect.lamp_step_held, its
-# verdicts by its split rows' names, call 8): ref (the reference session and ITS OWN laws - held, no capped texel, no rise)
+# verdicts by its split rows' names, call 8): ref (the reference session and ITS OWN laws - held, the capped law, no rise)
 # then step (the step session's same laws and (e) against the reference; NOT RUN behind ref). Two jahlab sessions, as the
 # split's two rows: they share nothing but the work dir (the two settles differ by arm: never one).
 # usage: lamp_step_held.sh <jahlab> <work dir>
@@ -66,10 +67,10 @@ part() {   # ref | step: its session, then its judgement
     grep -E '^LAB (REST|END)' "$WD/$run.log" | sed "s/^/  $run: /"
     [ $rc -eq 0 ] || { echo "FAIL: jahlab ($run) exited $rc"; grep -E 'LAB (REFUSED|FAILED)|ERROR' "$WD/$run.log" | head; tail -5 "$WD/$run.log"; return 1; }
 # EACH VERDICT JUDGES ITS OWN SESSION (the final read, the lead's ruling: one verdict per proof): ref the reference session's
-# laws (held inside its window, no capped texel at the hold, no rise from the rest's settle); step the step session's
+# laws (held inside its window, the capped law at the hold, no rise from the rest's settle); step the step session's
 # same laws and (e) - LAW 1 / LAW 2 against the reference's held picture.
 python3 -I - "$WD" "$WIN" "$HERE/../support" "$run" <<'PY'
-import csv, os, sys
+import csv, json, os, sys
 wd, win, part = sys.argv[1], int(sys.argv[2]), sys.argv[4]
 sys.path.insert(0, sys.argv[3])
 import rise_law
@@ -98,7 +99,27 @@ for name in (("eref",) if part == "ref" else ("estep",)):
     capped = int(r[h]["refl_rest_capped"]) if h < len(r) else -1
     print("(e) the %s session held at frame %d of %d before its shot (capped texels %d)" % (name, h, win, capped))
     if h >= len(r): fails.append("(e) the %s session never held before its shot" % name)
-    elif capped != 0: fails.append("(e) the %s session's hold has %d capped texels (must be 0)" % (name, capped))
+    else:
+        # THE CAPPED TEXELS AT THE HOLD (law 5 of the settle rebuild, its addendum 1 point 4; rtreflect.mirror_room_holds'
+        # (4) and (5)): a texel the stop's SE law did not settle within kReflectRestCap = 1,024 samples of its window's
+        # open ENDS capped - by design, counted, never hidden. ITS LAW: a sample's denoiser-space luma lies in [0, R), so
+        # its variance is at most mu ( R - mu ), and at v >= 1,024 samples (n_eff >= 3 v / 4) SE^2 <= mu ( R - mu ) x 4 /
+        # ( 3 x 1,024 ): the engine publishes the largest ratio over this rest's capped texels (the lab's status
+        # reflect.restCappedVar, held across the rest) - over 1 is a broken fold or moment, never noise. PRINTED, NOT
+        # JUDGED: the capped count (the door's refl_rest_capped at the hold) and their largest SE over their bar
+        # (reflect.restCappedSe) - the stream's residual, the reflection stream's own finding, not this row's.
+        st = next((json.loads(l[len("LAB STATUS "):]) for l in open(os.path.join(wd, part + ".log"))
+                   if l.startswith("LAB STATUS ")), {}).get("reflect")
+        print("LAW e.%s.capped_texels %d (printed)" % (name, capped))
+        if not st or not st.get("held"):
+            fails.append("(e) the %s session's status after its shot: %s (the held rest's capped law needs it held)"
+                         % (name, "none" if not st else "not held"))
+        else:
+            print("LAW e.%s.capped_se_over_bar %.3f (printed)" % (name, st["restCappedSe"]))
+            print("LAW e.%s.capped_var %.4f <= 1" % (name, st["restCappedVar"]))
+            if st["restCappedVar"] > 1.0:
+                fails.append("(e) the %s session's capped texel SE^2 is %.4f x its variance bound (a broken fold or "
+                             "moment)" % (name, st["restCappedVar"]))
     end = h if h < len(r) else len(r)
     # THE REST'S OWN SETTLE: 16 frames past the later of its last start and the last change of its inputs (a visible
     # card relight, a close handed at rest - rise_law.settle_start, PHOTON-7 8B B2's re-derivation) to the hold

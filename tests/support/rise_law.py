@@ -131,10 +131,26 @@ class Judgement:
     dips: list
 
 
+def quantum_step(level, quantum):
+    """THE READOUT's RESOLUTION AS A FLOOR OF EVERY BOUND (SETTLE-C, the lead's ruling): a rise of ONE print quantum of the
+    series is not resolvable as a rise - the record prints the mean change in whole quanta, so one quantum up from a level
+    is the readout's own last digit turning, and the law's statistical bound may sit under it (still_after_stop.hold's
+    glossy tail at the settle rebuild's stop: 0.0000 at frames 199-203, 0.0001 at 204, 0.0000 at 205 - a step of one
+    quantum against a bound of 0.83 of it). So a rise must pass one quantum at its level, in the judged (stabilised) space:
+    sqrt( L^2 + q ) - L. On a readout in whole quanta the first value past one quantum is two, so the comparison is made at
+    the midpoint, 1.5 q: the same verdict on every quantised input, and free of the float's last bit. A rise of two quanta
+    or more is judged by the law as before (the selfcheck's quantum cases). 0 with no quantum."""
+    if not quantum > 0.0:
+        return 0.0
+    level = max(level, 0.0)
+    return math.sqrt(level * level + 1.5 * quantum) - level
+
+
 def judge(m, start, end, quantum=0.0):
     """m: the per-frame series (indexed by frame), a mean change in codes; `quantum` the smallest step one frame's
     value can take (the larger of one pixel-code over the pixels averaged and the record's print precision). Judged on
-    the stabilised series (stabilised). Returns a Judgement (read its fields by name: spans, means, sigma, rises, dips)."""
+    the stabilised series (stabilised); every bound floored at one quantum (quantum_step). Returns a Judgement (read its
+    fields by name: spans, means, sigma, rises, dips)."""
     raw = [max(x, 0.0) for x in m[:end]]
     m, qfloor = stabilised(m[:end], quantum)
     spans = windows(start, end)
@@ -145,17 +161,17 @@ def judge(m, start, end, quantum=0.0):
         ni = spans[i][1] - spans[i][0]
         a, b = spans[i + 1]
         nj = b - a
-        bound = K * sigma * math.sqrt(1.0 / ni + 1.0 / nj)
+        bound = max(K * sigma * math.sqrt(1.0 / ni + 1.0 / nj), quantum_step(means[i], quantum))
         if means[i + 1] - means[i] > bound:
             rises.append(Rise("mean", a, means[i], means[i + 1], bound))
-        fbound = K * sigma * math.sqrt(1.0 + 1.0 / ni)
+        fbound = max(K * sigma * math.sqrt(1.0 + 1.0 / ni), quantum_step(means[i], quantum))
         for f in range(a, b):
             if m[f] - means[i] > fbound:
                 rises.append(Rise("burst", f, means[i], m[f], fbound))
     # (step) against the level reached: the frame before, or the level before a one-frame dip (URGENT #138)
     dips, sbound = [], K * sigma * math.sqrt(2.0)
     for f in range(spans[1][0] if len(spans) > 1 else end, end):
-        if m[f] - m[f - 1] <= sbound:
+        if m[f] - m[f - 1] <= max(sbound, quantum_step(m[f - 1], quantum)):
             continue
         if f - 2 >= start and m[f - 1] < m[f - 2] - sbound and abs(m[f] - m[f - 2]) <= sbound:
             dips.append(Dip(f - 1, (m[f - 2] - m[f - 1]) / sigma))
@@ -209,6 +225,17 @@ def selfcheck():
                     m[f] += height
                 if not judge(m, 1, 60).rises:
                     fails.append("rise_law: a %d-frame burst of %.1f codes at frame %d is not a rise" % (length, height, at))
+    # THE QUANTUM's FLOOR (quantum_step): a decay in whole print quanta (1e-4) whose tail level puts the law's step bound
+    # under one quantum (0.0064 against 0.0100 in the judged space) - one quantum up from zero and back is not a rise;
+    # three quanta up is (the floor never hides a resolvable rise)
+    tail = [0.009] * 10 + [0.007] * 10 + [0.005] * 10 + [0.004] * 10 + [0.003] * 10 + [0.0] * 10
+    for up, rise in ((0.0001, False), (0.0003, True)):
+        m = list(tail)
+        m[55] = up
+        r = judge(m, 1, 60, 1e-4).rises
+        if bool(r) != rise:
+            fails.append("rise_law: a step of %d print quanta from a still tail is %sa rise: %s"
+                         % (round(up / 1e-4), "not " if rise else "", r[:2]))
     return fails + measured_cases()
 
 
