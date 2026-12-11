@@ -268,9 +268,10 @@ set_tests_properties(rtreflect.nee_pane_pair PROPERTIES TIMEOUT 60 LABELS "engin
 # rtreflect.walk_world / rtreflect.walk_world_hybrid (PHOTON-7 stage 6 commit 7; the lead's rulings: two arms after
 # REFLECT-MOVING-1, round 5's measures; PHOTON-7-9A: the hybrid - screen first, then rays - is the one shape) — THE REFLECTION'S
 # WALKING BARS: gi.walk_glass's walk with THE WORLD HELD (gi.freeze = 2: no cache work, the gather held, the reflections
-# live), seeds 0 and 7919, against the frozen walk - GLOSSY by the NOISE MAP (rA - rB) / sqrt 2 and THE MIRROR by whole
-# M1, each p99 <= 2 codes and share over one code <= 1 % (whole glossy M1 printed as information: the noise plus the
-# signal) (walk_world.sh, walk_noise.py). One arm a row: walk_world = the hits flattened and the screen silent (reflect.flatHits, PHOTON-7-9A ruling (A)): the ray
+# live), seeds 0 and 7919 - THE SEED TWINS, glossy and mirror alike: per pixel |A - B| <= 3 sqrt(SE_A^2 + SE_B^2) + 1
+# code (SE the engine's published moving SE), the breaking share <= 1 % of the class's pixels at every moving walk frame
+# (TESTS-TRUE; the old p99 / share-over-one-code bars of the noise map and the mirror's M1 are printed, no bar)
+# (walk_world.sh, walk_noise.py). One arm a row: walk_world = the hits flattened and the screen silent (reflect.flatHits, PHOTON-7-9A ruling (A)): the ray
 # estimator and denoiser alone, the caches out - the stereo chain's route (stage 6's own bar); walk_world_hybrid = the hybrid on real hits, the product's walking reflection (no other walking row reads its hits: walk_world
 # flattens them, gi.walk_glass is the unfrozen world). 960x540; four jahlab sessions each: the prime's 7 + three walks
 # from `rest 1200 held` (HARNESS-3 (f); was 500 frames): flat 3 x 312 (rest 241) + 7 - each arm one session below.

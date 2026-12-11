@@ -18,7 +18,7 @@ lines Config.h 194
 fanout Config.h 6
 lines Culling.h 167
 fanout Culling.h 0
-lines Engine.h 3221
+lines Engine.h 3220
 fanout Engine.h 1
 lines EngineInspect.h 245
 fanout EngineInspect.h 0
@@ -28,7 +28,7 @@ lines FrameInput.h 297
 fanout FrameInput.h 1
 lines Fwd.h 206
 fanout Fwd.h 3
-lines GiCards.h 418
+lines GiCards.h 415
 fanout GiCards.h 3
 lines GiGather.h 319
 fanout GiGather.h 6
@@ -74,7 +74,7 @@ lines ProcessExit.h 29
 fanout ProcessExit.h 0
 lines Published.h 394
 fanout Published.h 0
-lines RayQuery.h 330
+lines RayQuery.h 327
 fanout RayQuery.h 1
 lines Script.h 499
 fanout Script.h 0
@@ -88,7 +88,7 @@ lines Snapshot.h 117
 fanout Snapshot.h 0
 lines Stats.h 402
 fanout Stats.h 2
-lines Stillness.h 408
+lines Stillness.h 405
 fanout Stillness.h 0
 lines VoxelReader.h 45
 fanout VoxelReader.h 0

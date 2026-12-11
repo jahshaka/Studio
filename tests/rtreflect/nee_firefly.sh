@@ -11,12 +11,8 @@
 #       after R frames is the count whose sigma^2 exceeds R k share^2: a lower variance, fewer). Measured at 960x540:
 #       3,221 against 82,273 at rest 300 (1 : 25); the 4,096-sample references put sigma a sample at 27.3 codes against
 #       285 (the bias -0.05 codes, 1.5 of the references' SE: spikes/photon-7/stage11/11-1b/reference.txt).
-#   (c) THE HOLD: with NEE the reflection HOLDS with no capped texel, BY ITS DERIVED BOUND - its first stop, and where
-#       that rest saw an input owed THE RELEASE's ONE RE-REST (REDS-C8 ruling 1), no longer than the rest it re-runs
-#       (rtreflect.release_no_pop's law (2)): hold <= the release's window frame + the first rest's length R1 (rest frames
-#       at the release) + 4 (the hold's read-back lag); the BRDF-only control does not hold inside the window.
-#       THE WINDOW (640) only OBSERVES that bound: measured at REDS-C8 f1d9482af the release at window frame ~250 after
-#       R1 ~330 rest frames - the bound ~584 (the release re-rests the whole view: 69,318 texels resumed).
+#   (c) THE HOLD: with NEE the reflection HOLDS with no capped texel inside the window (640 frames: its first stop - no
+#       rest re-runs since the settle rebuild deleted the release); the BRDF-only control does not hold inside it.
 # 480x270; two sessions, each 230 frames of the GI's settle (its rest from ~frame 217) and a 640-frame window -
 # about 1,750 frames.
 # Every judgement is a FAIL line, never a traceback.
@@ -81,14 +77,10 @@ def hold(run):
             return int(r["frame"]), int(r["refl_rest_frames"]), int(r["refl_rest_capped"])
     return None
 h_on, h_off = hold("on"), hold("off")
-# THE DERIVED BOUND (the header): the release's window frame + the first rest's length R1 + 4; no release - the window
-rel = next((k for k in range(1, len(rs["on"])) if int(rs["on"][k]["refl_releases"]) > int(rs["on"][k - 1]["refl_releases"])), None)
-R1 = int(rs["on"][rel]["refl_rest_frames"]) if rel is not None else None
-bound = int(rs["on"][rel]["frame"]) + R1 + 4 if rel is not None else int(rs["on"][-1]["frame"])
-print("(c) the hold: NEE %s, BRDF-only %s (window frame, rest frames, capped); the release at window frame %s after R1 %s "
-      "rest frames - the bound %d (the window %d)" % (h_on, h_off, rel, R1, bound, len(rs["on"])))
-if bound > int(rs["on"][-1]["frame"]):
-    fails.append("(c) (control) the window (%d frames) does not reach the derived bound %d" % (len(rs["on"]), bound))
+# THE BOUND (the header): the window's last frame
+bound = int(rs["on"][-1]["frame"])
+print("(c) the hold: NEE %s, BRDF-only %s (window frame, rest frames, capped); the bound %d (the window %d)"
+      % (h_on, h_off, bound, len(rs["on"])))
 if h_on is None: fails.append("(c) with NEE the reflection holds by its derived bound %d (it did not hold)" % bound)
 elif h_on[0] > bound: fails.append("(c) with NEE the reflection holds by its derived bound %d (held at %d)" % (bound, h_on[0]))
 elif h_on[2] > 0: fails.append("(c) no capped texel at the hold (%d)" % h_on[2])
