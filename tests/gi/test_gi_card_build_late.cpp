@@ -96,12 +96,11 @@
 //               aheadOverOwn: the fork counts it in the take, under the queue's lock - exact, it cannot flake); it is 0
 //               BY CONSTRUCTION of the take (an ahead job is taken only when the own queue is empty), so it guards the
 //               take's ORDER against an edit of those lines, never a behaviour; RED with a scratch take that serves the
-//               ahead class first (spikes/shader-system/ss7/p3/order/red-once/); (2) THE TWO FINAL PICTURES WITHIN ONE
-//               DISPLAY CODE A PIXEL (the settle rebuild's sub-step B: the reflection's rest is seeded from its moving
-//               history, which the arrival order moves; the seed weighs at most 8.3e-4 at a stop - the derivation at
-//               the check; measured 0 codes apart: this row holds the reflection's and the gather's builds for its whole
-//               run, so no rest enters its picture; RED on a flipped input, the OFF floor's albedo, 4,096 pixels up to
-//               7 codes: spikes/settle-b/red-once/);
+//               ahead class first (spikes/shader-system/ss7/p3/order/red-once/); (2) THE TWO FINAL PICTURES THE SAME,
+//               CODE FOR CODE (the settle rebuild's arbiter, SETTLE-C2: no reflection is in this room's picture, so no
+//               rest seed enters it - the derivation at the check; this row holds the reflection's and the gather's
+//               builds for its whole run; RED on a flipped input, the OFF floor's albedo, 4,096 pixels up to 7 codes:
+//               spikes/settle-b/red-once/);
 //               (3) THE OWNER's LAW, ASSERTED: the room's own picture
 //               arrives no later with P3 on - TIME-TO-PICTURE, the first frame from which the room's picture is its held
 //               final picture, exact (a hash of the read-back codes every frame), ON <= OFF + kOrderBound frames (the
@@ -448,30 +447,26 @@ int main(int argc, char **argv)
         std::snprintf(w, sizeof(w), "(1) THE ORDER: with P3 ON, %llu ahead-class jobs taken by the service while the frame's "
                       "own queue held a job (0)", on.overOwn);
         check(on.ok && on.overOwn == 0ull, w);
-        // (2) THE TWO HELD PICTURES WITHIN ONE DISPLAY CODE A PIXEL. Every sample a texel's rest folds in is a function
-        // of the scene, the eye and its own index (the fixed draws), so the two arrival orders differ only by the SEED,
-        // the moving history H the accumulator starts from (jah_reflect_rest.glsl jahRestRead). Its weight after v rest
-        // samples: the window W = max( N, 1 + k / 2 ) for the fold after k samples (N <= kReflectMaxFrames = 12) keeps
-        // ( 1 - 1 / N )^22 <= ( 11 / 12 )^22 = 0.147 of it through k = 0..21, then k / ( k + 2 ) a fold, telescoping to
-        // 22 x 23 / ( v ( v + 1 ) ): 74.6 / ( v ( v + 1 ) ) in all. A texel stops no earlier than v = 300
-        // (kReflectStopSamples), where it weighs 74.6 / ( 300 x 301 ) = 8.3e-4 - two seeds a whole display range apart
-        // move the held answer by 0.21 code; each picture's own 8-bit rounding can carry that across one code's edge,
-        // so the bar is 1 code a channel, and 0 pixels over it.
+        // (2) THE TWO HELD PICTURES THE SAME, CODE FOR CODE (the settle rebuild's arbiter; the lead's brief SETTLE-C2 (3)).
+        // The only order-dependent input a held picture had was a reflection texel's rest SEED (the moving history its
+        // accumulator starts from, jah_reflect_rest.glsl jahRestRead: a residual weight of 8.3e-4 at its earliest stop,
+        // up to 0.21 code), and no reflection is in this room's picture. Everything else the held picture shows is a
+        // function of the scene and the eye alone - the stores at rest, the gather held, the screen's own filter
+        // converged (giAtRest = held) - so the two arrival orders draw the same codes: 0 codes a pixel.
         {
             int worst = 0;
-            unsigned long long over = 0, oneCode = 0;
+            unsigned long long over = 0;
             const size_t n = std::min(on.finalCodes.size(), off.finalCodes.size());
             for (size_t i = 0; i < n; i += 4) {
                 int d = 0;
                 for (size_t c = 0; c < 3; ++c)
                     d = std::max(d, std::abs(int(on.finalCodes[i + c]) - int(off.finalCodes[i + c])));
                 worst = std::max(worst, d);
-                if (d > 1) ++over;
-                if (d == 1) ++oneCode;
+                if (d > 0) ++over;
             }
-            std::snprintf(w, sizeof(w), "(2) the two held pictures within one code a pixel: %llu of %zu pixels over (0), "
-                          "%llu at one code, the largest %d codes; the control: both pictures read, %zu and %zu bytes",
-                          over, n / 4, oneCode, worst, on.finalCodes.size(), off.finalCodes.size());
+            std::snprintf(w, sizeof(w), "(2) the two held pictures the same code for code: %llu of %zu pixels differ (0), "
+                          "the largest %d codes; the control: both pictures read, %zu and %zu bytes",
+                          over, n / 4, worst, on.finalCodes.size(), off.finalCodes.size());
             check(n > 0 && on.finalCodes.size() == off.finalCodes.size() && over == 0ull, w);
         }
         std::snprintf(w, sizeof(w), "(3) THE OWNER's LAW: the room's held picture from frame %d with P3 ON, %d with it OFF "
