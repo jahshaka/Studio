@@ -11,12 +11,21 @@
 // plates half a metre ahead of the camera cover the view from x = 96 but for two 1-px columns THREE PIXELS APART:
 // x = 128 sees the wall, x = 131 the pillar. The two slits share one probe cell (16 px at High) on 13 frames of 16 of
 // the grid's jitter, and no uniform probe of that cell sits on either (the plates hold them): the cell asks for its one
-// twin and TWO SURFACES want it. THE TRUTH is the same view with no plates (the wall and the pillar probed whole).
+// twin and TWO SURFACES want it. THE TRUTH is the same view with no plates AND A PROBE EVERY 2 PX (the measuring door
+// gather.stride at its floor, 2): the CONVERGED REFERENCE of the same surface points. Its derivation: the slit is
+// answered by its twin standing ON the pixel (no interpolation); a plate-free view at the tier's stride (16 px) answers
+// the same pixel by the plane-weighted bilinear of probes up to a cell away, and the irradiance across the wall and the
+// pillar is not linear in x (the floor's bounce and the pillar's occlusion of it change across the cell), so that
+// interpolation is itself biased by the field's curvature x the reach squared. MEASURED (the arm b43d19699, card job
+// 20261211T020700.881559Z-3812050): the stride-16 truth reads +0.65 % (the wall) and +0.31 % (the pillar) over the
+// stride-2 reference, the same sign on both, 2.1 and 0.9 times a third of the slits' misses. At stride 2 the reach is
+// 2 px: the curvature term falls by (2 / 16)^2 = 1/64.
 // THE LAWS (High: 256 x 256):
 //   (1) ONE ESTIMATE, THE SURFACE'S: at rest (held, the rest N = 256 frames long: the measuring door
 //       gather.restFrames, as gi.gather_sliver (3)), each slit column's held irradiance - the mean of each pixel's OWN
 //       rest samples, n_own of them (rq_probe_integrate.comp restTake; GatherStatus::restSamples, printed) - is within
-//       max(1 %, 3 SE) of the same column of the truth, every channel: a same-run comparison, never cross-run equality.
+//       max(1 %, 3 SE) of the same column of the truth (the reference), every channel: a same-run comparison, never
+//       cross-run equality.
 //       THE BAR's DERIVATION (the architect's addendum 1 (3)): the slit shares its cell's one twin with the other slit,
 //       so it is sampled on n_own of the N rest frames and its column mean's standard error is SE_full x sqrt(N / n_own),
 //       SE_full the error at full sampling. The error is MEASURED from the column itself: its 256 rows lie in 16 probe
@@ -129,10 +138,11 @@ struct Run {
     unsigned nOwnMin[2] = { 0u, 0u }, nOwnMax[2] = { 0u, 0u };
 };
 
-bool runOnce(Engine *e, bool plates, Run &out, int &count, unsigned stride = 0u)
+/// plates: the slits at the tier's stride; else the truth: no plates, a probe every 2 px (the reference)
+bool runOnce(Engine *e, bool plates, Run &out, int &count)
 {
-    const char *name = plates ? "uncovered" : stride ? "uncovered_reference" : "uncovered_truth";
-    e->setArm("gather.stride", double(stride));   // MEASURING ARM (OLDWAYS-O1): 2 = a probe every other pixel
+    const char *name = plates ? "uncovered" : "uncovered_truth";
+    e->setArm("gather.stride", plates ? 0.0 : 2.0);
     View *view = e->createOffscreenView(name, kW, kH, Colour(0, 0, 0), OffscreenContract::StillPicture);
     Scene *scene = e->createScene(name);
     if (!view || !scene) return false;
@@ -195,7 +205,7 @@ bool runOnce(Engine *e, bool plates, Run &out, int &count, unsigned stride = 0u)
     e->setArm("gather.irradianceReadback", 0.0);
     e->setArm("gather.restFrames", 0.0);
     e->setArm("gather.stride", 0.0);
-    out.ok =out.settle >= 0 && held >= 4 && counted;
+    out.ok = out.settle >= 0 && held >= 4 && counted;
     e->destroyView(view);
     e->destroyScene(scene);
     return out.ok;
@@ -258,7 +268,8 @@ int main()
     Run sl, tr;
     const bool okS = runOnce(e, true, sl, count);
     const bool okT = runOnce(e, false, tr, count);
-    std::printf("   the plated view: GI at rest in %d frames | the truth (no plates): %d frames\n", sl.settle, tr.settle);
+    std::printf("   the plated view: GI at rest in %d frames | the truth (no plates, a probe every 2 px): %d frames\n",
+                sl.settle, tr.settle);
     CHECK(okS && okT, "both views came to rest and were read");
     const char *what[2] = { "x 128 (the wall)", "x 131 (the pillar)" };
     bool within = okS && okT;
@@ -281,44 +292,14 @@ int main()
         within = within && worst <= 1.0;
         const double n = std::max(sl.nOwn[s], 1e-9);
         std::printf("   (1) the slit at %s, held (the mean of its own rest samples): %.5f %.5f %.5f against its truth "
-                    "%.5f %.5f %.5f (%u px) | n_own %.1f (%u..%u) of N %u | SE_full %.3f %% (green), so SE at n_own "
+                    "(the reference) %.5f %.5f %.5f (%u px) | n_own %.1f (%u..%u) of N %u | SE_full %.3f %% (green), so SE at n_own "
                     "%.3f %% | %.2f of the bar max(1 %%, 3 SE)\n", what[s], sl.held[s][0], sl.held[s][1], sl.held[s][2],
                     tr.held[s][0], tr.held[s][1], tr.held[s][2], sl.heldPixels[s], sl.nOwn[s], sl.nOwnMin[s],
                     sl.nOwnMax[s], kRestFrames, 100.0 * seOwn[1] * std::sqrt(n / double(kRestFrames)), 100.0 * seOwn[1],
                     worst);
     }
     CHECK(within, "(1) ONE ESTIMATE, THE SURFACE'S: each slit column's held irradiance within max(1 %, 3 SE at its own "
-                  "rest samples) of the same column of the plate-free view");
-    // MEASURING ARM (OLDWAYS-O1, the lead's ruling 2026-12-11): whose bias - the sample's or the truth's interpolation.
-    // The converged reference: the plate-free view with a probe every 2 px (gather.stride's floor), the same rest.
-    {
-        Run rf;
-        const bool okR = runOnce(e, false, rf, count, 2u);
-        std::printf("   ARM the reference (stride 2): at rest in %d frames, read %d\n", rf.settle, okR ? 1 : 0);
-        for (int s = 0; s < 2 && okS && okT && okR; ++s) {
-            double seR[3] = { 0, 0, 0 }, worstR = 0.0;
-            for (int c = 0; c < 3; ++c) {
-                double m[kCellRows] = {}, sum = 0.0, sq = 0.0;
-                for (unsigned y = 0; y < kH; ++y)
-                    m[y / kCellPx] += sl.rows[s][y * 3u + unsigned(c)] /
-                                      std::max(rf.rows[s][y * 3u + unsigned(c)], 5.9604645e-6) / double(kCellPx);
-                for (double r : m) { sum += r; sq += r * r; }
-                const double mean = sum / kCellRows;
-                seR[c] = std::sqrt(std::max(sq / kCellRows - mean * mean, 0.0) * kCellRows / (kCellRows - 1.0)) /
-                         std::sqrt(double(kCellRows));
-                const double t = std::max(rf.held[s][c], 5.9604645e-6);
-                worstR = std::max(worstR, std::fabs(sl.held[s][c] - rf.held[s][c]) / (std::max(0.01, 3.0 * seR[c]) * t));
-            }
-            const auto pct = [](double a, double b) { return 100.0 * (a - b) / std::max(b, 5.9604645e-6); };
-            std::printf("   ARM %s green: uncovered %.5f | truth %.5f | reference %.5f || miss (unc-truth) %+.3f %% | "
-                        "truth off ref %+.3f %% | unc off ref %+.3f %% | SE at n_own vs ref %.3f %% | %.2f of the bar vs ref\n",
-                        what[s], sl.held[s][1], tr.held[s][1], rf.held[s][1], pct(sl.held[s][1], tr.held[s][1]),
-                        pct(tr.held[s][1], rf.held[s][1]), pct(sl.held[s][1], rf.held[s][1]), 100.0 * seR[1], worstR);
-            std::printf("   ARM %s rgb: uncovered %.5f %.5f %.5f | truth %.5f %.5f %.5f | reference %.5f %.5f %.5f\n",
-                        what[s], sl.held[s][0], sl.held[s][1], sl.held[s][2], tr.held[s][0], tr.held[s][1],
-                        tr.held[s][2], rf.held[s][0], rf.held[s][1], rf.held[s][2]);
-        }
-    }
+                  "rest samples) of the same column of the converged reference");
     std::printf("   (2) relaxed reads: %u on the first frames (the control), %u at the hold | starved at the hold %u\n",
                 sl.relaxedFirst, sl.relaxedHeld, sl.starvedHeld);
     CHECK(okS && sl.relaxedFirst > 0u, "(2) THE CONTROL: the relaxed reads are counted on the first gathered frames");

@@ -632,9 +632,9 @@ set_tests_properties(gi.gather_sliver PROPERTIES JAHSHAKA_TEST_FRAMES 833)
 
 # gi.uncovered_one_estimate (OLDWAYS-O1) — AN UNCOVERED PIXEL's ONE STORED ESTIMATE IS ITS OWN HISTORY: two 1-px slits of
 # two surfaces (a wall, a pillar 6 m off its plane) share one probe cell and its one twin; each slit's held irradiance is
-# within 1 % of the plate-free view's same column, no pixel reaches the hold unsampled, and the relaxed reads are counted
-# on the first frames (the control); the integrate's GPU ms in motion printed (test_gi_uncovered_one_estimate.cpp says
-# the laws). A fixture.
+# within 1 % of the same column of a converged reference (no plates, a probe every 2 px), no pixel reaches the hold
+# unsampled, and the relaxed reads are counted on the first frames (the control); the integrate's GPU ms in motion
+# printed (test_gi_uncovered_one_estimate.cpp says the laws). A fixture.
 add_executable(test_gi_uncovered_one_estimate test_gi_uncovered_one_estimate.cpp)
 set_target_properties(test_gi_uncovered_one_estimate PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -651,6 +651,7 @@ jah_gpu_row(gi.uncovered_one_estimate CLASS engine COMMAND test_gi_uncovered_one
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.uncovered_one_estimate PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      TIMEOUT 60 LABELS "engine")
+set_tests_properties(gi.uncovered_one_estimate PROPERTIES JAHSHAKA_TEST_FRAMES 722)
 
 # gi.card_lamp_shadow (PHOTON-7 stage 5, 5-3) — THE CARDS SEE LAMP SHADOWS, TRACED: a blocker between a lamp and a
 # carded floor - the card's direct half 0 in the umbra and the lamp's closed form past it (R12), and
