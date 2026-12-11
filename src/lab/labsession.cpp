@@ -871,8 +871,8 @@ std::string Session::statusJson()
           << ",\"held\":" << (rq.reflectHeld ? "true" : "false") << ",\"restActive\":" << rq.reflectRestActive
           << ",\"restCapped\":" << rq.reflectRestCapped << ",\"emitters\":" << rq.reflectEmitters << ",\"portals\":" << rq.reflectPortals
           << ",\"emittersOver\":" << rq.reflectEmittersOver << ",\"neeRays\":" << rq.reflectNeeRays
-          << ",\"neeHits\":" << rq.reflectNeeHits << ",\"restNeedMax\":" << rq.reflectRestNeedMax
-          << ",\"restStopVMax\":" << rq.reflectRestStopVMax;
+          << ",\"neeHits\":" << rq.reflectNeeHits << ",\"restOpenFrame\":" << rq.reflectRestOpenFrame
+          << ",\"restCappedSe\":" << rq.reflectRestCappedSe;
         // ...THE PORTAL SCAN's LANDINGS (PORTAL-LAG-1): scans adopted, the waits on their adoption frame, the last wait's
         // ms and the last scan's own ms; and the table's words EXACT (each portal's centre, radius and radiance as their
         // float bits: the emitter table's words 0-6, kPortalSlot's target)

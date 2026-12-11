@@ -46,14 +46,6 @@ static int sources()
     }
     check(bad == 0, "the screen trace reads the refractives' copy or the composite (never the warp or the AO); the "
                     "composed picture is the last of refraction -> distortion -> AO that runs (8 combinations)");
-    // THE STOP's READ OF THE COMPOSED PICTURE (M3): a letterboxed chain's prologue writes the scene target before the
-    // filter (OgreChain.cpp: addLetterboxPrologue in front of photon_resolve), so the composite there is the background -
-    // a pixel darker than it would hold on max(term, background): LOOSER. The rule declines it; a plain chain reads it.
-    check(reflectComposedRead(false), "a plain chain's stop reads the composed picture (frame t-1's displayed pixel)");
-    check(!reflectComposedRead(true), "a LETTERBOXED chain's stop declines it (the prologue filled it): the term alone, "
-                                      "stricter, never looser");
-    // (the rule's ONE CALL - recordReflect - is the card row rtreflect.composed_read_letterbox's: what the call DID,
-    // published per view as HitListView::composedRead; REFLECT-ESTIMATOR-1 0d)
     // NEGATIVE CONTROL: the deleted mode's 'Rays' (no screen on a mono ray chain) differs from the rule - the check can fail
     const auto raysMode = [](int ssr, bool stereo, bool rays) { return ssr > 0 && !stereo && !rays; };
     check(raysMode(2, false, true) != reflectScreenSources(2, false),

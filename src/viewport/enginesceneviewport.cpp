@@ -3193,8 +3193,8 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
         out.rayQuery.reflectShotRests = rq.reflectShotRests;
         out.rayQuery.reflectRestActive = rq.reflectRestActive;
         out.rayQuery.reflectRestCapped = rq.reflectRestCapped;
-        out.rayQuery.reflectRestNeedMax = rq.reflectRestNeedMax;
-        out.rayQuery.reflectRestStopVMax = rq.reflectRestStopVMax;
+        out.rayQuery.reflectRestOpenFrame = rq.reflectRestOpenFrame;
+        out.rayQuery.reflectRestCappedSe = rq.reflectRestCappedSe;
         out.rayQuery.reflectShapeRefusals = rq.reflectShapeRefusals;
         out.rayQuery.reflectEmitters = rq.reflectEmitters;
         out.rayQuery.reflectNeeRays = rq.reflectNeeRays;
@@ -3219,7 +3219,6 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
             IEditorViewport::GiStatusInfo::RayQueryInfo::HitListView h;
             h.eyes = int(v.eyes);
             h.photonTerm = v.photonTerm;
-            h.composedRead = v.composedRead;
             h.eyeWidth = int(v.eyeWidth);
             h.eyeHeight = int(v.eyeHeight);
             h.firstCapacity = quint64(v.firstCapacity);

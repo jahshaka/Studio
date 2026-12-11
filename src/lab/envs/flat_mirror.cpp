@@ -39,30 +39,6 @@ constexpr float kMirrorX0 = -1.2f, kMirrorX1 = 1.2f, kMirrorY0 = 0.2f, kMirrorY1
 constexpr float kChecker = 0.5f;   ///< the floor's square, metres
 constexpr float kFloorHalf = 4.0f;
 
-/// The torus about its centre: the ring in the xy plane (its axis +z, facing the mirror), its analytic normals.
-void torus(Arrays &a, float major, float minor, unsigned nu, unsigned nv)
-{
-    const float twoPi = 6.28318531f;
-    for (unsigned i = 0; i <= nu; ++i) {
-        const float u = twoPi * float(i % nu) / float(nu);
-        const float cu = std::cos(u), su = std::sin(u);
-        for (unsigned j = 0; j <= nv; ++j) {
-            const float v = twoPi * float(j % nv) / float(nv);
-            const float cv = std::cos(v), sv = std::sin(v);
-            a.p.insert(a.p.end(), { (major + minor * cv) * cu, (major + minor * cv) * su, minor * sv });
-            a.n.insert(a.n.end(), { cv * cu, cv * su, sv });
-            a.uv.insert(a.uv.end(), { float(i) / float(nu), float(j) / float(nv) });
-        }
-    }
-    // counter-clockwise seen from outside (the normal's side): (i, j) -> (i + 1, j) -> (i + 1, j + 1)
-    const unsigned row = nv + 1;
-    for (unsigned i = 0; i < nu; ++i)
-        for (unsigned j = 0; j < nv; ++j) {
-            const unsigned k00 = i * row + j, k10 = (i + 1) * row + j, k11 = (i + 1) * row + j + 1, k01 = i * row + j + 1;
-            a.idx.insert(a.idx.end(), { k00, k10, k11, k00, k11, k01 });
-        }
-}
-
 Built buildFlatMirror(unsigned seed, bool bake)
 {
     Builder b("flat-mirror", seed, bake);
@@ -90,7 +66,7 @@ Built buildFlatMirror(unsigned seed, bool bake)
     // THE TORUS: polished gold-tinted metal at (1.3, 0.7, 0.2) - its image in the mirror near x 0.8, out of the camera's
     // direct line to the panel (the stop below)
     Arrays ring;
-    torus(ring, 0.4f, 0.12f, 48, 24);
+    ring.torus(0.4f, 0.12f, 48, 24);   // (the ring in the xy plane: its axis +z, facing the mirror)
     b.instance(b.mesh(ring), "torus", "subject", V(1.3f, 0.7f, 0.2f), 0.0f, V(1, 1, 1),
                b.material(0.95f, 0.75f, 0.35f, 0.15f, 1.0f));
     return b.finish();

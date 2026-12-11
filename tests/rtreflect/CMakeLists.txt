@@ -233,15 +233,6 @@ jah_gpu_row(rtreflect.odd_size CLASS engine FRAMES 90
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(rtreflect.odd_size PROPERTIES TIMEOUT 60 LABELS "engine")
 
-# rtreflect.composed_read_letterbox (REFLECT-ESTIMATOR-1 stage 0d; the M3 leftover) — A LETTERBOXED VIEW's REFLECTION NEVER
-# READS THE COMPOSED PICTURE, THE SAME VIEW WITHOUT BARS DOES: what recordReflect's one call of the M3 rule DID, read from
-# the published RayQueryStatus::HitListView::composedRead (engine.chain_reflect_sources tests the rule's function, never
-# its call). composed_read_letterbox.js run by jahengine; 16 frames (8 unboxed - the control - and 8 letterboxed).
-jah_gpu_row(rtreflect.composed_read_letterbox CLASS engine FRAMES 16
-         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/composed_read_letterbox.js" --name rtreflect.composed_read_letterbox
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(rtreflect.composed_read_letterbox PROPERTIES TIMEOUT 60 LABELS "engine")
-
 # rtreflect.planar_continues (REFLECT-ESTIMATOR-1 stage 3b; the lead's ruling 8 (b) on stage 1's B2) — A PLANAR MIRROR
 # REFLECTS FOR EVERY READER: stage 1's B2 fixture (a glossy floor, a rough metal plate, a mirror ceiling and a lamp) in
 # three scenes rendered together - the mirror ARMED (engine.planar.setReflector), DISARMED, and NONE - each view's
@@ -369,6 +360,17 @@ if(TARGET jahlab)
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.stop_no_step PROPERTIES TIMEOUT 60 LABELS "engine")
     jah_builds(none ROWS rtreflect.stop_no_step)   # (jahlab, its command's binary, alone)
+    # rtreflect.mirror_room_holds (the settle rebuild, sub-step C: the design's settle_bound) - A STILL MIRROR ROOM SETTLES
+    # WITHIN THE STOP's BOUND: jahlab's mirror-hold at 960x540, the eye still from frame 1 - every texel stopped within
+    # 1,024 + 3 rest frames of the stop windows' open (both rests), 0 codes moved after the hold, the capped texels counted
+    # under 1 % of the trace grid (mirror_room_holds.sh says the derivation; the capped texels' SE printed). FRAMES: the two
+    # waits' caps and the 257 frames between.
+    jah_gpu_row(rtreflect.mirror_room_holds CLASS engine FRAMES 4711
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/mirror_room_holds.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/mirror_room_holds
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.mirror_room_holds PROPERTIES TIMEOUT 60 LABELS "engine")
+    jah_builds(none ROWS rtreflect.mirror_room_holds)   # (jahlab, its command's binary, alone)
     # rtreflect.lamp_step_held ONE SESSION, A VERDICT PER PROOF (TEST-COST-1 B2; tests/support/session.sh): ref (the
     # reference session + its own laws), then step (the step session's laws + (e); NOT RUN behind ref) - each by its split
     # row's name (call 8). 1,222 + 1,437 frames.
