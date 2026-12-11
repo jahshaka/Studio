@@ -824,6 +824,15 @@ jah_ship_row(source.scene_no_photon_members)   # THE SHIP SET (TEST-CUT-1)
 set_tests_properties(source.scene_no_photon_members PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.scene_no_photon_members)
 
+# source.sample_gi_modes — OLDWAYS-O5's fix round: every shipped sample archive (scenes/**/*.zip) stores a giMode the
+# project reader KNOWS (the set read from scenereader.cpp / scenewriter.cpp, never copied), so a deleted technique
+# name can never silently open a sample with its GI off again (the test tier hides it from every card row). See the script.
+add_test(NAME source.sample_gi_modes
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/sample_gi_modes.py" "${CMAKE_SOURCE_DIR}")
+set_tests_properties(source.sample_gi_modes PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.sample_gi_modes)
+jah_builds(none ROWS source.sample_gi_modes)   # it reads the source tree's reader, writer and sample archives only
+
 # source.atom_no_registries — ENGINE-UPGRADE-2 stage 3: Atom's files keep no process-wide mutable
 # state (the pass provider aside): the scene's in its AtomComponent, a view's ring in the view, the
 # device's objects in HlmsAtom. See the script.
