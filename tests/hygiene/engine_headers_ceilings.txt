@@ -36,7 +36,7 @@ lines GiModes.h 147
 fanout GiModes.h 7
 lines GiParams.h 1248
 fanout GiParams.h 4
-lines GiStatus.h 828
+lines GiStatus.h 825
 fanout GiStatus.h 2
 lines GiVoxels.h 212
 fanout GiVoxels.h 0
@@ -88,7 +88,7 @@ lines Snapshot.h 117
 fanout Snapshot.h 0
 lines Stats.h 402
 fanout Stats.h 2
-lines Stillness.h 405
+lines Stillness.h 407
 fanout Stillness.h 0
 lines VoxelReader.h 45
 fanout VoxelReader.h 0

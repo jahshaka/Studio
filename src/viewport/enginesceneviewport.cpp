@@ -3786,7 +3786,6 @@ QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrad
     req.hdr = wantRadiance;
     mLastShotSettleFrames = -1;
     mLastShotAtRest = true;
-    mLastShotHeld = true;
     mLastShotRestReason.clear();
     if (mShotSettleFrames > 0) {
         req.settleCap = unsigned(mShotSettleFrames);
@@ -3807,7 +3806,6 @@ QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrad
             const bool rest = !req.untilRest || (req.scene && req.scene->published().gi.giAtRest);
             mLastShotAtRest = rest;
             mLastShotRestReason = rest ? QString() : QStringLiteral("the settle's cap");
-            mLastShotHeld = p.held;   // (the readers' hold, or the hold's bound reached: HISTORY-1 stage 3)
         }
         if (p.ok && p.rgba.width && p.rgba.height) {
             result = QImage(int(p.rgba.width), int(p.rgba.height), QImage::Format_RGBA8888);

@@ -116,28 +116,9 @@ struct PictureRequest {
     /// (ONE-FRAME-1): a scene's time is the steps its document's serial moved, and nothing here steps a document, so
     /// every settle and stable frame advances 0. Draw the shot's first frame unconditionally where its own history
     /// starts young (`firstFrame`: a gathering scene, a GI configuration the shot's record changes), then frames until
-    /// the scene is at rest (`untilRest`), at most `settleCap`.
+    /// the scene is at rest (`untilRest`: GiStatus::giAtRest, the arbiter's settled = HELD - every reader view held and
+    /// the screen's own filter converged; one wait, no second hold loop), at most `settleCap`.
     unsigned settleCap = 2000u;
-    /// THE HOLD's BOUND (HISTORY-1 stage 3, the lead's ruling (B) 2026-11-29; the owner's screenshot rule: hold still,
-    /// settle, capture): once at rest the still shot waits for EVERY reader view of the scene to hold (GiStatus::
-    /// readersHeld: each reflection texel stopped) at most this many frames after giAtRest - and a shot that reaches it
-    /// is taken there UNHELD and says so (Picture::held). DERIVED FROM THE MEASURED HOLDS (spikes/m2/look/five-hold-measure/,
-    /// the selftest's settled shots): B1 held 677 frames after giAtRest, poses 1 / 2 / motion at giAtRest (+0); 677 x 1.5 =
-    /// 1,016, up to the power of two 1,024 - the margin for a later input moving B1's hold by up to +51 % (the five are
-    /// deterministic at an equal input, so their spread at one build is 0) - THE REST's CLASS BOUND, kRestHoldFrames.
-    /// THE RELEASE (REDS-C8, the lead's rulings 15-16): a rest that ran while an input was owed RE-RESTS ONCE when it
-    /// would hold (ruling 1: once per still pose), so a held shot may need the rest PLUS that one re-rest: the bound is TWO
-    /// rest bounds, 2 x 1,024 = 2,048. A re-rest is not bounded by its first rest: on photon-sealed it is faster
-    /// (rtreflect.release_no_pop's law (2): 145 against 217 frames), and no law makes it so on every scene. THE BINDING
-    /// LIMIT IS THE SETTLE's CAP, not this bound: the hold loop below also stops at settleCap (2,000 frames in all, the
-    /// rest's wait included), so a shot holds within 2,000 - giAtRest frames. Measured once, cold, at REDS-C8's tip on
-    /// PHOTON-7 4d12c14f1 (spikes/reds-c8/walk17/five20.log): B1 holds at 1,544 settle frames - a margin of 456 frames to
-    /// the cap (+30 %). The mover's still scene does not hold within it: its reflection's stop law has no sample cap by
-    /// design and its last texel is past 1,850 rest frames (spikes/m2/mover-hold/; OPEN_REDS' filter edge-share finding,
-    /// plan 1.9) - a hold with no bound would be that law's tail, never a shot's.
-    static constexpr unsigned kRestHoldFrames = 1024u;
-    static constexpr unsigned kShotHoldFrames = 2u * kRestHoldFrames;
-    unsigned holdBound = kShotHoldFrames;
     bool     firstFrame = false;
     bool     untilRest = false;
     bool     hdr = false;                       ///< the linear radiance too (View::readPixelsHdr)
@@ -159,9 +140,6 @@ struct Picture {
     jahshaka::engine::Image  rgba;
     jahshaka::engine::ImageF hdr;
     unsigned                frames = 0;        ///< the settle's and the stable frames' count
-    /// every reader view of the scene held at the readback (GiStatus::readersHeld); false: a shot taken at the hold's
-    /// bound, or at the settle's cap, with a reflection still converging
-    bool                    held = true;
 };
 inline void takePicture(jahshaka::engine::Engine *engine, const PictureRequest &req,
                         const std::function<void(Picture &&)> &done)
@@ -177,18 +155,11 @@ inline void takePicture(jahshaka::engine::Engine *engine, const PictureRequest &
         };
         unsigned i = 0;
         if (req.firstFrame) { frame(); ++i; }
-        if (req.untilRest) {
+        if (req.untilRest)
             for (; i < req.settleCap && !(req.scene && req.scene->published().gi.giAtRest); ++i) frame();
-            // ...THEN THE READERS' HOLD, at most the hold's bound after the rest (and never past the cap)
-            if (req.scene && req.scene->published().gi.giAtRest)
-                for (unsigned h = 0; h < req.holdBound && i < req.settleCap && !req.scene->published().gi.readersHeld;
-                     ++h, ++i)
-                    frame();
-        }
     }
     // Plus whatever the texture load-request counter still owes (THREADING_ADOPTION_SPEC.md P2 item 4).
     pic.frames += renderStableFrames(engine);
-    pic.held = !req.scene || req.scene->published().gi.readersHeld;
     if (req.view) {
         // THE READBACK IS A REQUEST (U3 stage 4a): answered on the engine's side.
         engine->request([&](jahshaka::engine::Engine &) {

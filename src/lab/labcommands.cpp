@@ -38,9 +38,9 @@ const std::vector<VerbDoc> &verbs()
           "render until the Atom status is steady: nothing pending and the cut's triangles unchanged over 8 frames (cap 1200)" },
         { "rest", "rest [maxFrames] [held]", 0, 2,
           "render until THE GI IS AT REST (GiStatus::giAtRest - the engine's one settle predicate, the one --engine-selftest "
-          "waits on: the chain owes nothing, the cards' rest taken, the gather's history settled); `held` also waits for "
-          "every reader HELD - the gather held and, where the reflection traces, the reflection held (the state the "
-          "stillness door's `freeze` requires; giAtRest's reflection term is its hand-over, not its hold); at least one "
+          "waits on: the scene HELD - the stores at rest, the gather and the reflection held, the screen's smoothed AA "
+          "converged); `held` also reads the gather's and the reflection's own held flags (the state the stillness door's "
+          "`freeze` requires, implied by giAtRest on a mono view); at least one "
           "frame; prints LAB REST after n frames; past the cap (default 1200) the run is REFUSED - a cap, never a wait" },
         { "until", "until <status key> >=|== <number> <bound frames>", 4, 4,
           "render until ONE field of the status (the `status` verb's own JSON line, a dotted key: reflect.restFrames, "
