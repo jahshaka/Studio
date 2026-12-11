@@ -388,15 +388,16 @@ set_tests_properties(gi.sun_contact_acne PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM
                      TIMEOUT 60 LABELS "engine")
 set_tests_properties(gi.sun_contact_acne PROPERTIES JAHSHAKA_TEST_FRAMES 65)
 
-# gi.probe_court — A PROBE THAT PHOTOGRAPHED A FLOOR AND A WALL IS KEPT (PHOTON-5 stage 1; an ENGINE SCRIPT since
-# SCRIPT-IN-ENGINE-1 2f): an open court keeps >= 1 probe at Medium, a bare floor printed, a sealed room its whole grid.
-# probe_court.js run by jahengine (the engine's own script host: no C++ fixture, no Qt; --name: its verdict line names
-# the row); its route declared through engine.view.declareRoutes and judged by every frame; proved equal to the C++ row
-# it replaced, picture by picture and count by count (spikes/script-in-engine-1/train/equality/). 30 frames.
-jah_gpu_row(gi.probe_court CLASS engine FRAMES 30
-         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/probe_court.js" --name gi.probe_court
+# gi.tiers_one_reflection — ONE REFLECTION AT EVERY TIER (OLDWAYS-O4; it re-states gi.probe_court, whose subject - which
+# probes of Ogre's cubemap grid a placement keeps - no tier has any more): with the technique pinned to the hybrid (the
+# grid's one switch-on until O4) and the SSR row on, at each of the four tiers the view runs the ray reflection from
+# frame 1 (declared through engine.view.declareRoutes, judged on the first frame) and the grid's counters (placements,
+# captures, probes kept) read 0 on gi.probe_court's sealed room, whose grid kept 18 of 18 before. tiers_one_reflection.js
+# run by jahengine (the engine's own script host). 4 scenes x 10 frames.
+jah_gpu_row(gi.tiers_one_reflection CLASS engine FRAMES 40
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/tiers_one_reflection.js" --name gi.tiers_one_reflection
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(gi.probe_court PROPERTIES TIMEOUT 60 LABELS "engine")
+set_tests_properties(gi.tiers_one_reflection PROPERTIES TIMEOUT 60 LABELS "engine")
 
 # gi.back_face_blocks (GATHER-TRUTH-1 stage 9b; the architect's back-face law) — THE BACK OF A ONE-SIDED SURFACE IS THE
 # INSIDE OF A SOLID: it blocks and answers no light in every reader (jah_rq_hit_radiance.glsl jahHitIsBack, one test). A

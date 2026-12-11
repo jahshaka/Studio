@@ -117,28 +117,21 @@ static void testSsrRow()
     if (!ssr) return;
     for (PhotonTier t : kTiers) {
         const auto facts = giQualityFacts(GiQuality(worldmodes::photonQuality(t)));
-        // The trace resolution the renderer uses at a ray tier is the row's own
-        // column at that tier (World mode of the same name), so nothing moves.
-        const int col = ssr->tier[int(t)];
-        if (facts.rayReflections)
-            CHECK(facts.reflectTrace == col && facts.reflectTrace > 0,
-                  qPrintable(QStringLiteral("%1 traces its reflections at the SSR row's own column (%2)")
-                                 .arg(worldmodes::photonTierName(t)).arg(col)));
-        else
-            CHECK(facts.reflectTrace == 0,
-                  qPrintable(QStringLiteral("%1 traces no reflections (the row is the screen march)")
-                                 .arg(worldmodes::photonTierName(t))));
+        // THE RAYS ARE THE REFLECTION AT EVERY TIER (OLDWAYS-O4, the owner's Q1): every tier traces at its own
+        // resolution - Epic every pixel (the SSR row's Epic column), Low, Medium and High one ray per 2x2 block.
+        const int want = t == PhotonTier::Epic ? 2 : 1;
+        CHECK(facts.reflectTrace == want,
+              qPrintable(QStringLiteral("%1 traces its reflections at %2 (reads %3)")
+                             .arg(worldmodes::photonTierName(t)).arg(want).arg(facts.reflectTrace)));
     }
     for (PhotonTier t : kTiers) {
         auto s = iris::Scene::create();
         worldmodes::setPhoton(s, true, t);
-        const bool raysTier = giQualityFacts(GiQuality(worldmodes::photonQuality(t))).rayReflections;
         // THE ENTRIES OFFERED (worldmodes::comboItems, what every panel and
-        // world.modeTable list): where the scene traces, exactly "Off" (choosable)
-        // and ONE disabled "Traced" standing for every non-zero value; where it
-        // does not, the three march entries under their own labels.
+        // world.modeTable list): with Photon on - every tier traces - exactly "Off" (choosable)
+        // and ONE disabled "Traced" standing for every non-zero value.
         const auto traced = worldmodes::comboItems(*ssr, s);
-        if (raysTier) {
+        {
             CHECK(traced.size() == 2 && traced[0].value == 0 && traced[0].label == QStringLiteral("Off") &&
                       !traced[0].followsTier && traced[1].label == QStringLiteral("Traced") &&
                       traced[1].followsTier,
@@ -175,15 +168,15 @@ static void testSsrRow()
                                      .arg(worldmodes::photonTierName(t)).arg(tracedItem.value)));
             }
         }
-        CHECK(worldmodes::reflectionsTraced(s) == raysTier,
-              qPrintable(QStringLiteral("%1: reflectionsTraced agrees with the table")
+        CHECK(worldmodes::reflectionsTraced(s),
+              qPrintable(QStringLiteral("%1: reflectionsTraced at every tier (OLDWAYS-O4)")
                              .arg(worldmodes::photonTierName(t))));
         worldmodes::setPhoton(s, false, t);
         CHECK(!worldmodes::reflectionsTraced(s),
               "...and Photon OFF traces no reflections, whatever the quality");
         // WHERE NOTHING IS TRACED (a tier that traces no reflections; Photon off at any tier): the three march
         // entries under their own labels.
-        const auto cannot = raysTier ? worldmodes::comboItems(*ssr, s) : traced;
+        const auto cannot = worldmodes::comboItems(*ssr, s);
         bool own = cannot.size() == ssr->options.size();
         for (int k = 0; own && k < cannot.size(); ++k)
             own = cannot[k].label == ssr->options[k].label && cannot[k].value == ssr->options[k].value &&
@@ -277,7 +270,7 @@ static void testEpic()
     bool sameChain = hi.cascadeCount == ep.cascadeCount;
     for (int i = 0; sameChain && i < hi.cascadeCount; ++i)
         sameChain = hi.cascades[i] == ep.cascades[i];
-    CHECK(sameChain && hi.probeFaceSize == ep.probeFaceSize && hi.rayReflections == ep.rayReflections,
+    CHECK(sameChain && hi.probeFaceSize == ep.probeFaceSize,
           "Epic has High's chain, probe face and reflection row");
     CHECK(ep.gather.stride * 2u == hi.gather.stride, "...and four times the gather's probes");
     CHECK(worldmodes::photonBounces(PhotonTier::Epic) == 1 && worldmodes::photonBounces(PhotonTier::High) == 1 &&

@@ -149,10 +149,6 @@ set_tests_properties(scripting.e2e.editor_controls.timing PROPERTIES
 # screenshot runs the tier's gather and traced reflections, the plain grade (declared lower)
 # runs neither. A pixel claim, in the Epic pool.
 set(JAH_OFFSCREEN_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
-# gi_verbs.pcc_budget — PCC-BUDGET-1: the probe grid under the tier's WHOLE-grid VRAM budget on
-# Showroom with the rays off (Epic keeps the measured 32, High cuts to its budget's 19), the
-# total asserted by the renderer's arithmetic and by the texture manager.
-set(JAH_PCC_BUDGET_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
 # gi_verbs.planar_records — PLANAR-RECORDS-1: the hit decode's list on the Mirror Room at Epic
 # and on a planar mirror floor under 30 movers — no record dropped, the counts printed.
 set(JAH_PLANAR_RECORDS_MIRROR "${CMAKE_SOURCE_DIR}/scenes/Mirror Room.zip")
@@ -459,15 +455,6 @@ set_tests_properties(gi.one_writer PROPERTIES
     FIXTURES_REQUIRED one_writer_home
     LABELS "scripting"
     TIMEOUT 60)
-
-# gi.pcc_mirror.ray_tier (archived: archive/tests/gi) — AT A RAY TIER THE PROBE GRID IS NOT BUILT (PHOTON-F12-PCC), on
-# Showroom at Epic: no grid with rays on, the grid with rays off, gone again with rays back
-# on, and the roughness-0 sphere's reflection A/B against the grid's answer. The engine's books
-# for the same rule are gi.pcc_mirror (archived: archive/tests/gi)'s arm (i). A FRESH home per run (the sample is imported).
-set(JAH_PCC_RAY_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
-set(_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-pcc_ray_tier)
-set(JAH_PCC_RAY_OUT "${_home}/run/")
-file(MAKE_DIRECTORY ${_home}/run)
 
 # gi.chain_converge_scenes (archived: archive/tests/gi) — ONE AT-REST SWEEP IS THE CHAIN'S FIXED POINT on the
 # default scene and Showroom at High (PHOTON-WRITER-1 SWEEPS-3; the room half is

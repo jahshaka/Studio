@@ -55,7 +55,6 @@ gi.light_order
 gi.long_hall
 gi.pane_stack
 gi.pane_stack_cards
-gi.probe_court
 gi.rayquery_asan
 gi.relight_credit
 gi.rough_lobe_quadrature
