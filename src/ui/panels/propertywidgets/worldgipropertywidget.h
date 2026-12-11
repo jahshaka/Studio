@@ -88,6 +88,7 @@ protected slots:
     void onAdvancedToggled(bool on);
     void modeChanged(int row);
     void onQualityChanged(int row);
+    void onProbeSizeChanged(int row);
     void onBouncesChanged(float value);
     void onDdgiToggled(bool on);
     void onResetAdvancedClicked();
@@ -144,6 +145,8 @@ private:
     RowPtr<ComboBoxWidget> modeSelector;
     RowPtr<ComboBoxWidget> quality;
     RowPtr<HFloatSliderWidget> bounces;
+    RowPtr<DragVector3Widget> pccGrid;
+    RowPtr<ComboBoxWidget> probeSize;
     RowPtr<LabelWidget> reflectionsRow;
     /// Polls refreshReflectionsRow while the panel is visible (see showEvent).
     QTimer *reflectionsPoll = nullptr;

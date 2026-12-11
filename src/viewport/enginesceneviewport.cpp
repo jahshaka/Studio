@@ -3018,6 +3018,7 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     out.probeGridBytes        = double(st.probeGridBytes);
     out.probeGridBudgetProbes = st.probeGridBudgetProbes;
     out.probesOverBudget      = st.probesOverBudget;
+    out.probeGridByRays    = st.probeGridByRays;
     out.probePlacements    = st.probePlacements;
     out.probeCapturesTotal = st.probeCapturesTotal;
     out.probeGateCrossings = st.probeGateCrossings;
