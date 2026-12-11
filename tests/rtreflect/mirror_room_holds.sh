@@ -14,10 +14,14 @@
 #   (2) SETTLED IS HELD: 0 codes move in the 256 frames after the hold (the GI's own picture, before the AA: `row
 #       aaDesktop 0`), and the view is still held then (nothing traced). ITS CONTROL: the same exact-code comparison sees
 #       the two holds on disjoint sequences differ (px > 0).
-#   (3) THE CAPPED TEXELS, COUNTED AND PRINTED (law 5: a capped texel is never hidden): their count at each hold is at most
-#       1 % of the trace grid's texels (480 x 270 = 129,600: 1,296 - UNDER 1 % IS THE ENGINE's NATURE, CODING_RULES
-#       section 5; a capped texel's residual is published as its SE over its bar, reflect.restCappedSe, printed).
-#   THE RED-ONCE: spikes/settle-c/red-once/rtreflect.mirror_room_holds.txt.
+#   (3) EVERY SETTLED TEXEL WITHIN ITS BAR - THE SHOWN PIXEL's (the design's addendum 1): its SE at its stop at most
+#       max( one code, 1 % ) x sqrt( n_t ), n_t the trace texels the filter averages at least (reflect.restStoppedSe <= 1;
+#       its control: > 0).
+#   (4) EVERY CAPPED TEXEL's SE^2 WITHIN THE VARIANCE BOUND OF A VALUE IN [0, R) (the denoiser range): mu ( R - mu ) x 4 /
+#       ( 3 x 1,024 ) (reflect.restCappedVar <= 1: over it is a broken fold or moment).
+#   (5) PRINTED, NOT JUDGED (law 5: a capped texel is never hidden): the capped count, its share of the trace grid (480 x
+#       270 = 129,600) and their largest SE over their bar (reflect.restCappedSe).
+#   THE RED-ONCE: spikes/settle-c/red-once/rtreflect.mirror_room_holds.txt (the stop's bar x 10 - n_t x 100: (3) red).
 # usage: mirror_room_holds.sh <jahlab> <work dir>
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}

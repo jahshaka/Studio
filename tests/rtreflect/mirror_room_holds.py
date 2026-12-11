@@ -46,15 +46,31 @@ print("(2) THE CONTROL: px differing between the holds on disjoint sequences: %d
 if seen == 0:
     fails.append("(2) THE CONTROL: the comparison saw no px differ between two holds on disjoint sequences")
 
-# (3) THE CAPPED TEXELS, counted and printed
-ceiling = texels // 100
+# (3) EVERY SETTLED (uncapped) TEXEL's SE within ITS bar - the shown pixel's, max( 1 code, 1 % ) x sqrt( n_t ): the
+# largest SE over its bar at a texel's stop at most 1 (the stop's law). ITS CONTROL: that largest reads above 0 (texels
+# settled, and the instrument read them).
 for name, r in (("a", held_a), ("b", held_b)):
-    print("(3) hold %s: %d capped texels (the ceiling %d, 1 %% of %d); their largest SE over its bar %.3f"
-          % (name, r["restCapped"], ceiling, texels, r["restCappedSe"]), flush=True)
-    if r["restCapped"] < 0:
-        fails.append("(3) hold %s: no capped count read for its rest" % name)
-    elif r["restCapped"] > ceiling:
-        fails.append("(3) hold %s: %d capped texels, over the ceiling %d" % (name, r["restCapped"], ceiling))
+    print("(3) hold %s: the settled texels' largest SE over their bar %.4f (the law: <= 1, > 0)"
+          % (name, r["restStoppedSe"]), flush=True)
+    if not r["restStoppedSe"] > 0.0:
+        fails.append("(3) hold %s: THE CONTROL: no settled texel's SE read (%r)" % (name, r["restStoppedSe"]))
+    elif r["restStoppedSe"] > 1.0:
+        fails.append("(3) hold %s: a settled texel's SE is %.4f x its bar" % (name, r["restStoppedSe"]))
+# (4) EVERY CAPPED TEXEL's SE^2 within THE VARIANCE BOUND OF A BOUNDED VALUE: a sample's denoiser-space luma lies in
+# [0, R), so its variance is at most mu ( R - mu ) and at the cap SE^2 <= mu ( R - mu ) x 4 / ( 3 x 1,024 ) - the largest
+# ratio at most 1 (over it is a broken fold or moment, never noise). (5) PRINTED, NOT JUDGED: the capped count, its share
+# of the trace grid and their largest SE over their bar (the stream's residual: a small bright thing a glossy hit sees
+# is NEE's, never the stop's - the design's addendum 1, point 3).
+for name, r in (("a", held_a), ("b", held_b)):
+    capped = r["restCapped"]
+    print("(4) hold %s: the capped texels' largest SE^2 over their variance bound %.4f (the law: <= 1)"
+          % (name, r["restCappedVar"]), flush=True)
+    print("(5) hold %s: %d capped texels (%.2f %% of %d); their largest SE over their bar %.3f"
+          % (name, capped, 100.0 * capped / texels, texels, r["restCappedSe"]), flush=True)
+    if capped < 0:
+        fails.append("(4) hold %s: no capped count read for its rest" % name)
+    elif r["restCappedVar"] > 1.0:
+        fails.append("(4) hold %s: a capped texel's SE^2 is %.4f x its variance bound" % (name, r["restCappedVar"]))
 for f in fails:
     print("FAIL: " + f, flush=True)
 sys.exit(1 if fails else 0)

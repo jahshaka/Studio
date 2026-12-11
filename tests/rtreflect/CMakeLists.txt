@@ -362,9 +362,9 @@ if(TARGET jahlab)
     jah_builds(none ROWS rtreflect.stop_no_step)   # (jahlab, its command's binary, alone)
     # rtreflect.mirror_room_holds (the settle rebuild, sub-step C: the design's settle_bound) - A STILL MIRROR ROOM SETTLES
     # WITHIN THE STOP's BOUND: jahlab's mirror-hold at 960x540, the eye still from frame 1 - every texel stopped within
-    # 1,024 + 3 rest frames of the stop windows' open (both rests), 0 codes moved after the hold, the capped texels counted
-    # under 1 % of the trace grid (mirror_room_holds.sh says the derivation; the capped texels' SE printed). FRAMES: the two
-    # waits' caps and the 257 frames between.
+    # 1,024 + 3 rest frames of the stop windows' open (both rests), 0 codes moved after the hold, every settled texel's SE
+    # within the shown pixel's bar, every capped texel's within a bounded value's variance bound (mirror_room_holds.sh says
+    # the derivations; the capped count, share and SE printed). FRAMES: the two waits' caps and the 257 frames between.
     jah_gpu_row(rtreflect.mirror_room_holds CLASS engine FRAMES 4711
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/mirror_room_holds.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/mirror_room_holds
