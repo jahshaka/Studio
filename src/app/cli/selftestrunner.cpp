@@ -17,6 +17,7 @@ For more information see the LICENSE file
 #include <QApplication>
 #include <QColor>
 #include <QCryptographicHash>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -600,6 +601,12 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
             window.viewport()->setCameraPose(walk);
             window.viewport()->renderFrames(1, 1.0f / 60.0f);
         }
+        {   // MEASURING ARM (OLDWAYS-O1; reverted by its own commit): pose 2's shot at the hold, its fold published
+            const auto g = window.viewport()->giStatus().gather;
+            std::fprintf(stderr, "engine-selftest: ARM pose 2's own shot at the hold (read in the walk): starved diffuse "
+                         "(relaxed) %d, starved rough %d (shot %s)\n", g.shotStarvedDiffuse, g.shotStarvedRough,
+                         g.shotValid ? "valid" : "NOT VALID");
+        }
         QImage imgMotion = window.viewport()->takeScreenshot(256, 256);
         if (imgMotion.isNull() || !imgMotion.save(motionPng, "PNG")) {
             std::fprintf(stderr, "engine-selftest: could not take or save the motion pose (%s)\n",
@@ -778,6 +785,30 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
             std::fprintf(stderr, "engine-selftest: the mover pose is %s\n",
                          !isPicture(imgMover) ? "the CLEAR COLOUR" : "B1's picture — the sphere did not reach it");
             return 1;
+        }
+        {   // MEASURING ARM (OLDWAYS-O1, the lead's ruling 2026-12-11; reverted by its own commit), after every hash:
+            // (1) the mover shot's starved-at-hold count (its fold publishes on the next frames); (2) THE CONVERGED
+            // REFERENCE of the mover pose: the same shot with a probe every 2 px (gather.stride's floor) and a 512-frame
+            // rest, kept beside the lane's look pairs.
+            window.viewport()->renderFrames(2, 0.0f);
+            const auto g = window.viewport()->giStatus().gather;
+            std::fprintf(stderr, "engine-selftest: ARM pose mover's own shot at the hold: starved diffuse (relaxed) %d, "
+                         "starved rough %d (shot %s)\n", g.shotStarvedDiffuse, g.shotStarvedRough,
+                         g.shotValid ? "valid" : "NOT VALID");
+            const ScriptResult a = scripting->evaluate(
+                QStringLiteral("[engine.arm('gather.stride', 2), engine.arm('gather.restFrames', 512)].join(' ')"),
+                QStringLiteral("selftest-reference-arm"), true, 0, ScriptRunPolicy::Off);
+            std::fprintf(stderr, "engine-selftest: ARM reference (gather.stride 2, restFrames 512): %s (%s)\n",
+                         a.ok ? "ok" : "REFUSED", qPrintable(a.value.toString()));
+            const QString refPng = QDir::homePath() + QStringLiteral("/Developer/spikes/oldways-o1/six/ref.mover.png");
+            QImage imgRef = window.viewport()->takeScreenshot(256, 256, IEditorViewport::ScreenshotGrade::Viewport);
+            const bool saved = !imgRef.isNull() && imgRef.save(refPng, "PNG");
+            std::fprintf(stderr, "engine-selftest: ARM reference mover shot settled %d frames, %s, %s -> %s\n",
+                         window.viewport()->lastScreenshotSettleFrames(),
+                         window.viewport()->lastScreenshotAtRest() ? "at rest" : "AT THE CAP",
+                         saved ? "saved" : "NOT SAVED", qPrintable(refPng));
+            scripting->evaluate(QStringLiteral("engine.arm('gather.stride', 0); engine.arm('gather.restFrames', 0)"),
+                                QStringLiteral("selftest-reference-arm-off"), true, 0, ScriptRunPolicy::Off);
         }
     }
     // THE RAYS ARE LIVE OR THE SELF-TEST FAILS (the minimum GPU has Vulkan ray query, CODING_RULES § 1): every
