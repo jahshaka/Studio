@@ -32,13 +32,11 @@ For more information see the LICENSE file
 #include "ui_hfloatsliderwidget.h"
 
 #include <QHideEvent>
-#include <QCoreApplication>
 #include <QPointer>
 #include <QPushButton>
 #include <QShowEvent>
 #include <QTimer>
 #include <QSignalBlocker>
-#include <QVector3D>
 
 namespace {
 // Combo rows in display order -> document modes (rows are NOT the enum values).
@@ -48,29 +46,6 @@ const iris::GiMode kGiRows[] = {
 };
 const int kGiRowCount = int(sizeof(kGiRows) / sizeof(kGiRows[0]));
 
-/// Probe capture size combo rows -> pixels (0 = follow the quality dial).
-const int kProbeSizeRows[] = { 0, 128, 256, 512 };
-const int kProbeSizeRowCount = int(sizeof(kProbeSizeRows) / sizeof(kProbeSizeRows[0]));
-int probeSizeRow(int px)
-{
-    for (int i = 0; i < kProbeSizeRowCount; ++i)
-        if (kProbeSizeRows[i] == px) return i;
-    return -1;  // off the dial — see probeSizeOffDialLabel
-}
-/// `world.gi({probeSize})` accepts anything from 64 to 1024, and the dial only
-/// offers four of them. Showing 64 or 1024 as "Automatic" WITH the pin mark
-/// beside it read as a contradiction — the row said the tier decides and the
-/// mark said the author does (round-3 item 8). An off-dial value gets its own
-/// row instead, so the combo always says what is actually in force; picking any
-/// other row replaces it, and the temporary row goes away on the next rebuild.
-QString probeSizeOffDialLabel(int px)
-{
-    return QCoreApplication::translate("WorldGiPropertyWidget", "%1 px (set by script)").arg(px);
-}
-int probeSizeValue(int row)
-{
-    return (row >= 0 && row < kProbeSizeRowCount) ? kProbeSizeRows[row] : 0;
-}
 int giRowFor(iris::GiMode m)
 {
     for (int i = 0; i < kGiRowCount; ++i)
@@ -112,7 +87,7 @@ void WorldGiPropertyWidget::rebuild()
     // them, and refreshPins() dereferences whichever this build leaves set.
     photonSwitch = nullptr; tierSelector = nullptr; modeSelector = nullptr;
     quality = nullptr; bounces = nullptr;
-    pccGrid = nullptr; probeSize = nullptr; reflectionsRow = nullptr; reflectionsText.clear();
+    reflectionsRow = nullptr; reflectionsText.clear();
     updateBudget = nullptr; ddgiToggle = nullptr;
     advancedButton = nullptr; resetAdvancedButton = nullptr;
     editing = false;   // a build mid-gesture ends the gesture (the slider is gone)
@@ -176,33 +151,15 @@ void WorldGiPropertyWidget::rebuild()
 
     // ---- 2b. WHERE THE REFLECTIONS COME FROM (read-only) -------------------
     // Owner's standing rule: the overlay toast is for scene errors the user can
-    // FIX, never for engine data — and an open scene reflecting the sky is
-    // CORRECT, not an error. So the renderer's decision is DATA here: one line,
-    // never a toast and never a scene-issue row.
-    //
-    // Each candidate reflection probe photographs its own surroundings as it is
-    // placed, and the renderer keeps the ones that SAW something (OgreGi's
-    // depth rule, R5-ROOM). A scene whose probes all saw nothing but distance
-    // gets no grid and keeps the sky cubemap bound instead — cheaper and
-    // sharper than 18-32 captures of the sky. That decision is invisible
-    // otherwise: probeCount 0 in the hybrid looks exactly like the silent build
-    // failure gi.pcc_mirror exists to catch. This reads the same GiStatus
-    // world.giStatus() publishes (probesDropped / probeCount).
+    // FIX, never for engine data. So the renderer's decision is DATA here: one line,
+    // never a toast and never a scene-issue row. No tier builds a reflection-probe
+    // grid (OLDWAYS-O4): the line reads "Rays".
     reflectionsRow = this->addLabel(tr("Reflections"), QString());
     if (reflectionsRow) {
         reflectionsRow->setToolTip(
             tr("Where this scene's reflections are actually coming from.\n\n"
-               "A reflection probe is a photograph taken from a point, so the renderer places "
-               "candidate probes through the scene, lets each one photograph its own "
-               "surroundings, and keeps only those that SAW something near enough to be worth "
-               "reprojecting. Where nothing is near, there is nothing to photograph but the sky, "
-               "and the sky itself is both cheaper and sharper than a grid of photographs of it: "
-               "that is \"Sky\", and it is the right answer rather than a failure. Build "
-               "something for the reflections to stand in — walls, a vehicle, a room — and the "
-               "probes that can see it appear.\n\n"
-               "\"Rays\" is High and Epic wherever this scene traces rays: no probe grid is "
-               "built there, because the screen march, the traced rays and the voxel cone with "
-               "the sky as its escape are the reflection."));
+               "\"Rays\": at every tier the screen march and the traced rays are the reflection, "
+               "with the sky behind them; no reflection-probe grid is built."));
         PropertyRows::setPanelVisible(reflectionsRow, false);
     }
 
@@ -273,8 +230,8 @@ void WorldGiPropertyWidget::rebuild()
     // with the technique (PHOTON_SPEC §7 E2 (4)).
     // ONE TEXT SOURCE (STUDIO-CRUD-1 item 6): the names are the giMode row's
     // own (worldmodes::optionLabel — the same call the World Modes section and
-    // world.modeTable make: "VCT + rays" wherever probeGridByRays holds for
-    // THIS scene), the tooltips the registry rows' own texts.
+    // world.modeTable make: the hybrid reads "VCT + rays", its reflection the
+    // trace at every tier), the tooltips the registry rows' own texts.
     if (const worldmodes::Row *modeRow = worldmodes::row((QStringLiteral("giMode")).toStdString()))
         for (const worldmodes::EnumOption &o : modeRow->options)
             modeSelector->addItem(QString::fromStdString(worldmodes::optionLabel(*modeRow, o, scene)));
@@ -321,71 +278,6 @@ void WorldGiPropertyWidget::rebuild()
         // nothing here for a user to type. What the fit DECIDED is a reading,
         // and it is reported by world.giStatus().
 
-        if (scene->giMode == iris::GiMode::VCT_PCC_HYBRID) {
-            // AT A RAY TIER THE GRID IS NOT BUILT (PHOTON-F12-PCC), so its two
-            // rows are GREYED with the reason — the same rule and the same
-            // sentence world.gi refuses the keys with (API-first: the verb's
-            // refusal came first, these rows follow it).
-            const bool byRays = worldmodes::probeGridByRays(scene);
-            const QString byRaysTip =
-                tr("Greyed: %1").arg(worldmodes::probeGridByRaysReason());
-            this->addLabel(tr("Reflection Probes"),
-                           byRays ? tr("None — the rays are the reflection here")
-                                  : tr("Probe counts along each axis of the lit volume"));
-            // Counts, not lengths: whole numbers, a coarse scrub, and a range
-            // that cannot ask for a probe grid nobody could afford.
-            //
-            // COMPACT, SCRUBBABLE (owner report 2026-09-07): this was an
-            // addVector3Widget — three full-width QDoubleSpinBoxes and NO label
-            // at all (that helper ignores its name argument), which is why the
-            // section pushed the dock wider than the panel and why the caption
-            // row above exists at all. DragVector3Widget is the transform
-            // editor's row: named, shrinkable, and scrubbed by dragging left
-            // and right (ui/controls/dragvaluewidgets.h).
-            pccGrid = this->addDragVector3(tr("Grid"), scene->giPccGrid, 1.0, 16.0, 0.05, 0);
-            // Counts: whole numbers in 1..8, clamped on the way to the document.
-            wirePlainRow(pccGrid, QStringLiteral("giPccGrid"), tr("Photon Probe Grid"),
-                         [](const QVariant &v) {
-                             const QVector3D g = v.value<QVector3D>();
-                             return QVariant::fromValue(QVector3D(qBound(1, qRound(g.x()), 8),
-                                                                  qBound(1, qRound(g.y()), 8),
-                                                                  qBound(1, qRound(g.z()), 8)));
-                         });
-            if (pccGrid && byRays) {
-                pccGrid->setEnabled(false);
-                pccGrid->setToolTip(byRaysTip);
-            }
-
-            // PROBE CAPTURE SIZE (owner, 2026-09-13: "yes halve it but add it
-            // to the world settings"). A Photon tier row like Quality above —
-            // editing it PINS it, and the mark says so. It is the grid's
-            // biggest memory lever: six faces and a mip chain per probe, so the
-            // array goes with the SQUARE of this number.
-            probeSize = this->addComboBox(tr("Probe Capture Size") +
-                                          pinMark(scene, "giProbeSize"));
-            probeSize->addItem(tr("Automatic"));
-            probeSize->addItem(tr("128 px"));
-            probeSize->addItem(tr("256 px"));
-            probeSize->addItem(tr("512 px"));
-            {
-                const int row = probeSizeRow(scene->giProbeCaptureSize);
-                if (row >= 0) {
-                    probeSize->setCurrentIndex(row);
-                } else {
-                    // Off-dial (64..1024 through world.gi): shown as itself.
-                    probeSize->addItem(probeSizeOffDialLabel(scene->giProbeCaptureSize));
-                    probeSize->setCurrentIndex(kProbeSizeRowCount);
-                }
-            }
-            probeSize->setToolTip(rowTip("giProbeSize"));
-            connect(probeSize, QOverload<int>::of(&ComboBoxWidget::currentIndexChanged),
-                    this, &WorldGiPropertyWidget::onProbeSizeChanged);
-            if (byRays) {
-                probeSize->setEnabled(false);
-                probeSize->setToolTip(byRaysTip);
-            }
-        }
-
         // THE IRRADIANCE FIELD (GI_UNIFIED_SPEC P1). On at every voxel tier
         // since option (b); it REPLACES the cone-traced diffuse rather than
         // adding to it.
@@ -427,16 +319,9 @@ void WorldGiPropertyWidget::refreshReflectionsRow()
         PropertyRows::setPanelVisible(reflectionsRow, false);     // no probe arm in this technique: nothing to report
         return;
     }
-    // "Sky" is the DECIDED answer — every candidate probe was photographed and
-    // dropped — and "Rays" the ray tier's (PHOTON-F12-PCC: no grid is built,
-    // the rays are the reflection), while probeCount 0 with neither is a build
-    // that failed and must not read as a decision (gi.pcc_mirror's subject).
-    const QString text = st.probeGridByRays ? tr("Rays")
-                         : st.probeCount == 0
-                             ? (st.probesDropped > 0 ? tr("Sky") : QString())
-                             : (st.probeCount == 1 ? tr("1 probe")
-                                                   : tr("%1 probes").arg(st.probeCount));
-    if (text.isEmpty()) { PropertyRows::setPanelVisible(reflectionsRow, false); return; }
+    // NO TIER BUILDS A PROBE GRID (OLDWAYS-O4): the rays are the reflection. (The row, its poll and the grid's
+    // readouts go with the grid's bodies, OLDWAYS-O5.)
+    const QString text = tr("Rays");
     // Only write when it MOVED: this runs on a timer while the panel is open,
     // and a setText per second would repaint the row forever. LabelWidget has
     // no getter, so the last value written is kept here.
@@ -669,16 +554,6 @@ void WorldGiPropertyWidget::onQualityChanged(int row)
         scene->giQuality = static_cast<iris::GiQuality>(quality);
         worldmodes::pinRowValue(scene, (QStringLiteral("giQuality")).toStdString(), int(scene->giQuality));
     });
-}
-
-void WorldGiPropertyWidget::onProbeSizeChanged(int row)
-{
-    if (!scene) return;
-    // The appended off-dial row (a script-pinned 64 or 1024) is a DISPLAY of
-    // what is in force, not a choice: re-picking it must not quietly rewrite
-    // the pin to Automatic, which is what probeSizeValue would answer for it.
-    if (row < 0 || row >= kProbeSizeRowCount) return;
-    editPhotonRow(QStringLiteral("giProbeSize"), probeSizeValue(row), tr("Photon Probe Capture Size"));
 }
 
 void WorldGiPropertyWidget::onBouncesChanged(float value)
