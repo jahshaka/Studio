@@ -114,6 +114,12 @@ bool reportShotSettle(MainWindow &window, const char *pose)
     const bool held = window.viewport()->lastScreenshotHeld();
     std::fprintf(stderr, "engine-selftest: %s shot settled %d frames, %s, %s\n", pose, frames,
                 atRest ? "at rest" : "AT THE CAP (GI still moving)", held ? "held" : "the hold's bound reached (unheld)");
+    {   // MEASURING ARM (OLDWAYS-O1, the lead's ruling 2026-12-11; reverted by its own commit): the shot's pixels
+        // starved of a rest sample at the hold = the relaxed reads shown there (GatherStatus::shotStarvedDiffuse)
+        const auto g = window.viewport()->giStatus().gather;
+        std::fprintf(stderr, "engine-selftest: ARM %s shot at the hold: starved diffuse (relaxed) %d, starved rough %d "
+                     "(shot %s)\n", pose, g.shotStarvedDiffuse, g.shotStarvedRough, g.shotValid ? "valid" : "NOT VALID");
+    }
     if (!atRest)
         std::fprintf(stderr, "engine-selftest: %s's shot settled to its cap, not to rest (%d frames)\n", pose, frames);
     return atRest;
