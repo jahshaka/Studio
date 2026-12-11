@@ -96,10 +96,11 @@
 //               aheadOverOwn: the fork counts it in the take, under the queue's lock - exact, it cannot flake); it is 0
 //               BY CONSTRUCTION of the take (an ahead job is taken only when the own queue is empty), so it guards the
 //               take's ORDER against an edit of those lines, never a behaviour; RED with a scratch take that serves the
-//               ahead class first (spikes/shader-system/ss7/p3/order/red-once/); ((2), the two final pictures the same
-//               codes, left with the settle rebuild's sub-step A: the reflection's rest is seeded from its moving
-//               history, so a held picture is a function of the frames before it, never equal across two arrival
-//               orders); (3) THE OWNER's LAW, ASSERTED: the room's own picture
+//               ahead class first (spikes/shader-system/ss7/p3/order/red-once/); (2) THE TWO FINAL PICTURES WITHIN ONE
+//               DISPLAY CODE A PIXEL (the settle rebuild's sub-step B: the reflection's rest is seeded from its moving
+//               history, which the arrival order moves; the seed weighs at most 8.3e-4 at a stop - the derivation at
+//               the check; RED with the accumulator held at its seed: spikes/settle-b/red-once/);
+//               (3) THE OWNER's LAW, ASSERTED: the room's own picture
 //               arrives no later with P3 on - TIME-TO-PICTURE, the first frame from which the room's picture is its held
 //               final picture, exact (a hash of the read-back codes every frame), ON <= OFF + kOrderBound frames (the
 //               bound's derivation at kOrderBound); RED with the ahead class removed (every request in the frame's own
@@ -386,7 +387,8 @@ int main(int argc, char **argv)
     // ---- .landing_order: the frame's own requests first; time-to-picture with P3 on no later than off -------------
     if (mode == "landing_order") {
         struct OrderRun { bool ok = false; int pictureFrame = -1, frames = 0; unsigned long long aheadRun = 0, promoted = 0;
-                          unsigned long long overOwn = 0, skips = 0, placeholders = 0; uint64_t finalHash = 0; };
+                          unsigned long long overOwn = 0, skips = 0, placeholders = 0; uint64_t finalHash = 0;
+                          std::vector<unsigned char> finalCodes; };
         const auto runOrder = [&](bool aheadOff) {
             OrderRun o;
             const std::string olog = std::string("test-gi-card-build-late-landing-order-") + (aheadOff ? "off" : "on") +
@@ -412,6 +414,7 @@ int main(int argc, char **argv)
                 uint64_t h = 1469598103934665603ull;   // FNV-1a over the codes
                 for (unsigned char c : img.rgba) { h ^= c; h *= 1099511628211ull; }
                 hashes.push_back(h);
+                o.finalCodes.swap(img.rgba);   // (the last frame's codes stay: law (2))
                 const AsyncShaderStats a = e->published().shaders;
                 // the SERVICE quiet (pending counts the ray builds in flight: OgreEngine.cpp's asyncShaderStats)
                 if (quietAt < 0 && f > 10 && a.pending == a.rayBuildsInFlight) quietAt = f;
@@ -443,6 +446,32 @@ int main(int argc, char **argv)
         std::snprintf(w, sizeof(w), "(1) THE ORDER: with P3 ON, %llu ahead-class jobs taken by the service while the frame's "
                       "own queue held a job (0)", on.overOwn);
         check(on.ok && on.overOwn == 0ull, w);
+        // (2) THE TWO HELD PICTURES WITHIN ONE DISPLAY CODE A PIXEL. Every sample a texel's rest folds in is a function
+        // of the scene, the eye and its own index (the fixed draws), so the two arrival orders differ only by the SEED,
+        // the moving history H the accumulator starts from (jah_reflect_rest.glsl jahRestRead). Its weight after v rest
+        // samples: the window W = max( N, 1 + k / 2 ) for the fold after k samples (N <= kReflectMaxFrames = 12) keeps
+        // ( 1 - 1 / N )^22 <= ( 11 / 12 )^22 = 0.147 of it through k = 0..21, then k / ( k + 2 ) a fold, telescoping to
+        // 22 x 23 / ( v ( v + 1 ) ): 74.6 / ( v ( v + 1 ) ) in all. A texel stops no earlier than v = 300
+        // (kReflectStopSamples), where it weighs 74.6 / ( 300 x 301 ) = 8.3e-4 - two seeds a whole display range apart
+        // move the held answer by 0.21 code; each picture's own 8-bit rounding can carry that across one code's edge,
+        // so the bar is 1 code a channel, and 0 pixels over it.
+        {
+            int worst = 0;
+            unsigned long long over = 0, oneCode = 0;
+            const size_t n = std::min(on.finalCodes.size(), off.finalCodes.size());
+            for (size_t i = 0; i < n; i += 4) {
+                int d = 0;
+                for (size_t c = 0; c < 3; ++c)
+                    d = std::max(d, std::abs(int(on.finalCodes[i + c]) - int(off.finalCodes[i + c])));
+                worst = std::max(worst, d);
+                if (d > 1) ++over;
+                if (d == 1) ++oneCode;
+            }
+            std::snprintf(w, sizeof(w), "(2) the two held pictures within one code a pixel: %llu of %zu pixels over (0), "
+                          "%llu at one code, the largest %d codes; the control: both pictures read, %zu and %zu bytes",
+                          over, n / 4, oneCode, worst, on.finalCodes.size(), off.finalCodes.size());
+            check(n > 0 && on.finalCodes.size() == off.finalCodes.size() && over == 0ull, w);
+        }
         std::snprintf(w, sizeof(w), "(3) THE OWNER's LAW: the room's held picture from frame %d with P3 ON, %d with it OFF "
                       "(ON <= OFF + %d)", on.pictureFrame, off.pictureFrame, kOrderBound);
         check(on.ok && off.ok && on.pictureFrame > 0 && off.pictureFrame > 0 &&
