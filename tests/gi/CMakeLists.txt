@@ -402,7 +402,7 @@ set_tests_properties(gi.tiers_one_reflection PROPERTIES TIMEOUT 60 LABELS "engin
 # gi.tiers_reflection_mean — THE REFLECTION's MEAN DOES NOT DEPEND ON THE TIER (OLDWAYS-O4, the design's O4 test's second
 # half): a mirror ball's reflected radiance (the rays alone, the rest's unfiltered reference) averaged over the ball reads
 # at Low and Medium (the half-resolution trace) what it reads at Epic, within max(4 x the paired SE, 1 % of the mean);
-# CONTROL: Epic without the trace differs by more than 4 SE (tiers_reflection_mean.js says the derivation and the
+# CONTROL: Epic with the wall only the rays see turned white differs by more than 4 SE (tiers_reflection_mean.js says the derivation and the
 # red-once). Four views, 600 frames.
 jah_gpu_row(gi.tiers_reflection_mean CLASS engine FRAMES 600
          COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/tiers_reflection_mean.js" --test-doors --name gi.tiers_reflection_mean

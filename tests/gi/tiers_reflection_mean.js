@@ -18,12 +18,14 @@
 // luminance step under 1 % is below the ~2 % Weber threshold) - it covers the half-resolution upsample's second-order
 // term (one ray per 2x2 block reconstructs the pixel; its mean over a region is preserved to first order only, the
 // radiance's curvature over a two-pixel footprint is not zero on a curved mirror), which is no estimator bias.
-// CONTROL above zero: the reflection IS in the region - Epic with the SSR row OFF (no trace) differs from Epic by more
-// than 4 SE of that pair (else the law would hold vacuously on the analytic highlight alone).
+// CONTROL above zero: the reflection IS in the region - Epic with the wall BEHIND THE CAMERA white instead of blue (a wall
+// no pixel sees but through the ball: only the traced rays reach it) differs from Epic by more than 4 SE of that pair
+// (else the law would hold vacuously on the analytic highlight alone). (The SSR row OFF was the first control: 0.654 against
+// 0.612, -4.94 SE - the fallback's mean is too near the trace's to be a control with margin.)
 // THE FIXTURE: a closed room (5 x 4 x 9 m: a grey floor, a red and a green side wall, white back wall and ceiling, a blue
 // wall behind the camera) lit by one point lamp, a metal mirror ball (radius 0.8, roughness 0) on the floor, the camera
 // 3.5 m in front of it at its height. Four scenes, one view each, rendered together: Low, Medium, Epic (the SSR row on)
-// and Epic with it off. 320 x 180, 45 degrees vertical: the ball's disc is ~51 px in radius about the centre (f = 90 /
+// and Epic with the white wall. 320 x 180, 45 degrees vertical: the ball's disc is ~51 px in radius about the centre (f = 90 /
 // tan 22.5 = 217 px; 217 x tan(asin(0.8 / 3.5))); its interior square +-28 px = blocks [33, 47) x [16, 29).
 // RED ONCE (spikes/oldways-o4/red-once/gi.tiers_reflection_mean.txt): the Low view fed without its trace (ssr 0) reds
 // the Low pair.
@@ -58,7 +60,7 @@ function box(scene, cube, albedo, position, scale) {
                 what: "a wall exists"});
     engine.node.setTransform(scene, n, {position, scale});
 }
-function build(name, quality, ssr) {
+function build(name, quality, ssr, behind) {
     const view = engine.view.createOffscreen({name, width: W, height: H, background: [0, 0, 0, 1]});
     const scene = engine.scene.create(name);
     engine.view.setScene(view, {scene});
@@ -70,7 +72,7 @@ function build(name, quality, ssr) {
     box(scene, cube, [0.8, 0.15, 0.1, 1], [-2.6, 2, 0], [0.2, 4, 9.4]);           // red, left
     box(scene, cube, [0.15, 0.7, 0.15, 1], [2.6, 2, 0], [0.2, 4, 9.4]);           // green, right
     box(scene, cube, [0.8, 0.8, 0.8, 1], [0, 2, -4.6], [5.4, 4, 0.2]);            // white, the back
-    box(scene, cube, [0.1, 0.2, 0.8, 1], [0, 2, 4.6], [5.4, 4, 0.2]);             // blue, behind the camera
+    box(scene, cube, behind, [0, 2, 4.6], [5.4, 4, 0.2]);                         // behind the camera (blue)
     const ball = engine.node.create(scene), lamp = engine.node.create(scene);
     host.check({ok: engine.node.attachMesh(scene, ball, {mesh: sphereMesh(scene),
                     material: engine.material.createPbr(scene, {albedo: [0.95, 0.95, 0.95, 1], metalness: 1.0,
@@ -83,12 +85,12 @@ function build(name, quality, ssr) {
                 what: name + ": the lamp"});
     engine.view.setPostFx(view, {allowOffscreen: true, ssr, hdrReadback: true});
     engine.view.lookAt(view, {eye: [0, 0.8, 3.5], target: [0, 0.8, 0]});
-    engine.view.declareRoutes(view, ssr > 0 ? {gather: true, reflection: true, store: true}
-                                            : {gather: true, store: true});
+    engine.view.declareRoutes(view, {gather: true, reflection: true, store: true});
     return view;
 }
-const views = [build("mean_low", "low", 1), build("mean_medium", "medium", 1), build("mean_epic", "epic", 2),
-               build("mean_epic_off", "epic", 0)];
+const BLUE = [0.1, 0.2, 0.8, 1], WHITE = [0.9, 0.9, 0.9, 1];
+const views = [build("mean_low", "low", 1, BLUE), build("mean_medium", "medium", 1, BLUE), build("mean_epic", "epic", 2, BLUE),
+               build("mean_epic_white", "epic", 2, WHITE)];
 engine.frames(FRAMES);
 const shots = views.map(v => engine.view.readPixels({view: v, content: "radiance"}));
 for (const s of shots)
@@ -109,7 +111,7 @@ function pair(a, b) {
     const sd = Math.sqrt(d.reduce((s, x) => s + (x - mean) * (x - mean), 0) / (n - 1));
     return {mean, se: sd / Math.sqrt(n), a: a.reduce((s, x) => s + x, 0) / n, b: b.reduce((s, x) => s + x, 0) / n, n};
 }
-const [low, medium, epic, epicOff] = shots.map(blocks);
+const [low, medium, epic, epicWhite] = shots.map(blocks);
 for (const [tag, t] of [["low", low], ["medium", medium]]) {
     const p = pair(t, epic), bar = Math.max(4 * p.se, 0.01 * Math.abs(p.b));
     console.log("-- " + tag + ": mean " + p.a.toPrecision(6) + " epic " + p.b.toPrecision(6) + " d " + p.mean.toPrecision(4) +
@@ -120,9 +122,12 @@ for (const [tag, t] of [["low", low], ["medium", medium]]) {
                       " x the paired SE " + p.se.toPrecision(3) + ", " + p.n + " blocks) within max(4 SE, 1 % of the mean) = " +
                       bar.toPrecision(4)});
 }
-const c = pair(epic, epicOff);
+const c = pair(epicWhite, epic);
+console.log("-- control: white " + c.a.toPrecision(6) + " blue " + c.b.toPrecision(6) + " d " + c.mean.toPrecision(4) +
+            " SE " + c.se.toPrecision(3));
 host.check({ok: Math.abs(c.mean) > 4 * c.se,
-            what: "CONTROL: the trace is in the ball - Epic " + c.a.toPrecision(6) + " against Epic without it " +
+            what: "CONTROL: the traced reflection is in the ball - Epic with the wall behind the camera white " +
+                  c.a.toPrecision(6) + " against blue " +
                   c.b.toPrecision(6) + ", " + (c.se > 0 ? (c.mean / c.se).toFixed(2) : "-") + " x the paired SE " +
                   c.se.toPrecision(3)});
 for (const s of shots)
