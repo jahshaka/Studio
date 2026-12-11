@@ -3097,11 +3097,9 @@ void update_texture_rewrites_pixels_without_a_flush() {
 // PER-MATERIAL REFLECTION CUBEMAP (ADDENDUM A-5).
 //
 // Two spheres under one sky reflection; the hero one gets its own solid-colour
-// cube. Its reflection must carry the override's tint and the other's must not.
-// The fence that matters is the LAST assertion: the override, like the global
-// cubemap, must go dark under automatic PCC — the shader's one env-probe slot
-// holds a cube ARRAY there and a manual cubemap is not merely wrong, it is
-// UNCOMPILABLE (the 2026-09-07 measurement in OgreSky.cpp).
+// cube. Its reflection must carry the override's tint and the other's must not;
+// the LAST assertion: the override cleared, the sky's cube is back in the
+// shader's one env-probe slot (no tier builds a probe grid since OLDWAYS-O4).
 void per_material_reflection_cubemap_overrides_the_sky() {
     Fixture fx;
     View *v = fx.view("matcube-view", 128, 128, kBlue); REQUIRE(v);

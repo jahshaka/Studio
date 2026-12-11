@@ -399,6 +399,17 @@ jah_gpu_row(gi.tiers_one_reflection CLASS engine FRAMES 40
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.tiers_one_reflection PROPERTIES TIMEOUT 60 LABELS "engine")
 
+# gi.tiers_reflection_mean — THE REFLECTION's MEAN DOES NOT DEPEND ON THE TIER (OLDWAYS-O4, the design's O4 test's second
+# half): a mirror ball's reflected radiance (the rays alone, the rest's unfiltered reference) averaged over the ball reads
+# at Low and Medium (the half-resolution trace) what it reads at Epic, within max(4 x the paired SE, 1 % of the mean);
+# CONTROL: Epic without the trace differs by more than 4 SE (tiers_reflection_mean.js says the derivation and the
+# red-once). Four views, 600 frames.
+jah_gpu_row(gi.tiers_reflection_mean CLASS engine FRAMES 600
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/tiers_reflection_mean.js" --test-doors --name gi.tiers_reflection_mean
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.tiers_reflection_mean PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_builds(jahengine ROWS gi.tiers_one_reflection gi.tiers_reflection_mean)   # jahengine --script <row>.js (the scripts read from the source tree)
+
 # gi.back_face_blocks (GATHER-TRUTH-1 stage 9b; the architect's back-face law) — THE BACK OF A ONE-SIDED SURFACE IS THE
 # INSIDE OF A SOLID: it blocks and answers no light in every reader (jah_rq_hit_radiance.glsl jahHitIsBack, one test). A
 # closed room whose +z wall is one emissive one-sided quad facing OUT: (1) the room reads the codes of the same room with
