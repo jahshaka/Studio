@@ -1540,8 +1540,8 @@ set_tests_properties(gi.route_landing.gather PROPERTIES ENVIRONMENT "QT_QPA_PLAT
 # OFF's none; (2) the two held pictures within ONE DISPLAY CODE a pixel (a rest seeded from its moving history weighs
 # the seed at most 8.3e-4 at a stop: 0.21 code - the derivation in the test); (3) THE OWNER's LAW, the time: the room's
 # held picture with P3 ON no later than OFF + 132 frames (twice the OFF spread of five solo runs). RED with the take
-# serving the ahead class first (the count > 0), with the accumulator held at its seed ((2)) and with the ahead class
-# removed (ON 763 against OFF 505: the time). COLD: its subject is the room's
+# serving the ahead class first (the count > 0), on a flipped input ((2): the OFF floor's albedo, 4,096 pixels up to 7
+# codes) and with the ahead class removed (ON 763 against OFF 505: the time). COLD: its subject is the room's
 # permutations still unbuilt. A new row: priced from its solo run, never SHIP.
 jah_gpu_row(gi.route_landing.order CLASS engine COMMAND test_gi_card_build_late landing_order
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"

@@ -99,7 +99,9 @@
 //               ahead class first (spikes/shader-system/ss7/p3/order/red-once/); (2) THE TWO FINAL PICTURES WITHIN ONE
 //               DISPLAY CODE A PIXEL (the settle rebuild's sub-step B: the reflection's rest is seeded from its moving
 //               history, which the arrival order moves; the seed weighs at most 8.3e-4 at a stop - the derivation at
-//               the check; RED with the accumulator held at its seed: spikes/settle-b/red-once/);
+//               the check; measured 0 codes apart: this row holds the reflection's and the gather's builds for its whole
+//               run, so no rest enters its picture; RED on a flipped input, the OFF floor's albedo, 4,096 pixels up to
+//               7 codes: spikes/settle-b/red-once/);
 //               (3) THE OWNER's LAW, ASSERTED: the room's own picture
 //               arrives no later with P3 on - TIME-TO-PICTURE, the first frame from which the room's picture is its held
 //               final picture, exact (a hash of the read-back codes every frame), ON <= OFF + kOrderBound frames (the
