@@ -13,12 +13,20 @@
 // the grid's jitter, and no uniform probe of that cell sits on either (the plates hold them): the cell asks for its one
 // twin and TWO SURFACES want it. THE TRUTH is the same view with no plates (the wall and the pillar probed whole).
 // THE LAWS (High: 256 x 256):
-//   (1) ONE ESTIMATE, THE SURFACE'S: at rest (held, the rest 256 frames long: the measuring door gather.restFrames, as
-//       gi.gather_sliver (3) - the column's standard error at 256 frames ~0.2 %, under the 1 % floor), each slit
-//       column's held irradiance is within the estimator's SE floored at 1 % (a code) of the same column of the truth,
-//       every channel - a same-run comparison, never cross-run equality. RED with the twin's count term removed (the
-//       old "nearest the centre" pick: the two slits tie and the scan order hands the twin to x 128 for ever): x 131
-//       never takes a sample and shows its relaxed read off the wrong probes.
+//   (1) ONE ESTIMATE, THE SURFACE'S: at rest (held, the rest N = 256 frames long: the measuring door
+//       gather.restFrames, as gi.gather_sliver (3)), each slit column's held irradiance - the mean of each pixel's OWN
+//       rest samples, n_own of them (rq_probe_integrate.comp restTake; GatherStatus::restSamples, printed) - is within
+//       max(1 %, 3 SE) of the same column of the truth, every channel: a same-run comparison, never cross-run equality.
+//       THE BAR's DERIVATION (the architect's addendum 1 (3)): the slit shares its cell's one twin with the other slit,
+//       so it is sampled on n_own of the N rest frames and its column mean's standard error is SE_full x sqrt(N / n_own),
+//       SE_full the error at full sampling. The error is MEASURED from the column itself: its 256 rows lie in 16 probe
+//       cell rows; within a cell row the pixels share their twin's samples, across cell rows the twins' rays are separate
+//       draws, so the 16 cell-row means of the ratio slit / truth (the truth's row divides out the wall's real gradient)
+//       scatter with sd s and SE_own = s / sqrt(16) = SE_full x sqrt(N / n_own). (The filter's taps reach the next cell
+//       row's twin, so neighbouring cell rows correlate POSITIVELY and s / sqrt(16) UNDER-states the error: the bar is
+//       tighter than 3 SE, never looser.) 3 SE: a bias test at three standard errors; the 1 % floor is a display code.
+//       RED with the twin's draw removed (the scan order breaks the tie: at the count's ceiling the two slits tie and
+//       the first pixel takes the twin for ever): the other slit stops sampling and its few early samples hold.
 //   (2) EVERY SURFACE SERVED BY THE HOLD: at the held frame no slit pixel reached the hold without a rest sample
 //       (GatherStatus::starvedDiffuse 0) and none shows the relaxed read (GatherStatus::relaxed 0); THE CONTROL that
 //       reads NON-ZERO: on the plated view's first gathered frames (no history yet, the twin on one surface) the
@@ -56,6 +64,7 @@ constexpr unsigned kW = 256u, kH = 256u;
 constexpr float kEyeY = 8.0f, kPlateDepth = 0.5f, kFovDeg = 60.0f;
 constexpr unsigned kSlits[2] = { 128u, 131u };
 constexpr unsigned kRestFrames = 256u;
+constexpr unsigned kCellPx = 16u, kCellRows = kH / kCellPx;   // (High's probe cell, and the column's cell rows)
 
 NodeId addBox(Scene *s, const Colour &albedo, const Vec3 &pos, const Vec3 &scale)
 {
@@ -115,6 +124,9 @@ struct Run {
     unsigned relaxedHeld = 0u, starvedHeld = 0u;
     double held[2][3] = { { 0, 0, 0 }, { 0, 0, 0 } };
     unsigned heldPixels[2] = { 0u, 0u };
+    std::vector<double> rows[2];                       ///< (1)'s SE: each slit column's held rgb, row by row
+    double nOwn[2] = { 0.0, 0.0 };                     ///< (1): each slit column's mean own rest samples
+    unsigned nOwnMin[2] = { 0u, 0u }, nOwnMax[2] = { 0u, 0u };
 };
 
 bool runOnce(Engine *e, bool plates, Run &out, int &count)
@@ -161,18 +173,27 @@ bool runOnce(Engine *e, bool plates, Run &out, int &count)
     const GatherStatus &gs = scene->published().gi.gather;
     out.relaxedHeld = gs.relaxed;
     out.starvedHeld = gs.starvedDiffuse;
+    const bool counted = gs.restSamples.size() == size_t(kW) * kH;
     if (held >= 4 && gs.irradiance.size() == size_t(kW) * kH * 4u)
         for (int s = 0; s < 2; ++s) {
+            out.nOwnMin[s] = ~0u;
             for (unsigned y = 0; y < kH; ++y) {
-                const size_t i = (size_t(y) * kW + kSlits[s]) * 4u;
-                for (int c = 0; c < 3; ++c) out.held[s][c] += gs.irradiance[i + size_t(c)];
+                const size_t p = size_t(y) * kW + kSlits[s];
+                for (int c = 0; c < 3; ++c) {
+                    out.held[s][c] += gs.irradiance[p * 4u + size_t(c)];
+                    out.rows[s].push_back(gs.irradiance[p * 4u + size_t(c)]);
+                }
                 ++out.heldPixels[s];
+                const unsigned n = counted ? gs.restSamples[p] : 0u;
+                out.nOwn[s] += double(n) / double(kH);
+                out.nOwnMin[s] = std::min(out.nOwnMin[s], n);
+                out.nOwnMax[s] = std::max(out.nOwnMax[s], n);
             }
             for (int c = 0; c < 3; ++c) out.held[s][c] /= std::max(double(out.heldPixels[s]), 1.0);
         }
     e->setArm("gather.irradianceReadback", 0.0);
     e->setArm("gather.restFrames", 0.0);
-    out.ok = out.settle >= 0 && held >= 4;
+    out.ok = out.settle >= 0 && held >= 4 && counted;
     e->destroyView(view);
     e->destroyScene(scene);
     return out.ok;
@@ -239,19 +260,33 @@ int main()
     CHECK(okS && okT, "both views came to rest and were read");
     const char *what[2] = { "x 128 (the wall)", "x 131 (the pillar)" };
     bool within = okS && okT;
-    for (int s = 0; s < 2; ++s) {
-        double worst = 0.0;
+    for (int s = 0; s < 2 && okS && okT; ++s) {
+        // (1)'s SE, per channel: the 16 cell-row means of the row ratio slit / truth, their sd over sqrt(16)
+        double worst = 0.0, seOwn[3] = { 0, 0, 0 };
         for (int c = 0; c < 3; ++c) {
+            double m[kCellRows] = {}, sum = 0.0, sq = 0.0;
+            for (unsigned y = 0; y < kH; ++y)
+                m[y / kCellPx] += sl.rows[s][y * 3u + unsigned(c)] / std::max(tr.rows[s][y * 3u + unsigned(c)], 5.9604645e-6) /
+                                  double(kCellPx);
+            for (double r : m) { sum += r; sq += r * r; }
+            const double mean = sum / kCellRows;
+            seOwn[c] = std::sqrt(std::max(sq / kCellRows - mean * mean, 0.0) * kCellRows / (kCellRows - 1.0)) /
+                       std::sqrt(double(kCellRows));
             const double t = std::max(tr.held[s][c], 5.9604645e-6);
-            worst = std::max(worst, std::fabs(sl.held[s][c] - tr.held[s][c]) / (0.01 * t));
+            const double bar = std::max(0.01, 3.0 * seOwn[c]);
+            worst = std::max(worst, std::fabs(sl.held[s][c] - tr.held[s][c]) / (bar * t));
         }
         within = within && worst <= 1.0;
-        std::printf("   (1) the slit at %s, held: %.5f %.5f %.5f against its truth %.5f %.5f %.5f (%u px) - %.2f of the "
-                    "1 %% bar\n", what[s], sl.held[s][0], sl.held[s][1], sl.held[s][2], tr.held[s][0], tr.held[s][1],
-                    tr.held[s][2], sl.heldPixels[s], worst);
+        const double n = std::max(sl.nOwn[s], 1e-9);
+        std::printf("   (1) the slit at %s, held (the mean of its own rest samples): %.5f %.5f %.5f against its truth "
+                    "%.5f %.5f %.5f (%u px) | n_own %.1f (%u..%u) of N %u | SE_full %.3f %% (green), so SE at n_own "
+                    "%.3f %% | %.2f of the bar max(1 %%, 3 SE)\n", what[s], sl.held[s][0], sl.held[s][1], sl.held[s][2],
+                    tr.held[s][0], tr.held[s][1], tr.held[s][2], sl.heldPixels[s], sl.nOwn[s], sl.nOwnMin[s],
+                    sl.nOwnMax[s], kRestFrames, 100.0 * seOwn[1] * std::sqrt(n / double(kRestFrames)), 100.0 * seOwn[1],
+                    worst);
     }
-    CHECK(within, "(1) ONE ESTIMATE, THE SURFACE'S: each slit column's held irradiance within 1 % of the same column "
-                  "of the plate-free view");
+    CHECK(within, "(1) ONE ESTIMATE, THE SURFACE'S: each slit column's held irradiance within max(1 %, 3 SE at its own "
+                  "rest samples) of the same column of the plate-free view");
     std::printf("   (2) relaxed reads: %u on the first frames (the control), %u at the hold | starved at the hold %u\n",
                 sl.relaxedFirst, sl.relaxedHeld, sl.starvedHeld);
     CHECK(okS && sl.relaxedFirst > 0u, "(2) THE CONTROL: the relaxed reads are counted on the first gathered frames");

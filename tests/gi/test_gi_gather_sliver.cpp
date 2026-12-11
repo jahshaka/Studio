@@ -1,5 +1,5 @@
 // gi.gather_sliver (PHOTON-7 stage 10) - THE GRID ANSWERS EVERY PIXEL: a 1-px sliver of a surface seen past an occluder
-// is answered by a probe on EVERY frame, and holds its surface's own irradiance.
+// is answered by probes on its own surface, with its surface's noise, and holds its surface's own irradiance.
 //
 // The screen-probe gather puts one probe a cell (16 px at High) at the frame's jittered pixel, and a cell whose pixels
 // the grid's bilinear four cannot answer gets ONE TWIN (rq_probe_place.comp). The twin's test sampled four quarter
@@ -7,7 +7,8 @@
 // probe on it, one frame in 16, and every other frame it took the fallback's share - gi.card_residency's x = 255
 // column (a 1-px line of floor behind a pillar at the view's edge): 51 codes a settling frame, its held value 21-135
 // codes against the floor's ~200. The test now reads EVERY pixel of the cell (Lumen's support test,
-// ScreenProbeAdaptivePlacementMarkCS, over all of them) and the twin stands at the centre of the unanswered ones.
+// ScreenProbeAdaptivePlacementMarkCS, over all of them) and the twin stands on an unanswered one (rq_probe_place.comp's
+// pick: the lowest history count, the least support, the frame's draw).
 //
 // THE FIXTURE: a 200 m sunlit floor and a 16 m wall 12 m ahead of a camera 8 m up (the wall fills the view; the
 // floor's bounce is the wall's indirect), the field off, the environment black. Two BLACK plates half a metre ahead of
@@ -16,9 +17,8 @@
 // 5.5 m short of the wall (its bounce share there 0.14 % by the form factor) and what they hide from the wall is the
 // black sky: THE TRUTH is the same view with no plates, the wall whole and probed everywhere.
 // THE LAWS (High: 256 x 256, a probe per 16 px):
-//   (1) EVERY FRAME ANSWERED: over 48 settling frames (gather.restOff: every frame the history's), every pixel of
-//       both slivers has a probe answer on every frame - its answered share w (the history's mean of the frames a
-//       probe answered) is 1 on every frame read. RED before: w under 1 on all 12,288 pixel-frames of each;
+//   (1) A SLIVER READS ITS OWN SURFACE: gi.uncovered_one_estimate's law (1) (a pixel's answered share is 1 wherever it
+//       holds an estimate, so no share is read here)
 //   (2) ITS NOISE IS ITS SURFACE'S: each sliver's frame-to-frame sd (relative) within the range of the wall's own
 //       pixels in the open region (x 8..88) on the same rows - RED before: 0.56 and 0.73 against 0.004..0.036; one
 //       twin a cell alone: 0.033 / 0.031; with the twins' blend (each bilinear corner its uniform probe or its twin,
@@ -89,9 +89,7 @@ struct Run {
     bool ok = false;
     int settle = -1;
     unsigned framesRead = 0u;
-    /// (1): per sliver, the pixel-frames with no probe answer; (2): per sliver, its pixels' mean relative sd, and the
-    /// open region's range of per-pixel relative sd on the same rows
-    unsigned unanswered[2] = { 0u, 0u };
+    /// (2): per sliver, its pixels' mean relative sd, and the open region's range of per-pixel relative sd on the same rows
     double slitSd[2] = { 0.0, 0.0 }, openSdMin = 1e9, openSdMax = 0.0, openSdMean = 0.0;
     /// (3): the held picture's column means per sliver (rgb) and the pixels in it
     double held[2][3] = { { 0, 0, 0 }, { 0, 0, 0 } };
@@ -150,7 +148,7 @@ bool runOnce(Engine *e, bool plates, Run &out, int &count)
     }
     out.settle = quiet >= 30 ? f - quiet : -1;
 
-    // (1)(2): 48 settling frames, every frame the history's, each gathered frame's E/pi read back
+    // (2): 48 settling frames, every frame the history's, each gathered frame's E/pi read back
     e->setArm("gather.irradianceReadback", 1.0);
     e->setArm("gather.restOff", 1.0);
     std::vector<double> sum(size_t(kW) * kH, 0.0), sq(size_t(kW) * kH, 0.0);
@@ -168,8 +166,6 @@ bool runOnce(Engine *e, bool plates, Run &out, int &count)
             const double v = gs.irradiance[i * 4u + 1u];
             sum[i] += v;
             sq[i] += v * v;
-            for (int s = 0; s < 2; ++s)
-                if (plates && i % kW == kSlits[s] && gs.irradiance[i * 4u + 3u] < 0.999f) ++out.unanswered[s];
         }
     }
     const auto relSd = [&](size_t i) {
@@ -296,12 +292,9 @@ int main()
     CHECK(okS && okT, "both views came to rest and were read");
     const char *what[2] = { "x 128 (between the plates)", "x 255 (the view's edge)" };
     for (int s = 0; s < 2; ++s)
-        std::printf("   (1)(2) the sliver at %s: %u of %u pixel-frames unanswered | its mean relative sd %.4f, the open "
-                    "wall's pixels %.4f..%.4f (their mean %.4f: the sliver %.2f x it)\n", what[s], sl.unanswered[s],
-                    sl.framesRead * kH, sl.slitSd[s], sl.openSdMin, sl.openSdMax, sl.openSdMean,
+        std::printf("   (2) the sliver at %s: its mean relative sd %.4f, the open wall's pixels %.4f..%.4f (their mean "
+                    "%.4f: the sliver %.2f x it)\n", what[s], sl.slitSd[s], sl.openSdMin, sl.openSdMax, sl.openSdMean,
                     sl.slitSd[s] / std::max(sl.openSdMean, 1e-9));
-    CHECK(okS && sl.unanswered[0] == 0u && sl.unanswered[1] == 0u,
-          "(1) EVERY FRAME ANSWERED: every pixel of both slivers has a probe answer on every settling frame");
     CHECK(okS && sl.slitSd[0] <= sl.openSdMax && sl.slitSd[1] <= sl.openSdMax,
           "(2) ITS NOISE IS ITS SURFACE'S: each sliver's frame-to-frame sd within the open wall's range");
     bool within = okS && okT;
