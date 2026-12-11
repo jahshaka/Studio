@@ -38,7 +38,6 @@ VIEW = {   # a ray from a point the view drew
     "src/rayquery/rq_sun_contact.comp": "the sun contact (a depth-rebuilt point)",
     "src/rayquery/rq_reflect.comp": "the reflection (a depth-rebuilt point)",
     "src/rayquery/rq_probe_gather.comp": "the gather's probes (a placed point)",
-    "src/rayquery/rq_probe_integrate.comp": "the integrate's pixel rays (a depth-rebuilt point)",
     "src/rayquery/include/jah_lamp_ray.glsl": "the Forward+ lamp's ray (a rasterised point)",
     "media/Photon/Hlms/PhotonVct_piece_ps.any": "the glass escape's record (a rasterised point)",
 }

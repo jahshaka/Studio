@@ -630,6 +630,28 @@ set_tests_properties(gi.gather_sliver PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=of
                      TIMEOUT 60 LABELS "engine")
 set_tests_properties(gi.gather_sliver PROPERTIES JAHSHAKA_TEST_FRAMES 833)
 
+# gi.uncovered_one_estimate (OLDWAYS-O1) — AN UNCOVERED PIXEL's ONE STORED ESTIMATE IS ITS OWN HISTORY: two 1-px slits of
+# two surfaces (a wall, a pillar 6 m off its plane) share one probe cell and its one twin; each slit's held irradiance is
+# within 1 % of the plate-free view's same column, no pixel reaches the hold unsampled, and the relaxed reads are counted
+# on the first frames (the control); the integrate's GPU ms in motion printed (test_gi_uncovered_one_estimate.cpp says
+# the laws). A fixture.
+add_executable(test_gi_uncovered_one_estimate test_gi_uncovered_one_estimate.cpp)
+set_target_properties(test_gi_uncovered_one_estimate PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
+    INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_gi_uncovered_one_estimate PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_gi_uncovered_one_estimate PRIVATE JahshakaEngine)
+add_dependencies(test_gi_uncovered_one_estimate JahshakaEngineMedia)
+jah_gpu_row(gi.uncovered_one_estimate CLASS engine COMMAND test_gi_uncovered_one_estimate
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.uncovered_one_estimate PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     TIMEOUT 60 LABELS "engine")
+
 # gi.card_lamp_shadow (PHOTON-7 stage 5, 5-3) — THE CARDS SEE LAMP SHADOWS, TRACED: a blocker between a lamp and a
 # carded floor - the card's direct half 0 in the umbra and the lamp's closed form past it (R12), and
 # the shadow following the moved MOVER (the movable channel: its LampShadow region, inside the lamp's range) within a

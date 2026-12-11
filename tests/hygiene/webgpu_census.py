@@ -46,7 +46,7 @@ def in_set(rel, pset):
 
 # ---- THE TABLE: (class, regex, path set, ceiling, the plan item that lowers it) --------------------------------------
 CLASSES = [
-    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 67,
+    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 65,
      'stage 4 (4.1 the stores final form: a bound buffer indexed by pool and offset); D5'),
     ('push constants', r'\bpush_constant\b', 'shaders', 5,
      'WebGPU program (64-B immediates); atomdraw'),
@@ -58,7 +58,7 @@ CLASSES = [
      'WebGPU program (storage buffers)'),
     ('early fragment tests', r'\bearly_fragment_tests\b', 'shaders', 2,
      'WebGPU program (Atom PS, JahFog)'),
-    ('binding arrays', r'\b[iu]?(sampler|texture|image)\w*\s+\w+\s*\[', 'shaders', 99,
+    ('binding arrays', r'\b[iu]?(sampler|texture|image)\w*\s+\w+\s*\[', 'shaders', 87,
      'WebGPU program (texture arrays / atlases)'),
     ('subgroups', r'GL_KHR_shader_subgroup\w*|\bsubgroup\w+\s*\(|\bgl_(Num)?Subgroup\w*', 'shaders', 77,
      'WebGPU program (a subgroup use states its result is independent of the size)'),
