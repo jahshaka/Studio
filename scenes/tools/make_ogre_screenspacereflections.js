@@ -44,9 +44,7 @@ ogreRoomBounds();
 assert(world.override({ id: "ssr", value: "hq" }).valueId === "hq",
        "SSR pinned to full-res rays");
 // GI stays on the tier the room wants; SSR is a post pass and not GI.
-assert(world.photon({ enabled: true, tier: "epic" }).technique === "vct_pcc_hybrid",
-       "Photon Epic under it");
-assert(world.gi({ pccGrid: { x: 1, y: 1, z: 3 } }), "the room's probe grid, as in LocalCubemaps");
+assert(world.photon({ enabled: true, tier: "epic" }).technique === "vct", "Photon Epic under it");
 
 ogreCamera([-0.505, 3.4, 12.5], [-0.505, 3.0, 0.0], 45);
 editor.frame(40);

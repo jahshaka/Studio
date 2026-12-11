@@ -2,12 +2,12 @@
 // (SCRIPT-IN-ENGINE-1 2e e1; OPEN_REDS:44 "the engine's scene setters swallow an unknown id"). C++ on purpose: the
 // script host shields scripts (it asks a node's existence first), so only C++ reaches the engine's own path - the
 // mirror's. The headless (NULL) engine: no card, no display.
-//   setters (lockstep): the eleven node setters (the ten of OPEN_REDS:44 and setNodeFaceCull) given a REMOVED node each leave the engine's error naming the verb and the
+//   setters (lockstep): the ten node setters (nine of OPEN_REDS:44's ten - setNodeProbeGridExcluded went with the probe grid, OLDWAYS-O5 - and setNodeFaceCull) given a REMOVED node each leave the engine's error naming the verb and the
 //     node; the three VR node lists refuse a node the scene does not hold (0 still unregisters); a light whose IES
 //     profile is not there is REFUSED naming the file, a repeated request too; a particle system whose colour ramp is
 //     not there is REFUSED naming the file. THE CONTROL: the same calls on a live node leave no error; the refusals
 //     counted are above zero.
-//   posted (EngineConfig::hostRecords): each of the eleven POSTED to a removed node is published as a REFUSAL naming it
+//   posted (EngineConfig::hostRecords): each of the ten POSTED to a removed node is published as a REFUSAL naming it
 //     at the frame that drains it - by a direct call (the scene's own post) AND THROUGH THE APP's ROUTE, scenecmd::call
 //     (irisgl/mirror/scenecommands.h: the mirror's, the overlays', the VR arc's), whose wrapper accepts a void verb: the
 //     drain counts an accepted message that LEFT AN ERROR as refused (OgreEngine::applySceneMessage). THE CONTROL: the
@@ -40,7 +40,7 @@ namespace {
 /// Frames after which a frame's published refusals have aged out of the window (PublishedEngineFrame::kFrameErrorsKept).
 constexpr int kFrameErrorsGone = int(PublishedEngineFrame::kFrameErrorsKept) + 1;
 
-/// The eleven silent setters (OPEN_REDS:44's ten and setNodeFaceCull, the audit's 5th), each a call on (scene, node):
+/// The ten silent setters (OPEN_REDS:44's ten less setNodeProbeGridExcluded, OLDWAYS-O5, and setNodeFaceCull, the audit's 5th), each a call on (scene, node):
 /// direct, and through the app's route (scenecmd::call: a message, its void verb "accepted" by the wrapper).
 struct Setter {
     const char *verb;
@@ -57,8 +57,6 @@ std::vector<Setter> theTen()
          [](Scene *s, NodeId n) { call(s, &Scene::setNodeVisible, n, false); }},
         {"Scene::setNodeVisibleUnder", [](Scene &s, NodeId n) { s.setNodeVisibleUnder(n, false, true); },
          [](Scene *s, NodeId n) { call(s, &Scene::setNodeVisibleUnder, n, false, true); }},
-        {"Scene::setNodeProbeGridExcluded", [](Scene &s, NodeId n) { s.setNodeProbeGridExcluded(n, true); },
-         [](Scene *s, NodeId n) { call(s, &Scene::setNodeProbeGridExcluded, n, true); }},
         {"Scene::setNodeHelper", [](Scene &s, NodeId n) { s.setNodeHelper(n, true); },
          [](Scene *s, NodeId n) { call(s, &Scene::setNodeHelper, n, true); }},
         {"Scene::setNodeVrHelper", [](Scene &s, NodeId n) { s.setNodeVrHelper(n, true); },
@@ -100,9 +98,9 @@ int setters(Engine &e)
             const std::string ok = e.takeLastError();
             if (!ok.empty()) missed += std::string("\n      ") + t.verb + " on a live node: '" + ok + "'";
         }
-        check(missed.empty() && refused == 11,
-              "THE ELEVEN SETTERS on a removed node each leave the engine's error naming the verb and the node (" +
-                  std::to_string(refused) + " of 11 refused); THE CONTROL: on a live node none leaves an error" + missed);
+        check(missed.empty() && refused == 10,
+              "THE TEN SETTERS on a removed node each leave the engine's error naming the verb and the node (" +
+                  std::to_string(refused) + " of 10 refused); THE CONTROL: on a live node none leaves an error" + missed);
     }
     // 2. THE THREE VR NODE LISTS: a node the scene does not hold is refused by name and NOT registered (the list in force
     //    stays); 0 still unregisters; a hand past the two refused
@@ -240,10 +238,10 @@ int posted(Engine &e)
     for (const Setter &t : theTen()) t.wrapped(s, dead);
     enginetest::frames(e, 1);
     const int wrapped = count("wrapped", missed);
-    check(missed.empty() && direct == 11 && wrapped == 11 && liveWrapped == 0 && liveDirect == 0,
-          "POSTED (EngineConfig::hostRecords): the eleven setters on a removed node each publish a REFUSAL naming the "
-          "verb and the node - by a direct call (" + std::to_string(direct) + " of 11) AND THROUGH THE APP's ROUTE, "
-          "scenecmd::call (" + std::to_string(wrapped) + " of 11); THE CONTROL: the live node's posts publish none (" +
+    check(missed.empty() && direct == 10 && wrapped == 10 && liveWrapped == 0 && liveDirect == 0,
+          "POSTED (EngineConfig::hostRecords): the ten setters on a removed node each publish a REFUSAL naming the "
+          "verb and the node - by a direct call (" + std::to_string(direct) + " of 10) AND THROUGH THE APP's ROUTE, "
+          "scenecmd::call (" + std::to_string(wrapped) + " of 10); THE CONTROL: the live node's posts publish none (" +
               std::to_string(liveWrapped) + " through the wrapper; the direct round's running count " +
               std::to_string(liveDirect) + ")" + missed);
     e.destroyScene(s);

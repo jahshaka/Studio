@@ -30,8 +30,6 @@ const char *giArmStageName(jahshaka::engine::GiArmStage s)
     using S = jahshaka::engine::GiArmStage;
     switch (s) {
     case S::ProbeScout:  return "probe scout";
-    case S::ProbeFit:    return "probe fit";
-    case S::ProbeFinish: return "probe finish";
     case S::Field:       return "irradiance field";
     case S::None:        break;
     }

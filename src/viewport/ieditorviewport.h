@@ -411,8 +411,7 @@ public:
     virtual void setShowGroundPlane(bool) {}
 
     /// The GI volume overlay (LIGHTING_FIX fix 9): wireframe boxes around the
-    /// lit (voxel) volume and the reflection-probe region `world.giStatus()`
-    /// reports. Default OFF — it is a diagnostic, not scenery. Only the engine
+    /// lit (voxel) volume `world.giStatus()` reports. Default OFF — it is a diagnostic, not scenery. Only the engine
     /// viewport draws it, and only while GI is on.
     virtual bool getShowGiVolume() const { return false; }
     virtual void setShowGiVolume(bool) {}
@@ -661,9 +660,7 @@ public:
     virtual int activePlanarReflectors() const { return 0; }
 
     /// What global illumination is ACHIEVING in the renderer, as opposed to
-    /// what the document asked for (REFLECTIONS_ADOPTION_SPEC.md §3). Reported
-    /// because the VCT+PCC hybrid can silently degrade to plain VCT — the probe
-    /// arm logs a line and returns, and nothing downstream could tell. Read
+    /// what the document asked for (REFLECTIONS_ADOPTION_SPEC.md §3). Read
     /// through world.giStatus().
     ///
     /// `available` false means there is no engine to ask (the document-only
@@ -671,15 +668,11 @@ public:
     /// merely zero, exactly like MirrorStats.
     struct GiStatusInfo {
         bool    available = false;
-        QString mode;          ///< off | vct | vct_pcc_hybrid
-        int     probeCount = 0;///< live parallax-corrected cubemap probes
-        bool    pccBound = false;  ///< this scene's probe grid is bound to the PBR shader
+        QString mode;          ///< off | vct
         bool    vctBound = false;  ///< this scene's voxel lighting is bound to the PBR shader
         /// The RESOLVED boxes the last GI build actually used
-        /// (REFLECTIONS_ADOPTION_SPEC.md P1a): the lit/voxel volume, and the
-        /// reflection-probe region, which is deliberately a DIFFERENT and
-        /// tighter box (the free space, no margin, pulled in to the room's
-        /// walls). Both are null boxes when nothing is built. This is the only
+        /// (REFLECTIONS_ADOPTION_SPEC.md P1a): the lit/voxel volume, a null
+        /// box when nothing is built. This is the only
         /// way to see what the auto-fit decided — the document's giBounds rows
         /// stay at zero for every scene that never pinned them.
         QVector3D boundsMin, boundsMax;
@@ -687,72 +680,15 @@ public:
         /// voxel resolution. The number that says whether this scene's GI means
         /// anything (a 1 km volume at 128^3 is 8 m per voxel); 0 with no volume.
         float voxelMetres = 0.0f;
-        QVector3D probeRegionMin, probeRegionMax;
-        /// The probe grid's placement fit (engine GiStatus::probeFitMin/Max).
-        QVector3D probeFitMin, probeFitMax;
-        /// What the probe captures RESOLVED to (P3a/P3b). Both document fields
-        /// are tri-state with an "auto" that consults the quality dial, and the
-        /// shadow half falls back when no shadow node exists — so the request
-        /// alone never says what the reflections actually contain.
-        bool probeHdr = false, probeShadows = false;
-        int  probeCaptureSize = 0;
-        /// How many candidate probes the renderer photographed and DROPPED
-        /// because the box their six faces measured was no smaller, by volume,
-        /// than the volume the renderer lit. `probeCount` 0 with this non-zero
-        /// is the open-scene answer (the sky reflects); with it zero, in the
-        /// hybrid, it is a build failure.
-        int  probesDropped = 0;
-        /// THE PROBE GRID'S VRAM BUDGET (PCC-BUDGET-1; engine GiStatus).
-        double probeGridBudgetBytes = 0.0, probeGridBytes = 0.0;
-        int  probeGridBudgetProbes = 0, probesOverBudget = 0;
-        /// No tier builds a grid (OLDWAYS-O4): the two cumulative counters that
-        /// prove nothing was placed or captured.
-        unsigned probePlacements = 0;
-        unsigned long long probeCapturesTotal = 0;
         /// Material edits that CROSSED the reflection-probe gate on this scene
         /// (fork 36162ff37+16d8e29d4 (was 0028)): the one material edit that rebuilds a shader.
         /// Cumulative, never reset.
         unsigned probeGateCrossings = 0;
-        /// How many probes the renderer re-captures per frame — the RESOLVED
-        /// GI update budget (FIX WAVE B1/B2). 0 means GI is PAUSED: every
-        /// reflection is frozen until world.refreshGi() asks for more. A CEILING:
-        /// probes re-capture only while stale, so a change is caught up within
-        /// ceil(probeCount / this) frames and a still scene spends nothing.
-        int  probeUpdatesPerFrame = 0;
-        /// The union of the probes' fitted parallax shapes (FIX WAVE A2). Must
-        /// lie inside the probe region; a shape that escaped it is what makes
-        /// reflections go black in hard-edged, cluster-shaped patches.
-        QVector3D probeShapeMin, probeShapeMax;
-        /// THE FORWARD+ PER-CELL CUBEMAP PROBE BUDGET, and the two per-probe
-        /// readings the union above cannot give (2026-09-07 fix wave).
-        ///
-        /// `cubemapProbeSlotsPerCell` is what stopped the owner's "hard-edged
-        /// black rectangles crawling over the metals": a cluster cell that sees
-        /// more probes than this DROPS the rest silently, and the pixels whose
-        /// probe was dropped fall through to cone tracing, which in an interior
-        /// is black. Below `probeCount` means cells can still drop probes.
-        ///
-        /// `probesClampedToRegion` is how many probes the region clamp had to
-        /// correct at the last build — i.e. how degenerate the 1x1
-        /// averaged-depth shrink-fit was in this scene. Not itself an artifact
-        /// (the clamp corrects it), but unlike the union check it CAN fire.
-        /// `worstProbeShapeCellRatio` reports how far the worst probe's
-        /// parallax box reaches past its own cell, as a multiple of that cell.
-        int   cubemapProbeSlotsPerCell = 0;
-        int   probesClampedToRegion = 0;
-        float worstProbeShapeCellRatio = 0.0f;
-        /// How many probes reach FURTHER past their own cell than the fit is
-        /// allowed to (the engine's kProbeShapeCellAllowance). Non-zero is a
-        /// defect and not a tuning matter — the shrink-fit has returned a box
-        /// unrelated to the space that probe is responsible for. The engine has
-        /// computed it since the 2026-09-07 fix wave and nothing reported it
-        /// until render audit I-10 asked what giStatus was hiding.
-        int   probesExceedingCell = 0;
         /// Whether the last full refresh RE-USED the voxel arm instead of
         /// rebuilding it from scratch (FIX WAVE B4).
         bool reusedLastRefresh = false;
         /// DDGI — the irradiance field (GI_UNIFIED_SPEC.md §4 P1). Same
-        /// "achieved, not requested" contract as pccBound: the request can be
+        /// "achieved, not requested" contract as vctBound: the request can be
         /// refused for reasons no caller can see (no voxel volume to feed the
         /// field, DDGI media not staged, a construction that threw), so a
         /// scene asking for it and a scene getting it are two different
@@ -782,19 +718,10 @@ public:
         /// the field's window kept) and whole re-placements (a jump or a resize).
         quint64   ifdScrolls = 0;
         quint64   ifdReplacements = 0;
-        /// THE PROBE CACHE (ENGINE_CACHE_POLICY_SPEC P1/P6/P7): probes
-        /// re-capture only while stale. Captures the last rendered frame made,
-        /// probes still owed a capture, the input that last staled the grid
-        /// (none | rebuild | refresh | moved | light | material | sky | ambient
-        /// | fog) with a serial per event, and the scene's
-        /// from-scratch GI builds so far.
-        int     probeCapturesLastFrame = 0;
-        /// How many frames the probe budget has DEFERRED a capture for, over the
-        /// scene's life (DRAG-1): a capture of something that is still moving is
-        /// out of date before it is displayed, so the spend waits for the
-        /// content to hold still. 0 for ever in a scene nothing moves in.
-        quint64 probeCapturesDeferred = 0;
-        int     staleProbes = 0;
+        /// THE STALE RECORD (ENGINE_CACHE_POLICY_SPEC P1/P6/P7): the input that last
+        /// staled the GI (none | rebuild | refresh | moved | light | material | sky
+        /// | ambient | fog) with a serial per event, and the scene's from-scratch
+        /// GI builds so far.
         QString lastStaleReason = QStringLiteral("none");
         quint64 staleSerial = 0;
         quint64 rebuilds = 0;

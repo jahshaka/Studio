@@ -246,10 +246,10 @@ int main(int argc, char **argv)
     floor->setLocalPos(iris::Vec3(0, 0, 0));
     floor->setPlanarReflector(true);
     doc->getRootNode()->addChild(floor);
-    // Budget 2 (shadows inside the reflection) and the HYBRID GI mode: the two
+    // Budget 2 (shadows inside the reflection) and VCT GI: the two
     // scene-level systems a page switch used to rebuild from scratch.
     doc->planarReflectionBudget = 2;
-    doc->giMode = iris::GiMode::VCT_PCC_HYBRID;
+    doc->giMode = iris::GiMode::VCT;
 
     auto camera = iris::CameraNode::create();
     camera->setLocalPos(iris::Vec3(0, 2, 6));

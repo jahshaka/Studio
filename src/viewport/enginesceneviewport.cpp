@@ -2998,37 +2998,13 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     switch (st.mode) {
     case jahshaka::engine::GiMode::Off:              out.mode = QStringLiteral("off"); break;
     case jahshaka::engine::GiMode::Vct:              out.mode = QStringLiteral("vct"); break;
-    case jahshaka::engine::GiMode::VctPccHybrid:     out.mode = QStringLiteral("vct_pcc_hybrid"); break;
     }
-    out.probeCount = st.probeCount;
-    out.pccBound   = st.pccBound;
     out.vctBound   = st.vctBound;
     const auto q = [](const jahshaka::engine::Vec3 &v) { return QVector3D(v.x, v.y, v.z); };
     out.boundsMin      = q(st.boundsMin);
     out.boundsMax      = q(st.boundsMax);
     out.voxelMetres = st.voxelMetres;
-    out.probeRegionMin = q(st.probeRegionMin);
-    out.probeRegionMax = q(st.probeRegionMax);
-    out.probeFitMin    = q(st.probeFitMin);
-    out.probeFitMax    = q(st.probeFitMax);
-    out.probeHdr       = st.probeHdr;
-    out.probeCaptureSize   = st.probeCaptureSize;
-    out.probesDropped      = st.probesDropped;
-    out.probeGridBudgetBytes  = double(st.probeGridBudgetBytes);
-    out.probeGridBytes        = double(st.probeGridBytes);
-    out.probeGridBudgetProbes = st.probeGridBudgetProbes;
-    out.probesOverBudget      = st.probesOverBudget;
-    out.probePlacements    = st.probePlacements;
-    out.probeCapturesTotal = st.probeCapturesTotal;
     out.probeGateCrossings = st.probeGateCrossings;
-    out.probeShadows   = st.probeShadows;
-    out.probeUpdatesPerFrame = st.probeUpdatesPerFrame;
-    out.probeShapeMin        = q(st.probeShapeMin);
-    out.probeShapeMax        = q(st.probeShapeMax);
-    out.cubemapProbeSlotsPerCell = st.cubemapProbeSlotsPerCell;
-    out.probesClampedToRegion    = st.probesClampedToRegion;
-    out.probesExceedingCell      = st.probesExceedingCell;
-    out.worstProbeShapeCellRatio = st.worstProbeShapeCellRatio;
     out.reusedLastRefresh    = st.reusedLastRefresh;
     out.ifdBound             = st.ifdBound;
     out.ifdProbes            = st.ifdProbes;
@@ -3044,9 +3020,6 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     out.ifdFollows           = quint64(st.ifdFollows);
     out.ifdScrolls           = quint64(st.ifdScrolls);
     out.ifdReplacements      = quint64(st.ifdReplacements);
-    out.probeCapturesLastFrame = st.probeCapturesLastFrame;
-    out.probeCapturesDeferred  = quint64(st.probeCapturesDeferred);
-    out.staleProbes            = st.staleProbes;
     out.staleSerial            = quint64(st.staleSerial);
     out.rebuilds               = quint64(st.rebuilds);
     // MOBILITY (REALTIME_REFLECTIONS_SPEC §3.3.4): what the RENDERER holds —

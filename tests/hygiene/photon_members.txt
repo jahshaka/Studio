@@ -1,4 +1,4 @@
-# PHOTON'S MEMBERS (130) — the named list source.scene_no_photon_members holds (ENGINE-UPGRADE-2B stage 1).
+# PHOTON'S MEMBERS (87; 43 went with the reflection-probe grid's bodies, OLDWAYS-O5) — the named list source.scene_no_photon_members holds (ENGINE-UPGRADE-2B stage 1).
 # One data-member name per line; '#' starts a comment. Generated ONCE from the prefix family
 # (mGi/mProbe/mIfd/mPhoton/mCard/mVct/mFwd/mCascade/mScan/mDrag/mSun: 143 at f8c745483, by the
 # preflight's members2.py) and then edited by hand at both ends:
@@ -32,7 +32,6 @@ mCascadeDirtyMajority
 mCascadeFailureLogged
 mCascadeFullRebuilds
 mCascadeVoxelLod
-mCubemapProbeSlots
 mDragMoverGestures
 mDragMovers
 mDragSettleOwed
@@ -51,7 +50,6 @@ mGiAabbReads
 mGiBuildStage
 mGiBuiltMaterialGeneration
 mGiCachesDirty
-mGiCamera
 mGiCamPos
 mGiCamPosKnown
 mGiCascadeAwaitingCamera
@@ -63,26 +61,18 @@ mGiDeferralRetry
 mGiDeferrals
 mGiDriverStereo
 mGiEnvWaitFrames
-mGiFitBoxes
-mGiFitBoxesKey
-mGiFitBoxesValid
-mGiFitContentNow
 mGiInjectionCountFrame
 mGiInjectionRefusals
 mGiInjectionsPeak
 mGiInjectionsThisFrame
 mGiInvalidationPending
-mGiItemsAppeared
-mGiLastItemCount
 mGiLitVolume
 mGiMaterialGeneration
 mGiPlan
-mGiProbeRegion
 mGiRebuilds
 mGiRestartPending
 mGiReusedLastRefresh
 mGiStageBuild
-mGiStagedVolume
 mGiVoxelTextureWaitFrames
 mGiVoxelTextureWaitGaveUp
 mIfd
@@ -98,17 +88,6 @@ mIfdVolumeSize
 mInGiStage
 mLastStaleReason
 mMaterialsAwaitingTexture
-mPcc
-mPccCaptureSize
-mPccHdr
-mPccNumProbes
-mPccPhaseClock
-mPccPhaseMs
-mPccProbeFormat
-mPccProbeRes
-mPccShadowed
-mPccStageOk
-mPccWorkspaceName
 mPhotonCardFrame
 mPhotonCardGeneration
 mPhotonCards
@@ -121,29 +100,7 @@ mPhotonVoxelLighting
 mPhotonVoxelOrigin
 mPhotonVoxelSource
 mPhotonVoxelTex
-mPlacementCapturesThisFrame
-mProbeCamFar
-mProbeCamNear
-mProbeCapturesDeferred
-mProbeCapturesLastFrame
-mProbeCapturesTotal
-mProbeDeferredRun
-mProbeDirtiedThisFrame
-mProbeDragActive
-mProbeFitVolume
-mProbeFitVolumeValid
 mProbeGateCrossings
-mProbeMotionQuietFrames
-mProbeMotionRun
-mProbeOnlyChanged
-mProbePlacements
-mProbeReplacements
-mProbesClampedToRegion
-mProbesDropped
-mProbeSlots
-mProbesOverBudget
-mProbeStaleBeyondMotion
-mProbeUpdatesPerFrame
 mStaleSerial
 mSunContact
 mSurfaceCache

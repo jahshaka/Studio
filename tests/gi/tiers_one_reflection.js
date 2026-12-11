@@ -3,15 +3,14 @@
 // no Qt). It RE-STATES gi.probe_court (PHOTON-5 stage 1), whose subject - which probes of Ogre's cubemap grid a placement
 // keeps - no tier has any more.
 //
-// THE LAW. The traced reflection is the reflection at EVERY tier and no tier builds Ogre's reflection-probe grid: with
-// the technique pinned to the hybrid (vctPccHybrid: until O4 the one switch-on of the grid, at Low and Medium) and the
-// SSR row on, the view's chain runs the ray reflection from frame 1 (the route, declared and judged on the first frame:
-// CODING_RULES 6), and over the settle the grid's own counters read ZERO - no placement started (probePlacements), no
-// cube face captured (probeCapturesTotal), no probe kept (probeCount).
-// THE FIXTURE: gi.probe_court's sealed room (a 20 m floor, four 3 m walls and a roof: the case whose grid kept 18 of 18
-// probes at Medium before O4 - the counters' CONTROL reads above zero with the switch-on restored, the red-once arm), at
-// each of the four tiers in turn, one scene at a time on one view. GI paused (updateBudget 0: deterministic), the fixed
-// 10-frame settle (gi.probe_court's: the placement ran inside it).
+// THE LAW. The traced reflection is the reflection at EVERY tier: at each tier's technique (VCT, the one voxel technique)
+// with the SSR row on, the view's chain runs the ray reflection from frame 1 (the route, declared and judged on the first
+// frame: CODING_RULES 6). WHAT IT WAS: until OLDWAYS-O5 it also read the reflection-probe grid's own counters at ZERO
+// (no placement started, no cube face captured, no probe kept) with the technique pinned to the hybrid, the grid's
+// switch-on until O4; O5 deleted the grid's bodies, its counters and the hybrid with them, so the row keeps the route.
+// THE FIXTURE: gi.probe_court's sealed room (a 20 m floor, four 3 m walls and a roof), at each of the four tiers in
+// turn, one scene at a time on one view. GI paused (updateBudget 0: deterministic), a 10-frame run per tier.
+// ITS RED-ONCE: a tier whose reflection route is forced off (the SSR row 0 at one tier) fails the declared route.
 
 const f = Math.fround;
 const HALF = 10, WALL_H = 3, THICK = f(0.2);   // the room 20 m across, its walls 3 m high
@@ -40,20 +39,12 @@ function sealedRoom(quality) {
     addBox(s, white, [0, y, +HALF], [OUTER, WALL_H, THICK]);
     addBox(s, white, [0, f(WALL_H + f(0.1)), 0], [OUTER, 0.2, OUTER]);
     engine.view.lookAt(view, {eye: [0, 1.7, 6], target: [0, 1.2, 0]});
-    host.check({ok: engine.gi.set(s, {mode: "vctPccHybrid", quality, bounces: true, updateBudget: 0}),
+    host.check({ok: engine.gi.set(s, {mode: "vct", quality, bounces: true, updateBudget: 0}),
                 what: quality + ": GI builds"});
     engine.view.declareRoutes(view, {gather: true, reflection: true, store: true, paused: true});
     engine.frames(10);
-    const gi = engine.scene.published(s, {select: ["gi"]}).gi;
-    const v = {probes: gi.probeCount, placements: gi.probePlacements, captures: gi.probeCapturesTotal};
+    console.log("-- " + quality + ": the declared routes (gather, reflection, store) judged from frame 1");
     engine.scene.destroy(s);
-    return v;
 }
 
-for (const quality of ["low", "medium", "high", "epic"]) {
-    const v = sealedRoom(quality);
-    console.log("-- " + quality + ": probes=" + v.probes + " placements=" + v.placements + " captures=" + v.captures);
-    host.check({ok: v.probes === 0 && v.placements === 0 && v.captures === 0,
-                what: quality + ": no reflection-probe grid (probes " + v.probes + ", placements " + v.placements +
-                      ", captures " + v.captures + "; all must read 0) - the traced reflection is the reflection"});
-}
+for (const quality of ["low", "medium", "high", "epic"]) sealedRoom(quality);

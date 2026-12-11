@@ -294,7 +294,6 @@ var LIGHT_RANGE = 40 * S;
 // (8 x 4 x 8) in the S = 1 room against this one — see its report for the
 // numbers.
 assert(world.photon({ enabled: true, tier: "epic" }).tier === "epic", "GI: Photon Epic");
-assert(world.gi({ pccGrid: { x: 4, y: 2, z: 4 } }), "GI: the probe grid (the volume is measured)");
 
 // The template's per-metre WORLD settings, scaled with the room (GROW, above).
 // FOG is exponential per world unit, so a room twice as deep is twice as foggy

@@ -5,16 +5,12 @@
 # definition). The voxels are always the camera's cascade chain. What this holds:
 #
 #   * NO READER OR WRITER of the deleted document keys — `giCascades` (the scene's
-#     switch) and `giBoundsExcluded` (the per-node flag, renamed probeGridExcluded
-#     and no longer read under its old name: forward-building, no old key is read);
+#     switch) and `giBoundsExcluded` (the per-node flag, later probeGridExcluded, deleted
+#     with the probe grid's bodies by OLDWAYS-O5: forward-building, no old key is read);
 #   * NO ENGINE HALF of the arm — GiParams::cascades, refreshVctFast, buildVoxelArm,
 #     giEscapeSignature, the single volume's resolution lever, kAutoGiBoundsMax;
 #   * and none of them anywhere a suite could quietly exercise them again (a
 #     script asserting their ABSENCE — `=== undefined`, `!byId[...]` — is allowed).
-#
-# The probe grid's PLACEMENT region (computeProbeRegion / kProbeGridFitMax /
-# probeGridExcluded) is a different thing and is not covered: it places
-# reflection probes where rays do not trace reflections, pending A9.
 #
 # $1 = the repo root
 set -u

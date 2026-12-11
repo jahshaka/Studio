@@ -31,18 +31,15 @@ For more information see the LICENSE file
 #include "irisgl/document/scenegraph/scenenode.h"
 #include "ui_hfloatsliderwidget.h"
 
-#include <QHideEvent>
 #include <QPointer>
 #include <QPushButton>
-#include <QShowEvent>
-#include <QTimer>
 #include <QSignalBlocker>
 
 namespace {
 // Combo rows in display order -> document modes (rows are NOT the enum values).
 // Instant Radiosity's row went with the technique (PHOTON_SPEC E2 (4)).
 const iris::GiMode kGiRows[] = {
-    iris::GiMode::OFF, iris::GiMode::VCT, iris::GiMode::VCT_PCC_HYBRID,
+    iris::GiMode::OFF, iris::GiMode::VCT,
 };
 const int kGiRowCount = int(sizeof(kGiRows) / sizeof(kGiRows[0]));
 
@@ -87,7 +84,6 @@ void WorldGiPropertyWidget::rebuild()
     // them, and refreshPins() dereferences whichever this build leaves set.
     photonSwitch = nullptr; tierSelector = nullptr; modeSelector = nullptr;
     quality = nullptr; bounces = nullptr;
-    reflectionsRow = nullptr; reflectionsText.clear();
     updateBudget = nullptr; ddgiToggle = nullptr;
     advancedButton = nullptr; resetAdvancedButton = nullptr;
     editing = false;   // a build mid-gesture ends the gesture (the slider is gone)
@@ -149,20 +145,6 @@ void WorldGiPropertyWidget::rebuild()
     connect(tierSelector, QOverload<int>::of(&ComboBoxWidget::currentIndexChanged),
             this, &WorldGiPropertyWidget::onTierChanged);
 
-    // ---- 2b. WHERE THE REFLECTIONS COME FROM (read-only) -------------------
-    // Owner's standing rule: the overlay toast is for scene errors the user can
-    // FIX, never for engine data. So the renderer's decision is DATA here: one line,
-    // never a toast and never a scene-issue row. No tier builds a reflection-probe
-    // grid (OLDWAYS-O4): the line reads "Rays".
-    reflectionsRow = this->addLabel(tr("Reflections"), QString());
-    if (reflectionsRow) {
-        reflectionsRow->setToolTip(
-            tr("Where this scene's reflections are actually coming from.\n\n"
-               "\"Rays\": at every tier the screen march and the traced rays are the reflection, "
-               "with the sky behind them; no reflection-probe grid is built."));
-        PropertyRows::setPanelVisible(reflectionsRow, false);
-    }
-
     // ---- 3. THE UPDATE BUDGET ----------------------------------------------
     // NOT tier-driven, on purpose (owner decision D5): the tier answers "how
     // much machinery", the budget answers "how fast may it keep up", and a
@@ -180,19 +162,8 @@ void WorldGiPropertyWidget::rebuild()
                                          tr("0 pauses · 1 is realtime"));
         const QString budgetTip =
             tr("How much work global illumination may spend per frame keeping "
-               "up with the scene. 0 PAUSES it: nothing re-solves and no "
-               "reflection probe re-captures until world.refreshGi() asks. "
-               "Reflection probes only re-capture when something they can see "
-               "changes, so a still scene costs nothing. 1 (the default) is a "
-               "realtime editor — at High and Epic, after a change it "
-               "re-captures one reflection probe per frame until the whole "
-               "grid has caught up (as many frames as it has probes), the ones "
-               "nearest you and the ones around whatever just moved going "
-               "first, for about 2 ms a frame while it lasts. Higher catches up "
-               "faster and costs that again per unit. Note that any budget "
-               "above 0 makes the renderer prefer "
-               "the probes to cone-traced reflections inside the probe region, "
-               "so rough metal reflects the probes.");
+               "up with the scene. 0 PAUSES it: nothing re-solves until "
+               "world.refreshGi() asks. 1 (the default) is a realtime editor.");
         if (budgetRow) budgetRow->setToolTip(budgetTip);
         updateBudget = this->addFloatValueSlider(QString(), 0.0f, 8.0f,
                                                  float(qBound(0, scene->giUpdateBudget, 8)));
@@ -230,8 +201,7 @@ void WorldGiPropertyWidget::rebuild()
     // with the technique (PHOTON_SPEC §7 E2 (4)).
     // ONE TEXT SOURCE (STUDIO-CRUD-1 item 6): the names are the giMode row's
     // own (worldmodes::optionLabel — the same call the World Modes section and
-    // world.modeTable make: the hybrid reads "VCT + rays", its reflection the
-    // trace at every tier), the tooltips the registry rows' own texts.
+    // world.modeTable make), the tooltips the registry rows' own texts.
     if (const worldmodes::Row *modeRow = worldmodes::row((QStringLiteral("giMode")).toStdString()))
         for (const worldmodes::EnumOption &o : modeRow->options)
             modeSelector->addItem(QString::fromStdString(worldmodes::optionLabel(*modeRow, o, scene)));
@@ -248,12 +218,10 @@ void WorldGiPropertyWidget::rebuild()
     case iris::GiMode::OFF:
         break;
 
-    case iris::GiMode::VCT:
-    case iris::GiMode::VCT_PCC_HYBRID: {
+    case iris::GiMode::VCT: {
         // Voxel Lighting: the scene is voxelized over the bounds and every
-        // surface cone-traces bounced light and reflections out of the volume.
-        // Voxel + Reflections adds a grid of reflection probes blended with the
-        // cone-traced reflections by distance. Live in the engine viewport.
+        // surface cone-traces bounced light out of the volume. Live in the
+        // engine viewport.
         quality = this->addComboBox(tr("Quality") + pinMark(scene, "giQuality"));
         // (The voxel resolutions per tier are the engine's, not this file's:
         // world.tierTable() / worldmodes::photonTierVoxelPhrase report them.)
@@ -297,66 +265,6 @@ void WorldGiPropertyWidget::rebuild()
     // Only worth offering when there is something to hand back — the same rule
     // the World Mode panel's "Reset All Pinned Rows" follows.
     if (advancedResettable()) addResetAdvancedButton();
-
-    refreshReflectionsRow();
-}
-
-// THE ACHIEVED READING, like world.shadowResolution's ("the renderer beats the request"):
-// what the renderer DID, not what the document asked for. The row exists from
-// the start and hides itself when there is nothing to say (no viewport, GI off,
-// or a technique that has no probe arm at all) rather than being added and
-// removed, because a row that comes and goes is what makes a panel rebuild
-// itself mid-gesture.
-void WorldGiPropertyWidget::refreshReflectionsRow()
-{
-    if (!reflectionsRow) return;
-    if (!scene || !sceneView || !sceneView->isInitialized()) {
-        PropertyRows::setPanelVisible(reflectionsRow, false);
-        return;
-    }
-    const IEditorViewport::GiStatusInfo st = sceneView->giStatus();
-    if (!st.available || st.mode != QStringLiteral("vct_pcc_hybrid")) {
-        PropertyRows::setPanelVisible(reflectionsRow, false);     // no probe arm in this technique: nothing to report
-        return;
-    }
-    // NO TIER BUILDS A PROBE GRID (OLDWAYS-O4): the rays are the reflection. (The row, its poll and the grid's
-    // readouts go with the grid's bodies, OLDWAYS-O5.)
-    const QString text = tr("Rays");
-    // Only write when it MOVED: this runs on a timer while the panel is open,
-    // and a setText per second would repaint the row forever. LabelWidget has
-    // no getter, so the last value written is kept here.
-    if (reflectionsText != text) { reflectionsText = text; reflectionsRow->setText(text); }
-    PropertyRows::setPanelVisible(reflectionsRow, true);
-}
-
-// THE POLL (round-3 item 5). What this row reports is decided by what the
-// renderer's probes SAW when they were placed — and the panel hears about none
-// of that: rebuild() runs on setScene and after a World-GI edit only, so adding
-// four walls to an open scene left the row saying "Sky" while the grid was
-// already live, which is exactly the row a puzzled author would be reading. Same shape as the
-// shadows' achieved reading (one cheap read of the viewport's status struct), with
-// a timer because the input is not an edit this panel can connect to.
-//
-// It costs nothing while the panel is closed: the timer only runs between show
-// and hide, and the row is skipped entirely without a viewport or outside the
-// hybrid.
-void WorldGiPropertyWidget::showEvent(QShowEvent *event)
-{
-    AccordianBladeWidget::showEvent(event);
-    refreshReflectionsRow();
-    if (!reflectionsPoll) {
-        reflectionsPoll = new QTimer(this);
-        reflectionsPoll->setInterval(1000);
-        connect(reflectionsPoll, &QTimer::timeout, this,
-                &WorldGiPropertyWidget::refreshReflectionsRow);
-    }
-    reflectionsPoll->start();
-}
-
-void WorldGiPropertyWidget::hideEvent(QHideEvent *event)
-{
-    if (reflectionsPoll) reflectionsPoll->stop();
-    AccordianBladeWidget::hideEvent(event);
 }
 
 bool WorldGiPropertyWidget::advancedResettable() const

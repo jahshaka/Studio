@@ -61,39 +61,17 @@ ogreRoom();
 ogreRoomLights();
 var bounds = ogreRoomBounds();
 
-// ---- the probes -----------------------------------------------------------
-// EPIC IS THE HYBRID (VCT + parallax-corrected probes), which is the technique
-// their sample is about. The TIER, never its columns: naming mode/quality/
+// ---- the GI -----------------------------------------------------------------
+// THE REFLECTION-PROBE GRID IS GONE (OLDWAYS-O4/O5): no tier builds one; the screen
+// march and the traced rays are the reflection. The port keeps their room and
+// renders it at Photon Epic. The TIER, never its columns: naming mode/quality/
 // bounces here would pin them and the scene would open as "Custom".
-assert(world.photon({ enabled: true, tier: "epic" }).technique === "vct_pcc_hybrid",
-       "Photon Epic — VCT + probes, their technique");
-// THREE PROBES DOWN THE LENGTH, like theirs. The grid is a COUNT, not a
-// spacing: the renderer measures the room and divides. There is no volume to
-// pin and nothing here pins one (a fixed GI volume is banned — bad physics).
-assert(world.gi({ pccGrid: { x: 1, y: 1, z: 3 } }), "probe grid 1 x 1 x 3");
+assert(world.photon({ enabled: true, tier: "epic" }).technique === "vct", "Photon Epic");
 
 editor.frame(20);
 var gi = world.giStatus();
 log("giStatus: " + J(gi));
-assert(gi.mode === "vct_pcc_hybrid", "the renderer is in the hybrid (" + gi.mode + ")");
-
-// THE PROBES ARE PLACED IN THIS ROOM AGAIN (R5-ROOM, 2026-09-15). The note that
-// stood here recorded an ENGINE GAP, measured 2026-09-14
-// (~/Developer/spikes/ogre-samples/FINDINGS.md): the probe grid was only built
-// where the scene read ENCLOSED on two axes, enclosure was decided by finding an
-// outermost facing pair of SLABS that each COVERED half the room, and the test
-// was applied to ONE SLAB AT A TIME — so this room's left wall, which is FOUR
-// coplanar panels with three louvred light slots between them, covered nothing
-// and the room read OPEN on X.
-//
-// That whole rule is gone (owner+lead joint decision 2026-09-14: no lighting
-// decision may test for a room, an enclosure, a wall or an axis count). Probes
-// are kept or dropped by what each one SEES, from its own captured depth, so a
-// wall assembled out of four panels is simply four surfaces a probe can
-// photograph and the finding closes by construction — no re-authoring, and no
-// full-length panel added to somebody else's room.
-assert(gi.probeCount > 0, "probes placed (" + gi.probeCount + ", " +
-                          gi.probesDropped + " dropped)");
+assert(gi.mode === "vct", "the renderer is in VCT (" + gi.mode + ")");
 
 // ---- the saved camera -----------------------------------------------------
 // DELIBERATE DEVIATION from their (0, 5, 15) default, recorded in the FINDINGS:

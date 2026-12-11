@@ -39,9 +39,7 @@
 // So the samples stop saying how big their room is and let the renderer measure
 // it, like every scene a user makes.
 //
-// WHAT IS NOT TOUCHED: the probe grid (pccGrid is a COUNT — an authored choice
-// about how many photographs the room gets, not a boundary), the tier, the
-// camera, the materials, the content. The generators keep their grids too.
+// WHAT IS NOT TOUCHED: the tier, the camera, the materials, the content.
 //
 // IDEMPOTENT: a second run finds the volume already automatic, measures the
 // same fit, re-shoots the same picture and re-exports the same archive.
@@ -76,10 +74,7 @@ function giLine(tag, st) {
     log(tag + ": bounds " + vec(st.boundsMin) + " .. " + vec(st.boundsMax) +
         " size " + size(st.boundsMin, st.boundsMax) +
         " voxelMetres " + r2(st.voxelMetres) +
-        " | probes " + st.probeCount + " region " + vec(st.probeRegionMin) + " .. " +
-        vec(st.probeRegionMax) + " dropped " + st.probesDropped +
-        " clamped " + st.probesClampedToRegion +
-        " pccBound " + st.pccBound + " vctBound " + st.vctBound + " ifdBound " + st.ifdBound);
+        " | vctBound " + st.vctBound + " ifdBound " + st.ifdBound);
 }
 
 function shoot(sample, tag) {

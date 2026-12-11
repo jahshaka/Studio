@@ -33,9 +33,6 @@ namespace {
 
 using iris::ScenePtr;
 
-QVariant vec(const iris::Vec3 &v) { return QVariant::fromValue(qtstd::toQt(v)); }
-iris::Vec3 vec(const QVariant &v) { return qtstd::fromQt(v.value<QVector3D>()); }
-
 /// The sky block, whole (see the header for why it is one value).
 QVariant captureSky(const ScenePtr &s)
 {
@@ -177,8 +174,6 @@ QVector<sceneprops::Field> buildFields()
         [](const ScenePtr &s, const QVariant &v) { s->giCascadeInstanceCap = v.toInt(); });
     add("giDragMoverChannel", [](const ScenePtr &s) { return QVariant(s->giDragMoverChannel); },
         [](const ScenePtr &s, const QVariant &v) { s->giDragMoverChannel = v.toInt() ? 1 : 0; });
-    add("giPccGrid", [](const ScenePtr &s) { return vec(s->giPccGrid); },
-        [](const ScenePtr &s, const QVariant &v) { s->giPccGrid = vec(v); });
     add("giUpdateBudget", [](const ScenePtr &s) { return QVariant(s->giUpdateBudget); },
         [](const ScenePtr &s, const QVariant &v) { s->giUpdateBudget = v.toInt(); });
     // THE SCREEN-PROBE GATHER's row (GATHER-1a). A verb's row like the ones
@@ -189,22 +184,6 @@ QVector<sceneprops::Field> buildFields()
         [](const ScenePtr &s, const QVariant &v) { s->giCards = v.toInt(); });
     add("giCardBudgetTexels", [](const ScenePtr &s) { return QVariant(s->giCardBudgetTexels); },
         [](const ScenePtr &s, const QVariant &v) { s->giCardBudgetTexels = v.toInt(); });
-    // Verb-only integrator knobs (world.gi): no panel row, but the verb's one
-    // undo step records them through this table like every other world field.
-    add("giProbeCaptureSize", [](const ScenePtr &s) { return QVariant(s->giProbeCaptureSize); },
-        [](const ScenePtr &s, const QVariant &v) { s->giProbeCaptureSize = v.toInt(); });
-    add("giProbeHdr", [](const ScenePtr &s) { return QVariant(s->giProbeHdr); },
-        [](const ScenePtr &s, const QVariant &v) { s->giProbeHdr = v.toInt(); });
-    add("giProbeShadows", [](const ScenePtr &s) { return QVariant(s->giProbeShadows); },
-        [](const ScenePtr &s, const QVariant &v) { s->giProbeShadows = v.toInt(); });
-    add("giProbeOverlap", [](const ScenePtr &s) { return QVariant(s->giProbeOverlap); },
-        [](const ScenePtr &s, const QVariant &v) { s->giProbeOverlap = v.toFloat(); });
-    add("giProbeSnapDeviation", [](const ScenePtr &s) { return QVariant(s->giProbeSnapDeviation); },
-        [](const ScenePtr &s, const QVariant &v) { s->giProbeSnapDeviation = v.toFloat(); });
-    add("giProbeSnapSidesMin", [](const ScenePtr &s) { return QVariant(s->giProbeSnapSidesMin); },
-        [](const ScenePtr &s, const QVariant &v) { s->giProbeSnapSidesMin = v.toFloat(); });
-    add("giProbeSnapSidesMax", [](const ScenePtr &s) { return QVariant(s->giProbeSnapSidesMax); },
-        [](const ScenePtr &s, const QVariant &v) { s->giProbeSnapSidesMax = v.toFloat(); });
 
     // ---- VR (lane VR-WORLD-1) ---------------------------------------------
     // Generated from the VR table, exactly as the post-process parameters below

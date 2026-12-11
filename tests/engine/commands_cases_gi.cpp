@@ -31,18 +31,9 @@ template <class R> bool roundTrips(const R &in)
 GiParams filledGi()
 {
     GiParams g;
-    g.mode = GiMode::VctPccHybrid;
+    g.mode = GiMode::Vct;
     g.quality = GiQuality::Epic;
-    g.testProbeRegionMin = Vec3(-1, -2, -3);
-    g.testProbeRegionMax = Vec3(1, 2, 3);
-    g.testProbeGridFitMax = 32;
     g.bounces = false;
-    g.pccProbesX = 1; g.pccProbesY = 8; g.pccProbesZ = 4;
-    g.probeHdr = GiToggle::On;
-    g.probeShadows = GiToggle::Off;
-    g.probeCaptureSize = 512;
-    g.probeOverlap = 1.5f;
-    g.probeSnapDeviation = 0.1f; g.probeSnapSidesMin = 0.5f; g.probeSnapSidesMax = 0.75f;
     g.updateBudget = 3;
     g.ddgi = GiToggle::Auto;
     g.cascadeCount = 2;
@@ -100,28 +91,14 @@ void casesGi(Fixture &f)
         const struct { Result r; const char *text; } refused[] = {
             {gi({{"mode", Value("rtgi")}}), "params.mode 'rtgi' is not one of"},
             {gi({{"quality", Value("ultra")}}), "params.quality 'ultra' is not one of"},
-            {gi({{"pccProbesX", Value(9)}}), "params.pccProbesX 9 is outside 1..8"},
-            {gi({{"pccProbesZ", Value(0)}}), "params.pccProbesZ 0 is outside 1..8"},
-            {gi({{"pccProbesY", Value(9)}}), "params.pccProbesY 9 is outside 1..8"},
-            {gi({{"probeShadows", Value("maybe")}}), "params.probeShadows 'maybe' is not one of"},
             {gi({{"ddgi", Value("maybe")}}), "params.ddgi 'maybe' is not one of"},
-            {gi({{"probeSnapDeviation", Value(-1.0)}}), "params.probeSnapDeviation -1 is outside >= 0"},
-            {gi({{"probeSnapSidesMin", Value(-1.0)}}), "params.probeSnapSidesMin -1 is outside >= 0"},
-            {gi({{"probeHdr", Value("yes")}}), "params.probeHdr 'yes' is not one of"},
-            {gi({{"probeCaptureSize", Value(2048)}}), "params.probeCaptureSize 2048 is outside 0..1024 px"},
-            {gi({{"probeCaptureSize", Value(100)}}), "params.probeCaptureSize 100 is neither 0 nor a power of two in 64..1024"},
-            {gi({{"probeCaptureSize", Value(32)}}), "params.probeCaptureSize 32 is neither 0 nor a power of two in 64..1024"},
-            {gi({{"probeOverlap", Value(0.0)}}), "params.probeOverlap 0 is outside >= 0.01"},
-            {gi({{"probeSnapSidesMax", Value(-1.0)}}), "params.probeSnapSidesMax -1 is outside >= 0"},
-            {gi({{"updateBudget", Value(-1)}}), "params.updateBudget -1 is outside 0..2147483647 probes/frame"},
+            {gi({{"updateBudget", Value(-1)}}), "params.updateBudget -1 is outside 0..2147483647"},
             {gi({{"cascadeInstanceCap", Value(-1)}}), "params.cascadeInstanceCap -1 is outside 0..2147483647"},
             {gi({{"cardBudgetTexels", Value(-1)}}), "params.cardBudgetTexels -1 is outside 0..2147483647 texels/frame"},
             {gi({{"cascadeCount", Value(2)}}), "params has no member 'cascadeCount'"},
             {gi({{"cascadeSet", Value(Value::Array{})}}), "params has no member 'cascadeSet'"},
-            {gi({{"testProbeGridFitMax", Value(10.0)}}), "params.testProbeGridFitMax is a test lever (a measuring arm): off its "
-                                                          "default only in a host started with --test-doors"},
-            {gi({{"testProbeRegionMax", nums({1, 1, 1})}}), "params.testProbeRegionMax is a test lever"},
-            {gi({{"cascadeVoxelLod", Value(false)}}), "params.cascadeVoxelLod is a test lever"},
+            {gi({{"cascadeVoxelLod", Value(false)}}), "params.cascadeVoxelLod is a test lever (a measuring arm): off its "
+                                                       "default only in a host started with --test-doors"},
             {f.none.call("engine.gi.setPlacementPin", {scene, obj({{"on", Value(true)}})}),
              "engine.gi.setPlacementPin: a test door: this host was not started with --test-doors"},
             {pin({{"cascadeFree", Value(Value::Array{Value(2)})}}), "pin.cascadeFree[0] 2 is outside 0..1"},
@@ -137,15 +114,14 @@ void casesGi(Fixture &f)
         check(missed.empty(), "the GI commands refuse every declared domain by name, the test levers and the pin shut without "
                               "--test-doors (" + std::to_string(sizeof refused / sizeof refused[0]) + " cases)" + missed);
         // THE CONTROLS: inside every bound the call reaches the engine (absent here); the levers and the pin pass with doors
-        const Result inside = gi({{"mode", Value("vct")}, {"probeCaptureSize", Value(256)}, {"updateBudget", Value(0)},
-                                  {"probeOverlap", Value(0.01)}});
+        const Result inside = gi({{"mode", Value("vct")}, {"updateBudget", Value(0)}});
         // EVERY RANGE's EXACT ENDS that are no whole number PASS (the confirm's C2: a float constant as a bound widens and
-        // refuses the engine's own end): the sun contact's 0.05 and 50, the probe overlap's 0.01 (above)
+        // refuses the engine's own end): the sun contact's 0.05 and 50
         const Result sunMin = sun({{"range", Value(0.05)}}), sunMax = sun({{"range", Value(50.0)}});
         check(sunMin.message.find("the engine did not start") != std::string::npos &&
                   sunMax.message.find("the engine did not start") != std::string::npos,
               "the sun contact's range at exactly its ends, 0.05 and 50 m, passes its bound (" + sunMin.message + ")");
-        const Result lever = doors.call("engine.gi.set", {doorScene, obj({{"testProbeGridFitMax", Value(10.0)}, {"cascadeVoxelLod", Value(false)}})});
+        const Result lever = doors.call("engine.gi.set", {doorScene, obj({{"cascadeVoxelLod", Value(false)}})});
         const Result pinOpen = pin({{"on", Value(true)}, {"cascadeBuiltCam", nums({1, 2, 3})}, {"cascadeFree", Value(Value::Array{Value(1)})}});
         check(inside.message.find("the engine did not start") != std::string::npos &&
                   lever.message.find("the engine did not start") != std::string::npos &&

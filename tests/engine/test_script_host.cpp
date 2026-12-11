@@ -881,7 +881,7 @@ int main()
                   signatureText(*d.find("test.domain")).find("width: int 1..16384 px = default") != std::string::npos &&
                   signatureText(*d.find("test.domain")).find("wild: number (non-finite allowed)") != std::string::npos,
               "the signature prints the domain (the generated docs): " + signatureText(*d.find("test.domain")));
-        check(signatureText(*eng.find("engine.gi.set")).find("mode: string \"off\"|\"vct\"|\"vctPccHybrid\"") !=
+        check(signatureText(*eng.find("engine.gi.set")).find("mode: string \"off\"|\"vct\"") !=
                       std::string::npos &&
                   signatureText(*eng.find("engine.frames")) == "engine.frames(n: int >= 0 frames) -> null [changes]",
               "the engine's commands declare theirs: " + signatureText(*eng.find("engine.frames")));

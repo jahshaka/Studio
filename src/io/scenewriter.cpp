@@ -233,23 +233,12 @@ void SceneWriter::writeScene(QJsonObject& projectObj, iris::ScenePtr scene)
 
     // Global illumination (world panel). Mode/quality are written as stable
     // strings — the enum ints must stay free to be reordered.
-    static const char *giModeNames[] = { "off", "vct", "vct_pcc_hybrid" };
+    static const char *giModeNames[] = { "off", "vct" };
     static const char *giQualityNames[] = { "low", "medium", "high", "epic" };
-    sceneObj["giMode"] = giModeNames[qBound(0, static_cast<int>(scene->giMode), 2)];
+    sceneObj["giMode"] = giModeNames[qBound(0, static_cast<int>(scene->giMode), 1)];
     sceneObj["giQuality"] = giQualityNames[qBound(0, static_cast<int>(scene->giQuality), 3)];
     sceneObj["giBounces"] = scene->giBounces;
     sceneObj["giUpdateBudget"] = scene->giUpdateBudget;   // FIX WAVE B1
-    sceneObj["giPccGrid"] = jsonVector3(scene->giPccGrid);
-    // Hybrid probe-capture knobs (REFLECTIONS_ADOPTION_SPEC P3). Always written:
-    // they are cheap, and a scene that pinned one must reopen with it. Readers
-    // of older documents fall back to these same defaults.
-    sceneObj["giProbeCaptureSize"] = scene->giProbeCaptureSize;
-    sceneObj["giProbeHdr"] = scene->giProbeHdr;
-    sceneObj["giProbeShadows"] = scene->giProbeShadows;
-    sceneObj["giProbeOverlap"] = scene->giProbeOverlap;
-    sceneObj["giProbeSnapDeviation"] = scene->giProbeSnapDeviation;
-    sceneObj["giProbeSnapSidesMin"] = scene->giProbeSnapSidesMin;
-    sceneObj["giProbeSnapSidesMax"] = scene->giProbeSnapSidesMax;
     // PHOTON cascades: the table only when a scene PINNED one, so a document
     // that leaves the tier in charge carries no empty array.
     sceneObj["giCascadeInstanceCap"] = scene->giCascadeInstanceCap;
@@ -400,10 +389,6 @@ void SceneWriter::writeSceneNode(QJsonObject& sceneNodeObj, iris::SceneNodePtr s
     // off on every node in every scene but a handful, and a key on every node
     // in the file for a feature almost nothing uses is noise.
     if (sceneNode->getPlanarReflector()) sceneNodeObj["planarReflector"] = true;
-    // GI bounds exclusion (REFLECTIONS_ADOPTION_SPEC.md P1a). Written only when
-    // TRUE, like planarReflector above: the flag is off on every node of every
-    // scene but the handful a user deliberately marks.
-    if (sceneNode->getProbeGridExcluded()) sceneNodeObj["probeGridExcluded"] = true;
     // Shadow Caster (the Properties-panel checkbox, nodepropertywidget.cpp).
     // Written only when the user turned it OFF — the document default is on, so
     // an absent key reads as true and every scene written before this line

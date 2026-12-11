@@ -231,11 +231,6 @@ int main(int argc, char **argv)
               qPrintable(QStringLiteral("%1: every workspace names itself and its scene").arg(name)));
         CHECK(withPasses == workspaces.size(),
               qPrintable(QStringLiteral("%1: every workspace's nodes carry passes").arg(name)));
-        // The probes each own a workspace, so the graph must be at least as big
-        // as the probe grid plus the view's own.
-        const int probes = expect.value("probes").toInt();
-        CHECK(workspaces.size() >= probes,
-              qPrintable(QStringLiteral("%1 covers the %2 reflection probes").arg(name).arg(probes)));
         CHECK(!snap.value("shadow").toObject().isEmpty(),
               qPrintable(QStringLiteral("%1 carries the shadow setup").arg(name)));
         CHECK(snap.value("lights").toArray().size() > 0,
@@ -249,8 +244,6 @@ int main(int argc, char **argv)
         const QJsonObject gi = snap.value("gi").toObject();
         const QStringList giKeys{ QStringLiteral("rebuilds"), QStringLiteral("giScans"),
                                   QStringLiteral("giScanMicros"), QStringLiteral("giAabbReads"),
-                                  QStringLiteral("staleProbes"),
-                                  QStringLiteral("probeCapturesLastFrame"),
                                   QStringLiteral("cascades"),
                                   QStringLiteral("cascadesAwaitingCamera"),
                                   QStringLiteral("cascadeFullRebuilds"),

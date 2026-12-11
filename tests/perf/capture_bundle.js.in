@@ -89,7 +89,6 @@ scene.addParticles("fire", { position: { x: 1, y: 1, z: 0 } });
 editor.frame(10);
 
 // The numbers the files cannot state about themselves.
-var probes = world.giStatus().probeCount;
 var stats = app.renderStats();
 var stopped = perf.stop();
 assert(stopped.stopped === true, "perf.stop -> " + JSON.stringify(stopped));
@@ -137,7 +136,6 @@ console.log("CAPTUREBUNDLE " + JSON.stringify({
     path: stopped.path,
     frames: stopped.frames,
     events: stopped.events,
-    probes: probes,
     draws: stats.draws,
     toast: perf.status().toast,
     cappedFrames: cappedStop.frames,

@@ -27,7 +27,6 @@ class IEditorViewport;
 class CheckBoxWidget;
 class DragVector3Widget;
 class QPushButton;
-class QTimer;
 struct StudioServices;
 
 /**
@@ -35,7 +34,7 @@ struct StudioServices;
  *
  * THREE VISIBLE ROWS and nothing else: the Photon switch, the quality tier, and
  * the GI update budget. Everything the tier consumes — the technique picker,
- * the voxel/probe quality, bounces, the lit volume, the probe grid, the
+ * the voxel/probe quality, bounces, the lit volume, the
  * irradiance field and its intensity — moves under an "Advanced" disclosure,
  * where each row still works exactly as it did and each edit still PINS itself
  * (worldmodes' override model: a pin survives tier switches, and the tier row
@@ -107,7 +106,7 @@ private:
     /// Wires a Photon-tiered slider: start/tick/end -> snapshot/write/push.
     void wirePhotonSlider(HFloatSliderWidget *slider,
                          void (WorldGiPropertyWidget::*tick)(float), const QString &text);
-    /// Wires one of the rows the TIER DOES NOT OWN (the volume, the probe grid,
+    /// Wires one of the rows the TIER DOES NOT OWN (the volume,
     /// the update budget, the field's intensity and source): a plain world
     /// property, one ScenePropertyCommand per gesture, no pin.
     void wirePlainRow(QWidget *row, const QString &key, const QString &text,
@@ -115,22 +114,8 @@ private:
     /// Re-reads the pin marks, the tier row's "Custom" entry and the reset
     /// button from the document WITHOUT rebuilding the rows.
     void refreshPins();
-    /// Re-reads the ACHIEVED reflection source from the renderer (the same
-    /// GiStatus world.giStatus() reports) into the read-only row.
-    void refreshReflectionsRow();
     bool advancedResettable() const;
     void addResetAdvancedButton();
-
-protected:
-    /// THE ROW IS A LIVE READING, SO IT HAS TO BE READ WHILE IT IS ON SCREEN
-    /// (round-3 item 5). `rebuild()` runs on setScene and after a World-GI
-    /// edit, and nothing else: add four walls to an open scene and the row went
-    /// on saying "Sky" while the renderer had already built the grid. It is
-    /// refreshed when the panel is shown, and polled while it is visible — the
-    /// input is the SCENE's layout, which nothing in this panel can hear about.
-    /// The poll stops the moment the panel is hidden.
-    void showEvent(QShowEvent *event) override;
-    void hideEvent(QHideEvent *event) override;
 
 private:
 
@@ -144,12 +129,6 @@ private:
     RowPtr<ComboBoxWidget> modeSelector;
     RowPtr<ComboBoxWidget> quality;
     RowPtr<HFloatSliderWidget> bounces;
-    RowPtr<LabelWidget> reflectionsRow;
-    /// Polls refreshReflectionsRow while the panel is visible (see showEvent).
-    QTimer *reflectionsPoll = nullptr;
-    /// The last text written into `reflectionsRow` (LabelWidget has no getter),
-    /// so the poll only touches the widget when the reading actually moved.
-    QString reflectionsText;
     RowPtr<HFloatSliderWidget> updateBudget;
     RowPtr<CheckBoxWidget> ddgiToggle;
     RowPtr<QPushButton> advancedButton;

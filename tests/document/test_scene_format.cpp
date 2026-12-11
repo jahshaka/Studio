@@ -408,7 +408,6 @@ static Fixture buildDocument(bool full)
         n->setVisible(!n->isVisible());
         n->_setMobility(i % 2 ? iris::Mobility::Static : iris::Mobility::Movable);
         n->setPlanarReflector(!n->getPlanarReflector());
-        n->setProbeGridExcluded(!n->getProbeGridExcluded());
         n->setShadowCastingEnabled(!n->getShadowCastingEnabled());
         n->setLightMask(0x5u + std::uint32_t(i));
         n->setSocketAttachment("owner-" + std::to_string(i), "socket-" + std::to_string(i));
@@ -650,13 +649,6 @@ static Fixture buildDocument(bool full)
     }
     s->planarReflectionResolution = 512;
     s->giUpdateBudget = 77;
-    s->giPccGrid = iris::Vec3(4.0f, 5.0f, 6.0f);
-    s->giProbeHdr = s->giProbeHdr == 1 ? 0 : 1;
-    s->giProbeShadows = s->giProbeShadows == 1 ? 0 : 1;
-    s->giProbeOverlap = 2.5f;
-    s->giProbeSnapDeviation = 0.3f;
-    s->giProbeSnapSidesMin = 1.5f;
-    s->giProbeSnapSidesMax = 6.5f;
     s->giCascadeInstanceCap = 999;
     s->giCardBudgetTexels = 4096;
     s->giDragMoverChannel = 1 - s->giDragMoverChannel;

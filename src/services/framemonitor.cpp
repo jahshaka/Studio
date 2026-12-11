@@ -156,7 +156,6 @@ const char *giModeName(GiMode m)
     switch (m) {
     case GiMode::Off:              return "off";
     case GiMode::Vct:              return "vct";
-    case GiMode::VctPccHybrid:     return "vct_pcc_hybrid";
     }
     return "?";
 }
@@ -480,7 +479,6 @@ void FrameMonitor::Bundle::writeFrame(const MonitorRecord &r)
         { "instances", int(r.instances) },
         { "triangles", double(r.triangles) },
         { "passDraws", int(passDraws) },
-        { "probeCaptures", int(r.probeCaptures) },
         // PHOTON: cascade re-voxelisations in this frame. The scheduler's whole
         // contract is "at most one", so it is a first-class frame counter and
         // not something a reader has to reconstruct from the cacheWork rows.
@@ -604,8 +602,7 @@ void FrameMonitor::Bundle::traceFrame(const MonitorRecord &r)
     emitX(1, QStringLiteral("frame %1 (%2)").arg(r.frame).arg(QLatin1String(causeName(r.cause))),
           frameUs, double(r.totalMs) * 1000.0,
           QJsonObject{ { "draws", int(r.draws) }, { "onscreen", r.onscreen },
-                       { "gpuMs", double(r.gpuMs) },
-                       { "probeCaptures", int(r.probeCaptures) } });
+                       { "gpuMs", double(r.gpuMs) } });
     double cursor = qMax(frameUs - gapUs, mStageCursorUs);
     for (const FrameStage &s : r.stages) {
         const double dur = qMax(0.0, double(s.ms) * 1000.0);
@@ -625,7 +622,6 @@ void FrameMonitor::Bundle::traceFrame(const MonitorRecord &r)
     mPassCursorUs = cursor;
     // Counter tracks — what a timeline is actually read for.
     QJsonObject counters{ { "draws", int(r.draws) },
-                          { "probeCaptures", int(r.probeCaptures) },
                           { "shadowPasses", int(r.shadowPasses + r.shadowPassesReflect
                                                  + r.shadowPassesProbe) } };
     emitObj(QJsonObject{ { "name", "counters" }, { "ph", "C" }, { "pid", 1 },
@@ -702,31 +698,14 @@ void FrameMonitor::Bundle::writeSnapshot(const EngineSnapshot &s, const QString 
             { "mode", QLatin1String(giModeName(s.giParams.mode)) },
             { "quality", QLatin1String(giQualityName(s.giParams.quality)) },
             { "bounces", s.giParams.bounces },
-            { "pccProbes", QJsonArray{ s.giParams.pccProbesX, s.giParams.pccProbesY,
-                                       s.giParams.pccProbesZ } },
-            { "probeHdr", QLatin1String(toggleName(s.giParams.probeHdr)) },
-            { "probeShadows", QLatin1String(toggleName(s.giParams.probeShadows)) },
-            { "probeOverlap", double(s.giParams.probeOverlap) },
             { "updateBudget", s.giParams.updateBudget },
             { "ddgi", QLatin1String(toggleName(s.giParams.ddgi)) } } },
         { "gi", QJsonObject{
             { "mode", QLatin1String(giModeName(s.gi.mode)) },
-            { "probeCount", s.gi.probeCount },
-            { "pccBound", s.gi.pccBound },
             { "vctBound", s.gi.vctBound },
             { "boundsMin", vec3(s.gi.boundsMin) },
             { "boundsMax", vec3(s.gi.boundsMax) },
             { "voxelMetres", double(s.gi.voxelMetres) },
-            { "probeRegionMin", vec3(s.gi.probeRegionMin) },
-            { "probeRegionMax", vec3(s.gi.probeRegionMax) },
-            { "probeFitMin", vec3(s.gi.probeFitMin) },
-            { "probeFitMax", vec3(s.gi.probeFitMax) },
-            { "probeHdr", s.gi.probeHdr },
-            { "probeShadows", s.gi.probeShadows },
-            { "probeUpdatesPerFrame", s.gi.probeUpdatesPerFrame },
-            { "probesExceedingCell", s.gi.probesExceedingCell },
-            { "probesClampedToRegion", s.gi.probesClampedToRegion },
-            { "cubemapProbeSlotsPerCell", s.gi.cubemapProbeSlotsPerCell },
             { "reusedLastRefresh", s.gi.reusedLastRefresh },
             { "ifdBound", s.gi.ifdBound },
             { "ifdProbes", s.gi.ifdProbes },
@@ -742,8 +721,6 @@ void FrameMonitor::Bundle::writeSnapshot(const EngineSnapshot &s, const QString 
             { "giScans", double(s.gi.giScans) },
             { "giScanMicros", double(s.gi.giScanMicros) },
             { "giAabbReads", double(s.gi.giAabbReads) },
-            { "staleProbes", s.gi.staleProbes },
-            { "probeCapturesLastFrame", s.gi.probeCapturesLastFrame },
             { "probeGateCrossings", double(s.gi.probeGateCrossings) },
             // ...and the Photon chain as BUILT (empty in the single-volume arm).
             { "cascades", cascades },
@@ -936,16 +913,6 @@ void FrameMonitor::Bundle::writeSnapshot(const EngineSnapshot &s, const QString 
         lights.append(lo);
     }
     o.insert("lights", lights);
-
-    QJsonArray probes;
-    for (const ProbeInfo &p : s.probes)
-        probes.append(QJsonObject{ { "index", int(p.index) }, { "centre", vec3(p.centre) },
-                                   { "halfSize", vec3(p.halfSize) },
-                                   { "shapeMin", vec3(p.shapeMin) },
-                                   { "shapeMax", vec3(p.shapeMax) },
-                                   { "dirty", p.dirty }, { "static", p.isStatic },
-                                   { "resolution", int(p.resolution) } });
-    o.insert("probes", probes);
 
     // THE COMPOSITOR GRAPH — the one thing in a snapshot nothing else in the
     // app can see, and the line a capture is usually read for (which workspace

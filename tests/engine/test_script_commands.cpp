@@ -55,13 +55,13 @@ int main()
     // 1b. THE ENUMS TWO FAMILIES SHARE (records_shared.h): every enumerator named, once, by its own name
     {
         const auto count = [](const auto &names) { return names.size(); };
-        const bool all = count(EnumNames<GiMode>::all()) == 3 && count(EnumNames<GiQuality>::all()) == 4 &&
+        const bool all = count(EnumNames<GiMode>::all()) == 2 && count(EnumNames<GiQuality>::all()) == 4 &&
                          count(EnumNames<GiToggle>::all()) == 3 && count(EnumNames<GiStaleReason>::all()) == 11 &&
                          count(EnumNames<GiRegionKind>::all()) == kGiRegionKindCount - 1;
         bool answered = true;
         for (unsigned k = 1; k < kGiRegionKindCount; ++k)
             answered = answered && toValue(GiRegionKind(k)).kind() == Kind::String;
-        answered = answered && toValue(GiStaleReason::Camera) == Value("camera") && toValue(GiMode::VctPccHybrid) == Value("vctPccHybrid");
+        answered = answered && toValue(GiStaleReason::Camera) == Value("camera") && toValue(GiMode::Vct) == Value("vct");
         check(all && answered, "THE SHARED ENUMS (records_shared.h): GiMode, GiQuality, GiToggle, GiStaleReason and GiRegionKind "
                                "name every enumerator (" + std::to_string(EnumNames<GiRegionKind>::all().size()) +
                                    " region kinds of " + std::to_string(kGiRegionKindCount - 1) + ")");

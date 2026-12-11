@@ -389,11 +389,10 @@ set_tests_properties(gi.sun_contact_acne PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM
 set_tests_properties(gi.sun_contact_acne PROPERTIES JAHSHAKA_TEST_FRAMES 65)
 
 # gi.tiers_one_reflection — ONE REFLECTION AT EVERY TIER (OLDWAYS-O4; it re-states gi.probe_court, whose subject - which
-# probes of Ogre's cubemap grid a placement keeps - no tier has any more): with the technique pinned to the hybrid (the
-# grid's one switch-on until O4) and the SSR row on, at each of the four tiers the view runs the ray reflection from
-# frame 1 (declared through engine.view.declareRoutes, judged on the first frame) and the grid's counters (placements,
-# captures, probes kept) read 0 on gi.probe_court's sealed room, whose grid kept 18 of 18 before. tiers_one_reflection.js
-# run by jahengine (the engine's own script host). 4 scenes x 10 frames.
+# probes of Ogre's cubemap grid a placement keeps - no tier has any more): at each tier's technique (VCT) with the SSR
+# row on, at each of the four tiers the view runs the ray reflection from frame 1 (declared through
+# engine.view.declareRoutes, judged on the first frame) on gi.probe_court's sealed room. (Its grid counters went with the
+# grid's bodies, OLDWAYS-O5.) tiers_one_reflection.js run by jahengine (the engine's own script host). 4 scenes x 10 frames.
 jah_gpu_row(gi.tiers_one_reflection CLASS engine FRAMES 40
          COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/tiers_one_reflection.js" --name gi.tiers_one_reflection
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")

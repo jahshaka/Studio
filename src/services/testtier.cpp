@@ -35,24 +35,22 @@ void applyTestTier(const iris::ScenePtr &scene)
     // Photon fields and their pins are put back exactly as the document had them.
     // A PIN THAT DECIDES WHETHER PHOTON RUNS is one on giMode (the technique field IS the
     // on/off switch; the `photon` row itself is never pinned — WORLD-MODE-1): only it is what
-    // setPhoton(false) writes over (giMode, giTier). A pin on a machinery row (giQuality, giDdgi, giBounces, giProbeSize)
+    // setPhoton(false) writes over (giMode, giTier). A pin on a machinery row (giQuality, giDdgi, giBounces)
     // says how Photon runs WHEN it runs — setPhoton honours it either way — so it never keeps
     // Photon on in a row that did not name it.
     const bool photonPinned = scene->worldOverrides.find("giMode") != nullptr;
     // The RAW fields, never the Rows' get/set: a giDdgi of -1 (auto) read through its row comes
     // back concrete, and a save would then keep the concrete value.
-    // (each field by NAME: an aggregate's positional list followed a member's move silently - R7 moved `bounces`
-    // below `tier` and probeSize took giBounces, tier the probe size, bounces bool(giTier): the stage 5 read's A1)
+    // (each field by NAME: an aggregate's positional list followed a member's move silently: the stage 5 read's A1)
     struct KeptPhoton {
         iris::GiMode mode = {}; iris::GiQuality quality = {};
-        int ddgi = 0, probeSize = 0, tier = 0;
+        int ddgi = 0, tier = 0;
         bool bounces = true;
         QJsonObject pins;
     } kept;
     kept.mode = scene->giMode;
     kept.quality = scene->giQuality;
     kept.ddgi = scene->giDdgi;
-    kept.probeSize = scene->giProbeCaptureSize;
     kept.tier = scene->giTier;
     kept.bounces = scene->giBounces;
     if (photonPinned) {
@@ -65,7 +63,6 @@ void applyTestTier(const iris::ScenePtr &scene)
         scene->giQuality = kept.quality;
         scene->giDdgi = kept.ddgi;
         scene->giBounces = kept.bounces;
-        scene->giProbeCaptureSize = kept.probeSize;
         scene->giTier = kept.tier;
         for (auto it = kept.pins.constBegin(); it != kept.pins.constEnd(); ++it)
             (void)scene->worldOverrides.set(it.key().toStdString(), qtstd::toValue(it.value()));   // an Object always

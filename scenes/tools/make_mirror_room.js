@@ -180,7 +180,6 @@ node.setProperty(l2, "distance", LIGHT_RANGE);
 // field, three bounces and two dynamic probes; the probe grid is not a tier row
 // and stays explicit.
 assert(world.photon({ enabled: true, tier: "epic" }).tier === "epic", "GI: Photon Epic");
-assert(world.gi({ pccGrid: { x: 3, y: 2, z: 3 } }), "GI: the probe grid (the volume is measured)");
 editor.frame(10);
 console.log("giStatus: " + JSON.stringify(world.giStatus()));
 

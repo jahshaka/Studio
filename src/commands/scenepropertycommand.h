@@ -52,7 +52,7 @@ class QObject;
 /// The world properties a panel row can write, by name.
 ///
 /// Keys are the document's own field names (`fogDensity`, `fogColor`,
-/// `giPccGrid`, ...) with two composites that only make sense whole:
+/// `giUpdateBudget`, ...) with two composites that only make sense whole:
 ///   * `postFx.<id>`  — one worldmodes::postFxParam (exposure, bloomKnee, ...);
 ///                      the registry owns the clamp and the setter.
 ///   * `sky`          — the sky block (type, per-type blobs, the live colour /

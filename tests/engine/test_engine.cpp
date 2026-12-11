@@ -6297,9 +6297,9 @@ void monitor_snapshot_names_the_graph() {
     REQUIRE(took);
     CHECK(snap.live);
     CHECK(snap.label == "start");
-    std::printf("    snapshot: scene '%s', %zu workspaces, %zu lights, %zu probes, %zu textures\n",
+    std::printf("    snapshot: scene '%s', %zu workspaces, %zu lights, %zu textures\n",
                 snap.scene.c_str(), snap.workspaces.size(), snap.lights.size(),
-                snap.probes.size(), snap.textures.size());
+                snap.textures.size());
     CHECK_MSG(snap.scene == "mon-snap-scene", "the snapshot names its scene: '%s'",
               snap.scene.c_str());
     CHECK_MSG(!snap.workspaces.empty(), "the compositor graph must name every live workspace");

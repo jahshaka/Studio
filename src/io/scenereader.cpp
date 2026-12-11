@@ -306,7 +306,7 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
     // CONST, and read through value() throughout: QJsonObject::operator[] on a
     // NON-const object INSERTS a null value for a key that is not there, so a
     // plain `sceneObj["x"]` read makes every later contains("x") in this
-    // function true (the giUpdateBudget / giPccGrid / giTier branches below all
+    // function true (the giUpdateBudget / giTier branches below all
     // ask). const makes that impossible rather than merely unfashionable.
     const QJsonObject sceneObj = projectObj["scene"].toObject();
 	scene->skyGuid = (sceneObj.value("skyGuid").toString()).toStdString();
@@ -472,7 +472,6 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
         if (sceneObj.contains("giMode")) {
             const QString giMode = sceneObj.value("giMode").toString();
             if (giMode == "vct") scene->giMode = iris::GiMode::VCT;
-            else if (giMode == "vct_pcc_hybrid") scene->giMode = iris::GiMode::VCT_PCC_HYBRID;
             else scene->giMode = iris::GiMode::OFF;
         }
         if (sceneObj.contains("giQuality")) {
@@ -492,24 +491,6 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
         // THE GI UPDATE BUDGET (FIX WAVE B1).
         scene->giUpdateBudget =
             qBound(0, sceneObj.value("giUpdateBudget").toInt(scene->giUpdateBudget), 512);
-        if (sceneObj.contains("giPccGrid"))   // pre-hybrid documents keep the 3x2x3 default
-            scene->giPccGrid = readVector3(sceneObj.value("giPccGrid").toObject());
-        // Probe-capture knobs (REFLECTIONS_ADOPTION_SPEC P3). Absent in every
-        // document written before this phase; the toInt/toDouble defaults ARE
-        // the constructor's, so an old scene reads exactly as it did.
-        scene->giProbeCaptureSize =
-            qBound(0, sceneObj.value("giProbeCaptureSize").toInt(scene->giProbeCaptureSize), 1024);
-        scene->giProbeHdr = qBound(-1, sceneObj.value("giProbeHdr").toInt(scene->giProbeHdr), 1);
-        scene->giProbeShadows =
-            qBound(-1, sceneObj.value("giProbeShadows").toInt(scene->giProbeShadows), 1);
-        scene->giProbeOverlap = float(
-            qBound(0.01, sceneObj.value("giProbeOverlap").toDouble(scene->giProbeOverlap), 8.0));
-        scene->giProbeSnapDeviation = float(qMax(
-            0.0, sceneObj.value("giProbeSnapDeviation").toDouble(scene->giProbeSnapDeviation)));
-        scene->giProbeSnapSidesMin = float(qMax(
-            0.0, sceneObj.value("giProbeSnapSidesMin").toDouble(scene->giProbeSnapSidesMin)));
-        scene->giProbeSnapSidesMax = float(qMax(
-            0.0, sceneObj.value("giProbeSnapSidesMax").toDouble(scene->giProbeSnapSidesMax)));
         // PHOTON cascades (SPECS/PHOTON_SPEC.md P0): always the chain; the
         // `giCascades` switch is deleted and its key is not read (forward-building).
         scene->giCascadeInstanceCap = qBound(
@@ -866,9 +847,6 @@ iris::SceneNodePtr SceneReader::readSceneNode(QJsonObject& nodeObj)
     // Absent = the ctor's false: the writer only emits the key when the flag is on.
     sceneNode->setPlanarReflector(
         nodeObj["planarReflector"].toBool(sceneNode->getPlanarReflector()));
-    // Absent = the ctor's false, same as planarReflector: the writer only emits it when set.
-    sceneNode->setProbeGridExcluded(
-        nodeObj["probeGridExcluded"].toBool(sceneNode->getProbeGridExcluded()));
     // Shadow Caster: absent = the document default (TRUE) — the writer only
     // emits the key when the user turned casting off, so every scene written
     // before the key existed loads exactly as it did.

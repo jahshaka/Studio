@@ -22,10 +22,7 @@
 //      -1 reads as the tier's answer — never as "off".
 //   6. EPIC IS A QUALITY ROW OF ITS OWN (GiQuality::Epic): High's chain, four times
 //      the gather's probes, its own bounce column.
-//   7. THE PROBE GRID'S VRAM BUDGET (PCC-BUDGET-1): the arithmetic reproduces the
-//      F12-PCC measurement to the byte, the count is derived from the budget, and
-//      the budget is honoured by the count it derives.
-//   8. THE OFFSCREEN PICTURE CONTRACT IS DECLARED: every capture kind names the
+//   7. THE OFFSCREEN PICTURE CONTRACT IS DECLARED: every capture kind names the
 //      picture it renders, and only a declared kind renders a lower one.
 //
 // No display: the tables are pure functions (the engine's is header-only).
@@ -84,7 +81,7 @@ static void testEveryCell()
     CHECK(bad == 0, "every cell of every row is a value the row can hold");
     // The Photon rows are the table's own columns, cell by cell.
     const QStringList ids = qtstd::toQStringList(worldmodes::photonRowIds());
-    CHECK(ids.size() == 5, "five Photon-tiered rows (technique, quality, field, bounces, probe size)");
+    CHECK(ids.size() == 4, "four Photon-tiered rows (technique, quality, field, bounces)");
     for (const QString &id : ids) {
         const worldmodes::Row *r = worldmodes::row(id.toStdString());
         CHECK(r && r->tierSpace == worldmodes::TierSpace::Photon,
@@ -270,53 +267,16 @@ static void testEpic()
     bool sameChain = hi.cascadeCount == ep.cascadeCount;
     for (int i = 0; sameChain && i < hi.cascadeCount; ++i)
         sameChain = hi.cascades[i] == ep.cascades[i];
-    CHECK(sameChain && hi.probeFaceSize == ep.probeFaceSize,
-          "Epic has High's chain, probe face and reflection row");
+    CHECK(sameChain, "Epic has High's chain");
     CHECK(ep.gather.stride * 2u == hi.gather.stride, "...and four times the gather's probes");
     CHECK(worldmodes::photonBounces(PhotonTier::Epic) == 1 && worldmodes::photonBounces(PhotonTier::High) == 1 &&
               worldmodes::photonBounces(PhotonTier::Medium) == 1 && worldmodes::photonBounces(PhotonTier::Low) == 1,
           "...and the bounces ON at every tier (PHOTON-7 stage 4: converged by feedback - no count of passes exists)");
 }
 
-static void testProbeBudget()
-{
-    std::printf("\n-- 7. the probe grid's VRAM budget --\n");
-    using jahshaka::engine::giProbeGridBytes;
-    using jahshaka::engine::giProbeGridBudgetCount;
-    // THE SHADOW TERM IS THE NODE'S REAL TEXTURES (PCC-BUDGET-2), handed in by the
-    // engine (OgreEngine::probeShadowNodeBytes). This headless row cannot ask an
-    // engine, so it carries the node at the shipped High shadow settings — a 2048
-    // atlas: the probe node at 512 with four focused maps (a 512 x 2816 D32 atlas)
-    // plus its 256^2 x 6 R32F scratch cube — and gi_verbs.pcc_budget holds the
-    // engine's own figure to the texture manager's on Showroom.
-    const unsigned long long kNode = 512ull * 2816ull * 4ull + 6ull * 256ull * 256ull * 4ull;
-    CHECK(kNode == 7340032ull, "the probe shadow node at a 2048 atlas is 7.0 MiB (was counted as 8 MiB)");
-    const unsigned long long measured = 838987760ull;   // PHOTON-F12-PCC, Showroom at Epic
-    CHECK(giProbeGridBytes(512u, true, kNode, 32u) == measured,
-          "the WHOLE grid from its real terms (array + each capture's depth + the node + cubes) is the "
-          "F12-PCC measurement");
-    CHECK(giProbeGridBytes(512u, true, kNode, 32u) - giProbeGridBytes(512u, true, 0ull, 32u) == 32ull * kNode,
-          "the grid counts each shadowed probe's node once, at its real size");
-    for (int q = 0; q < 4; ++q) {
-        const auto f = giQualityFacts(GiQuality(q));
-        const bool hdr = f.probeHdrDefault;
-        const unsigned long long sh = f.probeShadowsDefault ? kNode : 0ull;
-        const unsigned n = giProbeGridBudgetCount(f.probeGridBudgetBytes, f.probeFaceSize, hdr, sh);
-        const unsigned long long at = giProbeGridBytes(f.probeFaceSize, hdr, sh, n);
-        const unsigned long long over = giProbeGridBytes(f.probeFaceSize, hdr, sh, n + 1u);
-        std::printf("   quality %d: budget %llu MiB, %u px%s%s -> %u probes (%.1f MiB)\n", q,
-                    f.probeGridBudgetBytes >> 20, f.probeFaceSize, hdr ? " HDR" : "",
-                    sh ? " shadowed" : "", n, double(at) / 1048576.0);
-        CHECK(at <= f.probeGridBudgetBytes && over > f.probeGridBudgetBytes,
-              qPrintable(QStringLiteral("quality %1: the derived count is the most that fits").arg(q)));
-    }
-    CHECK(giProbeGridBudgetCount(giQualityFacts(GiQuality::Epic).probeGridBudgetBytes, 512u, true, kNode) >= 32u,
-          "Epic's budget holds the measured 32-probe Showroom grid");
-}
-
 static void testOffscreenContract()
 {
-    std::printf("\n-- 8. the offscreen picture contract --\n");
+    std::printf("\n-- 7. the offscreen picture contract --\n");
     const std::vector<worldmodes::OffscreenPicture> &kinds = worldmodes::offscreenPictures();
     QStringList names;
     for (const worldmodes::OffscreenPicture &k : kinds) {
@@ -327,7 +287,7 @@ static void testOffscreenContract()
               qPrintable(QStringLiteral("%1: a lower picture says what it renders").arg(k.kind)));
     }
     for (const char *want : { "viewport", "screenshot.scene", "screenshot.viewport", "screenshot.plain",
-                              "screenshot.tonemap", "projectTile", "probeCapture", "cardCapture" })
+                              "screenshot.tonemap", "projectTile", "cardCapture" })
         CHECK(names.contains(QLatin1String(want)),
               qPrintable(QStringLiteral("the table declares %1").arg(QLatin1String(want))));
     for (const worldmodes::OffscreenPicture &k : kinds)
@@ -347,7 +307,6 @@ int main(int argc, char **argv)
     testGatherRow();
     testTriState();
     testEpic();
-    testProbeBudget();
     testOffscreenContract();
     std::printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "all ok", failures, failures == 1 ? "" : "s");
     return failures ? 1 : 0;
