@@ -129,9 +129,10 @@ struct Run {
     unsigned nOwnMin[2] = { 0u, 0u }, nOwnMax[2] = { 0u, 0u };
 };
 
-bool runOnce(Engine *e, bool plates, Run &out, int &count)
+bool runOnce(Engine *e, bool plates, Run &out, int &count, unsigned stride = 0u)
 {
-    const char *name = plates ? "uncovered" : "uncovered_truth";
+    const char *name = plates ? "uncovered" : stride ? "uncovered_reference" : "uncovered_truth";
+    e->setArm("gather.stride", double(stride));   // MEASURING ARM (OLDWAYS-O1): 2 = a probe every other pixel
     View *view = e->createOffscreenView(name, kW, kH, Colour(0, 0, 0), OffscreenContract::StillPicture);
     Scene *scene = e->createScene(name);
     if (!view || !scene) return false;
@@ -193,7 +194,8 @@ bool runOnce(Engine *e, bool plates, Run &out, int &count)
         }
     e->setArm("gather.irradianceReadback", 0.0);
     e->setArm("gather.restFrames", 0.0);
-    out.ok = out.settle >= 0 && held >= 4 && counted;
+    e->setArm("gather.stride", 0.0);
+    out.ok =out.settle >= 0 && held >= 4 && counted;
     e->destroyView(view);
     e->destroyScene(scene);
     return out.ok;
@@ -287,6 +289,36 @@ int main()
     }
     CHECK(within, "(1) ONE ESTIMATE, THE SURFACE'S: each slit column's held irradiance within max(1 %, 3 SE at its own "
                   "rest samples) of the same column of the plate-free view");
+    // MEASURING ARM (OLDWAYS-O1, the lead's ruling 2026-12-11): whose bias - the sample's or the truth's interpolation.
+    // The converged reference: the plate-free view with a probe every 2 px (gather.stride's floor), the same rest.
+    {
+        Run rf;
+        const bool okR = runOnce(e, false, rf, count, 2u);
+        std::printf("   ARM the reference (stride 2): at rest in %d frames, read %d\n", rf.settle, okR ? 1 : 0);
+        for (int s = 0; s < 2 && okS && okT && okR; ++s) {
+            double seR[3] = { 0, 0, 0 }, worstR = 0.0;
+            for (int c = 0; c < 3; ++c) {
+                double m[kCellRows] = {}, sum = 0.0, sq = 0.0;
+                for (unsigned y = 0; y < kH; ++y)
+                    m[y / kCellPx] += sl.rows[s][y * 3u + unsigned(c)] /
+                                      std::max(rf.rows[s][y * 3u + unsigned(c)], 5.9604645e-6) / double(kCellPx);
+                for (double r : m) { sum += r; sq += r * r; }
+                const double mean = sum / kCellRows;
+                seR[c] = std::sqrt(std::max(sq / kCellRows - mean * mean, 0.0) * kCellRows / (kCellRows - 1.0)) /
+                         std::sqrt(double(kCellRows));
+                const double t = std::max(rf.held[s][c], 5.9604645e-6);
+                worstR = std::max(worstR, std::fabs(sl.held[s][c] - rf.held[s][c]) / (std::max(0.01, 3.0 * seR[c]) * t));
+            }
+            const auto pct = [](double a, double b) { return 100.0 * (a - b) / std::max(b, 5.9604645e-6); };
+            std::printf("   ARM %s green: uncovered %.5f | truth %.5f | reference %.5f || miss (unc-truth) %+.3f %% | "
+                        "truth off ref %+.3f %% | unc off ref %+.3f %% | SE at n_own vs ref %.3f %% | %.2f of the bar vs ref\n",
+                        what[s], sl.held[s][1], tr.held[s][1], rf.held[s][1], pct(sl.held[s][1], tr.held[s][1]),
+                        pct(tr.held[s][1], rf.held[s][1]), pct(sl.held[s][1], rf.held[s][1]), 100.0 * seR[1], worstR);
+            std::printf("   ARM %s rgb: uncovered %.5f %.5f %.5f | truth %.5f %.5f %.5f | reference %.5f %.5f %.5f\n",
+                        what[s], sl.held[s][0], sl.held[s][1], sl.held[s][2], tr.held[s][0], tr.held[s][1],
+                        tr.held[s][2], rf.held[s][0], rf.held[s][1], rf.held[s][2]);
+        }
+    }
     std::printf("   (2) relaxed reads: %u on the first frames (the control), %u at the hold | starved at the hold %u\n",
                 sl.relaxedFirst, sl.relaxedHeld, sl.starvedHeld);
     CHECK(okS && sl.relaxedFirst > 0u, "(2) THE CONTROL: the relaxed reads are counted on the first gathered frames");
