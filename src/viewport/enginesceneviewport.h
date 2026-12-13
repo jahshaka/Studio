@@ -268,14 +268,10 @@ public:
     { const auto pv = publishedView(); return pv ? QSize(int(pv->width), int(pv->height)) : QSize(); }
     int shadowResolution() const override
     { return mEngine ? int(mEngine->shadowResolution()) : 0; }
-    int activePlanarReflectors() const override
-    { return (view() && view()->scene()) ? view()->scene()->published().activePlanarReflectors : 0; }
     GiStatusInfo giStatus() const override;
     GiVoxelStatsInfo giVoxelStats(int cascade) override;
     ShadowStatusInfo shadowStatus() const override;
     SunContactInfo sunContactInfo() const override;
-    bool planarReflectorAccepted(iris::SceneNodePtr node) const override;
-    void afterApplied(QObject *owner, std::function<void()> done) override;
     void renderFrames(int n) override;
     void renderFrames(int n, float dt) override;
     void stepFrames(int n, float dt) override;

@@ -438,7 +438,6 @@ set(SRCS
     src/services/looks.cpp
     src/services/vrworld.cpp
     src/services/testtier.cpp
-    src/services/planarreflectors.cpp
     src/services/physicsconstraints.cpp
     src/services/ambienceservice.cpp
     src/services/animationedits.cpp
@@ -755,7 +754,6 @@ set(HEADERS
     src/services/vrworld.h
     src/services/testtier.h
     src/services/scenefolders.h
-    src/services/planarreflectors.h
     src/services/physicsconstraints.h
     src/services/ambienceservice.h
     src/services/animationedits.h

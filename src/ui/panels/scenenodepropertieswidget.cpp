@@ -1088,7 +1088,6 @@ void SceneNodePropertiesWidget::mountSelectionBlades()
 
                 physicsPropView->setSceneNode(sceneNode);
                 physicsPropView->setSceneView(sceneView);
-                meshPropView->setSceneView(sceneView);
                 meshPropView->setSceneNode(sceneNode);
                 materialPropView->setSceneNode(sceneNode);
 

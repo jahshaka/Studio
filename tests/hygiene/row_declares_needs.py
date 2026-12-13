@@ -7,7 +7,7 @@ A process with no test tier honours the DOCUMENT's tier — Epic, the whole chai
 row that declares nothing boots a picture its claim never named. The declaration is two words on
 the registration (jah_gpu_row / jah_gpu_exclusive_test CLASS app|vr, jah_add_pool; the lookup and
 the vocabulary are tests/support/test_boot.cmake): `TIER <low|medium|high|epic>` and
-`NEEDS <photon bloom ssao aa planar…>|NONE`, which the helpers put on the row as
+`NEEDS <photon bloom ssao aa…>|NONE`, which the helpers put on the row as
 ENVIRONMENT_MODIFICATION `JAHSHAKA_TEST_TIER=set:<tier>` / `JAHSHAKA_TEST_NEEDS=set:<list|none>`
 — or, for `TIER document` (no test tier: the process honours each scene's own tier, for a claim
 about the document's World state), both `unset:`.
@@ -52,13 +52,13 @@ PIXEL_VERBS = ("editor.screenshot(", "player.screenshot(", "camera.screenshot(",
                "editor.presentedFrame(", "capture.lastFrame(")
 PIXEL_TOOLS = ("xwd", "--engine-selftest", "readPixels")     # a harness reading the screen / the hashes
 GI_VERBS = ("world.photon(", "world.gi(", "world.setPhotonView(", "world.giStatus(", "world.giVoxelStats(",
-            "world.mode(", "world.override(", "world.setPlanarReflections(", "world.postFx(",
+            "world.mode(", "world.override(", "world.postFx(",
             "world.refreshGi(", "world.photonView(")
 MCP_PIXEL = '"screenshot"'   # the MCP server's screenshot TOOL, named by a C++ harness
 SCRIPT_RX = re.compile(r"\.(js|js\.in|sh|py)$")
 NAMED_JS = re.compile(r"[\w./${}@-]+\.js(?:\.in)?")
 UNSET = "<document>"   # `TIER document`: both variables `unset:` — the process honours each scene's own tier
-WORDS = ("photon", "bloom", "ssao", "aa", "planar")
+WORDS = ("photon", "bloom", "ssao", "aa")
 
 
 def declared(props):

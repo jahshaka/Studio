@@ -644,12 +644,6 @@ QVector<VerbInfo> WorldApi::verbs() const
           "covers); an unknown mode name is refused rather than guessed; an unknown KEY is "
           "refused and nothing is written. One call is one undo step.",
           Needs::Document },
-        { "planarReflections", "world.planarReflections() -> {enabled, budget, resolution, activeActors}",
-          "Reads the scene's planar-reflection settings. 'budget' is how many mirror planes may render (the resolved value: a scene that never set one follows its World Mode). 'resolution' is the per-plane render-target size, the value in force (derived from the budget when the scene has not pinned it); a mirror's shadows always follow the scene's (there is no switch: a mirror without them showed every light through every wall). 'activeActors' is how many planes ACTUALLY rendered in the last frame — planes off screen are culled — and is 0 without a live engine viewport. Individual objects become mirror planes through node.setPlanarReflector.",
-          Needs::Document },
-        { "setPlanarReflections", "world.setPlanarReflections({budget, resolution}) -> object",
-          "Sets any subset of the planar-reflection settings and returns the new state, as in world.planarReflections(). budget: 0 (off) to 8, or -1 / \"auto\" to follow the World Mode; EACH ACTIVE PLANE IS A WHOLE EXTRA SCENE RENDER EVERY FRAME, and changing the budget recompiles the PBR shaders (expect a pause on the next frame). resolution: 256..2048, or 0 / \"auto\" to follow the budget (1024 from 2 planes up, 512 below). An explicit value is pinned and survives World Mode switches, exactly like world.override. The returned activeActors is the last frame's: the verb steps no frame (ENGINE-UPGRADE-U3 stage 2), so read planarReflections() again after editor.frame.",
-          Needs::Document },
         { "sky", "world.sky(type, {...}) -> bool",
           "Sets the sky. Types: none {} (no sky at all: a black background, no environment and no ambient from a sky — the Empty template's); color {color}; gradient {top, mid, bottom, offset}; realistic {sunHaze, skyBrightness, aerialScale, groundAlbedo, rayleighScale, ozone}; equirectangular {texture}; cubemap {front, back, left, right, top, bottom} (textures = texture asset guids — assets.list({type:\"texture\"}) lists them; a file name is not an identity and is refused). world.skyPreset applies one of the shipped cube skies. THE REALISTIC SKY IS THE PLANET'S ATMOSPHERE, a physical model drawn on the GPU (Hillaire's, what Unreal's Sky Atmosphere is): a planet under a shell of air with Rayleigh and Mie scattering and an ozone layer, and ONE model answers the sky's pixels (a sharp horizon over the darker planet below it), the sun's colour (a low sun turns red and dim), the environment the Sky Light captures, the cloud sheet's air and the AERIAL PERSPECTIVE on every lit surface (distant geometry fades into exactly the sky behind it). THE SKY HAS NO SUN OF ITS OWN: its sun is the scene's SUN — the first directional light — which both places it and LIGHTS it (a brighter sun is a brighter sky, and a scene with no sun light has a night sky); rotate that light to move the sun, and the sun DISC is world.sunDisc. The dials mean physical things and 1 is the clear Earth of the reference for each scale: sunHaze is the SKY's haze as a multiple of the reference's very clear air (0 = none, 1 = very clean, 10 = the default, a clean ordinary day with an aerosol optical depth of 0.053, ~50 hazy, up to 100; the aerosol is grey — it dims and whitens, the air's molecules redden): it moves the sky, the horizon's whiteness, the glow round the sun, the sunlight's colour and the Sky Light, and NOT how hazed a scene surface is — that is the World fog's job; skyBrightness (0..10, default 1 = the physical sky, Unreal's sky luminance factor) scales the light the air scatters — the sky's pixels, the Sky Light and reflections, the scene air's in-scatter — and never the sun's direct light or its colour; aerialScale (0..1, default 0 = off) puts this atmosphere's own air on the scene as a distance scale — 1 the real air, 0 none at all — and moves no sky pixel; groundAlbedo (0..1, default 0.3) is the planet's surface under the horizon; rayleighScale (0..10, default 1) is the air's blue; ozone (true/false, default true) is the ozone layer. EVERY dial is held inside its band — the document clamps, so world.get() reports what the renderer actually has. The old density/diffusion/horizon/skyColour/power dials belonged to a non-physical model that is gone and are refused by name. Every sky LIGHTS the scene through the Sky Light (world.skyLight), the single-colour sky included. One call is one undo step (the sky block, the texture it bound); a refused call changes nothing.",
           Needs::Document },
@@ -3355,112 +3349,6 @@ int WorldApi::setShadowResolution(int pixels)
     return scene->shadowResolution;
 }
 
-// ---------------------------------------------------------------------------
-// Planar reflections (PLANAR_REFLECTIONS_SPEC.md §8).
-//
-// The BUDGET is a World Mode row (worldmodes "planarBudget"), so its resolved
-// value comes from the registry and an explicit set pins it exactly as
-// world.override would. Resolution and shadows are per-scene only: they follow
-// the budget unless pinned, which is how the mode tiers reach them without two
-// more dials in the World panel (see SceneMirror::buildEnvironment, which owns
-// the same derivation on the engine side — this verb must agree with it).
-namespace {
-
-/// The budget-driven defaults SceneMirror applies. Kept in one place here so
-/// the verb reports what the renderer will actually do, not what the document
-/// literally stores.
-int autoPlanarResolution(int budget) { return budget >= 2 ? 1024 : 512; }
-
-/// Accepts a number, or "auto"/"" for the follow-the-mode sentinel. Returns
-/// false when the value is neither.
-bool planarAuto(const QVariant &v)
-{
-    if (v.typeId() == QMetaType::QString) {
-        const QString s = v.toString().trimmed().toLower();
-        return s == QLatin1String("auto") || s.isEmpty();
-    }
-    return false;
-}
-
-}   // namespace
-
-QVariantMap WorldApi::planarReflections()
-{
-    auto scene = sceneOrFail(QStringLiteral("world.planarReflections"));
-    if (!scene) return QVariantMap();
-    const worldmodes::Row *row = worldmodes::row((QStringLiteral("planarBudget")).toStdString());
-    const int budget = row ? worldmodes::resolved(scene, *row) : 0;
-    const int resolution = scene->planarReflectionResolution > 0
-                               ? scene->planarReflectionResolution
-                               : autoPlanarResolution(budget);
-    // The ACHIEVED count, like world.shadowResolution():
-    // the renderer culls planes that are off screen, so this is usually lower
-    // than the budget and that is the point of reporting it.
-    const int active = (host.isEngineReady() && host.viewport)
-                           ? host.viewport->activePlanarReflectors() : 0;
-    return QVariantMap{ { QStringLiteral("enabled"), budget > 0 },
-                        { QStringLiteral("budget"), budget },
-                        { QStringLiteral("resolution"), resolution },
-                        { QStringLiteral("activeActors"), active } };
-}
-
-QVariantMap WorldApi::setPlanarReflections(const QVariantMap &params)
-{
-    auto scene = sceneOrFail(QStringLiteral("world.setPlanarReflections"));
-    if (!scene) return QVariantMap();
-
-    if (params.contains(QStringLiteral("budget"))) {
-        const QVariant v = params.value(QStringLiteral("budget"));
-        if (planarAuto(v)) {
-            // "Follow the mode" = drop the pin and let the tier write through.
-            // In Custom mode there is no tier to fall back to, so the sentinel
-            // goes back into the field itself.
-            worldmodes::clearOverride(scene, (QStringLiteral("planarBudget")).toStdString());
-            if (worldmodes::pickedMode(scene) == worldmodes::Mode::Custom)
-                scene->planarReflectionBudget = -1;
-        } else {
-            bool ok = false;
-            const int b = v.toInt(&ok);
-            if (!ok || b < -1 || b > 8) {
-                fail(QStringLiteral("world.setPlanarReflections: budget must be 0..8, or -1/\"auto\" "
-                                    "to follow the World Mode"));
-                return QVariantMap();
-            }
-            if (b < 0) {
-                worldmodes::clearOverride(scene, (QStringLiteral("planarBudget")).toStdString());
-                if (worldmodes::pickedMode(scene) == worldmodes::Mode::Custom)
-                    scene->planarReflectionBudget = -1;
-            } else {
-                // setRowValue writes the field AND records the pin, so the value
-                // survives a later mode switch — the same contract world.override
-                // gives every other row.
-                worldmodes::setRowValue(scene, (QStringLiteral("planarBudget")).toStdString(), b);
-            }
-        }
-    }
-
-    if (params.contains(QStringLiteral("resolution"))) {
-        const QVariant v = params.value(QStringLiteral("resolution"));
-        if (planarAuto(v)) {
-            scene->planarReflectionResolution = 0;
-        } else {
-            bool ok = false;
-            const int r = v.toInt(&ok);
-            if (!ok || (r != 0 && (r < 256 || r > 2048))) {
-                fail(QStringLiteral("world.setPlanarReflections: resolution must be 256..2048, or "
-                                    "0/\"auto\" to follow the budget"));
-                return QVariantMap();
-            }
-            scene->planarReflectionResolution = r;
-        }
-    }
-
-
-    // NO FRAMES HERE (ENGINE-UPGRADE-U3 stage 2): the arm is rebuilt at the next sync, so activeActors in the
-    // returned state is the last frame's until the script steps (editor.frame) and reads planarReflections() again.
-    return planarReflections();
-}
-
 bool WorldApi::resolveTexture(const QVariant &ref, QString &guidOut, QString &pathOut)
 {
     if (!host.db || !host.project) return false;
@@ -3703,9 +3591,6 @@ QVariantMap WorldApi::get()
     out["antiAliasing"] = antiAliasing();   // the profile: {desktop, headset}
     out["shadowResolution"] = scene->shadowResolution;   // 0 = Auto; the verb reads the applied value
     out["shadowMapBudget"] = scene->shadowMapBudget;     // 0 = Auto (the World Mode tier's value)
-    // Resolved, not raw: the three document fields carry "follow" sentinels and
-    // a caller reading world.get() wants what the renderer will do.
-    out["planarReflections"] = planarReflections();
     // World Mode (POST_CHAIN_SPEC §9.6): the tier plus every resolved row, so a
     // script reads the whole quality picture from one call.
     out["mode"] = QString::fromStdString(worldmodes::modeName(worldmodes::mode(scene)));

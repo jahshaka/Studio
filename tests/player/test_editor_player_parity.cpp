@@ -13,19 +13,17 @@
 //     scene managers, released every engine object and full-walked the arriving
 //     mirror, which is a from-scratch GI build on both sides of every switch
 //     (audit F1).
-//   * THE MIRRORS SURVIVE IT. The HlmsPbs planar-reflection binding is
-//     process-wide and was owned by whichever SCENE armed last, so after a
-//     switch one space's mirrors sampled the other's arm against the other's
-//     plane — or vanished, because HlmsPbs only samples when the bound arm's
-//     last update camera MATCHES the one rendering (audit F2). With one scene
-//     there is one arm; the case below renders the two spaces ALTERNATELY,
-//     exactly as a page switch does, and compares the mirror region.
+//   * THE PICTURE SURVIVES IT: the case below renders the two spaces
+//     ALTERNATELY, exactly as a page switch does, and compares them. (Its
+//     planar-mirror half - the HlmsPbs planar binding across a switch, audit
+//     F2 - went with the editor's planar mirror, OLDWAYS-O7: an editor scene
+//     marks no planar mirror; a mirror is its material and is traced.)
 //
 // The defect this suite exists to lock down (owner-sighted 2026-09-03, "dark in
 // the editor, blown out white in the player"): EnginePlayerScene::step() pushed
 // only sync + buildSky + buildCamera, while EngineSceneViewport::syncFrame()
 // pushes sync + buildSky + buildEnvironment + buildCamera. buildEnvironment is
-// the World panel — ambient, shadows, MSAA, fog, GI, planar reflections AND the
+// the World panel — ambient, shadows, MSAA, fog, GI AND the
 // post-processing chain (PostFxDesc: HDR + filmic tonemap, bloom, SSAO). With it
 // missing the player view kept a DEFAULT PostFxDesc, i.e. the passthrough
 // workspace: the scene's HDR-range values reached the LDR window with no
@@ -231,11 +229,9 @@ int main(int argc, char **argv)
     cube->setLocalPos(iris::Vec3(0, 1, 0));
     doc->getRootNode()->addChild(cube);
 
-    // A MIRROR FLOOR (PLANAR_REFLECTIONS_SPEC §7) — the whole point of the
-    // switch case below: the HlmsPbs planar binding is process-wide and used to
-    // belong to whichever SCENE armed last.
+    // A DARK FLOOR under the cube (the content the switch case compares).
     auto floor = iris::MeshNode::create();
-    floor->setName("mirror floor");
+    floor->setName("dark floor");
     floor->setMesh(testmesh::load(QStringLiteral(JAHSHAKA_SOURCE_DIR "/app/content/primitives/plane.obj")));
     {
         auto mirrorMat = iris::PbrMaterial::create();
@@ -244,11 +240,8 @@ int main(int argc, char **argv)
     }
     floor->setLocalScale(iris::Vec3(8, 1, 8));
     floor->setLocalPos(iris::Vec3(0, 0, 0));
-    floor->setPlanarReflector(true);
     doc->getRootNode()->addChild(floor);
-    // Budget 2 (shadows inside the reflection) and VCT GI: the two
-    // scene-level systems a page switch used to rebuild from scratch.
-    doc->planarReflectionBudget = 2;
+    // VCT GI: the scene-level system a page switch used to rebuild from scratch.
     doc->giMode = iris::GiMode::VCT;
 
     auto camera = iris::CameraNode::create();
@@ -357,7 +350,6 @@ int main(int argc, char **argv)
             for (int i = 0; i < 24; ++i) editorFrame(editorMirror, *engine, editorView, camera);
             Image eSwitch;
             CHECK(editorView->readPixels(eSwitch), "editor readback after taking the screen");
-            const int reflectorsEditor = editorScene->published().activePlanarReflectors;
 
             // --- the PLAYER takes it ----------------------------------------
             editorView->setEnabled(false);
@@ -373,13 +365,6 @@ int main(int argc, char **argv)
             }
             Image pSwitch;
             CHECK(playerView->readPixels(pSwitch), "player readback after taking the screen");
-            const int reflectorsPlayer = editorScene->published().activePlanarReflectors;
-            std::printf("    planar reflectors rendered: editor %d, player %d\n",
-                        reflectorsEditor, reflectorsPlayer);
-            // WITHOUT THIS the mirror comparison below is vacuous — two frames
-            // with no reflection in them agree perfectly.
-            CHECK(reflectorsEditor > 0 && reflectorsPlayer > 0,
-                  "the mirror floor really rendered a reflection in BOTH spaces");
 
             probe("editor (owns the screen)", eSwitch);
             probe("player (owns the screen)", pSwitch);
@@ -393,31 +378,11 @@ int main(int argc, char **argv)
             // same camera and the same play state through the same chain, so
             // the only honest sources of difference are the two views' own
             // auto-exposure histories (seeded equal a few lines up, then
-            // adapting independently for 24 frames) and the planar mirror's
-            // RTT, which is re-rendered per view from that view's camera. 8/255
+            // adapting independently for 24 frames). 8/255
             // is twice the 4/255 the two static comparisons above hold to, and
             // it is a CEILING, not a target: the measured value is printed.
             CHECK(acrossSwitch <= 8,
                   "the same world looks the same in both spaces across a page switch");
-
-            // THE MIRROR REGION specifically (audit F2). The reflection lives in
-            // the bottom half of the frame — the floor plate at y=0 seen from
-            // y=2 — and a lost planar binding is not a subtle shift there: the
-            // reflection either vanishes (HlmsPbs refuses to sample when the
-            // bound arm's camera does not match) or shows the other arm's
-            // content. Compared as a REGION so a few pixels of shadow-edge
-            // dither cannot pass for a reflection.
-            int mirrorWorst = 0;
-            for (unsigned y = unsigned(H * 55 / 100); y < unsigned(H * 95 / 100); ++y)
-                for (unsigned x = unsigned(W / 5); x < unsigned(W * 4 / 5); ++x) {
-                    const Colour a = eSwitch.at(x, y), b = pSwitch.at(x, y);
-                    mirrorWorst = std::max({ mirrorWorst,
-                                             int(std::fabs(a.r - b.r) * 255.0f + 0.5f),
-                                             int(std::fabs(a.g - b.g) * 255.0f + 0.5f),
-                                             int(std::fabs(a.b - b.b) * 255.0f + 0.5f) });
-                }
-            std::printf("    max |editor - player| over the mirror region = %d/255\n", mirrorWorst);
-            CHECK(mirrorWorst <= 8, "the planar mirror shows the same thing in both spaces");
 
             // --- and back to the EDITOR --------------------------------------
             player.end();

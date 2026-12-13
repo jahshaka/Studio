@@ -188,12 +188,9 @@ console.log("giStatus: " + JSON.stringify(world.giStatus()));
 node.transform(mirror, { rotation: { x: 0, y: 28, z: 0 } });
 
 // ---- REALTIME (owner 2026-09-07: "realtime is realtime") -------------------
-// The panel is a true PLANAR REFLECTOR: a whole extra scene render per frame,
-// so anything that moves — an object, an avatar, the light — is in the mirror
-// NEXT FRAME, no probe cadence involved. The probes keep serving every other
-// glossy surface under the update budget (giUpdateBudget, default 1/frame).
-assert(node.setPlanarReflector(mirror, true), "the MirrorPanel is a live planar reflector");
-console.log("planar: " + JSON.stringify(world.planarReflections()));
+// The panel is a mirror by its MATERIAL (roughness 0.02) and shows the traced
+// reflection, per eye (OLDWAYS-O7: the planar mark is gone): anything that
+// moves is in it as the trace converges.
 
 // THE CONVENTION LENS (45 degrees vertical = 72.7 horizontal at 16:9, already a
 // 24 mm-equivalent wide angle), from the corner — pushed as far back and as

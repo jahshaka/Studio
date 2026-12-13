@@ -97,7 +97,6 @@ void applyTestTier(const iris::ScenePtr &scene)
         { "ssao",   "ssao",         0 },
         { "aa",     "aaDesktop",    0 },   // (iris::AaMethod::None)
         { "aa",     "aaHeadset",    0 },
-        { "planar", "planarBudget", 0 },
     };
     for (const Feature &f : kFeatures) {
         const QString rowId = QLatin1String(f.rowId);

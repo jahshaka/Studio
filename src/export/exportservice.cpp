@@ -75,18 +75,15 @@ QByteArray readmeText(const QString &sceneName, bool inlined, bool cloudsBaked)
         "                 python3 -m http.server\n"
         "             then open http://localhost:8000/viewer.html\n\n"
         "scene.glb    The scene as standard binary glTF 2.0 — usable in any glTF\n"
-        "             tool (Blender, three.js editor, gltf-viewer.donmccurdy.com).\n\n"
-        "NOT EXPORTED\n"
-        "------------\n");
+        "             tool (Blender, three.js editor, gltf-viewer.donmccurdy.com).\n\n");
     if (cloudsBaked)
         t += QStringLiteral(
+            "NOT EXPORTED\n"
+            "------------\n"
             "The sky's cloud layer is BAKED into the sky image: a still picture of the\n"
             "editor's sky, not a live layer. The clouds do not move and cast no shadow\n"
             "in the viewer.\n\n");
     t += QStringLiteral(
-        "Planar reflections (objects marked \"Planar Reflector\" in the editor) are\n"
-        "recorded in the file as extras.jah.planarReflector, but the viewer ignores\n"
-        "them: those surfaces render with their ordinary material.\n\n"
         "LICENSES\n"
         "--------\n"
         "The embedded viewer runtime is three.js (https://threejs.org), MIT License,\n"

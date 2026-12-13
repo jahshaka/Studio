@@ -1,6 +1,6 @@
 ---
 name: jahshaka-world
-description: Drive Jahshaka's World Modes — the low/medium/high/epic quality tiers, per-row overrides for HDR, bloom, ambient occlusion, shadows, GI, sky and planar reflections, plus the anti-aliasing profile (a method per output) and the post-chain tuning. Use when the user asks to make the scene faster or prettier, or asks about quality, anti-aliasing, shadows, GI or post-processing settings.
+description: Drive Jahshaka's World Modes — the low/medium/high/epic quality tiers, per-row overrides for HDR, bloom, ambient occlusion, shadows, GI and sky, plus the anti-aliasing profile (a method per output) and the post-chain tuning. Use when the user asks to make the scene faster or prettier, or asks about quality, anti-aliasing, shadows, GI or post-processing settings.
 version: 1
 ---
 
@@ -74,7 +74,6 @@ The rows, with their value spellings:
 | Shadows | `shadowFilter` | `auto`, `hard`, `soft`, `verysoft` |
 | Global Illumination | `giMode` | `off`, `vct` |
 | Global Illumination | `giQuality` | `low`, `medium`, `high` |
-| Reflections | `planarBudget` | how many mirror planes may render |
 
 Values may be given as the id spelling (`"smaa"`, `"vct"`, `"off"`) or as the raw
 number. Always confirm with the returned row state rather than assuming.
@@ -90,7 +89,7 @@ number. Always confirm with the returned row state rather than assuming.
 3. **`ssr` only reflects what is ON SCREEN.** It fills the gap probes cannot —
    things that MOVE — but it fades out at the edges of the frame, on rough
    surfaces, and wherever a ray is occluded, handing those pixels back to the
-   sky and the probes. It is a complement to `planarBudget` and the GI probes,
+   sky and the probes. It is a complement to the GI probes,
    never a replacement. It also costs a second traversal of the scene, so no
    tier below High enables it. With `ssr` on, alpha-BLENDED materials (Fade /
    Transparent, not Refractive) can shade the surface behind them with their
@@ -118,13 +117,6 @@ world.postFx({ contrast: 1.1, saturation: 0.9,        // 1 = neutral
                filmBlackClip: 0, filmWhiteClip: 0.04 });   // Unreal's filmic defaults
 ```
 
-Planar reflections have their own read/write pair, where a budget of `-1` (or
-`"auto"`) means "follow the World Mode":
-
-```js
-world.planarReflections();
-world.setPlanarReflections({ budget: 2, resolution: 512, shadows: false });
-```
 
 The anti-aliasing profile has its own verbs, and the shadow resolution reports
 the ACHIEVED value when the engine is live, not the requested one:

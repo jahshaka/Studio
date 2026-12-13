@@ -114,8 +114,6 @@ public:
     /// one is refused, like world.fog. The rows come from services/vrworld.h,
     /// so a new VR setting is a table entry and not new API.
     Q_INVOKABLE QVariantMap vr(const QVariantMap &params = QVariantMap());
-    Q_INVOKABLE QVariantMap planarReflections();
-    Q_INVOKABLE QVariantMap setPlanarReflections(const QVariantMap &params);
     Q_INVOKABLE bool sky(const QString &type, const QVariantMap &params = QVariantMap());
     /// The shipped cube skies (the Presets panel's Skyboxes tab), by name.
     Q_INVOKABLE QStringList skyPresets();

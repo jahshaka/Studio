@@ -73,7 +73,6 @@ public:
     Q_INVOKABLE QVariant decalMaps(const QString &id);
     Q_INVOKABLE bool setParticleTexture(const QString &id, const QString &assetGuid);
     Q_INVOKABLE QVariant particleTexture(const QString &id);
-    Q_INVOKABLE bool setPlanarReflector(const QString &id, bool enabled);
     /// PER-OBJECT SHADOW CASTING (SUN_AND_LIGHT_DEFAULTS §2.4). The document
     /// has carried iris::SceneNode::castShadow for years with nothing pushing
     /// it anywhere; these are the verbs at the front of the wire the sun lane
@@ -86,7 +85,6 @@ public:
     /// verb, the panel field and the gizmo handle all mean by "scale X to 2".
     Q_INVOKABLE bool setScaleLock(const QString &id, bool locked);
     Q_INVOKABLE bool scaleLock(const QString &id);
-    Q_INVOKABLE bool planarReflector(const QString &id);
     Q_INVOKABLE bool setLightMask(const QString &id, const QVariant &channels);
     Q_INVOKABLE QVariant lightMask(const QString &id);
     Q_INVOKABLE bool setCollision(const QString &id, bool enabled);

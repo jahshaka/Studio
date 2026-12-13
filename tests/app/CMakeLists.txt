@@ -115,7 +115,7 @@ file(MAKE_DIRECTORY ${_sq_home}/run)
 
 # app.test_needs_boot — A TEST PROCESS BOOTS WHAT ITS ROW NEEDS (TEST-NEEDS-1; services/testtier.h,
 # worldmodes::applyTestTier). Three boots of one home under their own JAHSHAKA_TEST_TIER /
-# JAHSHAKA_TEST_NEEDS — `high photon` (Photon High, bloom/SSAO/SMAA/planar off), `low none`
+# JAHSHAKA_TEST_NEEDS — `high photon` (Photon High, bloom/SSAO/SMAA off), `low none`
 # (everything switchable off), `epic photon bloom` (both on, the rest off) — each asserting a NEW
 # scene and an OPENED one saved with everything on, and app.testTier() naming the declaration;
 # then the refusals (an unknown word, `none` beside another, a list with no tier: exit 2). The

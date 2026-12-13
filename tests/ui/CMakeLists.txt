@@ -143,7 +143,6 @@ set(JAH_PROPERTIES_COLUMN_SOURCES
     ${CMAKE_SOURCE_DIR}/src/ui/controls/particlerampwidget.cpp
     ${CMAKE_SOURCE_DIR}/src/io/assetiobase.cpp
     ${CMAKE_SOURCE_DIR}/src/services/lightbindings.cpp
-    ${CMAKE_SOURCE_DIR}/src/services/planarreflectors.cpp
     # Headers whose Q_OBJECT classes have no .cpp of their own in this target:
     # AUTOMOC only pairs a header with a source of the same name, so the two
     # signal-only classes the panels connect to have to be named here.
@@ -265,7 +264,6 @@ set(JAH_PROPERTIES_PANEL_SOURCES
     ${CMAKE_SOURCE_DIR}/src/ui/controls/particlerampwidget.cpp
     ${CMAKE_SOURCE_DIR}/src/io/assetiobase.cpp
     ${CMAKE_SOURCE_DIR}/src/services/lightbindings.cpp
-    ${CMAKE_SOURCE_DIR}/src/services/planarreflectors.cpp
     # Headers whose Q_OBJECT classes have no .cpp of their own in this target:
     # AUTOMOC only pairs a header with a source of the same name, so the two
     # signal-only classes the panels connect to have to be named here.

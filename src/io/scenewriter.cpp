@@ -208,11 +208,6 @@ void SceneWriter::writeScene(QJsonObject& projectObj, iris::ScenePtr scene)
     // saves honest.
     sceneObj["looks"] = qtstd::toQJsonValue(iris::normalizeLookStack(scene->looks));
 
-    // Planar reflections (PLANAR_REFLECTIONS_SPEC §6). Budget -1, resolution 0
-    // and shadows -1 all mean "follow the world mode"; anything else is an
-    // explicit per-scene value the user pinned.
-    sceneObj["planarReflectionBudget"] = scene->planarReflectionBudget;
-    sceneObj["planarReflectionResolution"] = scene->planarReflectionResolution;
     // World Mode (POST_CHAIN_SPEC §9): the tier, as a stable string, plus the
     // rows the user pinned. "custom" means no tier — the fields above are the
     // truth. Written as strings so the enum ints stay free to be reordered.
@@ -385,10 +380,6 @@ void SceneWriter::writeSceneNode(QJsonObject& sceneNodeObj, iris::SceneNodePtr s
     // present values beat the rule on load.
     if (sceneNode->mobility() != iris::Mobility::Auto)
         sceneNodeObj["mobility"] = QString::fromLatin1(iris::mobilityName(sceneNode->mobility()));
-    // Written only when TRUE, like the exporter's jah["visible"]: the flag is
-    // off on every node in every scene but a handful, and a key on every node
-    // in the file for a feature almost nothing uses is noise.
-    if (sceneNode->getPlanarReflector()) sceneNodeObj["planarReflector"] = true;
     // Shadow Caster (the Properties-panel checkbox, nodepropertywidget.cpp).
     // Written only when the user turned it OFF — the document default is on, so
     // an absent key reads as true and every scene written before this line
@@ -409,7 +400,7 @@ void SceneWriter::writeSceneNode(QJsonObject& sceneNodeObj, iris::SceneNodePtr s
         sceneNodeObj["lightMask"] = double(sceneNode->getLightMask());
 
     // Socket attachment (CAMERAS_SPEC §5). Written only when the node actually
-    // rides a socket — as with planarReflector/castShadow above, a key on every
+    // rides a socket — as with castShadow above, a key on every
     // node in the file for a thing almost no node does is noise. The SOCKETS
     // themselves are mesh data and are written by writeMeshData.
     if (sceneNode->isSocketAttached()) {

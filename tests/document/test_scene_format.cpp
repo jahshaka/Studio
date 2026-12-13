@@ -407,7 +407,6 @@ static Fixture buildDocument(bool full)
         n->setScaleLock(!n->getScaleLock());
         n->setVisible(!n->isVisible());
         n->_setMobility(i % 2 ? iris::Mobility::Static : iris::Mobility::Movable);
-        n->setPlanarReflector(!n->getPlanarReflector());
         n->setShadowCastingEnabled(!n->getShadowCastingEnabled());
         n->setLightMask(0x5u + std::uint32_t(i));
         n->setSocketAttachment("owner-" + std::to_string(i), "socket-" + std::to_string(i));
@@ -647,7 +646,6 @@ static Fixture buildDocument(bool full)
         const iris::LookDef *looks = iris::lookCatalogue(count);
         s->looks = iris::normalizeLookStack(iris::Value(iris::Value::Array{iris::makeLookEntry(looks[0])}));
     }
-    s->planarReflectionResolution = 512;
     s->giUpdateBudget = 77;
     s->giCascadeInstanceCap = 999;
     s->giCardBudgetTexels = 4096;

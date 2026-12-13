@@ -44,7 +44,6 @@ For more information see the LICENSE file
 #include "services/clipboardservice.h"
 #include "data/constants.h"
 #include "viewport/ieditorviewport.h"
-#include "services/planarreflectors.h"
 #include <QMessageBox>
 #include "bridge/enginehost.h"
 #include "io/scenewriter.h"
@@ -1161,27 +1160,6 @@ void SceneHierarchyWidget::sceneTreeCustomContextMenu(const QPoint& pos)
 	action = new QAction(QIcon(), "Focus Camera", this);
 	connect(action, SIGNAL(triggered()), this, SLOT(focusOnNode()));
 	menu.addAction(action);
-
-	// "Make Reflective" (PLANAR_REFLECTIONS_SPEC.md §7). The Properties row is
-	// the discoverable home for the flag; this is the one-click path for the
-	// case that actually happens — the user has just selected a floor. Same
-	// service call, so a mesh that cannot be a plane is refused and put back
-	// here exactly as it is there.
-	if (node->getSceneNodeType() == iris::SceneNodeType::Mesh) {
-		const bool isReflector = node->getPlanarReflector();
-		action = new QAction(QIcon(), isReflector ? "Stop Reflecting" : "Make Reflective", this);
-		connect(action, &QAction::triggered, this, [this, node, isReflector]() {
-			IEditorViewport *vp = shell ? shell->editorViewport() : nullptr;
-			// The renderer's answer on its completion (ENGINE-UPGRADE-U3 decision 50); the dialog its own turn.
-			planarreflectors::set(node, !isReflector, vp, this, [this](bool accepted, const QString &error) {
-				if (accepted) return;
-				QMetaObject::invokeMethod(this, [this, error]() {
-					QMessageBox::warning(this, tr("Not a reflection plane"), error);
-				}, Qt::QueuedConnection);
-			});
-		});
-		menu.addAction(action);
-	}
 
     // ADD CONSTRAINT (audit D5): one row per OTHER physics body in the scene,
     // under each joint type. Each row is one physicsconstraints::add call, the

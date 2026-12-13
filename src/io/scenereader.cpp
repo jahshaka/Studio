@@ -657,16 +657,6 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
     // document's own validator, which every write path also goes through.
     scene->looks = iris::normalizeLookStack(qtstd::toValue(QJsonValue(sceneObj.value("looks").toArray())));
 
-    // Planar reflections: absent means "follow the world mode" on all three
-    // (-1 / 0 / -1), which is what every document written before this feature
-    // says by omission. Explicit values are clamped to what the engine accepts.
-    {
-        const int pb = sceneObj.value("planarReflectionBudget").toInt(scene->planarReflectionBudget);
-        scene->planarReflectionBudget = pb < 0 ? -1 : qBound(0, pb, 8);
-        const int pres =
-            sceneObj.value("planarReflectionResolution").toInt(scene->planarReflectionResolution);
-        scene->planarReflectionResolution = pres <= 0 ? 0 : qBound(256, pres, 2048);
-    }
     // World Mode (POST_CHAIN_SPEC §9). The fields above were just read from
     // the document and ARE the resolved values; no tier is re-applied, so a
     // pinned row and a hand-edited field both survive a round trip untouched.
@@ -677,6 +667,13 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
         scene->worldOverrides = qtstd::fromQJsonObject(sceneObj.value("worldOverrides").toObject());
         // The Photon row is never pinned (WORLD-MODE-1): a `photon` pin is deleted on read.
         scene->worldOverrides.erase(worldmodes::photonRowId());
+        // A pin is a ROW's: an id no row of the table names (a row deleted since the file was written) is not read,
+        // and so never written back - the irisgl codec's rule (scenecodec.cpp decodeWorld reads pins by the table).
+        std::vector<std::string> gone;
+        if (scene->worldOverrides.kind() == iris::Kind::Object)
+            for (const iris::Value::Member &o : scene->worldOverrides.asObject())
+                if (!worldmodes::row(o.first)) gone.push_back(o.first);
+        for (const std::string &id : gone) scene->worldOverrides.erase(id);
         const QString m = sceneObj.value("worldMode").toString().trimmed().toLower();
         bool ok = false;
         const auto mode = worldmodes::modeFromName(m.toStdString(), &ok);
@@ -844,9 +841,6 @@ iris::SceneNodePtr SceneReader::readSceneNode(QJsonObject& nodeObj)
     // ONE read for EVERY node type (the writer writes `visible` for every node):
     // a per-type read left the empty and the camera always visible after a reopen.
     sceneNode->setVisible(nodeObj.value("visible").toBool(sceneNode->isVisible()));
-    // Absent = the ctor's false: the writer only emits the key when the flag is on.
-    sceneNode->setPlanarReflector(
-        nodeObj["planarReflector"].toBool(sceneNode->getPlanarReflector()));
     // Shadow Caster: absent = the document default (TRUE) — the writer only
     // emits the key when the user turned casting off, so every scene written
     // before the key existed loads exactly as it did.

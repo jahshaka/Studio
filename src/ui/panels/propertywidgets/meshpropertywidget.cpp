@@ -16,20 +16,16 @@ For more information see the LICENSE file
 #include "ui/controls/comboboxwidget.h"
 #include "ui/controls/checkboxwidget.h"
 #include "ui/controls/lightchannelswidget.h"
-#include "services/planarreflectors.h"
 #include "commands/setnodepropertycommand.h"
 #include "services/services.h"
 #include "services/undoservice.h"
 #include "ui/panels/propertywidgets/rowundo.h"
 
 #include <QCheckBox>
-#include <QMessageBox>
 
-// The three rows here are all node properties (debt L6): the cull mode and the
+// The rows here are all node properties (debt L6): the cull mode and the
 // lighting channels are REFLECTED keys — `faceCullingMode` and `lightMask`, the
-// same keys node.setProperty / node.setLightMask write — and the reflector flag
-// goes through the planarreflectors service, which is what
-// node.setPlanarReflector calls. Each gesture is one undo step.
+// same keys node.setProperty / node.setLightMask write. Each gesture is one undo step.
 MeshPropertyWidget::MeshPropertyWidget()
     : rows([this]() { return iris::SceneNodePtr(meshNode); }, [this]() { return services; },
            [this]() { return !loading; })
@@ -87,12 +83,6 @@ MeshPropertyWidget::MeshPropertyWidget()
     }
     rowundo::bind(castShadow, rows(QStringLiteral("castShadow")));
 
-    // A TOP-LEVEL row, not a buried "Reflections" section: marking a flat
-    // surface is the ONLY way a user gets a mirror, and an author cannot be
-    // expected to hunt for it (PLANAR_REFLECTIONS_SPEC.md §7). How many of the
-    // marked planes actually render is the World panel's budget, not this.
-    planarReflector = this->addCheckBox("Planar Reflector", false);
-    connect(planarReflector, SIGNAL(valueChanged(bool)), this, SLOT(onPlanarReflectorChanged(bool)));
 
     // LIGHTING CHANNELS, object side. Every node is on every channel by
     // default, so this row is inert until a user turns something off — which is
@@ -125,36 +115,6 @@ void MeshPropertyWidget::onCullModeChanged(const QString& cullMode)
 	Q_UNUSED(cullMode)   // the row is wired through rowundo (faceCullingMode)
 }
 
-void MeshPropertyWidget::onPlanarReflectorChanged(bool enabled)
-{
-    if (loading || !meshNode) return;
-    auto node = meshNode;
-    IEditorViewport *view = sceneView;
-    // THE RENDERER'S ANSWER ARRIVES ON ITS COMPLETION (ENGINE-UPGRADE-U3 decision 50): the panel never waits a frame.
-    planarreflectors::set(node, enabled, view, this, [this, node, enabled, view](bool accepted, const QString &error) {
-        if (accepted) {
-            // Applied and accepted: record it. The undo replays the same service
-            // call (NodeEditCommand's contract) — the flag alone would skip the
-            // renderer-side registration the service performs.
-            panelundo::pushEdit(services, tr("Planar Reflector"),
-                                [node, enabled, view]() { planarreflectors::set(node, enabled, view, nullptr); },
-                                [node, enabled, view]() { planarreflectors::set(node, !enabled, view, nullptr); });
-            return;
-        }
-        // The service already put the document flag back; the checkbox has to
-        // follow, without re-entering this slot — if this panel still shows that node.
-        if (meshNode == node) {
-            planarReflector->blockSignals(true);
-            planarReflector->setValue(false);
-            planarReflector->blockSignals(false);
-        }
-        // The dialog is its own event-loop turn: the completion runs as a frame closes.
-        QMetaObject::invokeMethod(this, [this, error]() {
-            QMessageBox::warning(this, tr("Not a reflection plane"), error);
-        }, Qt::QueuedConnection);
-    });
-}
-
 void MeshPropertyWidget::onLightChannelsChanged(quint32 mask)
 {
     if (loading || !meshNode) return;
@@ -179,9 +139,6 @@ void MeshPropertyWidget::setSceneNode(iris::SceneNodePtr sceneNode)
         // `loading` is rowundo's guard, so setValue() here cannot look like a
         // user edit (CheckBoxWidget::setValue emits valueChanged).
         castShadow->setValue(meshNode->getShadowCastingEnabled());
-        planarReflector->blockSignals(true);
-        planarReflector->setValue(meshNode->getPlanarReflector());
-        planarReflector->blockSignals(false);
         // setMask does not emit, so this cannot write the value back into the
         // node it was just read from.
         lightChannels->setMask(meshNode->getLightMask());
