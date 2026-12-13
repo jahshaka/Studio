@@ -373,9 +373,9 @@ if(TARGET jahlab)
     jah_builds(none ROWS rtreflect.mirror_room_holds)   # (jahlab, its command's binary, alone)
     # rtreflect.settled_is_held (the settle rebuild, sub-step C: THE ARBITER) - SETTLED IS HELD, THE SCREEN INCLUDED: with
     # the product's AA on, from the frame the scene's arbiter reads settled (giAtRest) 0 px of the shown picture move
-    # through the smoothed SMAA's own bound after it (settled_is_held.sh says the laws). 960x540, photon-glass; one
-    # session: the teleport, a 200-frame hold, a 30-frame walk and a 600-frame still window.
-    jah_gpu_row(rtreflect.settled_is_held CLASS engine FRAMES 832
+    # through the smoothed SMAA's own bound after it (settled_is_held.sh says the laws). 960x540, mirror-hold; one
+    # session: the teleport, a 200-frame hold, a 30-frame walk in and a 700-frame still window.
+    jah_gpu_row(rtreflect.settled_is_held CLASS engine FRAMES 932
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/settled_is_held.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/settled_is_held
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
