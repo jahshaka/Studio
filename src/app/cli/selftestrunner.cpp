@@ -478,7 +478,7 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
         if (!differs) return 1;
         // THE READ PICTURE IS OPAQUE (REDS-C8, the lead's ruling 22''): a picture read back carries no alpha of the
         // composite's (OgreView::readPixels forces 255, as the frame capture does) - the default scene's blended pixels
-        // read 191 before it (215 of pose 1's), and the walk's coverage mark rides that channel.
+        // read 191 before it (215 of pose 1's).
         {
             const QImage rgba = img.convertToFormat(QImage::Format_RGBA8888);
             long long translucent = 0;
