@@ -968,6 +968,14 @@ add_test(NAME source.engine_headers
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/engine_headers.py" "${CMAKE_SOURCE_DIR}")
 set_tests_properties(source.engine_headers PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.engine_headers)
+# source.reference_independent (PHOTON-REBUILD S0 a3): THE REFERENCE SHARES NO PART OF THE ESTIMATOR IT JUDGES - the
+# kernel's include list is exactly the ray seam, the one bounded ray loop (its alpha table the null one), the fork's BRDF
+# and its table, and the closure of what it includes reaches nothing of Photon's (reference_independent.py says how).
+add_test(NAME source.reference_independent
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/reference_independent.py" "${CMAKE_SOURCE_DIR}")
+set_tests_properties(source.reference_independent PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.reference_independent)
+jah_builds(none ROWS source.reference_independent)   # it reads the source tree only
 # source.no_qt_below (NOQT-CORE-1 stage 0, V2 plan 0.12): NO Qt BELOW THE EDITOR's UI, AND WHAT IS LEFT ONLY FALLS - per line
 # of no_qt_below_ceilings.txt (the irisgl/* directories: every Qt token and include; one QtSql-only line per src/* directory),
 # comments and literals stripped, the law both ways (over = RED with every site; under = RED "lower the ceiling to M in the

@@ -18,9 +18,13 @@
 //       the default material on a mesh, a shadowed point light - is refused for nothing; light channels refuse only
 //       where a light and an object share no bit.
 //   (6) THE CONSTANT SKY is the uniform ambient's radiance, sh[0..2] (Scene::setAmbientSh: a uniform environment of
-//       radiance L is sh[0..2] = L, the rest zero); none given is black; any other coefficient refuses it.
+//       radiance L is sh[0..2] = L, the rest zero); none given is black. A sky that is NOT constant - any other
+//       coefficient (a band-1 one and a band-2 one each), or a drawn sky or dome - is never refused by the tables (the
+//       lead's ruling (5), 2026-12-14: the trace refuses only a path that reaches it, ReferenceRefusal::SkyNotConstant)
+//       and is marked not constant, its radiance unread.
 // RED ONCE (spikes/photon-s0a/red-once/engine.reference_tables.txt, this text): the cull left out of the slot's word,
 // the custom piece's check removed, the sky's coefficient test removed - each red by its own law and nothing else.
+// (spikes/photon-s0a3/red-once/engine.reference_tables.txt: the constancy's band-1 test removed - red by (6) alone.)
 #include "ReferenceTables.h"
 
 #include <algorithm>
@@ -331,22 +335,37 @@ int main()
             refusedAlone("billboards", s, ReferenceRefusal::Billboards);
             s.billboards = false; s.decals = true;
             refusedAlone("decals", s, ReferenceRefusal::Decals);
-            s.decals = false; s.skyDrawn = true;
-            refusedAlone("a drawn sky", s, ReferenceRefusal::SkyNotYet);
         }
     }
     // ---- (6) THE CONSTANT SKY ---------------------------------------------------------------------------------------
     {
         ReferenceSceneIn s = oneMaterial(ReferenceMaterialIn{});
         const ReferenceTables black = buildReferenceTables(s);
-        CHECK(black.sky[0] == 0.0f && black.sky[1] == 0.0f && black.sky[2] == 0.0f && black.refusals.empty(),
-              "(6) no ambient given: a black sky, nothing refused");
+        CHECK(black.sky[0] == 0.0f && black.sky[1] == 0.0f && black.sky[2] == 0.0f && black.skyConstant &&
+                  !black.skyDrawn && black.refusals.empty(),
+              "(6) no ambient given: a constant black sky, nothing refused");
         s.ambientSh[0] = 0.5f; s.ambientSh[1] = 0.25f; s.ambientSh[2] = 1.5f;
         const ReferenceTables flat = buildReferenceTables(s);
-        CHECK(flat.sky[0] == 0.5f && flat.sky[1] == 0.25f && flat.sky[2] == 1.5f && flat.refusals.empty(),
-              "(6) a uniform ambient: the sky is its sh[0..2] (%g %g %g)", flat.sky[0], flat.sky[1], flat.sky[2]);
-        s.ambientSh[26] = 0.01f;   // the last coefficient: x^2 - y^2, blue
-        refusedAlone("an ambient with a directional term", s, ReferenceRefusal::AmbientNotUniform);
+        CHECK(flat.sky[0] == 0.5f && flat.sky[1] == 0.25f && flat.sky[2] == 1.5f && flat.skyConstant &&
+                  flat.refusals.empty(),
+              "(6) a uniform ambient: a constant sky, its sh[0..2] (%g %g %g)", flat.sky[0], flat.sky[1], flat.sky[2]);
+        // NOT CONSTANT, never refused here: a band-1 term (y, red), a band-2 term (x^2 - y^2, blue), a drawn sky
+        const auto notConstant = [&](const char *what, const ReferenceSceneIn &in, bool drawn) {
+            const ReferenceTables t = buildReferenceTables(in);
+            CHECK(!t.skyConstant && t.skyDrawn == drawn && t.sky[0] == 0.0f && t.sky[1] == 0.0f && t.sky[2] == 0.0f &&
+                      t.refusals.empty(),
+                  "(6) %s: not constant (drawn %d), its radiance unread, nothing refused (%zu refusals)", what,
+                  int(t.skyDrawn), t.refusals.size());
+        };
+        ReferenceSceneIn band1 = s;
+        band1.ambientSh[3] = 0.01f;
+        notConstant("an ambient with a band-1 term", band1, false);
+        ReferenceSceneIn band2 = s;
+        band2.ambientSh[26] = 0.01f;
+        notConstant("an ambient with a band-2 term", band2, false);
+        ReferenceSceneIn drawn = s;
+        drawn.skyDrawn = true;
+        notConstant("a drawn sky over a uniform ambient", drawn, true);
     }
 
     if (gFailures) std::printf("\nengine.reference_tables: FAILED (%d)\n", gFailures);

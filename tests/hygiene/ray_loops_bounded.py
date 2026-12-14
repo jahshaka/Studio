@@ -100,6 +100,27 @@ CLAMPED = (
      "the young frames, bit-tested"),
     ("src/rayquery/include/jah_rq_card.glsl", r"const\s+uint\s+grids\s*=\s*min\s*\(\s*inst\.y\s*,\s*JAH_CARD_RECORDS\s*\)", 1,
      "the card pick's face grids to the card table's records (at most one grid a card)"),
+    # THE REFERENCE (PHOTON-REBUILD S0 a3, the lead's ruling (3)): its four count loops, each to a literal bound
+    ("src/rayquery/rq_reference.comp", r"const\s+uint\s+samples\s*=\s*min\s*\(\s*p\.size\.w\s*,\s*kMaxSamples\s*\)\s*;", 1,
+     "the reference's paths a pixel a batch, to kMaxSamples"),
+    ("src/rayquery/rq_reference.comp", r"for\s*\(\s*uint\s+s\s*=\s*0u\s*;\s*s\s*<\s*samples\s*;", 1,
+     "the reference's path loop over the clamped count"),
+    ("src/rayquery/rq_reference.comp", r"const\s+uint\s+kMaxSamples\s*=\s*4096u\s*;", 1,
+     "the reference's paths a pixel: a literal (Scene::reference refuses more)"),
+    ("src/rayquery/rq_reference.comp", r"const\s+uint\s+lights\s*=\s*min\s*\(\s*p\.counts\.x\s*,\s*kMaxLights\s*\)\s*;", 1,
+     "the reference's lights, to kMaxLights"),
+    ("src/rayquery/rq_reference.comp", r"for\s*\(\s*uint\s+i\s*=\s*0u\s*;\s*i\s*<\s*lights\s*;", 1,
+     "the reference's NEE loop over the clamped count"),
+    ("src/rayquery/rq_reference.comp", r"const\s+uint\s+kMaxLights\s*=\s*64u\s*;", 1,
+     "the reference's lights: a literal (ReferenceTables refuses more)"),
+    ("src/rayquery/rq_reference.comp", r"for\s*\(\s*uint\s+v\s*=\s*0u\s*;\s*v\s*<\s*kMaxVertices\s*;", 1,
+     "the reference's path vertices, to a literal (a cut path counted)"),
+    ("src/rayquery/rq_reference.comp", r"const\s+uint\s+kMaxVertices\s*=\s*64u\s*;", 1,
+     "the reference's path vertices: a literal"),
+    ("src/rayquery/rq_reference.comp", r"for\s*\(\s*uint\s+k\s*=\s*0u\s*;\s*k\s*<=\s*kMaxPasses\s*;", 1,
+     "the camera vertex's culled faces passed through, to a literal (past it the path is cut, counted)"),
+    ("src/rayquery/rq_reference.comp", r"const\s+uint\s+kMaxPasses\s*=\s*64u\s*;", 1,
+     "the camera vertex's pass-throughs: a literal"),
 )
 
 
@@ -421,6 +442,11 @@ LAWFUL_CLAMPED = {
     "src/rayquery/rq_probe_integrate.comp": "const float youngFrames = finite1( p.young.x ) ? p.young.x : 0.0;\n"
     "const float youngReach = finite1( p.young.y ) ? clamp( p.young.y, 1.0, 64.0 ) : 1.0;",
     "src/rayquery/include/jah_rq_card.glsl": "const uint grids = min( inst.y, JAH_CARD_RECORDS );",
+    "src/rayquery/rq_reference.comp": "const uint kMaxVertices = 64u;\nconst uint kMaxLights = 64u;\n"
+    "const uint kMaxSamples = 4096u;\nconst uint kMaxPasses = 64u;\nconst uint lights = min( p.counts.x, kMaxLights );\n"
+    "const uint samples = min( p.size.w, kMaxSamples );\nfor( uint s = 0u; s < samples; ++s )\n"
+    "for( uint v = 0u; v < kMaxVertices; ++v )\nfor( uint k = 0u; k <= kMaxPasses; ++k )\n"
+    "for( uint i = 0u; i < lights; ++i )",
 }
 
 

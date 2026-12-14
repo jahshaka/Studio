@@ -1163,6 +1163,42 @@ target_include_directories(test_reference_tables PRIVATE ${CMAKE_SOURCE_DIR}/iri
 add_test(NAME engine.reference_tables COMMAND test_reference_tables)
 set_tests_properties(engine.reference_tables PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.reference_tables)
+# engine.reference_<proof> — THE REFERENCE AGAINST CLOSED FORMS (PHOTON-REBUILD S0 a3; Scene::reference, rq_reference.comp):
+# the furnace (energy conserved: E / (1 - rho)), one point lamp on a Lambert plane (the inverse-square cosine law), a
+# mirror of a known emitter (3 F(mu) inside its image, ~0 outside), the SE honest across seeds and falling as 1 / n, the
+# camera vertex's cull, a one-sided surface's back at a later vertex, the sky (a sealed box accepted under a drawn sky,
+# a constant sky read, an open plane under a drawn sky refused). One mode a row; test_engine_reference.cpp derives each.
+add_executable(test_engine_reference test_engine_reference.cpp)
+set_target_properties(test_engine_reference PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_reference PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_engine_reference PRIVATE JahshakaEngine)
+add_dependencies(test_engine_reference JahshakaEngineMedia)
+jah_gpu_row(engine.reference_furnace CLASS engine FRAMES 3 COMMAND test_engine_reference furnace
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_furnace PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.reference_seeds CLASS engine FRAMES 3 COMMAND test_engine_reference seeds
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_seeds PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.reference_lamp_plane CLASS engine FRAMES 3 COMMAND test_engine_reference lamp_plane
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_lamp_plane PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.reference_mirror CLASS engine FRAMES 3 COMMAND test_engine_reference mirror
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_mirror PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.reference_cull CLASS engine FRAMES 7 COMMAND test_engine_reference cull
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_cull PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.reference_back_face CLASS engine FRAMES 5 COMMAND test_engine_reference back_face
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_back_face PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.reference_sky CLASS engine FRAMES 11 COMMAND test_engine_reference sky
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_sky PROPERTIES TIMEOUT 60 LABELS "engine")
 # engine.build_progress_rule — THE NOTICE's ROWS (SHADER-SYSTEM-1 stage 7.4b-1; Shaders.h buildProgressRows, the one rule
 # app.buildProgress, the dialog, the toast and jahlab call): hidden at zero work, the never-zero law over a batch whose total
 # is 0 while its job is queued, a set with nothing open shown done one more answer then omitted. CPU only (the rule's one

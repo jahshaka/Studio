@@ -46,7 +46,10 @@ def in_set(rel, pset):
 
 # ---- THE TABLE: (class, regex, path set, ceiling, the plan item that lowers it) --------------------------------------
 CLASSES = [
-    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 67,
+    # 67 -> 69 (PHOTON-REBUILD S0 a3, declared): the reference kernel rq_reference.comp's two extension lines - the
+    # engine's one bounded ray loop it must include (jah_rq_alpha.glsl, the lead's ruling (1)) and the raster's geometry
+    # rows (jah_geom_rows.glsl) are read through device addresses; a test and tool kernel of the ray tier
+    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 69,
      'stage 4 (4.1 the stores final form: a bound buffer indexed by pool and offset); D5'),
     ('push constants', r'\bpush_constant\b', 'shaders', 5,
      'WebGPU program (64-B immediates); atomdraw'),
