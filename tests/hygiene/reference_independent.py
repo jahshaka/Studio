@@ -7,8 +7,9 @@ the fault it is there to catch passes it. It shares DEFINITIONS only - the ray s
 the raster's geometry rows, the fork's BRDF text and its table - and no store, no hit shading, no light selection.
 
 THE LAWS (over the kernel's comment-stripped text, and the closure of what it includes under src/rayquery/include):
-  (1) its #include lines are EXACTLY jah_rq.glsl, jah_rq_alpha.glsl, jah_fork_brdf.glsl and jah_spec_albedo.glsl (the
-      last two generated at build time from the fork's JahBrdf and JahSpecularAlbedo pieces: they include nothing);
+  (1) its #include lines are EXACTLY jah_rq.glsl, jah_rq_alpha.glsl, jah_fork_brdf.glsl, jah_spec_albedo.glsl (those
+      two generated at build time from the fork's JahBrdf and JahSpecularAlbedo pieces: they include nothing) and its
+      own jah_ref_random.glsl (its random numbers, S0 a4: includes nothing);
   (2) jah_rq_alpha.glsl - the one legal ray loop and ray init (source.ray_loops_bounded) - WITHOUT ITS TABLE: the kernel
       defines JAH_ALPHA_TABLE as the literal uvec2( 0u ) before it, uses of its loops JAH_RQ_PROCEED_OPAQUE alone, and
       never calls jahAlphaSolid (every instance is opaque to the reference: its tables refuse a cut-out and a pane);
@@ -29,7 +30,7 @@ from webgpu_census import strip  # noqa: E402  (the one comment stripper)
 
 KERNEL = os.path.join("irisgl", "engine", "src", "rayquery", "rq_reference.comp")
 INCLUDES = os.path.join("irisgl", "engine", "src", "rayquery", "include")
-ALLOWED = {"jah_rq.glsl", "jah_rq_alpha.glsl", "jah_fork_brdf.glsl", "jah_spec_albedo.glsl"}
+ALLOWED = {"jah_rq.glsl", "jah_rq_alpha.glsl", "jah_fork_brdf.glsl", "jah_spec_albedo.glsl", "jah_ref_random.glsl"}
 FORBIDDEN = re.compile(r"^(jah_rq_hit|jah_rq_card|jah_card_|jah_voxel_|jah_field_|jah_probe_|jah_reflect_|jah_ray_set|"
                        r"jah_gather_|jah_rq_emitters)")
 INCLUDE = re.compile(r'#\s*include\s+"([^"]+)"')
@@ -79,7 +80,7 @@ def check(root):
 def self_test():
     ok = True
     lawful = ('#include "jah_rq.glsl"\n#define JAH_ALPHA_TABLE uvec2( 0u )\n#include "jah_rq_alpha.glsl"\n'
-              '#include "jah_fork_brdf.glsl"\n#include "jah_spec_albedo.glsl"\n'
+              '#include "jah_fork_brdf.glsl"\n#include "jah_spec_albedo.glsl"\n#include "jah_ref_random.glsl"\n'
               'void f() { bool cut; JAH_RQ_PROCEED_OPAQUE( q, cut ) }\n')
     arms = [
         ("the lawful shape", lawful, {}, None),

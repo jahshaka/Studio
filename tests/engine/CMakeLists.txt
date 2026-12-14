@@ -1172,9 +1172,19 @@ target_include_directories(test_reference_tables PRIVATE ${CMAKE_SOURCE_DIR}/iri
 add_test(NAME engine.reference_tables COMMAND test_reference_tables)
 set_tests_properties(engine.reference_tables PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.reference_tables)
+# engine.reference_stream_keys — THE REFERENCE's RANDOM STREAMS (PHOTON-REBUILD S0 a4 (1); irisgl engine/src/rayquery/
+# include/jah_ref_random.glsl, compiled here as C++): over the keys of a 1080p stereo take, no two paths share a stream
+# (a counted check: 0), with a3's state as the control that counts above 0. CPU only.
+add_executable(test_reference_stream_keys test_reference_stream_keys.cpp)
+set_target_properties(test_reference_stream_keys PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_reference_stream_keys PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+add_test(NAME engine.reference_stream_keys COMMAND test_reference_stream_keys)
+set_tests_properties(engine.reference_stream_keys PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.reference_stream_keys)
 # engine.reference_<proof> — THE REFERENCE AGAINST CLOSED FORMS (PHOTON-REBUILD S0 a3; Scene::reference, rq_reference.comp):
 # the furnace (energy conserved: E / (1 - rho)), one point lamp on a Lambert plane (the inverse-square cosine law), a
 # mirror of a known emitter (3 F(mu) inside its image, ~0 outside), the SE honest across seeds and falling as 1 / n, the
+# pixels independent (a picture-wide error within its pixels' SEs combined, S0 a4), the
 # camera vertex's cull, a one-sided surface's back at a later vertex, the sky (a sealed box accepted under a drawn sky,
 # a constant sky read, an open plane under a drawn sky refused). One mode a row; test_engine_reference.cpp derives each.
 add_executable(test_engine_reference test_engine_reference.cpp)
@@ -1193,6 +1203,9 @@ set_tests_properties(engine.reference_furnace PROPERTIES TIMEOUT 60 LABELS "engi
 jah_gpu_row(engine.reference_seeds CLASS engine FRAMES 3 COMMAND test_engine_reference seeds
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.reference_seeds PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.reference_streams CLASS engine FRAMES 3 COMMAND test_engine_reference streams
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_streams PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_gpu_row(engine.reference_lamp_plane CLASS engine FRAMES 3 COMMAND test_engine_reference lamp_plane
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.reference_lamp_plane PROPERTIES TIMEOUT 60 LABELS "engine")
