@@ -52,9 +52,18 @@
 //                OUTSIDE's and BIAS's to judge, never STRUCTURE's
 //   frozencards  (a SWEEP: 20 seeds) FROZEN takes, 5 % white error + the cards at +-3 % -> STRUCTURE FAILS in at least
 //                19 of 20, BIAS passes in all
-// plus the key's and the refusals' own rules. `--arm <name>` judges ONE arm as a real comparison would (every law
-// expected to pass, nothing refused): the red-once arms - each defect arm FAILS there by its own term (kept in the lead
-// repo's spikes/photon-s0b/red-once/).
+// plus the key's and the refusals' own rules. ONE ROW PER PROOF (CODING_RULES § 5: the arms together ran 14 s against a
+// class budget of 10), `--row <name>` runs that row's arms, every arm and every seed kept:
+//   terms           noise .. exactdark and the t tail: each defect fails by its own term, pure noise and an exact engine
+//                   by none
+//   key             key and the key's and the refusals' rules: a stale or missing key, a reference with no two halves refuse
+//   correlated      correlated256, correlated128: the tile SEs hold an 8-px correlated take noise (0 reds in 80 seeds)
+//   correlatedwide  correlatedwide: OUTSIDE's share error holds a half-tile correlated noise (0 reds in 60 seeds)
+//   cards           cardscorr, frozencards: STRUCTURE sees the cards' pattern under correlated and under frozen error
+//   frozen          frozenwhite, frozenwhite64, frozenunder: a shared white error is OUTSIDE's and BIAS's, never
+//                   STRUCTURE's, and a flat truth's fit keeps its scale 1
+// `--arm <name>` judges ONE arm as a real comparison would (every law expected to pass, nothing refused): the red-once
+// arms - each defect arm FAILS there by its own term (kept in the lead repo's spikes/photon-s0b/red-once/).
 #include "displaycode.h"
 #include "referencelaw.h"
 
@@ -109,6 +118,7 @@ enum class Truth { Ramp, TwoTone };
 enum class Pattern { None, Checker, Bricks };
 
 struct Arm {
+    const char *row;                 ///< the row that runs it (`--row`): one row per proof
     const char *name;
     int size;
     Truth truth;
@@ -133,30 +143,40 @@ constexpr Truth R = Truth::Ramp, TT = Truth::TwoTone;
 constexpr Pattern NO = Pattern::None, CH = Pattern::Checker, BR = Pattern::Bricks;
 
 const Arm kArms[] = {
-    {"noise", 256, R, 100, 220, 0.01, 0.01, 0.01, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
-    {"bias", 256, R, 100, 220, 0.20, 0.20, 0.20, 0.02, 0, NO, 0, 0, 0, 1, 1, false, false, true, true, false},
-    {"offset", 256, TT, 60, 220, 0.001, 0.001, 0.001, 0, 0.02, NO, 0, 0, 0, 1, 1, false, false, false, true, false},
-    {"scale", 256, TT, 60, 220, 0.001, 0.001, 0.001, 0.02, 0, NO, 0, 0, 0, 1, 1, false, false, false, true, false},
-    {"structure", 256, R, 20, 30, 0.001, 0.001, 0.001, 0, 0, CH, 8, 0.02, 0, 1, 1, false, true, true, false, false},
-    {"cards", 256, R, 14, 18, 0.001, 0.001, 0.001, 0, 0, BR, 0, 0.03, 0, 1, 1, false, true, true, false, false},
-    {"patch", 256, R, 8, 10, 0.0005, 0.0005, 0.0005, 0, 0, BR, 0, 0.045, 32, 1, 1, false, true, true, false, false},
-    {"quads", 256, R, 14, 18, 0.001, 0.001, 0.001, 0, 0, CH, 2, 0.03, 0, 1, 1, false, true, true, false, false},
-    {"pixels", 256, R, 14, 18, 0.001, 0.001, 0.001, 0, 0, CH, 1, 0.03, 0, 1, 1, false, true, true, false, false},
-    {"outside", 256, R, 100, 220, 0.01, 0.01, 0.03, 0, 0, NO, 0, 0, 0, 1, 1, false, true, false, true, false},
-    {"noise64", 64, R, 100, 220, 0.01, 0.30, 0.30, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
-    {"exact", 256, R, 100, 220, 0.01, 0, 0, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
-    {"exactdark", 256, R, 20, 22, 0.03, 0, 0, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
-    {"key", 256, R, 100, 220, 0.01, 0.01, 0.01, 0, 0, NO, 0, 0, 0, 1, 1, true, true, true, true, true},
-    {"correlated256", 256, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 8, 40, false, true, true, true, false},
-    {"correlated128", 128, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 8, 40, false, true, true, true, false},
-    {"correlatedwide", 256, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 16, 60, false, true, true, true, false},
-    {"cardscorr", 256, R, 100, 220, 0.005, 0.05, 0.05, 0, 0, BR, 0, 0.03, 0, 8, 20, false, true, true, false, false,
-     false, 19, "BS"},
-    {"frozenwhite", 256, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 1, 20, false, true, true, true, false, true},
-    {"frozenwhite64", 64, R, 60, 60, 0.005, 0.20, 0.20, 0, 0, NO, 0, 0, 0, 1, 40, false, true, true, true, false, true},
-    {"frozenunder", 256, R, 100, 220, 0.005, 0.01, 0.20, 0, 0, NO, 0, 0, 0, 1, 1, false, true, false, true, false, true},
-    {"frozencards", 256, R, 100, 220, 0.005, 0.05, 0.05, 0, 0, BR, 0, 0.03, 0, 1, 20, false, true, true, false, false,
-     true, 19, "BS"},
+    {"terms", "noise", 256, R, 100, 220, 0.01, 0.01, 0.01, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
+    {"terms", "bias", 256, R, 100, 220, 0.20, 0.20, 0.20, 0.02, 0, NO, 0, 0, 0, 1, 1, false, false, true, true, false},
+    {"terms", "offset", 256, TT, 60, 220, 0.001, 0.001, 0.001, 0, 0.02, NO, 0, 0, 0, 1, 1, false, false, false, true,
+     false},
+    {"terms", "scale", 256, TT, 60, 220, 0.001, 0.001, 0.001, 0.02, 0, NO, 0, 0, 0, 1, 1, false, false, false, true,
+     false},
+    {"terms", "structure", 256, R, 20, 30, 0.001, 0.001, 0.001, 0, 0, CH, 8, 0.02, 0, 1, 1, false, true, true, false,
+     false},
+    {"terms", "cards", 256, R, 14, 18, 0.001, 0.001, 0.001, 0, 0, BR, 0, 0.03, 0, 1, 1, false, true, true, false, false},
+    {"terms", "patch", 256, R, 8, 10, 0.0005, 0.0005, 0.0005, 0, 0, BR, 0, 0.045, 32, 1, 1, false, true, true, false,
+     false},
+    {"terms", "quads", 256, R, 14, 18, 0.001, 0.001, 0.001, 0, 0, CH, 2, 0.03, 0, 1, 1, false, true, true, false, false},
+    {"terms", "pixels", 256, R, 14, 18, 0.001, 0.001, 0.001, 0, 0, CH, 1, 0.03, 0, 1, 1, false, true, true, false, false},
+    {"terms", "outside", 256, R, 100, 220, 0.01, 0.01, 0.03, 0, 0, NO, 0, 0, 0, 1, 1, false, true, false, true, false},
+    {"terms", "noise64", 64, R, 100, 220, 0.01, 0.30, 0.30, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
+    {"terms", "exact", 256, R, 100, 220, 0.01, 0, 0, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
+    {"terms", "exactdark", 256, R, 20, 22, 0.03, 0, 0, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
+    {"key", "key", 256, R, 100, 220, 0.01, 0.01, 0.01, 0, 0, NO, 0, 0, 0, 1, 1, true, true, true, true, true},
+    {"correlated", "correlated256", 256, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 8, 40, false, true, true,
+     true, false},
+    {"correlated", "correlated128", 128, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 8, 40, false, true, true,
+     true, false},
+    {"correlatedwide", "correlatedwide", 256, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 16, 60, false, true,
+     true, true, false},
+    {"cards", "cardscorr", 256, R, 100, 220, 0.005, 0.05, 0.05, 0, 0, BR, 0, 0.03, 0, 8, 20, false, true, true, false,
+     false, false, 19, "BS"},
+    {"frozen", "frozenwhite", 256, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 1, 20, false, true, true, true,
+     false, true},
+    {"frozen", "frozenwhite64", 64, R, 60, 60, 0.005, 0.20, 0.20, 0, 0, NO, 0, 0, 0, 1, 40, false, true, true, true,
+     false, true},
+    {"frozen", "frozenunder", 256, R, 100, 220, 0.005, 0.01, 0.20, 0, 0, NO, 0, 0, 0, 1, 1, false, true, false, true,
+     false, true},
+    {"cards", "frozencards", 256, R, 100, 220, 0.005, 0.05, 0.05, 0, 0, BR, 0, 0.03, 0, 1, 20, false, true, true, false,
+     false, true, 19, "BS"},
 };
 
 std::vector<RefKeyPart> sceneParts()
@@ -403,20 +423,24 @@ void tailRules()
 
 int main(int argc, char **argv)
 {
-    const char *only = (argc == 3 && std::strcmp(argv[1], "--arm") == 0) ? argv[2] : nullptr;
+    const bool byRow = argc == 3 && std::strcmp(argv[1], "--row") == 0;
+    const bool byArm = argc == 3 && std::strcmp(argv[1], "--arm") == 0;
+    if (!byRow && !byArm) {
+        std::printf("usage: test_reference_law --row terms|key|correlated|correlatedwide|cards|frozen | --arm <arm>\n");
+        return 2;
+    }
+    const std::string name = std::string("reference.law_arithmetic") + (byRow ? std::string(".") + argv[2] : "");
     int armIndex = 0, ran = 0;
     for (const Arm &a : kArms) {
-        const uint64_t seed = uint64_t(++armIndex);
-        if (only && std::strcmp(only, a.name) != 0) continue;
+        const uint64_t seed = uint64_t(++armIndex);   // every arm keeps its seed whichever row runs it
+        if (std::strcmp(argv[2], byRow ? a.row : a.name) != 0) continue;
         ++ran;
-        runArm(a, seed, only != nullptr);
+        runArm(a, seed, byArm);
     }
-    if (only && ran == 0) check(false, std::string("no arm named ") + only);
-    if (!only) {
-        keyRules();
-        tailRules();
-    }
-    if (g_fail) std::printf("reference.law_arithmetic: FAILED (%d)\n", g_fail);
-    else std::printf("reference.law_arithmetic: PASSED\n");
+    if (ran == 0) check(false, std::string(byRow ? "no row named " : "no arm named ") + argv[2]);
+    if (byRow && std::strcmp(argv[2], "key") == 0) keyRules();
+    if (byRow && std::strcmp(argv[2], "terms") == 0) tailRules();
+    if (g_fail) std::printf("%s: FAILED (%d)\n", name.c_str(), g_fail);
+    else std::printf("%s: PASSED\n", name.c_str());
     return g_fail ? 1 : 0;
 }
