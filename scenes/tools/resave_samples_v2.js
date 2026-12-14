@@ -2,7 +2,8 @@
 // through the app's own reader and writer: what a change of the stored scene
 // format is applied to the shipped samples with (SCENE FORMAT V2, SPECS/
 // SCENEGRAPH_SPEC.md §3 step 4; then OLDWAYS-O5, the probe grid's project-file
-// keys deleted and the "vct_pcc_hybrid" technique name with them).
+// keys deleted and the "vct_pcc_hybrid" technique name with them; then
+// OLDWAYS-O7, the planar mirror's keys).
 //
 // Run it, do not hand-edit the archives:
 //
@@ -17,10 +18,10 @@
 // it silently rewrites somebody else's archives.) NOT --headless: the headless
 // viewport saves showLightWires true whatever the scene read
 // (headlesseditorviewport.h), so a headless re-save would move each sample's
-// stored editor state. No preview is re-shot (the sample's picture is not what
-// this tool changes) - but an engine-up project.save re-shoots the LIBRARY
-// THUMBNAIL from the frame in hand, so the run is followed by
-//   python3 -I $TREE/scenes/tools/carry_sample_thumbnails.py $TREE HEAD <the 20 archives>
+// stored editor state. No preview is re-shot but PREVIEW's (below: the sample's
+// picture is not what this tool changes) - and an engine-up project.save
+// re-shoots the LIBRARY THUMBNAIL from the frame in hand, so the run is followed by
+//   python3 -I $TREE/scenes/tools/carry_sample_thumbnails.py $TREE HEAD <the archives not in PREVIEW>
 // which puts each archive's shipped tile back (and proves it).
 //
 // For each sample it imports the shipped archive into a fresh library, opens
@@ -31,17 +32,20 @@
 // the exporter from the same catalog it just imported, so the only intended
 // difference is the scene blob.
 //
-// THE ONE STEP BEYOND THE SAVE (OLDWAYS-O5): the samples in PHOTON_ON were
-// saved by a build whose High/Epic tiers wrote the technique "vct_pcc_hybrid",
-// which ran exactly as VCT; the reader no longer knows that name and reads it
-// as OFF (forward-only: no reader maps an old name). So each of them gets its
-// technique back as world.gi({mode: "vct"}): the technique ONLY, with the one
-// override key that writes (it equals every tier's technique row, so the sample
-// still reads custom: false). NOT world.photon({enabled, tier}): turning Photon
-// on re-applies the tier's machinery (worldmodes::setPhoton), which would move
-// three of these samples' stored quality and irradiance field (the lead's
-// ruling (b), OLDWAYS-O5 fix round). source.sample_gi_modes keeps every shipped
-// sample's stored giMode one the reader knows.
+// THE ONE STEP BEYOND THE SAVE (OLDWAYS-O7): the planar mirror's keys
+// (planarReflectionBudget / planarReflectionResolution, a node's
+// planarReflector, a "planarBudget" pin) are read and written by nothing now,
+// so the save alone drops them. ONE sample's picture changes on purpose (the
+// lead's ruling R4): ogre/PlanarReflections, whose two mirrors were
+// planar-marked in a scene with Photon OFF - with the planar pass gone nothing
+// would trace them, so it gets Photon ON at its World Mode's tier
+// (world.photon({enabled: true}): the traced mirror is the one way a user now
+// gets one), and its library thumbnail (the save's) and its preview are shot
+// from a SETTLED frame (the GI at rest and every reflection view held: a
+// tool's wait, bounded). The carry tool is then run on the other 19 only.
+// (OLDWAYS-O5's step, the five samples' technique back as world.gi({mode:
+// "vct"}), is done: their archives store "vct", and source.sample_gi_modes
+// keeps every shipped sample's stored giMode one the reader knows.)
 //
 // IDEMPOTENT: running it on already-rewritten archives rewrites them to the same
 // shape (the reader and the writer are a round trip, samples.resave_bytes; the
@@ -61,10 +65,12 @@ var SAMPLES = ["Matcaps", "Mirror Room", "Particles", "Physics", "Showroom",
                "ogre/Refractions", "ogre/ScreenSpaceReflections", "ogre/ShadowMapFromCode",
                "ogre/Tutorial_SMAA", "ogre/Tutorial_SSAO"];
 
-// The five whose stored giMode was "vct_pcc_hybrid" (measured over the 20
-// archives' scene blobs: spikes/oldways-o5/fix/scan-before.txt).
-var PHOTON_ON = { "Mirror Room": true, "Showroom": true, "Tornado": true,
-                  "ogre/LocalCubemaps": true, "ogre/ScreenSpaceReflections": true };
+// The one sample whose mirrors were the planar pass's alone (Photon off), its
+// preview and the preview's probes (make_ogre_planarreflections.js's).
+var PHOTON_ON = { "ogre/PlanarReflections": true };
+var PREVIEW = { "ogre/PlanarReflections": "ogre/preview/planarreflections.png" };
+var PREVIEW_PROBES = [{ x: 0.78, y: 0.45 }, { x: 0.5, y: 0.7 }];
+var SETTLE_BOUND = 4000;   // frames: the rest and the hold after it (measured: held ~400 frames after Photon on)
 
 var TREE = "@TREE@";
 
@@ -89,24 +95,38 @@ for (var i = 0; i < SAMPLES.length; i++) {
     if (PHOTON_ON[name]) {
         var was = world.photon();
         log(name + ": as read " + JSON.stringify(was));
-        if (was.enabled) fail(name + ": Photon already on - this sample is not one the reader turned off");
-        if (world.gi({ mode: "vct" }) !== true) fail(name + ": world.gi({mode: vct}) refused");
-        var now = world.photon();
-        log(name + ": technique vct -> " + JSON.stringify(now));
-        // ('ddgi' is not compared: it is the RESOLVED field, and a stored auto (-1) resolves off
-        // while Photon is off and on under VCT - worldmodes::photonFieldAuto; the stored giDdgi
-        // does not move, which the archive's key diff shows. 'custom' is not compared either: with
-        // Photon off nothing deviates, and a sample's OWN pin - LocalCubemaps' and
-        // ScreenSpaceReflections' giQuality "high" against the Epic row - deviates again once it is
-        // on, as it did when the hybrid ran; only the technique pin this step writes must not.)
-        if (!now.enabled || now.technique !== "vct" || now.tier !== was.tier ||
-            now.quality !== was.quality || now.bounces !== was.bounces ||
-            now.deviations.indexOf("Photon Technique") >= 0)
-            fail(name + ": more than the technique moved (or it did not come on)");
+        if (was.enabled) fail(name + ": Photon already on - this sample is not the one whose mirrors were planar");
+        var now = world.photon({ enabled: true });
+        log(name + ": Photon on -> " + JSON.stringify(now));
+        if (!now || !now.enabled || now.tier !== was.tier)
+            fail(name + ": Photon did not come on at the sample's own tier");
+    }
+    if (PREVIEW[name]) {
+        // THE SETTLED FRAME the save's thumbnail and the preview are shot from: the scene as the
+        // tile shows it (Game View), frames until the GI is at rest and the live view's reflection
+        // held (rayQuery.reflectHeld: world.giStatus() publishes no 'readersHeld' though its text
+        // names one - the live view is the one reader view here).
+        editor.gameView(true);
+        var f = 0;
+        for (; f < SETTLE_BOUND; ++f) {
+            var st = world.giStatus();
+            if (st.giAtRest && st.rayQuery && st.rayQuery.reflectHeld === true) break;
+            editor.frame(1);
+        }
+        if (f >= SETTLE_BOUND) fail(name + ": not at rest and held after " + SETTLE_BOUND + " frames");
+        log(name + ": at rest and held after " + f + " frames");
     }
 
     // THE POINT: a save runs SceneWriter, which writes only the keys it knows.
     if (project.save() !== true) fail(name + ": save failed");
+
+    if (PREVIEW[name]) {
+        var shot = editor.screenshot(TREE + "/scenes/" + PREVIEW[name], 1280, 720, PREVIEW_PROBES, "scene");
+        log(name + ": preview " + JSON.stringify({ settleFrames: shot.settleFrames, atRest: shot.atRest,
+                                                   held: shot.held, probes: shot.probes }));
+        if (!shot.atRest || !shot.held) fail(name + ": the preview is not a settled picture");
+        editor.gameView(false);
+    }
 
     var out = project.exportArchive(zip);
     if (!out || !out.path) fail(name + ": exportArchive failed");
