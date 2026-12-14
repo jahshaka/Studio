@@ -976,6 +976,21 @@ jah_gpu_row(upscale.target_sizes CLASS engine FRAMES 9
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(upscale.target_sizes PROPERTIES TIMEOUT 60 LABELS "engine")
 
+# upscale.constant (UPSCALER-U1 c, the design's L1) — THE UPSCALE KEEPS A CONSTANT FIELD: the background's uniform HDR field
+# at render scale 0.5 and 0.8 reads, on every display pixel (engine.radiance.range), within one half-float step of the same
+# field at scale 1 (a partition of unity; the script's head derives the bar). Three scales of 3 frames = 9 frames.
+jah_gpu_row(upscale.constant CLASS engine FRAMES 9
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_upscale_constant.js" --name upscale.constant
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(upscale.constant PROPERTIES TIMEOUT 60 LABELS "engine")
+
+# upscale.range (UPSCALER-U1 c, the design's L2) — THE UPSCALE's OUTPUT IS FINITE AND NEVER NEGATIVE, read on every display
+# pixel of a step from black to a bright HDR slab at render scale 0.5 (the sharpen's hardest case). 3 frames.
+jah_gpu_row(upscale.range CLASS engine FRAMES 3
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_upscale_range.js" --name upscale.range
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(upscale.range PROPERTIES TIMEOUT 60 LABELS "engine")
+
 # script.trace_rays_mask (SCRIPT-IN-ENGINE-1 2f, the train's card: P4's red, the lead's ruling) — engine.gi.traceRays's
 # INSTANCE MASK IS ITS BITS: a ray down onto a floor 5 m below hits at 5 m with mask 31 (within a millimetre), and misses
 # with mask 0 (the control). A script run by jahengine. 4 frames.

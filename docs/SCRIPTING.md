@@ -839,7 +839,7 @@ THE DESKTOP VIEWPORT KEEPS BEING AN EDITOR while the session runs — its own ca
 
 REFLECTIONS IN THE HEADSET follow the PROJECT by default — the World panel's SSR row, the same row the desktop viewport renders with — and `reflections` (0 off, 1 half-resolution, 2 full) overrides it for a measurement. In a headset the row buys RAY-TRACED reflections per eye rather than the desktop's screen-space march, which a target holding two eyes side by side cannot carry: a ray is traced in the world from the eye that owns its pixel, a screen march would walk into the other eye.
 
-`renderScale` (0.5-1 a side) draws the eyes' 3D frame at that internal resolution for this session (a measurement over the project's); the eye's picture reads that smaller frame point-sampled, a block of eye pixels a frame pixel - no upscale filter yet.
+`renderScale` (0.5-1 a side) draws the eyes' 3D frame at that internal resolution for this session (a measurement over the project's) and upscales it to the eye size: a spatial upscale (an upsample, then a contrast-adaptive sharpen) of both eyes in one dispatch, before the tonemap.
 
 `hiddenAreaMask` is FOR A MEASUREMENT ONLY and defaults to true: the corners of each eye that the headset's lenses never show are masked out at the near plane so nothing behind them is shaded (`vr.state().hiddenArea`). There is no user row for it and there will not be one — nobody can see the pixels it removes — but the saving cannot be measured without a control arm in the same process at the same pose, which is what false is for.
 

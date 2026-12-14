@@ -70,6 +70,14 @@ for (const s of [0.5, 0.8, 1.0]) {
     }
     host.check({ok: rt0 !== null && rt0.width === iw && rt0.height === ih,
                 what: "s " + s + ": (a) the scene target jahRt0 is the 3D frame's size: " + JSON.stringify(rt0)});
+    // THE UPSCALE's PASS IS IN THE GRAPH EXACTLY BELOW 1 (UPSCALER-U1 c): its two display pictures are its only writes, so
+    // their presence is the pass's (at 1 the graph is the one it was before the upscale: the five's byte-same law)
+    const names = p.targets.map((t) => t.name);
+    const both = names.includes("jahSceneDisplay") && names.includes("jahUpscaleMid");
+    const neither = !names.includes("jahSceneDisplay") && !names.includes("jahUpscaleMid");
+    host.check({ok: s < 1 ? both : neither,
+                what: "s " + s + ": the upscale's two display pictures " + (s < 1 ? "present" : "absent") + " (" +
+                      names.filter((k) => k.startsWith("jahSceneDisplay") || k.startsWith("jahUpscale")).join(", ") + ")"});
     host.check({ok: internal >= 5 && display >= 3,
                 what: "s " + s + ": the control - " + internal + " internal and " + display + " display targets read"});
 }

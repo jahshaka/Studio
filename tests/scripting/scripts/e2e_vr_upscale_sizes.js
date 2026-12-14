@@ -6,9 +6,11 @@
 //   (a) the 3D frame is the eye PAIR at ceil(333 s) a eye x ceil(187 s), and the scene target jahRt0 is that, 2 layers;
 //   (b) every display target is 333 x 187 x 2 layers; (c) every other picture target ceil(333 s f) x ceil(187 s f) x 2
 //   (f its own factor: 1 here - the headset's policy drops SSAO and the HZB);
-//   (d) the stereo view's hit list sizes its eyes at the internal size.
-// THE CONTROLS (above zero): at least 1 internal target read in each session, and its size is not the eye's (s < 1 moved
-// something); the stereo view's hit list read back in each session (so (d) has a reading to judge).
+//   (d) the stereo view's hit list sizes its eyes at the internal size;
+//   (e) the upscale's two display pictures (jahSceneDisplay, jahUpscaleMid) are in the eye chain, two layers: both eyes,
+//       one dispatch.
+// THE CONTROLS (above zero): at least 1 internal and 2 display targets read in each session, and the internal size is
+// not the eye's (s < 1 moved something); the stereo view's hit list read back in each session (so (d) has a reading).
 function assert(cond, msg) {
     if (!cond) throw new Error("assert failed: " + msg);
     console.log("ok: " + msg);
@@ -55,9 +57,12 @@ var pumps = 10;
                t.height + "x" + t.layers + " (law " + want[0] + "x" + want[1] + "x2)");
     });
     assert(rt0, "s " + s + ": (a) jahRt0 is the internal eye, two layers");
-    // (the headset's policy drops AA, bloom and the looks: before the upscale's own pass a stereo chain has NO display-size
-    // target of its own - the eye's target is the session's - so the control is the internal set and its size)
-    assert(internal >= 1 && iw !== EW && ih !== EH,
+    // (e) (the headset's policy drops AA, bloom and the looks: the stereo chain's display-size targets are the upscale's
+    // two, both eyes in their two layers - the one dispatch writes both; (b) above held their sizes)
+    var names = eye.targets.map(function (t) { return t.name; });
+    assert(names.indexOf("jahSceneDisplay") >= 0 && names.indexOf("jahUpscaleMid") >= 0,
+           "s " + s + ": (e) the upscale's two display pictures are in the eye chain (" + names.join(", ") + ")");
+    assert(internal >= 1 && display >= 2 && iw !== EW && ih !== EH,
            "s " + s + ": the control - " + internal + " internal targets read, at " + iw + "x" + ih + " (not the eye's), " +
            display + " display");
     // (d) THE STEREO HIT LIST's EYE (U1-a's reads: OgreRayQuery's eye size from OgreView::renderWidth / renderHeight). Its

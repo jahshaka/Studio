@@ -187,7 +187,7 @@ positions, rotations, scales})` (flat arrays: 3 / 4 / 3 numbers a node). What a 
 `engine.view.destroy`, `engine.scene.destroy` - and the host frees whatever is left at its end. A colour is four numbers
 (r g b a) in every command. A RADIANCE picture: `engine.view.readPixels({view, content: "radiance"})` on a view whose post
 chain asked `hdrReadback` answers `{radiance, width, height}` - the scene's linear radiance before the tonemap, held natively,
-read in place by `engine.radiance.mean` / `hash` / `columnStep` and freed by `engine.radiance.release`; a law on it admits
+read in place by `engine.radiance.mean` / `range` / `hash` / `columnStep` and freed by `engine.radiance.release`; a law on it admits
 BOTH half floats that bracket its closed form (the card's rounding is not a law: `tests/engine/script_radiance_picture.js`).
 
 The laws of a script row: every law is a `host.check({ok, what})` - a script that checks nothing FAILS, and so does

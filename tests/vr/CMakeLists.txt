@@ -128,9 +128,10 @@ set_tests_properties(vr.upscale_target_sizes PROPERTIES
     RESOURCE_LOCK monado COST ${JAH_COST_MONADO}
     SKIP_RETURN_CODE 77
     ENVIRONMENT "${JAH_TEST_DISPLAY_ENV}HOME=${_vr_upscale_home};JAHSHAKA_DATA_ROOT=${_vr_upscale_home}/.local/share/Jahshaka")
-# THE FRAMES (R7): the script's pump, counted by it - 10 + two sessions' pumps to their first read (at most 200 each,
-# its first green run, card job 20261214T140549.947572Z-1062757: 4 and 4) + 5 after each end = 28 (the row prints it)
-set_tests_properties(vr.upscale_target_sizes PROPERTIES JAHSHAKA_TEST_FRAMES 28)
+# THE FRAMES (R7): the script's pump, counted by it - 10 + two sessions' pumps to their first read (at most 200 each: 4
+# and 4) + their pumps to the stereo hit list's first reading (at most 60 each: 1 and 1) + 12 after each end = 44, its
+# green run (job 20261214T160908.143016Z-3019080; the row prints it)
+set_tests_properties(vr.upscale_target_sizes PROPERTIES JAHSHAKA_TEST_FRAMES 44)
 # vr.photon_term_stereo (PHOTON-7-9A, the final read's M4; CODING_RULES 1: MULTIVIEW IS THE TARGET) — THE PHOTON VIEW'S TERM
 # RUNS IN THE STEREO VIEW, IN ONE MULTIVIEW PASS: a live session against Monado with world.setPhotonView('reflections'):
 # the eyes drawn, the stereo view's chain running its ray work, no shape refusal (e2e_vr_photon_term.js says the laws).
