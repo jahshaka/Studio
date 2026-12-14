@@ -27,7 +27,7 @@ const OWN_FACTOR = {jahDepthHalf: 0.5, jahBloom: 0.5, jahBloom0: 0.5, jahBloom1:
 const view = engine.view.createOffscreen({name: "upscale-sizes", width: W, height: H, background: [0.2, 0.3, 0.4, 1]});
 const scene = engine.scene.create("upscale-sizes");
 engine.view.setScene(view, {scene});
-engine.scene.setAmbient(scene, {upper: [1, 1, 1], lower: [0.5, 0.5, 0.5]});
+engine.scene.setAmbient(scene, {upper: [1, 1, 1, 1], lower: [0.5, 0.5, 0.5, 1]});
 const cube = engine.mesh.unitCube(scene);
 const box = engine.node.create(scene);
 host.check({ok: engine.node.attachMesh(scene, box, {mesh: cube,

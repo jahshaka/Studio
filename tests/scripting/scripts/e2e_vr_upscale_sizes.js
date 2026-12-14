@@ -32,14 +32,16 @@ var pumps = 10;
     assert(vr.begin({ mirror: "left", eyeWidth: EW, eyeHeight: EH, renderScale: s }) === true,
            "s " + s + ": the session began: " + app.lastError());
     var eye = null, n = 0;
+    var sf = Math.fround(s);   // the engine's scale is a float (PostFxDesc::renderScale): 0.8 reads 0.800000011920929
     while (n < 200) {
         editor.frame(1); ++n;
         var st = vr.state();
         eye = st.postFx && st.postFx.eye;
-        if (st.rendered > 2 && eye && eye.renderScale === s && eye.targets && eye.targets.length > 0) break;
+        if (st.rendered > 2 && eye && eye.renderScale === sf && eye.targets && eye.targets.length > 0) break;
     }
     pumps += n;
-    assert(eye && eye.renderScale === s, "s " + s + ": the eye chain drew at the session's scale (" + n + " pumps)");
+    assert(eye && eye.renderScale === sf, "s " + s + ": the eye chain drew at the session's scale (" + n + " pumps, " +
+           (eye ? eye.renderScale : "no eye") + ")");
     var iw = ceilf(EW, s), ih = ceilf(EH, s);
     assert(eye.renderSize[0] === 2 * iw && eye.renderSize[1] === ih,
            "s " + s + ": (a) the 3D frame is " + eye.renderSize + " (law " + 2 * iw + "," + ih + ")");
