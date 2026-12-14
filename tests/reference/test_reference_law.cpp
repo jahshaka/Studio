@@ -28,7 +28,7 @@
 //   noise64      64 x 64 (8-px tiles), the engine's noise 30 %             -> every law passes (no structure at all, while
 //                sqrt(|C|) reads past the 1 % floor: the 4-SE bound holds it)
 //   exact        an EXACT engine (both takes T, no SE_est), SE_ref 1 % from 32 batches -> every law passes: OUTSIDE by
-//                the t_31 tail (0.529 %; the normal's 0.27 % + its binomial error, 0.332 %, would red it)
+//                the reference's variance pooled over like neighbours, P the t tail at Satterthwaite's count (~0.28 %)
 //   exactdark    an EXACT engine at codes 20-22, SE_ref 3 % (under half a code: converged) -> every law passes: the fit's
 //                scale corrected for the half's own noise (plain least squares leaves a positive C on an exact engine)
 //   key          the noise arm with one byte of the light rows changed      -> REFUSED "stale key", a failing LAW line
@@ -52,6 +52,18 @@
 //                OUTSIDE's and BIAS's to judge, never STRUCTURE's
 //   frozencards  (a SWEEP: 20 seeds) FROZEN takes, 5 % white error + the cards at +-3 % -> STRUCTURE FAILS in at least
 //                19 of 20, BIAS passes in all
+//   skewsmooth   (a SWEEP: 8 seeds at 256^2) an EXACT engine against a reference whose 32 batch means are the furnace's
+//                own, SKEWED (furnaceBatchMeans), SE_ref 1 % -> every law passes in every seed: OUTSIDE's pool holds the
+//                skew (the pixel's own SE over-counts it: a mean share of 0.654 % against t_31's 0.529 %, red in 32 of 40
+//                seeds; the pool's 0.295 % against its P of 0.280 %, 0 of 40: the lead repo's spikes/photon-s0b/
+//                outside5/shares40.txt)
+//   skewedge     (8 seeds at 128^2) the same, the right half's reference noise 3x (ONE sharp noise edge) -> every law
+//                passes
+//   skewedges    (8 seeds at 128^2) the same, the noise 3x on every other block of an 8-px checker (MANY edges) -> every
+//                law passes: the like-neighbour pool never mixes a loud side with a quiet one (the plain 5 x 5 pool does:
+//                red in 8 of 8)
+//   skewunder    the skewedges reference, an engine whose noise is 3 % while it states 1 % (THREE TIMES ITS NOISE) ->
+//                OUTSIDE FAILS, alone
 // plus the key's and the refusals' own rules. ONE ROW PER PROOF (CODING_RULES § 5: the arms together ran 14 s against a
 // class budget of 10), `--row <name>` runs that row's arms, every arm and every seed kept:
 //   terms           noise .. exactdark and the t tail: each defect fails by its own term, pure noise and an exact engine
@@ -62,6 +74,8 @@
 //   cards           cardscorr, frozencards: STRUCTURE sees the cards' pattern under correlated and under frozen error
 //   frozen          frozenwhite, frozenwhite64, frozenunder: a shared white error is OUTSIDE's and BIAS's, never
 //                   STRUCTURE's, and a flat truth's fit keeps its scale 1
+//   skew            skewsmooth, skewedge, skewedges, skewunder: OUTSIDE's pool over like neighbours holds a right tracer's
+//                   skewed batch means, smooth and at sharp noise edges, and fails three times the noise
 // `--arm <name>` judges ONE arm as a real comparison would (every law expected to pass, nothing refused): the red-once
 // arms - each defect arm FAILS there by its own term (kept in the lead repo's spikes/photon-s0b/red-once/).
 #include "displaycode.h"
@@ -137,6 +151,9 @@ struct Arm {
     int minRed = 0;                  ///< a sweep: a law expected to FAIL fails in at least this many seeds (a law expected
                                      ///< to pass passes in every seed)
     const char *judges = "BOS";      ///< a sweep: the laws it counts (B, O, S); a law left out is not this arm's proof
+    bool skew = false;               ///< the reference's batch means SKEWED: the furnace's own (furnaceBatchMeans)
+    int loud = 0;                    ///< the reference's noise 3x on: -1 the right half (one sharp noise edge), > 0 every
+                                     ///< other block of a checker of that many px (many edges)
 };
 
 constexpr Truth R = Truth::Ramp, TT = Truth::TwoTone;
@@ -177,7 +194,52 @@ const Arm kArms[] = {
      false, true},
     {"cards", "frozencards", 256, R, 100, 220, 0.005, 0.05, 0.05, 0, 0, BR, 0, 0.03, 0, 1, 20, false, true, true, false,
      false, true, 19, "BS"},
+    {"skew", "skewsmooth", 256, R, 100, 220, 0.01, 0, 0, 0, 0, NO, 0, 0, 0, 1, 8, false, true, true, true, false, false,
+     0, "BOS", true, 0},
+    {"skew", "skewedge", 128, R, 100, 220, 0.01, 0, 0, 0, 0, NO, 0, 0, 0, 1, 8, false, true, true, true, false, false, 0,
+     "BOS", true, -1},
+    {"skew", "skewedges", 128, R, 100, 220, 0.01, 0, 0, 0, 0, NO, 0, 0, 0, 1, 8, false, true, true, true, false, false, 0,
+     "BOS", true, 8},
+    {"skew", "skewunder", 128, R, 100, 220, 0.01, 0.01, 0.03, 0, 0, NO, 0, 0, 0, 1, 1, false, true, false, true, false,
+     false, 0, "BOS", true, 8},
 };
+
+/// THE FURNACE's BATCH MEANS, standardised (mean 0, sd 1): 8192 batches of 64 paths of the reference kernel's roulette walk
+/// in a sealed box of albedo 0.5 emitting 0.25 (every vertex adds E x throughput; from the third vertex a path survives with
+/// q = clamp(throughput, 0.05, 1) and is divided by it: the kernel lane's model, the lead repo's spikes/photon-s0a3/
+/// final-read/pool.py). A batch mean of such paths is SKEWED, and the SE a pixel takes from 32 of them rises with its
+/// mean: the case the OUTSIDE law's pool exists for (tests/support/referencelaw.h, OUTSIDE).
+const std::vector<double> &furnaceBatchMeans()
+{
+    static const std::vector<double> table = [] {
+        Rng rng{0x5eedull};
+        std::vector<double> t(8192);
+        double sum = 0.0, sum2 = 0.0;
+        for (double &v : t) {
+            double s = 0.0;
+            for (int p = 0; p < 64; ++p) {
+                double tot = 0.0, thr = 1.0;
+                for (int vtx = 0; vtx < 64; ++vtx) {
+                    tot += thr * 0.25;
+                    thr *= 0.5;
+                    if (vtx >= 2) {
+                        const double q = std::min(std::max(thr, 0.05), 1.0);
+                        if (!(rng.uniform() < q)) break;
+                        thr /= q;
+                    }
+                }
+                s += tot;
+            }
+            v = s / 64.0;
+            sum += v;
+            sum2 += v * v;
+        }
+        const double m = sum / double(t.size()), sd = std::sqrt(sum2 / double(t.size()) - m * m);
+        for (double &v : t) v = (v - m) / sd;
+        return t;
+    }();
+    return table;
+}
 
 std::vector<RefKeyPart> sceneParts()
 {
@@ -261,10 +323,14 @@ RefLawInput build(const Arm &a, uint64_t seed)
     const std::vector<double> n2 = a.frozen ? n1 : noiseField(rng, w, h, a.box);
     const std::vector<double> n3 = a.frozen ? n1 : noiseField(rng, w, h, a.box);
     const double batchSd = a.seRef * std::sqrt(double(kBatches));
+    const std::vector<double> &skew = furnaceBatchMeans();
     for (size_t i = 0; i < N; ++i) {
+        const int x = int(i % size_t(w)), y = int(i / size_t(w));
+        const bool loud = (a.loud < 0 && x >= w / 2) || (a.loud > 0 && ((x / a.loud + y / a.loud) & 1));
+        const double sd = batchSd * (loud ? 3.0 : 1.0);
         double sa = 0.0, sb = 0.0, s2 = 0.0;
         for (int k = 0; k < kBatches; ++k) {
-            const double m = T[i] * (1.0 + batchSd * rng.normal());
+            const double m = T[i] * (1.0 + sd * (a.skew ? skew[rng.next() % skew.size()] : rng.normal()));
             (k & 1 ? sb : sa) += m;
             s2 += m * m;
         }
@@ -294,10 +360,11 @@ RefLawInput build(const Arm &a, uint64_t seed)
 void armLine(const Arm &a, const RefLawResult &r)
 {
     if (r.refused) return;
-    std::printf("arm %s: bias %+.4f %% (bar %.4f), outside %.4f %% (bar %.4f, P %.4f %%), structure %.4f %% (bar %.4f; "
-                "lag %s, C %.3g, its bound %.3g, %ld pairs; tile %d px; fit b %.4f / %.4f), %ld pure\n",
-                a.name, r.bias, r.biasBar, r.outside, r.outsideBar, 100.0 * r.tail, r.structure, r.structureBar,
-                r.lag.c_str(), r.c, r.cBound, r.pairs, r.tile, r.fitB1, r.fitB2, r.n);
+    std::printf("arm %s: bias %+.4f %% (bar %.4f), outside %.4f %% (bar %.4f, P %.4f %%, %.2f %% on their own SE), "
+                "structure %.4f %% (bar %.4f; lag %s, C %.3g, its bound %.3g, %ld pairs; tile %d px; fit b %.4f / %.4f), "
+                "%ld pure\n",
+                a.name, r.bias, r.biasBar, r.outside, r.outsideBar, 100.0 * r.tail, r.ownShare, r.structure,
+                r.structureBar, r.lag.c_str(), r.c, r.cBound, r.pairs, r.tile, r.fitB1, r.fitB2, r.n);
     std::fflush(stdout);
 }
 
@@ -426,7 +493,8 @@ int main(int argc, char **argv)
     const bool byRow = argc == 3 && std::strcmp(argv[1], "--row") == 0;
     const bool byArm = argc == 3 && std::strcmp(argv[1], "--arm") == 0;
     if (!byRow && !byArm) {
-        std::printf("usage: test_reference_law --row terms|key|correlated|correlatedwide|cards|frozen | --arm <arm>\n");
+        std::printf("usage: test_reference_law --row terms|key|correlated|correlatedwide|cards|frozen|skew "
+                    "| --arm <arm>\n");
         return 2;
     }
     const std::string name = std::string("reference.law_arithmetic") + (byRow ? std::string(".") + argv[2] : "");

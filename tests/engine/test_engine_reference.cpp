@@ -6,16 +6,18 @@
 // channel (a grey scene's channels are the same paths, never independent judges); eps L_i the fp32 floor (eps = 1e-5 a
 // row of fp32 sums: a batch's 64 samples summed in fp32 before the double fold, 64 roundings of 2^-24 = 3.8e-6, x 2.6 for
 // the hit point's float error through a falloff):
-//   (a) OUTSIDE: the share with |E_i - L_i| > 3 sigma_i is at most p + 3 sqrt(p / N), sigma_i^2 = the mean SE_j^2 over
-//       the judged pixels j of i's 5 x 5 window + (eps L_i)^2. WHY POOLED: SE_i is estimated from 32 batch means of a
-//       SKEWED path sum, and the estimate is correlated with the pixel's own mean (the paths that raise a batch's mean
-//       raise its spread), so (E_i - L_i) / SE_i has tails heavier than even a Student t_31 (measured on the furnace,
-//       the lit boxes, the mirror: |z| > 3 at 0.68-0.95 % against t_31's 0.53 %, mean z^2 1.10-1.14 against 1.069; the
-//       studentised mean's known bias on skewed data). The noise of a pixel varies smoothly across these pictures, so
-//       the window's 25 pixels (775 degrees of freedom) give a sigma whose own error is a few percent and that one pixel
-//       rides only 1/25 of: z is near Gaussian (measured: |z| > 3 at 0.10-0.29 %, z^2 1.01-1.05). p = P(|t_775| > 3) =
-//       0.002786 (the density integrated, spikes/photon-s0a3/tstat.py); 3 sqrt(p / N) the binomial error of a share of N.
-//       (The design's 0.27 % Gaussian tail against a pixel's OWN estimated SE fails a right tracer: a finding.)
+//   (a) OUTSIDE: the share with |E_i - L_i| > 3 sigma_i is at most outsideBar = p + 3 sqrt(p (1 - p) / N), sigma_i^2 =
+//       s_i^2 + (eps L_i)^2, s_i^2 THE REFEREE's ONE OUTSIDE LAW (tests/support/referenceoutside.h outsideSigma; its
+//       derivation in tests/support/referencelaw.h, OUTSIDE): the mean SE_j^2 of i's LIKE neighbours (the judged pixels
+//       j != i of its 5 x 5 window with SE_j^2 within 4x of SE_i^2, at least 4 of them; else SE_i itself), p the mean
+//       over the judged pixels of P(|t_nu_i| > 3), nu_i Satterthwaite's count of the pool (744 for a full window at 32
+//       batches: 0.279 %). WHY NOT THE PIXEL's OWN SE: SE_i is estimated from 32 batch means of a SKEWED path sum, and
+//       the estimate is correlated with the pixel's own mean (the paths that raise a batch's mean raise its spread), so
+//       (E_i - L_i) / SE_i has tails heavier than even a Student t_31 (measured on the furnace, the lit boxes, the mirror:
+//       |z| > 3 at 0.68-0.95 % against t_31's 0.53 %; the studentised mean's known bias on skewed data). WHY LIKE
+//       NEIGHBOURS, i LEFT OUT: the pool is independent of E_i, and a noise edge never pools a loud side with a quiet one
+//       (the plain 5 x 5 pool false-reds the loud side: the referencelaw.h derivation). 3 sqrt(p (1 - p) / N) the
+//       binomial error of a share of N independent pixels.
 //   (b) BIAS: z = sum(E_i - L_i) / sqrt(sum (SE_i^2 + (eps L_i)^2)) within 3 (a sum of N independent errors: Gaussian);
 //   and the answer is never refused: no path or ray cut, nothing non-finite, no stray hit, no sky escape.
 // THE SCENES (every Lambert material kS = 0: JahBrdf's coupled lobe is then rho / pi exactly; the ambient black, so a
@@ -77,6 +79,7 @@
 #include "jahshaka/engine/Reference.h"
 #include "jahshaka/engine/Sky.h"
 #include "../support/enginetesthelpers.h"
+#include "../support/referenceoutside.h"
 
 #include <algorithm>
 #include <chrono>
@@ -96,7 +99,7 @@ namespace {
 
 constexpr unsigned kSize = 64;
 constexpr double kEps = 1e-5;
-constexpr double kTailP = 0.002786;   // P(|t_775| > 3): the law (a)'s tail, 25 pixels x 31 (the header)
+constexpr double kTailP = 0.002786;   // P(|t_775| > 3): mirror_outside's tail, 25 pixels x 31
 constexpr unsigned kBatches = 32;     // the tail above is for 31 degrees of freedom a pixel: the questions ask exactly 32
 
 struct V3 { double x, y, z; };
@@ -170,30 +173,28 @@ struct Judge {
     }
     void verdict(const char *what, size_t atLeast)
     {
-        // (a) each pixel against the SE POOLED over its 5 x 5 judged neighbours (the header says why)
-        std::vector<double> se2(size_t(kSize) * kSize, -1.0);
-        for (const Px &p : px) se2[p.i] = p.se2;
+        // (a) each pixel against the reference's variance pooled over its LIKE neighbours: the ONE law,
+        // tests/support/referenceoutside.h (the header says why)
+        std::vector<double> se2(size_t(kSize) * kSize, 0.0);
+        std::vector<uint8_t> judged(se2.size(), 0);
+        for (const Px &p : px) {
+            se2[p.i] = p.se2;
+            judged[p.i] = 1;
+        }
+        const enginetest::OutsideSigma pooled =
+            enginetest::outsideSigma(int(kSize), int(kSize), se2, judged, int(kBatches), 3.0);
         size_t outside = 0;
         double sumD = 0.0, sumS2 = 0.0;
         for (const Px &p : px) {
-            const int x = int(p.i % kSize), y = int(p.i / kSize);
-            double s = 0.0;
-            int m = 0;
-            for (int dy = -2; dy <= 2; ++dy)
-                for (int dx = -2; dx <= 2; ++dx) {
-                    const int xx = x + dx, yy = y + dy;
-                    if (xx < 0 || yy < 0 || xx >= int(kSize) || yy >= int(kSize)) continue;
-                    const double v = se2[size_t(yy) * kSize + size_t(xx)];
-                    if (v >= 0.0) { s += v; ++m; }
-                }
-            if (std::fabs(p.d) > 3.0 * std::sqrt(s / m + p.floor2)) ++outside;
+            if (!(std::fabs(p.d) <= 3.0 * std::sqrt(pooled.var[p.i] + p.floor2))) ++outside;
             sumD += p.d;
             sumS2 += p.se2 + p.floor2;
         }
         const size_t n = px.size();
         const double share = n ? double(outside) / double(n) : 1.0;
-        const double bar = kTailP + 3.0 * std::sqrt(kTailP / double(n ? n : 1));
+        const double bar = enginetest::outsideBar(pooled.tail, double(n ? n : 1), 3.0, 0.0);
         const double z = sumS2 > 0.0 ? sumD / std::sqrt(sumS2) : (sumD == 0.0 ? 0.0 : 1e30);
+        std::printf("%s: P %.4f %%, %ld of %ld pixels on their own SE\n", what, 100.0 * pooled.tail, pooled.own, pooled.n);
         std::printf("LAW reference.%s.outside %.4f %% <= %.4f\n", what, 100.0 * share, 100.0 * bar);
         std::printf("LAW reference.%s.bias_z %.3f x <= 3\n", what, z);
         CHECK(n >= atLeast, "%s: %zu pixels judged (at least %zu)", what, n, atLeast);

@@ -38,15 +38,46 @@
 //              d's noise alone, eta - rho / sqrt 2 (what the published SEs miss: a correlated take, an engine that publishes
 //              no SE yet). The 1 % floor: a sampled estimate within 1 % of its law is the method working; the second term:
 //              the miss must exceed its own error.
-//   OUTSIDE    the share of pixels with |d| > max(k sigma_i, 1 % R_i, half a display code at i). Law: <= P + k sqrt(P (1 - P)
-//              / N), P = the two-sided STUDENT-t tail at k with nu = B - 1: SE_ref is ESTIMATED from B batch means, so with
-//              SE_est = 0, d / sigma_i is t_{B-1} for Gaussian batch means (P = 0.529 % at k = 3, B = 32; 0.27 % as B grows);
-//              a known SE_est added makes the tail lighter, between that and the normal, so P is the conservative law.
-//              The share's own error is the larger of the binomial sqrt(P (1 - P) / N) (pixels independent) and the TILE
-//              SE of the share of d's noise alone past the same threshold, |eta - rho / sqrt 2| > thr_i (that proxy has d's
-//              noise covariance under the null): a correlated take clusters its exceedances, and the binomial, which counts
-//              N independent pixels, under-states their spread (an 8-px box, sigma 10 %, 128^2: OUTSIDE red in 2 of 100
-//              null seeds; with the tile SE, 0 of 100). Never d's own exceedances: a localised defect would widen its own
+//   OUTSIDE    the share of pixels with |d| > max(k sigma_i, 1 % R_i, half a display code at i), sigma_i^2 = SE_est,i^2 +
+//              s_i^2, s_i^2 the REFERENCE's variance at i POOLED OVER ITS LIKE NEIGHBOURS (outsideSigma below: ONE law with
+//              two callers, this judge and the reference's own rows against closed forms, tests/engine/
+//              test_engine_reference.cpp). Law: <= outsideBar = P + k x the share's own error, P = the MEAN over the
+//              judged pixels of each one's two-sided STUDENT-t tail at k, P(|t_nu_i| > k).
+//              WHY NOT THE PIXEL's OWN SE_ref: a path sum is SKEWED (a roulette walk, a rare bright hit), and the SE a pixel
+//              takes from its own B batch means rises with its own mean (the batches that raise the mean raise the spread),
+//              so d / SE_ref,i has tails heavier than t_{B-1}: the studentised mean's known bias on skewed data (the
+//              reference's own furnace paths, B = 32: |z| > 3 at 0.61-0.75 % against t_31's 0.529 %; the lead repo's
+//              spikes/photon-s0b/outside5/sim.py, and the kernel lane's FINAL-READ-2b236ef43.md (2)).
+//              THE POOL: s_i^2 = the mean SE_ref,j^2 over the judged pixels j != i of i's 5 x 5 window whose SE_ref,j^2 is
+//              within a factor 4 of SE_ref,i^2 (its LIKE neighbours), when there are at least 4; else s_i = SE_ref,i with
+//              nu_i = B - 1 (an isolated pixel: its own noise). i itself is left out, so d_i and s_i are independent and
+//              d_i / s_i is a Student t for Gaussian batch means, nu_i = Satterthwaite's count (sum s_j^2)^2 / sum (s_j^4 /
+//              (B - 1)) (24 x 31 = 744 for a full window of equal noise at B = 32: P = 0.279 % at k = 3): the coupling of a
+//              pixel's mean and its SE is gone. WHY ONLY LIKE NEIGHBOURS: a pool estimates its members' mean variance, not
+//              i's; at a NOISE EDGE (a shadow's rim, a texture, a mirror image's edge) the plain 5 x 5 pool reads the loud
+//              side's pixels against a quieter noise (false reds) and the quiet side's against a louder one (a defect
+//              hidden): the furnace's paths in 8-px blocks of 1x and 3x noise, 0.54-0.59 % against its 0.28 %. THE TEST: for
+//              like noise and Gaussian batch means SE_j^2 / SE_i^2 is F(B - 1, B - 1), so at B = 32 a like neighbour is
+//              dropped with P(F(31, 31) outside [1/4, 4]) = 2.2e-4 and one across a 3x noise step (9x the variance) kept
+//              with P(F(31, 31) <= 4 / 9) = 1.4 % (outside5/fratio.py); the set depends on SE_ref,i only through that
+//              near-certain split, so the coupling it brings back is small. Measured on the furnace's paths, 64^2, six
+//              pictures a field (outside5/sim6.txt), share against P: smooth 0.228 / 0.280 %, one noise edge 0.330 / 0.281,
+//              8-px stripes 0.317 / 0.283, 4-px stripes 0.334 / 0.285, an 8-px checker 0.301 / 0.285, a 1-3x gradient
+//              0.273 / 0.280 - inside the bar; the pixel's own SE (0.61-0.75 %) and the plain pool (up to 0.60 %) are not.
+//              Fewer batches widen F's spread: more like neighbours dropped (a smaller pool, its nu said), more kept across a
+//              step (B >= 32 is the design's minimum). A known SE_est added makes each tail lighter, so P is conservative.
+//              The share's own error is the binomial sqrt(P (1 - P) / N) (pixels independent) times the DESIGN EFFECT of
+//              d's noise alone, read where its exceedances are plentiful: the TILE SE of the share of |eta - rho / sqrt 2| >
+//              thr_i x 2 / k (that proxy has d's noise covariance under the null; 2 sigma: about 16x P's events) over its
+//              own binomial, sqrt(P (1 - P) / (p2 (1 - p2))) x tileSE(p2), and never under the binomial. WHY: a correlated
+//              take clusters its exceedances, and the binomial, which counts N independent pixels, under-states their spread
+//              (an 8-px box, sigma 10 %, 128^2: OUTSIDE red in 2 of 100 null seeds); the tile SE of the 3-sigma exceedances
+//              themselves is the spread of a handful of clusters (128^2, an 8-px box: about two clusters a picture), small
+//              exactly when few fell, so it under-states too once P is honest (OUTSIDE red in 12 of 600 such seeds, and 5 of
+//              600 for a 16-px box at 256^2: outside5/rates600.txt; the t_31 tail's over-stated P had hidden it). At 2
+//              sigma there are ~16x the events, and the design effect is no smaller than at 3: Gaussian noise is tail-
+//              independent, so the correlation of two pixels' exceedance indicators falls as the threshold rises (Sibuya
+//              1960): the bound errs on the safe side. Never d's own exceedances: a localised defect would widen its own
 //              bar. The 1 % and half-code floors only make the share smaller.
 //   STRUCTURE  the residual of each engine take against ITS OWN half of the reference, the uniform part removed:
 //              f1 = E1 - (a1 + b1 RA), f2 = E2 - (a2 + b2 RB), (a, b) fitted per factor over the pure pixels (factor 1 holds
@@ -96,9 +127,13 @@
 //   - the takes' noise: white, or correlated over up to HALF a tile (an 8-px box at 128^2, 8 and 16 px at 256^2),
 //     independent between takes, plus any part they SHARE (frozen takes: a deterministic engine, eta = eta2 = 0), on a
 //     ramp, a flat or a two-tone truth. The null's false reds a judgement: white takes 0 of 2000 (128^2); 8-px correlated
-//     takes, STRUCTURE 1 of 1000 and OUTSIDE 0 of 1000 at 256^2, STRUCTURE 4 and OUTSIDE 8 of 2000 at 128^2 (the tile SEs
-//     are estimated from 64 tiles of heavy-tailed products: ~3x the Gaussian rate; judge 256^2 or more); 16-px at 256^2, 0
-//     of 100; frozen white error 10 %, 0 of 1000 (256^2), 20 %, 0 of 400 (64^2, flat and two-tone). OUTSIDE the range: a
+//     takes, STRUCTURE 1 of 1000 and OUTSIDE 0 of 1000 at 256^2, STRUCTURE 4 of 2000 at 128^2 (the tile SEs are
+//     estimated from 64 tiles of heavy-tailed products: ~3x the Gaussian rate; judge 256^2 or more); OUTSIDE under the
+//     pooled law and its design effect (the fifth round), 1 of 600 at 128^2 (8-px) and 0 of 600 at 256^2 (16-px)
+//     (outside5/rates600-design.txt); 16-px at 256^2, 0 of 100; frozen white error 10 %, 0 of 1000 (256^2), 20 %, 0 of
+//     400 (64^2, flat and two-tone); the reference's batch means SKEWED (the furnace's), smooth and at sharp noise edges,
+//     OUTSIDE 0 of 40 at 128^2, 1 of 40 at 256^2 on one edge, the share 1-5 % over its P (outside5/shares40.txt: the
+//     like set's residual coupling to the pixel's own SE). OUTSIDE the range: a
 //     correlation of a WHOLE tile (an 8-px box at 64^2, 16 px at 128^2: OUTSIDE red in 1-2 of 100), and a correlated
 //     take on a small region (64^2, 8-px tiles, a 4-px box: STRUCTURE red in 3 of 400) - a correlated take is judged on
 //     128^2 or more.
@@ -128,6 +163,7 @@
 // `ref.<name>.refused 1 x == 0`, and no law number: a reader of the LAW lines alone never sees a refusal as green.
 // Every non-finite d counts OUTSIDE and makes the bias non-finite (never inside a bar by NaN's comparisons).
 #include "lawline.h"
+#include "referenceoutside.h"
 
 #include <QByteArray>
 #include <QByteArrayView>
@@ -169,7 +205,8 @@ struct RefLawResult {
     double meanR = 0.0;
     double bias = 0.0, biasBar = 0.0;          ///< signed %, of mean R; the law on |bias|
     double outside = 0.0, outsideBar = 0.0;    ///< % of the pure pixels
-    double tail = 0.0;                         ///< P: the two-sided Student-t tail at k, nu = refBatches - 1
+    double tail = 0.0;                         ///< P: the mean over the pure pixels of each one's Student-t tail at k
+    double ownShare = 0.0;                     ///< % of the pure pixels on their own SE_ref (fewer than 4 like neighbours)
     double structure = 0.0, structureBar = 0.0;///< % of mean R, at the reported lag
     std::string lag;                           ///< the reported lag: x1, y1, x2, y2
     double c = 0.0, cBound = 0.0;              ///< its product mean and its 4-SE bound (radiance^2)
@@ -180,34 +217,6 @@ struct RefLawResult {
     bool structureOk() const { return !refused && structure <= structureBar; }
     bool pass() const { return biasOk() && outsideOk() && structureOk(); }
 };
-
-/// P(|T| > x) for Student's t with nu >= 1 degrees of freedom, exact for integer nu (Abramowitz & Stegun 26.7.3-4: a finite
-/// sum in theta = atan(x / sqrt(nu))).
-inline double studentTwoSidedTail(double x, int nu)
-{
-    const double th = std::atan(std::fabs(x) / std::sqrt(double(nu)));
-    const double s = std::sin(th), c = std::cos(th), c2 = c * c;
-    const double twoOverPi = 0.63661977236758134308;
-    double a = 0.0;
-    if (nu % 2 == 0) {
-        double term = 1.0, sum = 1.0;
-        for (int j = 1; j <= (nu - 2) / 2; ++j) {
-            term *= c2 * (2.0 * j - 1.0) / (2.0 * j);
-            sum += term;
-        }
-        a = s * sum;
-    } else if (nu == 1) {
-        a = twoOverPi * th;
-    } else {
-        double term = c, sum = c;
-        for (int j = 1; j <= (nu - 3) / 2; ++j) {
-            term *= c2 * (2.0 * j) / (2.0 * j + 1.0);
-            sum += term;
-        }
-        a = twoOverPi * (th + s * sum);
-    }
-    return std::max(1.0 - a, 0.0);
-}
 
 /// The tile's side for a w x h region (TILES, above).
 inline int referenceTile(int w, int h) { return std::max(1, std::min(w, h) / 8); }
@@ -261,6 +270,8 @@ struct TileMean {
     }
 };
 
+constexpr double kOutsideDesignK = 2.0;   ///< the threshold, in sigmas, where OUTSIDE reads its design effect (OUTSIDE)
+
 inline RefLawResult judgeAgainstReference(const RefLawInput &in)
 {
     RefLawResult r;
@@ -279,6 +290,9 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
         !sized(in.halfCode, false) || in.pure.size() != N)
         return refuse("sizes differ");
     r.tile = referenceTile(w, h);
+    std::vector<double> se2(N);
+    for (size_t i = 0; i < N; ++i) se2[i] = in.refSe.v[i] * in.refSe.v[i];
+    const OutsideSigma pooled = outsideSigma(w, h, se2, in.pure, in.refBatches, in.k);
 
     // BIAS and OUTSIDE: one pass over the pure pixels; the noise alone and the fit's means on the way.
     const double rootHalf = std::sqrt(0.5), rootSixth = std::sqrt(1.0 / 6.0);
@@ -304,9 +318,10 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
             rho[i] = rootHalf * (in.refHalfA.v[i] - in.refHalfB.v[i]);
             const double dn = eta[i] - rootHalf * rho[i];
             dNoise.add(x, y, dn);
-            const double thr = std::max({in.k * std::sqrt(var), 0.01 * std::fabs(R), in.halfCode.v[i]});
+            const double thr = std::max({in.k * std::sqrt(pooled.var[i] + in.estSe.at(i) * in.estSe.at(i)),
+                                         0.01 * std::fabs(R), in.halfCode.v[i]});
             if (!(std::fabs(d) <= thr)) ++out;
-            exceed.add(x, y, std::fabs(dn) <= thr ? 0.0 : 1.0);
+            exceed.add(x, y, std::fabs(dn) <= thr * (kOutsideDesignK / in.k) ? 0.0 : 1.0);
             seCodes.push_back(in.halfCode.v[i] > 0.0 ? in.refSe.v[i] / (2.0 * in.halfCode.v[i])
                                                      : std::numeric_limits<double>::infinity());
             sA += in.refHalfA.v[i];
@@ -320,9 +335,13 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
     r.meanR = sumR / n;
     r.bias = 100.0 * sumD / sumR;
     r.biasBar = 1.0 + 100.0 * in.k * std::max(std::sqrt(sumVar) / n, dNoise.se()) / r.meanR;
-    r.tail = studentTwoSidedTail(in.k, in.refBatches - 1);
+    r.tail = pooled.tail;
+    r.ownShare = 100.0 * double(pooled.own) / n;
     r.outside = 100.0 * double(out) / n;
-    r.outsideBar = 100.0 * (r.tail + in.k * std::max(std::sqrt(r.tail * (1.0 - r.tail) / n), exceed.se()));
+    // the design effect of the noise's exceedances, read at kOutsideDesignK where they are plentiful, scales the binomial
+    const double pLo = exceed.mean(), seLo = exceed.se();
+    const double clusterSe = pLo > 0.0 && pLo < 1.0 ? seLo * std::sqrt(r.tail * (1.0 - r.tail) / (pLo * (1.0 - pLo))) : 0.0;
+    r.outsideBar = 100.0 * outsideBar(r.tail, n, in.k, clusterSe);
     std::nth_element(seCodes.begin(), seCodes.begin() + seCodes.size() / 2, seCodes.end());
     r.seRefCodes = seCodes[seCodes.size() / 2];
     r.pureShare = 100.0 * n / double(N);
