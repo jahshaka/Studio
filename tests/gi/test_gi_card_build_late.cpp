@@ -17,7 +17,7 @@
 // placeholder), textures.residencyHold every texture bind awaited; rays.buildFail and shaders.asyncFail force failures.
 // THE ROWS (argv[1]), each one law; a held row: run H held from the first frame until kHeldPastBuild frames after the
 // cache's build (three times its demand window: S + a read period + the read's lag, ~19 frames), then released - (1) while
-// held, NO rest decision and giAtRest false; (2) after the release, at rest, THE SAME RESIDENT SET as run C - the same room
+// held, NO rest decision and the stores not at rest; (2) after the release, at rest, THE SAME RESIDENT SET as run C - the same room
 // at the same pose, a new scene drawn after everything landed: CardCacheStatus::residentHash equal (the scenes' nodes carry
 // the same explicit ids), cards > 0:
 //   late      - the two card readers' builds (the reflection's, the gather's) held. RED before the fix: decided on 32 of 61
@@ -313,8 +313,17 @@ Room buildRoom(Engine *e, const char *name, const Look &look = Look())
     return r;
 }
 
-/// AT REST: giAtRest (the decision taken, the cache owing its readers nothing) with a decision and an empty queue,
-/// held 2 frames (the published status is a frame late). Returns the frames it took, -1 at the cap.
+/// THE STORES AT REST - these rows' "at rest" (the laws are the CARDS': their decision, their resident set, the service's
+/// work, the frame's completeness): the settle arbiter's stage 1 (GiStatus::settleStage >= 1, OgreScene::stepSettle):
+/// THE FRAME COMPLETE, the chain and the field owing nothing, and the cards' one rest decision taken with its captures,
+/// relights and card-to-card rounds done (readersHoldOwed: the cache owing its readers nothing). NOT giAtRest: since the
+/// arbiter (SETTLE-C2) giAtRest means the whole SCREEN held - the gather's cells, the reflection's texels stopped and the
+/// smoothed SMAA's 139-frame bound past them - a picture law these rows do not state (the wait ran ~1000 frames past the
+/// cards' rest: .pso 908 -> 1913, over its class budget); the stages above 1 read the cards and write none.
+bool storesAtRest(const GiStatus &g) { return g.settleStage >= 1u; }
+
+/// AT REST: the stores at rest with a decision and an empty queue, held 2 frames (the published status is a frame late).
+/// Returns the frames it took, -1 at the cap.
 int toRest(Engine *e, Scene *s, int &frames)
 {
     int quiet = 0, f = 0;
@@ -322,7 +331,8 @@ int toRest(Engine *e, Scene *s, int &frames)
         enginetest::frames(e, 1);
         ++frames;
         const GiStatus g = s->published().gi;
-        quiet = (g.giAtRest && g.cards.built && g.cards.restDecisions > 0ull && g.cards.queueLength == 0u) ? quiet + 1 : 0;
+        quiet = (storesAtRest(g) && g.cards.built && g.cards.restDecisions > 0ull && g.cards.queueLength == 0u) ? quiet + 1
+                                                                                                                 : 0;
     }
     return quiet >= 2 ? f : -1;
 }
@@ -898,7 +908,7 @@ int main(int argc, char **argv)
             if (builtAt < 0) continue;
             ++heldFrames;
             if (g.cards.restDecisions > 0ull) { ++decidedInHold; if (firstBad < 0) firstBad = frames; }
-            if (g.giAtRest) { ++atRestInHold; if (firstBad < 0) firstBad = frames; }
+            if (storesAtRest(g)) { ++atRestInHold; if (firstBad < 0) firstBad = frames; }
             if (frames - builtAt >= kHeldPastBuild) break;
         }
         const unsigned long long phHeld = e->published().shaders.placeholderDraws - phBefore;
@@ -917,7 +927,7 @@ int main(int argc, char **argv)
         if (mode == "late") check(inFlight() >= 1u, "the held builds are in flight to the hold's end");
         if (mode == "pso") check(phHeld > 0ull, "the held objects draw their placeholders through the hold");
         if (mode == "texture") check(awaitingSeen > 0u, "the floor's material awaits its texture through the hold");
-        std::snprintf(w, sizeof(w), "(1) while the frame is incomplete (%s) no rest decision is taken and giAtRest is false "
+        std::snprintf(w, sizeof(w), "(1) while the frame is incomplete (%s) no rest decision is taken and the stores are not at rest "
                       "(%d of %d held frames decided, %d at rest)", mode.c_str(), decidedInHold, heldFrames, atRestInHold);
         check(heldFrames > 0 && decidedInHold == 0 && atRestInHold == 0, w);
         release();   // THE FRAME BECOMES COMPLETE
@@ -974,10 +984,10 @@ int main(int argc, char **argv)
         std::snprintf(w, sizeof(w), "(2) its landing is no change of the demand: changed %llu -> %llu, decisions %llu -> "
                       "%llu, hash %016llx -> %016llx, at rest %d", before.cards.demandChangeFrame,
                       after.cards.demandChangeFrame, before.cards.restDecisions, after.cards.restDecisions,
-                      before.cards.residentHash, after.cards.residentHash, int(after.giAtRest));
+                      before.cards.residentHash, after.cards.residentHash, int(storesAtRest(after)));
         check(after.cards.demandChangeFrame == before.cards.demandChangeFrame &&
                   after.cards.restDecisions == before.cards.restDecisions &&
-                  after.cards.residentHash == before.cards.residentHash && after.giAtRest, w);
+                  after.cards.residentHash == before.cards.residentHash && storesAtRest(after), w);
     } else if (mode == "window") {
         Room h = buildRoom(e, "build_late_window");
         if (!h.scene) { std::printf("FAIL: the room: %s\n", e->lastError().c_str()); return 1; }
