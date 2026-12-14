@@ -111,8 +111,9 @@
 //     THE LAW's REACH (the third final read's measurement, the lead repo's spikes/photon-s0b/final-read-7177bbaa5/
 //     runs.txt): a 3 % cards pattern under 10 % 8-px correlated take noise fails STRUCTURE in 7 of 20 seeds - the limit of
 //     a correct 4-SE test, the pattern sitting at its own bound - and in 20 of 20 at 5 % noise: A REFERENCE ROW TAKES
-//     TAKES QUIET ENOUGH THAT THIS BAR IS AT MOST HALF THE PATTERN IT HUNTS (the bar scales with sigma: about 1.5 % at
-//     5 %, where the 3 % pattern was seen in every seed).
+//     TAKES QUIET ENOUGH THAT THIS BAR IS AT MOST HALF THE PATTERN IT HUNTS (the bar scales with sigma: about 1.8 to
+//     2.1 % at 5 % - a mean bar of 1.77 % on the ramp and 2.13 % on the two-tone at 256^2, the fourth final read's runs
+//     - where the 3 % pattern was seen in every seed, the bar at 0.59-0.71 of it).
 //   - NOT covered: take noise correlated beyond a tile (the bound is under-stated: judge a larger region), a reference
 //     with correlated noise (its part over-stated: the safe side), a region thinner than 8 tiles of a useful size.
 //   THE KEY    a stored take answers only the scene it was taken of: KEY = sha256 over the parts below, in their order;

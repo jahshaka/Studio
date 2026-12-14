@@ -16,3 +16,4 @@ card.direct 1
 card.indirect 1
 pixel.inscatter 1
 pixel.transmission 1
+pixel.ambient_visibility 1
