@@ -2,12 +2,21 @@
 // THE REFERENCE LAW's ARITHMETIC (PHOTON-REBUILD S0 a1; the design: the lead repo's SPECS/team/architect/DESIGN-photon-S0.md
 // § 2). A picture E of the engine is judged against a converged REFERENCE R of the same view (an independent, unbiased
 // estimator: B batch means, B even, R their mean, SE_ref = sd(batch means) / sqrt(B), RA and RB the means of its odd and
-// even batches: two equal, independent halves), over the PURE pixels of a region, by three laws and one refusal. E1 = E and
-// E2 are two INDEPENDENT takes of the engine (far enough apart that their noise is independent; equal takes - a frozen
-// picture - make the engine's error all bias, which it is). d = E - R; sigma_i^2 = SE_ref^2 + SE_est^2.
+// even batches: two equal, independent halves), over the PURE pixels of a region, by three laws and one refusal.
+// A REFERENCE ROW SUPPLIES THREE ENGINE TAKES AND TWO REFERENCE HALVES: E1 = E, E2 and E3, taken far enough apart that their
+// noise is independent (equal takes - a frozen picture - make the engine's error all bias, which it is; a part the takes
+// share is bias too), and RA / RB. WHY THREE: STRUCTURE multiplies take 1's residual by take 2's, and its error is read from
+// the noise alone - two noise fields, each with ONE take's covariance, INDEPENDENT of each other and free of the bias. Two
+// takes give one such field (E1 - E2); the third gives the second. With one field in both factors the null's products
+// have the noise's own autocovariance as their mean, which follows the picture's brightness: the tiles read it as error,
+// and the bound was ~5x high on a contrasted picture (a 3 % cards pattern under correlated take noise passed 20 of 20
+// seeds: the lead repo's spikes/photon-s0b/FINAL-READ-7c31f161c.md A1-1). d = E - R; sigma_i^2 = SE_ref^2 + SE_est^2.
 //
-// THE NOISE, ALONE: eta = (E1 - E2) / sqrt 2 has exactly the engine noise's variance and spatial correlation and NO bias
-//   (the bias is the same in both takes); rho = (RA - RB) / sqrt 2 the same for a half's noise. An error's SE is read from
+// THE NOISE, ALONE: eta = (E1 - E2) / sqrt 2 and eta2 = (E1 + E2 - 2 E3) / sqrt 6 are orthogonal contrasts of three takes:
+//   for independent takes of one covariance each has exactly that covariance, NO bias (the coefficients sum to 0), and the
+//   two are uncorrelated (1 x 1 - 1 x 1 + 0 x -2 = 0; independent for Gaussian noise). (A proxy that leaves out its own
+//   factor's take - (E2 - E3) and (E1 - E3) - shares E3: the two correlate by half, and their product's mean is half the
+//   noise's autocovariance again.) rho = (RA - RB) / sqrt 2 is the same for a half's noise. An error's SE is read from
 //   these, never from d or the products themselves: a structured bias would inflate its own bound there (measured: a +-0.5
 //   sd block pattern over 25 % of a 256^2 region is past 4 SE in 0 of 50 seeds by the products' own tile SE, in 50 of 50
 //   by the noise's: the lead repo's spikes/photon-s0b/REPORT.md).
@@ -33,7 +42,12 @@
 //              / N), P = the two-sided STUDENT-t tail at k with nu = B - 1: SE_ref is ESTIMATED from B batch means, so with
 //              SE_est = 0, d / sigma_i is t_{B-1} for Gaussian batch means (P = 0.529 % at k = 3, B = 32; 0.27 % as B grows);
 //              a known SE_est added makes the tail lighter, between that and the normal, so P is the conservative law.
-//              The binomial term is the share's own error; the 1 % and half-code floors only make the share smaller.
+//              The share's own error is the larger of the binomial sqrt(P (1 - P) / N) (pixels independent) and the TILE
+//              SE of the share of d's noise alone past the same threshold, |eta - rho / sqrt 2| > thr_i (that proxy has d's
+//              noise covariance under the null): a correlated take clusters its exceedances, and the binomial, which counts
+//              N independent pixels, under-states their spread (an 8-px box, sigma 10 %, 128^2: OUTSIDE red in 2 of 100
+//              null seeds; with the tile SE, 0 of 100). Never d's own exceedances: a localised defect would widen its own
+//              bar. The 1 % and half-code floors only make the share smaller.
 //   STRUCTURE  the residual of each engine take against ITS OWN half of the reference, the uniform part removed:
 //              f1 = E1 - (a1 + b1 RA), f2 = E2 - (a2 + b2 RB), (a, b) fitted per factor over the pure pixels (factor 1 holds
 //              only E1 and RA, factor 2 only E2 and RB: their noises stay independent). A constant offset (a) and a uniform
@@ -41,14 +55,30 @@
 //              var of RA's own noise): plain least squares would shrink b by var(T) / (var(T) + noise) (the error in the
 //              regressor) and leave (1 - b)(T - mean T) in BOTH factors - a positive C of up to noise / 4 on an EXACT engine
 //              (a dark, low-contrast region at half a display code reads past the 1 % floor). A half's noise variance is
-//              2 SE_ref^2 (two equal halves: SE_ref^2 = (var A + var B) / 4); with no contrast above it, b = 1 (a flat
-//              picture's scale is its offset).
+//              2 SE_ref^2 (two equal halves: SE_ref^2 = (var A + var B) / 4). b = 1 unless the contrast var(RA) - that
+//              noise is past 4 x its own error under no contrast, sqrt(sum 2 (2 SE_ref^2)^2) / N (the sample variance of
+//              N independent normals of variance s_i^2 has variance sum 2 s_i^4 / N^2): a flat picture's scale is its
+//              offset, and a denominator at its noise is a random number (a flat 64^2 region, frozen white error 20 %:
+//              b = 15.9, STRUCTURE red at 4.2 SE; with the gate, b = 1).
 //              C_D = the mean over pure pairs (i, i + D) of f1_i f2_{i+D}, for D = 1 and 2 px along x and along y. The two
 //              factors' noises are independent, so E[C_D] = the residual bias's AUTOCOVARIANCE at D, 0 for an unbiased
-//              estimator whatever its noise, however correlated within a take. Its error under that null: the TILE SE of
-//              the same lag's products of the noise alone, (eta - b1 rho)_i (eta - b2 rho)_{i+D} (each factor's noise has
-//              exactly that variance and correlation; one eta in both factors over-states the SE of a correlated take by up
-//              to sqrt 2 - measured 1.33 at an 8-px box - and is exact for white noise: the safe side).
+//              estimator whatever its noise, however correlated within a take. Its error, 4 SE(C_D), takes the larger of
+//              two SEs, one for each null an unbiased engine can show:
+//              (1) INDEPENDENT TAKES - the TILE SE of the same lag's products of the noise alone,
+//              (eta - b1 rho)_i (eta2 - b2 rho)_{i+D}: each factor's proxy has its factor's noise covariance (the take's
+//              plus b^2 the half's), the two are independent, so the products have the null's mean (0) and covariance
+//              (gamma1(i, j) gamma2(i + D, j + D)) at every pair; the tiles then hold a correlated take. Only the
+//              reference's part, b1 b2 rho_i rho_{i+D}, uses one field twice (two halves give one contrast): exact for a
+//              reference whose noise is white (a pixel-independent path tracer); a correlated reference would over-state
+//              it - the safe side.
+//              (2) A SHARED, WHITE ERROR - the POINTWISE SE sqrt(sum p^2) / pairs of the residual products p themselves.
+//              A part the takes share (a frozen picture: all of it) cancels from eta and eta2, so (1) cannot see it; it is
+//              bias, and STRUCTURE judges only its PATTERN. A white field b has no pattern, but C_D still carries its
+//              sampling spread: p_i = b_i b_{i+D} and p_j are uncorrelated for i != j at D >= 1 (they share at most one
+//              factor, of mean 0), so Var(C_D) = E[p^2] / pairs, estimated by sum p^2 / pairs^2 (without it a frozen white
+//              error of 10 % read STRUCTURE red in 18 of 40 seeds at 256^2, of 20 % in 40 of 40). A pattern does not
+//              mask itself here (as the products' TILE spread would): its sum p^2 grows as b^4, its C as b^2 x pairs, so
+//              the pointwise SE is 1 / sqrt(pairs) of the pattern's own C; a frozen CORRELATED error is a pattern, red.
 //              WHY TWO LAGS, TWO-SIDED: a +-b checker of s-px blocks along an axis gives E[C_L] = b^2 (1 - 2 L / s) for
 //              L <= s (the square wave's triangular autocovariance, periodic in 2 s). Lag 1 alone is BLIND to s = 2 (2 x 2
 //              quads: a half-resolution pass's error, E[C_1] = 0), sees s = 1 (a pixel checker) only as a NEGATIVE
@@ -59,8 +89,28 @@
 //              independent from pixel to pixel: no pattern; per pixel it is OUTSIDE's. structure_D = 100 x sqrt(|C_D|) /
 //              mean(R) %, the RMS of the pattern in % of mean R. RED when for some D BOTH structure_D > 1 % (the floor) AND
 //              |C_D| > 4 SE(C_D) (its own error), so bar_D = max(1 %, 100 x sqrt(4 SE) / mean R); the line reports the D
-//              with the largest structure_D / bar_D. A false red under the null: at most 4 lags x 2 sides x P(t_63 > 4) =
-//              6.8e-4 a judgement.
+//              with the largest structure_D / bar_D. A false red under the null: 4 lags x 2 sides x P(t_63 > 4) = 6.8e-4 a
+//              judgement for Gaussian products (the OPERATING RANGE: what is measured).
+// THE OPERATING RANGE (what a row's author may rely on; measured by the lead repo's spikes/photon-s0b/a1-third-take/
+//   probe.cpp, runs.txt, and the row's arms):
+//   - the takes' noise: white, or correlated over up to HALF a tile (an 8-px box at 128^2, 8 and 16 px at 256^2),
+//     independent between takes, plus any part they SHARE (frozen takes: a deterministic engine, eta = eta2 = 0), on a
+//     ramp, a flat or a two-tone truth. The null's false reds a judgement: white takes 0 of 2000 (128^2); 8-px correlated
+//     takes, STRUCTURE 1 of 1000 and OUTSIDE 0 of 1000 at 256^2, STRUCTURE 4 and OUTSIDE 8 of 2000 at 128^2 (the tile SEs
+//     are estimated from 64 tiles of heavy-tailed products: ~3x the Gaussian rate; judge 256^2 or more); 16-px at 256^2, 0
+//     of 100; frozen white error 10 %, 0 of 1000 (256^2), 20 %, 0 of 400 (64^2, flat and two-tone). OUTSIDE the range: a
+//     correlation of a WHOLE tile (an 8-px box at 64^2, 16 px at 128^2: OUTSIDE red in 1-2 of 100), and a correlated
+//     take on a small region (64^2, 8-px tiles, a 4-px box: STRUCTURE red in 3 of 400) - a correlated take is judged on
+//     128^2 or more.
+//   - the patterns SEEN at 3 % RMS (red in every seed measured): checkers of 1, 2, 3 and 128 px and a 128 x 256 step (half
+//     the region) under 5 % white noise; the cards' bricks under 10 % white noise, under 5 % 8-px correlated noise
+//     (20 of 20 on a ramp and a two-tone), and on frozen takes. NOT seen, by construction: an error independent from pixel
+//     to pixel (OUTSIDE's), a whole-region block (a constant: BIAS's), a pattern proportional to the truth (the fit's:
+//     BIAS's), anything under the 1 % floor, and a pattern under its noise's bound: bar = sqrt(4 SE(C)) / mean R, about
+//     sigma x sqrt(4 sqrt(sum rho^2 / pairs)) - 2.9 % for 10 % 8-px correlated noise at 256^2, so the cards at 3 % are
+//     then seen in about half the seeds (7 to 13 of 20): a row that must see a 3 % pattern takes less noise.
+//   - NOT covered: take noise correlated beyond a tile (the bound is under-stated: judge a larger region), a reference
+//     with correlated noise (its part over-stated: the safe side), a region thinner than 8 tiles of a useful size.
 //   THE KEY    a stored take answers only the scene it was taken of: KEY = sha256 over the parts below, in their order;
 //              a stored key that is missing or differs from the key of the LIVE scene REFUSES the comparison. THE
 //              CONTRACT (a5 builds the parts): every part hashes CONTENT, never an id, an index or a name - `materials` the
@@ -99,7 +149,7 @@ struct RefPlane {
 struct RefLawInput {
     RefPlane ref, refSe, refHalfA, refHalfB;   ///< the stored take: its mean, its SE, its two independent halves
     int refBatches = 0;                        ///< the batch means its SE is taken from: nu = refBatches - 1
-    RefPlane take1, take2, estSe;              ///< the engine's two takes (take1 is E) and its published SE (empty = 0)
+    RefPlane take1, take2, take3, estSe;       ///< the engine's THREE takes (take1 is E) and its published SE (empty = 0)
     RefPlane halfCode;                         ///< the linear width of HALF a display code at each pixel (the view's tonemap)
     std::vector<uint8_t> pure;                 ///< 1 = a pure pixel: judged
     std::string storedKey, liveKey;            ///< the take's key and the live scene's (referenceKey)
@@ -219,16 +269,17 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
         return (optional && p.v.empty()) || (p.w == w && p.h == h && p.v.size() == N);
     };
     if (N == 0 || !sized(in.ref, false) || !sized(in.refSe, false) || !sized(in.refHalfA, false) ||
-        !sized(in.refHalfB, false) || !sized(in.take1, false) || !sized(in.take2, false) || !sized(in.estSe, true) ||
+        !sized(in.refHalfB, false) || !sized(in.take1, false) || !sized(in.take2, false) || !sized(in.take3, false) ||
+        !sized(in.estSe, true) ||
         !sized(in.halfCode, false) || in.pure.size() != N)
         return refuse("sizes differ");
     r.tile = referenceTile(w, h);
 
     // BIAS and OUTSIDE: one pass over the pure pixels; the noise alone and the fit's means on the way.
-    const double rootHalf = std::sqrt(0.5);
-    TileMean dNoise(w, h, r.tile);
-    std::vector<double> eta(N, 0.0), rho(N, 0.0);
-    double sumD = 0.0, sumR = 0.0, sumVar = 0.0, sumSe2 = 0.0, sA = 0.0, sB = 0.0, s1 = 0.0, s2 = 0.0;
+    const double rootHalf = std::sqrt(0.5), rootSixth = std::sqrt(1.0 / 6.0);
+    TileMean dNoise(w, h, r.tile), exceed(w, h, r.tile);
+    std::vector<double> eta(N, 0.0), eta2(N, 0.0), rho(N, 0.0);
+    double sumD = 0.0, sumR = 0.0, sumVar = 0.0, sumSe2 = 0.0, sumSe4 = 0.0, sA = 0.0, sB = 0.0, s1 = 0.0, s2 = 0.0;
     long out = 0;
     std::vector<double> seCodes;
     for (int y = 0; y < h; ++y)
@@ -242,11 +293,15 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
             sumR += R;
             sumVar += var;
             sumSe2 += in.refSe.v[i] * in.refSe.v[i];
+            sumSe4 += in.refSe.v[i] * in.refSe.v[i] * in.refSe.v[i] * in.refSe.v[i];
             eta[i] = rootHalf * (in.take1.v[i] - in.take2.v[i]);
+            eta2[i] = rootSixth * (in.take1.v[i] + in.take2.v[i] - 2.0 * in.take3.v[i]);
             rho[i] = rootHalf * (in.refHalfA.v[i] - in.refHalfB.v[i]);
-            dNoise.add(x, y, eta[i] - rootHalf * rho[i]);
+            const double dn = eta[i] - rootHalf * rho[i];
+            dNoise.add(x, y, dn);
             const double thr = std::max({in.k * std::sqrt(var), 0.01 * std::fabs(R), in.halfCode.v[i]});
             if (!(std::fabs(d) <= thr)) ++out;
+            exceed.add(x, y, std::fabs(dn) <= thr ? 0.0 : 1.0);
             seCodes.push_back(in.halfCode.v[i] > 0.0 ? in.refSe.v[i] / (2.0 * in.halfCode.v[i])
                                                      : std::numeric_limits<double>::infinity());
             sA += in.refHalfA.v[i];
@@ -262,7 +317,7 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
     r.biasBar = 1.0 + 100.0 * in.k * std::max(std::sqrt(sumVar) / n, dNoise.se()) / r.meanR;
     r.tail = studentTwoSidedTail(in.k, in.refBatches - 1);
     r.outside = 100.0 * double(out) / n;
-    r.outsideBar = 100.0 * (r.tail + in.k * std::sqrt(r.tail * (1.0 - r.tail) / n));
+    r.outsideBar = 100.0 * (r.tail + in.k * std::max(std::sqrt(r.tail * (1.0 - r.tail) / n), exceed.se()));
     std::nth_element(seCodes.begin(), seCodes.begin() + seCodes.size() / 2, seCodes.end());
     r.seRefCodes = seCodes[seCodes.size() / 2];
     r.pureShare = 100.0 * n / double(N);
@@ -278,9 +333,9 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
         c1A += a * (in.take1.v[i] - m1);
         c2B += b * (in.take2.v[i] - m2);
     }
-    const double dA = vA / n - halfNoise, dB = vB / n - halfNoise;
-    r.fitB1 = dA > 0.0 ? (c1A / n) / dA : 1.0;
-    r.fitB2 = dB > 0.0 ? (c2B / n) / dB : 1.0;
+    const double dA = vA / n - halfNoise, dB = vB / n - halfNoise, contrastSe = std::sqrt(8.0 * sumSe4) / n;
+    r.fitB1 = dA > 4.0 * contrastSe ? (c1A / n) / dA : 1.0;
+    r.fitB2 = dB > 4.0 * contrastSe ? (c2B / n) / dB : 1.0;
     const double a1 = m1 - r.fitB1 * mA, a2 = m2 - r.fitB2 * mB;
     std::vector<double> f1(N, 0.0), f2(N, 0.0);
     for (size_t i = 0; i < N; ++i) {
@@ -296,17 +351,20 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
     double worst = -1.0;
     for (const Lag &L : kLags) {
         TileMean products(w, h, r.tile), noise(w, h, r.tile);
+        double p2 = 0.0;
         for (int y = 0; y + L.dy < h; ++y)
             for (int x = 0; x + L.dx < w; ++x) {
                 const size_t i = size_t(y) * size_t(w) + size_t(x);
                 const size_t j = size_t(y + L.dy) * size_t(w) + size_t(x + L.dx);
                 if (!in.pure[i] || !in.pure[j]) continue;
-                products.add(x, y, f1[i] * f2[j]);
-                noise.add(x, y, (eta[i] - r.fitB1 * rho[i]) * (eta[j] - r.fitB2 * rho[j]));
+                const double p = f1[i] * f2[j];
+                products.add(x, y, p);
+                p2 += p * p;
+                noise.add(x, y, (eta[i] - r.fitB1 * rho[i]) * (eta2[j] - r.fitB2 * rho[j]));
             }
         const double pairs = products.count();
         if (pairs == 0.0) continue;
-        const double c = products.mean(), bound = 4.0 * noise.se();
+        const double c = products.mean(), bound = 4.0 * std::max(noise.se(), std::sqrt(p2) / pairs);
         const double s = 100.0 * std::sqrt(std::fabs(c)) / r.meanR;
         const double bar = std::max(1.0, 100.0 * std::sqrt(bound) / r.meanR);
         const double ratio = s / bar;

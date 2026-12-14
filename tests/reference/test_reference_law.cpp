@@ -4,8 +4,9 @@
 // tests/support/displaycode.h) or a TWO-TONE of 64-px blocks (a lit / shadowed room); every 37th column is IMPURE and
 // carries a 10x error (it must never be judged). The reference is built as the design builds it: B = 32 batch means
 // T (1 + SE_ref sqrt(B) g) a pixel, R their mean, SE_ref their sd / sqrt(B), RA / RB the odd / even batches' means. The
-// engine: two independent takes T (1 + b + SE_true n) + an additive offset, n white or box-blurred (a denoised take), and
-// its stated SE_est T. Arms (each its own seed; g, n standard normals; codes and SEs relative to T):
+// engine: THREE independent takes T (1 + b + SE_true n) + an additive offset, n white or box-blurred (a denoised take), or
+// one n for all three (FROZEN: a deterministic engine), and its stated SE_est T. Arms (each its own seed; g, n standard
+// normals; codes and SEs relative to T):
 //   noise        ramp 100-220, every SE 1 %                                -> every law passes
 //   bias         a uniform 2 % relative bias at SE 20 %                    -> BIAS fails, alone (per pixel 0.07 sigma)
 //   offset       two-tone 60 / 220, an ADDITIVE 2 % of mean T, SE 0.1 %    -> BIAS and OUTSIDE fail (per pixel it is past
@@ -31,9 +32,26 @@
 //   exactdark    an EXACT engine at codes 20-22, SE_ref 3 % (under half a code: converged) -> every law passes: the fit's
 //                scale corrected for the half's own noise (plain least squares leaves a positive C on an exact engine)
 //   key          the noise arm with one byte of the light rows changed      -> REFUSED "stale key", a failing LAW line
-//   correlated   (a SWEEP: 40 seeds at 256^2 and 40 at 128^2, COUNTED) the takes' noise an 8 x 8 box of white noise, 10 %
+//   correlated   (SWEEPS: 40 seeds at 256^2 and 40 at 128^2, COUNTED) the takes' noise an 8 x 8 box of white noise, 10 %
 //                stated and true, SE_ref 0.5 %, no bias -> every law passes in every seed: the tile SEs hold correlated
 //                noise (the products' own SE read STRUCTURE red in 9 / 40 and 12 / 40)
+//   correlatedwide (a SWEEP: 60 seeds at 256^2) the takes' noise a 16 x 16 box (half a tile), 10 %, no bias -> every law
+//                passes: OUTSIDE's share error is the exceedances' TILE SE (the binomial alone read it red in 1 of these 60;
+//                its rate at 128^2 with an 8-px box: 4 of 1000, the tile SE's 0 of 1000)
+//   cardscorr    (a SWEEP: 20 seeds) the cards' bricks at +-3 % under 8-px correlated take noise of 5 % on the ramp 100-220
+//                -> STRUCTURE FAILS in at least 19 of 20, BIAS passes in all (OUTSIDE not counted: the pattern's per-pixel
+//                excess may reach it): the noise proxy from the THIRD take (one eta in both factors held bars of 4.0-4.3 %
+//                here, and the pattern passed 20 of 20)
+//   frozenwhite  (a SWEEP: 20 seeds at 256^2) FROZEN takes, a WHITE error of 10 % (no pattern), its SE stated honestly ->
+//                every law passes: STRUCTURE's pointwise SE holds a shared white error's spread (the noise alone, 0 for
+//                frozen takes, read it red in 10 of 20)
+//   frozenwhite64 (a SWEEP: 40 seeds) the same at 20 % on a FLAT 64^2 region (code 60) -> every law passes (without the
+//                pointwise SE: 40 of 40 red), and the fit's scale is 1 in every seed: no contrast above the reference's
+//                noise (the bare dA > 0 fitted b != 1 in 26 of 40; b = 15.9 read STRUCTURE red at 4.2 SE in a probe)
+//   frozenunder  FROZEN takes, a white error of 20 % stated as 1 % -> OUTSIDE FAILS, alone: a shared white error is
+//                OUTSIDE's and BIAS's to judge, never STRUCTURE's
+//   frozencards  (a SWEEP: 20 seeds) FROZEN takes, 5 % white error + the cards at +-3 % -> STRUCTURE FAILS in at least
+//                19 of 20, BIAS passes in all
 // plus the key's and the refusals' own rules. `--arm <name>` judges ONE arm as a real comparison would (every law
 // expected to pass, nothing refused): the red-once arms - each defect arm FAILS there by its own term (kept in the lead
 // repo's spikes/photon-s0b/red-once/).
@@ -102,9 +120,13 @@ struct Arm {
     double amp;                      ///< the pattern's +- relative bias
     int rows;                        ///< > 0: the pattern only on the region's top `rows` rows
     int box;                        ///< the takes' noise box-blurred over box x box px (1 = white)
-    int seeds;                       ///< > 1: a counted sweep of that many seeds, every law expected to pass in each
+    int seeds;                       ///< > 1: a counted sweep of that many seeds
     bool stale;                      ///< the live scene's key differs by one byte of the light rows
     bool biasOk, outsideOk, structureOk, refused;   ///< what the law must answer
+    bool frozen = false;             ///< the three takes are ONE picture (a deterministic engine: its error all shared)
+    int minRed = 0;                  ///< a sweep: a law expected to FAIL fails in at least this many seeds (a law expected
+                                     ///< to pass passes in every seed)
+    const char *judges = "BOS";      ///< a sweep: the laws it counts (B, O, S); a law left out is not this arm's proof
 };
 
 constexpr Truth R = Truth::Ramp, TT = Truth::TwoTone;
@@ -127,6 +149,14 @@ const Arm kArms[] = {
     {"key", 256, R, 100, 220, 0.01, 0.01, 0.01, 0, 0, NO, 0, 0, 0, 1, 1, true, true, true, true, true},
     {"correlated256", 256, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 8, 40, false, true, true, true, false},
     {"correlated128", 128, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 8, 40, false, true, true, true, false},
+    {"correlatedwide", 256, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 16, 60, false, true, true, true, false},
+    {"cardscorr", 256, R, 100, 220, 0.005, 0.05, 0.05, 0, 0, BR, 0, 0.03, 0, 8, 20, false, true, true, false, false,
+     false, 19, "BS"},
+    {"frozenwhite", 256, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 1, 20, false, true, true, true, false, true},
+    {"frozenwhite64", 64, R, 60, 60, 0.005, 0.20, 0.20, 0, 0, NO, 0, 0, 0, 1, 40, false, true, true, true, false, true},
+    {"frozenunder", 256, R, 100, 220, 0.005, 0.01, 0.20, 0, 0, NO, 0, 0, 0, 1, 1, false, true, false, true, false, true},
+    {"frozencards", 256, R, 100, 220, 0.005, 0.05, 0.05, 0, 0, BR, 0, 0.03, 0, 1, 20, false, true, true, false, false,
+     true, 19, "BS"},
 };
 
 std::vector<RefKeyPart> sceneParts()
@@ -185,7 +215,7 @@ RefLawInput build(const Arm &a, uint64_t seed)
     const size_t N = size_t(w) * h;
     Rng rng{seed};
     RefLawInput in;
-    for (RefPlane *p : {&in.ref, &in.refSe, &in.refHalfA, &in.refHalfB, &in.take1, &in.take2, &in.halfCode}) {
+    for (RefPlane *p : {&in.ref, &in.refSe, &in.refHalfA, &in.refHalfB, &in.take1, &in.take2, &in.take3, &in.halfCode}) {
         p->w = w;
         p->h = h;
         p->v.assign(N, 0.0);
@@ -207,7 +237,9 @@ RefLawInput build(const Arm &a, uint64_t seed)
             meanT += T[size_t(y) * w + x] / double(N);
         }
     const std::vector<double> pat = patternField(a, rng, w, h);
-    const std::vector<double> n1 = noiseField(rng, w, h, a.box), n2 = noiseField(rng, w, h, a.box);
+    const std::vector<double> n1 = noiseField(rng, w, h, a.box);
+    const std::vector<double> n2 = a.frozen ? n1 : noiseField(rng, w, h, a.box);
+    const std::vector<double> n3 = a.frozen ? n1 : noiseField(rng, w, h, a.box);
     const double batchSd = a.seRef * std::sqrt(double(kBatches));
     for (size_t i = 0; i < N; ++i) {
         double sa = 0.0, sb = 0.0, s2 = 0.0;
@@ -224,11 +256,12 @@ RefLawInput build(const Arm &a, uint64_t seed)
         const double b = a.relBias + ((a.rows == 0 || int(i / size_t(w)) < a.rows) ? a.amp * pat[i] : 0.0);
         in.take1.v[i] = T[i] * (1.0 + b + a.seTrue * n1[i]) + a.absBias * meanT;
         in.take2.v[i] = T[i] * (1.0 + b + a.seTrue * n2[i]) + a.absBias * meanT;
+        in.take3.v[i] = T[i] * (1.0 + b + a.seTrue * n3[i]) + a.absBias * meanT;
         if (!in.estSe.v.empty()) in.estSe.v[i] = a.seEst * T[i];
         in.halfCode.v[i] = 0.5 * oneCodeAt(Rm);
         if (int(i % size_t(w)) % 37 == 5) {   // an impure pixel: a 10x error the law must never see
             in.pure[i] = 0;
-            in.take1.v[i] = in.take2.v[i] = 10.0 * T[i];
+            in.take1.v[i] = in.take2.v[i] = in.take3.v[i] = 10.0 * T[i];
         }
     }
     std::vector<RefKeyPart> parts = sceneParts();
@@ -251,20 +284,51 @@ void armLine(const Arm &a, const RefLawResult &r)
 /// One arm: judged once, or (a sweep) once a seed with the reds counted.
 void runArm(const Arm &a, uint64_t seed, bool asReal)
 {
-    if (a.seeds > 1) {
-        int red = 0, judged = 0;
+    if (a.seeds > 1) {   // a counted sweep: each law it judges, the seeds that FAIL it
+        struct Term {
+            char key;
+            const char *name, *law;
+            bool expectOk;
+            bool (RefLawResult::*ok)() const;
+        };
+        const Term terms[] = {{'B', "BIAS", "bias", a.biasOk, &RefLawResult::biasOk},
+                              {'O', "OUTSIDE", "outside", a.outsideOk, &RefLawResult::outsideOk},
+                              {'S', "STRUCTURE", "structure", a.structureOk, &RefLawResult::structureOk}};
+        int red[3] = {0, 0, 0}, judged = 0, scaled = 0;
         for (int s = 0; s < a.seeds; ++s) {
             const RefLawResult r = judgeAgainstReference(build(a, 1000 + uint64_t(s)));
             judged += r.refused ? 0 : 1;
-            if (!r.pass()) {
-                ++red;
-                armLine(a, r);
+            scaled += (r.fitB1 != 1.0 || r.fitB2 != 1.0) ? 1 : 0;
+            bool surprise = false;
+            for (int t = 0; t < 3; ++t) {
+                if (!std::strchr(a.judges, terms[t].key)) continue;
+                const bool fails = !(r.*terms[t].ok)();
+                red[t] += fails ? 1 : 0;
+                surprise = surprise || fails == terms[t].expectOk;
+            }
+            if (surprise) armLine(a, r);
+        }
+        check(judged == a.seeds, std::string("sweep ") + a.name + ": every seed judged (" + std::to_string(judged) +
+                                     " of " + std::to_string(a.seeds) + ")");
+        if (a.code0 == a.code1) {   // a FLAT truth: no contrast above the reference's noise, so the fit's scale is 1
+            lawLine((std::string("ref.") + a.name + ".fit_scaled_seeds").c_str(), scaled, "x", "==", 0.0);
+            check(scaled == 0, std::string("sweep ") + a.name + ": a flat truth's fitted scale is 1 in every seed (" +
+                                   std::to_string(a.seeds - scaled) + " of " + std::to_string(a.seeds) + ")");
+        }
+        for (int t = 0; t < 3; ++t) {
+            if (!std::strchr(a.judges, terms[t].key)) continue;
+            const std::string law = std::string("ref.") + a.name + "." + terms[t].law + "_red_seeds";
+            if (terms[t].expectOk) {
+                lawLine(law.c_str(), red[t], "x", "==", 0.0);
+                check(red[t] == 0, std::string("sweep ") + a.name + ": " + terms[t].name + " passes in " +
+                                       std::to_string(a.seeds - red[t]) + " of " + std::to_string(a.seeds) + " seeds");
+            } else {
+                lawLine(law.c_str(), red[t], "x", ">=", double(a.minRed));
+                check(red[t] >= a.minRed, std::string("sweep ") + a.name + ": " + terms[t].name + " FAILS in " +
+                                              std::to_string(red[t]) + " of " + std::to_string(a.seeds) +
+                                              " seeds (at least " + std::to_string(a.minRed) + ")");
             }
         }
-        lawLine((std::string("ref.") + a.name + ".red_seeds").c_str(), red, "x", "==", 0.0);
-        check(judged == a.seeds && red == 0, std::string("sweep ") + a.name + ": every law passes in " +
-                                                 std::to_string(a.seeds - red) + " of " + std::to_string(a.seeds) +
-                                                 " seeds");
         return;
     }
     const RefLawResult r = judgeAgainstReference(build(a, seed));
