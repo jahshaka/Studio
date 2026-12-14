@@ -1,0 +1,15 @@
+# THE ESTIMATOR CENSUS's CEILINGS (PHOTON-REBUILD exit law E1; scripts/census.py, row source.estimator_census): one line
+# per QUANTITY a product path can show - this file is the one list of the quantities - and the number of DISTINCT
+# estimators tagged for it (`JAH_ESTIMATE( <quantity>, <name> )`). The numbers ONLY FALL: a stage that deletes an
+# estimator lowers its line in the same commit (the row reds a count under its line until it is lowered, and a count
+# over it as a new estimator). E1 holds when every line reads 1 or 0 (census.excess 0).
+hit.material 2
+hit.radiance 5
+far.radiance 2
+pixel.diffuse 5
+pixel.specular 8
+pixel.sun_visibility 2
+pixel.lamp_visibility 2
+pixel.area_visibility 2
+card.direct 1
+card.indirect 1

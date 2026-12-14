@@ -995,6 +995,16 @@ add_test(NAME source.ray_seam
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/ray_seam.py" "${CMAKE_SOURCE_DIR}")
 set_tests_properties(source.ray_seam PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.ray_seam)
+# source.estimator_census (PHOTON-REBUILD S0 (d), exit law E1: no quantity has more than one answer): scripts/census.py
+# counts the `JAH_ESTIMATE( <quantity>, <name> )` comment tags per quantity and holds each count EQUAL to its line in
+# estimator_census.txt (the one list of the quantities; its numbers only fall: over = a new estimator, under = lower the
+# line in the same commit); every engine shader that includes the ray seam or names a store carries a tag or a
+# JAH_NOT_ESTIMATE (a staged media file: covered by its host's tag); each scope at its floor. Its self-test first.
+add_test(NAME source.estimator_census
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/scripts/census.py" "${CMAKE_SOURCE_DIR}" --check)
+set_tests_properties(source.estimator_census PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.estimator_census)
+jah_builds(none ROWS source.estimator_census)   # it reads the source tree only
 # source.display_guard (URGENT #195, 2026-11-21): NO TOOL BOOTS ON A DISPLAY THAT IS NOT A RIG - an agent's shell inherits
 # DISPLAY=:0, the OWNER's, and warm-app-cache.sh booted jahlab there. scripts/display-guard.sh is the one definition (:60-:99);
 # the census classes every user of DISPLAY under scripts/ and tests/support/ (a new one is red until classed); warm-app-cache.sh
