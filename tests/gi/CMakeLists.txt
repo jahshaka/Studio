@@ -1254,6 +1254,26 @@ set_tests_properties(gi.sealed_sky PROPERTIES JAHSHAKA_TEST_FRAMES 160)
 set_tests_properties(gi.sealed_sky_epic PROPERTIES JAHSHAKA_TEST_FRAMES 218)
 set_tests_properties(gi.sealed_sky_shift PROPERTIES JAHSHAKA_TEST_FRAMES 151)
 
+# gi.card_trace_calls (RELIGHT-A, the relight budget's sub-step A) - THE CARDS' GATHER COUNTS ITS TRACE CALLS AND THE COUNT
+# IS CONSERVED: in a closed room with no light and no specular every call is a texel's buried test or one of its trips
+# (exact), the cards' own words sum to the total, a card's record carries its count; the control the specular on (the
+# hits' lobe rays counted above). Prints the calls a texel and the GPU time a call (test_gi_card_trace_calls.cpp).
+add_executable(test_gi_card_trace_calls test_gi_card_trace_calls.cpp)
+set_target_properties(test_gi_card_trace_calls PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
+    INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_gi_card_trace_calls PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_gi_card_trace_calls PRIVATE JahshakaEngine)
+add_dependencies(test_gi_card_trace_calls JahshakaEngineMedia)
+jah_gpu_row(gi.card_trace_calls CLASS engine COMMAND test_gi_card_trace_calls
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.card_trace_calls PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
+
 # gi.glass_pass (PHOTON-7 10-4, R6; L9) — A PANE IS SHADED BY THE LIGHT THAT REACHES IT, NEVER BY THE SURFACE BEHIND IT: a
 # pane before a lamp-lit niche in a black world, its four blending modes against the hole (test_gi_glass_pass.cpp says the
 # laws; red on the base: Glass, Additive and Modulate drew in the opaque pass and read the screen products of the wall
