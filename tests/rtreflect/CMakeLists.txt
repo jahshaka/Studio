@@ -528,3 +528,21 @@ if(TARGET jahlab)
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.walk_real_change.step PROPERTIES TIMEOUT 60 LABELS "engine")
 endif()
+
+# rtreflect.shot_is_view (MIRROR-M1; DECISION-flat-mirror-decode.md ADDENDUM 4 point 2) - THE SHOT IS THE VIEW: at one pose
+# of a still harness mirror scene (an empty project, the realistic sky, a polished mirror panel and two matte objects it
+# reflects), the settled SCENE-grade editor.screenshot (the user's Screenshot button: a NEWBORN offscreen view the arbiter
+# waits on until its own reflection holds) equals the settled viewport's presented frame on the mirror within 3 SE (at
+# most 1 % of its pixels over) and keeps its reflected edges' width (shot_is_view.py says the laws and derivations).
+# RED-ONCE: ~/Developer/spikes/mirror-m1/red-once/rtreflect.shot_is_view.txt. FRAMES: the run's own (the viewport's
+# settle 258 + the shot's 184 + the presented frame, the fold's frames and the project's boot; 14.1 s solo at 6799b9e90+).
+set(_siv_home ${CMAKE_CURRENT_BINARY_DIR}/shot-is-view-home)
+file(MAKE_DIRECTORY ${_siv_home}/run)
+jah_gpu_row(rtreflect.shot_is_view WARM_HOME "${_siv_home}" CLASS app TIER epic NEEDS photon FRAMES 460
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/shot_is_view.sh $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${_siv_home}/run/work
+    WORKING_DIRECTORY ${_siv_home}/run)
+set_tests_properties(rtreflect.shot_is_view PROPERTIES TIMEOUT 60 LABELS "engine"
+    ENVIRONMENT "HOME=${_siv_home};JAHSHAKA_DATA_ROOT=${_siv_home}/.local/share/Jahshaka")
+jah_fresh_home_fixture(rtreflect.shot_is_view.fresh_home rtreflectShotIsViewHome "${_siv_home}" WARM LABELS "engine")
+set_property(TEST rtreflect.shot_is_view APPEND PROPERTY FIXTURES_REQUIRED rtreflectShotIsViewHome)
+jah_builds(none ROWS rtreflect.shot_is_view)   # (the app, its command's binary, alone)

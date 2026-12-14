@@ -3012,6 +3012,7 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     out.ifdOwedRestarts      = st.ifdOwedRestarts;
     out.ifdOwedRefines       = st.ifdOwedRefines;
     out.giAtRest             = st.giAtRest;
+    out.settleStage          = st.settleStage;
     out.ssaoSuppressed       = st.ssaoSuppressed;
     out.ssaoSuppressedReason = QString::fromStdString(st.ssaoSuppressedReason);
     out.ifdProbesPerFrame    = st.ifdProbesPerFrame;
