@@ -31,7 +31,7 @@ engine.scene.setAmbient(scene, {upper: [1, 1, 1, 1], lower: [0.5, 0.5, 0.5, 1]})
 const cube = engine.mesh.unitCube(scene);
 const box = engine.node.create(scene);
 host.check({ok: engine.node.attachMesh(scene, box, {mesh: cube,
-                    material: engine.material.createPbr(scene, {albedo: [0.8, 0.5, 0.3], metalness: 0, roughness: 0.5})}),
+                    material: engine.material.createPbr(scene, {albedo: [0.8, 0.5, 0.3, 1], metalness: 0, roughness: 0.5})}),
             what: "a box to draw"});
 engine.view.setCamera(view, {position: [0, 0, 4], orientation: [0, 0, 0, 1]});
 
