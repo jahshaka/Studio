@@ -1288,6 +1288,16 @@ add_test(NAME engine.hit_list_law COMMAND test_hit_list_law)
 set_tests_properties(engine.hit_list_law PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.hit_list_law)
 
+# engine.render_scale_law — THE RENDER SCALE's CLAMP as a pure function (UPSCALER-U1; RenderScaleLaw.h; the law in
+# test_render_scale_law.cpp): a scale in [0.5, 1] untouched, a finite one outside clamped to the bound, a NaN or an
+# infinity (by its bits) native - what OgreView::applyPostFx and setVrRenderScaleOverride apply to a C++ caller's scale.
+add_executable(test_render_scale_law test_render_scale_law.cpp)
+set_target_properties(test_render_scale_law PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_render_scale_law PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+add_test(NAME engine.render_scale_law COMMAND test_render_scale_law)
+set_tests_properties(engine.render_scale_law PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.render_scale_law)
+
 # engine.own_time_law — A MONITORED ROW's OWN GPU TIME as a pure function (lab.monitor law (5); test_own_time_law.cpp
 # says the law): its span less the UNION of its children's intervals (TOP_OF_PIPE siblings overlap: their sum may pass
 # the span), a child outside its parent a breach read as minus the time outside. The header only: a CPU code row.

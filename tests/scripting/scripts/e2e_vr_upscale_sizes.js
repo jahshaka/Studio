@@ -6,9 +6,9 @@
 //   (a) the 3D frame is the eye PAIR at ceil(333 s) a eye x ceil(187 s), and the scene target jahRt0 is that, 2 layers;
 //   (b) every display target is 333 x 187 x 2 layers; (c) every other picture target ceil(333 s f) x ceil(187 s f) x 2
 //   (f its own factor: 1 here - the headset's policy drops SSAO and the HZB);
-//   (d) the stereo view's hit list (when its ray work runs) sizes its eyes at the internal size.
-// THE CONTROL (above zero): at least 1 internal target read in each session, and its size is not the eye's (s < 1 moved
-// something).
+//   (d) the stereo view's hit list sizes its eyes at the internal size.
+// THE CONTROLS (above zero): at least 1 internal target read in each session, and its size is not the eye's (s < 1 moved
+// something); the stereo view's hit list read back in each session (so (d) has a reading to judge).
 function assert(cond, msg) {
     if (!cond) throw new Error("assert failed: " + msg);
     console.log("ok: " + msg);
@@ -60,14 +60,25 @@ var pumps = 10;
     assert(internal >= 1 && iw !== EW && ih !== EH,
            "s " + s + ": the control - " + internal + " internal targets read, at " + iw + "x" + ih + " (not the eye's), " +
            display + " display");
-    var views = world.giStatus().rayQuery.hitViews || [];
-    views.forEach(function (v) {
-        if (v.eyes === 2)
-            assert(v.eyeWidth === iw && v.eyeHeight === ih,
-                   "s " + s + ": (d) the stereo hit list's eye is " + v.eyeWidth + "x" + v.eyeHeight);
-    });
+    // (d) THE STEREO HIT LIST's EYE (U1-a's reads: OgreRayQuery's eye size from OgreView::renderWidth / renderHeight). Its
+    // list is published only once read back, a few frames late (giStatus().rayQuery.hitViews: live views only), so the
+    // arm gather.decodeHits (every gather ray a record: e2e_vr_hit_list.js) runs until the stereo view's first reading -
+    // THE CONTROL: that reading exists (bounded: 60 pumps), so (d) is never passed by an empty list.
+    assert(engine.arm("gather.decodeHits", 1) === 1, "s " + s + ": the arm gather.decodeHits is registered");
+    var hv = null, w = 0;
+    while (hv === null && w < 60) {
+        editor.frame(1); ++w;
+        (world.giStatus().rayQuery.hitViews || []).forEach(function (v) { if (v.eyes === 2) hv = v; });
+    }
+    engine.arm("gather.decodeHits", 0);
+    pumps += w;
+    assert(hv !== null, "s " + s + ": (d) the control - the stereo view's hit list read back (" + w + " pumps)");
+    assert(hv.eyeWidth === iw && hv.eyeHeight === ih,
+           "s " + s + ": (d) the stereo hit list's eye is " + hv.eyeWidth + "x" + hv.eyeHeight + " (law " + iw + "x" + ih + ")");
     assert(vr.end() === true, "s " + s + ": the session ended");
-    for (var k = 0; k < 5; ++k) editor.frame(1);
-    pumps += 5;
+    // (12 frames: past the status's live-view window, 2 x frames in flight + 2 draws, so the next session's (d) reads its
+    // own view and never this one's last reading)
+    for (var k = 0; k < 12; ++k) editor.frame(1);
+    pumps += 12;
 });
 console.log("the editor frames pumped: " + pumps + " (the row's FRAMES)");
