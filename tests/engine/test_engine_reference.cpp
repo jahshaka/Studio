@@ -1,5 +1,6 @@
-// engine.reference_furnace / _lamp_plane / _mirror / _seeds / _streams / _cull / _back_face / _sky (PHOTON-REBUILD S0
-// a3, a4; SPECS/team/architect/DESIGN-photon-S0.md § 5) - THE REFERENCE AGAINST CLOSED FORMS. Scene::reference
+// engine.reference_furnace / _lamp_plane / _mirror / _seeds / _streams / _cull / _back_face / _sky / _lamp_mis /
+// _rect_mis / _rect_plane (PHOTON-REBUILD S0 a3, a4; SPECS/team/architect/DESIGN-photon-S0.md § 5) - THE REFERENCE
+// AGAINST CLOSED FORMS. Scene::reference
 // (rq_reference.comp, a plain path tracer over the scene's own TLAS and tables) on scenes whose radiance is known exactly;
 // one row a proof, a 64 x 64 picture, 32 batches of 64 paths a pixel.
 // THE LAW OF A PICTURE, for an estimate E_i of a known L_i with its published SE_i, over the N judged pixels of ONE
@@ -27,11 +28,18 @@
 //                closed). Proves the bounces, the roulette (an undivided survivor is biased low) and the bound (a cut
 //                path refuses). Energy is conserved to the row's SE: a tracer that loses or gains it fails here.
 //   lamp_plane - ONE POINT LAMP of intensity I over a Lambert plane of albedo rho, from straight above: the lamp's row
-//                carries colour x I x pi (OgreScene::setLight's power scale), the kernel's kD is rho / pi, so
-//                L = rho I cos / d^2 x the window saturate(1 - (d / R)^4)^2 (JahBrdf jahLightAttenuation; its source
-//                clamp max(d^2, r^2) out of reach at d >= 2 > r = 0.01), averaged over the pixel on a 16 x 16 grid. A
-//                plane sees nothing of itself and the sky is black: no indirect term. Proves the light rows, the NEE,
-//                its cosine and its shadow ray.
+//                carries colour x I x pi (OgreScene::setLight's power scale), the kernel's kD is rho / pi. The lamp is a
+//                SPHERE of radius r = 0.3 and radiance (colour x I x pi) / (pi r^2) (S0 a4 (2)); a sphere wholly above a
+//                surface subtends a cap whose projected solid angle is pi (r / d)^2 cos, so it irradiates the surface to
+//                pi I cos / d^2 exactly, as the raster's point does: L = rho I cos / d^2 x the window
+//                saturate(1 - (d / R)^4)^2 (JahBrdf's jahLightWindow at the centre's distance, d >= 2 > r), averaged
+//                over the pixel on a 16 x 16 grid. A plane sees nothing of itself and the sky is black: no indirect
+//                term. Proves the light rows, the sphere's NEE and BRDF hits under MIS, the cosine and the shadow ray.
+//                WHY r = 0.3 (a4 (2)'s first card run): the balance heuristic's BRDF hits on a lamp carry ~the whole
+//                value with the BRDF draw's chance of meeting it, ~p_B x its solid angle a path; for r = 0.01 that
+//                was 2.4e-5, ~0.05 hits a pixel at 2048 paths - a rare whole-value event that makes a pixel's error
+//                heavy-tailed (23 of 4096 over 3 sigma against 11 expected, the bias z 0.67: unbiased), against law
+//                (a)'s near-Gaussian premise; at r = 0.3 a pixel's paths meet it ~30 times.
 //   mirror     - A METAL PLANE (metalness 1, albedo = F0 = (0.9, 0.6, 0.3), roughness 0: the GGX alpha floor 0.001)
 //                under a box EMITTING 3.0 (albedo 0): L = 3 F(mu), F = F0 + (1 - F0)(1 - mu)^5 (JahBrdf's lobe, w = 1,
 //                whose directional albedo at alpha 0.001 is F to 1e-5), where the whole lobe lands on the box; 0 where
@@ -71,10 +79,38 @@
 //                (ii) a Lambert plane (rho 0.5) under a CONSTANT sky of radiance 0.8 (a uniform ambient, sh[0..2]) is
 //                read: L = rho x 0.8 = 0.4 (its top sees the sky's whole hemisphere); (iii) the same plane under the
 //                atmosphere sky is REFUSED by name, its escapes counted above 0 (the control that reads non-zero).
+//                (streams (ii): a question past 2^32 paths a pixel is refused before a batch runs - the path index, a
+//                word of the key, never wraps.)
+//   lamp_mis   - MIS's FIRST USE (S0 a4 (2)): a SPHERE lamp (r 0.3, I 2) 1 m over the GLOSSY plane (albedo 0.5, F0 0.04,
+//                roughness 0.3, both lobes), its highlight in view. A sized lamp is found by NEE (a direction uniform in
+//                its cone) and by the BRDF draw's ray meeting it; the test door reference.lampStrategy answers with
+//                each alone (1 NEE, 2 BRDF) and with both by the balance heuristic (0), each at its own seed. All three
+//                estimate the SAME integral, so (A) each PAIR agrees: Judge on d_i = A_i - B_i against sigma_i^2 =
+//                SE_a^2 + SE_b^2 (the two answers independent; the same laws (a), (b) as a closed form's). And (B) THE
+//                HEURISTIC's BOUND (Veach 1997, theorem 9.2): with n_i samples of each strategy, the balance
+//                heuristic's variance is at most ANY other combination's of the same samples plus (1 / min n_i -
+//                1 / sum n_i) mu^2; the kernel draws one of each at a vertex (the BRDF draw is the path's next ray), and
+//                NEE alone and BRDF alone ARE combinations of those samples (weights (1, 0) and (0, 1)), so with n = 1
+//                and 1 a path's variance V_mis <= min(V_nee, V_brdf) + mu^2 / 2 at each pixel (given the pixel's
+//                jitter; over it the bound holds with E[mu(x)^2] >= mu^2: the law as written is the stricter side),
+//                and so summed over the pixels: sum V_mis <= min(sum V_nee, sum V_brdf) + sum mu^2 / 2. V = SE^2 x
+//                the pixel's paths; each sum's own error from 32 batch means, var(V) = 2 V^2 / 31 a pixel, its 3 sd
+//                x 1.5 for the batch means' kurtosis. The plane sees only the lamp under a black sky: mu is the
+//                lamp's light. (iii) THE LAMP CUT BY THE PLANE: points inside its sphere refuse the answer by name.
+//   rect_mis   - the same for an AREA light's rectangle (0.8 x 0.8, I 2, shining down from 1 m): NEE draws a point
+//                uniform on its area (density dist^2 / (area cos)).
+//   rect_plane - AN AREA LIGHT's RADIANCE: a rectangle (1.0 x 0.6, I 2) 1 m over the Lambert plane (rho 0.5), shining
+//                down. Its LTC loop lights a Lambert surface to rho / pi x (colour x I x pi) x the face's form factor
+//                (AreaLights_LTC_piece_ps.any), a face of radiance Le to rho Le x the same: Le = I. L = rho I F(x) x
+//                the window at the centre's distance, F Lambert's polygon form factor (1 / 2 pi) |sum theta_k n .
+//                u_k| (exact for a polygon above the horizon), on the 16 x 16 grid. Turned UP one-sided it lights the
+//                plane NOT AT ALL (0 exactly); turned up double-sided, the closed form again.
 // RED ONCE (spikes/photon-s0a3/red-once/<row>.txt): furnace - the roulette's survivor left undivided; lamp_plane - the
 // NEE's cosine dropped; mirror - the metal's F0 taken as the dielectric 0.04; seeds - the batch left out of the path's
 // stream (every batch the same: SE 0); cull - the camera vertex's cull test removed; back_face - the later vertex's
-// block removed; sky - the escape count removed; streams (spikes/photon-s0a4/red-once/) - the pixel left out of the key.
+// block removed; sky - the escape count removed; streams (spikes/photon-s0a4/red-once/) - the pixel left out of the key;
+// (spikes/photon-s0a5/red-once/) lamp_mis and rect_mis - the BRDF hit's weight 1 under MIS (the lamp counted twice);
+// rect_plane - the one-sided face's test removed; streams (ii) - the host's 2^32 bound removed.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Reference.h"
 #include "jahshaka/engine/Sky.h"
@@ -274,6 +310,102 @@ const ReferenceCamera kFurnaceCam = pinhole(V3{0.0, 0.0, 0.0}, V3{0.0, 0.0, -1.0
 void planeScene(Scene *s, float rho) { slab(s, lambert(rho, 0.0f), Vec3{0.0f, -0.5f, 0.0f}, Vec3{20.0f, 1.0f, 20.0f}); }
 const ReferenceCamera kPlaneCam = pinhole(V3{0.0, 3.0, 0.0}, V3{0.0, -1.0, 0.0}, V3{0.0, 0.0, -1.0}, 60.0);
 
+/// A lamp node at `at` (a light shines down its node's -Y: OgreScene::setLight's child node), `turned` 180 degrees about x
+NodeId lampAt(Scene *s, V3 at, const LightDesc &l, bool turned = false)
+{
+    const NodeId n = s->createNode();
+    s->setNodeTransform(n, Vec3{float(at.x), float(at.y), float(at.z)}, turned ? Quat(1.0f, 0.0f, 0.0f, 0.0f) : Quat(),
+                        Vec3{1, 1, 1});
+    return n && s->setLight(n, l) ? n : 0;
+}
+
+/// THE GLOSSY PLANE (a 20 x 1 x 20 slab, its top y = 0: albedo 0.5, a dielectric of F0 0.04, roughness 0.3, kS 1 - both
+/// lobes) and the camera that sees a sized lamp's highlight on it (the lamp at (0, 1, 0): its mirror image (0, -1, 0)
+/// meets the plane in view at z = 1.2), every pixel on the plane.
+PbrParams glossy()
+{
+    PbrParams p;
+    p.albedo = Colour(0.5f, 0.5f, 0.5f);
+    p.metalness = 0.0f;
+    p.roughness = 0.3f;
+    p.specularColour = Colour(1.0f, 1.0f, 1.0f);
+    return p;
+}
+const ReferenceCamera kGlossCam = pinhole(V3{0.0, 1.5, 3.0}, V3{0.0, -1.5, -2.2}, V3{0.0, 1.0, 0.0}, 40.0);
+constexpr unsigned kMisPaths = 512;   // a batch's paths a pixel in the strategy rows
+
+/// THE THREE STRATEGIES of a sized lamp (the test door reference.lampStrategy: 0 MIS, 1 NEE alone, 2 BRDF hits alone),
+/// each its own seed (independent answers)
+bool threeStrategies(Engine *e, Scene *s, const ReferenceCamera &cam, ReferenceAnswer out[3], const char *what)
+{
+    static const char *const kNames[3] = {"mis", "nee", "hits"};
+    bool ok = true;
+    for (int k = 0; k < 3; ++k) {
+        const bool set = e->setArm("reference.lampStrategy", double(k));
+        CHECK(set, "%s: the strategy arm set to %d", what, k);
+        enginetest::frames(e, 1);   // an arm goes live at a frame's start (ArmRegistry: pending, then live)
+        const std::string w = std::string(what) + "_" + kNames[k];
+        ok = set && answered(e, s, question(cam, 1u + unsigned(k), kMisPaths), out[k], w.c_str()) && ok;
+    }
+    e->setArm("reference.lampStrategy", 0.0);   // live again at the caller's next frame
+    return ok;
+}
+
+/// The strategy rows' two laws over the pixels pure in all three answers (channel 0; the header derives both):
+/// (A) each pair of estimates agrees - Judge with sigma^2 = SE_a^2 + SE_b^2; (B) THE BALANCE HEURISTIC's BOUND,
+/// sum V_mis <= min(sum V_nee, sum V_brdf) + sum mu^2 / 2 + its estimate's 3 sd.
+void judgeStrategies(const ReferenceAnswer a[3], const char *what)
+{
+    static const char *const kNames[3] = {"mis", "nee", "hits"};
+    const size_t n = size_t(kSize) * kSize;
+    const auto pureAll = [&](size_t i) { return a[0].pure[i] && a[1].pure[i] && a[2].pure[i]; };
+    const int pairs[3][2] = {{0, 1}, {0, 2}, {1, 2}};
+    for (const auto &pr : pairs) {
+        Judge j;
+        for (size_t i = 0; i < n; ++i) {
+            if (!pureAll(i)) continue;
+            const double sa = seOf(a[pr[0]], i, 0), sb = seOf(a[pr[1]], i, 0);
+            j.add(i, meanOf(a[pr[0]], i, 0), std::sqrt(sa * sa + sb * sb), meanOf(a[pr[1]], i, 0), kEps);
+        }
+        const std::string w = std::string(what) + "_" + kNames[pr[0]] + "_" + kNames[pr[1]];
+        j.verdict(w.c_str(), 1000);
+    }
+    const double paths = double(kBatches) * kMisPaths;
+    double V[3] = {0.0, 0.0, 0.0}, err2[3] = {0.0, 0.0, 0.0}, mu2 = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        if (!pureAll(i)) continue;
+        for (int k = 0; k < 3; ++k) {
+            const double se = seOf(a[k], i, 0), v = se * se * paths;   // a path's variance: SE^2 x the pixel's paths
+            V[k] += v;
+            err2[k] += 2.0 * v * v / double(kBatches - 1);           // a variance from 32 batch means: 2 v^2 / 31
+        }
+        const double mu = meanOf(a[0], i, 0);
+        mu2 += mu * mu;
+    }
+    const int best = V[1] <= V[2] ? 1 : 2;
+    const double bound = V[best] + 0.5 * mu2, slack = 3.0 * 1.5 * std::sqrt(err2[0] + err2[best]);
+    std::printf("%s: a path's variance summed over the pixels - mis %.6g, nee %.6g, hits %.6g; sum mu^2 / 2 %.6g\n", what,
+                V[0], V[1], V[2], 0.5 * mu2);
+    std::printf("LAW reference.%s.mis_variance %.6g x <= %.6g\n", what, V[0], bound + slack);
+    CHECK(V[0] <= bound + slack,
+          "%s: (B) the balance heuristic's variance %.6g within the better single strategy's (%s, %.6g) + sum mu^2 / 2 "
+          "(%.6g) + 3 sd of the estimate (%.6g)", what, V[0], kNames[best], V[best], 0.5 * mu2, slack);
+}
+
+/// THE FORM FACTOR of a polygon (unit corner vectors v_k from the point) to a surface of unit normal nrm - Lambert's
+/// closed form, (1 / 2 pi) |sum_k theta_k nrm . (v_k x v_k+1) / |v_k x v_k+1||, theta_k the angle between v_k and v_k+1
+double polygonFormFactor(V3 x, const V3 *corner, int count, V3 nrm)
+{
+    double sum = 0.0;
+    for (int k = 0; k < count; ++k) {
+        const V3 a = norm(corner[k] - x), b = norm(corner[(k + 1) % count] - x);
+        const V3 c{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+        const double s = std::sqrt(dot(c, c));
+        if (s > 0.0) sum += std::acos(std::max(-1.0, std::min(1.0, dot(a, b)))) * dot(nrm, c) / s;
+    }
+    return std::fabs(sum) / (2.0 * 3.14159265358979);
+}
+
 }   // namespace
 
 int main(int argc, char **argv)
@@ -360,6 +492,17 @@ int main(int argc, char **argv)
         CHECK(takes == kTakes && std::fabs(meanZ2 - 1.0) <= band,
               "streams: the picture-wide mean's error over its pixels' SEs combined, mean z^2 %.4f over %u takes, 1 "
               "within %.4f - the pixels are independent", meanZ2, takes, band);
+        // (ii) THE PATH INDEX NEVER WRAPS (a word of the key): a question past 2^32 paths a pixel - 2^20 + 1 batches of
+        // 4096 on one pixel - is refused before any batch runs (without the bound it would run, and wrap)
+        ReferenceQuestion big = question(kFurnaceCam, 1u, 4096u);
+        big.width = big.height = 1;
+        big.batches = (1u << 20) + 1u;
+        ReferenceAnswer none;
+        const bool ran = scene->reference(big, none);
+        const std::string why = ran ? std::string() : e->lastError();
+        CHECK(!ran && why.find("2^32") != std::string::npos,
+              "streams: %u batches of %u paths a pixel (past 2^32) refused before a batch runs (%s)", big.batches,
+              big.samplesPerBatch, why.c_str());
     } else if (mode == "lamp_plane") {
         const float rho = 0.5f, I = 4.0f, R = 50.0f;
         planeScene(scene, rho);
@@ -370,7 +513,7 @@ int main(int argc, char **argv)
         l.type = LightType::Point;
         l.intensity = I;
         l.range = R;
-        l.sourceRadius = 0.01f;
+        l.sourceRadius = 0.3f;
         l.castShadows = true;
         if (!scene->setLight(lamp, l)) { std::printf("FAIL: setLight\n"); return 1; }
         enginetest::frames(e, 2);
@@ -537,8 +680,94 @@ int main(int argc, char **argv)
             CHECK(s.skyEscapes == 0u, "sky_sealed: no path reached the sky (%llu)", s.skyEscapes);
             judgeConstant(s, 0.25 / (1.0 - 0.5), "sky_sealed");
         }
+    } else if (mode == "lamp_mis") {
+        // (i)-(ii): a sphere lamp (r 0.3, I 2) at (0, 1, 0) over the glossy plane, its three strategies
+        slab(scene, glossy(), Vec3{0.0f, -0.5f, 0.0f}, Vec3{20.0f, 1.0f, 20.0f});
+        LightDesc l;
+        l.type = LightType::Point;
+        l.intensity = 2.0f;
+        l.range = 50.0f;
+        l.sourceRadius = 0.3f;
+        const NodeId lamp = lampAt(scene, V3{0.0, 1.0, 0.0}, l);
+        CHECK(lamp != 0, "lamp_mis: the sphere lamp set (%s)", e->lastError().c_str());
+        enginetest::frames(e, 2);
+        ReferenceAnswer a[3];
+        if (threeStrategies(e, scene, kGlossCam, a, "lamp_mis")) judgeStrategies(a, "lamp_mis");
+        // (iii) THE LAMP CUT BY THE PLANE: the plane's points inside its sphere refuse the answer by name alone
+        scene->setNodeTransform(lamp, Vec3{0.0f, 0.1f, 0.0f}, Quat(), Vec3{1, 1, 1});
+        enginetest::frames(e, 2);
+        ReferenceAnswer in;
+        if (ask(e, scene, question(kGlossCam, 1u, 16u), in, "lamp_mis_inside")) {
+            const bool byName = in.refusals.size() == 1u && in.refusals[0].what == ReferenceRefusal::InsideLamp;
+            CHECK(byName, "lamp_mis_inside: the plane cutting the lamp's sphere is refused by name alone (%s)",
+                  refusalsOf(in).c_str());
+        }
+    } else if (mode == "rect_mis") {
+        // an area light (0.8 x 0.8, I 2) at (0, 1, 0) shining down over the glossy plane, its three strategies
+        slab(scene, glossy(), Vec3{0.0f, -0.5f, 0.0f}, Vec3{20.0f, 1.0f, 20.0f});
+        LightDesc l;
+        l.type = LightType::Area;
+        l.intensity = 2.0f;
+        l.range = 50.0f;
+        l.rectWidth = l.rectHeight = 0.8f;
+        CHECK(lampAt(scene, V3{0.0, 1.0, 0.0}, l) != 0, "rect_mis: the area light set (%s)", e->lastError().c_str());
+        enginetest::frames(e, 2);
+        ReferenceAnswer a[3];
+        if (threeStrategies(e, scene, kGlossCam, a, "rect_mis")) judgeStrategies(a, "rect_mis");
+    } else if (mode == "rect_plane") {
+        const float rho = 0.5f, I = 2.0f, R = 50.0f, hw = 0.5f, hh = 0.3f;
+        planeScene(scene, rho);
+        LightDesc l;
+        l.type = LightType::Area;
+        l.intensity = I;
+        l.range = R;
+        l.rectWidth = 2.0f * hw;    // along x
+        l.rectHeight = 2.0f * hh;   // along z
+        const V3 c{0.0, 1.0, 0.0};
+        const NodeId lamp = lampAt(scene, c, l);
+        CHECK(lamp != 0, "rect_plane: the area light set (%s)", e->lastError().c_str());
+        const V3 corner[4] = {c + V3{-hw, 0.0, -hh}, c + V3{hw, 0.0, -hh}, c + V3{hw, 0.0, hh}, c + V3{-hw, 0.0, hh}};
+        const ReferenceQuestion q = question(kPlaneCam, 1u);
+        const V3 o{q.camera[0].origin[0], q.camera[0].origin[1], q.camera[0].origin[2]};
+        // the plane's radiance under the face: rho x Le x the form factor x the window, Le = I (the row's colour x I x
+        // pi over pi), averaged over the pixel on a 16 x 16 grid
+        const auto lit = [&](unsigned px, unsigned py) {
+            double L = 0.0;
+            for (int sy = 0; sy < 16; ++sy)
+                for (int sx = 0; sx < 16; ++sx) {
+                    const V3 d = rayOf(q.camera[0], px + (sx + 0.5) / 16.0, py + (sy + 0.5) / 16.0);
+                    const V3 x = o + d * (-o.y / d.y);
+                    const V3 toC = c - x;
+                    const double dist = std::sqrt(dot(toC, toC)), x4 = std::pow(dist / R, 4.0);
+                    const double win = std::pow(std::max(0.0, 1.0 - x4), 2.0);
+                    L += rho * I * polygonFormFactor(x, corner, 4, V3{0.0, 1.0, 0.0}) * win;
+                }
+            return L / 256.0;
+        };
+        // (i) the face down: the closed form; (ii) turned up, one-sided: 0 exactly; (iii) turned up, double-sided: the
+        // closed form again
+        const struct { bool turned, two; const char *what; bool dark; } arms[3] = {
+            {false, false, "rect_plane_down", false}, {true, false, "rect_plane_up", true},
+            {true, true, "rect_plane_up_two_sided", false}};
+        for (const auto &arm : arms) {
+            l.doubleSided = arm.two;
+            scene->setNodeTransform(lamp, Vec3{float(c.x), float(c.y), float(c.z)},
+                                    arm.turned ? Quat(1.0f, 0.0f, 0.0f, 0.0f) : Quat(), Vec3{1, 1, 1});
+            CHECK(scene->setLight(lamp, l), "%s: the light set", arm.what);
+            enginetest::frames(e, 2);
+            ReferenceAnswer a;
+            if (!answered(e, scene, q, a, arm.what)) continue;
+            Judge j;
+            for (unsigned py = 0; py < kSize; ++py)
+                for (unsigned px = 0; px < kSize; ++px) {
+                    const size_t i = size_t(py) * kSize + px;
+                    if (a.pure[i]) j.add(i, meanOf(a, i, 0), seOf(a, i, 0), arm.dark ? 0.0 : lit(px, py), kEps);
+                }
+            j.verdict(arm.what, 1000);
+        }
     } else {
-        std::printf("usage: test_engine_reference furnace|seeds|streams|lamp_plane|mirror|cull|back_face|sky\n");
+        std::printf("usage: test_engine_reference furnace|seeds|streams|lamp_plane|mirror|cull|back_face|sky|lamp_mis|"
+                    "rect_mis|rect_plane\n");
         return 2;
     }
     const std::string name = "engine.reference_" + mode;
