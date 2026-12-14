@@ -5,7 +5,9 @@
 # back to the same pose (400 frames): path B; then the far pose again for 401 frames - every later frame one cache frame
 # off B's, so the read-back period (4) meets the pose's rest at the other phase - and back (400 frames): path C. THE LAWS:
 #   (1) the atlas BINDS at every rest (pagesUsed == pages), or the row measures nothing;
-#   (2) every rest is at rest (gi.atRest) after its decision;
+#   (2) every rest's STORES are at rest after its decision (gi.settleStage >= 1, the settle arbiter's stage 1: the cards'
+#       decision and its rounds done, no store owed, the frame complete - the card set's own state; the reflection's stop
+#       and the screen's AA, the arbiter's later stages, are not this row's law: SETTLE-C2, the lead's ruling);
 #   (3) the resident set at B and at C is A's (cards.residentHash), and the far pose's is not (the path went somewhere else);
 #   (4) the decision's candidates are its rest's alone: the cards the fit refused are as many at A, B and C, and at both far
 #       rests (an earlier rest's faces never count: the rest masks' epoch).
@@ -35,13 +37,13 @@ names = ("A (the pose)", "the far pose", "B (the pose again)", "the far pose at 
 fails = []
 for n, d in zip(names, L):
     c = d["gi"]["cards"]
-    print("card_set_binds: %s: %d cards on %d of %d pages, at rest %s, %d rest decision(s), %d refused by the fit; set %s"
-          % (n, c["cardsResident"], c["pagesUsed"], c["pages"], d["gi"]["atRest"], c["restDecisions"],
+    print("card_set_binds: %s: %d cards on %d of %d pages, settle stage %d, %d rest decision(s), %d refused by the fit; set %s"
+          % (n, c["cardsResident"], c["pagesUsed"], c["pages"], d["gi"]["settleStage"], c["restDecisions"],
              c["decisionRefused"], c["residentHash"]), flush=True)
     if c["pagesUsed"] != c["pages"]:
         fails.append("%s: the atlas does not bind (%d of %d pages): the row measures nothing" % (n, c["pagesUsed"], c["pages"]))
-    if d["gi"]["atRest"] is not True:
-        fails.append("%s: not at rest" % n)
+    if d["gi"]["settleStage"] < 1:
+        fails.append("%s: the stores not at rest (settle stage %d)" % (n, d["gi"]["settleStage"]))
 a, q, b, q2, c = (d["gi"]["cards"]["residentHash"] for d in L)
 if a == q or a == q2:
     fails.append("the far pose rests at A's set: the path went nowhere")

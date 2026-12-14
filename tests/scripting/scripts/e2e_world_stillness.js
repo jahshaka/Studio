@@ -55,15 +55,18 @@ if (st.gather && st.gather.running === true)
 // decision and its work's last GI row, (3) its first hold comes within holdBound = (N + due) + due + W + C + N + H + 1 frames of
 // the readers' first rest (C, since PHOTON-7 8B B1: the cells' measured convergence after the work, convergeFrames; H, since
 // 8B B3: the longest card-refinement hand-over after the work, handoverFrames), and W,
-// the decision's work, keeps its pace (W <= workPace). The bound is derived from the window's own counts (Stillness.cpp);
-// the window's length is only how long it is observed.
+// the decision's work, keeps its pace (W <= workPace); where the reflection traces, + F + 1 + S (SETTLE-C2, the settle
+// arbiter: its stop windows open after the arbiter's stage 2 - F the gather's held read through its retired clock, the
+// frames in flight; 1 the arbiter's last step; S the reflection's stop from that opening to its active count reading 0;
+// the screen's smoothed AA is the arbiter's stage 3, after the readers' hold, not a term). The bound is derived from the
+// window's own counts (Stillness.cpp); the window's length is only how long it is observed.
 // RED-CAPABLE (two arms, measured 2026-10-26, one run each): (a) EARLY - the readers' hold term OFF (the gather's
 // in.holdOwed false): the gather held at frame 76 of the walk window, before the decision's work and its last write
 // (101): red on "the gather's hold is the settle after the last write" (the view's hold still waited for the reflection,
 // 115). (b) LATE - the hold DELAYED (the gather's hold owed 17 frames past the cards' last owed frame): the walk's first
 // hold 58 frames after the readers' first rest against the bound 55: red on (3) LIVENESS (a 40-frame delay pushed the
-// walk's hold past its window: red on "the hold inside its frames"). THE HOLD LANDS EXACTLY AT ITS BOUND here (55 of
-// 55 in both windows) only because W, the decision's work, is bounded by its own pace law (W 4 frames against a pace of
+// walk's hold past its window: red on "the hold inside its frames"). THE HOLD LANDS EXACTLY AT ITS BOUND here (walk 56
+// of 56, teleport 61 of 61 since the arbiter: F 3, S 0) only because W, the decision's work, is bounded by its own pace law (W 4 frames against a pace of
 // 11): the bound is the design's arithmetic with W as measured, not a number fitted to this scene.
 for (var w = 0; w < 2; ++w) {
     var win = r.windows[w];

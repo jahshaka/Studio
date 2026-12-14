@@ -25,6 +25,8 @@
 #         + C (since PHOTON-7 stage 8B, B1: the frames the gather's cells take after that work to CONVERGE - their
 #           history caught up with their samples, measured by the door: the LAB STILLNESS line's converge=)
 #         + 16 (the re-rest after that work) + 1 (the hold's own frame)
+#         + F + 1 + S where the reflection traces (the settle arbiter opens its stop windows after stage 2: the
+#           gather's held read through its retired clock, the arbiter's last step, the reflection's stop - Stillness.cpp)
 #       of the readers' FIRST REST frame; a view that never holds is red - and W'S PACE LAW (the lead's correction: W is
 #       the cache's measured work, so its own bound is derived from the same session's counts):
 #           W <= ceil(sum over the decision's rounds of pages_r / P) + 9 (one read-back due)
@@ -118,7 +120,8 @@ if first_hold is not None:
         # (3) THE DERIVED BOUND IS THE DOOR's (jahshaka::engine::stillnessDeriveLiveness, ONE formula - the LAB STILLNESS
         # line's firstRest / decision / workEnd / holdBound / pace / pages; scripting.e2e.world_stillness reads the same):
         # the first hold within (N + due) + due + W + C + N + H + 1 of the readers' first rest, W the decision's work at its pace,
-        # C the re-rest's convergence (8B B1) and H the longest card-refinement hand-over after the work (8B B3), both measured
+        # C the re-rest's convergence (8B B1) and H the longest card-refinement hand-over after the work (8B B3), both measured;
+        # + F + 1 + S where the reflection traces (the settle arbiter's stage 2 opens its stop windows)
         import re as _re
         door = {}
         for line in open(os.path.join(wd, "control.log"), errors="replace"):
@@ -134,7 +137,7 @@ if first_hold is not None:
                   "(3) the door's frames are the record's (decision %d / %d, work end %d / %d, first rest %d / %d)"
                   % (int(door["decision"]), t_dec, int(door["workEnd"]), work_end, int(door["firstRest"]), first_rest))
             check(first_hold - first_rest <= int(door["holdBound"]), "(3) LIVENESS: the first hold %d frames after the "
-                  "first rest, within the door's derived bound (N + due) + due + W %d + C + N + H + 1 = %d"
+                  "first rest, within the door's derived bound (N + due) + due + W %d + C + N + H + 1 (+ F + 1 + S) = %d"
                   % (first_hold - first_rest, W, int(door["holdBound"])))
             check(int(door["pace"]) >= 0 and W <= int(door["pace"]), "(3) W'S PACE: the decision's work (%d frames) within "
                   "ceil(%.1f pages / the tier's pages a frame) + due = %d" % (W, door["pages"], int(door["pace"])))
