@@ -1,24 +1,76 @@
 #pragma once
 // THE REFERENCE LAW's ARITHMETIC (PHOTON-REBUILD S0 a1; the design: the lead repo's SPECS/team/architect/DESIGN-photon-S0.md
 // § 2). A picture E of the engine is judged against a converged REFERENCE R of the same view (an independent, unbiased
-// estimator with its own published error), over the PURE pixels of a region, by three laws and one refusal:
-//   BIAS       d = E - R; bias = 100 x mean(d) / mean(R) %. Law: |bias| <= 1 % + k x sqrt(sum(SE_ref^2 + SE_est^2)) / (N mean R)
-//              (the 1 % floor: a sampled estimate within 1 % of its law is the method working; the second term is the SE of
-//              mean(d) when every pixel's error is independent: the miss must exceed its own derived error to be one).
-//   OUTSIDE    the share of pixels with |d| > max(k sigma_i, 1 % R_i, half a display code at i), sigma_i^2 = SE_ref^2 +
-//              SE_est^2. Law: <= P + k sqrt(P (1 - P) / N), P = erfc(k / sqrt 2) the two-sided Gaussian tail at k (0.27 % at
-//              k = 3) and its binomial error - derived, not chosen; the 1 % and half-code floors only make the share smaller.
-//   STRUCTURE  C1 = mean over horizontally and vertically adjacent pure pairs (i, j) of (E1_i - RA_i - m1)(E2_j - RB_j - m2):
-//              RA, RB the reference's two independent halves, E1, E2 two engine takes far enough apart that their noise is
-//              independent, m1, m2 the factors' means over the pure pixels. Every noise term is independent across the two
-//              factors, so E[C1] is the lag-1 AUTOCOVARIANCE of the bias b_i (centred: a constant offset is BIAS's term,
-//              never this one's) and 0 for an unbiased estimator whatever its noise. structure = 100 x sqrt(max(C1, 0)) /
-//              mean(R) %. Law: RED only when BOTH structure > 1 % (the floor) AND C1 > 4 x sd(products) / sqrt(pairs) (its
-//              own error: the products are uncorrelated under the null, since a shared pixel's partner factors are
-//              independent and of mean 0) - so the bar on `structure` is max(1 %, 100 x sqrt(that bound) / mean(R)).
+// estimator: B batch means, B even, R their mean, SE_ref = sd(batch means) / sqrt(B), RA and RB the means of its odd and
+// even batches: two equal, independent halves), over the PURE pixels of a region, by three laws and one refusal. E1 = E and
+// E2 are two INDEPENDENT takes of the engine (far enough apart that their noise is independent; equal takes - a frozen
+// picture - make the engine's error all bias, which it is). d = E - R; sigma_i^2 = SE_ref^2 + SE_est^2.
+//
+// THE NOISE, ALONE: eta = (E1 - E2) / sqrt 2 has exactly the engine noise's variance and spatial correlation and NO bias
+//   (the bias is the same in both takes); rho = (RA - RB) / sqrt 2 the same for a half's noise. An error's SE is read from
+//   these, never from d or the products themselves: a structured bias would inflate its own bound there (measured: a +-0.5
+//   sd block pattern over 25 % of a 256^2 region is past 4 SE in 0 of 50 seeds by the products' own tile SE, in 50 of 50
+//   by the noise's: the lead repo's spikes/photon-s0b/REPORT.md).
+// TILES - the error of a MEAN over a picture whose noise is spatially correlated (a denoised, filtered or reprojected take):
+//   the summands are cut into square tiles of side t = floor(min(w, h) / 8) (32 px at 256^2, 16 px at 128^2, 135 px at
+//   1920 x 1080), so a region has at least 8 x 8 = 64 tiles. The SE of a pair- or pixel-weighted mean M = sum S_t / sum n_t
+//   is the cluster form SE^2 = m / (m - 1) x V / (sum n_t)^2, e_t = S_t - M n_t, V = sum e_t^2 + 2 sum over right and down
+//   NEIGHBOUR tiles of e_t e_u (taken only where it raises V): the variance of a sum of tiles is their variances plus their
+//   covariances; tiles further apart than a neighbour are independent while the correlation is shorter than a tile.
+//   WHY min / 8: the SE is ESTIMATED from m >= 64 tiles, about 63 degrees of freedom: a 4-SE bound then holds a one-sided
+//   tail P(t_63 > 4) = 8.5e-5 (the normal's 3.2e-5; at 16 tiles P(t_15 > 4) = 5.8e-4: fewer tiles cost the bound its
+//   meaning), and the tile is as large as 64 tiles allow, so the correlation it holds reaches as far as the region can
+//   give. Without the neighbour term a correlation of r px (an r-box field's products: mean lag r / 4) understates the SE
+//   by about sqrt(1 + r / t) (measured, 300 seeds: 16-px tiles, an 8-px box: true sd / SE 1.14 plain, 1.05 with it). A
+//   take correlated beyond a tile is under-stated: judge a larger region.
+//
+//   BIAS       bias = 100 x mean(d) / mean(R) %. Law: |bias| <= 1 % + k x SE(mean d) / mean R, SE(mean d) = the larger of
+//              sqrt(sum sigma_i^2) / N (every pixel's error independent, the published SEs) and the TILE SE of the mean of
+//              d's noise alone, eta - rho / sqrt 2 (what the published SEs miss: a correlated take, an engine that publishes
+//              no SE yet). The 1 % floor: a sampled estimate within 1 % of its law is the method working; the second term:
+//              the miss must exceed its own error.
+//   OUTSIDE    the share of pixels with |d| > max(k sigma_i, 1 % R_i, half a display code at i). Law: <= P + k sqrt(P (1 - P)
+//              / N), P = the two-sided STUDENT-t tail at k with nu = B - 1: SE_ref is ESTIMATED from B batch means, so with
+//              SE_est = 0, d / sigma_i is t_{B-1} for Gaussian batch means (P = 0.529 % at k = 3, B = 32; 0.27 % as B grows);
+//              a known SE_est added makes the tail lighter, between that and the normal, so P is the conservative law.
+//              The binomial term is the share's own error; the 1 % and half-code floors only make the share smaller.
+//   STRUCTURE  the residual of each engine take against ITS OWN half of the reference, the uniform part removed:
+//              f1 = E1 - (a1 + b1 RA), f2 = E2 - (a2 + b2 RB), (a, b) fitted per factor over the pure pixels (factor 1 holds
+//              only E1 and RA, factor 2 only E2 and RB: their noises stay independent). A constant offset (a) and a uniform
+//              relative bias (b) are BIAS's, never STRUCTURE's (the lead's ruling 2026-12-14). b = cov(E, RA) / (var(RA) -
+//              var of RA's own noise): plain least squares would shrink b by var(T) / (var(T) + noise) (the error in the
+//              regressor) and leave (1 - b)(T - mean T) in BOTH factors - a positive C of up to noise / 4 on an EXACT engine
+//              (a dark, low-contrast region at half a display code reads past the 1 % floor). A half's noise variance is
+//              2 SE_ref^2 (two equal halves: SE_ref^2 = (var A + var B) / 4); with no contrast above it, b = 1 (a flat
+//              picture's scale is its offset).
+//              C_D = the mean over pure pairs (i, i + D) of f1_i f2_{i+D}, for D = 1 and 2 px along x and along y. The two
+//              factors' noises are independent, so E[C_D] = the residual bias's AUTOCOVARIANCE at D, 0 for an unbiased
+//              estimator whatever its noise, however correlated within a take. Its error under that null: the TILE SE of
+//              the same lag's products of the noise alone, (eta - b1 rho)_i (eta - b2 rho)_{i+D} (each factor's noise has
+//              exactly that variance and correlation; one eta in both factors over-states the SE of a correlated take by up
+//              to sqrt 2 - measured 1.33 at an 8-px box - and is exact for white noise: the safe side).
+//              WHY TWO LAGS, TWO-SIDED: a +-b checker of s-px blocks along an axis gives E[C_L] = b^2 (1 - 2 L / s) for
+//              L <= s (the square wave's triangular autocovariance, periodic in 2 s). Lag 1 alone is BLIND to s = 2 (2 x 2
+//              quads: a half-resolution pass's error, E[C_1] = 0), sees s = 1 (a pixel checker) only as a NEGATIVE
+//              C_1 = -b^2, and s = 3 at b^2 / 3. Lags 1 and 2 read two-sided give max |E[C]| >= b^2 / 3 for EVERY s (s = 1:
+//              -b^2 at L = 1, +b^2 at L = 2; s = 2: -b^2 at L = 2; s = 3: b^2 / 3 at both; s >= 4: (1 - 2 / s) b^2 >= b^2 / 2
+//              at L = 1): no block size is blind (one-sided, s = 2 would be). Random-sign blocks of s px (the cards'
+//              fixed-set aliasing, 20-25 x 8 px) give b^2 (1 - L / s) >= 0, seen at lag 1. What no lag sees is an error
+//              independent from pixel to pixel: no pattern; per pixel it is OUTSIDE's. structure_D = 100 x sqrt(|C_D|) /
+//              mean(R) %, the RMS of the pattern in % of mean R. RED when for some D BOTH structure_D > 1 % (the floor) AND
+//              |C_D| > 4 SE(C_D) (its own error), so bar_D = max(1 %, 100 x sqrt(4 SE) / mean R); the line reports the D
+//              with the largest structure_D / bar_D. A false red under the null: at most 4 lags x 2 sides x P(t_63 > 4) =
+//              6.8e-4 a judgement.
 //   THE KEY    a stored take answers only the scene it was taken of: KEY = sha256 over the parts below, in their order;
-//              a stored key that is missing or differs from the key of the LIVE scene REFUSES the comparison (never green
-//              by default), and a refusal prints no law number.
+//              a stored key that is missing or differs from the key of the LIVE scene REFUSES the comparison. THE
+//              CONTRACT (a5 builds the parts): every part hashes CONTENT, never an id, an index or a name - `materials` the
+//              material rows AND the bytes of every texture they read; `lights` the light rows; `sky` its parameters;
+//              `instances` the TLAS transforms AND each instance's geometry bytes (its vertex and index buffers); `cameras`
+//              the view (every eye's matrices); `size` the picture's; `kernel` the tracer's version (its SPIR-V bytes and any
+//              table it reads that the SPIR-V does not hold); `seed`. A rebaked mesh or an edited texture under the same id
+//              is a new key.
+// ANY REFUSAL (a key, sizes, a dark or empty region, a reference without two equal halves) prints a FAILING LAW line,
+// `ref.<name>.refused 1 x == 0`, and no law number: a reader of the LAW lines alone never sees a refusal as green.
 // Every non-finite d counts OUTSIDE and makes the bias non-finite (never inside a bar by NaN's comparisons).
 #include "lawline.h"
 
@@ -46,6 +98,7 @@ struct RefPlane {
 
 struct RefLawInput {
     RefPlane ref, refSe, refHalfA, refHalfB;   ///< the stored take: its mean, its SE, its two independent halves
+    int refBatches = 0;                        ///< the batch means its SE is taken from: nu = refBatches - 1
     RefPlane take1, take2, estSe;              ///< the engine's two takes (take1 is E) and its published SE (empty = 0)
     RefPlane halfCode;                         ///< the linear width of HALF a display code at each pixel (the view's tonemap)
     std::vector<uint8_t> pure;                 ///< 1 = a pure pixel: judged
@@ -56,17 +109,101 @@ struct RefLawInput {
 struct RefLawResult {
     bool refused = false;
     std::string why;                           ///< the refusal: "no key", "stale key", "sizes differ", "no pure pixel", ...
-    long n = 0, pairs = 0;
+    long n = 0, pairs = 0;                     ///< the pure pixels; the pairs of the reported lag
+    int tile = 0;                              ///< the tile's side, px
     double meanR = 0.0;
     double bias = 0.0, biasBar = 0.0;          ///< signed %, of mean R; the law on |bias|
     double outside = 0.0, outsideBar = 0.0;    ///< % of the pure pixels
-    double structure = 0.0, structureBar = 0.0;///< % of mean R
-    double c1 = 0.0, c1Bar = 0.0;              ///< the centred lag-1 product mean and its 4-sigma bound (radiance^2)
+    double tail = 0.0;                         ///< P: the two-sided Student-t tail at k, nu = refBatches - 1
+    double structure = 0.0, structureBar = 0.0;///< % of mean R, at the reported lag
+    std::string lag;                           ///< the reported lag: x1, y1, x2, y2
+    double c = 0.0, cBound = 0.0;              ///< its product mean and its 4-SE bound (radiance^2)
+    double fitB1 = 0.0, fitB2 = 0.0;           ///< the two factors' fitted scales (1 + the uniform relative bias)
     double seRefCodes = 0.0, pureShare = 0.0;  ///< the median SE_ref in display codes; the pure share, %
     bool biasOk() const { return !refused && std::fabs(bias) <= biasBar; }
     bool outsideOk() const { return !refused && outside <= outsideBar; }
     bool structureOk() const { return !refused && structure <= structureBar; }
     bool pass() const { return biasOk() && outsideOk() && structureOk(); }
+};
+
+/// P(|T| > x) for Student's t with nu >= 1 degrees of freedom, exact for integer nu (Abramowitz & Stegun 26.7.3-4: a finite
+/// sum in theta = atan(x / sqrt(nu))).
+inline double studentTwoSidedTail(double x, int nu)
+{
+    const double th = std::atan(std::fabs(x) / std::sqrt(double(nu)));
+    const double s = std::sin(th), c = std::cos(th), c2 = c * c;
+    const double twoOverPi = 0.63661977236758134308;
+    double a = 0.0;
+    if (nu % 2 == 0) {
+        double term = 1.0, sum = 1.0;
+        for (int j = 1; j <= (nu - 2) / 2; ++j) {
+            term *= c2 * (2.0 * j - 1.0) / (2.0 * j);
+            sum += term;
+        }
+        a = s * sum;
+    } else if (nu == 1) {
+        a = twoOverPi * th;
+    } else {
+        double term = c, sum = c;
+        for (int j = 1; j <= (nu - 3) / 2; ++j) {
+            term *= c2 * (2.0 * j) / (2.0 * j + 1.0);
+            sum += term;
+        }
+        a = twoOverPi * (th + s * sum);
+    }
+    return std::max(1.0 - a, 0.0);
+}
+
+/// The tile's side for a w x h region (TILES, above).
+inline int referenceTile(int w, int h) { return std::max(1, std::min(w, h) / 8); }
+
+/// A mean accumulated by tiles, and its SE (TILES, above).
+struct TileMean {
+    int t = 1, tx = 0, ty = 0;
+    std::vector<double> s, n;
+    TileMean(int w, int h, int tile)
+        : t(tile), tx((w + tile - 1) / tile), ty((h + tile - 1) / tile), s(size_t(tx) * size_t(ty), 0.0),
+          n(size_t(tx) * size_t(ty), 0.0)
+    {
+    }
+    void add(int x, int y, double v)
+    {
+        const size_t k = size_t(y / t) * size_t(tx) + size_t(x / t);
+        s[k] += v;
+        n[k] += 1.0;
+    }
+    double count() const
+    {
+        double c = 0.0;
+        for (double v : n) c += v;
+        return c;
+    }
+    double mean() const
+    {
+        double a = 0.0;
+        for (double v : s) a += v;
+        return a / count();
+    }
+    double se() const
+    {
+        const double N = count(), M = mean();
+        std::vector<double> e(s.size());
+        double v = 0.0, adj = 0.0;
+        int m = 0;
+        for (size_t k = 0; k < s.size(); ++k) {
+            e[k] = s[k] - M * n[k];
+            v += e[k] * e[k];
+            if (n[k] > 0.0) ++m;
+        }
+        for (int y = 0; y < ty; ++y)
+            for (int x = 0; x < tx; ++x) {
+                const size_t k = size_t(y) * size_t(tx) + size_t(x);
+                if (x + 1 < tx) adj += e[k] * e[k + 1];
+                if (y + 1 < ty) adj += e[k] * e[k + size_t(tx)];
+            }
+        if (m < 2) return std::numeric_limits<double>::infinity();
+        return std::sqrt(std::max(v, v + 2.0 * adj) * double(m) / double(m - 1)) / N;
+    }
 };
 
 inline RefLawResult judgeAgainstReference(const RefLawInput &in)
@@ -75,6 +212,7 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
     auto refuse = [&r](const char *why) { r.refused = true; r.why = why; return r; };
     if (in.storedKey.empty() || in.liveKey.empty()) return refuse("no key");
     if (in.storedKey != in.liveKey) return refuse("stale key");
+    if (in.refBatches < 2 || in.refBatches % 2) return refuse("the reference has no two equal halves (odd or < 2 batches)");
     const int w = in.ref.w, h = in.ref.h;
     const size_t N = size_t(std::max(w, 0)) * size_t(std::max(h, 0));
     auto sized = [&](const RefPlane &p, bool optional) {
@@ -84,68 +222,115 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
         !sized(in.refHalfB, false) || !sized(in.take1, false) || !sized(in.take2, false) || !sized(in.estSe, true) ||
         !sized(in.halfCode, false) || in.pure.size() != N)
         return refuse("sizes differ");
+    r.tile = referenceTile(w, h);
 
-    // BIAS and OUTSIDE: one pass over the pure pixels; the factors' means for STRUCTURE on the way.
-    double sumD = 0.0, sumR = 0.0, sumVar = 0.0, sumF1 = 0.0, sumF2 = 0.0;
+    // BIAS and OUTSIDE: one pass over the pure pixels; the noise alone and the fit's means on the way.
+    const double rootHalf = std::sqrt(0.5);
+    TileMean dNoise(w, h, r.tile);
+    std::vector<double> eta(N, 0.0), rho(N, 0.0);
+    double sumD = 0.0, sumR = 0.0, sumVar = 0.0, sumSe2 = 0.0, sA = 0.0, sB = 0.0, s1 = 0.0, s2 = 0.0;
     long out = 0;
     std::vector<double> seCodes;
-    for (size_t i = 0; i < N; ++i) {
-        if (!in.pure[i]) continue;
-        ++r.n;
-        const double R = in.ref.v[i], d = in.take1.v[i] - R;
-        const double var = in.refSe.v[i] * in.refSe.v[i] + in.estSe.at(i) * in.estSe.at(i);
-        sumD += d;
-        sumR += R;
-        sumVar += var;
-        const double thr = std::max({in.k * std::sqrt(var), 0.01 * std::fabs(R), in.halfCode.v[i]});
-        if (!(std::fabs(d) <= thr)) ++out;
-        seCodes.push_back(in.halfCode.v[i] > 0.0 ? in.refSe.v[i] / (2.0 * in.halfCode.v[i])
-                                                 : std::numeric_limits<double>::infinity());
-        sumF1 += in.take1.v[i] - in.refHalfA.v[i];
-        sumF2 += in.take2.v[i] - in.refHalfB.v[i];
-    }
-    if (r.n == 0) return refuse("no pure pixel");
-    if (!(sumR > 0.0)) return refuse("the reference is dark");
-    r.meanR = sumR / double(r.n);
-    r.bias = 100.0 * sumD / sumR;
-    r.biasBar = 1.0 + 100.0 * in.k * std::sqrt(sumVar) / sumR;
-    const double tail = std::erfc(in.k / std::sqrt(2.0));
-    r.outside = 100.0 * double(out) / double(r.n);
-    r.outsideBar = 100.0 * (tail + in.k * std::sqrt(tail * (1.0 - tail) / double(r.n)));
-    std::nth_element(seCodes.begin(), seCodes.begin() + seCodes.size() / 2, seCodes.end());
-    r.seRefCodes = seCodes[seCodes.size() / 2];
-    r.pureShare = 100.0 * double(r.n) / double(N);
-
-    // STRUCTURE: the centred lag-1 products over adjacent pure pairs, right and down.
-    const double m1 = sumF1 / double(r.n), m2 = sumF2 / double(r.n);
-    double sumP = 0.0, sumP2 = 0.0;
-    auto pair = [&](size_t i, size_t j) {
-        const double p = (in.take1.v[i] - in.refHalfA.v[i] - m1) * (in.take2.v[j] - in.refHalfB.v[j] - m2);
-        sumP += p;
-        sumP2 += p * p;
-        ++r.pairs;
-    };
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
             if (!in.pure[i]) continue;
-            if (x + 1 < w && in.pure[i + 1]) pair(i, i + 1);
-            if (y + 1 < h && in.pure[i + size_t(w)]) pair(i, i + size_t(w));
+            ++r.n;
+            const double R = in.ref.v[i], d = in.take1.v[i] - R;
+            const double var = in.refSe.v[i] * in.refSe.v[i] + in.estSe.at(i) * in.estSe.at(i);
+            sumD += d;
+            sumR += R;
+            sumVar += var;
+            sumSe2 += in.refSe.v[i] * in.refSe.v[i];
+            eta[i] = rootHalf * (in.take1.v[i] - in.take2.v[i]);
+            rho[i] = rootHalf * (in.refHalfA.v[i] - in.refHalfB.v[i]);
+            dNoise.add(x, y, eta[i] - rootHalf * rho[i]);
+            const double thr = std::max({in.k * std::sqrt(var), 0.01 * std::fabs(R), in.halfCode.v[i]});
+            if (!(std::fabs(d) <= thr)) ++out;
+            seCodes.push_back(in.halfCode.v[i] > 0.0 ? in.refSe.v[i] / (2.0 * in.halfCode.v[i])
+                                                     : std::numeric_limits<double>::infinity());
+            sA += in.refHalfA.v[i];
+            sB += in.refHalfB.v[i];
+            s1 += in.take1.v[i];
+            s2 += in.take2.v[i];
         }
-    if (r.pairs == 0) return refuse("no adjacent pure pair");
-    r.c1 = sumP / double(r.pairs);
-    const double sd = std::sqrt(std::max(sumP2 / double(r.pairs) - r.c1 * r.c1, 0.0));
-    r.c1Bar = 4.0 * sd / std::sqrt(double(r.pairs));
-    r.structure = 100.0 * std::sqrt(std::max(r.c1, 0.0)) / r.meanR;
-    r.structureBar = std::max(1.0, 100.0 * std::sqrt(std::max(r.c1Bar, 0.0)) / r.meanR);
+    if (r.n == 0) return refuse("no pure pixel");
+    if (!(sumR > 0.0)) return refuse("the reference is dark");
+    const double n = double(r.n);
+    r.meanR = sumR / n;
+    r.bias = 100.0 * sumD / sumR;
+    r.biasBar = 1.0 + 100.0 * in.k * std::max(std::sqrt(sumVar) / n, dNoise.se()) / r.meanR;
+    r.tail = studentTwoSidedTail(in.k, in.refBatches - 1);
+    r.outside = 100.0 * double(out) / n;
+    r.outsideBar = 100.0 * (r.tail + in.k * std::sqrt(r.tail * (1.0 - r.tail) / n));
+    std::nth_element(seCodes.begin(), seCodes.begin() + seCodes.size() / 2, seCodes.end());
+    r.seRefCodes = seCodes[seCodes.size() / 2];
+    r.pureShare = 100.0 * n / double(N);
+
+    // STRUCTURE: each factor's affine fit against its own half (centred sums), then its residual.
+    const double mA = sA / n, mB = sB / n, m1 = s1 / n, m2 = s2 / n, halfNoise = 2.0 * sumSe2 / n;
+    double vA = 0.0, vB = 0.0, c1A = 0.0, c2B = 0.0;
+    for (size_t i = 0; i < N; ++i) {
+        if (!in.pure[i]) continue;
+        const double a = in.refHalfA.v[i] - mA, b = in.refHalfB.v[i] - mB;
+        vA += a * a;
+        vB += b * b;
+        c1A += a * (in.take1.v[i] - m1);
+        c2B += b * (in.take2.v[i] - m2);
+    }
+    const double dA = vA / n - halfNoise, dB = vB / n - halfNoise;
+    r.fitB1 = dA > 0.0 ? (c1A / n) / dA : 1.0;
+    r.fitB2 = dB > 0.0 ? (c2B / n) / dB : 1.0;
+    const double a1 = m1 - r.fitB1 * mA, a2 = m2 - r.fitB2 * mB;
+    std::vector<double> f1(N, 0.0), f2(N, 0.0);
+    for (size_t i = 0; i < N; ++i) {
+        if (!in.pure[i]) continue;
+        f1[i] = in.take1.v[i] - (a1 + r.fitB1 * in.refHalfA.v[i]);
+        f2[i] = in.take2.v[i] - (a2 + r.fitB2 * in.refHalfB.v[i]);
+    }
+    struct Lag {
+        const char *name;
+        int dx, dy;
+    };
+    static const Lag kLags[] = {{"x1", 1, 0}, {"y1", 0, 1}, {"x2", 2, 0}, {"y2", 0, 2}};
+    double worst = -1.0;
+    for (const Lag &L : kLags) {
+        TileMean products(w, h, r.tile), noise(w, h, r.tile);
+        for (int y = 0; y + L.dy < h; ++y)
+            for (int x = 0; x + L.dx < w; ++x) {
+                const size_t i = size_t(y) * size_t(w) + size_t(x);
+                const size_t j = size_t(y + L.dy) * size_t(w) + size_t(x + L.dx);
+                if (!in.pure[i] || !in.pure[j]) continue;
+                products.add(x, y, f1[i] * f2[j]);
+                noise.add(x, y, (eta[i] - r.fitB1 * rho[i]) * (eta[j] - r.fitB2 * rho[j]));
+            }
+        const double pairs = products.count();
+        if (pairs == 0.0) continue;
+        const double c = products.mean(), bound = 4.0 * noise.se();
+        const double s = 100.0 * std::sqrt(std::fabs(c)) / r.meanR;
+        const double bar = std::max(1.0, 100.0 * std::sqrt(bound) / r.meanR);
+        const double ratio = s / bar;
+        if (!(ratio <= worst)) {   // NaN wins: a non-finite C is reported, and fails its bar
+            worst = std::isnan(ratio) ? std::numeric_limits<double>::infinity() : ratio;
+            r.lag = L.name;
+            r.c = c;
+            r.cBound = bound;
+            r.structure = s;
+            r.structureBar = bar;
+            r.pairs = long(pairs);
+        }
+    }
+    if (r.lag.empty()) return refuse("no adjacent pure pair");
     return r;
 }
 
-/// The result as LAW lines `ref.<name>.*` (tests/support/lawline.h); a refusal prints `.key` (or its why) and no law number.
+/// The result as LAW lines `ref.<name>.*` (tests/support/lawline.h). `.refused` is always printed and FAILS on any refusal
+/// (with the why on a REFUSED line, and no law number after it).
 inline void printReferenceLaws(const std::string &name, const RefLawResult &r)
 {
     const std::string p = "ref." + lawName(name);
     const bool keyed = !(r.refused && (r.why == "no key" || r.why == "stale key"));
+    lawLine((p + ".refused").c_str(), r.refused ? 1.0 : 0.0, "x", "==", 0.0);
     lawLine((p + ".key").c_str(), keyed ? 1.0 : 0.0, "x", "==", 1.0);
     if (r.refused) {
         std::printf("REFUSED %s: %s\n", p.c_str(), r.why.c_str());
@@ -159,8 +344,7 @@ inline void printReferenceLaws(const std::string &name, const RefLawResult &r)
     lawLine((p + ".pure").c_str(), r.pureShare, "%");
 }
 
-/// THE KEY's parts, in their one order: the material rows, the light rows, the sky's parameters, the TLAS instances'
-/// transforms and geometry ids, the cameras, the size, the kernel's SPIR-V, the seed.
+/// THE KEY's parts, in their one order (their CONTENT: THE KEY's contract, above).
 inline const std::vector<std::string> &referenceKeyParts()
 {
     static const std::vector<std::string> parts = {"materials", "lights", "sky",    "instances",

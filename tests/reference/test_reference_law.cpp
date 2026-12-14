@@ -1,19 +1,42 @@
 // reference.law_arithmetic (PHOTON-REBUILD S0 a1) - THE REFERENCE LAW JUDGES EACH DEFECT BY ITS OWN TERM, AND PURE NOISE
 // NOT AT ALL: tests/support/referencelaw.h on SYNTHETIC pictures (CPU, no engine), where the truth T, the noise and the
-// defect are known by construction. 256 x 256; T a ramp in display codes along x (so the half-code floor is the encoding's
-// own: tests/support/displaycode.h); every 37th column IMPURE and carrying a 10x error (it must never be judged). The
-// reference: two independent halves T (1 + sqrt2 SE_ref g), its mean R and SE_ref T. The engine: two independent takes
-// T (1 + b + SE_true g) and its stated SE_est T. Arms (each its own seed; g a standard normal):
-//   noise      SE_ref = SE_est = SE_true = 1 %, b = 0                    -> every law passes
-//   bias       SE 20 % each, b = 2 % everywhere                            -> BIAS fails, alone (the mean sees 2 % at
-//              SE 0.12 %; per pixel 2 % is 0.07 sigma: the outside share moves 0.27 -> 0.277 %, under its 0.331 % bar)
-//   structure  codes 20-30, SE 0.1 % each, b = +-2 % on an 8 x 8 checker    -> STRUCTURE fails, alone (the cards'
-//              fixed-set aliasing's shape: zero mean, so no bias; every |d| under half a code, 2.77 % of T at code 30)
-//   outside    SE_ref = SE_est = 1 % stated, the engine's true noise 3 %    -> OUTSIDE fails, alone (no bias, no structure)
-//   key        the noise arm with one byte of the light rows changed        -> REFUSED "stale key", no law number
-// plus the key's own rules (same parts = same key; a part missing or out of order = NO key; no stored key = refused).
-// `--arm <name>` judges ONE arm as a real comparison would (every law expected to pass): the red-once arms - each defect
-// arm FAILS there by its own term (kept in the lead repo's spikes/photon-s0b/red-once/).
+// defect are known by construction. T is a ramp in display codes along x (so the half-code floor is the encoding's own:
+// tests/support/displaycode.h) or a TWO-TONE of 64-px blocks (a lit / shadowed room); every 37th column is IMPURE and
+// carries a 10x error (it must never be judged). The reference is built as the design builds it: B = 32 batch means
+// T (1 + SE_ref sqrt(B) g) a pixel, R their mean, SE_ref their sd / sqrt(B), RA / RB the odd / even batches' means. The
+// engine: two independent takes T (1 + b + SE_true n) + an additive offset, n white or box-blurred (a denoised take), and
+// its stated SE_est T. Arms (each its own seed; g, n standard normals; codes and SEs relative to T):
+//   noise        ramp 100-220, every SE 1 %                                -> every law passes
+//   bias         a uniform 2 % relative bias at SE 20 %                    -> BIAS fails, alone (per pixel 0.07 sigma)
+//   offset       two-tone 60 / 220, an ADDITIVE 2 % of mean T, SE 0.1 %    -> BIAS and OUTSIDE fail (per pixel it is past
+//                the 1 % floor); STRUCTURE passes: the fit removes an offset (centring alone did; plain products did not)
+//   scale        two-tone 60 / 220, a RELATIVE 2 %, SE 0.1 %               -> BIAS and OUTSIDE fail; STRUCTURE passes:
+//                the fit removes a scale (centring alone read it 1.74 %, red)
+//   structure    codes 20-30, a +-2 % 8 x 8 checker, SE 0.1 %              -> STRUCTURE fails, alone (every |d| under half
+//                a code: 2.77 % of T at code 30)
+//   cards        codes 14-18, +-3 % random-sign BRICKS 20-25 x 8 px (the cards' fixed-set aliasing: the lead repo's
+//                spikes/mirror-m2/REPORT.md, "blocks about 20-25 px wide and ~8 px tall"), SE 0.1 % -> STRUCTURE fails,
+//                alone (half a code is 3.75-4.3 % of T at codes 18-14)
+//   patch        codes 8-10, the bricks at +-4.5 % on the top EIGHTH of the region only, SE 0.05 % -> STRUCTURE fails,
+//                alone: its bound is the NOISE's (the products' own tile spread would hold the pattern's own spread: blind)
+//   quads        codes 14-18, a +-3 % 2 x 2 checker (a half-resolution pass) -> STRUCTURE fails, alone - at LAG 2 and
+//                only two-sided (C_2 = -b^2): lag 1 is blind to it
+//   pixels       the same, a +-3 % 1 x 1 checker                           -> STRUCTURE fails, alone (C_1 = -b^2,
+//                C_2 = +b^2)
+//   outside      every SE stated 1 %, the engine's true noise 3 %          -> OUTSIDE fails, alone
+//   noise64      64 x 64 (8-px tiles), the engine's noise 30 %             -> every law passes (no structure at all, while
+//                sqrt(|C|) reads past the 1 % floor: the 4-SE bound holds it)
+//   exact        an EXACT engine (both takes T, no SE_est), SE_ref 1 % from 32 batches -> every law passes: OUTSIDE by
+//                the t_31 tail (0.529 %; the normal's 0.27 % + its binomial error, 0.332 %, would red it)
+//   exactdark    an EXACT engine at codes 20-22, SE_ref 3 % (under half a code: converged) -> every law passes: the fit's
+//                scale corrected for the half's own noise (plain least squares leaves a positive C on an exact engine)
+//   key          the noise arm with one byte of the light rows changed      -> REFUSED "stale key", a failing LAW line
+//   correlated   (a SWEEP: 40 seeds at 256^2 and 40 at 128^2, COUNTED) the takes' noise an 8 x 8 box of white noise, 10 %
+//                stated and true, SE_ref 0.5 %, no bias -> every law passes in every seed: the tile SEs hold correlated
+//                noise (the products' own SE read STRUCTURE red in 9 / 40 and 12 / 40)
+// plus the key's and the refusals' own rules. `--arm <name>` judges ONE arm as a real comparison would (every law
+// expected to pass, nothing refused): the red-once arms - each defect arm FAILS there by its own term (kept in the lead
+// repo's spikes/photon-s0b/red-once/).
 #include "displaycode.h"
 #include "referencelaw.h"
 
@@ -29,6 +52,7 @@ using namespace enginetest;
 namespace {
 
 int g_fail = 0;
+constexpr int kBatches = 32;   // the design's minimum before an SE is published
 
 void check(bool ok, const std::string &what)
 {
@@ -40,6 +64,8 @@ void check(bool ok, const std::string &what)
 /// splitmix64 + Box-Muller: the same numbers on every standard library (std::normal_distribution is not specified).
 struct Rng {
     uint64_t s;
+    bool cached = false;
+    double spare = 0.0;
     uint64_t next()
     {
         uint64_t z = (s += 0x9e3779b97f4a7c15ull);
@@ -50,26 +76,57 @@ struct Rng {
     double uniform() { return (double(next() >> 11) + 0.5) * (1.0 / 9007199254740992.0); }   // (0, 1)
     double normal()
     {
-        const double u1 = uniform(), u2 = uniform();
-        return std::sqrt(-2.0 * std::log(u1)) * std::cos(6.283185307179586 * u2);
+        if (cached) {
+            cached = false;
+            return spare;
+        }
+        const double rad = std::sqrt(-2.0 * std::log(uniform())), phi = 6.283185307179586 * uniform();
+        spare = rad * std::sin(phi);
+        cached = true;
+        return rad * std::cos(phi);
     }
 };
 
+enum class Truth { Ramp, TwoTone };
+enum class Pattern { None, Checker, Bricks };
+
 struct Arm {
     const char *name;
-    double code0, code1;             ///< the truth's ramp along x, display codes
+    int size;
+    Truth truth;
+    double code0, code1;             ///< the ramp along x / the two tones, display codes
     double seRef, seEst, seTrue;     ///< relative: the reference's SE, the engine's stated SE, the engine's true noise
-    double offset, block;            ///< relative bias: everywhere, and +- on an 8 x 8 checker
+    double relBias, absBias;         ///< a uniform bias: relative to T; additive, in units of mean T
+    Pattern pattern;
+    int block;                       ///< the checker's block, px
+    double amp;                      ///< the pattern's +- relative bias
+    int rows;                        ///< > 0: the pattern only on the region's top `rows` rows
+    int box;                        ///< the takes' noise box-blurred over box x box px (1 = white)
+    int seeds;                       ///< > 1: a counted sweep of that many seeds, every law expected to pass in each
     bool stale;                      ///< the live scene's key differs by one byte of the light rows
     bool biasOk, outsideOk, structureOk, refused;   ///< what the law must answer
 };
 
+constexpr Truth R = Truth::Ramp, TT = Truth::TwoTone;
+constexpr Pattern NO = Pattern::None, CH = Pattern::Checker, BR = Pattern::Bricks;
+
 const Arm kArms[] = {
-    {"noise", 100, 220, 0.01, 0.01, 0.01, 0.0, 0.0, false, true, true, true, false},
-    {"bias", 100, 220, 0.20, 0.20, 0.20, 0.02, 0.0, false, false, true, true, false},
-    {"structure", 20, 30, 0.001, 0.001, 0.001, 0.0, 0.02, false, true, true, false, false},
-    {"outside", 100, 220, 0.01, 0.01, 0.03, 0.0, 0.0, false, true, false, true, false},
-    {"key", 100, 220, 0.01, 0.01, 0.01, 0.0, 0.0, true, true, true, true, true},
+    {"noise", 256, R, 100, 220, 0.01, 0.01, 0.01, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
+    {"bias", 256, R, 100, 220, 0.20, 0.20, 0.20, 0.02, 0, NO, 0, 0, 0, 1, 1, false, false, true, true, false},
+    {"offset", 256, TT, 60, 220, 0.001, 0.001, 0.001, 0, 0.02, NO, 0, 0, 0, 1, 1, false, false, false, true, false},
+    {"scale", 256, TT, 60, 220, 0.001, 0.001, 0.001, 0.02, 0, NO, 0, 0, 0, 1, 1, false, false, false, true, false},
+    {"structure", 256, R, 20, 30, 0.001, 0.001, 0.001, 0, 0, CH, 8, 0.02, 0, 1, 1, false, true, true, false, false},
+    {"cards", 256, R, 14, 18, 0.001, 0.001, 0.001, 0, 0, BR, 0, 0.03, 0, 1, 1, false, true, true, false, false},
+    {"patch", 256, R, 8, 10, 0.0005, 0.0005, 0.0005, 0, 0, BR, 0, 0.045, 32, 1, 1, false, true, true, false, false},
+    {"quads", 256, R, 14, 18, 0.001, 0.001, 0.001, 0, 0, CH, 2, 0.03, 0, 1, 1, false, true, true, false, false},
+    {"pixels", 256, R, 14, 18, 0.001, 0.001, 0.001, 0, 0, CH, 1, 0.03, 0, 1, 1, false, true, true, false, false},
+    {"outside", 256, R, 100, 220, 0.01, 0.01, 0.03, 0, 0, NO, 0, 0, 0, 1, 1, false, true, false, true, false},
+    {"noise64", 64, R, 100, 220, 0.01, 0.30, 0.30, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
+    {"exact", 256, R, 100, 220, 0.01, 0, 0, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
+    {"exactdark", 256, R, 20, 22, 0.03, 0, 0, 0, 0, NO, 0, 0, 0, 1, 1, false, true, true, true, false},
+    {"key", 256, R, 100, 220, 0.01, 0.01, 0.01, 0, 0, NO, 0, 0, 0, 1, 1, true, true, true, true, true},
+    {"correlated256", 256, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 8, 40, false, true, true, true, false},
+    {"correlated128", 128, R, 100, 220, 0.005, 0.10, 0.10, 0, 0, NO, 0, 0, 0, 8, 40, false, true, true, true, false},
 };
 
 std::vector<RefKeyPart> sceneParts()
@@ -79,38 +136,101 @@ std::vector<RefKeyPart> sceneParts()
     return parts;
 }
 
+/// White noise box-blurred over r x r px (periodic), unit sd: the sum of r^2 unit normals over r.
+std::vector<double> noiseField(Rng &rng, int w, int h, int r)
+{
+    std::vector<double> g(size_t(w) * h), row(size_t(w) * h), o(size_t(w) * h);
+    for (double &v : g) v = rng.normal();
+    if (r == 1) return g;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            double s = 0.0;
+            for (int d = 0; d < r; ++d) s += g[size_t(y) * w + (x + d) % w];
+            row[size_t(y) * w + x] = s;
+        }
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            double s = 0.0;
+            for (int d = 0; d < r; ++d) s += row[size_t((y + d) % h) * w + x];
+            o[size_t(y) * w + x] = s / double(r);
+        }
+    return o;
+}
+
+/// The pattern's sign at each pixel: a checker of `block` px, or bricks 8 px tall and 20-25 px wide, each row of bricks
+/// shifted at random, each brick's sign at random.
+std::vector<double> patternField(const Arm &a, Rng &rng, int w, int h)
+{
+    std::vector<double> p(size_t(w) * h, 0.0);
+    if (a.pattern == Pattern::Checker)
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) p[size_t(y) * w + x] = ((x / a.block + y / a.block) & 1) ? 1.0 : -1.0;
+    if (a.pattern == Pattern::Bricks)
+        for (int y0 = 0; y0 < h; y0 += 8) {
+            int x = -int(rng.next() % 25);
+            while (x < w) {
+                const int width = 20 + int(rng.next() % 6);
+                const double sign = (rng.next() & 1) ? 1.0 : -1.0;
+                for (int y = y0; y < std::min(y0 + 8, h); ++y)
+                    for (int xx = std::max(x, 0); xx < std::min(x + width, w); ++xx) p[size_t(y) * w + xx] = sign;
+                x += width;
+            }
+        }
+    return p;
+}
+
 RefLawInput build(const Arm &a, uint64_t seed)
 {
-    const int w = 256, h = 256;
+    const int w = a.size, h = a.size;
     const size_t N = size_t(w) * h;
     Rng rng{seed};
     RefLawInput in;
-    for (RefPlane *p : {&in.ref, &in.refSe, &in.refHalfA, &in.refHalfB, &in.take1, &in.take2, &in.estSe, &in.halfCode}) {
+    for (RefPlane *p : {&in.ref, &in.refSe, &in.refHalfA, &in.refHalfB, &in.take1, &in.take2, &in.halfCode}) {
         p->w = w;
         p->h = h;
         p->v.assign(N, 0.0);
     }
+    if (a.seEst > 0.0) {
+        in.estSe.w = w;
+        in.estSe.h = h;
+        in.estSe.v.assign(N, 0.0);
+    }
+    in.refBatches = kBatches;
     in.pure.assign(N, 1);
+    std::vector<double> T(N);
+    double meanT = 0.0;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
-            const size_t i = size_t(y) * w + x;
-            const double T = srgbDecode((a.code0 + (a.code1 - a.code0) * x / double(w - 1)) / 255.0);
-            const double ra = T * (1.0 + std::sqrt(2.0) * a.seRef * rng.normal());
-            const double rb = T * (1.0 + std::sqrt(2.0) * a.seRef * rng.normal());
-            const double b = a.offset + a.block * (((x / 8 + y / 8) & 1) ? 1.0 : -1.0);
-            in.refHalfA.v[i] = ra;
-            in.refHalfB.v[i] = rb;
-            in.ref.v[i] = 0.5 * (ra + rb);
-            in.refSe.v[i] = a.seRef * T;
-            in.take1.v[i] = T * (1.0 + b + a.seTrue * rng.normal());
-            in.take2.v[i] = T * (1.0 + b + a.seTrue * rng.normal());
-            in.estSe.v[i] = a.seEst * T;
-            in.halfCode.v[i] = 0.5 * oneCodeAt(in.ref.v[i]);
-            if (x % 37 == 5) {   // an impure pixel: a 10x error the law must never see
-                in.pure[i] = 0;
-                in.take1.v[i] = in.take2.v[i] = 10.0 * T;
-            }
+            const double code = a.truth == Truth::Ramp ? a.code0 + (a.code1 - a.code0) * x / double(w - 1)
+                                                       : ((((x / 64) + (y / 64)) & 1) ? a.code1 : a.code0);
+            T[size_t(y) * w + x] = srgbDecode(code / 255.0);
+            meanT += T[size_t(y) * w + x] / double(N);
         }
+    const std::vector<double> pat = patternField(a, rng, w, h);
+    const std::vector<double> n1 = noiseField(rng, w, h, a.box), n2 = noiseField(rng, w, h, a.box);
+    const double batchSd = a.seRef * std::sqrt(double(kBatches));
+    for (size_t i = 0; i < N; ++i) {
+        double sa = 0.0, sb = 0.0, s2 = 0.0;
+        for (int k = 0; k < kBatches; ++k) {
+            const double m = T[i] * (1.0 + batchSd * rng.normal());
+            (k & 1 ? sb : sa) += m;
+            s2 += m * m;
+        }
+        const double Rm = (sa + sb) / kBatches;
+        in.refHalfA.v[i] = sa / (kBatches / 2);
+        in.refHalfB.v[i] = sb / (kBatches / 2);
+        in.ref.v[i] = Rm;
+        in.refSe.v[i] = std::sqrt(std::max(s2 - kBatches * Rm * Rm, 0.0) / (kBatches - 1) / kBatches);
+        const double b = a.relBias + ((a.rows == 0 || int(i / size_t(w)) < a.rows) ? a.amp * pat[i] : 0.0);
+        in.take1.v[i] = T[i] * (1.0 + b + a.seTrue * n1[i]) + a.absBias * meanT;
+        in.take2.v[i] = T[i] * (1.0 + b + a.seTrue * n2[i]) + a.absBias * meanT;
+        if (!in.estSe.v.empty()) in.estSe.v[i] = a.seEst * T[i];
+        in.halfCode.v[i] = 0.5 * oneCodeAt(Rm);
+        if (int(i % size_t(w)) % 37 == 5) {   // an impure pixel: a 10x error the law must never see
+            in.pure[i] = 0;
+            in.take1.v[i] = in.take2.v[i] = 10.0 * T[i];
+        }
+    }
     std::vector<RefKeyPart> parts = sceneParts();
     in.storedKey = referenceKey(parts);
     if (a.stale) parts[1].bytes[0] ^= 1;
@@ -118,17 +238,55 @@ RefLawInput build(const Arm &a, uint64_t seed)
     return in;
 }
 
-RefLawResult judgeArm(const Arm &a, uint64_t seed)
+void armLine(const Arm &a, const RefLawResult &r)
 {
+    if (r.refused) return;
+    std::printf("arm %s: bias %+.4f %% (bar %.4f), outside %.4f %% (bar %.4f, P %.4f %%), structure %.4f %% (bar %.4f; "
+                "lag %s, C %.3g, its bound %.3g, %ld pairs; tile %d px; fit b %.4f / %.4f), %ld pure\n",
+                a.name, r.bias, r.biasBar, r.outside, r.outsideBar, 100.0 * r.tail, r.structure, r.structureBar,
+                r.lag.c_str(), r.c, r.cBound, r.pairs, r.tile, r.fitB1, r.fitB2, r.n);
+    std::fflush(stdout);
+}
+
+/// One arm: judged once, or (a sweep) once a seed with the reds counted.
+void runArm(const Arm &a, uint64_t seed, bool asReal)
+{
+    if (a.seeds > 1) {
+        int red = 0, judged = 0;
+        for (int s = 0; s < a.seeds; ++s) {
+            const RefLawResult r = judgeAgainstReference(build(a, 1000 + uint64_t(s)));
+            judged += r.refused ? 0 : 1;
+            if (!r.pass()) {
+                ++red;
+                armLine(a, r);
+            }
+        }
+        lawLine((std::string("ref.") + a.name + ".red_seeds").c_str(), red, "x", "==", 0.0);
+        check(judged == a.seeds && red == 0, std::string("sweep ") + a.name + ": every law passes in " +
+                                                 std::to_string(a.seeds - red) + " of " + std::to_string(a.seeds) +
+                                                 " seeds");
+        return;
+    }
     const RefLawResult r = judgeAgainstReference(build(a, seed));
     printReferenceLaws(a.name, r);
-    if (!r.refused)
-        std::printf("arm %s: bias %+.4f %% (bar %.4f), outside %.4f %% (bar %.4f), structure %.4f %% (bar %.4f; C1 %.3g, "
-                    "its bound %.3g), %ld pure, %ld pairs\n",
-                    a.name, r.bias, r.biasBar, r.outside, r.outsideBar, r.structure, r.structureBar, r.c1, r.c1Bar, r.n,
-                    r.pairs);
-    std::fflush(stdout);
-    return r;
+    armLine(a, r);
+    if (asReal) {   // the red-once: this arm judged as a real comparison - every law must pass, nothing refused
+        check(!r.refused, std::string("arm ") + a.name + " is judged (" + (r.refused ? r.why : "keyed") + ")");
+        check(r.biasOk(), std::string("arm ") + a.name + ": BIAS within its bar");
+        check(r.outsideOk(), std::string("arm ") + a.name + ": OUTSIDE within its bar");
+        check(r.structureOk(), std::string("arm ") + a.name + ": STRUCTURE within its bar");
+        return;
+    }
+    if (a.refused) {
+        check(r.refused && r.why == "stale key",
+              std::string("arm ") + a.name + ": a stale key REFUSES the comparison (\"" + r.why + "\")");
+        return;
+    }
+    check(!r.refused, std::string("arm ") + a.name + " is judged");
+    check(r.biasOk() == a.biasOk, std::string("arm ") + a.name + ": BIAS " + (a.biasOk ? "passes" : "FAILS"));
+    check(r.outsideOk() == a.outsideOk, std::string("arm ") + a.name + ": OUTSIDE " + (a.outsideOk ? "passes" : "FAILS"));
+    check(r.structureOk() == a.structureOk,
+          std::string("arm ") + a.name + ": STRUCTURE " + (a.structureOk ? "passes" : "FAILS"));
 }
 
 void keyRules()
@@ -147,8 +305,34 @@ void keyRules()
     check(referenceKey(moved) != k, "the same bytes split between two parts differently give another key");
     RefLawInput in = build(kArms[0], 1);
     in.storedKey.clear();
-    const RefLawResult r = judgeAgainstReference(in);
+    RefLawResult r = judgeAgainstReference(in);
     check(r.refused && r.why == "no key", "a take with no stored key is REFUSED (\"" + r.why + "\")");
+    in = build(kArms[0], 1);
+    in.refBatches = 1;
+    r = judgeAgainstReference(in);
+    printReferenceLaws("one_batch", r);   // a refusal other than the key: `.refused 1 x == 0` fails, `.key` is 1
+    check(r.refused && r.why.rfind("the reference has no two equal halves", 0) == 0,
+          "a reference of one batch is REFUSED (\"" + r.why + "\")");
+    in = build(kArms[0], 1);
+    in.refBatches = 33;
+    r = judgeAgainstReference(in);
+    check(r.refused && r.why.rfind("the reference has no two equal halves", 0) == 0,
+          "a reference of an odd batch count is REFUSED (\"" + r.why + "\")");
+}
+
+/// The Student-t tail against its closed forms: nu = 1 (Cauchy: 1 - 2 atan(x) / pi), nu = 2 (1 - x / sqrt(2 + x^2)), and
+/// the normal's erfc(x / sqrt 2) as nu grows.
+void tailRules()
+{
+    const double pi = 3.14159265358979323846;
+    check(std::fabs(studentTwoSidedTail(3.0, 1) - (1.0 - 2.0 * std::atan(3.0) / pi)) < 1e-14, "the t_1 tail is Cauchy's");
+    check(std::fabs(studentTwoSidedTail(3.0, 2) - (1.0 - 3.0 / std::sqrt(11.0))) < 1e-14, "the t_2 tail is closed form");
+    // the tail's excess over the normal's is phi(x) (x^3 + x) / (2 nu) to first order: 2.5e-5 of the tail at x = 3,
+    // nu = 1e6, so 1e-4 holds it and fails a wrong sum
+    const double big = studentTwoSidedTail(3.0, 1000001), normal = std::erfc(3.0 / std::sqrt(2.0));
+    check(std::fabs(big / normal - 1.0) < 1e-4, "the t tail tends to the normal's (nu 1000001: " + std::to_string(big) +
+                                                    " vs " + std::to_string(normal) + ")");
+    lawLine("ref.t31_tail_at_3", 100.0 * studentTwoSidedTail(3.0, 31), "%");
 }
 
 } // namespace
@@ -161,28 +345,13 @@ int main(int argc, char **argv)
         const uint64_t seed = uint64_t(++armIndex);
         if (only && std::strcmp(only, a.name) != 0) continue;
         ++ran;
-        const RefLawResult r = judgeArm(a, seed);
-        if (only) {   // the red-once: this arm judged as a real comparison - every law must pass, nothing refused
-            check(!r.refused, std::string("arm ") + a.name + " is judged (" + (r.refused ? r.why : "keyed") + ")");
-            check(r.biasOk(), std::string("arm ") + a.name + ": BIAS within its bar");
-            check(r.outsideOk(), std::string("arm ") + a.name + ": OUTSIDE within its bar");
-            check(r.structureOk(), std::string("arm ") + a.name + ": STRUCTURE within its bar");
-            continue;
-        }
-        if (a.refused) {
-            check(r.refused && r.why == "stale key",
-                  std::string("arm ") + a.name + ": a stale key REFUSES the comparison (\"" + r.why + "\")");
-            continue;
-        }
-        check(!r.refused, std::string("arm ") + a.name + " is judged");
-        check(r.biasOk() == a.biasOk, std::string("arm ") + a.name + ": BIAS " + (a.biasOk ? "passes" : "FAILS"));
-        check(r.outsideOk() == a.outsideOk,
-              std::string("arm ") + a.name + ": OUTSIDE " + (a.outsideOk ? "passes" : "FAILS"));
-        check(r.structureOk() == a.structureOk,
-              std::string("arm ") + a.name + ": STRUCTURE " + (a.structureOk ? "passes" : "FAILS"));
+        runArm(a, seed, only != nullptr);
     }
     if (only && ran == 0) check(false, std::string("no arm named ") + only);
-    if (!only) keyRules();
+    if (!only) {
+        keyRules();
+        tailRules();
+    }
     if (g_fail) std::printf("reference.law_arithmetic: FAILED (%d)\n", g_fail);
     else std::printf("reference.law_arithmetic: PASSED\n");
     return g_fail ? 1 : 0;
