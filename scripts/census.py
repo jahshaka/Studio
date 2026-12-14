@@ -17,11 +17,21 @@ is RED). THE QUANTITIES are the lines of the ceiling file
 THE COUNT: per quantity, the DISTINCT names tagged for it (one estimator tagged at two sites counts once).
     LAW census.<quantity> <n> x
     LAW census.excess <sum of max(n - 1, 0)> x        (E1 holds at excess 0)
-THE COMPLETENESS (so an untagged estimator cannot hide): every engine shader (irisgl/engine src/ .comp/.glsl, media/
-.glsl/.any) that INCLUDES THE RAY SEAM (jah_rq.glsl, through any chain of #include: the only way to trace,
-source.ray_seam) or NAMES A STORE (the pixel's pass textures - the registers of kExtraPassSlots, read from OgreFog.cpp's
-table -, the cards' layers, the voxel cascades' volumes, the field's atlases: STORES below) carries a tag or an exemption
-itself, or (staged media) is covered by one. A file in scope with neither: UNTAGGED, RED.
+THE COMPLETENESS (so an untagged estimator cannot hide; the lead's ruling 2026-12-14): EVERY ENGINE SHADER SOURCE OF
+OURS carries a tag or a one-line stated exemption itself, or (a staged file) is covered by one at its host. THE SET, by
+directory and extension:
+    irisgl/engine/src/**    .comp .glsl .vert .frag    (the ray jobs and their includes, the Atom draws, the parity halves)
+    irisgl/engine/media/**  .glsl .any .hlsl .metal    (our Hlms media and pieces, Photon's compute and visualizers)
+A file of the set with neither: UNTAGGED, RED - whatever it does: a new piece reading a new cache, a store under another
+name, a call into a seam-built library are each a new file, and each reds until its author marks it. Each UNTAGGED line
+says what the census sees the file do: it TRACES (includes the ray seam jah_rq.glsl through any chain of #include - the
+only way to trace, source.ray_seam - or is a generated piece built from such a file) and / or it BINDS (it declares a
+sampled image, a storage image or a buffer - by the declaration's syntax, never by the variable's name - or names one of
+the pass textures the host binds, the registers of OgreFog.cpp's kExtraPassSlots table).
+THE KNOWN LIMIT: the census counts estimators by file, store binding and trace; a second estimator added as plain code
+inside a file already marked (a new function in a tagged kernel, an exempted kernel that starts shading) is caught by the
+final read and by the reference's law (E2: its answer would disagree), not by this count (the final read's evasions (d)
+and (e), the lead repo's spikes/photon-s0b/final-read-7c31f161c/evade.txt).
 THE READING IS CHECKED (ray_seam.py's way): each scope reads at least its FLOOR of files (a wrong path reads nothing and
 would pass); lowered in the same commit only when the files really went.
 
@@ -29,7 +39,11 @@ would pass); lowered in the same commit only when the files really went.
 commit, so the numbers only FALL - RED until it is lowered), no UNTAGGED, no unknown quantity, no tag outside a comment, no
 cover of a missing or non-staged file, every scope at its floor. Last line `source.estimator_census: PASSED|FAILED (<n>)`.
 The self-test runs first under --check, always: a fake tree fed each violation must red, and its clean form pass.
-usage: census.py <source-root> [--check]
+--write: the ceilings rewritten from the measured counts (tests/hygiene/engine_headers.py's mechanism, URGENT #256: A
+CEILING RISES ONLY WITH ITS REASON): a FALL is written freely; a RISE only when `--rise "<quantity>: <why>"` names it, and
+the line it prints, `CEILING-RISE: tests/hygiene/estimator_census.txt <quantity> <old> -> <new>: <why>`, goes in the
+commit's message (the land gate's to read); an unnamed rise: exit 2, nothing written, the --rise to add printed.
+usage: census.py <source-root> [--check | --write [--rise "<quantity>: <why>"]...]
 """
 import os
 import re
@@ -42,25 +56,22 @@ MEDIA = ENGINE + '/media'
 CEILINGS = 'tests/hygiene/estimator_census.txt'
 FOG = ENGINE + '/src/OgreFog.cpp'
 SEAM = 'jah_rq.glsl'
-SHADER_SRC = ('.comp', '.glsl')
-SHADER_MEDIA = ('.glsl', '.any')
-TAGGED = ('.comp', '.glsl', '.any', '.cpp', '.h')
-# THE FLOORS: the files each scope read at irisgl 11cc29ac7 (PHOTON-S0B d): the seam's includers, the store's readers,
-# the files the tags are read from, the generated pieces irisgl/engine/CMakeLists.txt stages.
-FLOORS = {'seam': 24, 'store': 32, 'read': 430, 'generated': 20}
-# THE STORES (beside kExtraPassSlots' registers): the names their readers declare them by (rq side and media side).
-STORES = [
-    ('cards', r'\bjahCard\w*Layer\b|\bcard(?:Radiance|Indirect|Gather|Flat|Emissive|SunVis|MoverVis|Albedo|Normal|'
-              r'Specular|ShadowRough|Open|Depth)\b'),
-    ('voxels', r'\bvoxel(?:Half|HalfDirect|X|Y|Z|CovP|CovN|PosP|PosN|DirX|DirY|DirZ)\b|\bvctProbe\w*\b|\bhalfStore\w*\b|'
-               r'\blightVoxel\b'),
-    ('field', r'\bfield(?:Irrad|Irradiance|Depth)\b|\bifd(?:Colour|Depth|Tex)\b|\birradianceField\w*\b'),
-]
+SHADER_SRC = ('.comp', '.glsl', '.vert', '.frag')
+SHADER_MEDIA = ('.glsl', '.any', '.hlsl', '.metal')
+TAGGED = ('.comp', '.glsl', '.vert', '.frag', '.any', '.cpp', '.h')
+# THE FLOORS: the files each scope read (PHOTON-S0B d, the second final read's rework): the set, the seam's includers,
+# the files that bind data, the files the tags are read from, the generated pieces irisgl/engine/CMakeLists.txt stages.
+FLOORS = {'set': 230, 'seam': 24, 'binds': 122, 'read': 435, 'generated': 23}
+# A BINDING, by its declaration's syntax: a GLSL sampler / texture / image uniform (Hlms's vulkan_layout( ogre_t... )
+# included), a buffer block, an HLSL / Metal texture or buffer parameter.
+BINDING = re.compile(r'\buniform\s+(?:\w+\s+)*?[iu]?(?:sampler|texture|image)\w*\s+\w+|\bbuffer\s+\w+\s*\{|'
+                     r'\b(?:Texture|RWTexture|Buffer|RWBuffer|StructuredBuffer|RWStructuredBuffer)\w*\s*<|'
+                     r'\btexture\w*\s*<[^>]*>\s*\w+\s*\[\[|\bdevice\s+\w+\s*\*')
 SLOT = re.compile(r'\{\s*"jah_\w+"\s*,\s*"(\w+)"\s*\}')
 TAG = re.compile(r'JAH_ESTIMATE\(\s*([^,()\s]+)\s*,\s*([^,()\s]+)\s*\)([^\n]*)')
 NOT = re.compile(r'JAH_NOT_ESTIMATE\(\s*([^()\n]+?)\s*\)([^\n]*)')
 ENGINE_CMAKE = ENGINE + '/CMakeLists.txt'
-GEN_BLOCK = re.compile(r'-DPIECE=\w+(.*?)-P\s', re.S)
+GEN_BLOCK = re.compile(r'-D(?:PIECE=\w+|RAW=1)(.*?)-P\s', re.S)   # a wrapped piece, or a RAW concatenation
 GEN_OUT = re.compile(r'-DOUT=\$\{JAHSHAKA_MEDIA_DIR\}/(\S+)')
 GEN_IN = re.compile(r'-DIN\d+=\$\{(\w+)\}/(\S+)')
 GEN_VARS = {'JAH_VOXEL_READER_INCLUDE': ENGINE + '/src/rayquery/include', 'CMAKE_CURRENT_SOURCE_DIR': ENGINE}
@@ -104,8 +115,7 @@ def census(root):
     slots = SLOT.findall(read(root, FOG))
     if not slots:
         errors.append('%s: no kExtraPassSlots row read' % FOG)
-    store = re.compile('|'.join([r'\b(?:%s)\b' % '|'.join(map(re.escape, slots))] + [rx for _, rx in STORES])
-                       if slots else '|'.join(rx for _, rx in STORES))
+    passTex = re.compile(r'\b(?:%s)\b' % '|'.join(map(re.escape, slots))) if slots else None
 
     shaders = walk(root, ENGINE + '/src', SHADER_SRC) + walk(root, MEDIA, SHADER_MEDIA)
     text = {p: read(root, p) for p in shaders}
@@ -125,7 +135,7 @@ def census(root):
             if SEAM in inc or any(q in seam for b in inc for q in by_base.get(b, [])):
                 seam.add(p)
                 grew = True
-    stored = {p for p in shaders if store.search(code[p])}
+    binds = {p for p in shaders if BINDING.search(code[p]) or (passTex and passTex.search(code[p]))}
 
     # THE GENERATED PIECES: irisgl/engine/CMakeLists.txt concatenates src files into staged media (-DPIECE ... -DOUT=
     # ${JAHSHAKA_MEDIA_DIR}/<file> -DIN<k>=<var>/<file> ... -P): each is a staged file of its own (in scope by its inputs:
@@ -149,8 +159,8 @@ def census(root):
         body = ''.join(code.get(i, '') for i in ins)
         if any(os.path.basename(i) == SEAM or i in seam for i in ins):
             seam.add(g)
-        if store.search(body):
-            stored.add(g)
+        if BINDING.search(body) or (passTex and passTex.search(body)):
+            binds.add(g)
 
     # THE TAGS: every tagged-kind file of irisgl/engine's src, include and media.
     tagged_files = []
@@ -204,14 +214,15 @@ def census(root):
                             continue
                     covered.setdefault(target, []).append(site)
     untagged = []
-    for p in sorted(seam | stored):
+    for p in sorted(set(shaders) | (set(generated) & (seam | binds))):
         if p in marked or ((p.startswith(MEDIA + '/') or p in inputs) and p in covered):
             continue
-        why = ' and '.join(w for w, s in (('includes the ray seam', seam), ('names a store', stored)) if p in s)
-        untagged.append((p, why))
+        does = [w for w, s in (('TRACES', seam), ('BINDS', binds)) if p in s]
+        untagged.append((p, 'an engine shader source' + (' that ' + ' and '.join(does) if does else '')))
     counts = {q: len({n for (qq, n) in estimators if qq == q}) for q in ceilings}
     return {'counts': counts, 'estimators': estimators, 'untagged': untagged, 'errors': errors,
-            'scopes': {'seam': len(seam), 'store': len(stored), 'read': len(tagged_files), 'generated': len(generated)},
+            'scopes': {'set': len(shaders), 'seam': len(seam), 'binds': len(binds), 'read': len(tagged_files),
+                       'generated': len(generated)},
             'ceilings': ceilings}
 
 
@@ -220,7 +231,7 @@ def report(r, check, floors):
     for (q, n), sites in sorted(r['estimators'].items()):
         print('ESTIMATE %s %s %s' % (q, n, ', '.join(sites)))
     for p, why in r['untagged']:
-        print('UNTAGGED %s: %s, and carries no JAH_ESTIMATE / JAH_NOT_ESTIMATE (nor a cover, for staged media)' % (p, why))
+        print('UNTAGGED %s: %s, and carries no JAH_ESTIMATE / JAH_NOT_ESTIMATE (nor a cover, for a staged file)' % (p, why))
         fails.append('untagged ' + p)
     for e in r['errors']:
         print('RED ' + e)
@@ -261,9 +272,10 @@ FAKE = {
                   '            -DIN0=${JAH_VOXEL_READER_INCLUDE}/jah_rq.glsl\n'
                   '            -DIN1=${JAH_VOXEL_READER_INCLUDE}/jah_lamp.glsl\n            -P "${WRAP}")\n',
     ENGINE + '/src/rayquery/include/jah_lamp.glsl': '#include "jah_rq.glsl"\nvoid lamp() {}\n',
-    ENGINE + '/src/OgreLamp.cpp': '// JAH_NOT_ESTIMATE( a lamp ) covers Hlms/Lamp_piece_ps.any, src/rayquery/include/jah_lamp.glsl\n',
+    ENGINE + '/src/OgreLamp.cpp': '// JAH_NOT_ESTIMATE( a lamp ) covers Hlms/Lamp_piece_ps.any, src/rayquery/include/jah_lamp.glsl\n'
+                                  '// JAH_NOT_ESTIMATE( the seam ) covers src/rayquery/include/jah_rq.glsl\n',
 }
-FAKE_FLOORS = {'seam': 3, 'store': 2, 'read': 6, 'generated': 1}
+FAKE_FLOORS = {'set': 7, 'seam': 3, 'binds': 2, 'read': 6, 'generated': 1}
 
 
 def self_test():
@@ -290,7 +302,13 @@ def self_test():
             ENGINE + '/src/rayquery/include/jah_lamp.glsl': '// JAH_NOT_ESTIMATE( lamp )\n#include "jah_rq.glsl"\n'}, 1),
         ('a src cover of a file no piece stages', {ENGINE + '/src/OgreLamp.cpp':
             '// JAH_NOT_ESTIMATE( a lamp ) covers Hlms/Lamp_piece_ps.any, src/rayquery/include/jah_lamp.glsl, '
-            'src/rayquery/rq_a.comp\n'}, 1),
+            'src/rayquery/rq_a.comp\n// JAH_NOT_ESTIMATE( the seam ) covers src/rayquery/include/jah_rq.glsl\n'}, 1),
+        ('a shader that neither traces nor binds, unmarked (the set: every file)',
+         {ENGINE + '/src/rayquery/include/jah_plain.glsl': 'vec3 jahPlain() { return vec3( 0.0 ); }\n'}, 1),
+        ('a store bound under a new name, unmarked (binds: by the declaration)',
+         {MEDIA + '/Hlms/Alias_piece_ps.any': 'vulkan_layout( ogre_t5 ) uniform texture2DArray cardsAll;\n'}, 1),
+        ('a staged seam uncovered (the seam is a generated piece\'s input)', {ENGINE + '/src/OgreLamp.cpp':
+            '// JAH_NOT_ESTIMATE( a lamp ) covers Hlms/Lamp_piece_ps.any, src/rayquery/include/jah_lamp.glsl\n'}, 1),
     ]
     bad = 0
     for what, change, want in cases:
@@ -319,12 +337,75 @@ def self_test():
     return bad
 
 
+def write(root, argv):
+    """--write (the header): exit 0 written, 2 refused"""
+    why = {}
+    for i, a in enumerate(argv):
+        if a == '--rise' and i + 1 < len(argv) and ':' in argv[i + 1]:
+            q, _, w = argv[i + 1].partition(':')
+            why[q.strip()] = w.strip()
+    r = census(root)
+    old, new = r['ceilings'], r['counts']
+    rises = [(q, old[q], new[q]) for q in old if new[q] > old[q]]
+    owed = [x for x in rises if x[0] not in why]
+    if owed:
+        print('census.py REFUSED (exit 2, nothing written): %d ceiling(s) RISE with no reason given - a new estimator of a '
+              'quantity is named in its own commit:' % len(owed))
+        for q, a, b in owed:
+            print('  --rise "%s: <the estimator added and why a second answer is right>"   (%d -> %d)' % (q, a, b))
+        return 2
+    lines = read(root, CEILINGS).splitlines()
+    out = [(('%s %d' % (s.split()[0], new[s.split()[0]])) if s.split('#', 1)[0].strip() else s) for s in lines]
+    with open(os.path.join(root, CEILINGS), 'w') as f:
+        f.write('\n'.join(out) + '\n')
+    for q, a, b in rises:
+        print('CEILING-RISE: %s %s %d -> %d: %s' % (CEILINGS, q, a, b, why[q]))
+    print('census.py: %s written' % CEILINGS)
+    return 0
+
+
+def write_test():
+    """the --write door on the fake tree: an unnamed rise refused and nothing written; named, written with its line; a fall
+    written freely"""
+    d = tempfile.mkdtemp(prefix='census-write-')
+    try:
+        for rel, body in {**FAKE, ENGINE + '/src/rayquery/rq_d.comp': '// JAH_ESTIMATE( pixel.diffuse, field )\n'}.items():
+            os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+            with open(os.path.join(d, rel), 'w') as f:
+                f.write(body)
+        import io
+        import contextlib
+        o = [io.StringIO() for _ in range(3)]
+        with contextlib.redirect_stdout(o[0]):
+            r0 = write(d, ['--write'])
+        a0 = read(d, CEILINGS)
+        with contextlib.redirect_stdout(o[1]):
+            r1 = write(d, ['--write', '--rise', 'pixel.diffuse: a toy third answer'])
+        a1 = read(d, CEILINGS)
+        os.remove(os.path.join(d, ENGINE + '/src/rayquery/rq_d.comp'))
+        os.remove(os.path.join(d, ENGINE + '/src/rayquery/rq_b.comp'))
+        with contextlib.redirect_stdout(o[2]):
+            r2 = write(d, ['--write'])
+        a2 = read(d, CEILINGS)
+        ok = (r0 == 2 and a0 == FAKE[CEILINGS] and '--rise "pixel.diffuse:' in o[0].getvalue() and r1 == 0
+              and 'pixel.diffuse 3' in a1 and a1.startswith('# quantity ceiling')
+              and 'CEILING-RISE: %s pixel.diffuse 2 -> 3: a toy third answer' % CEILINGS in o[1].getvalue()
+              and r2 == 0 and 'pixel.diffuse 1' in a2 and 'CEILING-RISE' not in o[2].getvalue())
+    finally:
+        shutil.rmtree(d)
+    print('  self-test %s: a ceiling rises only with its reason (unnamed refused, exit %d; named, written with its '
+          'CEILING-RISE line, exit %d; a fall written freely, exit %d)' % ('ok  ' if ok else 'FAIL', r0, r1, r2))
+    return 0 if ok else 1
+
+
 def main(argv):
     if len(argv) < 2 or argv[1].startswith('-'):
         print(__doc__)
         return 2
     root, check = os.path.abspath(argv[1]), '--check' in argv[2:]
-    bad = self_test() if check else 0
+    if '--write' in argv[2:]:
+        return write(root, argv[2:])
+    bad = (self_test() + write_test()) if check else 0
     fails = report(census(root), check, FLOORS)
     if not check:
         return 0

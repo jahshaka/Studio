@@ -998,8 +998,9 @@ jah_no_display(source.ray_seam)
 # source.estimator_census (PHOTON-REBUILD S0 (d), exit law E1: no quantity has more than one answer): scripts/census.py
 # counts the `JAH_ESTIMATE( <quantity>, <name> )` comment tags per quantity and holds each count EQUAL to its line in
 # estimator_census.txt (the one list of the quantities; its numbers only fall: over = a new estimator, under = lower the
-# line in the same commit); every engine shader that includes the ray seam or names a store carries a tag or a
-# JAH_NOT_ESTIMATE (a staged media file: covered by its host's tag); each scope at its floor. Its self-test first.
+# line in the same commit; a rise needs its commit's CEILING-RISE line); EVERY engine shader source of ours (the set by
+# directory and extension, in the script's header) carries a tag or a JAH_NOT_ESTIMATE (a staged file: covered by its
+# host's tag); each scope at its floor. Its self-test first.
 add_test(NAME source.estimator_census
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/scripts/census.py" "${CMAKE_SOURCE_DIR}" --check)
 set_tests_properties(source.estimator_census PROPERTIES TIMEOUT 60 LABELS "hygiene")
