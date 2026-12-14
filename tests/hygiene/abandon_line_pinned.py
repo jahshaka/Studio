@@ -97,13 +97,16 @@ def wrappers(rows_text, build):
 
 
 def fake_engine(d, fmt):
-    """A fake engine in <d>: each run prints the engine's line with its own count (1, 2, ...) and exits 0."""
+    """A fake engine in <d>: each run prints the engine's line with its own count (1, 2, ...) and exits 0 - on STDERR
+    when run `--mcp`, as jahengine is: its fd 1 is the protocol's and the process's other stdout goes to stderr
+    (irisgl/engine/jahengine/main.cpp, mcp::claimProtocolFd; mcp.engine_session lost its server's line there)."""
     cnt = os.path.join(d, "runs")
     open(cnt, "w").close()
     line = fmt.replace("\\n", "").replace("%u", "$n")
     exe = os.path.join(d, "fake-engine")
     with open(exe, "w") as f:
-        f.write("#!/bin/sh\necho run >> '%s'\nn=$(wc -l < '%s' | tr -d ' ')\nprintf '%%s\\n' \"%s\"\nexit 0\n"
+        f.write("#!/bin/sh\necho run >> '%s'\nn=$(wc -l < '%s' | tr -d ' ')\n"
+                "case \" $* \" in *' --mcp '*) exec 1>&2 ;; esac\nprintf '%%s\\n' \"%s\"\nexit 0\n"
                 % (cnt, cnt, line.replace('"', '\\"')))
     os.chmod(exe, 0o755)
     return exe, cnt

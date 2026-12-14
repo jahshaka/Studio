@@ -15,7 +15,12 @@ THE LAWS:
      writes an all-opaque picture as RGB, whose alpha is 255 by the PNG's own rule - the IDATs inflated by the standard
      library's zlib, the five PNG filters undone here) to engine.picture.bytes EXACTLY;
   E3 `jahengine --script` runs THE SAME CALLS as JavaScript (a scratch .js written in the row's dir) and prints its picture's
-     hash: THE TWO HASHES ARE EQUAL (the MCP door draws what the script door draws);
+     hash: THE TWO HASHES ARE EQUAL (the MCP door draws what the script door draws). IT RUNS FIRST AND JOINS ITS BUILDS:
+     after its hash, engine.shaders.wait - bounded by the builds' own ends (an event), ~0 on a warm cache. A ray build
+     launched for a consumer these 90 frames never call (the cards' gather, started WITH the reflection: OgreRayQuery.cpp
+     aheadReady's (D)) is joined by nothing else, and the process's join-free exit (abandonAhead) stores nothing of it;
+     the MCP door cannot join (engine.shaders.wait is engine-wide: an outside client is refused it), so the script's
+     join stores the compile in jahengine's driver cache BEFORE the server boots on it (spikes/relight-a/prime/);
   E4 the server exits 0 at stdin's end (L13).
 It PRINTS the PNG's bytes and the alpha's min and max. ITS SELF-TEST FIRST: the decoder on PNGs this file writes with
 each of the five filters, in colour types 6 and 2 (a decode equal to the source; type 2's with alpha 255), and one flipped
@@ -225,6 +230,9 @@ class Server:
         rc = self.p.wait()   # bounded by the server's own exit at stdin's end (L13); the row's ctest TIMEOUT above it
         self.err.close()
         pass_abandoned(rest.decode(errors="replace"))
+        # ...and its STDERR: `--mcp` claims fd 1 for the protocol and sends the process's other stdout there
+        # (irisgl/engine/jahengine/main.cpp, mcp::claimProtocolFd) - the engine's abandon line included
+        pass_abandoned(read_text(self.err.name))
         return rc
 
 
@@ -277,6 +285,7 @@ engine.frames(89);
 const shot = engine.view.readPixels({view});
 host.check({ok: shot.width === %d && shot.height === %d, what: "the picture reads back " + shot.width + " x " + shot.height});
 console.log("SCRIPT HASH " + engine.picture.hash(shot.picture));
+engine.shaders.wait();   // every ray build in flight joined, so its compile is stored (mcp_engine_session.py: E3)
 """ % (W, H, W, H)
 
 
@@ -303,6 +312,27 @@ def main():
     shutil.rmtree(root, ignore_errors=True)
     os.makedirs(root)
     env = {k: v for k, v in os.environ.items() if k != "DISPLAY"}   # NO DISPLAY: the server needs none
+
+    # THE SCRIPT DOOR FIRST: its run joins its ray builds (E3 above), so the server boots on their stored compiles
+    js = os.path.join(root, "same_calls.js")
+    with open(js, "w") as f:
+        f.write(SCRIPT)
+    script_out = script_err = ""
+    script_hash = None
+    try:
+        run = subprocess.run([jahengine, "--script", js, "--name", ROW + ".script"], capture_output=True, text=True,
+                             errors="replace", env=env, cwd=root)
+        script_out, script_err = run.stdout, run.stderr
+        pass_abandoned(script_out)
+        for line in script_out.splitlines():
+            if line.startswith("SCRIPT HASH "):
+                script_hash = line.split()[-1]
+        law(run.returncode == 0 and script_hash is not None,
+            f"the same calls as a script ran to their verdict (exit {run.returncode}; its last line: "
+            f"{(script_out.strip().splitlines() or ['(none)'])[-1]})")
+    except Exception as e:
+        law(False, f"the same calls as a script: {type(e).__name__}: {e}")
+
     s = Server(jahengine, root, env)
     try:
         shot = build(s)
@@ -336,25 +366,6 @@ def main():
     except Exception as e:
         rc = f"{type(e).__name__}: {e}"
     law(rc == 0, f"E4: the server exits {rc} at stdin's end (0 owed)")
-
-    js = os.path.join(root, "same_calls.js")
-    with open(js, "w") as f:
-        f.write(SCRIPT)
-    script_out = script_err = ""
-    script_hash = None
-    try:
-        run = subprocess.run([jahengine, "--script", js, "--name", ROW + ".script"], capture_output=True, text=True,
-                             errors="replace", env=env, cwd=root)
-        script_out, script_err = run.stdout, run.stderr
-        pass_abandoned(script_out)
-        for line in script_out.splitlines():
-            if line.startswith("SCRIPT HASH "):
-                script_hash = line.split()[-1]
-        law(run.returncode == 0 and script_hash is not None,
-            f"the same calls as a script ran to their verdict (exit {run.returncode}; its last line: "
-            f"{(script_out.strip().splitlines() or ['(none)'])[-1]})")
-    except Exception as e:
-        law(False, f"the same calls as a script: {type(e).__name__}: {e}")
     law(mcp_hash is not None and mcp_hash == script_hash,
         f"E3: THE TWO HASHES ARE EQUAL: the MCP session's {mcp_hash}, the script's {script_hash}")
     if failures:   # K2: a red at the card check has both children's own words to read (a killed row keeps what it printed)

@@ -1054,8 +1054,9 @@ jah_no_display(engine.png_pixels)
 # cache outdated, not loaded") and every ray pipeline went to the driver's compiler: TIMEOUT 60.1 s twice on G1-TRAIN's
 # check, nothing stored. The cold-on boot (scripts/warm-app-cache.sh, tests/support/warm_cold_rows.sh) runs THIS command
 # once, UNCAPPED, the driver's per-executable disk cache ON: the same driver, so the same displayless children; its end is
-# the driver's own (the lockstep frames join the ray compiles before readPixels answers), and it stores jahengine's
-# pipelines in the box's driver cache, which this capped run then reads. No shared engine cache, no wrapper.
+# the driver's own (the script door, run first, joins every ray build by engine.shaders.wait - a build whose consumer the
+# 90 frames never call is joined by nothing else: the cards' gather, RELIGHT-A's prime ABANDONED, spikes/relight-a/prime/),
+# and it stores jahengine's pipelines in the box's driver cache, which this capped run then reads. No shared engine cache.
 jah_gpu_row(mcp.engine_session CLASS engine FRAMES 180
          COLD "its law boots without a display: the shared cache is a displayed boot's (another pipelineCacheUUID), so its pipelines are primed displayless by the cold-on boot into the driver's cache"
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/mcp_engine_session.py" $<TARGET_FILE:jahengine>
