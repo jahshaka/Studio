@@ -517,4 +517,15 @@ if(TARGET jahlab)
                 ${CMAKE_CURRENT_BINARY_DIR}/work/walk_real_change_step
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.walk_real_change.step PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.mirror_edge_true (OLDWAYS-O7; the lead's ruling (c): the desktop law of the design's two-eyes test, the
+    # stereo row the VR stage's) - A MATERIAL MIRROR's REFLECTED EDGE SITS AT THE MIRRORED GEOMETRY's PROJECTION WITHIN
+    # ONE TRACE TEXEL: jahlab's flat-mirror at Epic, 480x270, the GI at rest, the AA's input; every panel pixel's reflected
+    # checker square in closed form, the pixels more than one texel off every reflected edge on their square's side of the
+    # tile's midpoint - 0 misplaced (mirror_edge_true.sh / .py say the law and its control). FRAMES from the run.
+    jah_gpu_row(rtreflect.mirror_edge_true CLASS engine FRAMES 174
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/mirror_edge_true.sh $<TARGET_FILE:jahlab>
+                ${CMAKE_CURRENT_BINARY_DIR}/work/mirror_edge_true
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.mirror_edge_true PROPERTIES TIMEOUT 60 LABELS "engine")
+    jah_builds(none ROWS rtreflect.mirror_edge_true)   # (jahlab, its command's binary, alone)
 endif()
