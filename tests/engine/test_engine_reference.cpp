@@ -1,5 +1,5 @@
-// engine.reference_furnace / _lamp_plane / _mirror / _seeds / _cull / _back_face / _sky (PHOTON-REBUILD S0 a3;
-// SPECS/team/architect/DESIGN-photon-S0.md § 5 "a3") - THE REFERENCE AGAINST CLOSED FORMS. Scene::reference
+// engine.reference_furnace / _lamp_plane / _mirror / _seeds / _streams / _cull / _back_face / _sky (PHOTON-REBUILD S0
+// a3, a4; SPECS/team/architect/DESIGN-photon-S0.md § 5) - THE REFERENCE AGAINST CLOSED FORMS. Scene::reference
 // (rq_reference.comp, a plain path tracer over the scene's own TLAS and tables) on scenes whose radiance is known exactly;
 // one row a proof, a 64 x 64 picture, 32 batches of 64 paths a pixel.
 // THE LAW OF A PICTURE, for an estimate E_i of a known L_i with its published SE_i, over the N judged pixels of ONE
@@ -45,6 +45,16 @@
 //                fourth moment) - THE SE IS HONEST; (ii) THE VARIANCE LAW: a batch mean of n paths has variance
 //                sigma^2 / n, so sum SE_C^2 / sum SE_A^2 = 64 / 16 = 4 (each SE^2 unbiased), within 6 sqrt(2 x 2 / 31 / N)
 //                (each sum's relative spread sqrt(2 / 31 / N), two sums, 4 sd x 1.5 for the batch means' kurtosis).
+//   streams    - THE PIXELS ARE INDEPENDENT (S0 a4 (1): every random number a hash of its whole key, jah_ref_random.glsl):
+//                the furnace K = 64 times at seeds 100..163 (16 paths a batch). Each take's PICTURE-WIDE error
+//                z_k = sum_i (E_i - L) / sqrt(sum_i (SE_i^2 + (eps L)^2)) over all N = 4096 pixels (L = 0.5 at every one,
+//                edges included). If the pixels' errors are independent, var(sum) = sum var_i, which sum SE_i^2 estimates
+//                unbiased with N x 31 degrees of freedom (its own error 0.4 %): z_k is a standard normal (a sum of 4096
+//                x 512 paths), so the mean of z_k^2 over K is 1 within 3 sqrt(2 / K) = 0.53 (the chi-square of K, 3 sd).
+//                Pixels that share streams add their covariances: a share f of pixels in twin pairs whose paths agree
+//                (a furnace's path value is a function of its random numbers alone) gives E[z^2] = 1 + f - the
+//                picture-wide SE would be understated. (a3's state shared at f = N x 2048 / 2^32 = 0.002 here, under
+//                this row's reach: engine.reference_stream_keys counts it on the keys at 1080p.)
 //   cull       - THE CAMERA VERTEX's CULL (the lead's ruling (4)): the camera inside a cube C (albedo 0.5, emitting 0.25)
 //                with a wall W emitting 3.0 (albedo 0) beyond it. C Back-culled: every camera ray passes C's back face
 //                as the raster does and sees W: L = 3.0 exactly. C TwoSided: C's inside is drawn and shades, a
@@ -62,7 +72,7 @@
 // RED ONCE (spikes/photon-s0a3/red-once/<row>.txt): furnace - the roulette's survivor left undivided; lamp_plane - the
 // NEE's cosine dropped; mirror - the metal's F0 taken as the dielectric 0.04; seeds - the batch left out of the path's
 // stream (every batch the same: SE 0); cull - the camera vertex's cull test removed; back_face - the later vertex's
-// block removed; sky - the escape count removed.
+// block removed; sky - the escape count removed; streams (spikes/photon-s0a4/red-once/) - the pixel left out of the key.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Reference.h"
 #include "jahshaka/engine/Sky.h"
@@ -317,6 +327,38 @@ int main(int argc, char **argv)
                   "seeds: (ii) sum SE^2 at 16 paths / at 64 = %.4f, 4 within %.2f %% - the variance falls as 1 / n",
                   ratio, 100.0 * rband);
         }
+    } else if (mode == "streams") {
+        furnaceScene(scene, 0.5f, 0.25f);
+        enginetest::frames(e, 2);
+        constexpr unsigned kTakes = 64;
+        const double L = 0.25 / (1.0 - 0.5);
+        double sumZ2 = 0.0;
+        unsigned takes = 0;
+        const auto t0 = std::chrono::steady_clock::now();
+        for (unsigned k = 0; k < kTakes; ++k) {
+            ReferenceAnswer a;
+            if (!scene->reference(question(kFurnaceCam, 100u + k, 16u), a) || !a.refusals.empty()) {
+                CHECK(false, "streams: take %u answered and not refused (%s;%s)", k, e->lastError().c_str(),
+                      refusalsOf(a).c_str());
+                break;
+            }
+            double sumD = 0.0, sumS2 = 0.0;
+            for (size_t i = 0; i < size_t(kSize) * kSize; ++i) {
+                const double se = seOf(a, i, 0);
+                sumD += meanOf(a, i, 0) - L;
+                sumS2 += se * se + (kEps * L) * (kEps * L);
+            }
+            const double z = sumD / std::sqrt(sumS2);
+            sumZ2 += z * z;
+            ++takes;
+        }
+        const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        const double meanZ2 = takes ? sumZ2 / takes : 0.0, band = 3.0 * std::sqrt(2.0 / kTakes);
+        std::printf("streams: %u takes of the 64 x 64 furnace, 32 batches of 16 paths: %.3f s WALL\n", takes, sec);
+        std::printf("LAW reference.streams.picture_z2 %.4f x (want 1 within %.4f)\n", meanZ2, band);
+        CHECK(takes == kTakes && std::fabs(meanZ2 - 1.0) <= band,
+              "streams: the picture-wide mean's error over its pixels' SEs combined, mean z^2 %.4f over %u takes, 1 "
+              "within %.4f - the pixels are independent", meanZ2, takes, band);
     } else if (mode == "lamp_plane") {
         const float rho = 0.5f, I = 4.0f, R = 50.0f;
         planeScene(scene, rho);
@@ -495,7 +537,7 @@ int main(int argc, char **argv)
             judgeConstant(s, 0.25 / (1.0 - 0.5), "sky_sealed");
         }
     } else {
-        std::printf("usage: test_engine_reference furnace|seeds|lamp_plane|mirror|cull|back_face|sky\n");
+        std::printf("usage: test_engine_reference furnace|seeds|streams|lamp_plane|mirror|cull|back_face|sky\n");
         return 2;
     }
     const std::string name = "engine.reference_" + mode;
