@@ -107,8 +107,12 @@
 //     (20 of 20 on a ramp and a two-tone), and on frozen takes. NOT seen, by construction: an error independent from pixel
 //     to pixel (OUTSIDE's), a whole-region block (a constant: BIAS's), a pattern proportional to the truth (the fit's:
 //     BIAS's), anything under the 1 % floor, and a pattern under its noise's bound: bar = sqrt(4 SE(C)) / mean R, about
-//     sigma x sqrt(4 sqrt(sum rho^2 / pairs)) - 2.9 % for 10 % 8-px correlated noise at 256^2, so the cards at 3 % are
-//     then seen in about half the seeds (7 to 13 of 20): a row that must see a 3 % pattern takes less noise.
+//     sigma x sqrt(4 sqrt(sum rho^2 / pairs)) - 2.9 % for 10 % 8-px correlated noise at 256^2.
+//     THE LAW's REACH (the third final read's measurement, the lead repo's spikes/photon-s0b/final-read-7177bbaa5/
+//     runs.txt): a 3 % cards pattern under 10 % 8-px correlated take noise fails STRUCTURE in 7 of 20 seeds - the limit of
+//     a correct 4-SE test, the pattern sitting at its own bound - and in 20 of 20 at 5 % noise: A REFERENCE ROW TAKES
+//     TAKES QUIET ENOUGH THAT THIS BAR IS AT MOST HALF THE PATTERN IT HUNTS (the bar scales with sigma: about 1.5 % at
+//     5 %, where the 3 % pattern was seen in every seed).
 //   - NOT covered: take noise correlated beyond a tile (the bound is under-stated: judge a larger region), a reference
 //     with correlated noise (its part over-stated: the safe side), a region thinner than 8 tiles of a useful size.
 //   THE KEY    a stored take answers only the scene it was taken of: KEY = sha256 over the parts below, in their order;

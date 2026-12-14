@@ -8,7 +8,8 @@ whose bytes the warm-up's key hashes - scripts/warm-app-cache.sh "THE KEY"):
 at every function or kernel whose value a product path can SHOW for a quantity; a file in the census's scope that
 estimates nothing carries
     JAH_NOT_ESTIMATE( <reason> ) [covers ...]
-`covers` names STAGED files whose kernel or piece the tagged host function runs - paths under irisgl/engine/media, a
+`covers` names STAGED files whose kernel or piece the tagged host function runs - paths under irisgl/engine/media (or
+the fork's staged Hlms folders, by their staged path `Hlms/<Common|Pbs|Unlit>/...`), a
 GENERATED piece (irisgl/engine/CMakeLists.txt's -DPIECE rules: src files concatenated into staged media) by its staged
 path, or `src/...` for one of such a piece's inputs: a staged byte is tagged at its host, never in itself (a tag there
 is RED). THE QUANTITIES are the lines of the ceiling file
@@ -22,6 +23,10 @@ OURS carries a tag or a one-line stated exemption itself, or (a staged file) is 
 directory and extension:
     irisgl/engine/src/**    .comp .glsl .vert .frag    (the ray jobs and their includes, the Atom draws, the parity halves)
     irisgl/engine/media/**  .glsl .any .hlsl .metal    (our Hlms media and pieces, Photon's compute and visualizers)
+    irisgl/thirdparty/ogre-next/Samples/Media/Hlms/<each folder the engine stages>/**  .glsl .any .hlsl .metal
+                            (THE FORK's Hlms media - Common, Pbs, Unlit: the folders irisgl/engine/CMakeLists.txt copies
+                            with `copy_directory "${OGRE_NEXT_HLMS_SOURCE_DIR}/<folder>"` - which every PBS pixel runs:
+                            staged bytes, covered at their host as `covers Hlms/<folder>/...`, their staged path)
 A file of the set with neither: UNTAGGED, RED - whatever it does: a new piece reading a new cache, a store under another
 name, a call into a seam-built library are each a new file, and each reds until its author marks it. Each UNTAGGED line
 says what the census sees the file do: it TRACES (includes the ray seam jah_rq.glsl through any chain of #include - the
@@ -59,9 +64,13 @@ SEAM = 'jah_rq.glsl'
 SHADER_SRC = ('.comp', '.glsl', '.vert', '.frag')
 SHADER_MEDIA = ('.glsl', '.any', '.hlsl', '.metal')
 TAGGED = ('.comp', '.glsl', '.vert', '.frag', '.any', '.cpp', '.h')
-# THE FLOORS: the files each scope read (PHOTON-S0B d, the second final read's rework): the set, the seam's includers,
+# THE FLOORS: the files each scope read (PHOTON-S0B d; the third read's rework added the fork's 83 staged Hlms files to
+# the set, the binds and the read): the set, the seam's includers,
 # the files that bind data, the files the tags are read from, the generated pieces irisgl/engine/CMakeLists.txt stages.
-FLOORS = {'set': 230, 'seam': 24, 'binds': 122, 'read': 435, 'generated': 23}
+FLOORS = {'set': 313, 'seam': 24, 'binds': 145, 'read': 521, 'generated': 23}
+# THE FORK's Hlms media: the folders the engine stages (copied whole into the media dir's Hlms/<folder>).
+FORK_HLMS = 'irisgl/thirdparty/ogre-next/Samples/Media/Hlms'
+FORK_STAGE = re.compile(r'copy_directory\s+"\$\{OGRE_NEXT_HLMS_SOURCE_DIR\}/(\w+)"')
 # A BINDING, by its declaration's syntax: a GLSL sampler / texture / image uniform (Hlms's vulkan_layout( ogre_t... )
 # included), a buffer block, an HLSL / Metal texture or buffer parameter.
 BINDING = re.compile(r'\buniform\s+(?:\w+\s+)*?[iu]?(?:sampler|texture|image)\w*\s+\w+|\bbuffer\s+\w+\s*\{|'
@@ -117,7 +126,14 @@ def census(root):
         errors.append('%s: no kExtraPassSlots row read' % FOG)
     passTex = re.compile(r'\b(?:%s)\b' % '|'.join(map(re.escape, slots))) if slots else None
 
-    shaders = walk(root, ENGINE + '/src', SHADER_SRC) + walk(root, MEDIA, SHADER_MEDIA)
+    fork_dirs = FORK_STAGE.findall(read(root, ENGINE_CMAKE))
+    if not fork_dirs:
+        errors.append('%s: no fork Hlms folder staged (copy_directory "${OGRE_NEXT_HLMS_SOURCE_DIR}/<folder>")' % ENGINE_CMAKE)
+    fork = []
+    for d in fork_dirs:
+        fork += walk(root, FORK_HLMS + '/' + d, SHADER_MEDIA)
+    staged = lambda p: p.startswith(MEDIA + '/') or p.startswith(FORK_HLMS + '/')   # noqa: E731
+    shaders = walk(root, ENGINE + '/src', SHADER_SRC) + walk(root, MEDIA, SHADER_MEDIA) + fork
     text = {p: read(root, p) for p in shaders}
     code = {p: strip(t) for p, t in text.items()}
     by_base = {}
@@ -166,6 +182,7 @@ def census(root):
     tagged_files = []
     for base in ('src', 'include', 'media'):
         tagged_files += walk(root, ENGINE + '/' + base, TAGGED)
+    tagged_files += fork   # read so that a tag in the fork's staged bytes reds
     estimators = {}       # (quantity, name) -> [site]
     marked = set()        # files carrying a tag or an exemption
     covered = {}          # media file -> [site]
@@ -183,7 +200,7 @@ def census(root):
             if 'JAH_ESTIMATE' in clines[i] or 'JAH_NOT_ESTIMATE' in clines[i]:
                 errors.append('%s: a tag outside a comment (a tag is a comment: it must change no generated code)' % site)
                 continue
-            if p in inputs or p.startswith(MEDIA + '/'):
+            if p in inputs or staged(p):
                 errors.append('%s: a tag in staged bytes (a generated piece\'s input or a media file: the warm-up\'s key '
                               'would move) - tag it at its host with `covers`' % site)
                 continue
@@ -208,14 +225,16 @@ def census(root):
                                           'bytes' % (site, f))
                             continue
                     else:
-                        target = MEDIA + '/' + f
+                        head = f.split('/')
+                        target = (FORK_HLMS + '/' + '/'.join(head[1:]) if len(head) > 2 and head[0] == 'Hlms'
+                                  and head[1] in fork_dirs else MEDIA + '/' + f)   # the fork's staged path, or ours
                         if target not in generated and not os.path.isfile(os.path.join(root, target)):
                             errors.append('%s: covers `%s`, no file %s and no generated piece' % (site, f, target))
                             continue
                     covered.setdefault(target, []).append(site)
     untagged = []
     for p in sorted(set(shaders) | (set(generated) & (seam | binds))):
-        if p in marked or ((p.startswith(MEDIA + '/') or p in inputs) and p in covered):
+        if p in marked or ((staged(p) or p in inputs) and p in covered):
             continue
         does = [w for w, s in (('TRACES', seam), ('BINDS', binds)) if p in s]
         untagged.append((p, 'an engine shader source' + (' that ' + ' and '.join(does) if does else '')))
@@ -268,14 +287,17 @@ FAKE = {
     ENGINE + '/src/rayquery/rq_c.comp': 'uniform sampler2D jahProbeIrradiance; // JAH_NOT_ESTIMATE( reads it to show it )\n',
     MEDIA + '/Hlms/Card_cs.glsl': 'uniform texture2D cardRadiance;\n',
     ENGINE + '/src/OgreCard.cpp': '// JAH_ESTIMATE( card.direct, card_light ) covers Hlms/Card_cs.glsl\nvoid relight() {}\n',
-    ENGINE_CMAKE: 'add_custom_command(\n    COMMAND ${CMAKE_COMMAND} -DPIECE=Lamp -DOUT=${JAHSHAKA_MEDIA_DIR}/Hlms/Lamp_piece_ps.any\n'
+    ENGINE_CMAKE: 'COMMAND ${CMAKE_COMMAND} -E copy_directory "${OGRE_NEXT_HLMS_SOURCE_DIR}/Pbs" "${JAHSHAKA_MEDIA_DIR}/Hlms/Pbs"\n'
+                  'add_custom_command(\n    COMMAND ${CMAKE_COMMAND} -DPIECE=Lamp -DOUT=${JAHSHAKA_MEDIA_DIR}/Hlms/Lamp_piece_ps.any\n'
                   '            -DIN0=${JAH_VOXEL_READER_INCLUDE}/jah_rq.glsl\n'
                   '            -DIN1=${JAH_VOXEL_READER_INCLUDE}/jah_lamp.glsl\n            -P "${WRAP}")\n',
     ENGINE + '/src/rayquery/include/jah_lamp.glsl': '#include "jah_rq.glsl"\nvoid lamp() {}\n',
     ENGINE + '/src/OgreLamp.cpp': '// JAH_NOT_ESTIMATE( a lamp ) covers Hlms/Lamp_piece_ps.any, src/rayquery/include/jah_lamp.glsl\n'
                                   '// JAH_NOT_ESTIMATE( the seam ) covers src/rayquery/include/jah_rq.glsl\n',
+    FORK_HLMS + '/Pbs/Any/Env_piece_ps.any': 'vulkan_layout( ogre_t3 ) uniform textureCube texEnvProbeMap;\n',
+    ENGINE + '/src/OgrePbs.cpp': '// JAH_NOT_ESTIMATE( a fork piece ) covers Hlms/Pbs/Any/Env_piece_ps.any\n',
 }
-FAKE_FLOORS = {'set': 7, 'seam': 3, 'binds': 2, 'read': 6, 'generated': 1}
+FAKE_FLOORS = {'set': 8, 'seam': 3, 'binds': 3, 'read': 6, 'generated': 1}
 
 
 def self_test():
@@ -309,6 +331,10 @@ def self_test():
          {MEDIA + '/Hlms/Alias_piece_ps.any': 'vulkan_layout( ogre_t5 ) uniform texture2DArray cardsAll;\n'}, 1),
         ('a staged seam uncovered (the seam is a generated piece\'s input)', {ENGINE + '/src/OgreLamp.cpp':
             '// JAH_NOT_ESTIMATE( a lamp ) covers Hlms/Lamp_piece_ps.any, src/rayquery/include/jah_lamp.glsl\n'}, 1),
+        ('a fork Hlms piece the engine stages, uncovered', {ENGINE + '/src/OgrePbs.cpp': '// moved\n'}, 1),
+        ('a tag in the fork\'s staged bytes', {FORK_HLMS + '/Pbs/Any/Env_piece_ps.any':
+            '// JAH_NOT_ESTIMATE( a fork piece )\nvulkan_layout( ogre_t3 ) uniform textureCube texEnvProbeMap;\n'}, 1),
+        ('the fork\'s staged folders unread (no copy_directory)', {ENGINE_CMAKE: FAKE[ENGINE_CMAKE].split('\n', 1)[1]}, 2),
     ]
     bad = 0
     for what, change, want in cases:

@@ -7,10 +7,12 @@
 hit.material 2
 hit.radiance 5
 far.radiance 2
-pixel.diffuse 5
-pixel.specular 8
+pixel.diffuse 6
+pixel.specular 9
 pixel.sun_visibility 2
 pixel.lamp_visibility 2
 pixel.area_visibility 2
 card.direct 1
 card.indirect 1
+pixel.inscatter 1
+pixel.transmission 1
