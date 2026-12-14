@@ -21,11 +21,14 @@ def first_of_tail(col, value):
     return k if k < len(rows) else -1
 
 
-settled = first_of_tail("settle_stage", "4")
+# settled = the FIRST frame reading held: a stage that drops after it is a re-open the laws must see, never a later onset
+settled = next((i for i, r in enumerate(rows) if r["settle_stage"] == "4"), -1)
+drops = [int(r["frame"]) for r in rows[settled:] if r["settle_stage"] != "4"] if settled >= 0 else []
 held = first_of_tail("refl_held", "1")
 print("window %d frames; reflection held from frame %d; settled from frame %d (%s after the hold: the screen's share)"
       % (len(rows), held, settled, (settled - held) if settled >= 0 and held >= 0 else "n/a"), flush=True)
-check(settled >= 0, "(1) the scene settles inside the window and stays settled to its end (settled from frame %d)" % settled)
+check(settled >= 0 and not drops, "(1) the scene settles inside the window and never leaves it (settled from frame %d; "
+      "frames off it after: %s)" % (settled, drops[:8]))
 if settled >= 0:
     tail = len(rows) - settled
     check(tail >= bound, "(2) %d frames follow the settled frame, at least the AA's bound %d" % (tail, bound))

@@ -317,9 +317,9 @@ Room buildRoom(Engine *e, const char *name, const Look &look = Look())
 /// work, the frame's completeness): the settle arbiter's stage 1 (GiStatus::settleStage >= 1, OgreScene::stepSettle):
 /// THE FRAME COMPLETE, the chain and the field owing nothing, and the cards' one rest decision taken with its captures,
 /// relights and card-to-card rounds done (readersHoldOwed: the cache owing its readers nothing). NOT giAtRest: since the
-/// arbiter (SETTLE-C2) giAtRest means the whole SCREEN held - the gather's cells, the reflection's texels stopped and the
-/// smoothed SMAA's 139-frame bound past them - a picture law these rows do not state (the wait ran ~1000 frames past the
-/// cards' rest: .pso 908 -> 1913, over its class budget); the stages above 1 read the cards and write none.
+/// arbiter (SETTLE-C2) giAtRest means the whole SCREEN held - the gather's cells and the reflection's texels stopped (a
+/// smoothed SMAA's bound past them: this fixture draws none) - a picture law these rows do not state (the two HOLDS ran
+/// ~1000 frames past the cards' rest: .pso 908 -> 1913, over its budget); the stages above 1 read the cards, write none.
 bool storesAtRest(const GiStatus &g) { return g.settleStage >= 1u; }
 
 /// AT REST: the stores at rest with a decision and an empty queue, held 2 frames (the published status is a frame late).
