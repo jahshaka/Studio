@@ -20,7 +20,7 @@
 #     any other cause or a row past its bound RED; (2) the gather held <= the last such row + C + 17 (C since PHOTON-7
 #     stage 8B, B1: the cells' measured convergence after it - converge_after); the plaster's
 #     per-frame change <= 1 code from frame 1;
-#   ROOM, a lamp step 8 -> 12 at rest (f, J2): THE FIELD'S LAW (PHOTON-7 stage 5, 5-4: the 36 frames were the deleted
+#   ROOM, a lamp step 8 -> 12 at rest (f, J2; its rise law RE-STATED by RELIGHT-B as (f1)-(f3), the judge below): THE FIELD'S LAW (PHOTON-7 stage 5, 5-4: the 36 frames were the deleted
 #     rest budget's arithmetic) - its last write <= max(the voxel store's rest frame, the frame the integrations owed
 #     then run out at that frame's grant) + the restart's depth (4) + the marks' readback lag (4) + 1, and every frame
 #     while restarts are owed spends its whole grant (field_law, below) - the per-frame change non-increasing over
@@ -30,7 +30,8 @@
 #     any length is a rise - and each frame against the frame before, phase-free, a one-frame dip printed and judged past
 #     (URGENT #138); the tolerance THIS row's own, rule R3; J5's 0.01 is the court's (a) only), then the hold,
 #     and 0 codes after it;
-#   COURT, the 15 m crossing (cascade commits inside the walk), after the stop: (a) the per-frame change
+#   COURT, the 15 m crossing (cascade commits inside the walk), after the stop: (a) (RE-STATED by RELIGHT-B as (a1) NO POP,
+#     (a2) HOLD, the judge below; formerly) the per-frame change
 #     non-increasing over 10-frame windows until the hold (0.01-code tolerance, J5); (b) 0 codes after the hold - no
 #     burst; (c) THE GATHER's hold <= the last frame it waited on + 17 (the door's hold_key: since PHOTON-7 stage 8B (B1)
 #     an input reached a cell of the gather - its rest is per cell - and its hold is the LAST hold run's start: a hold
@@ -76,7 +77,12 @@ ROOM=1.5,2,3,1.5,1.5,-4
 # (120 frames: R3 - the stop's whole consequence, its arrivals' card-to-card rounds and the rest's one decision, lies
 # before the hold, and (2)'s bound is the last owed row + 17: measured 74, past the old 60-frame window)
 printf 'stillness teleport:0.3,2,3,0.3,1.5,-4/hold:300/walk:%s:30 120 out=room-sub\nquit\n' "$ROOM" > "$WD/room-sub.lab"
-printf 'camera %s\nframes 300\nlamp lamp intensity 12\nstillness teleport:%s/hold:1 120 out=room-lamp\nquit\n' "$ROOM" "$ROOM" > "$WD/room-lamp.lab"
+# (the lamp step (f): the room to its rest UNPACED - the test door gi.cardsUnpaced, the lead's ruling (A)(ii): the
+# pace changes when, not what - then the pace back on and the lamp's step PACED, the product's; the window holds the
+# paced follow (measured: the hold at 197, RELIGHT-B's trial 20261214T065631.022194Z-2847923) with every frame dumped
+# for (f1); a hold not reached inside it is a FAIL, never a wait)
+printf 'camera %s\narm gi.cardsUnpaced 1\nrest 1200 held\narm gi.cardsUnpaced 0\nframes 2\nlamp lamp intensity 12\nstillness teleport:%s/hold:1 300 dumprgb=room-lamp dumpwin=%s out=room-lamp\nquit\n' \
+    "$ROOM" "$ROOM" "$(seq -s, 0 299)" > "$WD/room-lamp.lab"
 printf 'stillness teleport:0,3,18,0,3,-6/hold:300/walk:0,3,3,0,3,-21:60 120 trail=60 restarts out=court-x\nquit\n' > "$WD/court-x.lab"
 printf 'arm gather.classOff 1\nstillness teleport:0,3,18,0,3,-6/hold:300/walk:0,3,3,0,3,-21:60 120 trail=60 restarts out=court-off\nquit\n' > "$WD/court-off.lab"
 printf 'arm gi.fieldEnterInline 1\nstillness teleport:0,3,18,0,3,-6/hold:300/walk:0,3,3,0,3,-21:60 120 trail=60 out=court-inline\nquit\n' > "$WD/court-inline.lab"
@@ -90,7 +96,8 @@ for run in $RUNS; do
     grep '^LAB STILLNESS walk' "$WD/$name.log" | cut -c1-300
 done
 python3 -I - "$WD" "$HERE/../support" "$PART" "$ROW" <<'PY'
-import csv, os, re, sys
+import csv, glob, math, os, re, sys
+import numpy
 wd, part, row = sys.argv[1], sys.argv[3], sys.argv[4]
 sys.path.insert(0, sys.argv[2])
 import owed_rows, rise_law
@@ -154,6 +161,58 @@ def field_law(w):
     G = grants[0] if grants else 0
     exhaust = R + (-(-W // G) if W and G else 0)
     return R, W, G, max(R, exhaust) + int(w[i]["ifd_restart_depth"]) + int(w[i]["ifd_mark_lag"]) + 1, last, short, spend
+def reversal(dump, w, end, bar):
+    # (f1) NO REVERSAL (the room's header below): per pixel-channel over the dumped frames 0..end (the step to the view's
+    # hold), its REVERSAL - the smaller of its largest retreat from its running maximum and from its running minimum
+    # (0 for a sequence that moves one way). Read in strips (memory). Returns (the largest reversal, the count over
+    # `bar`, the count over one bare code, the pixel-channels judged, the worst (reversal, x, y, channel), the rows
+    # holding a reversal over one code).
+    files = {}
+    for p in glob.glob(os.path.join(dump, "*.rgb")):
+        m = re.search(r"-f(\d+)\.rgb$", p)
+        if m and int(m.group(1)) <= end: files[int(m.group(1))] = p
+    idx = sorted(files)
+    if len(idx) < 3: return 0, 0, 0, 0, None, []
+    H, W = 540, 960
+    maps = [numpy.memmap(files[i], dtype=numpy.uint8, mode="r").reshape(H, W, 3) for i in idx]
+    rmax, over, bare, worst, rows = 0, 0, 0, None, set()
+    for y0 in range(0, H, 30):
+        s = numpy.stack([m[y0:y0 + 30] for m in maps]).astype(numpy.int16)
+        rev = numpy.minimum((numpy.maximum.accumulate(s, axis=0) - s).max(axis=0), (s - numpy.minimum.accumulate(s, axis=0)).max(axis=0))
+        over += int((rev > bar).sum())
+        bare += int((rev > 1).sum())
+        rows.update(int(y0 + y) for y in numpy.nonzero((rev > 1).any(axis=(1, 2)))[0])
+        if worst is None or int(rev.max()) > worst[0]:
+            yy, xx, cc = numpy.unravel_index(numpy.argmax(rev), rev.shape)
+            worst = (int(rev[yy, xx, cc]), int(xx), int(y0 + yy), int(cc))
+        rmax = max(rmax, int(rev.max()))
+    return rmax, over, bare, H * W * 3, worst, sorted(rows)
+class Rounds:   # (f2)'s judgement, read by name: rounds [(round, frames, summed change, rate)], sigma, rises
+    def __init__(self, rounds, sigma, rises):
+        self.rounds, self.sigma, self.rises = rounds, sigma, rises
+def rounds_of(w, end):
+    # (f2) THE ROUNDS CONTRACT (the room's header below): the frames 1..end grouped by the engine's round (cards_round);
+    # each round's mean in the rise law's stabilised space (sqrt of the per-frame change: a count's noise level-free), its
+    # ONE robust sigma over the judged frames, and a RISE when round r + 1's mean passes round r's by K sigma
+    # sqrt(1 / n_r + 1 / n_r+1), floored at one print quantum (rise_law.quantum_step) - the rise law's mean test, a round
+    # for a window
+    fr = [r for r in w if 1 <= int(r["frame"]) <= end]
+    m = [float(r["all_mean"]) for r in w]
+    q = max(1e-4, 1.0 / max(1, int(w[1]["all_px"])))
+    v, qfloor = rise_law.stabilised(m[:end + 1], q)
+    sigma = rise_law.robust_sigma(v, [max(x, 0.0) for x in m[:end + 1]], 1, end + 1, q, qfloor)
+    groups = {}
+    for r in fr: groups.setdefault(int(r["cards_round"] or 0), []).append(int(r["frame"]))
+    keys = sorted(groups)
+    rounds = [(k, len(groups[k]), sum(m[f] for f in groups[k]), sum(m[f] for f in groups[k]) / len(groups[k])) for k in keys]
+    means = [sum(v[f] for f in groups[k]) / len(groups[k]) for k in keys]
+    rises = []
+    for i in range(len(keys) - 1):
+        bound = max(rise_law.K * sigma * math.sqrt(1.0 / len(groups[keys[i]]) + 1.0 / len(groups[keys[i + 1]])),
+                    rise_law.quantum_step(means[i], q))
+        if means[i + 1] - means[i] > bound:
+            rises.append((keys[i + 1], round(means[i], 5), round(means[i + 1], 5), round(bound, 5)))
+    return Rounds(rounds, sigma, rises)
 def rises_of(wins):   # J5: a rise beyond 0.01 code (the court's (a) only - the lead's ruling for that law)
     return [(i, round(wins[i], 3), round(wins[i + 1], 3)) for i in range(len(wins) - 1) if wins[i + 1] > wins[i] + 0.01]
 fails = list(rise_law.selfcheck())   # the law's instrument first: the read's synthetic bursts are rises, a flat tail none
@@ -194,10 +253,53 @@ if part == "room":   # gi.hold_after_stop (URGENT #147: the room's two sessions)
     if not conv: fails.append("room lamp step: the field never integrated the change")
     elif lbound is None or llast > lbound: fails.append("(f) room lamp step: the field's last write within the law: %d > %s" % (llast, lbound))
     if lshort: fails.append("(f) room lamp step: every frame while restarts are owed spends its grant: %s" % lshort[:6])
-    if lrises: fails.append("(f) room lamp step: the change non-increasing to the hold (the rise law): rises (kind, frame, from, to, bound) %s"
-                            % " ".join(r.text() for r in lrises[:8]))
+    # (f) RE-STATED (RELIGHT-B; the relight budget's design, addendum 1 - the lead's ruling (B); DECISION ruled): "the
+    # per-frame change never rises" was a property of rounds short enough that a frame held a whole round; under the
+    # budget T a frame's change is the sum of the steps of the cards relit IN it, ordered by age, not by step, so it may
+    # rise. What the model promises after ONE lamp's step (this session steps one lamp - no sun, no mover, a still
+    # camera: one side of a fixed point), derived:
+    #   (f1) NO REVERSAL - light transport is a monotone operator, so iterating from one side of its fixed point every
+    #        texel moves ONE way: each pixel's sequence from the step to the hold retreats from its running extreme (the
+    #        smaller of its two directions' largest retreat, reversal() above) by at most 3 CODES = ONE CODE (the law)
+    #        + 2 CODES, the 8-bit QUANTISER's peak-to-peak dither: the cards move one way, but the picture is the screen
+    #        gather's sampled average over them, quantised to 8 bits, and a value converging between two codes jitters
+    #        +-1 code about its mean - the two adjacent codes on each side of it - so it can step back by at most 2
+    #        codes peak to peak with no reversal of the light (the lead's ruling, exact, not estimated). The rise law's
+    #        robust_sigma is NOT used here: the median |second difference| of a quantised flat series is 0 (a pixel
+    #        sits on one code most frames), which would leave no noise term at all. PRINTED unjudged: the count over
+    #        one bare code, the worst, the rows (RELIGHT-B's trial: 69 of 1,555,200 over one code, at most 3, on 28
+    #        pixels in three clusters - rows 403-409 at x 666-669 and x 0-5, rows 535-539 at x 869-877: the tuning list);
+    #   (f2) THE ROUNDS CONTRACT - the bounce's rounds halve by the albedo: the picture's change over the engine's round
+    #        r + 1 (cards_round, CardCacheStatus::workRound) is no more than over round r. Judged on the round's RATE (its
+    #        summed change over its frames: rounds differ in length by the pace, ceil(W / T) of the cards listed, and
+    #        every frame carries the gather's one-code dither floor, so a longer round of floor alone sums more) by the
+    #        rise law's own mean test (tests/support/rise_law.py: the stabilised series, its ONE robust sigma, K sigma
+    #        sqrt(1 / n_r + 1 / n_r+1)), a round instead of a 10-frame window;
+    #   (f3) HOLD - zero change from the view's hold on (settle_stage 4: every reader held).
+    # The old rise law is PRINTED as a LAW line, not judged.
+    REV_BAR = 3   # one code (the law) + 2 codes (the quantiser's peak-to-peak dither): (f1) above
+    dump = os.path.join(wd, "data", "stillness", "dump-room-lamp")
+    rev_max, rev_over, rev_bare, rev_n, rev_worst, rev_rows = reversal(dump, w, h if h is not None else len(w) - 1, REV_BAR)
+    rr = rounds_of(w, h if h is not None else len(w) - 1)
+    rsig = rr.sigma
+    print("LAW room.f.rise_count %d frames" % len(lrises), flush=True)
+    print("LAW room.f1.reversals_over_one_code %d px" % rev_bare, flush=True)
+    print("LAW room.f1.reversal_max %d codes <= %d" % (rev_max, REV_BAR), flush=True)
+    print("LAW room.f2.round_rises %d rounds <= 0" % len(rr.rises), flush=True)
+    print("LAW room.f3.moved_after_hold %d frames <= 0" % len(after), flush=True)
+    print("room lamp step: (f1) %d pixel-channels from the step to the hold: the largest reversal %d codes (bar %d), the worst (reversal, x, y, channel) %s; %d over one bare code, on rows %s"
+          % (rev_n, rev_max, REV_BAR, rev_worst, rev_bare, rev_rows))
+    print("room lamp step: (f2) the rounds (round: frames, summed change, rate; sigma %.5f in the stabilised space): %s"
+          % (rsig, " ".join("%d:%d/%.4f/%.5f" % r for r in rr.rounds)))
+    if rev_n <= 0: fails.append("(f1) room lamp step: no dumped frame to judge (the control)")
+    if rev_over: fails.append("(f1) room lamp step: NO REVERSAL - %d pixel-channels move back more than %d codes (the worst (reversal, x, y, channel) %s)"
+                              % (rev_over, REV_BAR, rev_worst))
+    if len(rr.rounds) < 2: fails.append("(f2) room lamp step: fewer than two rounds to judge (the control): %s" % rr.rounds)
+    if rr.rises: fails.append("(f2) room lamp step: THE ROUNDS CONTRACT - a round's rate rose past K sigma: %s" % rr.rises)
     if h is None: fails.append("(f) room lamp step: the picture never held")
-    elif after: fails.append("(f) room lamp step: no change after the hold: %d frames from %d" % (len(after), after[0]))
+    elif after: fails.append("(f3) room lamp step: HOLD - no change after the hold: %d frames from %d" % (len(after), after[0]))
+    import shutil
+    shutil.rmtree(dump, ignore_errors=True)   # the window's dumps (~1.5 MB a frame) once judged
 if part == "court":   # gi.hold_after_stop.court (URGENT #147: the crossing's three sessions)
     # COURT, the crossing
     w = window("court-x")
@@ -220,7 +322,28 @@ if part == "court":   # gi.hold_after_stop.court (URGENT #147: the crossing's th
     after = [int(r["frame"]) for r in w if h is not None and int(r["frame"]) > h and int(r["all_max"]) > 0]
     print("court crossing: held from %s; the last frame the hold waited on %d (hold - that = %s; the last GI row %d); the field's last write %d; 10-frame windows %s; frames changing after the hold %d"
           % (h, lastw, None if h is None else h - lastw, lastrow, lastf, " ".join("%.3f" % x for x in wins), len(after)))
-    if rises: fails.append("(a) court: the per-frame change non-increasing over 10-frame windows (0.01 tolerance): rises %s" % rises)
+    # (a) RE-STATED (RELIGHT-B, the lead's ruling on the row's review; DECISION ruled): "the change non-increasing over
+    # 10-frame windows within 0.01" was a CHOSEN tolerance on a property the paced cards no longer have - after a camera
+    # STOP the late demand arrivals are the design (admitted, captured, their rounds), and under the relight budget T a
+    # card's round lands whole in the frame its turn comes (the relight budget's design, addendum 1), so the change after
+    # the stop need not fall monotonically. What the engine promises after a stop: (a1) NO POP - settling is never more
+    # visible than the motion the user was just watching: no frame after the stop changes more (all_mean, the record's
+    # per-frame change, the statistic the windows average) than the walk's largest moving frame did (the stop's law the
+    # mirror row reads: "differs by no more than a moving frame does"); (a2) HOLD - zero change from the first frame the
+    # stores read settled (settle_stage >= 1: the arbiter's stage, OgreScene::stepSettle). (b) below stays. The old rise
+    # is PRINTED as a LAW line, not judged.
+    walk_max = max([float(r["all_mean"]) for r in window("court-x", "walk-move")[1:]] or [-1.0])
+    pops = [(int(r["frame"]), float(r["all_mean"])) for r in w[1:] if float(r["all_mean"]) > walk_max]
+    s1 = next((int(r["frame"]) for r in w[1:] if int(r["settle_stage"] or 0) >= 1), None)
+    moved = [(int(r["frame"]), int(r["all_max"])) for r in w if s1 is not None and int(r["frame"]) > s1 and int(r["all_max"]) > 0]
+    print("LAW court.a1.stop_change_max %.4f codes <= %.4f" % (max([float(r["all_mean"]) for r in w[1:]] or [0.0]), walk_max), flush=True)
+    print("LAW court.a2.moved_after_settled %d frames <= 0" % len(moved), flush=True)
+    print("LAW court.a.window_rise %.4f codes" % max([b - a for _, a, b in rises] or [0.0]), flush=True)
+    print("court crossing: the walk's largest per-frame change %.4f; the stores settled (settle_stage >= 1) from %s" % (walk_max, s1))
+    if walk_max <= 0: fails.append("(a1) court: the walk moved no pixel (the bar's control)")
+    if pops: fails.append("(a1) court: NO POP - a frame after the stop changed more than the walk's largest (%.4f): %s" % (walk_max, pops[:6]))
+    if s1 is None: fails.append("(a2) court: the stores never read settled")
+    elif moved: fails.append("(a2) court: HOLD - no change after the stores read settled (frame %d): %s" % (s1, moved[:6]))
     if h is None: fails.append("(b) court: the picture never held")
     elif after: fails.append("(b) court: no change after the hold: %d frames from %d" % (len(after), after[0]))
     # (c) THE GATHER's OWN HOLD against what it waited on; THE VIEW's (every reader's) at or after each reader's own

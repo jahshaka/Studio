@@ -17,6 +17,7 @@
 //           door requires: a reference is never paced - RELIGHT-B, the relight budget's design, addendum 2. The budget
 //           changes WHEN the cards converge, never WHAT to; this row's laws are the values at rest).
 // THE LAWS, each verdict at its own cards' rest:
+//   (0) [truth only] THE DOOR NEEDS THE PACE OFF: gi.truthRays set while gi.cardsUnpaced is 0 is refused (RELIGHT-B);
 //   (1) THE INNER FACES HOLD THE LIMIT: the AREA's mean of the six inner faces (a 0.5 m midpoint grid over each) within q
 //       of E / (1 - a') at the verdict's ray count. The area's mean is the law, not each point: the cards' lobe is
 //       view-dependent (a hit reads the diffuse toward its viewer), so a point's incident light depends on the angles it
@@ -116,7 +117,11 @@ int main(int argc, char **argv)
     std::printf("   a' = rho (1 - Es-bar) + Es-bar = %.5f (Es-bar %.5f, the diffuse share's quadrature %.5f); the inner faces' "
                 "limit E / (1 - a') = %.5f\n", aTrue, lobe.esBar(), lobe.albedoHemi(), limit);
     const auto room = [&](int rays) {
-        // THE TRUTH DOOR RUNS UNPACED (the header): its arm opens before the door and closes after it
+        // THE TRUTH DOOR RUNS UNPACED (the header): its arm opens before the door and closes after it - and the door
+        // REFUSES a raised ray count while the pace is on (ArmRegistry::set: no row meets a half-paced truth)
+        if (rays != 16)
+            CHECK(!e->setArm("gi.truthRays", double(rays)),
+                  "(0) THE TRUTH DOOR NEEDS THE PACE OFF: gi.truthRays refused while gi.cardsUnpaced is 0");
         const bool armed = (rays == 16 || e->setArm("gi.cardsUnpaced", 1.0)) &&
                            e->setArm("gi.truthRays", rays == 16 ? 0.0 : double(rays)) &&
                            (rays != 16 || e->setArm("gi.cardsUnpaced", 0.0));

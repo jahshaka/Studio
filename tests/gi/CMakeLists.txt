@@ -1891,10 +1891,10 @@ if(TARGET jahlab)
 endif()
 
 # gi.hold_after_stop (PHOTON-2 stage 2 and its round, rev 8's H4 as rev 9 restated it) — THE GATHER SETTLES, THEN HOLDS:
-# jahlab's stillness door on photon-room (a walk inside one cell; a lamp step at rest: the field's change within 36
-# frames, falling over 10-frame windows, then the hold, no burst) and photon-court's 15 m crossing (the change falling
-# over 10-frame windows to the hold with J5's 0.01-code tolerance, 0 codes after it, the hold <= the last input
-# write + 17, the field's last write <= 40 frames, a follow frame's extra GPU <= 3 ms and its entering planes' fill
+# jahlab's stillness door on photon-room (a walk inside one cell; a lamp step from an UNPACED rest, judged PACED: no
+# reversal past 3 codes, the rounds contract by rate, 0 codes after the hold - RELIGHT-B's re-statement) and
+# photon-court's 15 m crossing (no post-stop frame changes more than the walk's largest, 0 codes once the stores read
+# settled and after the hold, the hold <= the last input write + 17, the field's last write <= 40 frames, a follow frame's extra GPU <= 3 ms and its entering planes' fill
 # frames stepping no more pixels than the same crossing with them inline - J1's fade) and THE FOLIAGE CLASS (K5).
 # hold_after_stop.sh says the law and the base.
 # (f) DECLARED RED to FEEDBACK-ORDER-1 (BISTRO-REST-1, the lead's ruling 2026-11-02): photon-room's ceiling lies in
@@ -1903,11 +1903,11 @@ endif()
 # wave; green on B (4a31da26f) only because its footprint hit read hid it.
 # 960x540; TWO ROWS BY SCENE (URGENT #147, 2026-11-02: the five sessions in one row were 38-40 s quiet and timed out at
 # 60.06 s in a master under the shared box's load, the frame lines identical - split by proof, nothing cut):
-#   gi.hold_after_stop        - photon-room: the sub-cell walk (1), (2), the plaster; the lamp step's (f); 393 + 424 frames.
+#   gi.hold_after_stop        - photon-room: the sub-cell walk (1), (2), the plaster; the lamp step's (f); 393 + 451 frames.
 #   gi.hold_after_stop.court  - photon-court: the crossing (a), (b), (c), (g), (d) and the foliage class (K5, L8): the
 #                               crossing, its gather.classOff twin and its gi.fieldEnterInline twin; 3 x 483 frames.
 if(TARGET jahlab)
-    jah_gpu_row(gi.hold_after_stop CLASS engine FRAMES 817
+    jah_gpu_row(gi.hold_after_stop CLASS engine FRAMES 844
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/hold_after_stop.sh $<TARGET_FILE:jahlab>
                 ${CMAKE_CURRENT_BINARY_DIR}/work/hold_after_stop room
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
