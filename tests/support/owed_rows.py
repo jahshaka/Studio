@@ -14,9 +14,10 @@ arrives after the stop, and admitting it is right; a plane the window entered be
     gather's one hit 6 frames after a room walk's stop, the photon-7r merge's ruling). (PHOTON-7 stage 10-3, the exact
     judge: it replaced a stand-in, "newest mark <= stop + S", stricter than the cache's rule - which counts S from the
     READER's first stamp since the change, a frame or more past the stop.) Its n cards are captured at the capture budget,
-    C = cardBudgetTexels / page^2 cards a frame, and their indirect at the indirect budget, I = cardIndirectTexels /
-    page^2 a frame (the tier table's, as the stillness record carries them - a card is at most a page, so the bound is
-    an upper one), the arrivals in their order (a later one's work queues behind an earlier one's) - through frame
+    C = cardBudgetTexels / page^2 cards a frame, and their indirect at the indirect budget, I = max(1, floor(T / q))
+    cards a frame, T = cardIndirectTraces (the tier table's, in TRACE CALLS) and q the largest one card's charge the
+    window's plans made (RELIGHT-B: the plan takes cards while their charges fit T - a card is at most a page and at
+    most q, so the bound is an upper one), the arrivals in their order (a later one's work queues behind an earlier one's) - through frame
     a + max(ceil(n / C), ceil(n / I)) - 1, plus the frame after (a capture lands the frame after its admission). Every
     card row it admits names its arrival. (The photon-7r merge, the lead's ruling: 20 cards the gather's demand admitted
     at a room walk's stop are captured over 3 frames at 8 a frame and take their indirect over 5 at 4 a frame - the
@@ -89,7 +90,8 @@ def judge(w):
                                                               int(r["cards_change"]) <= stop + 1 and window_open(r, S))
     page = int(w[0]["cards_page_size"]) ** 2
     C = max(1, int(w[0]["cards_budget_texels"]) // page) if page else 1
-    I = max(1, int(w[0]["cards_indirect_texels"]) // page) if page else 1
+    q = max(int(r["cards_indirect_card_max"]) for r in w)
+    I = max(1, int(w[0]["cards_indirect_traces"]) // q) if q else 1
     D = int(w[0]["ifd_restart_depth"]) + int(w[0]["ifd_mark_lag"])
     follows0 = int(w[0]["ifd_follows"])
     # (window frame, cache frame, the arrivals' newest mark, cards) - a DEMAND's arrivals: the rest's decision's admission

@@ -29,13 +29,14 @@
 #           gather's held read through its retired clock, the arbiter's last step, the reflection's stop - Stillness.cpp)
 #       of the readers' FIRST REST frame; a view that never holds is red - and W'S PACE LAW (the lead's correction: W is
 #       the cache's measured work, so its own bound is derived from the same session's counts):
-#           W <= ceil(sum over the decision's rounds of pages_r / P) + 9 (one read-back due)
-#       with pages_r the indirect texels the round's frames relit over a page (cards_indirect_relit, cards_page_size)
-#       and P the tier's pages a frame (cards_indirect_texels over a page: 8 at High) - the work runs at its pace with
-#       no idle frame. THE ROUNDS ARE PIPELINED, not sequential (measured: a frame's batch mixes rounds 9-17, the next
-#       round's listings landing while the last one's pages relight), so one due covers the chain, and the per-round
-#       form, sum ceil(pages_r / P) + rounds x 9, is printed beside it (it allows a due's stall at every round: 261
-#       frames against the work's 72). How MANY rounds a stop takes is not this row's law (the card-to-card rest row's).
+#           W <= min(K, ceil(Q / (T - q))) + 9 (one read-back due)
+#       with Q the trace calls the plan charged the decision's gathers (cards_indirect_charged), K their cards
+#       (cards_indirect_cards), q the largest one card's charge (cards_indirect_card_max) and T the tier's calls a frame
+#       (cards_indirect_traces; RELIGHT-B: the plan stops at the first card that would pass T, so a frame the budget
+#       stops spends more than T - q, and every frame takes a card) - the work runs at its pace with no idle frame. THE
+#       ROUNDS ARE PIPELINED, not sequential (measured: a frame's batch mixes rounds 9-17, the next round's listings
+#       landing while the last one's relight), so one due covers the chain. How MANY rounds a stop takes is not this
+#       row's law (the card-to-card rest row's).
 #   (4) EVERY REST RESTART HAS A CAUSE (PHOTON-7 stage 10, the lead's ruling: R3 (a)'s display quantum applies to every
 #       reader): from each reader's first rest on (the gather's rest_frames, the reflection's refl_rest_frames), every
 #       frame it restarts (its rest 0) has one at that frame or the one before - a VISIBLE relight read back (a card texel
@@ -118,7 +119,7 @@ if first_hold is not None:
               "(2) THE HOLD WAITS FOR THE DECISION: the first hold (%d) after the decision (%d) and its last GI row (%d)"
               % (first_hold, t_dec, work_end))
         # (3) THE DERIVED BOUND IS THE DOOR's (jahshaka::engine::stillnessDeriveLiveness, ONE formula - the LAB STILLNESS
-        # line's firstRest / decision / workEnd / holdBound / pace / pages; scripting.e2e.world_stillness reads the same):
+        # line's firstRest / decision / workEnd / holdBound / pace / calls; scripting.e2e.world_stillness reads the same):
         # the first hold within (N + due) + due + W + C + N + H + 1 of the readers' first rest, W the decision's work at its pace,
         # C the re-rest's convergence (8B B1) and H the longest card-refinement hand-over after the work (8B B3), both measured;
         # + F + 1 + S where the reflection traces (the settle arbiter's stage 2 opens its stop windows)
@@ -127,7 +128,7 @@ if first_hold is not None:
         for line in open(os.path.join(wd, "control.log"), errors="replace"):
             # (the control run's window line: the first walk window of len(ctl) - 1 frames; the held run's comes after)
             if not door and line.startswith("LAB STILLNESS walk") and (" frames=%d " % (len(ctl) - 1)) in line:
-                for k in ("firstRest", "decision", "workEnd", "holdBound", "pace", "pages"):
+                for k in ("firstRest", "decision", "workEnd", "holdBound", "pace", "calls"):
                     m = _re.search(r"\b%s=(-?[0-9.]+)" % k, line)
                     if m: door[k] = float(m.group(1))
         check(len(door) == 6, "(3) the door's derived bound is printed (%s)" % door)
@@ -140,7 +141,8 @@ if first_hold is not None:
                   "first rest, within the door's derived bound (N + due) + due + W %d + C + N + H + 1 (+ F + 1 + S) = %d"
                   % (first_hold - first_rest, W, int(door["holdBound"])))
             check(int(door["pace"]) >= 0 and W <= int(door["pace"]), "(3) W'S PACE: the decision's work (%d frames) within "
-                  "ceil(%.1f pages / the tier's pages a frame) + due = %d" % (W, door["pages"], int(door["pace"])))
+                  "min(its cards, ceil(%.0f charged calls / (the tier's calls a frame - the largest card's))) + due = %d"
+                  % (W, door["calls"], int(door["pace"])))
 # (4) EVERY REST RESTART HAS A CAUSE
 num = lambda r, k: int(float(r.get(k) or 0))
 vis = [num(r, "cards_visible") for r in ctl]

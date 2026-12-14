@@ -88,7 +88,8 @@ for (var w = 0; w < 2; ++w) {
                " frames after the readers' first rest (" + win.firstRestFrame + "), within the derived bound " + win.holdBound);
         assert(win.workPace >= 0 && win.decisionWorkEnd - win.decisionFrame <= win.workPace,
                win.name + ": (3) W'S PACE: the decision's work " + (win.decisionWorkEnd - win.decisionFrame) +
-               " frames within ceil(" + win.workPages.toFixed(1) + " pages / the tier's pages a frame) + due = " + win.workPace);
+               " frames within min(its cards, ceil(" + win.workCalls.toFixed(0) +
+               " charged calls / (the tier's calls a frame - the largest card's))) + due = " + win.workPace);
     }
     assert(win.gatherHoldFrame > win.lastGiRowFrame && win.gatherHoldFrame > win.lastHoldKeyFrame &&
            win.gatherHoldFrame <= lastWrite + win.lastKeyConverge + win.settleFrames + win.handoverFrames + 1,

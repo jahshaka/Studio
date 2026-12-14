@@ -466,8 +466,8 @@ QVector<VerbInfo> WorldApi::verbs() const
           "(N + due) + due + W + C + N + H + 1 (+ F + 1 + S) frames of the first rest, N the gather's settle, the due the "
           "cards' demand due, W the decision's work, C the cells' convergence after it, H the longest card hand-over after "
           "it, and F + 1 + S where the reflection RELEASES after the decision (its wait: the gather's hold read back F frames "
-          "in flight later, plus one; its re-rest: the reflection's measured stop span S) - and workPace with workPages (W <= ceil(the work's pages / the tier's indirect pages a frame) "
-          "+ due); -1 where the window has no decision.",
+          "in flight later, plus one; its re-rest: the reflection's measured stop span S) - and workPace with workCalls (W <= min(the work's cards, ceil(the work's charged trace calls / "
+          "(the tier's indirect calls a frame - the largest card's))) + due); -1 where the window has no decision.",
           Needs::Engine },
         { "gatherIrradiance", "world.gatherIrradiance({x, y, w, h}) -> {ready, frame, width, height, pixels, answered, irradiance}",
           "THE SCREEN-PROBE GATHER'S ANSWER, AS NUMBERS — the diffuse irradiance E/pi the gather hands the pixels of a "
@@ -2311,7 +2311,7 @@ QVariantMap WorldApi::stillness(const QVariantMap &params)
                                     { QStringLiteral("handoverFrames"), w.handoverFrames },
                                     { QStringLiteral("lastKeyConverge"), w.lastKeyConverge },
                                     { QStringLiteral("workPace"), w.workPace },
-                                    { QStringLiteral("workPages"), w.workPages },
+                                    { QStringLiteral("workCalls"), w.workCalls },
                                     // the gather's settle N (PHOTON-2 K6: the hold's bar is the last write + N + 1)
                                     { QStringLiteral("settleFrames"),
                                       int(w.frames.empty() ? 0u

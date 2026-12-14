@@ -1274,6 +1274,26 @@ jah_gpu_row(gi.card_trace_calls CLASS engine FRAMES 104 COMMAND test_gi_card_tra
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.card_trace_calls PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 
+# gi.card_relight_budget (RELIGHT-B, the relight budget's sub-step B) - THE CARDS' GATHER IS CHARGED IN TRACE CALLS AGAINST
+# THE TIER's BUDGET T: over a lamp step in a closed room at Medium no frame's plan charges, and no dispatch the kernel
+# counts starts, more than T calls (a lone card aside), and the bounce follows within K frames derived from T, the
+# round's calls W and the read-back's lag (test_gi_card_relight_budget.cpp says the derivation).
+add_executable(test_gi_card_relight_budget test_gi_card_relight_budget.cpp)
+set_target_properties(test_gi_card_relight_budget PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH   "${OGRE_NEXT_PREFIX}/lib"
+    INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_gi_card_relight_budget PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_gi_card_relight_budget PRIVATE JahshakaEngine)
+add_dependencies(test_gi_card_relight_budget JahshakaEngineMedia)
+jah_gpu_row(gi.card_relight_budget CLASS engine FRAMES 400 COMMAND test_gi_card_relight_budget
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.card_relight_budget PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
+
 # gi.glass_pass (PHOTON-7 10-4, R6; L9) — A PANE IS SHADED BY THE LIGHT THAT REACHES IT, NEVER BY THE SURFACE BEHIND IT: a
 # pane before a lamp-lit niche in a black world, its four blending modes against the hole (test_gi_glass_pass.cpp says the
 # laws; red on the base: Glass, Additive and Modulate drew in the opaque pass and read the screen products of the wall
