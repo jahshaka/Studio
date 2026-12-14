@@ -81,8 +81,9 @@ TAGGED = ('.comp', '.glsl', '.vert', '.frag', '.any', '.cpp', '.h')
 # THE FLOORS: the files each scope read (PHOTON-S0B d; the fourth read's rework DERIVED the set from the CMake, which
 # added the fork's six staged material / compute folders, 151 files): the set's roots, the set, the seam's includers,
 # the files that bind data, the files the tags are read from, the generated pieces the engine's CMake stages (the fifth
-# round: + the reference's kernel rq_reference.comp, landing 173: set, seam and binds +1, read +2 with its host).
-FLOORS = {'roots': 16, 'set': 465, 'seam': 25, 'binds': 236, 'read': 682, 'generated': 23}
+# round: + the reference's kernel rq_reference.comp, landing 173: set, seam and binds +1, read +2 with its host; the sixth:
+# + its random streams jah_ref_random.glsl, landing 175: set and read +1).
+FLOORS = {'roots': 16, 'set': 466, 'seam': 25, 'binds': 236, 'read': 683, 'generated': 23}
 ENGINE_CMAKE = ENGINE + '/CMakeLists.txt'
 MEDIA_VAR = '${JAHSHAKA_MEDIA_DIR}'
 # THE CMAKE READER: the tree's root and the build tree stand for themselves (a path in the build is no source).
