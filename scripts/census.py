@@ -25,7 +25,9 @@ file) is covered by one at its host. THE SET IS DERIVED, NEVER LISTED: it is rea
 and get_filename_component( DIRECTORY ) lines:
     STAGED      every `-E copy_directory | copy | copy_if_different <src>... ${JAHSHAKA_MEDIA_DIR}/<dest>`, every
                 `file( COPY <src>... DESTINATION ${JAHSHAKA_MEDIA_DIR}/... )` and `configure_file( <src>
-                ${JAHSHAKA_MEDIA_DIR}/... )`: each source walked whole, its files staged at <dest>/...
+                ${JAHSHAKA_MEDIA_DIR}/... )`: each source walked whole, its files staged at <dest>/...; a
+                DESTINATION is resolved BY VALUE as a source is, so an alias of the variable and its value spelled out
+                (${CMAKE_BINARY_DIR}/bin/media/...) are the media too
     GENERATED   every `-DOUT=${JAHSHAKA_MEDIA_DIR}/<file> -DIN<k>=<file>... -P` rule (a staged file of its own; its inputs'
                 bytes are staged inside it)
     INSTALLED   every `install( DIRECTORY | FILES <src>... )` whose source is in the tree
@@ -236,6 +238,18 @@ def derive(root):
         texts[rel] = cmake_tokens(rel, read(root, rel))
     cvars = cmake_vars(texts)
     roots, dests, generated, gen_dests, gen_inputs = [], [], {}, {}, []
+    media_vals = sorted(set(expand(MEDIA_VAR, cvars)), key=len, reverse=True)
+
+    def to_media(a):
+        """the media-relative path a CMake argument names, its DESTINATION resolved BY VALUE as a source is (the fifth
+        read's F2 / F4: an alias of the media variable, or its value spelled out, is the media too); None outside it"""
+        if a.startswith(MEDIA_VAR):
+            return a[len(MEDIA_VAR):].strip('/')
+        for v in expand(a, cvars):
+            for m in media_vals:
+                if v == m or v.startswith(m + '/'):
+                    return v[len(m):].strip('/')
+        return None
 
     def stage(srcs, dest, rel, verb):
         for s in srcs:
@@ -265,10 +279,10 @@ def derive(root):
                 while j < n and toks[j] not in ARG_STOP and not toks[j].startswith('-D'):
                     args.append(toks[j])
                     j += 1
-                media = [a for a in args if a.startswith(MEDIA_VAR)]
-                in_media = cwd is not None and cwd.startswith(MEDIA_VAR)
-                if verb in COPY_VERBS and len(args) >= 2 and args[-1].startswith(MEDIA_VAR):
-                    stage(args[:-1], args[-1][len(MEDIA_VAR):].strip('/'), rel, verb)
+                media = [a for a in args if to_media(a) is not None]
+                in_media = cwd is not None and to_media(cwd) is not None
+                if verb in COPY_VERBS and len(args) >= 2 and to_media(args[-1]) is not None:
+                    stage(args[:-1], to_media(args[-1]), rel, verb)
                 elif verb in HARMLESS_VERBS:
                     pass
                 elif verb == 'tar' and in_media:
@@ -299,9 +313,9 @@ def derive(root):
                         if not paths and not build:
                             errors.append('%s: a generated piece\'s input `%s` does not resolve to the tree' % (rel, defs[k]))
                         ins += paths
-                    out = defs.get('OUT', '')
-                    if out.startswith(MEDIA_VAR):
-                        gen_dests[out[len(MEDIA_VAR):].strip('/')] = ins
+                    out = to_media(defs.get('OUT', ''))
+                    if out is not None:
+                        gen_dests[out] = ins
                     else:
                         gen_inputs += ins   # a build-dir output: its inputs are compiled into the engine
                 i = j
@@ -314,13 +328,13 @@ def derive(root):
                 cmd = toks[i - 1].lower()
                 if cmd == 'file' and args and args[0] in ('COPY', 'INSTALL') and 'DESTINATION' in args:
                     k = args.index('DESTINATION')
-                    if k + 1 < len(args) and args[k + 1].startswith(MEDIA_VAR):
-                        stage(args[1:k], args[k + 1][len(MEDIA_VAR):].strip('/'), rel, 'file(COPY)')
-                elif cmd == 'file' and any(a.startswith(MEDIA_VAR) for a in args) and args \
+                    if k + 1 < len(args) and to_media(args[k + 1]) is not None:
+                        stage(args[1:k], to_media(args[k + 1]), rel, 'file(COPY)')
+                elif cmd == 'file' and any(to_media(a) is not None for a in args) and args \
                         and args[0] not in ('MAKE_DIRECTORY', 'REMOVE', 'REMOVE_RECURSE', 'GLOB', 'GLOB_RECURSE'):
                     errors.append('%s: `file( %s )` writes into the media, a rule the census cannot read' % (rel, args[0]))
-                elif cmd == 'configure_file' and len(args) >= 2 and args[1].startswith(MEDIA_VAR):
-                    stage(args[:1], args[1][len(MEDIA_VAR):].strip('/'), rel, 'configure_file')
+                elif cmd == 'configure_file' and len(args) >= 2 and to_media(args[1]) is not None:
+                    stage(args[:1], to_media(args[1]), rel, 'configure_file')
                 elif cmd == 'install' and args and args[0] in ('DIRECTORY', 'FILES'):
                     k = args.index('DESTINATION') if 'DESTINATION' in args else len(args)
                     for s in args[1:k]:
@@ -655,6 +669,19 @@ def self_test():
         ('a folder staged TOMORROW by a new copy_directory (no edit of the census), its shader unmarked',
          {ENGINE_CMAKE: FAKE_CMAKE.replace(FAKE_STAGE, FAKE_STAGE + '    COMMAND ${CMAKE_COMMAND} -E copy_directory '
                                            '"${_ogre_media_root}/Compute/NewGi" "${JAHSHAKA_MEDIA_DIR}/Compute/NewGi"\n'),
+          FORK + '/Samples/Media/Compute/NewGi/NewGi_cs.glsl': 'void main() {}\n'}, 1),
+        ('a folder staged through an ALIAS of the media variable, its shader unmarked (the fifth read\'s F2)',
+         {ENGINE_CMAKE: 'set(_alias "${JAHSHAKA_MEDIA_DIR}")\n' + FAKE_CMAKE.replace(
+             FAKE_STAGE, FAKE_STAGE + '    COMMAND ${CMAKE_COMMAND} -E copy_directory '
+             '"${_ogre_media_root}/Compute/NewGi" "${_alias}/Compute/NewGi"\n'),
+          FORK + '/Samples/Media/Compute/NewGi/NewGi_cs.glsl': 'void main() {}\n'}, 1),
+        ('a folder staged to the media path SPELLED OUT, its shader unmarked (the fifth read\'s F4)',
+         {ENGINE_CMAKE: FAKE_CMAKE.replace(FAKE_STAGE, FAKE_STAGE + '    COMMAND ${CMAKE_COMMAND} -E copy_directory '
+                                           '"${_ogre_media_root}/Compute/NewGi" "${CMAKE_BINARY_DIR}/bin/media/NewGi"\n'),
+          FORK + '/Samples/Media/Compute/NewGi/NewGi_cs.glsl': 'void main() {}\n'}, 1),
+        ('a file( COPY ) to the media path spelled out, its shader unmarked (F4 by file())',
+         {ENGINE_CMAKE: FAKE_CMAKE + 'file(COPY "${_ogre_media_root}/Compute/NewGi" DESTINATION '
+                                     '"${CMAKE_BINARY_DIR}/bin/media/Compute")\n',
           FORK + '/Samples/Media/Compute/NewGi/NewGi_cs.glsl': 'void main() {}\n'}, 1),
         ('a staged folder whose source does not resolve (an unknown variable)',
          {ENGINE_CMAKE: FAKE_CMAKE.replace(FAKE_STAGE, FAKE_STAGE + '    COMMAND ${CMAKE_COMMAND} -E copy_directory '
