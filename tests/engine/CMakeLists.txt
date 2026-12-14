@@ -1152,6 +1152,17 @@ target_include_directories(test_build_sets PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/en
 add_test(NAME engine.build_sets COMMAND test_build_sets)
 set_tests_properties(engine.build_sets PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.build_sets)
+# engine.reference_tables — THE REFERENCE's TABLES (PHOTON-REBUILD S0 a2; irisgl engine/src/ReferenceTables.h): a PbrParams
+# ladder round-trips field by field into its row as the datablock holds it, the textures, the slots and the lights' rows
+# as HlmsPbs packs them, and every refusal by its name with a control that refuses nothing (test_reference_tables.cpp says
+# the laws). CPU only (the tables' one source file compiled in: pure, std and the engine's neutral types).
+add_executable(test_reference_tables test_reference_tables.cpp ${CMAKE_SOURCE_DIR}/irisgl/engine/src/ReferenceTables.cpp)
+set_target_properties(test_reference_tables PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_reference_tables PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src
+                                                        ${CMAKE_SOURCE_DIR}/irisgl/engine/include ${CMAKE_SOURCE_DIR}/irisgl)
+add_test(NAME engine.reference_tables COMMAND test_reference_tables)
+set_tests_properties(engine.reference_tables PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.reference_tables)
 # engine.build_progress_rule — THE NOTICE's ROWS (SHADER-SYSTEM-1 stage 7.4b-1; Shaders.h buildProgressRows, the one rule
 # app.buildProgress, the dialog, the toast and jahlab call): hidden at zero work, the never-zero law over a batch whose total
 # is 0 while its job is queued, a set with nothing open shown done one more answer then omitted. CPU only (the rule's one
