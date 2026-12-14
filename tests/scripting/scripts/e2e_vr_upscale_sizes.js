@@ -1,0 +1,67 @@
+// vr.upscale_target_sizes — THE INTERNAL RESOLUTION's SIZES IN A STEREO VIEW (UPSCALER-U1, the brief's law (1), its
+// stereo half; the mono half and the whole law: tests/engine/script_upscale_target_sizes.js). A live session against
+// Monado with the eyes at 333 x 187 (odd: ceil tells itself from floor and round) and the session's render scale at
+// 0.5, then 0.8 (vr.begin({renderScale}), VrConfig::renderScale): read from the engine's own published sizes
+// (vr.state().postFx.eye: renderSize, targets):
+//   (a) the 3D frame is the eye PAIR at ceil(333 s) a eye x ceil(187 s), and the scene target jahRt0 is that, 2 layers;
+//   (b) every display target is 333 x 187 x 2 layers; (c) every other picture target ceil(333 s f) x ceil(187 s f) x 2
+//   (f its own factor: 1 here - the headset's policy drops SSAO and the HZB);
+//   (d) the stereo view's hit list (when its ray work runs) sizes its eyes at the internal size.
+// THE CONTROL (above zero): at least 1 internal and 1 display target read in each session, and the display's own size
+// is not the internal one (s < 1 moved something).
+function assert(cond, msg) {
+    if (!cond) throw new Error("assert failed: " + msg);
+    console.log("ok: " + msg);
+}
+var EW = 333, EH = 187;
+var DISPLAY = ["jahSceneDisplay", "jahUpscale", "jahBloom", "jahLdr", "jahSmaa", "jahLook"];
+function isDisplay(name) {
+    for (var i = 0; i < DISPLAY.length; ++i) if (name.indexOf(DISPLAY[i]) === 0) return true;
+    return false;
+}
+function ceilf(extent, factor) { return Math.ceil(Math.fround(extent * Math.fround(factor))); }
+
+project.create("vr upscale sizes " + Date.now());
+world.mode({ mode: "epic" });
+scene.addPrimitive("Cube", { position: [0, -0.1, -2], scale: [6, 0.2, 6] });
+editor.frame(10);
+assert(vr.available().available === true, "the runtime is there");
+
+var pumps = 10;
+[0.5, 0.8].forEach(function (s) {
+    assert(vr.begin({ mirror: "left", eyeWidth: EW, eyeHeight: EH, renderScale: s }) === true,
+           "s " + s + ": the session began: " + app.lastError());
+    var eye = null, n = 0;
+    while (n < 200) {
+        editor.frame(1); ++n;
+        var st = vr.state();
+        eye = st.postFx && st.postFx.eye;
+        if (st.rendered > 2 && eye && eye.renderScale === s && eye.targets && eye.targets.length > 0) break;
+    }
+    pumps += n;
+    assert(eye && eye.renderScale === s, "s " + s + ": the eye chain drew at the session's scale (" + n + " pumps)");
+    var iw = ceilf(EW, s), ih = ceilf(EH, s);
+    assert(eye.renderSize[0] === 2 * iw && eye.renderSize[1] === ih,
+           "s " + s + ": (a) the 3D frame is " + eye.renderSize + " (law " + 2 * iw + "," + ih + ")");
+    var internal = 0, display = 0, rt0 = false;
+    eye.targets.forEach(function (t) {
+        var want = isDisplay(t.name) ? [EW, EH] : [iw, ih];
+        if (isDisplay(t.name)) ++display; else ++internal;
+        if (t.name === "jahRt0") rt0 = t.width === iw && t.height === ih && t.layers === 2;
+        assert(t.width === want[0] && t.height === want[1] && t.layers === 2,
+               "s " + s + ": " + (isDisplay(t.name) ? "(b) display " : "(c) internal ") + t.name + " " + t.width + "x" +
+               t.height + "x" + t.layers + " (law " + want[0] + "x" + want[1] + "x2)");
+    });
+    assert(rt0, "s " + s + ": (a) jahRt0 is the internal eye, two layers");
+    assert(internal >= 1 && display >= 1, "s " + s + ": the control - " + internal + " internal, " + display + " display");
+    var views = world.giStatus().rayQuery.hitViews || [];
+    views.forEach(function (v) {
+        if (v.eyes === 2)
+            assert(v.eyeWidth === iw && v.eyeHeight === ih,
+                   "s " + s + ": (d) the stereo hit list's eye is " + v.eyeWidth + "x" + v.eyeHeight);
+    });
+    assert(vr.end() === true, "s " + s + ": the session ended");
+    for (var k = 0; k < 5; ++k) editor.frame(1);
+    pumps += 5;
+});
+console.log("the editor frames pumped: " + pumps + " (the row's FRAMES)");

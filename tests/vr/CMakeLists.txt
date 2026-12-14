@@ -113,6 +113,24 @@ set_tests_properties(vr.hit_list_stereo PROPERTIES
 # under the arm reflect.shapeMismatch (1 when the runtime draws each pump, as the 63-for-60 read says) + the arm-off loop's
 # 10 + the session end's loop's 10 (e2e_vr_hit_list.js: the final read's D4 - the second loop was not counted) = 94
 set_tests_properties(vr.hit_list_stereo PROPERTIES JAHSHAKA_TEST_FRAMES 94)
+# vr.upscale_target_sizes (UPSCALER-U1, the brief's law (1), its stereo half) — THE INTERNAL RESOLUTION IN BOTH EYES: a
+# live session against Monado at 333 x 187 an eye, the session's render scale 0.5 then 0.8: the 3D frame and every
+# internal target at ceil(eye x scale) x 2 layers, every display target at the eye's (e2e_vr_upscale_sizes.js says the law).
+set(_vr_upscale_home "${CMAKE_CURRENT_BINARY_DIR}/vr-upscale-sizes-home")
+jah_gpu_row(vr.upscale_target_sizes WARM_HOME "${CMAKE_CURRENT_BINARY_DIR}/vr-upscale-sizes-home" CLASS vr TIER epic NEEDS photon
+         COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run_vr_app.sh"
+                 "$<TARGET_FILE:${CMAKE_PROJECT_NAME}>" "${JAH_MONADO_MANIFEST}"
+                 "${CMAKE_SOURCE_DIR}/tests/scripting/scripts/e2e_vr_upscale_sizes.js"
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(vr.upscale_target_sizes PROPERTIES
+    LABELS "scripting"
+    TIMEOUT 60
+    RESOURCE_LOCK monado COST ${JAH_COST_MONADO}
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "${JAH_TEST_DISPLAY_ENV}HOME=${_vr_upscale_home};JAHSHAKA_DATA_ROOT=${_vr_upscale_home}/.local/share/Jahshaka")
+# THE FRAMES (R7): the script's pump, counted by it - 10 + two sessions' pumps to their first read (at most 200 each,
+# UNMEASURED: the first run prints the count and this line is set from it) + 5 after each end
+set_tests_properties(vr.upscale_target_sizes PROPERTIES JAHSHAKA_TEST_FRAMES 120)
 # vr.photon_term_stereo (PHOTON-7-9A, the final read's M4; CODING_RULES 1: MULTIVIEW IS THE TARGET) — THE PHOTON VIEW'S TERM
 # RUNS IN THE STEREO VIEW, IN ONE MULTIVIEW PASS: a live session against Monado with world.setPhotonView('reflections'):
 # the eyes drawn, the stereo view's chain running its ray work, no shape refusal (e2e_vr_photon_term.js says the laws).

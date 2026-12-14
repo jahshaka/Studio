@@ -206,6 +206,20 @@ QVariantMap postFxMap(const View &view, const ViewFrames &pv)
     m[QStringLiteral("distortion")] = fx.distortion;
     m[QStringLiteral("distortionStrength")] = fx.distortionStrength;
     m[QStringLiteral("allowOffscreen")] = fx.allowOffscreen;
+    // THE INTERNAL RESOLUTION (UPSCALER-U1): the scale, the 3D frame's size as the chain made it (the eye PAIR's width,
+    // like the view's) and every picture-sized target of the chain, each at its own size (a layer's) - the engine's
+    // ViewFrames, as the last frame published them.
+    m[QStringLiteral("renderScale")] = fx.renderScale;
+    m[QStringLiteral("renderSize")] = QVariantList{ QVariant(pv.renderWidth), QVariant(pv.renderHeight) };
+    {
+        QVariantList targets;
+        for (const ViewFrames::ChainTarget &t : pv.targets)
+            targets.push_back(QVariantMap{ { QStringLiteral("name"), QString::fromStdString(t.name) },
+                                           { QStringLiteral("width"), t.width },
+                                           { QStringLiteral("height"), t.height },
+                                           { QStringLiteral("layers"), t.layers } });
+        m[QStringLiteral("targets")] = targets;
+    }
     // WHERE THE AUTOMATIC EXPOSURE ACTUALLY SETTLED, as the tonemapper's own
     // multiplier — the only field here that is a READBACK rather than a
     // description, and the only way to compare two METERING views at all (the
@@ -341,7 +355,7 @@ QVector<VerbInfo> VrApi::verbs() const
           Needs::Engine },
         { "begin",
           "vr.begin({mirror?, worldScale?, eyeWidth?, eyeHeight?, reflections?, "
-          "hiddenAreaMask?, hands?}) -> bool",
+          "renderScale?, hiddenAreaMask?, hands?}) -> bool",
           "THE EDITOR'S VR PREVIEW (SPECS/VR_SPEC.md §5 phase 4): starts the VR session on the "
           "editor's scene and returns true once it exists. From the next frame the render loop is "
           "PACED BY THE RUNTIME (xrWaitFrame), both eyes are drawn in one pass into a target two "
@@ -373,6 +387,8 @@ QVector<VerbInfo> VrApi::verbs() const
           "RAY-TRACED reflections per eye rather than the desktop's screen-space march, which a "
           "target holding two eyes side by side cannot carry: a ray is traced in the world from "
           "the eye that owns its pixel, a screen march would walk into the other eye.\n\n"
+          "`renderScale` (0.5-1 a side) draws the eyes' 3D frame at that internal resolution for this session "
+          "and upscales it to the eye size (a measurement over the project's).\n\n"
           "`hiddenAreaMask` is FOR A MEASUREMENT ONLY and defaults to true: the corners of each "
           "eye that the headset's lenses never show are masked out at the near plane so nothing "
           "behind them is shaded (`vr.state().hiddenArea`). There is no user row for it and there "
@@ -1021,6 +1037,7 @@ bool VrApi::begin(const QVariantMap &options)
                                        QStringLiteral("eyeWidth"),
                                        QStringLiteral("eyeHeight"),
                                        QStringLiteral("reflections"),
+                                       QStringLiteral("renderScale"),
                                        QStringLiteral("hiddenAreaMask"),
                                        QStringLiteral("hands") };
     for (auto it = options.constBegin(); it != options.constEnd(); ++it)

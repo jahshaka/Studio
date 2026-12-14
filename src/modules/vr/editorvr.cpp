@@ -139,6 +139,12 @@ bool EditorVrPreview::begin(const std::shared_ptr<Engine> &engine, IEditorViewpo
     // deliberately not a persisted setting.
     if (options.contains(QStringLiteral("reflections")))
         cfg.ssr = qBound(0, options.value(QStringLiteral("reflections")).toInt(), 2);
+    // THE RENDER SCALE (UPSCALER-U1; VrConfig::renderScale): one session's internal resolution, a measurement arm
+    // over the project's (0.5-1 a side; outside it the call FAILS by name in vr.begin).
+    if (options.contains(QStringLiteral("renderScale")))
+        cfg.renderScale = options.value(QStringLiteral("renderScale")).toFloat();
+    if (cfg.renderScale != 0.0f && !(cfg.renderScale >= 0.5f && cfg.renderScale <= 1.0f))
+        return fail(QStringLiteral("renderScale is 0.5-1 a side"));
     // THE HIDDEN-AREA MASK (lane HAM-1), ON unless a MEASUREMENT asks for the
     // other arm. It is not a user row and never will be: the pixels it removes
     // are the ones behind the lens barrel, so there is nothing to prefer — but

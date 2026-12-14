@@ -967,6 +967,15 @@ jah_gpu_row(script.radiance_picture CLASS engine FRAMES 60
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(script.radiance_picture PROPERTIES TIMEOUT 60 LABELS "engine")
 
+# upscale.target_sizes (UPSCALER-U1, the brief's law (1)) — THE INTERNAL RESOLUTION's SIZES, EXACT: at render scale 0.5
+# and 0.8 the 3D frame and every internal target are ceil(display x scale x its own factor) and every display target the
+# display's, read from the engine's published sizes; each scale a chain rebuild; at 1 every target the display's (the
+# control). The script's head says the law. A script run by jahengine; three scales of 3 frames = 9 frames.
+jah_gpu_row(upscale.target_sizes CLASS engine FRAMES 9
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_upscale_target_sizes.js" --name upscale.target_sizes
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(upscale.target_sizes PROPERTIES TIMEOUT 60 LABELS "engine")
+
 # script.trace_rays_mask (SCRIPT-IN-ENGINE-1 2f, the train's card: P4's red, the lead's ruling) — engine.gi.traceRays's
 # INSTANCE MASK IS ITS BITS: a ray down onto a floor 5 m below hits at 5 m with mask 31 (within a millimetre), and misses
 # with mask 0 (the control). A script run by jahengine. 4 frames.
