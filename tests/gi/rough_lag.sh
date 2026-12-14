@@ -99,6 +99,12 @@
 # drained at 98-158, then the rest), and the picture at 53 frames read > 1 code from the held one on 3.2-5.8 % of pixels
 # (12-25 codes at worst) - the live EMA's noise around the rest mean. So every converged pose here is the lab's
 # `rest 600`: frames until giAtRest, REFUSED past 600 (the old count kept as the refusal, never a wait).
+# EVERY CONVERGED POSE IS REACHED UNPACED (RELIGHT-B, the lead's ruling (A)(ii); DECISION ruled): the cards' relight
+# budget T paces WHEN the cards converge, never WHAT to (pace-equal: spikes/relight-b/pace-equal/), and paced the rest
+# here took past the 600 (the gi folder job 20261214T062635.339426Z-2515217: "LAB REFUSED rest ... after 600 frames"),
+# which three sessions' rests would carry past the row's 60 s. So each rest runs under the test door gi.cardsUnpaced 1
+# (the plan not stopped at T: the rest's 172-245 frames above) and the WALK itself runs PACED (the arm back to 0 before
+# the stillness door: the product's pace is what the lag law reads); the converged session is a reference, unpaced whole.
 # ONE SESSION, A VERDICT PER PROOF (TEST-COST-1 B2; tests/support/session.sh; gi.walk_rough, its verdicts by the names its
 # split rows had - call 8): `rough_lag.sh <jahlab> <walk dir> session` runs
 #   walk   the walk session (a converged hold at the start, the teleport, hold:1, the 60-frame walk, the door's 8 frames
@@ -330,9 +336,9 @@ if [ "$PART" = starts ]; then   # gi.walk_rough.nm_starts (the header): one sess
     S=0,1.6,2.4; T=0,0,-3; E=0,1.6,0.4
     {
         printf 'arm reflect.handover 0\nrow aaDesktop 0\nroutes gather reflection field cards store\n'
-        printf 'camera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 out=nm-walk\n' "$S" "$T" "$S" "$T" "$E" "$T"
+        printf 'arm gi.cardsUnpaced 1\ncamera %s,%s\nrest 600\narm gi.cardsUnpaced 0\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 out=nm-walk\n' "$S" "$T" "$S" "$T" "$E" "$T"
         for s in 45 55 65 75; do printf 'material rough-%s normalmap off\n' "$s"; done
-        printf 'camera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 out=ctl-walk\nquit\n' "$S" "$T" "$S" "$T" "$E" "$T"
+        printf 'arm gi.cardsUnpaced 1\ncamera %s,%s\nrest 600\narm gi.cardsUnpaced 0\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 out=ctl-walk\nquit\n' "$S" "$T" "$S" "$T" "$E" "$T"
     } > "$WD/starts.lab"
     "$LAB" --headless --no-stdin --size 960x540 --data-root "$WD/data" --env photon-rough-nm --tier epic \
         --script "$WD/starts.lab" > "$WD/starts.log" 2>&1
@@ -382,7 +388,7 @@ walk() {   # THE WALK: a converged hold at the start, the teleport, hold:1, the 
     local arm=() n S=0,1.6,2.4 T=0,0,-3 E=0,1.6,0.4
     rm -rf "$WALK"; mkdir -p "$WALK"
     [ -n "${ROUGH_LAG_WALK_ARM:-}" ] && arm=(--arm "$ROUGH_LAG_WALK_ARM") && echo "the walk: ARM $ROUGH_LAG_WALK_ARM"
-    printf 'arm reflect.handover 0\nrow aaDesktop 0\nroutes gather reflection field cards store\ncamera %s,%s\nrest 600\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=rough-walk out=rough-walk\nquit\n' \
+    printf 'arm reflect.handover 0\nrow aaDesktop 0\nroutes gather reflection field cards store\narm gi.cardsUnpaced 1\ncamera %s,%s\nrest 600\narm gi.cardsUnpaced 0\nstillness teleport:%s,%s/hold:1/walk:%s,%s:60 8 trail=60 dump=rough-walk out=rough-walk\nquit\n' \
         "$S" "$T" "$S" "$T" "$E" "$T" > "$WALK/walk.lab"
     lab walk "$WALK" "${arm[@]}" || return 1
     find "$DUMP" -type f ! -name 'rough-walk-t014.*' ! -name 'rough-walk-t028.*' ! -name 'rough-walk-t059.*' -delete
@@ -418,7 +424,7 @@ conv() {   # work dir, k...: ONE session - for each k the converged poses k - h 
     shift
     rm -rf "$wd"; mkdir -p "$wd"
     {
-        printf 'arm reflect.handover 0\nrow aaDesktop 0\nroutes gather reflection field cards store\n'
+        printf 'arm reflect.handover 0\nrow aaDesktop 0\nroutes gather reflection field cards store\narm gi.cardsUnpaced 1\n'
         for k in "$@"; do
             [ $((k - HH)) -ge 0 ] || { echo "FAIL: walk frame $k is younger than the history's floor $HH: no converged pose $((k - HH))" >&2; return 1; }
             for p in $((k - HH)) $k; do

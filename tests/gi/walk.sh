@@ -19,6 +19,12 @@
 #   ~frame 80 - K_max is deleted (no frame count holds a rest), and since 11-2 (8) the glass holds about 1,000 rest frames
 #   in: the 600 read "not converged at the walk's start").
 #   The glass's M1 runs beside its second frozen walk (a frozen session reads no clock), its L1 after it.
+#   EVERY HOLD BEFORE A WALK IS SETTLED UNPACED, EVERY WALK RUNS PACED (RELIGHT-B, the lead's ruling (A)(ii); DECISION
+#   ruled): the cards' relight budget T paces WHEN the cards converge, never WHAT to (pace-equal: spikes/relight-b/
+#   pace-equal/). Paced, the holds above passed their bounds and the rows their 60 s (the gi folder job
+#   20261214T062635.339426Z-2515217: the court and the area "not converged at the walk's start", the glass a TIMEOUT),
+#   so each hold runs under the test door gi.cardsUnpaced 1 (the plan not stopped at T - the follow these holds were
+#   measured on) and the arm is back at 0 before the stillness door: the walk, the product, is paced.
 # Each scene: a PRIME session (the walk's two poses, 3 frames each: every shader variant the walk draws compiled into the
 # row's warm cache), then three sessions of the same script - LIVE, FROZEN and FROZEN again.
 # M1, THE WALKING FLICKER (walk_m1.py): per pair of consecutive moving frames, the residual of this frame against the
@@ -94,7 +100,8 @@ walk() {   # scene, source flags (one word), settle (frames, or a lab line: `res
         if [ -n "${SNAP:-}" ]; then rm -rf "$ROOT/shadercache"; cp -a "$SNAP" "$ROOT/shadercache"; fi
         # (the window after the stop: 8 frames - the stop frame's history count, the door's mask, comes back a few
         # frames late; M1 and the hitch law read the trail, the moving frames, only)
-        printf 'camera %s,%s\n%s\nstillness teleport:%s,%s/hold:1/walk:%s,%s:%d%s 8 trail=%d %s=%s-%s%s out=%s-%s\nstatus\nquit\n' \
+        # (the settle UNPACED, the walk PACED: the header's RELIGHT-B paragraph)
+        printf 'camera %s,%s\narm gi.cardsUnpaced 1\n%s\narm gi.cardsUnpaced 0\nstillness teleport:%s,%s/hold:1/walk:%s,%s:%d%s 8 trail=%d %s=%s-%s%s out=%s-%s\nstatus\nquit\n' \
             "$s" "$t0" "$settle" "$s" "$t0" "$e" "$t1" "$n" "$extra" "$trail" "$dk" "$scene" "$arm" "$f" "$scene" "$arm" \
             > "$WD/$scene-$arm.lab"
         session "$scene-$arm" $src || return 1

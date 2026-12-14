@@ -15,3 +15,4 @@ engine.rayQuery Engine::rayQueryAvailable
 engine.rayQuery Engine::rayQueryWhy
 engine.frames Engine::renderOneFrame
 engine.arm Engine::setArm
+engine.arm Engine::arms

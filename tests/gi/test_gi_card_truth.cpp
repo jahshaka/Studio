@@ -226,7 +226,14 @@ int main(int, char **)
     for (int arm = 0; arm < 4; ++arm) {
         const bool card = (arm & 1) == 0;
         const int rays = arm < 2 ? 16 : 128;
-        e->setArm("gi.truthRays", rays == 16 ? 0.0 : double(rays));
+        // THE TRUTH DOOR RUNS UNPACED (gi.cardsUnpaced, which the door requires: a reference is never paced - RELIGHT-B,
+        // the relight budget's design, addendum 2; the budget changes WHEN the cards converge, never WHAT to): its arm
+        // opens before the door and closes after it
+        if ((rays != 16 && !e->setArm("gi.cardsUnpaced", 1.0)) ||
+            !e->setArm("gi.truthRays", rays == 16 ? 0.0 : double(rays))) {
+            std::printf("FAIL: the arms: %s\n", e->lastError().c_str());
+            return 1;
+        }
         View *view = e->createOffscreenView(card ? "card_truth_card" : "card_truth_cascades", 192, 192, Colour(0, 0, 0),
                                             OffscreenContract::StillPicture);
         Scene *s = e->createScene(card ? "card_truth_card" : "card_truth_cascades");
@@ -385,6 +392,7 @@ int main(int, char **)
             t2 = t2 && ok && rest >= 0 && same > 0.0 && std::fabs(g - same) <= q;
         }
         e->setArm("gi.truthRays", 0.0);
+        e->setArm("gi.cardsUnpaced", 0.0);
         e->setArm("cards.force", 0.0);
         GiParams offGi;
         offGi.mode = GiMode::Off;

@@ -10,6 +10,8 @@
 // several T, so the budget binds; no single card reaches T - a 128^2 card at ~17 calls a texel is ~280k). After the
 // room rests, the lamp STEPS (intensity x4, the lamp stays on: no call appears or vanishes - every card's draws are keyed
 // to its surface, so its calls equal its last gather's and the charge is exact). THE LAWS, over every frame of the step:
+//   (0) the run is the product's PACE: every arm at its default (the test door gi.cardsUnpaced at 0) and
+//       CardCacheStatus::paced;
 //   (1) the budget is the tier's: indirectBudgetTraces == giQualityFacts(Medium).cardIndirectTraces;
 //   (2) THE PLAN STOPS AT T: the calls the plan charged a frame's gathered cards (indirectTracesLastFrame) <= T, or the
 //       frame gathered ONE card (the first card always passes) - exact integers;
@@ -156,6 +158,18 @@ int main()
                 T ? double(g0.cards.indirectResidentTraces) / double(T) : 0.0, g0.cards.gather.dispatches);
     check(rest >= 0 && g0.cards.built && g0.cards.gather.dispatches > 0ull, "the room rests and its cards' gather ran");
     check(T > 0ull && T == facts.cardIndirectTraces, "(1) the plan's budget is the tier's count in trace calls");
+    // (0) THE PRODUCT's PACE: every arm at its default (the test door gi.cardsUnpaced, which a value row's setup and the
+    // truth door take, at 0) and the cache says it planned paced (CardCacheStatus::paced) - a run unpaced quotes no
+    // budget verdict (the relight budget's design, addendum 2)
+    {
+        int off = 0;
+        for (const ArmInfo &a : e->arms())
+            if (a.value != a.defaultValue) {
+                std::printf("   an arm off its default: %s = %g (default %g)\n", a.name.c_str(), a.value, a.defaultValue);
+                ++off;
+            }
+        check(off == 0 && g0.cards.paced, "(0) the run is the product's pace: every arm at its default, the plan paced");
+    }
 
     // THE STEP
     lampDesc.intensity = 4.0f;

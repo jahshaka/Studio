@@ -13,7 +13,9 @@
 // A SESSION (TEST-COST-1 B2; tests/support/session.h): ONE boot, ONE VERDICT A PROOF, each its own scene, view and rest
 // (REDS-BUDGET-3: the two ray counts in one unnamed process read 10.44 s against the fixture's 10-s budget) -
 //   tier  - the tier's 16 rays;
-//   truth - the truth door's 128 (gi.truthRays, set before its scene is built).
+//   truth - the truth door's 128 (gi.truthRays, set before its scene is built), UNPACED (gi.cardsUnpaced 1, which the
+//           door requires: a reference is never paced - RELIGHT-B, the relight budget's design, addendum 2. The budget
+//           changes WHEN the cards converge, never WHAT to; this row's laws are the values at rest).
 // THE LAWS, each verdict at its own cards' rest:
 //   (1) THE INNER FACES HOLD THE LIMIT: the AREA's mean of the six inner faces (a 0.5 m midpoint grid over each) within q
 //       of E / (1 - a') at the verdict's ray count. The area's mean is the law, not each point: the cards' lobe is
@@ -114,7 +116,11 @@ int main(int argc, char **argv)
     std::printf("   a' = rho (1 - Es-bar) + Es-bar = %.5f (Es-bar %.5f, the diffuse share's quadrature %.5f); the inner faces' "
                 "limit E / (1 - a') = %.5f\n", aTrue, lobe.esBar(), lobe.albedoHemi(), limit);
     const auto room = [&](int rays) {
-        e->setArm("gi.truthRays", rays == 16 ? 0.0 : double(rays));
+        // THE TRUTH DOOR RUNS UNPACED (the header): its arm opens before the door and closes after it
+        const bool armed = (rays == 16 || e->setArm("gi.cardsUnpaced", 1.0)) &&
+                           e->setArm("gi.truthRays", rays == 16 ? 0.0 : double(rays)) &&
+                           (rays != 16 || e->setArm("gi.cardsUnpaced", 0.0));
+        if (!armed) { std::printf("FAIL: the arms: %s\n", e->lastError().c_str()); ++failures; return; }
         View *in = e->createOffscreenView("closed_in", 128, 128, Colour(0, 0, 0), OffscreenContract::StillPicture);
         Scene *s = e->createScene("closed_form");
         if (!in || !s) { std::printf("FAIL: view/scene\n"); ++failures; return; }
@@ -240,6 +246,7 @@ int main(int argc, char **argv)
         session.end(v, failures == before);
     }
     e->setArm("gi.truthRays", 0.0);
+    e->setArm("gi.cardsUnpaced", 0.0);
     std::printf("\nframes %d\n%s: %s (%d failure%s)\n", frames, row.c_str(), session.exitCode() ? "FAILED" : "PASSED",
                 failures, failures == 1 ? "" : "s");
     return session.exitCode();
