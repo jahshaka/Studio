@@ -27,6 +27,7 @@ Env photonFurnace();
 Env photonSeam();
 Env flatMirror();
 Env mirrorHold();
+Env flatMirrorTexel();
 
 const std::vector<Env> &catalogue()
 {
@@ -35,7 +36,7 @@ const std::vector<Env> &catalogue()
                                         photonGlass(), photonSealed(), photonRamp(), photonShells(), photonRoof(), photonRough(),
                                         photonRoughNm(), photonFirefly(), photonGlint(),
                                         photonArea(), photonContact(), photonFurnace(), photonSeam(), flatMirror(),
-                                        mirrorHold() };
+                                        mirrorHold(), flatMirrorTexel() };
     return c;
 }
 

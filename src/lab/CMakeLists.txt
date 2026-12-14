@@ -30,6 +30,7 @@ add_executable(jahlab
     envs/photon_seam.cpp
     envs/photon_shells.cpp
     envs/flat_mirror.cpp
+    envs/flat_mirror_texel.cpp
     envs/mirror_hold.cpp
     ${CMAKE_SOURCE_DIR}/irisgl/mirror/scenemirror.cpp)
 set_target_properties(jahlab PROPERTIES

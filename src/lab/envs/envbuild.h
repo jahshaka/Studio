@@ -69,6 +69,11 @@ public:
     /// base colour map - `cells` x `cells` leaves over the 0..1 UV square, each an ellipse of a fixed generator's
     /// size and tilt, opaque inside and clear between (a live texture: no file). Hashed.
     iris::PbrMaterialPtr cutout(float r, float g, float b, float roughness, int cells);
+    /// A CHECKER IN ONE MATERIAL (MIRROR-M2's fixture: the albedo changes INSIDE one card texel): a matte white material
+    /// whose base colour map is `cells` x `cells` squares over the 0..1 UV square, grey `light` where the cell's x + y is
+    /// even and `dark` where it is odd (sRGB, as material()'s), 128 map texels a square, mipmapped (a live texture: no
+    /// file). Hashed.
+    iris::PbrMaterialPtr checker(float light, float dark, int cells);
     /// One instance: a MeshNode of `mesh` at pos / yaw (degrees about +Y) / scale, recorded as an Object. Returns its
     /// index in Built::objects.
     int instance(const iris::MeshPtr &m, const QString &name, const QString &role, const iris::Vec3 &pos,

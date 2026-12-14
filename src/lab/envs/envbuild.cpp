@@ -350,6 +350,34 @@ iris::PbrMaterialPtr Builder::cutout(float r, float g, float b, float roughness,
     return mat;
 }
 
+iris::PbrMaterialPtr Builder::checker(float light, float dark, int cells)
+{
+    iris::PbrMaterialPtr mat = material(1.0f, 1.0f, 1.0f);
+    const int res = 128 * cells;
+    const QString guid = QStringLiteral("jahlab-checker-%1-%2-%3").arg(cells).arg(double(light)).arg(double(dark));
+    iris::Texture2DPtr tex = iris::LiveTextures::find(guid.toStdString());
+    if (!tex) {
+        tex = iris::LiveTextures::create(guid.toStdString(), (QStringLiteral("checker")).toStdString(), res, res, true);
+        if (tex) {
+            iris::Image img = iris::Image::filled(res, res, 0, 0, 0, 255);
+            const int code[2] = { int(std::lround(255.0f * light)), int(std::lround(255.0f * dark)) };
+            for (int y = 0; y < res; ++y)
+                for (int x = 0; x < res; ++x) {
+                    const int c = code[((x / 128) + (y / 128)) & 1];
+                    unsigned char *px = &img.rgba[(size_t(y) * size_t(res) + size_t(x)) * 4u];
+                    px[0] = px[1] = px[2] = (unsigned char)c;
+                }
+            tex->writeLive(img);   // swapped in: img now holds the born frame, dropped with it
+        }
+    }
+    if (tex) mat->setBaseColorMap(tex);
+    mHash.addData(QByteArray("checker"));
+    const float lc[2] = { light, dark };
+    hashFloats(mHash, lc, 2);
+    mHash.addData(QByteArray::number(cells));
+    return mat;
+}
+
 void Builder::setMovable(int index)
 {
     if (index < 0 || size_t(index) >= mNodes.size()) return;
