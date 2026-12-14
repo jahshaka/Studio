@@ -24,12 +24,14 @@
 //       harvested at a fixed lag of L = frames in flight + 1 (harvestIndirectReports), and the plan takes it the frame
 //       after. The step's DIRECT round (the lamp's region relights every card it reaches, list 2, at cardLightTexels a
 //       frame) is no longer than a gather round: at Medium T / cardLightTexels = 742,500 / 131,072 = 5.7 calls a texel,
-//       below any texel's calls (16 rays + its buried test) - so it is the "+ 1" round. Then each gather round's moves
-//       HALVE: in a closed room every hit's light is the albedo (0.5) times what the hits around it send (the form factors
-//       of a closed room sum to one), so the operator's norm is 0.5 and the largest move after k rounds is <= D x 0.5^k,
-//       under one code (the readers' threshold: R3 (a), a move under a code lists nothing) after R = ceil(log2 D) + 1
-//       rounds, D the largest move the step's readings show (moveCodesLast, in codes). The voxel store's own relight of
-//       the lamp's change runs beside them, its whole chain within 2 x lightWorkFrames frames (GiParams' floor law; its
+//       below any texel's calls (16 rays + its buried test) - so it is the "+ 1" round. R is THE ROUNDS THE ENGINE
+//       COUNTED (CardCacheStatus::workRound, R3 (c): a relight listed card to card by a round n - 1 move is round n; the
+//       deepest over the step): how many rounds a step takes is the bounce's convergence, not the budget's - this law is
+//       the budget's PACE, at most ceil(W / T) + L + 1 frames a round. (REVIEWED, RELIGHT-B's first run: the design's R =
+//       ceil(log2 D) + 1 with D the readers' largest move in DISPLAY codes (moveCodesLast: 85 -> R 8) under-counts - a
+//       card is listed in its OWN sensitivity code, its lit texels' lowest radiance (JahCardIndirect_cs), finer than a
+//       display code: the step's charged work read 13.6 W. The halving at albedo 0.5 stands; its unit is the
+//       listing's.) The voxel store's own relight of the lamp's change runs beside them, its whole chain within 2 x lightWorkFrames frames (GiParams' floor law; its
 //       bounces off here: one relight, no feedback rounds), and lists the cards that read it once more after its lag:
 //       the first term, before the rounds (a sum bounds the two chains' max).
 // THE CONTROL (reads above zero): the step's charged calls summed exceed T (the budget spread the work over frames: the
@@ -48,7 +50,6 @@
 #include "../support/enginetesthelpers.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 using namespace jahshaka::engine;
 
@@ -166,6 +167,7 @@ int main()
                        cardMax = 0ull;
     int planOver = 0, readOver = 0, singles = 0, folds = 0, gatherFrames = 0, last = -1, quiet = 0, f = 0;
     float D = 0.0f;
+    unsigned rounds = 0u;
     for (; f < 1500 && (last < 0 || quiet < 30); ++f) {
         run(1);
         const GiStatus g = scene->published().gi;
@@ -191,23 +193,25 @@ int main()
         dispatches = c.gather.dispatches;
         traces = c.gather.traces;
         D = std::max(D, c.moveCodesLast);
+        if (c.indirectLastFrame) rounds = std::max(rounds, c.workRound);
         if (c.indirectRelights != indirect) { last = f; quiet = 0; } else if (last >= 0) ++quiet;
         indirect = c.indirectRelights;
     }
-    const unsigned long long rounds = (unsigned long long)std::ceil(std::log2(std::max(1.0f, D))) + 1ull;
-    const unsigned long long K = 2ull * facts.lightWorkFrames + L + 1ull + (rounds + 1ull) * ((W + T - 1ull) / T + L + 1ull);
+    const unsigned long long K =
+        2ull * facts.lightWorkFrames + L + 1ull + (rounds + 1ull) * (T ? (W + T - 1ull) / T + L + 1ull : 0ull);
     std::printf("   (2) the plan: %d frames gathered, %llu calls charged (%.2f T), the most a frame %llu, the largest card "
                 "%llu; %d frames over T with more than one card\n", gatherFrames, charged, T ? double(charged) / double(T) : 0.0,
                 chargedMax, cardMax, planOver);
     std::printf("   (3) the readback: %d dispatches read alone (the most %llu calls = %.3f T), %d frames folded more than one, "
                 "%d over\n", singles, readMax, T ? double(readMax) / double(T) : 0.0, folds, readOver);
-    std::printf("   (4) the bounce's last indirect relight %d frames after the step; K = 2 x %u + %u + 1 + (%llu + 1) x "
-                "(ceil(%llu / %llu) + %u + 1) = %llu (D %.1f codes)\n", last, facts.lightWorkFrames, L, rounds, W, T, L, K,
-                double(D));
+    std::printf("   (4) the bounce's last indirect relight %d frames after the step; K = 2 x %u + %u + 1 + (%u + 1) x "
+                "(ceil(%llu / %llu) + %u + 1) = %llu (R the deepest round counted; the readers' largest move D %.1f "
+                "display codes)\n", last, facts.lightWorkFrames, L, rounds, W, T, L, K, double(D));
     check(planOver == 0, "(2) THE PLAN STOPS AT T: no frame charged more than T but for a lone card");
     check(cardMax < T, "(2) no single card's charge reaches T in this scene (the grain is a card until the bands)");
     check(singles > 0 && readOver == 0, "(3) THE KERNEL's OWN COUNT: no dispatch started more than T calls");
-    check(last >= 0 && (unsigned long long)last <= K, "(4) THE BOUNCE FOLLOWS the step within the derived K frames");
+    check(last >= 0 && rounds > 0u && (unsigned long long)last <= K,
+          "(4) THE BOUNCE FOLLOWS the step within the derived K frames (the budget's pace a round)");
     check(charged > T && gatherFrames >= 2, "THE CONTROL: the step's work exceeded one frame's T and spread over frames");
     std::printf("\n%s (%d failures, %d frames)\n", g_fail ? "FAIL" : "PASS", g_fail, frames);
     return g_fail ? 1 : 0;

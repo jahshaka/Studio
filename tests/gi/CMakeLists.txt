@@ -1290,7 +1290,7 @@ target_compile_definitions(test_gi_card_relight_budget PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_card_relight_budget PRIVATE JahshakaEngine)
 add_dependencies(test_gi_card_relight_budget JahshakaEngineMedia)
-jah_gpu_row(gi.card_relight_budget CLASS engine FRAMES 400 COMMAND test_gi_card_relight_budget
+jah_gpu_row(gi.card_relight_budget CLASS engine FRAMES 540 COMMAND test_gi_card_relight_budget
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.card_relight_budget PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 
