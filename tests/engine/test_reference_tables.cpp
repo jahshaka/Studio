@@ -9,14 +9,18 @@
 //       resolves it - at the identity the bias IS the offset bit for bit, at 90 degrees the closed form (0.5 - oy,
 //       0.5 + ox) with oy, ox the offset less 0.5; the five maps' address modes two bits each; the alpha mode and cutoff.
 //   (2) THE TEXTURES are numbered by first use across the materials; a row's bytes name them; an unbound slot reads 0xFF.
-//   (3) THE SLOTS: the instance's TLAS slot holds its material row; every other slot none.
+//   (3) THE SLOTS: the instance's TLAS slot holds its material row and its face cull as the raster resolves it
+//       (Material -> Back: OgreScene::resolveCull) - Back 0, Front 1, TwoSided 2 above the row's 30 bits; every other
+//       slot none.
 //   (4) A LIGHT's ROW: intensity = diffuse colour x power scale; the spot packed as HlmsPbs packs it,
 //       (1 / (cos(inner / 2) - cos(outer / 2)), cos(outer / 2), falloff).
 //   (5) EVERY REFUSAL BY ITS NAME: a scene with one refused feature is refused for that feature alone, and the CONTROL -
 //       the default material on a mesh, a shadowed point light - is refused for nothing; light channels refuse only
 //       where a light and an object share no bit.
-// RED ONCE (spikes/photon-s0a/red-once/engine.reference_tables.txt): the scalar-F0 rule removed from materialRow - law (1)'s
-// scalar F0 colour read (0.9 0.6 0.9), and nothing else moved.
+//   (6) THE CONSTANT SKY is the uniform ambient's radiance, sh[0..2] (Scene::setAmbientSh: a uniform environment of
+//       radiance L is sh[0..2] = L, the rest zero); none given is black; any other coefficient refuses it.
+// RED ONCE (spikes/photon-s0a/red-once/engine.reference_tables.txt, this text): the cull left out of the slot's word,
+// the custom piece's check removed, the sky's coefficient test removed - each red by its own law and nothing else.
 #include "ReferenceTables.h"
 
 #include <algorithm>
@@ -150,10 +154,12 @@ int main()
         m1.texture[size_t(PbrTextureSlot::Roughness)] = 11;
         m1.texture[size_t(PbrTextureSlot::Metalness)] = 11;
         s.materials = {m0, m1};
-        ReferenceInstanceIn i0, i1;
-        i0.slot = 5; i0.material = 1; i0.meshHasTangents = true;
-        i1.slot = 2; i1.material = 0; i1.meshHasTangents = true;
-        s.instances = {i0, i1};
+        ReferenceInstanceIn i0, i1, i2, i3;
+        i0.slot = 5; i0.material = 1; i0.meshHasTangents = true; i0.cull = FaceCull::TwoSided;
+        i1.slot = 2; i1.material = 0; i1.meshHasTangents = true;   // FaceCull::Material, the default
+        i2.slot = 3; i2.material = 0; i2.meshHasTangents = true; i2.cull = FaceCull::Front;
+        i3.slot = 0; i3.material = 1; i3.meshHasTangents = true; i3.cull = FaceCull::Back;
+        s.instances = {i0, i1, i2, i3};
         const ReferenceTables t = buildReferenceTables(s);
         CHECK(t.textures.size() == 3 && t.textures[0] == 7 && t.textures[1] == 9 && t.textures[2] == 11,
               "(2) three textures numbered by first use (7, 9, 11)");
@@ -161,9 +167,11 @@ int main()
               t.materials[1].textures == 0x02020001u && (t.materials[1].bits & 0xFFu) == 0xFFu,
               "(2) the rows' bytes (0x%08x, 0x%08x)", t.materials.empty() ? 0u : t.materials[0].textures,
               t.materials.size() < 2 ? 0u : t.materials[1].textures);
-        CHECK(t.slots.size() == 6 && t.slots[5] == 1u && t.slots[2] == 0u && t.slots[0] == kReferenceNoRow &&
-              t.slots[1] == kReferenceNoRow && t.slots[3] == kReferenceNoRow && t.slots[4] == kReferenceNoRow,
-              "(3) slot 5 = row 1, slot 2 = row 0, the others none");
+        CHECK(t.slots.size() == 6 && t.slots[5] == (1u | 2u << 30) && t.slots[2] == 0u && t.slots[3] == (0u | 1u << 30) &&
+              t.slots[0] == 1u && t.slots[1] == kReferenceNoRow && t.slots[4] == kReferenceNoRow,
+              "(3) slot 5 = row 1 two-sided, slot 2 = row 0 Material read as Back, slot 3 = row 0 front-culled, slot 0 = "
+              "row 1 back-culled, the others none (0x%08x 0x%08x 0x%08x 0x%08x)", t.slots.size() > 5 ? t.slots[5] : 0u,
+              t.slots.size() > 2 ? t.slots[2] : 0u, t.slots.size() > 3 ? t.slots[3] : 0u, t.slots.empty() ? 0u : t.slots[0]);
         CHECK(countOf(t, ReferenceRefusal::TextureNotYet) == 2 && t.refusals.size() == 2,
               "(5) a bound base map refuses until a4, once a material");
     }
@@ -236,6 +244,7 @@ int main()
              [](ReferenceMaterialIn &m) { m.texture[size_t(PbrTextureSlot::Reflection)] = 4; }},
             {"receive shadows off", ReferenceRefusal::ReceiveShadowsOff,
              [](ReferenceMaterialIn &m) { m.params.receiveShadows = false; }},
+            {"a custom shader piece", ReferenceRefusal::CustomPiece, [](ReferenceMaterialIn &m) { m.customPiece = true; }},
         };
         for (const Mat &c : mats) {
             ReferenceMaterialIn m;
@@ -292,6 +301,11 @@ int main()
             s.instances[0].castShadows = false;
             refusedAlone("an object that casts no shadow", s, ReferenceRefusal::ObjectCastsNoShadow);
         }
+        {
+            ReferenceSceneIn s = oneMaterial(ReferenceMaterialIn{});
+            s.instances[0].traced = false;
+            refusedAlone("an object drawn but not traced (a backdrop)", s, ReferenceRefusal::DrawnNotTraced);
+        }
         {   // channels: refused only where a light and an object share no bit
             ReferenceSceneIn s = oneMaterial(ReferenceMaterialIn{});
             s.lights[0].lightMask = 0x3u;
@@ -313,9 +327,26 @@ int main()
             refusedAlone("fog", s, ReferenceRefusal::Fog);
             s.fog = false; s.particles = true;
             refusedAlone("particles", s, ReferenceRefusal::Particles);
-            s.particles = false; s.decals = true;
+            s.particles = false; s.billboards = true;
+            refusedAlone("billboards", s, ReferenceRefusal::Billboards);
+            s.billboards = false; s.decals = true;
             refusedAlone("decals", s, ReferenceRefusal::Decals);
+            s.decals = false; s.skyDrawn = true;
+            refusedAlone("a drawn sky", s, ReferenceRefusal::SkyNotYet);
         }
+    }
+    // ---- (6) THE CONSTANT SKY ---------------------------------------------------------------------------------------
+    {
+        ReferenceSceneIn s = oneMaterial(ReferenceMaterialIn{});
+        const ReferenceTables black = buildReferenceTables(s);
+        CHECK(black.sky[0] == 0.0f && black.sky[1] == 0.0f && black.sky[2] == 0.0f && black.refusals.empty(),
+              "(6) no ambient given: a black sky, nothing refused");
+        s.ambientSh[0] = 0.5f; s.ambientSh[1] = 0.25f; s.ambientSh[2] = 1.5f;
+        const ReferenceTables flat = buildReferenceTables(s);
+        CHECK(flat.sky[0] == 0.5f && flat.sky[1] == 0.25f && flat.sky[2] == 1.5f && flat.refusals.empty(),
+              "(6) a uniform ambient: the sky is its sh[0..2] (%g %g %g)", flat.sky[0], flat.sky[1], flat.sky[2]);
+        s.ambientSh[26] = 0.01f;   // the last coefficient: x^2 - y^2, blue
+        refusedAlone("an ambient with a directional term", s, ReferenceRefusal::AmbientNotUniform);
     }
 
     if (gFailures) std::printf("\nengine.reference_tables: FAILED (%d)\n", gFailures);
