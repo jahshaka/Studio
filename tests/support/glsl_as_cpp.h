@@ -106,6 +106,7 @@ inline float max(float a, double b) { return max(a, float(b)); }
 inline float max(double a, float b) { return max(float(a), b); }
 inline double max(double a, double b) { return a < b ? b : a; }
 inline float pow(float x, float y) { return std::pow(x, y); }
+inline float log2(float x) { return std::log2(x); }
 inline float asin(float x) { return std::asin(x); }
 inline float min(float a, float b) { return b < a ? b : a; }
 inline float max(float a, float b) { return a < b ? b : a; }

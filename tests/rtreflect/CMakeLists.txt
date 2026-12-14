@@ -507,6 +507,14 @@ if(TARGET jahlab)
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/flat_mirror.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/flat_mirror_moving moving
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(rtreflect.flat_mirror.moving PROPERTIES TIMEOUT 60 LABELS "engine")
+    # rtreflect.mirror_is_view (MIRROR-M2 M0; DECISION-flat-mirror-decode.md ADDENDUM 3 point 3) - A MATERIAL MIRROR's
+    # PICTURE IS F x THE DIRECT VIEW FROM THE MIRRORED CAMERA, per pixel within 3 of the estimators' published standard
+    # errors (floor 1 %), outside a band of 1 px + the lobe's footprint about the analytic edges, at the panel's roughness
+    # 0, 0.02 and 0.05: ONE jahlab session (mirror_is_view.sh says the session, mirror_is_view.py the law's derivation).
+    jah_gpu_row(rtreflect.mirror_is_view CLASS engine FRAMES 3032
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/mirror_is_view.sh $<TARGET_FILE:jahlab> ${CMAKE_CURRENT_BINARY_DIR}/work/mirror_is_view
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(rtreflect.mirror_is_view PROPERTIES TIMEOUT 60 LABELS "engine")
     # rtreflect.walk_real_change.step (REDS-C8, the lead's ruling 17 (i); re-stated by the settle rebuild, sub-step A: the
     # shown answer IS the reflection's accumulator, no walk, no hold on the displayed colour) - A REAL CHANGE SHOWS IN ITS
     # FIRST FRAME: the lamp stepped 4x with the mirror at rest moves the mirror by more than one code on the light's frame
