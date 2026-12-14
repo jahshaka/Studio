@@ -7,8 +7,8 @@
 //   (b) every display target is 333 x 187 x 2 layers; (c) every other picture target ceil(333 s f) x ceil(187 s f) x 2
 //   (f its own factor: 1 here - the headset's policy drops SSAO and the HZB);
 //   (d) the stereo view's hit list (when its ray work runs) sizes its eyes at the internal size.
-// THE CONTROL (above zero): at least 1 internal and 1 display target read in each session, and the display's own size
-// is not the internal one (s < 1 moved something).
+// THE CONTROL (above zero): at least 1 internal target read in each session, and its size is not the eye's (s < 1 moved
+// something).
 function assert(cond, msg) {
     if (!cond) throw new Error("assert failed: " + msg);
     console.log("ok: " + msg);
@@ -53,7 +53,11 @@ var pumps = 10;
                t.height + "x" + t.layers + " (law " + want[0] + "x" + want[1] + "x2)");
     });
     assert(rt0, "s " + s + ": (a) jahRt0 is the internal eye, two layers");
-    assert(internal >= 1 && display >= 1, "s " + s + ": the control - " + internal + " internal, " + display + " display");
+    // (the headset's policy drops AA, bloom and the looks: before the upscale's own pass a stereo chain has NO display-size
+    // target of its own - the eye's target is the session's - so the control is the internal set and its size)
+    assert(internal >= 1 && iw !== EW && ih !== EH,
+           "s " + s + ": the control - " + internal + " internal targets read, at " + iw + "x" + ih + " (not the eye's), " +
+           display + " display");
     var views = world.giStatus().rayQuery.hitViews || [];
     views.forEach(function (v) {
         if (v.eyes === 2)

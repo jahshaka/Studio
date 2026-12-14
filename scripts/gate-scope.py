@@ -307,6 +307,11 @@ OGRE_VIEW_FUNCTIONS = {
     "smaaSmoothGates": _CHAIN + ["engine"],
     # PHOTON-7 stage 0's read R1: the hit list's creation size, every build's (chainDesc asks for it)
     "hitListCreateRows": _CHAIN + ["gi", "vr"],
+    # UPSCALER-U1: the 3D frame's size at the render scale (read by the chain, the hit list, the cards, the cull: every
+    # reader of the frame's size), the published sizes, and the session's render-scale arm
+    **{f: _CHAIN + ["engine", "gi", "vr"] for f in ("renderWidth", "renderHeight")},
+    "publishChain": _CHAIN + ["engine"],
+    "setVrRenderScaleOverride": ["vr"] + _CHAIN,
     **{f: ["engine", "perf"] for f in ("framesPresented", "notePresented", "blankFramesPresented")},
     **{f: ["shadow", "lights"] for f in ("shadows", "setShadows", "applyShadows", "dropWorkspaceForShadowRebuild",
                                          "recreateWorkspaceAfterShadowRebuild", "shadowNodeInstance")},

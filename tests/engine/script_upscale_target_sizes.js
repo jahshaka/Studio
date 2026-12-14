@@ -8,7 +8,7 @@
 //       in Ogre's arithmetic - ceilf(float(W) x factor), the factor a float (OgreTextureDefinition.cpp:363), emulated
 //       here by Math.fround;
 //   (b) every DISPLAY target (this row's own list: the upscale's output, bloom's ladder, the LDR picture, SMAA's, the
-//       looks' pair) is W x H;
+//       looks' pair) is the display's size times its own factor (1, or the bloom ladder's powers of two);
 //   (c) every OTHER picture target is the internal size times its own factor (1, or SSAO's half depth's 0.5).
 // A scale change rebuilds the chain (the workspace generation moves: every per-view history restarts, the design's
 // ruling for a fixed scale). Sizes ODD on purpose (333 x 187): ceil(166.5) = 167 tells ceil from floor and round.
@@ -19,7 +19,10 @@
 
 const W = 333, H = 187;
 const DISPLAY = ["jahSceneDisplay", "jahUpscale", "jahBloom", "jahLdr", "jahSmaa", "jahLook"];
-const OWN_FACTOR = {jahDepthHalf: 0.5};
+// a target's OWN factor of its size class (the internal size or the display's): SSAO's half depth; bloom's ladder, level
+// k at 1 / 2^(k+1) of the DISPLAY, and its resolve at a half (OgreChain.cpp kBloomLevel) - powers of two, exact in float
+const OWN_FACTOR = {jahDepthHalf: 0.5, jahBloom: 0.5, jahBloom0: 0.5, jahBloom1: 0.25, jahBloom2: 0.125, jahBloom3: 0.0625,
+                    jahBloom4: 0.03125, jahBloom5: 0.015625};
 
 const view = engine.view.createOffscreen({name: "upscale-sizes", width: W, height: H, background: [0.2, 0.3, 0.4, 1]});
 const scene = engine.scene.create("upscale-sizes");
@@ -53,12 +56,12 @@ for (const s of [0.5, 0.8, 1.0]) {
     for (const t of p.targets) {
         if (t.name === "jahRt0") rt0 = t;
         let want;
+        const f = OWN_FACTOR[t.name] || 1;
         if (isDisplay(t.name)) {
             ++display;
-            want = [W, H];
+            want = [ceilf(W, f), ceilf(H, f)];
         } else {
             ++internal;
-            const f = OWN_FACTOR[t.name] || 1;
             want = [ceilf(W, f * Math.fround(s)), ceilf(H, f * Math.fround(s))];
         }
         host.check({ok: t.width === want[0] && t.height === want[1] && t.layers === 1,
