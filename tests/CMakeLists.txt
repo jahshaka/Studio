@@ -1107,6 +1107,7 @@ add_subdirectory(shadow)
 add_subdirectory(planar)
 add_subdirectory(ssr)
 add_subdirectory(rtreflect)
+add_subdirectory(reference)     # the referee's rows (PHOTON-REBUILD S0): a picture judged against a converged reference
 add_subdirectory(hdr)
 add_subdirectory(defaults)
 add_subdirectory(sky)
