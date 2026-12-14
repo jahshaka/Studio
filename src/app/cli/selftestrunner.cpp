@@ -694,22 +694,6 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
             fixtureB.replace(shortRun ? "editor.frame(75);" : "editor.frame(300);",
                              shortRun ? "world.sunContact({ enabled: true });\neditor.frame(75);"
                                       : "world.sunContact({ enabled: true });\neditor.frame(300);");
-        // MEASURING ARM (RELIGHT-B five-move; reverted by the next commit): JAHSHAKA_SELFTEST_ENGINE_ARMS=a=v,b=v sets
-        // engine arms (test doors included) before fixture B is built.
-        for (const QByteArray &kv : qgetenv("JAHSHAKA_SELFTEST_ENGINE_ARMS").split(',')) {
-            const QList<QByteArray> p = kv.split('=');
-            if (p.size() != 2) continue;
-            bool ok = false;
-            if (const auto eng = EngineHost::instance().engine())
-                eng->request([&](jahshaka::engine::Engine &e) { ok = e.setArm(p[0].toStdString(), p[1].toDouble()); });
-            std::fprintf(stderr, "engine-selftest: ARM %s = %s %s\n", p[0].constData(), p[1].constData(), ok ? "set" : "REFUSED");
-        }
-        const auto printCards = [&](const char *pose) {
-            const ScriptResult r = scripting->evaluate(
-                QStringLiteral("JSON.stringify(world.giStatus().cards)"),
-                QStringLiteral("selftest-cards"), true, 0, ScriptRunPolicy::Off);
-            std::fprintf(stderr, "engine-selftest: CARDS %s %s\n", pose, qPrintable(r.toString()));
-        };
         if (!runFixtureStep(fixtureB.constData(), "build + settle")) return 1;
         app.processEvents();
         if (window.viewport()->renderTargetSize() != kFixtureViewSize) {   // (the project's panels opened around it)
@@ -749,7 +733,6 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
                          qPrintable(b1Png));
             return 1;
         }
-        printCards("B1");
         if (!reportShotSettle(window, "pose B1")) return 1;
         const QString hashB1 = fileSha256(b1Png);
         std::fprintf(stderr, "engine-selftest: pose B1 (rays) sha256 %s (%s)\n",
@@ -778,7 +761,6 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
                          qPrintable(moverPng));
             return 1;
         }
-        printCards("mover");
         if (!reportShotSettle(window, "pose mover")) return 1;
         const QString hashMover = fileSha256(moverPng);
         std::fprintf(stderr, "engine-selftest: pose mover sha256 %s (%s)\n",
