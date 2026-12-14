@@ -13,7 +13,8 @@
 //       (Material -> Back: OgreScene::resolveCull) - Back 0, Front 1, TwoSided 2 above the row's 30 bits; every other
 //       slot none.
 //   (4) A LIGHT's ROW: intensity = diffuse colour x power scale; the spot packed as HlmsPbs packs it,
-//       (1 / (cos(inner / 2) - cos(outer / 2)), cos(outer / 2), falloff).
+//       (1 / (cos(inner / 2) - cos(outer / 2)), cos(outer / 2), falloff); an AREA light read, not refused (S0 a4 (2)):
+//       its half axes and its two faces in its row, a point's none.
 //   (5) EVERY REFUSAL BY ITS NAME: a scene with one refused feature is refused for that feature alone, and the CONTROL -
 //       the default material on a mesh, a shadowed point light - is refused for nothing; light channels refuse only
 //       where a light and an object share no bit.
@@ -191,11 +192,17 @@ int main()
         q.spotInner = 20.0f * 3.14159265f / 180.0f; q.spotOuter = 40.0f * 3.14159265f / 180.0f; q.spotFalloff = 2.0f;
         ReferenceLightIn d;
         d.type = LightType::Directional; d.diffuse = d.specular = Colour(2.0f, 2.0f, 2.0f);
-        s.lights = {p, q, d};
+        ReferenceLightIn r;   // an area light: read (S0 a4 (2)), its rectangle and its faces in the row
+        r.type = LightType::Area; r.castShadows = false; r.doubleSided = true;
+        r.rectHalfX[0] = 0.25f; r.rectHalfX[1] = 0.0f; r.rectHalfY[1] = 0.0f; r.rectHalfY[2] = -0.75f;
+        s.lights = {p, q, d, r};
         const ReferenceTables t = buildReferenceTables(s);
-        CHECK(t.lights.size() == 3 && t.refusals.empty(), "(4) three lights, three rows, nothing refused");
-        if (t.lights.size() == 3) {
-            const ReferenceLightRow &a = t.lights[0], &b = t.lights[1], &c = t.lights[2];
+        CHECK(t.lights.size() == 4 && t.refusals.empty(), "(4) four lights, four rows, nothing refused (an area light read)");
+        if (t.lights.size() == 4) {
+            const ReferenceLightRow &a = t.lights[0], &b = t.lights[1], &c = t.lights[2], &e = t.lights[3];
+            CHECK(e.type == uint32_t(LightType::Area) && e.rectHalfX[0] == 0.25f && e.rectHalfY[2] == -0.75f &&
+                  e.doubleSided == 1.0f && a.doubleSided == 0.0f && a.rectHalfX[0] == 0.0f,
+                  "(4) the area light's half axes and its two faces in its row (a point's none)");
             CHECK(a.type == uint32_t(LightType::Point) && a.position[0] == 1.0f && a.position[2] == 3.0f &&
                   a.range == 7.0f && a.sourceRadius == 0.05f && near(a.intensity[0], 3.0 * 3.14159265) &&
                   near(a.intensity[1], 1.5 * 3.14159265) && near(a.intensity[2], 0.75 * 3.14159265) &&
@@ -287,8 +294,6 @@ int main()
         }
         struct Lit { const char *what; ReferenceRefusal r; void (*set)(ReferenceLightIn &); };
         const Lit lits[] = {
-            {"an area light", ReferenceRefusal::AreaLightNotYet,
-             [](ReferenceLightIn &l) { l.type = LightType::Area; l.castShadows = false; }},
             {"an IES profile", ReferenceRefusal::IesProfile, [](ReferenceLightIn &l) { l.profile = true; }},
             {"a specular colour", ReferenceRefusal::LightSpecularColour,
              [](ReferenceLightIn &l) { l.specular = Colour(1.0f, 0.9f, 1.0f); }},

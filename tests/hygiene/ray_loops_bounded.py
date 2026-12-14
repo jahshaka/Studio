@@ -109,8 +109,8 @@ CLAMPED = (
      "the reference's paths a pixel: a literal (Scene::reference refuses more)"),
     ("src/rayquery/rq_reference.comp", r"const\s+uint\s+lights\s*=\s*min\s*\(\s*p\.counts\.x\s*,\s*kMaxLights\s*\)\s*;", 1,
      "the reference's lights, to kMaxLights"),
-    ("src/rayquery/rq_reference.comp", r"for\s*\(\s*uint\s+i\s*=\s*0u\s*;\s*i\s*<\s*lights\s*;", 1,
-     "the reference's NEE loop over the clamped count"),
+    ("src/rayquery/rq_reference.comp", r"for\s*\(\s*uint\s+i\s*=\s*0u\s*;\s*i\s*<\s*lights\s*;", 2,
+     "the reference's NEE loop and its sized lamps' BRDF-hit loop, each over the clamped count"),
     ("src/rayquery/rq_reference.comp", r"const\s+uint\s+kMaxLights\s*=\s*64u\s*;", 1,
      "the reference's lights: a literal (ReferenceTables refuses more)"),
     ("src/rayquery/rq_reference.comp", r"for\s*\(\s*uint\s+v\s*=\s*0u\s*;\s*v\s*<\s*kMaxVertices\s*;", 1,
@@ -446,7 +446,7 @@ LAWFUL_CLAMPED = {
     "const uint kMaxSamples = 4096u;\nconst uint kMaxPasses = 64u;\nconst uint lights = min( p.counts.x, kMaxLights );\n"
     "const uint samples = min( p.size.w, kMaxSamples );\nfor( uint s = 0u; s < samples; ++s )\n"
     "for( uint v = 0u; v < kMaxVertices; ++v )\nfor( uint k = 0u; k <= kMaxPasses; ++k )\n"
-    "for( uint i = 0u; i < lights; ++i )",
+    "for( uint i = 0u; i < lights; ++i )\nfor( uint i = 0u; i < lights; ++i )",
 }
 
 
