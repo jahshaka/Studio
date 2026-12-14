@@ -1270,7 +1270,7 @@ target_compile_definitions(test_gi_card_trace_calls PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_gi_card_trace_calls PRIVATE JahshakaEngine)
 add_dependencies(test_gi_card_trace_calls JahshakaEngineMedia)
-jah_gpu_row(gi.card_trace_calls CLASS engine COMMAND test_gi_card_trace_calls
+jah_gpu_row(gi.card_trace_calls CLASS engine FRAMES 104 COMMAND test_gi_card_trace_calls
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(gi.card_trace_calls PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")
 

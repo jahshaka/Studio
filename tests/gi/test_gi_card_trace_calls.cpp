@@ -100,9 +100,14 @@ int main()
     {
         PostFxDesc fx;
         fx.allowOffscreen = true;
+        fx.ssr = 0;   // the gather's calls are the subject: no ray reflection beside it
         fx.hdrReadback = true;
         view->setPostFx(fx);
     }
+    // THE ROUTE (CODING_RULES section 6, source.testing_rules R16): the gather (ssr 0: no ray reflection), the field
+    // (ddgi on), the cards and the store, GI paused (updateBudget 0); asserted on the first frame
+    enginetest::declareRoutes(view, scene, enginetest::Routes().gather().field().cards().store().paused(),
+                              "gi.card_trace_calls's view");
     // THE ROOM: a closed 4 x 3 x 4 m box of 0.4 m slabs, every surface one rough matte material with NO specular (kS 0)
     PbrParams matte;
     matte.albedo = Colour(0.6f, 0.6f, 0.6f);
