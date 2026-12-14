@@ -82,8 +82,9 @@ TAGGED = ('.comp', '.glsl', '.vert', '.frag', '.any', '.cpp', '.h')
 # added the fork's six staged material / compute folders, 151 files): the set's roots, the set, the seam's includers,
 # the files that bind data, the files the tags are read from, the generated pieces the engine's CMake stages (the fifth
 # round: + the reference's kernel rq_reference.comp, landing 173: set, seam and binds +1, read +2 with its host; the sixth:
-# + its random streams jah_ref_random.glsl, landing 175: set and read +1).
-FLOORS = {'roots': 16, 'set': 466, 'seam': 25, 'binds': 236, 'read': 683, 'generated': 23}
+# + its random streams jah_ref_random.glsl, landing 175: set and read +1; the seventh: + the upscale's kernel
+# JahUpscale_cs.glsl, UPSCALER-U1 c: set and binds +1, read +2 - the lane's two new engine files, the kernel and RenderScaleLaw.h).
+FLOORS = {'roots': 16, 'set': 467, 'seam': 25, 'binds': 237, 'read': 685, 'generated': 23}
 ENGINE_CMAKE = ENGINE + '/CMakeLists.txt'
 MEDIA_VAR = '${JAHSHAKA_MEDIA_DIR}'
 # THE CMAKE READER: the tree's root and the build tree stand for themselves (a path in the build is no source).
