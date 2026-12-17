@@ -312,6 +312,7 @@ OGRE_VIEW_FUNCTIONS = {
     **{f: _CHAIN + ["engine", "gi", "vr"] for f in ("renderWidth", "renderHeight")},
     "publishChain": _CHAIN + ["engine"],
     "setVrRenderScaleOverride": ["vr"] + _CHAIN,
+    "setVrHdrReadbackOverride": ["vr"] + _CHAIN,   # PHOTON-S0E: the session's radiance-readback arm, the same reach
     **{f: ["engine", "perf"] for f in ("framesPresented", "notePresented", "blankFramesPresented")},
     **{f: ["shadow", "lights"] for f in ("shadows", "setShadows", "applyShadows", "dropWorkspaceForShadowRebuild",
                                          "recreateWorkspaceAfterShadowRebuild", "shadowNodeInstance")},
