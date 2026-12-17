@@ -337,6 +337,16 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(source.shader_local_arrays PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling" JAH_BOOTS "app-off;engine-off")
     jah_no_display(source.shader_local_arrays)
     jah_no_warm_store(source.shader_local_arrays)
+    # source.bindless_nonuniform_spirv (PHOTON-S1 a) - THE BINDLESS READ's IMAGE OPERAND IS NonUniform IN THE BUILT SPIR-V
+    # (VUID-RuntimeSpirv-subgroupSize-10149; neither spirv-val nor the layer checks it, and NVIDIA reads right without it):
+    # in this build's ray-tier SPIR-V, every image instruction whose image derives from a NonUniform value carries NonUniform
+    # on that operand; the users of jah_bindless.glsl (the glslang depfiles) cover every source that includes it and hold a
+    # read; its controls are glslang-compiled fetches and a sample (bindless_nonuniform_spirv.py says why)
+    add_test(NAME source.bindless_nonuniform_spirv
+             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/bindless_nonuniform_spirv.py"
+                     "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" "${JAH_GLSLANG_VALIDATOR}")
+    set_tests_properties(source.bindless_nonuniform_spirv PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
+    jah_no_display(source.bindless_nonuniform_spirv)
     # gate.serve_red (URGENT #54) — A RED AT THE SAME INPUT IS SERVED-RED, NEVER RE-RUN: ci_gate_check.py serve's
     # decision on synthetic records (a red result at this tree with equal configuration / declaration / data hashes is
     # served-red; an ancestor's red runs; a PASS serves as before; NOTRUN / NOADMIT are not results). No build, no git.
@@ -1177,6 +1187,7 @@ jah_builds(jahengine ROWS source.script_census)                                #
 jah_builds(IrisCore IrisDocument ROWS source.no_qt_below)                      # nm / readelf on IrisCore's and IrisDocument's libraries (+ build.ninja)
 jah_builds(JahshakaEngineBuildId ROWS source.script_build_id)                  # the build's generated build-id header (its B3)
 jah_builds(JahshakaEngineBuildId ROWS source.ray_spirv_id)   # the build-id header, and the ray *_spv.h its edge makes first (+ build.ninja)
+jah_builds(JahshakaEngineBuildId ROWS source.bindless_nonuniform_spirv)   # the ray *_spv.h (and their depfiles) the build-id edge makes first (+ build.ninja)
 jah_builds(none ROWS source.compute_pace_one_place)            # the engine's sources only
 # the whole default build: every test binary ctest runs (readelf), the build's whole dependency graph (its deps log)
 # (source.testing_rules: R5 classifies the compiled rows by the deps log - on a by-reach build a test binary not yet built

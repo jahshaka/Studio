@@ -70,9 +70,10 @@ CLASSES = [
     ('64-bit ints', r'\b(u?int64_t|[iu]64vec[234])\b|GL_\w*int64\w*', 'shaders', 0, 'keep 0'),
     ('fp16 types', r'\b(float16_t|f16vec[234]|f16mat\w*)\b|GL_EXT_shader_explicit_arithmetic_types\w*'
      r'|GL_EXT_shader_16bit_storage|GL_AMD_gpu_shader_half_float\w*', 'shaders', 0, 'keep 0'),
-    # 0 -> 2 (PHOTON-S1 a, the lead's ruling): jah_bindless.glsl's #extension line and its one nonuniformEXT read, the
-    # ONLY file that names them - every bindless reader calls its functions
-    ('nonuniform', r'\bnonuniformEXT\b|GL_EXT_nonuniform_qualifier', 'shaders', 2,
+    # 0 -> 3 (PHOTON-S1 a, the lead's rulings): jah_bindless.glsl's #extension line and its one read's two nonuniformEXT
+    # (the index, and the constructed image the fetch reads: VUID-RuntimeSpirv-subgroupSize-10149), the ONLY file that
+    # names them - every bindless reader calls its functions
+    ('nonuniform', r'\bnonuniformEXT\b|GL_EXT_nonuniform_qualifier', 'shaders', 3,
      'PHOTON-S1 ruling 1 (SPECS/PHOTON_S1_DESIGN.md): Vulkan\'s bindless door through ONE include; WebGPU\'s packer '
      'later replaces that include'),
     ('geometry/tessellation stages', r'\b(EmitVertex|EndPrimitive|EmitStreamVertex|gl_TessLevel(Outer|Inner)'

@@ -797,7 +797,8 @@ set_tests_properties(engine.device_vram PROPERTIES TIMEOUT 60 LABELS "engine")
 # engine.bindless_nonuniform (PHOTON-S1 a; test_engine_bindless_nonuniform.cpp says the laws) - A NON-UNIFORM INDEX INTO
 # ONE UNSIZED, PARTIALLY BOUND, VARIABLE-COUNT BINDING OF TEXTURE ARRAYS READS THE ARRAY IT NAMES: the device reports and
 # enabled the four descriptor-indexing bits, and every lane of Engine::bindlessLaw's job returns its array's exact code;
-# under the validation layer (its presence proved in the binary) with no "Validation Error" in the run. Two frames.
+# under the validation layer (its presence proved in the binary) with no "Validation Error" and no "Validation Warning" in
+# the run (a variable-count set allocated without its count is a warning: the binding at 0, not its bound). Two frames.
 add_executable(test_engine_bindless_nonuniform test_engine_bindless_nonuniform.cpp)
 set_target_properties(test_engine_bindless_nonuniform PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
@@ -812,7 +813,7 @@ jah_gpu_row(engine.bindless_nonuniform CLASS engine FRAMES 2 COMMAND test_engine
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.bindless_nonuniform PROPERTIES TIMEOUT 60 LABELS "engine"
     ENVIRONMENT "VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation;JAH_EXPECT_VALIDATION=1"
-    FAIL_REGULAR_EXPRESSION "Validation Error")
+    FAIL_REGULAR_EXPRESSION "Validation Error;Validation Warning")
 
 # gi.settle_frames — THE SETTLE (USAGE-STATS-1 stage 3, CALL 11; test_gi_settle_frames.cpp says the laws): one lamp
 # step, a second step before the rest, a drag then a stop, each counted frame by frame against GiStatus' settle counts.
