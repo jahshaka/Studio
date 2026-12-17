@@ -63,6 +63,10 @@ set_tests_properties(host.sync_getters PROPERTIES
     LABELS "scripting"
     TIMEOUT 60)
 
+# engine.descriptorIndexing (PHOTON-S1 a) — AN ARM OF pool.host_low (tests/sockets): the verb reads the device's reported
+# and enabled descriptor-indexing bits and the driver's version as a result (scripts/engine_descriptor_indexing.js).
+jah_pool_arm(host_low descriptor_indexing ${CMAKE_CURRENT_SOURCE_DIR}/scripts/engine_descriptor_indexing.js 1)
+
 # host.error_door (archived: archive/tests/host) — THE HOST'S ERROR DOOR NEVER TOUCHES THE FRAME'S SINK (ENGINE-UPGRADE-U3 decision 44, D1): 300
 # FREE-RUNNING driver frames (JAH_FREE_RUNNING=1) with every scene message refused (engine.arm messages.refuse) and
 # one posted per frame, the error pump draining every tick; every refusal reaches it through the snapshot. A count,

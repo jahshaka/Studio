@@ -44,6 +44,18 @@ QVector<VerbInfo> EngineApi::verbs() const
           "layer library the process loaded. A script run under the layer asserts `requested && "
           "active`: a layer that never loaded reports no error and reads as a clean run.",
           Needs::Engine },
+        { "descriptorIndexing",
+          "engine.descriptorIndexing() -> {renderSystem, device, vendor, driverVersion, reported:{runtimeDescriptorArray, "
+          "sampledImageNonUniformIndexing, partiallyBound, variableDescriptorCount, sampledImageUpdateAfterBind}, "
+          "enabled:{...the same five}}",
+          "THE DEVICE's DESCRIPTOR-INDEXING BITS, fixed when the device was made (Engine::deviceInfo; no engine call). "
+          "`reported`: what the driver reported; `enabled`: what the device was created with. The first four are what a "
+          "bindless read of texture arrays needs (one unsized, partially bound, variable-count binding indexed "
+          "non-uniformly): the engine enables each as reported and REFUSES a device that lacks one (engine.rayQuery's "
+          "why names the fact \"descriptor-indexing\"); `sampledImageUpdateAfterBind` is reported only, never enabled. "
+          "All false on the NULL render system (a headless engine) and before the first view makes the device. "
+          "`driverVersion` is the live driver's, as the render system decodes it.",
+          Needs::Engine },
         { "syncGetters", "engine.syncGetters() -> {total, getters:{name: calls}}",
           "THE DOOR, COUNTED (host.sync_getters, ENGINE-UPGRADE-U3): every synchronous getter of the engine that is "
           "still a read of its state on the caller's thread, with the calls the HOST made of it since the process "
@@ -114,6 +126,26 @@ QVariantMap EngineApi::validation()
              { QStringLiteral("active"), v.active },
              { QStringLiteral("layers"), layers },
              { QStringLiteral("drawEntry"), QString::fromStdString(v.drawEntry) } };
+}
+
+QVariantMap EngineApi::descriptorIndexing()
+{
+    auto engine = EngineHost::instance().engine();
+    if (!engine) { fail(QStringLiteral("engine.descriptorIndexing: no engine in this session")); return {}; }
+    const jahshaka::engine::DeviceInfo dev = engine->deviceInfo();   // a cached member: no engine call
+    const auto bits = [](const jahshaka::engine::DescriptorIndexingBits &b) {
+        return QVariantMap{ { QStringLiteral("runtimeDescriptorArray"), b.runtimeDescriptorArray },
+                            { QStringLiteral("sampledImageNonUniformIndexing"), b.sampledImageNonUniformIndexing },
+                            { QStringLiteral("partiallyBound"), b.partiallyBound },
+                            { QStringLiteral("variableDescriptorCount"), b.variableDescriptorCount },
+                            { QStringLiteral("sampledImageUpdateAfterBind"), b.sampledImageUpdateAfterBind } };
+    };
+    return { { QStringLiteral("renderSystem"), QString::fromStdString(dev.renderSystem) },
+             { QStringLiteral("device"), QString::fromStdString(dev.deviceName) },
+             { QStringLiteral("vendor"), QString::fromStdString(dev.vendor) },
+             { QStringLiteral("driverVersion"), QString::fromStdString(dev.driverVersion) },
+             { QStringLiteral("reported"), bits(dev.indexingReported) },
+             { QStringLiteral("enabled"), bits(dev.indexingEnabled) } };
 }
 
 QVariantMap EngineApi::syncGetters()

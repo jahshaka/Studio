@@ -83,8 +83,10 @@ TAGGED = ('.comp', '.glsl', '.vert', '.frag', '.any', '.cpp', '.h')
 # the files that bind data, the files the tags are read from, the generated pieces the engine's CMake stages (the fifth
 # round: + the reference's kernel rq_reference.comp, landing 173: set, seam and binds +1, read +2 with its host; the sixth:
 # + its random streams jah_ref_random.glsl, landing 175: set and read +1; the seventh: + the upscale's kernel
-# JahUpscale_cs.glsl, UPSCALER-U1 c: set and binds +1, read +2 - the lane's two new engine files, the kernel and RenderScaleLaw.h).
-FLOORS = {'roots': 16, 'set': 467, 'seam': 25, 'binds': 237, 'read': 685, 'generated': 23}
+# JahUpscale_cs.glsl, UPSCALER-U1 c: set and binds +1, read +2 - the lane's two new engine files, the kernel and RenderScaleLaw.h;
+# the eighth: + the bindless law's test-only kernel rq_bindless_law.comp and the one bindless read jah_bindless.glsl,
+# PHOTON-S1 a: set, binds and read +2).
+FLOORS = {'roots': 16, 'set': 469, 'seam': 25, 'binds': 239, 'read': 687, 'generated': 23}
 ENGINE_CMAKE = ENGINE + '/CMakeLists.txt'
 MEDIA_VAR = '${JAHSHAKA_MEDIA_DIR}'
 # THE CMAKE READER: the tree's root and the build tree stand for themselves (a path in the build is no source).
