@@ -1,7 +1,7 @@
 // reference.law_arithmetic (PHOTON-REBUILD S0 a1) - THE REFERENCE LAW JUDGES EACH DEFECT BY ITS OWN TERM, AND PURE NOISE
-// NOT AT ALL: tests/support/referencelaw.h on SYNTHETIC pictures (CPU, no engine), where the truth T, the noise and the
+// NOT AT ALL: src/referee/referencelaw.h on SYNTHETIC pictures (CPU, no engine), where the truth T, the noise and the
 // defect are known by construction. T is a ramp in display codes along x (so the half-code floor is the encoding's own:
-// tests/support/displaycode.h) or a TWO-TONE of 64-px blocks (a lit / shadowed room); every 37th column is IMPURE and
+// src/referee/displaycode.h) or a TWO-TONE of 64-px blocks (a lit / shadowed room); every 37th column is IMPURE and
 // carries a 10x error (it must never be judged). The reference is built as the design builds it: B = 32 batch means
 // T (1 + SE_ref sqrt(B) g) a pixel, R their mean, SE_ref their sd / sqrt(B), RA / RB the odd / even batches' means. The
 // engine: THREE independent takes T (1 + b + SE_true n) + an additive offset, n white or box-blurred (a denoised take), or
@@ -208,7 +208,7 @@ const Arm kArms[] = {
 /// in a sealed box of albedo 0.5 emitting 0.25 (every vertex adds E x throughput; from the third vertex a path survives with
 /// q = clamp(throughput, 0.05, 1) and is divided by it: the kernel lane's model, the lead repo's spikes/photon-s0a3/
 /// final-read/pool.py). A batch mean of such paths is SKEWED, and the SE a pixel takes from 32 of them rises with its
-/// mean: the case the OUTSIDE law's pool exists for (tests/support/referencelaw.h, OUTSIDE).
+/// mean: the case the OUTSIDE law's pool exists for (src/referee/referencelaw.h, OUTSIDE).
 const std::vector<double> &furnaceBatchMeans()
 {
     static const std::vector<double> table = [] {
@@ -445,6 +445,13 @@ void keyRules()
     const std::vector<RefKeyPart> parts = sceneParts();
     const std::string k = referenceKey(parts);
     check(k.size() == 64 && referenceKey(parts) == k, "the key is a sha256 (64 hex) and the same parts give the same key");
+    // THE HASH IS SHA-256 (src/referee/referencelaw.h Sha256, std-only since the law moved out of tests/, PHOTON-S0V):
+    // FIPS 180-4's examples, one block ("abc") and two (the 448-bit message: its padding spills into a second block)
+    const auto sha = [](const std::string &m) { Sha256 h; h.add(m.data(), m.size()); return h.hex(); };
+    check(sha("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256(\"abc\") is FIPS 180-4's");
+    check(sha("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") ==
+              "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+          "SHA-256 of the two-block example is FIPS 180-4's");
     std::vector<RefKeyPart> missing(parts.begin(), parts.end() - 1);
     check(referenceKey(missing).empty(), "a part missing (no seed) gives NO key");
     std::vector<RefKeyPart> swapped = parts;

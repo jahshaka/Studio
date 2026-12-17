@@ -84,6 +84,26 @@ bool statusNumber(const std::string &json, const std::string &key, double &out);
 /// key (NoNumber) - at least one frame, so a status published before a change never answers for the frame after it.
 UntilResult runUntil(const UntilWait &w, const std::function<bool()> &step, const std::function<std::string()> &status);
 
+/// THE REFEREE's VERB (`reference take|compare|region ...`; PHOTON-REBUILD S0 a5): its three modes' words, parsed once
+/// here (labreference.cpp runs them). Defaults: se 0.5 codes, cap 1024 batches, eye left, term whole, the whole picture,
+/// a live region's 32 batches (even: the two halves). Held by lab.reference_verb (tests/lab/test_lab_reference_verb.cpp).
+enum class ReferenceMode { Take, Compare, Region };
+struct ReferenceCommand {
+    ReferenceMode mode = ReferenceMode::Take;
+    std::string file;
+    double se = 0.5;
+    unsigned cap = 1024;
+    std::string eye = "left";
+    std::string term = "whole";
+    bool hasRegion = false;
+    unsigned region[4] = { 0, 0, 0, 0 };   ///< x0, y0, x1, y1: [x0, x1) x [y0, y1)
+    bool self = false;
+    unsigned batches = 32;
+};
+bool parseReference(const std::vector<std::string> &words, ReferenceCommand &out, std::string &error);
+/// The terms by name, in ReferenceTerm's order (jahshaka/engine/Reference.h).
+const std::vector<std::string> &referenceTermNames();
+
 /// The whole help text: the keys, the verbs and the flags.
 std::string helpText();
 

@@ -4,7 +4,7 @@ row ends, appended to <workspace>/local/runs/<date>-<tier>-<tip9>.jsonl (the box
 then JAH_LOCAL_ROOT override): suite, arm,
 verdict, seconds, labels, the row's inputs (its declaration and data hashes), the tip (studio, irisgl, fork and the
 build's BUILT_FROM stamp), the build config, a red's first failing line and its output's path, and THE ROW's LAW NUMBERS
-(`laws`, green or red: every `LAW <name> <value> <unit> [<op> <bar>]` line the row printed - tests/support/lawline.h - so a
+(`laws`, green or red: every `LAW <name> <value> <unit> [<op> <bar>]` line the row printed - src/referee/lawline.h - so a
 regression's range reads from the records by the number, not only by the first FAIL; HARNESS-3 (b)). A green record at an
 equal input at an ancestor serves the row (ci_gate_check.py serve). It decides nothing: a red is printed and recorded.
 
@@ -68,7 +68,7 @@ OUTPUT_CAP = 262144
 # or red, past OUTPUT_CAP too. Its bound: 40 x 400 = 16,000 characters a record before JSON escaping (2.3-5.2 KB typical,
 # measured 2026-11-23 by the final read; its commit's "~4 KB at most" was wrong). Nothing keys on `tail`.
 TAIL_LINES = 40
-# THE LAW LINE (tests/support/lawline.h): `LAW <name> <value> <unit> [<op> <bar>]` - collected past OUTPUT_CAP too
+# THE LAW LINE (src/referee/lawline.h): `LAW <name> <value> <unit> [<op> <bar>]` - collected past OUTPUT_CAP too
 _LAW = re.compile(r"^\s*LAW\s+([A-Za-z0-9_.:+\-]+)\s+(\S+)\s+(\S+)(?:\s+(<=|<|>=|>|==)\s+(\S+))?\s*$")
 _NONFINITE = ("nan", "inf", "infinity")
 # A FRAME THAT COMPILED (DEV_ERRORS 49; spikes/hlms-cache-outofdate/DIAGNOSIS.md "How a row can DETECT a half-cold run"): the

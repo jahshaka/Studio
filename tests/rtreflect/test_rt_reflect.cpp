@@ -50,7 +50,7 @@
 #include "jahshaka/engine/Sky.h"
 #include "jahshaka/engine/VoxelReader.h"
 #include "../support/enginetesthelpers.h"
-#include "../support/lawline.h"
+#include "../../src/referee/lawline.h"
 
 #include <algorithm>
 #include <cmath>

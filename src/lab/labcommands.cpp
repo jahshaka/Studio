@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <sstream>
 
@@ -215,6 +216,20 @@ const std::vector<VerbDoc> &verbs()
           "view handed over DETACHED: the script binds its own scene, engine.view.setScene; it drives that view, never "
           "destroys it). A run's scenes and views END WITH ITS HOST - at the next run, `js clear` or the lab's end: Run "
           "pressed twice starts clean" },
+        { "reference", "reference take <file> [se <codes>] [cap <batches>] [eye left|right|both] | reference compare <file> "
+          "[term] [region x0,y0,x1,y1] [self] | reference region x0,y0,x1,y1 [term] [batches]", 2, 8,
+          "THE REFEREE (PHOTON-REBUILD S0 a5; Scene::reference, a plain path tracer over the scene's own structure, "
+          "materials and lights, through the view's camera): `take` traces the view's picture until 99 % of its pure "
+          "pixels hold their SE at or under `se` display codes (default 0.5) or `cap` batches (default 1024) and stores it "
+          "as <data-root>/reference/<file>.jref with its KEY (sha256 of every content it depends on: the material and light "
+          "rows, the sky, the instances' transforms and geometry, the cameras, the size, the kernel's SPIR-V, the seed) - "
+          "an unconverged take is REFUSED, never stored; `compare` rebuilds the key from the LIVE scene (a missing file or a "
+          "stale key REFUSED by name) and judges the view's radiance (three takes 8 frames apart; `self`: the take against "
+          "itself, the plumbing's zero) against it over the pure pixels of the region (default the whole picture), per "
+          "channel: the LAW lines ref.<file>.<term>.<r|g|b>.bias / .outside / .structure / .se_ref / .pure "
+          "(src/referee/referencelaw.h, the one law); `region` traces those pixels live (`batches`, even, default 32) "
+          "and judges them the same way. term: emit, direct_d, direct_s, indirect_d, indirect_s, whole (default). eye: a "
+          "mono view's is left; right and both are S0 (e)'s" },
         { "help", "help", 0, 0, "print this table" },
         { "echo", "echo words...", 0, 64, "print the words (an agent's sync marker on stdout)" },
         { "quit", "quit", 0, 0, "end the run" },
@@ -352,6 +367,11 @@ bool parse(const std::string &lineIn, Command &out, std::string &error)
         if (out.verb == "stillness" && !number(1, 2, true)) return false;
         if (out.verb == "atframe" && !number(0, 1, true)) return false;
         if (out.verb == "arm" && !number(1, -1e9, false)) return false;
+        if (out.verb == "reference") {
+            ReferenceCommand r;
+            std::string why;
+            if (!parseReference(out.args, r, why)) { error = "'" + line + "': " + why + " (" + v_usage(out.verb) + ")"; return false; }
+        }
         // js: one of its four words; `load` takes the REST OF THE LINE as the path (a path may hold spaces), the others
         // nothing more
         if (out.verb == "js") {
@@ -556,6 +576,101 @@ bool parseSkyDial(const std::string &word, float &out, std::string &error)
         return false;
     }
     out = float(v);
+    return true;
+}
+
+const std::vector<std::string> &referenceTermNames()
+{
+    static const std::vector<std::string> n = { "emit", "direct_d", "direct_s", "indirect_d", "indirect_s", "whole" };
+    return n;
+}
+
+bool parseReference(const std::vector<std::string> &words, ReferenceCommand &out, std::string &error)
+{
+    out = ReferenceCommand();
+    const auto whole = [&](const std::string &w, double lo, double hi, double &v) {
+        char *end = nullptr;
+        v = w.empty() ? -1.0 : std::strtod(w.c_str(), &end);
+        if (w.empty() || !end || *end || !(v >= lo && v <= hi) || v != double((long long)v)) {
+            error = "'" + w + "' is not a whole number in " + std::to_string((long long)lo) + ".." + std::to_string((long long)hi);
+            return false;
+        }
+        return true;
+    };
+    const auto region = [&](const std::string &w) {
+        unsigned v[4];
+        char tail = 0;
+        if (std::sscanf(w.c_str(), "%u,%u,%u,%u%c", &v[0], &v[1], &v[2], &v[3], &tail) != 4 || !(v[0] < v[2] && v[1] < v[3])) {
+            error = "'" + w + "' is not a region x0,y0,x1,y1 (whole pixels, x0 < x1, y0 < y1)";
+            return false;
+        }
+        for (int k = 0; k < 4; ++k) out.region[k] = v[k];
+        out.hasRegion = true;
+        return true;
+    };
+    const auto term = [&](const std::string &w) {
+        for (const std::string &n : referenceTermNames())
+            if (w == n) { out.term = w; return true; }
+        return false;
+    };
+    if (words.size() < 2) { error = "a mode and its argument"; return false; }
+    const std::string &mode = words[0];
+    size_t i = 2;
+    if (mode == "take") {
+        out.mode = ReferenceMode::Take;
+        out.file = words[1];
+        while (i < words.size()) {
+            const std::string &k = words[i];
+            if (i + 1 >= words.size()) { error = "'" + k + "' without its value"; return false; }
+            const std::string &v = words[i + 1];
+            double n = 0.0;
+            if (k == "se") {
+                char *end = nullptr;
+                n = std::strtod(v.c_str(), &end);
+                if (!end || *end || !(n > 0.0 && n <= 255.0)) { error = "se '" + v + "' is not a number of codes in (0, 255]"; return false; }
+                out.se = n;
+            } else if (k == "cap") {
+                if (!whole(v, 32, 1 << 20, n)) return false;
+                out.cap = unsigned(n);
+            } else if (k == "eye") {
+                if (v != "left" && v != "right" && v != "both") { error = "eye '" + v + "' is not left, right or both"; return false; }
+                out.eye = v;
+            } else {
+                error = "'" + k + "' is not se, cap or eye";
+                return false;
+            }
+            i += 2;
+        }
+    } else if (mode == "compare") {
+        out.mode = ReferenceMode::Compare;
+        out.file = words[1];
+        for (; i < words.size(); ++i) {
+            const std::string &w = words[i];
+            if (w == "self") out.self = true;
+            else if (w == "region") {
+                if (i + 1 >= words.size() || !region(words[i + 1])) { if (error.empty()) error = "region without x0,y0,x1,y1"; return false; }
+                ++i;
+            } else if (!term(w)) {
+                error = "'" + w + "' is not a term (emit, direct_d, direct_s, indirect_d, indirect_s, whole), region or self";
+                return false;
+            }
+        }
+    } else if (mode == "region") {
+        out.mode = ReferenceMode::Region;
+        if (!region(words[1])) return false;
+        if (i < words.size() && term(words[i])) ++i;
+        if (i < words.size()) {
+            double n = 0.0;
+            if (!whole(words[i], 32, 1 << 20, n)) return false;
+            if (unsigned(n) % 2u) { error = "batches " + words[i] + " is odd: the reference's two halves are equal"; return false; }
+            out.batches = unsigned(n);
+            ++i;
+        }
+        if (i < words.size()) { error = "'" + words[i] + "' after the region's term and batches"; return false; }
+    } else {
+        error = "'" + mode + "' is not take, compare or region";
+        return false;
+    }
     return true;
 }
 

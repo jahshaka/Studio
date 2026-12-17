@@ -43,7 +43,7 @@
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Sky.h"
 #include "../support/enginetesthelpers.h"
-#include "../support/displaycode.h"
+#include "../../src/referee/displaycode.h"
 
 #include <cstdint>
 #include <cstring>
@@ -101,7 +101,7 @@ bool toPixel(const Vec3 &eye, const Vec3 &at, const Vec3 &w, unsigned W, unsigne
     return px >= 0 && py >= 0 && px < int(W) && py < int(H);
 }
 double brightest(const float *c) { return std::max(c[0], std::max(c[1], c[2])); }
-// ONE CODE AT A LEVEL: enginetest::oneCodeAt (tests/support/displaycode.h)
+// ONE CODE AT A LEVEL: enginetest::oneCodeAt (src/referee/displaycode.h)
 using enginetest::oneCodeAt;
 }   // namespace
 

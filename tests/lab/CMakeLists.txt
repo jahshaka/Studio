@@ -324,3 +324,27 @@ set_tests_properties(lab.warm_second_boot PROPERTIES TIMEOUT 60 LABELS "lab")
 
 # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binary on its command line (jah_builds, tests/CMakeLists.txt): nothing.
 jah_builds(none ROWS lab.envs_build)
+
+# lab.reference_verb (PHOTON-REBUILD S0 a5) - THE REFEREE's VERB HOLDS ITS GUARDS (test_lab_reference_verb.cpp says each
+# law): the lab's `reference` lines - parsed by labcommands.cpp, run by labreference.cpp, both compiled in - against an
+# engine fixture's furnace with a lamp inside: the view's pinhole exact, a take converged and stored, the take against
+# itself at bias and outside 0 exactly with the keys agreeing, an unconverged take refused, a comparison after the lamp
+# moved refused for its stale key. The LAW lines ref.furnace.whole.<r|g|b>.* in the record. 4 frames.
+if(UNIX AND NOT APPLE)
+    add_executable(test_lab_reference_verb test_lab_reference_verb.cpp ${CMAKE_SOURCE_DIR}/src/lab/labcommands.cpp
+                   ${CMAKE_SOURCE_DIR}/src/lab/labreference.cpp)
+    set_target_properties(test_lab_reference_verb PROPERTIES
+        AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+    target_include_directories(test_lab_reference_verb PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src/lab)
+    target_compile_definitions(test_lab_reference_verb PRIVATE
+        JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+        JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+    target_link_libraries(test_lab_reference_verb PRIVATE JahshakaEngine)
+    add_dependencies(test_lab_reference_verb JahshakaEngineMedia)
+    jah_gpu_row(lab.reference_verb CLASS engine FRAMES 4
+        COMMAND test_lab_reference_verb ${CMAKE_CURRENT_BINARY_DIR}/work/reference_verb
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(lab.reference_verb PROPERTIES TIMEOUT 60 LABELS "lab")
+endif()

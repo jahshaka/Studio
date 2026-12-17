@@ -1,0 +1,3 @@
+engine.reference.trace Scene::reference
+engine.reference.trace View::referenceCamera
+engine.reference.trace View::pushedBackground
