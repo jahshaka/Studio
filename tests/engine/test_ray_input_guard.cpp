@@ -142,6 +142,10 @@ static void sourceOrder(const char *tierPath, const char *gatherPath)
         { "gatherCards", "a card job", { "mCardGather[scene]", nullptr } },
         { "gatherVoxelSides", "a history job", { "foldVoxelSideCounts(", "++v.sharesWrites" } },
         { "cardPickBlocking", "a card job", { "executeResourceTransition(", "flushCommands(" } },
+        // (the reference's batch, a blocking test and tool job: it binds the material textures and the sky's table since
+        // PHOTON-S0A6; it moves the GPU scene's staged rows - flushGeomRows clears their dirty flag and counts a copy -
+        // then Ogre's layouts and the flush; its pipeline, made on first use, is no frame state)
+        { "referenceBatch", "a reading job", { "flushGeomRows(", "executeResourceTransition(" } },
         { "record", "the probe gather (a history job)", { "rebindScene(", nullptr }, "v.frame % kRing" },
     };
     std::vector<Def> defs = definitions(code, "RayQueryTier");
