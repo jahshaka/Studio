@@ -4,20 +4,22 @@
 // THE LAW. A straight edge at 30 degrees from the vertical, upsampled from render scale 0.5 by JahUpscale_cs.glsl's
 // step 1 (the edge-adaptive upsample, the sharpen off: the measuring arm upscale.sharpen at 0), keeps its 10-90 % width
 // ACROSS THE EDGE under 1.5 output pixels (the design's bar; bilinear reads about 2.3).
-// THE WIDTH ACROSS THE EDGE (the slanted-edge method): the 16 display rows about the middle; on each, the green channel
+// THE WIDTH ACROSS THE EDGE (the slanted-edge method): the 32 display rows about the middle; on each, the green channel
 // normalised from the background B (0) to the slab E (1) and its first crossing of 0.5 from the background's side
-// (linear between pixels); a line fitted to those 16 points (least squares, x on y); every pixel of the rows within 6
+// (linear between pixels); a line fitted to those 32 points (least squares, x on y); every pixel of the rows within 6
 // px of the line binned by its centre's signed distance to it (1/4 px bins); the bins' means are the edge's profile
 // across it, and the width is the distance between its 0.1 and 0.9 crossings (linear between bins). WHY NOT A ROW's
 // OWN CROSSINGS: the 3D frame is point-sampled, so the edge it holds is a staircase of 2-px steps; a row crosses a
 // stair's tread, not the edge, and a kernel that follows the edge's direction is read wider there than across it (a
-// CPU model of this kernel on this edge: 1.70 along the rows x cos 30, 1.32 across). THE FLOOR: the staircase itself
-// (the 3D frame's texels repeated, nearest-neighbour) reads 1.25-1.30 across - no upsample of a point-sampled edge
-// reads below it; bilinear 2.30 (the model, spikes/upscaler-u1e/sim_edge.py).
+// CPU model of this kernel on this edge: 1.70 along the rows x cos 30, 1.31-1.36 across over eight sub-pixel placings
+// of the edge; the card reads the model's own number). THE FLOOR: the staircase itself (the 3D frame's texels
+// repeated, nearest-neighbour) reads 1.25-1.30 across - no upsample of a point-sampled edge reads below it; bilinear
+// 2.28-2.31 (the model, spikes/upscaler-u1e/sim_edge.py, sim_fit.py).
 // THE PICTURE: an emissive slab E (albedo 0, no ambient, no light) on a background B, its left edge through the
 // frame's centre at 30 degrees, the slab to its right; every other edge outside the frame.
 // THE CONTROLS (above zero): every measured row crosses 0.5 (the edge is in each row); the fitted line's slope is
-// tan 30 degrees within 0.05 (the measured edge is the scripted one); the profile reaches below 0.1 and above 0.9; the
+// tan 30 degrees within its derived bound SLOPE_BAR below (the measured edge is the scripted one); the profile
+// reaches below 0.1 and above 0.9; the
 // display is the display's size while the 3D frame is half of it; and the shipped kernel (the sharpen on) is read too,
 // its width printed beside (a number, no bar: the sharpen's law is upscale.sharpen_hull's).
 // RED ONCE (spikes/upscaler-u1e/red-once/upscale.edge.txt): step 1 back to the bilinear of U1-c - its width printed.
@@ -42,7 +44,18 @@ engine.node.setTransform(scene, slab, {position: [2 * C30, 2 * S30, 0], scale: [
 engine.view.setCamera(view, {position: [0, 0, 3], orientation: [0, 0, 0, 1]});
 engine.view.setPostFx(view, {allowOffscreen: true, hdrReadback: true, renderScale: S});
 
-const Y0 = (H >> 1) - 8, Y1 = (H >> 1) + 8;
+const Y0 = (H >> 1) - 16, Y1 = (H >> 1) + 16;
+// THE SLOPE CONTROL's BAR (derived, never fitted): a row's 0.5 crossing lies within DEV output px of the true edge -
+// the 3D frame's staircase puts the step within half an input texel (p / 2, p = 1 / S output px) of the line at its
+// texel row's centre, and the line runs p / 2 x tan 30 more between that centre and a display row. A least-squares
+// slope over rows y with errors bounded by DEV is off by at most DEV x sum|y - mean y| / sum (y - mean y)^2.
+const DEV = 0.5 / S * (1 + Math.tan(Math.PI / 6));
+const SLOPE_BAR = (() => {
+    const m = (Y0 + Y1 - 1) / 2;
+    let a = 0, q = 0;
+    for (let y = Y0; y < Y1; ++y) { a += Math.abs(y - m); q += (y - m) * (y - m); }
+    return DEV * a / q;
+})();
 
 function width(sharpen) {
     engine.arm({name: "upscale.sharpen", value: sharpen});
@@ -76,9 +89,9 @@ function width(sharpen) {
     const n = pts.length, my = pts.reduce((s, q) => s + q[1], 0) / n, mx = pts.reduce((s, q) => s + q[0], 0) / n;
     const b = pts.reduce((s, q) => s + (q[1] - my) * (q[0] - mx), 0) / pts.reduce((s, q) => s + (q[1] - my) ** 2, 0);
     const a = mx - b * my, norm = Math.sqrt(1 + b * b);
-    host.check({ok: Math.abs(Math.abs(b) - Math.tan(Math.PI / 6)) < 0.05,
+    host.check({ok: Math.abs(Math.abs(b) - Math.tan(Math.PI / 6)) <= SLOPE_BAR,
                 what: "sharpen " + sharpen + ": the control - the fitted edge's slope " + Math.abs(b).toFixed(4) +
-                      " is tan 30 (" + Math.tan(Math.PI / 6).toFixed(4) + ") within 0.05"});
+                      " is tan 30 (" + Math.tan(Math.PI / 6).toFixed(4) + ") within " + SLOPE_BAR.toFixed(4)});
     // the profile across the edge: every pixel within 6 px, by its signed distance (positive on the slab's side)
     const bins = new Map();
     t.forEach((row, k) => row.forEach((v, x) => {
