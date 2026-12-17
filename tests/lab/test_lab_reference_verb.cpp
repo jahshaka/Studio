@@ -15,6 +15,12 @@
 //                2,048: REFUSED by name ("unconverged"), and no file stored.
 //   stale      - the lamp moved 0.3 m (one frame drawn), `reference compare furnace whole self`: the light rows moved,
 //                so the key: REFUSED by name ("stale key"), never judged.
+//   sky        - THE KEY HOLDS THE SKY THE KERNEL READS (S0 a4's atmosphere and sun disc colour, merged with a5's key):
+//                the atmosphere over the sealed furnace, `reference take sky`, then `compare sky whole self` judged (the
+//                control: its constants and its sky-view table's texels the same frame to frame); its brightness 1 -> 2
+//                (the sky pass's radiance scale) and the same comparison REFUSED by name ("stale key"). Red once
+//                (spikes/photon-s0v/red-once/lab.reference_verb.sky.txt): the atmosphere's constants and table out of
+//                the key - the stale comparison judged.
 // The LAW lines (ref.furnace.whole.<r|g|b>.*) print to stdout, so the gate's record keeps them.
 // RED ONCE (the lead repo's spikes/photon-s0v/red-once/lab.reference_verb.txt): one scratch arm removes the three guards
 // at once - the live key taken as the stored one, the unconverged take stored, the self comparison's take the even half -
@@ -22,6 +28,7 @@
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Lights.h"
 #include "jahshaka/engine/Reference.h"
+#include "jahshaka/engine/Sky.h"
 #include "../support/enginetesthelpers.h"
 #include "labcommands.h"
 #include "labreference.h"
@@ -149,7 +156,27 @@ int main(int argc, char **argv)
     CHECK(stale.refused && stale.why == "stale key", "stale: the lamp moved, the comparison refused by name (%s)",
           stale.why.c_str());
 
-    std::printf("%s\n", gFailures ? ("lab.reference_verb: FAILED (" + std::to_string(gFailures) + ")").c_str()
+    // sky: the atmosphere over the sealed furnace (no path reaches it, so the take stands), taken; the take against
+    // itself (THE CONTROL: the atmosphere's key - its constants and its sky-view table's texels - holds from frame to
+    // frame); then the sky's one constant moved, its brightness 1 -> 2, and the same comparison
+    SkyDesc sky;
+    sky.mode = SkyMode::Atmosphere;
+    CHECK(scene->setSky(sky), "sky: an atmosphere over the furnace (%s)", e->lastError().c_str());
+    enginetest::frames(e, 4);   // (the atmosphere's tables are made by a frame's jobs)
+    const lab::ReferenceOutcome skyTaken = run(ctx, "reference take sky se 1 cap 512");
+    CHECK(!skyTaken.refused && std::filesystem::exists(dir + "/sky.jref"), "sky: converged and stored (%s)",
+          skyTaken.why.c_str());
+    const lab::ReferenceOutcome skySelf = run(ctx, "reference compare sky whole self");
+    CHECK(!skySelf.refused, "sky: the atmosphere's key holds from frame to frame - judged, not refused (%s)",
+          skySelf.why.c_str());
+    sky.atmosphere.skyBrightness = 2.0f;
+    CHECK(scene->setSky(sky), "sky: the atmosphere's brightness 2 (%s)", e->lastError().c_str());
+    enginetest::frames(e, 4);
+    const lab::ReferenceOutcome skyStale = run(ctx, "reference compare sky whole self");
+    CHECK(skyStale.refused && skyStale.why == "stale key",
+          "sky: the atmosphere's brightness moved, the comparison refused by name (%s)", skyStale.why.c_str());
+
+    std::printf("%s\n", gFailures ?("lab.reference_verb: FAILED (" + std::to_string(gFailures) + ")").c_str()
                                   : "lab.reference_verb: PASSED");
     return gFailures ? 1 : 0;
 }

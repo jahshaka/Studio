@@ -154,7 +154,9 @@
 //   THE KEY    a stored take answers only the scene it was taken of: KEY = sha256 over the parts below, in their order;
 //              a stored key that is missing or differs from the key of the LIVE scene REFUSES the comparison. THE
 //              CONTRACT (a5 builds the parts): every part hashes CONTENT, never an id, an index or a name - `materials` the
-//              material rows AND the bytes of every texture they read; `lights` the light rows; `sky` its parameters;
+//              material rows AND the bytes of every texture they read; `lights` the light rows; `sky` its parameters
+//              AND every table of it the kernel reads (the sun disc's cone and colour, the atmosphere's constants and its
+//              sky-view table's texels);
 //              `instances` the TLAS transforms AND each instance's geometry bytes (its vertex and index buffers); `cameras`
 //              the view (every eye's matrices); `size` the picture's; `kernel` the tracer's version (its SPIR-V bytes and any
 //              table it reads that the SPIR-V does not hold); `seed`. A rebaked mesh or an edited texture under the same id
