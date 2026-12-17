@@ -1,5 +1,6 @@
 // engine.reference_furnace / _lamp_plane / _mirror / _seeds / _streams / _cull / _back_face / _sky / _lamp_mis /
-// _rect_mis / _rect_plane (PHOTON-REBUILD S0 a3, a4; SPECS/team/architect/DESIGN-photon-S0.md § 5) - THE REFERENCE
+// _rect_mis / _rect_plane / _texture / _normal_map / _cutout (PHOTON-REBUILD S0 a3, a4; SPECS/team/architect/
+// DESIGN-photon-S0.md § 5) - THE REFERENCE
 // AGAINST CLOSED FORMS. Scene::reference
 // (rq_reference.comp, a plain path tracer over the scene's own TLAS and tables) on scenes whose radiance is known exactly;
 // one row a proof, a 64 x 64 picture, 32 batches of 64 paths a pixel.
@@ -19,7 +20,10 @@
 //       NEIGHBOURS, i LEFT OUT: the pool is independent of E_i, and a noise edge never pools a loud side with a quiet one
 //       (the plain 5 x 5 pool false-reds the loud side: the referencelaw.h derivation). 3 sqrt(p (1 - p) / N) the
 //       binomial error of a share of N independent pixels.
-//   (b) BIAS: z = sum(E_i - L_i) / sqrt(sum (SE_i^2 + (eps L_i)^2)) within 3 (a sum of N independent errors: Gaussian);
+//   (b) BIAS: z = sum(E_i - L_i) / sqrt(sum SE_i^2 + (sum eps L_i)^2) within 3 (a sum of N independent errors: Gaussian;
+//       the fp32 floor ONE COMMON error, the same rounding at every pixel of a uniform scene - its variance in the sum is
+//       (sum eps L_i)^2, not sum (eps L_i)^2: normal_map's noiseless first run read z -16.1 with the floor taken as
+//       independent, a common 2.5e-6 of L);
 //   and the answer is never refused: no path or ray cut, nothing non-finite, no stray hit, no sky escape.
 // THE SCENES (every Lambert material kS = 0: JahBrdf's coupled lobe is then rho / pi exactly; the ambient black, so a
 // constant black sky, unless the row says):
@@ -75,10 +79,22 @@
 //                1.0 (albedo 0). C Back-culled: the camera passes C's back, and every bounce from S's top meets C's
 //                inside - L = 0 exactly. The control, C TwoSided: S's top sees C's emitting inside over its whole
 //                hemisphere, L = rho x 1.0 = 0.5.
-//   sky        - THE SKY (ruling (5)): (i) the furnace SEALED under a drawn atmosphere sky is ACCEPTED, 0.5, no escape;
-//                (ii) a Lambert plane (rho 0.5) under a CONSTANT sky of radiance 0.8 (a uniform ambient, sh[0..2]) is
-//                read: L = rho x 0.8 = 0.4 (its top sees the sky's whole hemisphere); (iii) the same plane under the
-//                atmosphere sky is REFUSED by name, its escapes counted above 0 (the control that reads non-zero).
+//   sky        - THE SKY (ruling (5); S0 a4 (4)): (i) the furnace SEALED under a drawn atmosphere sky is ACCEPTED, 0.5,
+//                no escape; (ii) a Lambert plane (rho 0.5) under a CONSTANT sky of radiance 0.8 (a uniform ambient,
+//                sh[0..2]) is read: L = rho x 0.8 = 0.4 (its top sees the sky's whole hemisphere); (iii) THE SAME PLANE
+//                UNDER THE ATMOSPHERE IS READ: its top sees the whole upper hemisphere of sky and nothing else, so L =
+//                rho / pi x E, E = int_{y > 0} L_sky(w) w.y dw - and E is measured by the reference's OWN camera rays: the
+//                five faces of a cube over the upper hemisphere (up, and the upper halves of the four sides: each
+//                direction in one face, the horizon on a pixel boundary), 64 x 64 each, E = sum_pixels emit_i W_i, W_i =
+//                int_pixel max(w.y, 0) |dw / dndc| dndc on a 16 x 16 grid, emit_i the pixel's mean over its ndc square.
+//                The quadrature's error is the covariance of L_sky and w.y |J| inside a pixel, (D^2 / 12) |grad ln L|
+//                |grad ln w| <= 7e-4 relative (D = 2 / 64, each log gradient under 3): the floor eps 2e-3. One answer
+//                (the camera's) and the other (a bounce's) read the sky through the SAME text: a bounce that saw another
+//                sky, or the disc, fails it; (iv) a CLOUD LAYER over the air is NOT read: refused by name, its escapes
+//                above 0; (v) THE SUN DISC a camera ray sees: a 20-degree disc of radiance 5 drawn over the air, the
+//                emit term with it less the emit term without it (two independent takes, sigma^2 = SEa^2 + SEb^2) is
+//                5 at every pixel whose 16 x 16 rays are all inside the disc's inner cone (cos of 0.88 r), 0 at every
+//                pixel whose rays are all outside its outer cone (JahSunDisc_ps.glsl's smoothstep).
 //                (streams (ii): a question past 2^32 paths a pixel is refused before a batch runs - the path index, a
 //                word of the key, never wraps.)
 //   lamp_mis   - MIS's FIRST USE (S0 a4 (2)): a SPHERE lamp (r 0.3, I 2) 1 m over the GLOSSY plane (albedo 0.5, F0 0.04,
@@ -99,6 +115,24 @@
 //                lamp's light. (iii) THE LAMP CUT BY THE PLANE: points inside its sphere refuse the answer by name.
 //   rect_mis   - the same for an AREA light's rectangle (0.8 x 0.8, I 2, shining down from 1 m): NEE draws a point
 //                uniform on its area (density dist^2 / (area cos)).
+//   texture    - THE MATERIAL's MAP (S0 a4 (3)): a quad (uvs u = (x + h) / 2h, v = (z + h) / 2h) of albedo 0.5 x an
+//                sRGB checker map (64 x 64 texels, cells of 16, codes 255 and 0: the sampler's decode of each is exact,
+//                1 and 0, by the format's own definition - the sRGB ruling, PHOTON_REBUILD_SPEC.md) through the uv
+//                transform (tiling 2, rotation 90 degrees, offset (0.25, 0): uv' = R (uv x s) + b, b = R (o - 0.5) +
+//                0.5, applyPbr's form), wrapped, under a directional light of irradiance I = 2 straight down: L = rho c
+//                I, c the cell's value - at every pixel whose 16 x 16 rays all fall in one cell at least 1 texel from
+//                its edge (bilinear reads a cell's own value there). The plane sees only a black sky: nothing else.
+//   normal_map - THE NORMAL MAP (S0 a4 (3)): the same quad (its tangent (1, 0, 0, 1)), albedo 0.5, a uniform RG8 unorm
+//                normal map of codes (200, 60): n = (2 c / 255 - 1, z = sqrt(1 - x^2 - y^2)) (getTSNormal's rg_unorm),
+//                in the raster's frame T = +x, B = cross(N, T) x w = -z, N = +y: Nm = (x, z, -y); a directional light
+//                toward l = (1, 1, 1) / sqrt 3 of irradiance 2: L = rho I max(Nm . l, 0) at every pixel (0.9975 rho I,
+//                where the unmapped normal gives 0.577 rho I and B turned the other way 0.386 rho I).
+//   cutout     - THE CUT-OUT (S0 a4 (3)): a quad of albedo 0 at y = 1, Cutout at 0.5, its albedo map's ALPHA a checker
+//                (64 x 64, cells of 16, alpha 255 / 0), over the Lambert plane (rho 0.5, y = 0), under a directional
+//                light of irradiance 2 straight down: a camera ray through a SOLID cell sees black (0); through a HOLE
+//                it meets the plane, lit (rho I) where the light's vertical ray back up passes a hole and dark (0) where
+//                it meets a solid cell - judged where every 16 x 16 ray of the pixel agrees and both crossings sit at
+//                least 1 texel from a cell's edge. Proves the candidate test on the camera's ray AND the shadow ray.
 //   rect_plane - AN AREA LIGHT's RADIANCE: a rectangle (1.0 x 0.6, I 2) 1 m over the Lambert plane (rho 0.5), shining
 //                down. Its LTC loop lights a Lambert surface to rho / pi x (colour x I x pi) x the face's form factor
 //                (AreaLights_LTC_piece_ps.any), a face of radiance Le to rho Le x the same: Le = I. L = rho I F(x) x
@@ -110,7 +144,10 @@
 // stream (every batch the same: SE 0); cull - the camera vertex's cull test removed; back_face - the later vertex's
 // block removed; sky - the escape count removed; streams (spikes/photon-s0a4/red-once/) - the pixel left out of the key;
 // (spikes/photon-s0a5/red-once/) lamp_mis and rect_mis - the BRDF hit's weight 1 under MIS (the lamp counted twice);
-// rect_plane - the one-sided face's test removed; streams (ii) - the host's 2^32 bound removed.
+// rect_plane - the one-sided face's test removed; streams (ii) - the host's 2^32 bound removed. (spikes/photon-s0a6/
+// red-once/) texture - the uv transform dropped; normal_map - the map's normal not applied; cutout - every candidate
+// confirmed; sky - a bounce's sky read as black and the disc dropped; lamp_mis / rect_mis (the door's control) - the
+// strategy door not passed to the kernel.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Reference.h"
 #include "jahshaka/engine/Sky.h"
@@ -220,12 +257,14 @@ struct Judge {
         const enginetest::OutsideSigma pooled =
             enginetest::outsideSigma(int(kSize), int(kSize), se2, judged, int(kBatches), 3.0);
         size_t outside = 0;
-        double sumD = 0.0, sumS2 = 0.0;
+        double sumD = 0.0, sumS2 = 0.0, sumFloor = 0.0;
         for (const Px &p : px) {
             if (!(std::fabs(p.d) <= 3.0 * std::sqrt(pooled.var[p.i] + p.floor2))) ++outside;
             sumD += p.d;
-            sumS2 += p.se2 + p.floor2;
+            sumS2 += p.se2;
+            sumFloor += std::sqrt(p.floor2);
         }
+        sumS2 += sumFloor * sumFloor;   // the floor: one common error (law (b))
         const size_t n = px.size();
         const double share = n ? double(outside) / double(n) : 1.0;
         const double bar = enginetest::outsideBar(pooled.tail, double(n ? n : 1), 3.0, 0.0);
@@ -382,6 +421,13 @@ void judgeStrategies(const ReferenceAnswer a[3], const char *what)
         const double mu = meanOf(a[0], i, 0);
         mu2 += mu * mu;
     }
+    // THE DOOR TOOK EFFECT (the S0A5 read's owed control: a row whose three answers were all MIS passes (A) and (B)
+    // vacuously): BRDF hits alone find a lamp only where a draw meets it, so their variance is above MIS's by far more
+    // than either estimate's 3 sd (a5's card: 14165 against 72; 181 against 3.1)
+    const double door = 3.0 * std::sqrt(err2[0] + err2[2]);
+    std::printf("LAW reference.%s.door %.6g x > %.6g\n", what, V[2] - V[0], door);
+    CHECK(V[2] - V[0] > door, "%s: the strategy door took effect - V_hits %.6g above V_mis %.6g by more than 3 sd (%.6g)",
+          what, V[2], V[0], door);
     const int best = V[1] <= V[2] ? 1 : 2;
     const double bound = V[best] + 0.5 * mu2, slack = 3.0 * 1.5 * std::sqrt(err2[0] + err2[best]);
     std::printf("%s: a path's variance summed over the pixels - mis %.6g, nee %.6g, hits %.6g; sum mu^2 / 2 %.6g\n", what,
@@ -404,6 +450,70 @@ double polygonFormFactor(V3 x, const V3 *corner, int count, V3 nrm)
         if (s > 0.0) sum += std::acos(std::max(-1.0, std::min(1.0, dot(a, b)))) * dot(nrm, c) / s;
     }
     return std::fabs(sum) / (2.0 * 3.14159265358979);
+}
+
+/// A QUAD of half-size h in the plane y = 0 facing +y: uvs u = (x + h) / 2h, v = (z + h) / 2h, the tangent (1, 0, 0, 1) -
+/// the raster's frame T = +x, B = cross(N, T) x w = -z, N = +y.
+MeshData quadMesh(float h)
+{
+    MeshData d;
+    d.positions = {-h, 0.0f, -h, h, 0.0f, -h, h, 0.0f, h, -h, 0.0f, h};
+    d.normals = {0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0};
+    d.uvs = {0, 0, 1, 0, 1, 1, 0, 1};
+    d.tangents = {1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1};
+    d.indices = {0, 2, 1, 0, 3, 2};   // counter-clockwise seen from +y: its front faces up
+    return d;
+}
+constexpr float kQuadHalf = 3.0f;
+NodeId quadAt(Scene *s, MaterialId mat, float y)
+{
+    const NodeId node = s->createNode();
+    const MeshId mesh = s->createMesh(quadMesh(kQuadHalf));
+    if (!node || !mesh || !mat || !s->attachMesh(node, mesh, mat)) return 0;
+    s->setNodeTransform(node, Vec3{0.0f, y, 0.0f}, Quat(), Vec3{1, 1, 1});
+    return node;
+}
+/// A DIRECTIONAL light of irradiance I (a facing surface's) shining along -toLight: its node's -Y turned onto it
+NodeId sunToward(Scene *s, V3 toLight, float I)
+{
+    const V3 l = norm(toLight), y{0.0, 1.0, 0.0};
+    const V3 axis{y.y * l.z - y.z * l.y, y.z * l.x - y.x * l.z, y.x * l.y - y.y * l.x};
+    const double sn = std::sqrt(dot(axis, axis)), half = 0.5 * std::atan2(sn, dot(y, l));
+    const V3 a = sn > 0.0 ? axis * (1.0 / sn) : V3{1.0, 0.0, 0.0};
+    const NodeId n = s->createNode();
+    s->setNodeTransform(n, Vec3{0.0f, 5.0f, 0.0f},
+                        Quat(float(a.x * std::sin(half)), float(a.y * std::sin(half)), float(a.z * std::sin(half)),
+                             float(std::cos(half))), Vec3{1, 1, 1});
+    LightDesc d;
+    d.type = LightType::Directional;
+    d.intensity = I;
+    return n && s->setLight(n, d) ? n : 0;
+}
+/// A 64 x 64 CHECKER of 16-texel cells: cell (cx + cy) even = `on` (rgb and alpha), odd = `off`
+constexpr int kTexels = 64, kCell = 16;
+std::vector<unsigned char> checker(const unsigned char on[4], const unsigned char off[4])
+{
+    std::vector<unsigned char> px(size_t(kTexels) * kTexels * 4u);
+    for (int y = 0; y < kTexels; ++y)
+        for (int x = 0; x < kTexels; ++x)
+            for (int c = 0; c < 4; ++c)
+                px[(size_t(y) * kTexels + x) * 4u + c] = ((x / kCell + y / kCell) & 1) == 0 ? on[c] : off[c];
+    return px;
+}
+/// Where a uv lands on the checker: its cell's parity (0 = `on`) and its distance in texels to the nearest cell edge
+/// (wrapped: the texture repeats)
+struct CellAt { int parity; double margin; };
+CellAt cellAt(double u, double v)
+{
+    const double tx = (u - std::floor(u)) * kTexels, ty = (v - std::floor(v)) * kTexels;
+    const double ex = std::fabs(tx - kCell * std::round(tx / kCell)), ey = std::fabs(ty - kCell * std::round(ty / kCell));
+    return {(int(std::floor(tx / kCell)) + int(std::floor(ty / kCell))) & 1, std::min(ex, ey)};
+}
+/// The quad's uv at a world point (x, z) on it (quadMesh's)
+void quadUv(double x, double z, double &u, double &v)
+{
+    u = (x + kQuadHalf) / (2.0 * kQuadHalf);
+    v = (z + kQuadHalf) / (2.0 * kQuadHalf);
 }
 
 }   // namespace
@@ -660,12 +770,101 @@ int main(int argc, char **argv)
         sky.mode = SkyMode::Atmosphere;
         CHECK(scene->setSky(sky), "an atmosphere sky (%s)", e->lastError().c_str());
         enginetest::frames(e, 4);
+        // (iii) the plane under the atmosphere, READ: L = rho / pi x E, E from the reference's own camera rays
         ReferenceAnswer open;
-        if (ask(e, scene, question(kPlaneCam, 1u), open, "sky_open")) {
-            const bool byName = open.refusals.size() == 1u && open.refusals[0].what == ReferenceRefusal::SkyNotConstant;
-            CHECK(byName && open.skyEscapes > 0u,
-                  "sky_open: the plane under a sky that is not constant is refused by name alone (%llu escapes;%s)",
-                  open.skyEscapes, refusalsOf(open).c_str());
+        const bool openOk = answered(e, scene, question(kPlaneCam, 1u), open, "sky_atmosphere");
+        const V3 eye{0.0, 0.5, 0.0};
+        const struct { V3 f, up; bool upper; } faces[5] = {
+            {{0, 1, 0}, {0, 0, -1}, false}, {{1, 0, 0}, {0, 1, 0}, true}, {{-1, 0, 0}, {0, 1, 0}, true},
+            {{0, 0, 1}, {0, 1, 0}, true}, {{0, 0, -1}, {0, 1, 0}, true}};
+        double E = 0.0, E2 = 0.0;
+        bool facesOk = true;
+        for (int f = 0; f < 5; ++f) {
+            const ReferenceCamera c = pinhole(eye, faces[f].f, faces[f].up, 90.0);
+            ReferenceAnswer a;
+            const std::string w = "sky_face" + std::to_string(f);
+            if (!answered(e, scene, question(c, 10u + unsigned(f), 16u), a, w.c_str())) { facesOk = false; continue; }
+            for (unsigned py = 0; py < (faces[f].upper ? kSize / 2u : kSize); ++py)
+                for (unsigned px = 0; px < kSize; ++px) {
+                    double W = 0.0;
+                    for (int sy = 0; sy < 16; ++sy)
+                        for (int sx = 0; sx < 16; ++sx) {
+                            const double nx = 2.0 * (px + (sx + 0.5) / 16.0) / kSize - 1.0;
+                            const double ny = 1.0 - 2.0 * (py + (sy + 0.5) / 16.0) / kSize;
+                            const V3 d = rayOf(c, px + (sx + 0.5) / 16.0, py + (sy + 0.5) / 16.0);
+                            const double J = 1.0 / std::pow(1.0 + nx * nx + ny * ny, 1.5);   // dw / dndc, tan 45 = 1
+                            W += std::max(0.0, d.y) * J * (2.0 / kSize / 16.0) * (2.0 / kSize / 16.0);
+                        }
+                    const size_t i = size_t(py) * kSize + px;
+                    const double m = a.mean[size_t(ReferenceTerm::Emit)][i * 3u];
+                    const double se = a.se[size_t(ReferenceTerm::Emit)][i * 3u];
+                    E += m * W;
+                    E2 += se * se * W * W;
+                }
+        }
+        std::printf("sky_atmosphere: E over the upper hemisphere %.6f (SE %.2g) from the cube's five faces\n", E,
+                    std::sqrt(E2));
+        std::printf("LAW reference.sky_atmosphere.E %.6f\n", E);
+        CHECK(facesOk && E > 0.0, "sky_atmosphere: the sky's irradiance read from the camera rays, %.6f > 0", E);
+        if (openOk && facesOk) {
+            const double L = 0.5 / 3.14159265358979 * E;
+            Judge j;
+            for (size_t i = 0; i < size_t(kSize) * kSize; ++i)
+                if (open.pure[i]) {
+                    const double se = seOf(open, i, 0);
+                    j.add(i, meanOf(open, i, 0), std::sqrt(se * se + 0.25 / 9.8696 * E2), L, 2e-3);
+                }
+            j.verdict("sky_atmosphere", 1000);
+        }
+        // (v) THE SUN DISC over the air, for camera rays: emit with it less emit without it
+        const V3 toSun = norm(V3{0.0, 1.0, -1.0});
+        const ReferenceCamera sunCam = pinhole(eye, toSun, V3{0.0, 1.0, 0.0}, 60.0);
+        ReferenceAnswer bare, disc;
+        const bool bareOk = answered(e, scene, question(sunCam, 20u, 16u), bare, "sky_disc_bare");
+        SkyDesc withSun = sky;
+        withSun.sun.enabled = true;
+        withSun.sun.dir[0] = float(toSun.x); withSun.sun.dir[1] = float(toSun.y); withSun.sun.dir[2] = float(toSun.z);
+        withSun.sun.angularDiameterDeg = 20.0f;
+        withSun.sun.colour = Colour(5.0f, 5.0f, 5.0f);
+        CHECK(scene->setSky(withSun), "sky_disc: a 20-degree sun disc of radiance 5 (%s)", e->lastError().c_str());
+        enginetest::frames(e, 4);
+        if (bareOk && answered(e, scene, question(sunCam, 21u, 16u), disc, "sky_disc")) {
+            const double r = 10.0 * 3.14159265358979 / 180.0, cosOuter = std::cos(r), cosInner = std::cos(0.88 * r);
+            Judge j;
+            size_t in = 0;
+            for (unsigned py = 0; py < kSize; ++py)
+                for (unsigned px = 0; px < kSize; ++px) {
+                    int inside = 0, outside = 0;
+                    for (int sy = 0; sy < 16; ++sy)
+                        for (int sx = 0; sx < 16; ++sx) {
+                            const double c = dot(rayOf(sunCam, px + (sx + 0.5) / 16.0, py + (sy + 0.5) / 16.0), toSun);
+                            inside += c >= cosInner ? 1 : 0;
+                            outside += c <= cosOuter ? 1 : 0;
+                        }
+                    if (inside != 256 && outside != 256) continue;
+                    const size_t i = size_t(py) * kSize + px;
+                    const double ea = disc.mean[size_t(ReferenceTerm::Emit)][i * 3u];
+                    const double eb = bare.mean[size_t(ReferenceTerm::Emit)][i * 3u];
+                    const double sa = disc.se[size_t(ReferenceTerm::Emit)][i * 3u];
+                    const double sb = bare.se[size_t(ReferenceTerm::Emit)][i * 3u];
+                    j.add(i, ea - eb, std::sqrt(sa * sa + sb * sb),
+                          inside == 256 ? 5.0 : 0.0, kEps);
+                    in += inside == 256 ? 1u : 0u;
+                }
+            CHECK(in >= 100u, "sky_disc: %zu pixels wholly inside the disc's inner cone (at least 100)", in);
+            j.verdict("sky_disc", 1000);
+        }
+        // (iv) a CLOUD LAYER over the air is not read: refused by name alone, its escapes counted (the control)
+        SkyDesc clouded = sky;
+        clouded.clouds.enabled = true;
+        CHECK(scene->setSky(clouded), "sky_clouds: a cloud layer over the air (%s)", e->lastError().c_str());
+        enginetest::frames(e, 4);
+        ReferenceAnswer cl;
+        if (ask(e, scene, question(kPlaneCam, 1u, 16u), cl, "sky_clouds")) {
+            const bool byName = cl.refusals.size() == 1u && cl.refusals[0].what == ReferenceRefusal::SkyNotRead;
+            CHECK(byName && cl.skyEscapes > 0u,
+                  "sky_clouds: the plane under clouds is refused by name alone (%llu escapes;%s)", cl.skyEscapes,
+                  refusalsOf(cl).c_str());
         }
         // (i): the furnace sealed under the same sky, in its own scene and view
         View *v2 = e->createOffscreenView("reference-sealed", 64, 64, Colour(0, 0, 0), OffscreenContract::Live);
@@ -765,9 +964,122 @@ int main(int argc, char **argv)
                 }
             j.verdict(arm.what, 1000);
         }
+    } else if (mode == "texture") {
+        const float rho = 0.5f, I = 2.0f;
+        const unsigned char white[4] = {255, 255, 255, 255}, black[4] = {0, 0, 0, 255};
+        const std::vector<unsigned char> px = checker(white, black);
+        const TextureId tex = scene->createTexture(kTexels, kTexels, px.data(), true);
+        PbrParams p = lambert(rho, 0.0f);
+        p.uvScale[0] = p.uvScale[1] = 2.0f;
+        p.uvRotation = 90.0f;
+        p.uvOffset[0] = 0.25f; p.uvOffset[1] = 0.0f;
+        const MaterialId mat = scene->createPbrMaterial(p);
+        CHECK(tex != 0 && mat != 0 && scene->setPbrTexture(mat, PbrTextureSlot::Albedo, tex) && quadAt(scene, mat, 0.0f),
+              "texture: the checker quad (%s)", e->lastError().c_str());
+        CHECK(sunToward(scene, V3{0.0, 1.0, 0.0}, I) != 0, "texture: the light (%s)", e->lastError().c_str());
+        enginetest::frames(e, 2);
+        // applyPbr's transform, in double: uv' = R (uv x s) + b, b = R (o - 0.5) + 0.5
+        const double th = 90.0 * 3.14159265358979 / 180.0, c = std::cos(th), sn = std::sin(th);
+        const double bx = c * (0.25 - 0.5) - sn * (0.0 - 0.5) + 0.5, by = sn * (0.25 - 0.5) + c * (0.0 - 0.5) + 0.5;
+        const ReferenceQuestion q = question(kPlaneCam, 1u);
+        const V3 o{q.camera[0].origin[0], q.camera[0].origin[1], q.camera[0].origin[2]};
+        ReferenceAnswer a;
+        if (answered(e, scene, q, a, "texture")) {
+            Judge j;
+            size_t lit = 0;
+            for (unsigned py = 0; py < kSize; ++py)
+                for (unsigned pxl = 0; pxl < kSize; ++pxl) {
+                    int parity = -1;
+                    bool keep = true;
+                    for (int sy = 0; sy < 16 && keep; ++sy)
+                        for (int sx = 0; sx < 16 && keep; ++sx) {
+                            const V3 d = rayOf(q.camera[0], pxl + (sx + 0.5) / 16.0, py + (sy + 0.5) / 16.0);
+                            const V3 x = o + d * (-o.y / d.y);
+                            double u, v;
+                            quadUv(x.x, x.z, u, v);
+                            const CellAt at = cellAt(c * (u * 2.0) - sn * (v * 2.0) + bx, sn * (u * 2.0) + c * (v * 2.0) + by);
+                            keep = at.margin > 1.0 && (parity < 0 || parity == at.parity);
+                            parity = at.parity;
+                        }
+                    const size_t i = size_t(py) * kSize + pxl;
+                    if (!keep || !a.pure[i]) continue;
+                    lit += parity == 0 ? 1u : 0u;
+                    j.add(i, meanOf(a, i, 0), seOf(a, i, 0), parity == 0 ? double(rho) * I : 0.0, kEps);
+                }
+            CHECK(lit >= 300u, "texture: %zu judged pixels on white cells (at least 300)", lit);
+            j.verdict("texture", 1000);
+        }
+    } else if (mode == "normal_map") {
+        const float rho = 0.5f, I = 2.0f;
+        const unsigned char code[4] = {200, 60, 0, 255};
+        const std::vector<unsigned char> px = checker(code, code);   // uniform
+        const TextureId tex = scene->createTexture(kTexels, kTexels, px.data(), false);
+        const MaterialId mat = scene->createPbrMaterial(lambert(rho, 0.0f));
+        CHECK(tex != 0 && mat != 0 && scene->setPbrTexture(mat, PbrTextureSlot::Normal, tex) && quadAt(scene, mat, 0.0f),
+              "normal_map: the mapped quad (%s)", e->lastError().c_str());
+        const V3 l = norm(V3{1.0, 1.0, 1.0});
+        CHECK(sunToward(scene, l, I) != 0, "normal_map: the light (%s)", e->lastError().c_str());
+        enginetest::frames(e, 2);
+        const double x = 2.0 * 200.0 / 255.0 - 1.0, y = 2.0 * 60.0 / 255.0 - 1.0, z = std::sqrt(1.0 - x * x - y * y);
+        const V3 Nm{x, z, -y};   // T x + B y + N z, T = +x, B = -z, N = +y
+        const double L = rho * I * std::max(0.0, dot(Nm, l));
+        std::printf("normal_map: Nm . l %.6f (unmapped %.6f): L %.6f\n", dot(Nm, l), l.y, L);
+        ReferenceAnswer a;
+        if (answered(e, scene, question(kPlaneCam, 1u), a, "normal_map")) judgeConstant(a, L, "normal_map");
+    } else if (mode == "cutout") {
+        const float rho = 0.5f, I = 2.0f;
+        planeScene(scene, rho);
+        const unsigned char solid[4] = {255, 255, 255, 255}, hole[4] = {255, 255, 255, 0};
+        const std::vector<unsigned char> px = checker(solid, hole);
+        const TextureId tex = scene->createTexture(kTexels, kTexels, px.data(), true);
+        PbrParams p = lambert(0.0f, 0.0f);
+        p.alphaMode = PbrAlphaMode::Cutout;
+        p.alphaCutoff = 0.5f;
+        const MaterialId mat = scene->createPbrMaterial(p);
+        CHECK(tex != 0 && mat != 0 && scene->setPbrTexture(mat, PbrTextureSlot::Albedo, tex) && quadAt(scene, mat, 1.0f),
+              "cutout: the cut-out quad at y = 1 (%s)", e->lastError().c_str());
+        CHECK(sunToward(scene, V3{0.0, 1.0, 0.0}, I) != 0, "cutout: the light (%s)", e->lastError().c_str());
+        enginetest::frames(e, 2);
+        const ReferenceQuestion q = question(kPlaneCam, 1u);
+        const V3 o{q.camera[0].origin[0], q.camera[0].origin[1], q.camera[0].origin[2]};
+        ReferenceAnswer a;
+        if (answered(e, scene, q, a, "cutout")) {
+            Judge j;
+            size_t lit = 0;
+            for (unsigned py = 0; py < kSize; ++py)
+                for (unsigned pxl = 0; pxl < kSize; ++pxl) {
+                    int value = -1;   // 0 dark, 1 lit
+                    bool keep = true;
+                    for (int sy = 0; sy < 16 && keep; ++sy)
+                        for (int sx = 0; sx < 16 && keep; ++sx) {
+                            const V3 d = rayOf(q.camera[0], pxl + (sx + 0.5) / 16.0, py + (sy + 0.5) / 16.0);
+                            const V3 x1 = o + d * ((1.0 - o.y) / d.y);
+                            double u, v;
+                            quadUv(x1.x, x1.z, u, v);
+                            const CellAt at1 = cellAt(u, v);
+                            int val = 0;
+                            double margin = at1.margin;
+                            if (at1.parity == 1) {   // a hole: the plane below, its light's vertical ray back up
+                                const V3 x0 = o + d * (-o.y / d.y);
+                                quadUv(x0.x, x0.z, u, v);
+                                const CellAt at0 = cellAt(u, v);
+                                margin = std::min(margin, at0.margin);
+                                val = at0.parity == 1 ? 1 : 0;
+                            }
+                            keep = margin > 1.0 && (value < 0 || value == val);
+                            value = val;
+                        }
+                    const size_t i = size_t(py) * kSize + pxl;
+                    if (!keep || !a.pure[i]) continue;
+                    lit += value == 1 ? 1u : 0u;
+                    j.add(i, meanOf(a, i, 0), seOf(a, i, 0), value == 1 ? double(rho) * I : 0.0, kEps);
+                }
+            CHECK(lit >= 100u, "cutout: %zu judged pixels lit through two holes (at least 100)", lit);
+            j.verdict("cutout", 1000);
+        }
     } else {
         std::printf("usage: test_engine_reference furnace|seeds|streams|lamp_plane|mirror|cull|back_face|sky|lamp_mis|"
-                    "rect_mis|rect_plane\n");
+                    "rect_mis|rect_plane|texture|normal_map|cutout\n");
         return 2;
     }
     const std::string name = "engine.reference_" + mode;

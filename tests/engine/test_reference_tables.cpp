@@ -8,8 +8,9 @@
 //       (OgreHlmsPbsDatablock.cpp setFresnel), with metalness 0 (that workflow never lerps); the uv transform as applyPbr
 //       resolves it - at the identity the bias IS the offset bit for bit, at 90 degrees the closed form (0.5 - oy,
 //       0.5 + ox) with oy, ox the offset less 0.5; the five maps' address modes two bits each; the alpha mode and cutoff.
-//   (2) THE TEXTURES are numbered by first use across the materials; a row's bytes name them; an unbound slot reads 0xFF.
-//   (3) THE SLOTS: the instance's TLAS slot holds its material row and its face cull as the raster resolves it
+//   (2) THE TEXTURES are numbered by first use across the materials; a row's bytes name them; an unbound slot reads 0xFF;
+//       a bound map is READ (S0 a4 (3)): nothing refused; a Fresnel workflow's separate F0 is the row's bit 10.
+//   (3) THE SLOTS: the instance's TLAS slot holds its material row, its tangent lane and its face cull as the raster resolves it
 //       (Material -> Back: OgreScene::resolveCull) - Back 0, Front 1, TwoSided 2 above the row's 30 bits; every other
 //       slot none.
 //   (4) A LIGHT's ROW: intensity = diffuse colour x power scale; the spot packed as HlmsPbs packs it,
@@ -21,8 +22,8 @@
 //   (6) THE CONSTANT SKY is the uniform ambient's radiance, sh[0..2] (Scene::setAmbientSh: a uniform environment of
 //       radiance L is sh[0..2] = L, the rest zero); none given is black. A sky that is NOT constant - any other
 //       coefficient (a band-1 one and a band-2 one each), or a drawn sky or dome - is never refused by the tables (the
-//       lead's ruling (5), 2026-12-14: the trace refuses only a path that reaches it, ReferenceRefusal::SkyNotConstant)
-//       and is marked not constant, its radiance unread.
+//       lead's ruling (5), 2026-12-14: the trace refuses only a path that reaches it, ReferenceRefusal::SkyNotRead)
+//       and is marked not constant, its radiance unread; the drawn ATMOSPHERE is marked read (S0 a4 (4)).
 // RED ONCE (spikes/photon-s0a/red-once/engine.reference_tables.txt, this text): the cull left out of the slot's word,
 // the custom piece's check removed, the sky's coefficient test removed - each red by its own law and nothing else.
 // (spikes/photon-s0a3/red-once/engine.reference_tables.txt: the constancy's band-1 test removed - red by (6) alone.)
@@ -160,7 +161,7 @@ int main()
         m1.texture[size_t(PbrTextureSlot::Metalness)] = 11;
         s.materials = {m0, m1};
         ReferenceInstanceIn i0, i1, i2, i3;
-        i0.slot = 5; i0.material = 1; i0.meshHasTangents = true; i0.cull = FaceCull::TwoSided;
+        i0.slot = 5; i0.material = 1; i0.meshHasTangents = true; i0.cull = FaceCull::TwoSided; i0.tangentOffset = 24;
         i1.slot = 2; i1.material = 0; i1.meshHasTangents = true;   // FaceCull::Material, the default
         i2.slot = 3; i2.material = 0; i2.meshHasTangents = true; i2.cull = FaceCull::Front;
         i3.slot = 0; i3.material = 1; i3.meshHasTangents = true; i3.cull = FaceCull::Back;
@@ -177,8 +178,19 @@ int main()
               "(3) slot 5 = row 1 two-sided, slot 2 = row 0 Material read as Back, slot 3 = row 0 front-culled, slot 0 = "
               "row 1 back-culled, the others none (0x%08x 0x%08x 0x%08x 0x%08x)", t.slots.size() > 5 ? t.slots[5] : 0u,
               t.slots.size() > 2 ? t.slots[2] : 0u, t.slots.size() > 3 ? t.slots[3] : 0u, t.slots.empty() ? 0u : t.slots[0]);
-        CHECK(countOf(t, ReferenceRefusal::TextureNotYet) == 2 && t.refusals.size() == 2,
-              "(5) a bound base map refuses until a4, once a material");
+        CHECK(t.slotTangents.size() == 6 && t.slotTangents[5] == 24u && t.slotTangents[2] == kReferenceNoRow &&
+                  t.slotTangents[1] == kReferenceNoRow,
+              "(3) slot 5's tangent lane 24, slot 2's none, an unheld slot none");
+        CHECK(t.refusals.empty(), "(2) bound base maps are read: nothing refused (%zu)", t.refusals.size());
+        ReferenceMaterialIn f;
+        f.params.workflow = PbrParams::Workflow::SpecularAsFresnel;
+        f.params.separateFresnel = true;
+        const ReferenceTables tf = buildReferenceTables(oneMaterial(f));
+        f.params.separateFresnel = false;
+        const ReferenceTables tg = buildReferenceTables(oneMaterial(f));
+        CHECK(tf.materials.size() == 1 && (tf.materials[0].bits & (1u << 10)) != 0u && tg.materials.size() == 1 &&
+                  (tg.materials[0].bits & (1u << 10)) == 0u && (tg.materials[0].bits & (1u << 9)) != 0u,
+              "(2) a Fresnel workflow's separate F0 sets bit 10, a scalar one clears it");
     }
     // ---- (4) THE LIGHTS ---------------------------------------------------------------------------------------------
     {
@@ -241,7 +253,8 @@ int main()
              [](ReferenceMaterialIn &m) { m.params.alphaMode = PbrAlphaMode::Modulate; }},
             {"Refractive", ReferenceRefusal::AlphaRefractive,
              [](ReferenceMaterialIn &m) { m.params.alphaMode = PbrAlphaMode::Refractive; }},
-            {"Cutout", ReferenceRefusal::CutoutNotYet, [](ReferenceMaterialIn &m) { m.params.alphaMode = PbrAlphaMode::Cutout; }},
+            {"a cut-out traced opaque", ReferenceRefusal::CutoutTracedOpaque,
+             [](ReferenceMaterialIn &m) { m.params.alphaMode = PbrAlphaMode::Cutout; }},
             {"clear coat", ReferenceRefusal::ClearCoat, [](ReferenceMaterialIn &m) { m.params.clearCoat = 0.5f; }},
             {"a detail map", ReferenceRefusal::DetailLayer,
              [](ReferenceMaterialIn &m) { m.texture[size_t(PbrTextureSlot::DetailWeight)] = 3; }},
@@ -271,13 +284,24 @@ int main()
             CHECK(countOf(t, ReferenceRefusal::EmissiveAsLightmap) == 1, "(5) emissive-as-lightmap with a map: \"%s\"",
                   referenceRefusalName(ReferenceRefusal::EmissiveAsLightmap));
         }
-        {   // a normal map on a mesh without QTangents (beside the map's own not-yet)
+        {   // a cut-out on an ALPHA-TESTED instance is read: its row's cut-out bit, nothing refused
+            ReferenceMaterialIn m;
+            m.params.alphaMode = PbrAlphaMode::Cutout;
+            m.params.alphaCutoff = 0.5f;
+            ReferenceSceneIn s = oneMaterial(m);
+            s.instances[0].alphaTested = true;
+            const ReferenceTables t = buildReferenceTables(s);
+            CHECK(t.refusals.empty() && t.materials.size() == 1 && (t.materials[0].bits & (1u << 8)) != 0u &&
+                      t.materials[0].alphaCutoff == 0.5f,
+                  "(5) a cut-out on an alpha-tested instance: read, its bit and cutoff in its row");
+        }
+        {   // a normal map on a mesh without tangents
             ReferenceMaterialIn m;
             m.texture[size_t(PbrTextureSlot::Normal)] = 2;
             ReferenceSceneIn s = oneMaterial(m);
             s.instances[0].meshHasTangents = false;
             const ReferenceTables t = buildReferenceTables(s);
-            CHECK(countOf(t, ReferenceRefusal::NormalMapWithoutTangents) == 1 && t.refusals.size() == 2,
+            CHECK(countOf(t, ReferenceRefusal::NormalMapWithoutTangents) == 1 && t.refusals.size() == 1,
                   "(5) \"%s\"", referenceRefusalName(ReferenceRefusal::NormalMapWithoutTangents));
         }
         {   // 33 distinct textures
@@ -371,6 +395,15 @@ int main()
         ReferenceSceneIn drawn = s;
         drawn.skyDrawn = true;
         notConstant("a drawn sky over a uniform ambient", drawn, true);
+        // the drawn ATMOSPHERE is read (S0 a4 (4)); the flag alone, with no sky drawn, reads nothing
+        ReferenceSceneIn air = drawn;
+        air.skyAtmosphere = true;
+        const ReferenceTables ta = buildReferenceTables(air);
+        ReferenceSceneIn bare = s;
+        bare.skyAtmosphere = true;
+        const ReferenceTables tb = buildReferenceTables(bare);
+        CHECK(ta.skyAtmosphere && !ta.skyConstant && ta.refusals.empty() && !tb.skyAtmosphere && tb.skyConstant,
+              "(6) a drawn atmosphere is marked read; the flag with no sky drawn reads nothing");
     }
 
     if (gFailures) std::printf("\nengine.reference_tables: FAILED (%d)\n", gFailures);
