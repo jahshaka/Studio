@@ -12,9 +12,10 @@
 #   (1) THE RAY JOBS: every imageStore into an image declared rgba16f / rg16f / r16f in engine/src/rayquery/*.comp
 #       carries jahRoundHalf in its stored value.
 #   (2) THE HLMS COMPUTE MEDIA whose formats are bound at run time (no qualifier in the text): the stores named below -
-#       the Photon voxel light store (the injection, the bounce, the directional levels) and the cards' relight - write
-#       through jahRoundHalf or a store macro that is it (jahStoreLight / jahStoreDirect, whose float branch must be
-#       jahRoundHalf), and each job that writes them lists the piece JahHalfRound.
+#       the Photon voxel light store (the injection, the bounce, the directional levels), the cards' relight and the
+#       upscale's two stores (UPSCALER-U1, through its macro jahDstStore) - write through jahRoundHalf or a store macro
+#       that is it (jahStoreLight / jahStoreDirect, whose float branch must be jahRoundHalf), and EVERY job that writes
+#       them lists the piece JahHalfRound.
 # A NEGATIVE CONTROL runs first (--self-test always): a synthetic job with an unrounded half store must be refused.
 import json, os, re, sys
 
@@ -26,10 +27,13 @@ def half_images(text):
         r'layout\(\s*(rgba16f|rg16f|r16f)\s*,[^)]*\)\s*uniform\s+(?:\w+\s+)*image\w+\s+(\w+)', text)}
 
 def stores(text, names, verbs=('imageStore',)):
-    """(name, line, the stored value's text) for every store into one of `names`"""
+    """(name, line, the stored value's text) for every store into one of `names` (None: every call of a store macro
+    in `verbs`, whose first argument is the texel, not the image)"""
     out = []
     for m in re.finditer(r'\b(' + '|'.join(verbs) + r')\(\s*(\w+)\b', text):
-        if m.group(2) not in names:
+        if names is not None and m.group(2) not in names:
+            continue
+        if text[:m.start()].rstrip().endswith('#define'):
             continue
         i = text.index('(', m.start())
         depth, commas, j = 0, [], i
@@ -69,35 +73,48 @@ HLMS_STORES = {
         ('AnisotropicMipVctStep1_cs', {'outLightHigherMip0', 'outLightHigherMip1', 'outLightHigherMip2'}),
     'media/Hlms/Jahshaka/JahCardLight_cs.glsl':
         ('JahCardLight_cs', {'cardRadiance', 'cardGather', 'cardIndirect', 'cardFlat'}),
+    # the upscale (UPSCALER-U1): its RGBA16F targets are bound at run time and written through the store macro
+    # jahDstStore( texel, value ) in both of its jobs (Jahshaka/Upscale, Jahshaka/UpscaleSharpen)
+    'media/Hlms/Jahshaka/JahUpscale_cs.glsl':
+        ('JahUpscale_cs', None, ('jahDstStore',)),
 }
 MACRO_FLOAT = re.compile(r'#define\s+(jahStoreLight|jahStoreDirect)\(\s*x\s*\)\s*(.*)')
 
-def check_hlms(path, text, pieces):
+def check_hlms(path, text, jobs):
     bad = []
-    names = HLMS_STORES[path][1]
-    found = stores(text, names, ('imageStore', 'OGRE_imageWrite3D4', 'OGRE_imageWrite3D1'))
+    entry = HLMS_STORES[path]
+    names = entry[1]
+    verbs = entry[2] if len(entry) > 2 else ('imageStore', 'OGRE_imageWrite3D4', 'OGRE_imageWrite3D1')
+    found = stores(text, names, verbs)
     if not found:
-        bad.append('%s: none of its listed half-float stores found (%s) - the guard reads stale names' % (path, sorted(names)))
+        bad.append('%s: none of its listed half-float stores found (%s) - the guard reads stale names' %
+                   (path, sorted(names) if names is not None else verbs))
     for name, line, value in found:
         if not ROUNDED.search(value):
-            bad.append('%s:%d a store into %s holds an unrounded value' % (path, line, name))
+            bad.append('%s:%d a store into %s holds an unrounded value' %
+                       (path, line, name if names is not None else verbs[0] + '( ' + name + ', ... )'))
     for m in MACRO_FLOAT.finditer(text):
         body = m.group(2).strip()
         if not (body.startswith('toSRGB') or body.startswith('jahRoundHalf')):
             bad.append('%s: #define %s( x ) %s - its float branch must be jahRoundHalf( x )' % (path, m.group(1), body))
-    if 'JahHalfRound_piece_all.any' not in pieces:
-        bad.append('%s: its job (%s) does not list JahHalfRound_piece_all.any' % (path, HLMS_STORES[path][0]))
-    if path.endswith('.any') and '@insertpiece( JahHalfRound )' not in text:
+    if not jobs:
+        bad.append('%s: no compute job has source %s - the guard reads a stale name' % (path, entry[0]))
+    for job, pieces in jobs:
+        if 'JahHalfRound_piece_all.any' not in pieces:
+            bad.append('%s: its job %s does not list JahHalfRound_piece_all.any' % (path, job))
+    if '@insertpiece( JahHalfRound )' not in text:
         bad.append('%s: no @insertpiece( JahHalfRound ) - jahRoundHalf is undefined there' % path)
     return bad
 
 def job_pieces(source):
-    """the piece list of the compute job whose source is `source`, from the engine's material JSONs"""
+    """(job name, piece list) of EVERY compute job whose source is `source`, from the engine's material JSONs"""
+    out = []
     for js in ('media/Photon/Voxel/Voxelizer.material.json', 'media/Hlms/Jahshaka/JahshakaCompute.material.json'):
         text = open(os.path.join(ENGINE, js)).read()
-        for m in re.finditer(r'"source"\s*:\s*"' + re.escape(source) + r'"\s*,\s*"pieces"\s*:\s*(\[[^\]]*\])', text):
-            return json.loads(m.group(1))
-    return []
+        for m in re.finditer(r'"([^"]+)"\s*:\s*\{[^{}]*?"source"\s*:\s*"' + re.escape(source) +
+                             r'"\s*,\s*"pieces"\s*:\s*(\[[^\]]*\])', text):
+            out.append((m.group(1), json.loads(m.group(2))))
+    return out
 
 def self_test():
     job = ('layout( rgba16f, set = 0, binding = 1 ) uniform writeonly image2D outImg;\n'
@@ -117,8 +134,8 @@ def main():
             text = open(os.path.join(rq, f)).read()
             ray_stores += len(stores(text, half_images(text)))
             bad += check_ray_job('engine/src/rayquery/' + f, text)
-    for path, (source, names) in sorted(HLMS_STORES.items()):
-        bad += check_hlms(path, open(os.path.join(ENGINE, path)).read(), job_pieces(source))
+    for path, entry in sorted(HLMS_STORES.items()):
+        bad += check_hlms(path, open(os.path.join(ENGINE, path)).read(), job_pieces(entry[0]))
     for b in bad:
         print('FAIL ' + b)
     print('%s: %d half-float stores in the ray jobs, %d Hlms media files with their jobs; %d unrounded' %
