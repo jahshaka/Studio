@@ -1021,6 +1021,23 @@ jah_gpu_row(upscale.sharpen_hull CLASS engine FRAMES 9
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(upscale.sharpen_hull PROPERTIES TIMEOUT 60 LABELS "engine")
 
+# upscale.bounded (UPSCALER-U1 d, the design's L3) — THE UPSAMPLE MAKES NO NEW EXTREME: at render scale 0.5 and 0.8, with
+# the sharpen's lobe 0 (the measuring arm upscale.sharpen), every display pixel lies, channel by channel, within the
+# least and greatest of its four nearest texels of the 3D frame (re-drawn by a second view of the internal size), EXACTLY
+# (engine.radiance.outsideHull: 0; the script's head derives it). Two scales of 3 frames = 6 frames.
+jah_gpu_row(upscale.bounded CLASS engine FRAMES 6
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_upscale_bounded.js" --name upscale.bounded
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(upscale.bounded PROPERTIES TIMEOUT 60 LABELS "engine")
+
+# upscale.edge (UPSCALER-U1 d, the design's L4) — THE UPSAMPLE KEEPS AN EDGE SHARP: a straight edge at 30 degrees
+# upsampled from render scale 0.5, the sharpen's lobe 0, keeps its 10-90 % width across the edge under the script's bar
+# (its head says the bar and the measure). The upsample, then the shipped kernel: 3 frames each = 6 frames.
+jah_gpu_row(upscale.edge CLASS engine FRAMES 6
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_upscale_edge.js" --name upscale.edge
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(upscale.edge PROPERTIES TIMEOUT 60 LABELS "engine")
+
 # script.trace_rays_mask (SCRIPT-IN-ENGINE-1 2f, the train's card: P4's red, the lead's ruling) — engine.gi.traceRays's
 # INSTANCE MASK IS ITS BITS: a ray down onto a floor 5 m below hits at 5 m with mask 31 (within a millimetre), and misses
 # with mask 0 (the control). A script run by jahengine. 4 frames.
