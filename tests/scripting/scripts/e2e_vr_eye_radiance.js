@@ -14,10 +14,16 @@
 //       heading. A pinhole eye of focal f pixels sees a fronto-parallel segment at depth Z as f W / Z pixels wide, and
 //       two eyes IPD apart along the head's x see one point at columns f IPD / Z apart - the LEFT eye's column the
 //       larger (the left eye sits at -IPD/2, the point lies further to its right). So, per the SAME frame and whatever
-//       f and Z are: disparity / width = IPD / W, with the left eye's panel to the right. The bar: the panel's edges are
-//       whole columns in each eye (+-1 px on each centre, +-2 px on the width) and the simulated head wobbles while the
-//       script places the panel (a few degrees of yaw: the panel turns out of the eye's plane by that much, a cos and
-//       a depth gradient of ~1 %): |disparity - width IPD / W| <= 2 px + 10 % of the prediction.
+//       f and Z are: disparity / width = IPD / W, with the left eye's panel to the right. It holds for EQUAL projections
+//       only (one f, one principal point in both eyes): the row asserts vr.state().asymmetricFov === false first.
+//       THE BAR, DERIVED: (i) the eyes draw with no anti-aliasing (the VR policy drops SMAA, MSAA 1), so a panel edge is
+//       the first or last pixel CENTRE it covers - each edge within half a pixel, so each eye's centre (first+last)/2
+//       within 0.5 px and the disparity within 1 px; (ii) each width within 1 px, which reaches the prediction times
+//       IPD / W (0.21 px here); (iii) the simulated head wobbles between the panel's placement and the read (Monado's
+//       wobble: a quaternion y of at most 1/16, ~7 degrees of yaw; x and z 1/64): the panel turns out of the eye's
+//       plane by at most that, so its width shrinks by 1 - cos 7 deg = 0.75 % against the centre's disparity, the
+//       roll's cos is 0.9998 - 1 % of the prediction. |disparity - width IPD / W| <= 1 + IPD / W + 1 % of it. The eyes
+//       are 800 x 600, so (i) is ~3 % of a ~36 px disparity.
 // THE CONTROLS (above zero): (B)'s panel is found in both eyes (its width > 10 px), and its disparity is at least 2 px,
 // which is what proves the two reads are two eyes and not one eye twice (the red-once arm reads layer 0 twice: (A)
 // stays green, (B) reads disparity 0 and the eyes' hashes equal).
@@ -25,7 +31,7 @@ function assert(cond, msg) {
     if (!cond) throw new Error("assert failed: " + msg);
     console.log("ok: " + msg);
 }
-var EW = 400, EH = 300;
+var EW = 800, EH = 600;
 var C = 180;
 var IEC = Math.pow((C / 255 + 0.055) / 1.055, 2.4);
 
@@ -53,6 +59,7 @@ while (n < 200) {
 }
 pumps += n;
 assert(st.rendered > 3 && st.head.valid, "the eyes drew (" + n + " pumps, " + st.rendered + " rendered)");
+assert(st.asymmetricFov === false, "the eyes share one projection (law (B)'s premise): asymmetricFov " + st.asymmetricFov);
 
 // (A) the uniform backdrop
 var a = vr.eyeRadiance();
@@ -101,11 +108,14 @@ span.forEach(function (s, i) {
 });
 var disparity = span[0].centre - span[1].centre;
 var predicted = 0.5 * (span[0].width + span[1].width) * st.ipd / W;
-console.log("(B) ipd " + st.ipd + " m, widths " + span[0].width + " / " + span[1].width + " px, disparity " +
-            disparity + " px, predicted " + predicted.toFixed(2) + " px");
+var bar = 1 + st.ipd / W + 0.01 * predicted;
+console.log("(B) MEASURED: ipd " + st.ipd + " m, widths " + span[0].width + " / " + span[1].width + " px, disparity " +
+            disparity + " px, predicted " + predicted.toFixed(2) + " px, off " + (disparity - predicted).toFixed(2) +
+            " px, bar " + bar.toFixed(2) + " px");
 assert(disparity >= 2, "(B) the left eye sees the panel further right, by " + disparity + " px (two eyes, not one twice)");
-assert(Math.abs(disparity - predicted) <= 2 + 0.1 * predicted,
-       "(B) the disparity " + disparity + " px is the projection's width x IPD / W = " + predicted.toFixed(2) + " px");
+assert(Math.abs(disparity - predicted) <= bar,
+       "(B) the disparity " + disparity + " px is the projection's width x IPD / W = " + predicted.toFixed(2) + " px (bar " +
+       bar.toFixed(2) + " px)");
 assert(b.eyes[0].hash !== b.eyes[1].hash, "(B) the eyes' pictures differ");
 assert(vr.end() === true, "the session ended");
 for (var k = 0; k < 5; ++k) editor.frame(1);
