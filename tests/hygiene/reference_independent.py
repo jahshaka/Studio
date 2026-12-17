@@ -4,15 +4,19 @@ SPECS/team/architect/DESIGN-photon-S0.md § 1 "WHAT IT MUST NOT INCLUDE").
 
 The reference (irisgl/engine/src/rayquery/rq_reference.comp) is the referee of Photon's estimates; a referee that shares
 the fault it is there to catch passes it. It shares DEFINITIONS only - the ray seam, the engine's one bounded ray loop,
-the raster's geometry rows, the fork's BRDF text and its table - and no store, no hit shading, no light selection.
+the raster's geometry rows, the fork's BRDF text and its table, the sky's own text - and no store, no hit shading, no
+light selection, no alpha table.
 
 THE LAWS (over the kernel's comment-stripped text, and the closure of what it includes under src/rayquery/include):
   (1) its #include lines are EXACTLY jah_rq.glsl, jah_rq_alpha.glsl, jah_fork_brdf.glsl, jah_spec_albedo.glsl (those
-      two generated at build time from the fork's JahBrdf and JahSpecularAlbedo pieces: they include nothing) and its
-      own jah_ref_random.glsl (its random numbers, S0 a4: includes nothing);
+      two generated at build time from the fork's JahBrdf and JahSpecularAlbedo pieces: they include nothing), its
+      own jah_ref_random.glsl (its random numbers, S0 a4: includes nothing) and jah_atmosphere.glsl (the sky's own
+      text, the one copy the sky pass is made from, S0 a4 (4): includes nothing);
   (2) jah_rq_alpha.glsl - the one legal ray loop and ray init (source.ray_loops_bounded) - WITHOUT ITS TABLE: the kernel
-      defines JAH_ALPHA_TABLE as the literal uvec2( 0u ) before it, uses of its loops JAH_RQ_PROCEED_OPAQUE alone, and
-      never calls jahAlphaSolid (every instance is opaque to the reference: its tables refuse a cut-out and a pane);
+      defines JAH_ALPHA_TABLE as the literal uvec2( 0u ) before it, walks NONE of its JAH_RQ_PROCEED forms (the opaque
+      one included: a cut-out's candidates must reach the kernel) and asks no JAH_RQ_FLAGS_OPAQUE, never calls
+      jahAlphaSolid, and confirms candidates through its OWN loop alone: a #define JAH_REF_PROCEED over JAH_RQ_LOOP_BEGIN_
+      whose test is its own refSolid (S0 a4 (3): the real alpha texture at the candidate's uv);
   (3) nothing the closure of its includes reaches is Photon's: no jah_rq_hit*, jah_rq_card*, jah_card_*, jah_voxel_*,
       jah_field_*, jah_probe_*, jah_reflect_*, jah_ray_set, jah_gather_*, jah_rq_emitters.
 A NEGATIVE CONTROL runs first on toy kernels: a forbidden include, a table defined, the alpha-testing loop, a reached
@@ -30,12 +34,14 @@ from webgpu_census import strip  # noqa: E402  (the one comment stripper)
 
 KERNEL = os.path.join("irisgl", "engine", "src", "rayquery", "rq_reference.comp")
 INCLUDES = os.path.join("irisgl", "engine", "src", "rayquery", "include")
-ALLOWED = {"jah_rq.glsl", "jah_rq_alpha.glsl", "jah_fork_brdf.glsl", "jah_spec_albedo.glsl", "jah_ref_random.glsl"}
+ALLOWED = {"jah_rq.glsl", "jah_rq_alpha.glsl", "jah_fork_brdf.glsl", "jah_spec_albedo.glsl", "jah_ref_random.glsl",
+           "jah_atmosphere.glsl"}
 FORBIDDEN = re.compile(r"^(jah_rq_hit|jah_rq_card|jah_card_|jah_voxel_|jah_field_|jah_probe_|jah_reflect_|jah_ray_set|"
                        r"jah_gather_|jah_rq_emitters)")
 INCLUDE = re.compile(r'#\s*include\s+"([^"]+)"')
 TABLE = re.compile(r"#\s*define\s+JAH_ALPHA_TABLE\s+uvec2\s*\(\s*0u?\s*\)")
-LOOPS = re.compile(r"\bJAH_RQ_PROCEED(?:_TRANSMIT|_PANES|_PAST_PANES|_CROSSINGS|_FRONT)?\s*\(")
+LOOPS = re.compile(r"\bJAH_RQ_PROCEED(?:_TRANSMIT|_PANES|_PAST_PANES|_OPAQUE|_CROSSINGS|_FRONT)?\s*\(")
+OWN = re.compile(r"#\s*define\s+JAH_REF_PROCEED\s*\(\s*q\s*,\s*cut\s*\)((?:[^\n]*\\\n)*[^\n]*)")
 
 
 def read(path):
@@ -59,7 +65,13 @@ def check(root):
     if len(re.findall(r"#\s*define\s+JAH_ALPHA_TABLE\b", text)) != 1:
         bad.append("(2) JAH_ALPHA_TABLE defined other than once")
     if LOOPS.search(text):
-        bad.append("(2) an alpha-testing loop (%s) - the reference walks JAH_RQ_PROCEED_OPAQUE alone" % LOOPS.search(text).group(0))
+        bad.append("(2) an engine loop form (%s) - the reference walks its own JAH_REF_PROCEED alone" % LOOPS.search(text).group(0))
+    if re.search(r"\bJAH_RQ_FLAGS_OPAQUE\b", text):
+        bad.append("(2) JAH_RQ_FLAGS_OPAQUE asked - a cut-out's candidates would never reach the reference's test")
+    own = OWN.search(text)
+    if not own or not re.search(r"\bJAH_RQ_LOOP_BEGIN_\s*\(\s*q\s*,\s*cut\s*\)", own.group(1)) \
+            or not re.search(r"\brefSolid\s*\(", own.group(1)) or "JAH_RQ_LOOP_END_" not in own.group(1):
+        bad.append("(2) no #define JAH_REF_PROCEED( q, cut ) over JAH_RQ_LOOP_BEGIN_ / _END_ confirming by refSolid")
     if re.search(r"\bjahAlphaSolid\s*\(", text):
         bad.append("(2) jahAlphaSolid called - the alpha table is read")
     # (3) the closure, by name, through the include directory (a generated file reaches nothing)
@@ -81,12 +93,18 @@ def self_test():
     ok = True
     lawful = ('#include "jah_rq.glsl"\n#define JAH_ALPHA_TABLE uvec2( 0u )\n#include "jah_rq_alpha.glsl"\n'
               '#include "jah_fork_brdf.glsl"\n#include "jah_spec_albedo.glsl"\n#include "jah_ref_random.glsl"\n'
-              'void f() { bool cut; JAH_RQ_PROCEED_OPAQUE( q, cut ) }\n')
+              '#include "jah_atmosphere.glsl"\n'
+              '#define JAH_REF_PROCEED( q, cut ) \\\n JAH_RQ_LOOP_BEGIN_( q, cut ) \\\n'
+              '  if( refSolid( 0u ) ) jahRqConfirm( q ); \\\n JAH_RQ_LOOP_END_\n'
+              'void f() { bool cut; JAH_REF_PROCEED( q, cut ) }\n')
     arms = [
         ("the lawful shape", lawful, {}, None),
         ("a forbidden include", lawful + '#include "jah_rq_hit_direct.glsl"\n', {}, "(1)"),
         ("a table defined", lawful.replace("uvec2( 0u )", "p.alpha.xy"), {}, "(2)"),
         ("the alpha-testing loop", lawful + "void g() { bool c; JAH_RQ_PROCEED( q, c ) }\n", {}, "(2)"),
+        ("the opaque loop", lawful + "void g() { bool c; JAH_RQ_PROCEED_OPAQUE( q, c ) }\n", {}, "(2)"),
+        ("the opaque flag", lawful + "uint g() { return JAH_RQ_FLAGS_OPAQUE; }\n", {}, "(2)"),
+        ("the own loop confirming by the table", lawful.replace("refSolid( 0u )", "jahAlphaSolid( 0u )"), {}, "(2)"),
         ("a reached forbidden file", lawful, {"jah_rq_alpha.glsl": '#include "jah_voxel_ray.glsl"\n'}, "(3)"),
         ("a forbidden include inside a comment is no include", lawful + '// #include "jah_rq_card.glsl"\n', {}, None),
     ]
@@ -118,8 +136,8 @@ def main():
     for b in bad:
         print("  FAIL: " + b)
     if not bad:
-        print("  ok: rq_reference.comp includes exactly %s, the alpha file without its table and its loop the opaque "
-              "one, and its closure reaches nothing of Photon's" % ", ".join(sorted(ALLOWED)))
+        print("  ok: rq_reference.comp includes exactly %s, the alpha file without its table, its one loop its own "
+              "candidate test, and its closure reaches nothing of Photon's" % ", ".join(sorted(ALLOWED)))
     fails += len(bad)
     sys.stdout.flush()
     print("source.reference_independent: " + ("PASSED" if not fails else "FAILED (%d)" % fails))

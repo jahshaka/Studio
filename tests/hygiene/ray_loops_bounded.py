@@ -38,7 +38,9 @@
 #       named); inside its body every counter exit `it<name> >= <bound>` is one of its named exits (a new exit red);
 #       each bound is built from resolutions that come ONLY from jahVoxResAtLaw( (the one clamped form: finite3, then
 #       [1, kJahVoxResMax]), defined once.
-# The row prints the loops it found through the counted family (the seven JAH_RQ_PROCEED forms' call sites).
+# The row prints the loops it found through the counted family (the seven JAH_RQ_PROCEED forms' call sites, and the
+# reference's own JAH_REF_PROCEED - rq_reference.comp's #define over JAH_RQ_LOOP_BEGIN_ / _END_ with its own candidate
+# test, PHOTON-REBUILD S0 a4: its call sites are loops of the family, each its JAH_RQ_INIT and its cut flag read).
 # A NEGATIVE CONTROL runs first: synthetic trees with a raw loop, a family head with no cut, a bound a door can raise
 # and a mirror that differs (each red), a raw loop inside a comment and the lawful shape (green).
 #
@@ -59,10 +61,10 @@ MIRROR = "src/ScreenProbeGather.h"
 SRC_EXTS = (".comp", ".glsl", ".vert", ".frag")
 MEDIA_EXTS = (".glsl", ".any")
 PROCEED = re.compile(r"\bjahRqProceed\s*\(")
-FAMILY = re.compile(r"\b(JAH_RQ_PROCEED(?:_TRANSMIT|_PANES|_PAST_PANES|_OPAQUE|_CROSSINGS|_FRONT)?)\s*\(")
+FAMILY = re.compile(r"\b(JAH_RQ_PROCEED(?:_TRANSMIT|_PANES|_PAST_PANES|_OPAQUE|_CROSSINGS|_FRONT)?|JAH_REF_PROCEED)\s*\(")
 INIT = re.compile(r"\bjahRqInit\s*\(")
 INIT_CALL = re.compile(r"\bJAH_RQ_INIT\s*\(")
-FLAGGED = re.compile(r"\bJAH_RQ_PROCEED(?:_PANES|_PAST_PANES|_OPAQUE|_CROSSINGS|_FRONT)?\s*\(([^()]*)\)")
+FLAGGED = re.compile(r"\b(?:JAH_RQ_PROCEED(?:_PANES|_PAST_PANES|_OPAQUE|_CROSSINGS|_FRONT)?|JAH_REF_PROCEED)\s*\(([^()]*)\)")
 LAW = 1024
 PENDING = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ray_count_loops_pending.txt")
 kPendingAtMost = 26   # (26 + the final re-read's three, less GATHER-TRUTH-1 stage 7's one: the light injection's march gone - its shadow ray is jah_voxel_ray.glsl's; rq_probe_resume.comp:245 blocks = uint( r.blocks.w ), rq_hit_composite.comp:160 last <= capacity = uint( p.list.x ) - both untested; less GT1-CARDINDEX's one: the card pick's loop, now its grids clamped; less GT1-LAMPS' one: the relight's lights, now the card's own list, CLAMPED)

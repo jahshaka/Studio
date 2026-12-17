@@ -1213,7 +1213,10 @@ jah_no_display(engine.reference_stream_keys)
 # camera vertex's cull, a one-sided surface's back at a later vertex, the sky (a sealed box accepted under a drawn sky,
 # a constant sky read, an open plane under a drawn sky refused), the sized lamps (S0 a4 (2): a sphere's and a
 # rectangle's NEE, BRDF hits and their balance-heuristic MIS agreeing within the heuristic's variance bound; an area
-# light's radiance and its one face). One mode a row; test_engine_reference.cpp derives each.
+# light's radiance and its one face), the material's maps (S0 a4 (3): a checker through the uv transform, a normal map in
+# the raster's tangent frame, a cut-out on the camera's ray and the shadow ray), the atmosphere read (S0 a4 (4): a plane's
+# light equal to the sky the camera rays see, integrated by the cosine; the sun disc; clouds refused). One mode a row;
+# test_engine_reference.cpp derives each.
 add_executable(test_engine_reference test_engine_reference.cpp)
 set_target_properties(test_engine_reference PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
@@ -1245,7 +1248,7 @@ set_tests_properties(engine.reference_cull PROPERTIES TIMEOUT 60 LABELS "engine"
 jah_gpu_row(engine.reference_back_face CLASS engine FRAMES 5 COMMAND test_engine_reference back_face
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.reference_back_face PROPERTIES TIMEOUT 60 LABELS "engine")
-jah_gpu_row(engine.reference_sky CLASS engine FRAMES 11 COMMAND test_engine_reference sky
+jah_gpu_row(engine.reference_sky CLASS engine FRAMES 19 COMMAND test_engine_reference sky
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.reference_sky PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_gpu_row(engine.reference_lamp_mis CLASS engine FRAMES 8 COMMAND test_engine_reference lamp_mis
@@ -1257,6 +1260,15 @@ set_tests_properties(engine.reference_rect_mis PROPERTIES TIMEOUT 60 LABELS "eng
 jah_gpu_row(engine.reference_rect_plane CLASS engine FRAMES 7 COMMAND test_engine_reference rect_plane
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.reference_rect_plane PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.reference_texture CLASS engine FRAMES 3 COMMAND test_engine_reference texture
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_texture PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.reference_normal_map CLASS engine FRAMES 3 COMMAND test_engine_reference normal_map
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_normal_map PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.reference_cutout CLASS engine FRAMES 3 COMMAND test_engine_reference cutout
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_cutout PROPERTIES TIMEOUT 60 LABELS "engine")
 # engine.build_progress_rule — THE NOTICE's ROWS (SHADER-SYSTEM-1 stage 7.4b-1; Shaders.h buildProgressRows, the one rule
 # app.buildProgress, the dialog, the toast and jahlab call): hidden at zero work, the never-zero law over a batch whose total
 # is 0 while its job is queued, a set with nothing open shown done one more answer then omitted. CPU only (the rule's one
