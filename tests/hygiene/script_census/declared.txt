@@ -39,5 +39,4 @@ Engine::setVrLoadCover the host's open owns it (SHADER-SYSTEM-1 7.6: on at the o
 Engine::vrProbe reaches the OpenXR runtime (connect, ask, disconnect): VR is off for every script host and rig run; engine.ray_refusal calls it only on a refused device, where it returns before any OpenXR call
 Engine::vrInfo the VR connection's answer, read beside vrProbe (engine.ray_refusal): VR is off for every script host
 Engine::deviceInfo the device's constants, fixed once with the device and read by the host (EngineHost's device block, the usage store; engine.device_vram): no effect of its own for a script to drive
-Scene::reference the reference's scripting verb engine.reference.trace is PHOTON-REBUILD S0 a5's (DESIGN-photon-S0 section 5: a5 maps it and takes this line out); until then its one fixture is C++ (test_engine_reference.cpp), a blocking tool path never a frame's
 Engine::bindlessLaw the bindless law's test-only GPU half (PHOTON-S1 a, engine.bindless_nonuniform): it creates and binds its own texture arrays, and its answer is the device's, never a scene's; the device's bits are Studio's engine.descriptorIndexing()

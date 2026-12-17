@@ -56,7 +56,7 @@
 #include "../support/enginetesthelpers.h"
 #include "../../src/lab/ggx_albedo.h"
 #include "../support/lightfalloff.h"
-#include "../support/lawline.h"
+#include "../../src/referee/lawline.h"
 
 #include <algorithm>
 #include <cmath>
@@ -363,7 +363,7 @@ int main(int, char **)
                                 0.5 * b, 0.5 * b + 0.5, band[b].n, got, ref, 100.0 * (got / ref - 1.0),
                                 std::fabs(got - ref) / q);
                     within = within && std::fabs(got - ref) <= q;
-                    // THE LAW LINE (HARNESS-3 (b); tests/support/lawline.h): the band's mean against the analytic, in q
+                    // THE LAW LINE (HARNESS-3 (b); src/referee/lawline.h): the band's mean against the analytic, in q
                     enginetest::lawLine((std::string(card ? "t1_card" : "t1_cascades") + ".band" + std::to_string(b)).c_str(),
                                         std::fabs(got - ref) / q, "q", "<=", 1.0);
                 }

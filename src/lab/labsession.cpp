@@ -2,6 +2,7 @@
 
 #include "labclasses.h"
 #include "laboverlay.h"
+#include "labreference.h"
 #include "labscripts.h"
 
 #include "irisgl/document/animation/animation.h"
@@ -1618,6 +1619,27 @@ bool Session::exec(const Command &c)
         // THE LINEAR SHOT's readback on from the next frame (REFLECT-ESTIMATOR-1 ruling 6)
         mHdrReadback = true;
         std::printf("LAB HDR on\n");
+    } else if (c.verb == "reference") {
+        // THE REFEREE (PHOTON-REBUILD S0 a5; labreference.h): the view's camera and radiance, the takes under the data root
+        ReferenceCommand rc;
+        std::string why;
+        ok = parseReference(c.args, rc, why);
+        if (ok && rc.mode != ReferenceMode::Take && !rc.self && !mHdrReadback) {
+            mHdrReadback = true;   // the view's radiance (PostFxDesc::hdrReadback), on from the next frame
+            renderFrames(2);
+        }
+        ReferenceContext ctx;
+        ctx.engine = mEngine.get();
+        ctx.scene = mScene;
+        ctx.view = mView;
+        const ViewFrames vf = mView->published();
+        ctx.width = vf.width;
+        ctx.height = vf.height;
+        ctx.dir = verbFile("reference");
+        ctx.frames = [this](int n) { renderFrames(n); };
+        const ReferenceOutcome out = ok ? runReference(ctx, rc) : ReferenceOutcome{true, why, false};
+        ok = !out.refused && out.laws;
+        if (!ok) labFail("LAB FAILED reference: %s\n", out.refused ? out.why.c_str() : "a law did not hold (its LAW line)");
     } else if (c.verb == "arm") {
         // A MEASURING ARM, asked on the engine's side (Engine::request: the affinity law)
         const double v = std::strtod(c.args[1].c_str(), nullptr);

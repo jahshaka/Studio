@@ -119,7 +119,7 @@
 #include "../support/session.h"
 #include "../../src/lab/ggx_albedo.h"
 #include "../../irisgl/engine/src/FeedbackRestLaw.h"
-#include "../support/lawline.h"
+#include "../../src/referee/lawline.h"
 #include "reference/ref_cells.h"
 
 #include <algorithm>

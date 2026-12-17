@@ -103,7 +103,7 @@
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
 #include "../../src/lab/ggx_albedo.h"
-#include "../support/lawline.h"
+#include "../../src/referee/lawline.h"
 #include "../support/session.h"
 #include "reference/ref_cells.h"
 
@@ -325,7 +325,7 @@ int main(int argc, char **argv)
     const bool doLamp = doFade || doStep || doTrials;
     for (int t = 0; t < 4; ++t) {
         if (argc > 1 && std::string(argv[1]) != names[t]) continue;
-        // THE LAW LINES (HARNESS-3 (b); tests/support/lawline.h): <tier>.<law>, the numbers each law below judges
+        // THE LAW LINES (HARNESS-3 (b); src/referee/lawline.h): <tier>.<law>, the numbers each law below judges
         const auto law = [&](const char *what, double v, const char *unit, const char *op = nullptr, double bar = 0.0) {
             enginetest::lawLine((std::string(names[t]) + "." + what).c_str(), v, unit, op, bar);
         };

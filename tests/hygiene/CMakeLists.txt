@@ -547,7 +547,7 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(tooling.build_ogre_spelling PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(tooling.build_ogre_spelling)
     # tooling.law_records — A RECORD KEEPS ITS ROW's LAW NUMBERS (HARNESS-3 (b)): scripts/gate_runlog.py over a fake ctest
-    # stream keeps every `LAW <name> <value> <unit> [<op> <bar>]` line (tests/support/lawline.h) in the row's record, a
+    # stream keeps every `LAW <name> <value> <unit> [<op> <bar>]` line (src/referee/lawline.h) in the row's record, a
     # green row's and a red row's, one past the 256-KB output cap too (law_records.py; a scratch HOME and run-log dir).
     add_test(NAME tooling.law_records
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/law_records.py" "${CMAKE_SOURCE_DIR}/scripts/gate_runlog.py")
@@ -987,6 +987,14 @@ add_test(NAME source.reference_independent
 set_tests_properties(source.reference_independent PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.reference_independent)
 jah_builds(none ROWS source.reference_independent)   # it reads the source tree only
+# source.reference_tool_only (PHOTON-REBUILD S0 a5): THE REFERENCE IS NEVER A PRODUCT PATH - Scene::reference is called
+# only by engine.reference.trace (irisgl/engine/src/script/commands_reference.cpp), the lab, the selftest runner and the
+# rows (reference_tool_only.py says how; its control: the allowed calls found, above 0).
+add_test(NAME source.reference_tool_only
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/reference_tool_only.py" "${CMAKE_SOURCE_DIR}")
+set_tests_properties(source.reference_tool_only PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.reference_tool_only)
+jah_builds(none ROWS source.reference_tool_only)   # it reads the source tree only
 # source.no_qt_below (NOQT-CORE-1 stage 0, V2 plan 0.12): NO Qt BELOW THE EDITOR's UI, AND WHAT IS LEFT ONLY FALLS - per line
 # of no_qt_below_ceilings.txt (the irisgl/* directories: every Qt token and include; one QtSql-only line per src/* directory),
 # comments and literals stripped, the law both ways (over = RED with every site; under = RED "lower the ceiling to M in the

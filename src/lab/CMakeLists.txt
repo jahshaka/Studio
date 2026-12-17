@@ -11,6 +11,7 @@ add_executable(jahlab
     labclasses.cpp
     labcommands.cpp
     laboverlay.cpp
+    labreference.cpp
     labscene.cpp
     labscripts.cpp
     labsession.cpp

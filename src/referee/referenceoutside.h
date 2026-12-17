@@ -1,6 +1,6 @@
 #pragma once
 // THE OUTSIDE LAW's ARITHMETIC (PHOTON-REBUILD S0; std only): the Student-t tail, the reference's variance at each
-// judged pixel pooled over its LIKE neighbours, and the bar. ONE law with two callers: tests/support/referencelaw.h
+// judged pixel pooled over its LIKE neighbours, and the bar. ONE law with two callers: src/referee/referencelaw.h
 // (judgeAgainstReference, whose head holds the law and its derivation: OUTSIDE) and the reference's own rows against
 // closed forms (tests/engine/test_engine_reference.cpp, which link no Qt: hence this header of its own).
 #include <algorithm>

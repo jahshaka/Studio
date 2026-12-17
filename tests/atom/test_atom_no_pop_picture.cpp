@@ -21,7 +21,7 @@
 #include "atom_fixture.h"
 #include "cluster_fixtures.h"
 #include "../support/clustermesh.h"
-#include "../support/lawline.h"
+#include "../../src/referee/lawline.h"
 
 #include <QCoreApplication>
 
