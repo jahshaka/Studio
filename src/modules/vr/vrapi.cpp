@@ -41,6 +41,7 @@ For more information see the LICENSE file
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Vr.h"
 #include <algorithm>
+#include <vector>
 
 using namespace jahshaka::engine;
 
@@ -355,7 +356,7 @@ QVector<VerbInfo> VrApi::verbs() const
           Needs::Engine },
         { "begin",
           "vr.begin({mirror?, worldScale?, eyeWidth?, eyeHeight?, reflections?, "
-          "renderScale?, hiddenAreaMask?, hands?}) -> bool",
+          "renderScale?, radiance?, hiddenAreaMask?, hands?}) -> bool",
           "THE EDITOR'S VR PREVIEW (SPECS/VR_SPEC.md §5 phase 4): starts the VR session on the "
           "editor's scene and returns true once it exists. From the next frame the render loop is "
           "PACED BY THE RUNTIME (xrWaitFrame), both eyes are drawn in one pass into a target two "
@@ -390,6 +391,8 @@ QVector<VerbInfo> VrApi::verbs() const
           "`renderScale` (0.5-1 a side) draws the eyes' 3D frame at that internal resolution for this session "
           "(a measurement over the project's) and upscales it to the eye size: a spatial upscale (an upsample, "
           "then a contrast-adaptive sharpen) of both eyes in one dispatch, before the tonemap.\n\n"
+          "`radiance: true` keeps both eyes' linear scene radiance in float for this session, what "
+          "`vr.eyeRadiance` reads (a test's arm; the picture is unchanged).\n\n"
           "`hiddenAreaMask` is FOR A MEASUREMENT ONLY and defaults to true: the corners of each "
           "eye that the headset's lenses never show are masked out at the near plane so nothing "
           "behind them is shaded (`vr.state().hiddenArea`). There is no user row for it and there "
@@ -652,6 +655,22 @@ QVector<VerbInfo> VrApi::verbs() const
           "through the session's chain, with the session's measured exposure frozen so the "
           "two pictures are comparable at all. Refuses with no session, before the eyes have "
           "been located, and on an eye index that is neither 0 nor 1.",
+          Needs::Engine },
+        { "eyeRadiance",
+          "vr.eyeRadiance({rects?}) -> {width, height, eyes:[{eye, hash, rects:[{x0, y0, x1, y1, mean:[r,g,b,a], "
+          "min:[r,g,b,a], max:[r,g,b,a]}]}]}",
+          "BOTH EYES' LINEAR RADIANCE OF ONE FRAME OF THE RUNNING SESSION - the stereo chain's own pixels, not a "
+          "re-render (vr.eyeScreenshot is a MONO re-render of one eye). A TEST's verb: the session must have begun "
+          "with `vr.begin({radiance: true})`, which keeps the eyes' float scene result (the scene radiance before "
+          "the exposure, the tonemap and the 8-bit store); the two layers of the session's eye pair are read back "
+          "ONCE, from the frame most recently rendered, so both eyes are the same frame.\n\n"
+          "NO PIXEL CROSSES INTO THE SCRIPT: each eye (`eyes[0]` the left, `eyes[1]` the right) answers `hash`, the "
+          "FNV-1a 64 over its floats (width x height x 4, row-major, top-left origin; jahengine's "
+          "engine.radiance.hash of the same picture), and per rectangle of `rects` - [x0, x1) x [y0, y1) in ONE "
+          "eye's pixels, top-left origin; absent: the whole eye - each channel's `mean`, `min` and `max` in "
+          "linear radiance. `width` and `height` are one eye's (the internal size under a render scale). Many "
+          "rectangles in one call are one read of one frame. Refuses (throws) with no session, a session without "
+          "`radiance`, an unknown option, or a rectangle that is empty or leaves the eye.",
           Needs::Engine },
 
         // ---- STAGE 1: THE CONTROLLERS (SPECS/VR_INPUT_SPEC.md) ------------
@@ -1039,6 +1058,7 @@ bool VrApi::begin(const QVariantMap &options)
                                        QStringLiteral("eyeHeight"),
                                        QStringLiteral("reflections"),
                                        QStringLiteral("renderScale"),
+                                       QStringLiteral("radiance"),
                                        QStringLiteral("hiddenAreaMask"),
                                        QStringLiteral("hands") };
     for (auto it = options.constBegin(); it != options.constEnd(); ++it)
@@ -1499,6 +1519,80 @@ QVariantMap VrApi::eyeScreenshot(const QVariant &eye, const QString &path)
     out[QStringLiteral("center")] = QVariantMap{ { QStringLiteral("r"), centre.red() },
                                                  { QStringLiteral("g"), centre.green() },
                                                  { QStringLiteral("b"), centre.blue() } };
+    return out;
+}
+
+// BOTH EYES OF ONE FRAME (PHOTON-S0E): View::readPixelsHdr on the session's eye pair answers its two layers side by
+// side (OgreView::readChainTexture), so ONE read is both eyes of the same frame; the reductions are
+// commands_picture.cpp's (jahengine's engine.radiance.hash / mean) per eye, plus each channel's range.
+QVariantMap VrApi::eyeRadiance(const QVariantMap &options)
+{
+    QVariantMap out;
+    for (auto it = options.constBegin(); it != options.constEnd(); ++it)
+        if (it.key() != QLatin1String("rects")) {
+            fail(QStringLiteral("vr.eyeRadiance: unknown option '%1' (rects)").arg(it.key()));
+            return out;
+        }
+    Engine *e = engine();
+    if (!e) { fail(QStringLiteral("vr.eyeRadiance: no engine is running in this process")); return out; }
+    View *v = e->vrView();
+    if (!v) { fail(QStringLiteral("vr.eyeRadiance: no VR session is running")); return out; }
+    ImageF img;
+    if (!v->readPixelsHdr(img) || img.width < 2u || !img.height) {
+        fail(QStringLiteral("vr.eyeRadiance: %1 - begin the session with vr.begin({radiance: true})")
+                 .arg(QString::fromStdString(e->lastError())));
+        return out;
+    }
+    const qint64 w = qint64(img.width / 2u), h = qint64(img.height);
+    QVariantList rects = options.value(QStringLiteral("rects")).toList();
+    if (!options.contains(QStringLiteral("rects")))
+        rects.append(QVariantMap{ { QStringLiteral("x0"), 0 }, { QStringLiteral("y0"), 0 },
+                                  { QStringLiteral("x1"), w }, { QStringLiteral("y1"), h } });
+    QVariantList eyes;
+    for (qint64 eye = 0; eye < 2; ++eye) {
+        // the eye's floats, row-major from its own top-left: the picture engine.radiance.hash would hold
+        std::vector<float> own(size_t(w * h * 4));
+        for (qint64 y = 0; y < h; ++y)
+            std::memcpy(&own[size_t(y * w * 4)], &img.rgba[size_t((y * qint64(img.width) + eye * w) * 4)],
+                        size_t(w * 4) * sizeof(float));
+        unsigned long long fnv = 14695981039346656037ull;
+        const auto *b = reinterpret_cast<const unsigned char *>(own.data());
+        for (size_t i = 0; i < own.size() * sizeof(float); ++i) { fnv ^= b[i]; fnv *= 1099511628211ull; }
+        QVariantList answered;
+        for (const QVariant &r : rects) {
+            const QVariantMap rc = r.toMap();
+            const qint64 x0 = rc.value(QStringLiteral("x0")).toLongLong(), y0 = rc.value(QStringLiteral("y0")).toLongLong();
+            const qint64 x1 = rc.value(QStringLiteral("x1")).toLongLong(), y1 = rc.value(QStringLiteral("y1")).toLongLong();
+            if (x0 < 0 || y0 < 0 || x1 > w || y1 > h || x0 >= x1 || y0 >= y1) {
+                fail(QStringLiteral("vr.eyeRadiance: the rectangle [%1, %2) x [%3, %4) is empty or leaves the %5 x %6 eye")
+                         .arg(x0).arg(x1).arg(y0).arg(y1).arg(w).arg(h));
+                return QVariantMap();
+            }
+            double sum[4] = { 0, 0, 0, 0 }, lo[4], hi[4];
+            for (int c = 0; c < 4; ++c) lo[c] = hi[c] = own[size_t((y0 * w + x0) * 4 + c)];
+            for (qint64 y = y0; y < y1; ++y)
+                for (qint64 x = x0; x < x1; ++x)
+                    for (int c = 0; c < 4; ++c) {
+                        const double s = own[size_t((y * w + x) * 4 + c)];
+                        sum[c] += s;
+                        lo[c] = std::min(lo[c], s);
+                        hi[c] = std::max(hi[c], s);
+                    }
+            const double n = double((x1 - x0) * (y1 - y0));
+            answered.append(QVariantMap{
+                { QStringLiteral("x0"), x0 }, { QStringLiteral("y0"), y0 },
+                { QStringLiteral("x1"), x1 }, { QStringLiteral("y1"), y1 },
+                { QStringLiteral("mean"), QVariantList{ sum[0] / n, sum[1] / n, sum[2] / n, sum[3] / n } },
+                { QStringLiteral("min"), QVariantList{ lo[0], lo[1], lo[2], lo[3] } },
+                { QStringLiteral("max"), QVariantList{ hi[0], hi[1], hi[2], hi[3] } } });
+        }
+        eyes.append(QVariantMap{ { QStringLiteral("eye"), eye ? QStringLiteral("right") : QStringLiteral("left") },
+                                 { QStringLiteral("hash"), QStringLiteral("%1").arg(fnv, 16, 16, QLatin1Char('0')) },
+                                 { QStringLiteral("rects"), answered } });
+    }
+    out[QStringLiteral("width")] = w;
+    out[QStringLiteral("height")] = h;
+    out[QStringLiteral("eyes")] = eyes;
     return out;
 }
 

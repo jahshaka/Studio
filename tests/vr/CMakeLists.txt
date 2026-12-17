@@ -132,6 +132,28 @@ set_tests_properties(vr.upscale_target_sizes PROPERTIES
 # and 4) + their pumps to the stereo hit list's first reading (at most 60 each: 1 and 1) + 12 after each end = 44, its
 # green run (job 20261214T160908.143016Z-3019080; the row prints it)
 set_tests_properties(vr.upscale_target_sizes PROPERTIES JAHSHAKA_TEST_FRAMES 44)
+# vr.eye_radiance_stereo (PHOTON-S0E; PHOTON_REBUILD_SPEC S0 (e)) — THE REFEREE SEES BOTH EYES: vr.eyeRadiance reads both
+# eyes' linear radiance of ONE frame of the stereo chain: a uniform colour backdrop is the sky texel's decode in every
+# pixel of both eyes (exact half-float codes), and a panel left of centre reads the two eyes apart by the parallax the
+# IPD gives (e2e_vr_eye_radiance.js says the laws and their bars).
+set(_vr_radiance_home "${CMAKE_CURRENT_BINARY_DIR}/vr-eye-radiance-home")
+jah_gpu_row(vr.eye_radiance_stereo WARM_HOME "${CMAKE_CURRENT_BINARY_DIR}/vr-eye-radiance-home" CLASS vr TIER epic NEEDS photon
+         COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run_vr_app.sh"
+                 "$<TARGET_FILE:${CMAKE_PROJECT_NAME}>" "${JAH_MONADO_MANIFEST}"
+                 "${CMAKE_SOURCE_DIR}/tests/scripting/scripts/e2e_vr_eye_radiance.js"
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(vr.eye_radiance_stereo PROPERTIES
+    LABELS "scripting"
+    TIMEOUT 60
+    RESOURCE_LOCK monado COST ${JAH_COST_MONADO}
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "${JAH_TEST_DISPLAY_ENV}HOME=${_vr_radiance_home};JAHSHAKA_DATA_ROOT=${_vr_radiance_home}/.local/share/Jahshaka")
+# THE FRAMES (R7): the script's pump, counted by it - 10 + the mono shot's settle (17) + the pumps to the eyes' first read
+# (5) + the pumps to the panel's third eye frame (3) + 5 after the end = 40 (its first green run, card job
+# 20261217T124743.234582Z-1459939; bounds 200 and 100 on the two waits)
+set_tests_properties(vr.eye_radiance_stereo PROPERTIES JAHSHAKA_TEST_FRAMES 40)
+# (its script runs the app its command line hands it and reads nothing else of the build: tests/CMakeLists.txt jah_builds)
+jah_builds(none ROWS vr.eye_radiance_stereo)
 # vr.photon_term_stereo (PHOTON-7-9A, the final read's M4; CODING_RULES 1: MULTIVIEW IS THE TARGET) — THE PHOTON VIEW'S TERM
 # RUNS IN THE STEREO VIEW, IN ONE MULTIVIEW PASS: a live session against Monado with world.setPhotonView('reflections'):
 # the eyes drawn, the stereo view's chain running its ray work, no shape refusal (e2e_vr_photon_term.js says the laws).
@@ -242,4 +264,8 @@ endif()
 if(TEST vr.upscale_target_sizes)
     jah_fresh_home_fixture(vr.upscale_target_sizes.fresh_home vrUpscaleSizesFreshHome "${CMAKE_CURRENT_BINARY_DIR}/vr-upscale-sizes-home" WARM LABELS "scripting;vr")
     set_property(TEST vr.upscale_target_sizes APPEND PROPERTY FIXTURES_REQUIRED vrUpscaleSizesFreshHome)
+endif()
+if(TEST vr.eye_radiance_stereo)
+    jah_fresh_home_fixture(vr.eye_radiance_stereo.fresh_home vrEyeRadianceFreshHome "${CMAKE_CURRENT_BINARY_DIR}/vr-eye-radiance-home" WARM LABELS "scripting;vr")
+    set_property(TEST vr.eye_radiance_stereo APPEND PROPERTY FIXTURES_REQUIRED vrEyeRadianceFreshHome)
 endif()

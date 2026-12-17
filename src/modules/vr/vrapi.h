@@ -77,6 +77,9 @@ public:
     /// own pose and projection. It renders frames; it is a tool and a test
     /// call, never a loop. @see Engine::vrEyeScreenshot.
     Q_INVOKABLE QVariantMap eyeScreenshot(const QVariant &eye, const QString &path);
+    /// BOTH EYES' LINEAR RADIANCE OF ONE FRAME (PHOTON-S0E): the session view's float scene result, read once,
+    /// answered as reductions per eye (a hash, each rect's mean and range) - never pixels.
+    Q_INVOKABLE QVariantMap eyeRadiance(const QVariantMap &options = QVariantMap());
 
     // ---- STAGE 1: THE CONTROLLERS' INTERACTION (VR_INPUT_SPEC §2.4) -------
     //
