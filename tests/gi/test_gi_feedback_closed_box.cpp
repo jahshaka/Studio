@@ -891,11 +891,15 @@ int main(int argc, char **argv)
         }
         // (i') THE MARK (GATHER-TRUTH-1 stage 1): no surface half the room sees is hidden - every inner-skin half read
         // holds its light (a hidden one would leave its slot NaN and the law above would skip it) - and the box's
-        // hidden halves, the faces inside the overlapping slabs (the control: above zero), hold nothing in EITHER store
-        const Hidden hid = hiddenHalves(s);
-        std::printf("   (i') the mark: %zu of %zu covered halves hidden (%zu of them inner-skin halves), %zu with a direct "
-                    "term\n", hid.halves.size(), hid.covered, hid.onSkin, hid.directKept);
+        // hidden halves, the faces inside the overlapping slabs (the control: above zero), hold nothing in EITHER store.
+        // THE BOX's LAW ALONE (its inner skin and its slabs: the pair has neither), so the pair's parts never read it - its
+        // read is the whole giVoxelVolume download (every voxeliser volume decoded: ~2 s in Debug, Engine.h's
+        // giVoxelDirect note), which put pair.fixed's verdict at 10.03-10.14 s over the engine class's 10 s with its
+        // frames unchanged: the frames are (i)'s own (the engine's rest predicate, then N door passes).
         if (!spheres) {
+            const Hidden hid = hiddenHalves(s);
+            std::printf("   (i') the mark: %zu of %zu covered halves hidden (%zu of them inner-skin halves), %zu with a direct "
+                        "term\n", hid.halves.size(), hid.covered, hid.onSkin, hid.directKept);
             CHECK(hid.ok && hid.onSkin == 0, "(i') every inner-skin half the room sees holds its light (none hidden)");
             CHECK(hid.ok && !hid.halves.empty() && hid.directKept == 0,
                   "(i') THE HIDDEN HALVES (inside the slabs) hold nothing in either store - the light and the direct term");

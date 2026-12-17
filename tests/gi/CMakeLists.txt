@@ -831,7 +831,8 @@ jah_gpu_row(gi.feedback_closed_box.relight CLASS engine FRAMES 80 COMMAND test_g
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 # gi.feedback_facing_pair ONE SESSION ON ONE BOOT, A VERDICT PER PART (TEST-COST-1 B2, the lead's ruling 2026-12-08; the
 # fixture's --session mode through tests/support/session_run.py): fixed ((i) at the first rest: 797 frames, the engine's own
-# rest predicate - no fewer - read 10.07 s as its own row, over the 10-s class; the boot is the session's now), small
+# rest predicate - no fewer - read 10.07 s as its own row, over the 10-s class; the boot is the session's now; its
+# verdict 10.03-10.14 s until the pair's parts stopped reading the box's mark (i'), a whole-volume download of ~2 s), small
 # (OPEN_REDS: declared, its verdict judged by its name), up, down - each its own view and scene, each verdict held to the
 # fixture's 10 s by its own ARM ms. FRAMES: 797 + 196 + 252 + 371.
 jah_gpu_row(gi.feedback_facing_pair CLASS engine FRAMES 1616 VERDICTS fixed small up down
