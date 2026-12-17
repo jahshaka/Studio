@@ -61,14 +61,20 @@ CLASSES = [
      'WebGPU program (storage buffers)'),
     ('early fragment tests', r'\bearly_fragment_tests\b', 'shaders', 2,
      'WebGPU program (Atom PS, JahFog)'),
-    ('binding arrays', r'\b[iu]?(sampler|texture|image)\w*\s+\w+\s*\[', 'shaders', 99,
-     'WebGPU program (texture arrays / atlases)'),
+    # 99 -> 100 (PHOTON-S1 a, the lead's ruling): jah_bindless.glsl's one unsized array jahBindlessArrays[] - Vulkan's
+    # bindless door through ONE include (SPECS/PHOTON_S1_DESIGN.md ruling 1); WebGPU's packer later replaces that include
+    ('binding arrays', r'\b[iu]?(sampler|texture|image)\w*\s+\w+\s*\[', 'shaders', 100,
+     'WebGPU program (texture arrays / atlases); jah_bindless.glsl: PHOTON-S1 ruling 1'),
     ('subgroups', r'GL_KHR_shader_subgroup\w*|\bsubgroup\w+\s*\(|\bgl_(Num)?Subgroup\w*', 'shaders', 77,
      'WebGPU program (a subgroup use states its result is independent of the size)'),
     ('64-bit ints', r'\b(u?int64_t|[iu]64vec[234])\b|GL_\w*int64\w*', 'shaders', 0, 'keep 0'),
     ('fp16 types', r'\b(float16_t|f16vec[234]|f16mat\w*)\b|GL_EXT_shader_explicit_arithmetic_types\w*'
      r'|GL_EXT_shader_16bit_storage|GL_AMD_gpu_shader_half_float\w*', 'shaders', 0, 'keep 0'),
-    ('nonuniform', r'\bnonuniformEXT\b|GL_EXT_nonuniform_qualifier', 'shaders', 0, 'keep 0'),
+    # 0 -> 2 (PHOTON-S1 a, the lead's ruling): jah_bindless.glsl's #extension line and its one nonuniformEXT read, the
+    # ONLY file that names them - every bindless reader calls its functions
+    ('nonuniform', r'\bnonuniformEXT\b|GL_EXT_nonuniform_qualifier', 'shaders', 2,
+     'PHOTON-S1 ruling 1 (SPECS/PHOTON_S1_DESIGN.md): Vulkan\'s bindless door through ONE include; WebGPU\'s packer '
+     'later replaces that include'),
     ('geometry/tessellation stages', r'\b(EmitVertex|EndPrimitive|EmitStreamVertex|gl_TessLevel(Outer|Inner)'
      r'|gl_TessCoord|gl_PatchVerticesIn|max_vertices|geometry_program\w*|tessellation_(hull|domain)_program\w*)\b',
      'shaders+decl', 0, 'keep 0'),
