@@ -8,7 +8,9 @@
 // THE LAWS: (1) the device REPORTS the four descriptor-indexing bits the read needs and the fork ENABLED exactly those
 // (update-after-bind off; Engine::deviceInfo); (2) EVERY lane returns its array's EXACT code (a code is data, not a
 // sample: exact); (0) under the validation layer (its presence proved, JAH_EXPECT_VALIDATION) and no "Validation Error"
-// in the run (the row's FAIL_REGULAR_EXPRESSION): the layer checks every bit the job uses against the enabled features.
+// and no "Validation Warning" in the run (the row's FAIL_REGULAR_EXPRESSION): the layer checks every bit the job uses
+// against the enabled features, and every set it allocates (a variable-count set without its count warns: red once in
+// spikes/photon-s1a/red-once/engine.bindless_nonuniform.warning.txt, DescriptorPoolPlan::create's proof allocation).
 // RED ONCE (spikes/photon-s1a/red-once/engine.bindless_nonuniform.txt): the index taken from the subgroup's first lane
 // (subgroupBroadcastFirst) - every lane reads its subgroup leader's array and 4 of 5 lanes return a wrong code.
 // The fewest frames: 2 (the ray tier opens in a frame).
