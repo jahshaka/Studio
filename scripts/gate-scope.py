@@ -287,6 +287,8 @@ OGRE_VIEW_FUNCTIONS = {
                           "buildChain")},
     # ENGINE-UPGRADE-U4 stage 3 (decision 8): the view's camera, told to its scene's GI plan after the scene graph
     "noteGiCamera": ["gi", "engine"],
+    # PHOTON-REBUILD S0 a5: the reference's pinhole of the view (Scene::reference's camera: the lab's verb, the rows)
+    "referenceCamera": ["engine", "lab", "reference"],
     **{f: ["engine"] for f in ("name", "scene", "published", "width", "height", "isOffscreen", "isEnabled", "sampleCount", "target",
                                "targetSamples", "targetTexture", "viewAspect", "background", "cameraWorldPosition",
                                "addWorkspaceListener", "removeWorkspaceListener", "workspaceGeneration",
