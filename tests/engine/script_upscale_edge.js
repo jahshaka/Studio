@@ -1,9 +1,13 @@
 // upscale.edge — THE UPSAMPLE KEEPS AN EDGE SHARP (UPSCALER-U1 d, the design's L4; DESIGN-upscaler.md section 2). Run by
 // jahengine (the engine's own script host, no Studio, no Qt).
 //
-// THE LAW. A straight edge at 30 degrees from the vertical, upsampled from render scale 0.5 by JahUpscale_cs.glsl's
-// step 1 (the edge-adaptive upsample, the sharpen off: the measuring arm upscale.sharpen at 0), keeps its 10-90 % width
-// ACROSS THE EDGE under 1.5 output pixels (the design's bar; bilinear reads about 2.3).
+// THE LAW, TWO HALVES. A straight edge at 30 degrees from the vertical, upsampled from render scale 0.5 by
+// JahUpscale_cs.glsl's step 1 (the edge-adaptive upsample, the sharpen off: the measuring arm upscale.sharpen at 0):
+//  (a) NO BLUR: its 10-90 % width ACROSS THE EDGE is under 1.5 output pixels. 1.5 is the design's INFERRED bar
+//      (DESIGN-upscaler.md, U1-d's L4, marked [I]), not derived; bilinear reads about 2.3. Alone it rejects blur but not
+//      jaggies: the point-sampled staircase itself (nearest-neighbour) reads 1.28-1.46 by this measure.
+//  (b) NO JAGGIES: the RMS distance of the rows' 0.5 crossings about the fitted line is at most R_FOLLOW, DERIVED below
+//      (0.336 output px at this slope and scale); the staircase reads 0.559 (closed form).
 // THE WIDTH ACROSS THE EDGE (the slanted-edge method): the 32 display rows about the middle; on each, the green channel
 // normalised from the background B (0) to the slab E (1) and its first crossing of 0.5 from the background's side
 // (linear between pixels); a line fitted to those 32 points (least squares, x on y); every pixel of the rows within 6
@@ -12,9 +16,22 @@
 // OWN CROSSINGS: the 3D frame is point-sampled, so the edge it holds is a staircase of 2-px steps; a row crosses a
 // stair's tread, not the edge, and a kernel that follows the edge's direction is read wider there than across it (a
 // CPU model of this kernel on this edge: 1.70 along the rows x cos 30, 1.31-1.36 across over eight sub-pixel placings
-// of the edge; the card reads the model's own number). THE FLOOR: the staircase itself (the 3D frame's texels
-// repeated, nearest-neighbour) reads 1.25-1.30 across - no upsample of a point-sampled edge reads below it; bilinear
-// 2.28-2.31 (the model, spikes/upscaler-u1e/sim_edge.py, sim_fit.py).
+// of the edge; the card reads the model's own number). Under this measure the staircase itself (the 3D frame's texels
+// repeated, nearest-neighbour) reads 1.28-1.46 over four placings and step 1 1.31-1.36, BELOW it at two of the four:
+// a staircase passes the width, which is why (b) exists; bilinear 2.30-2.31, a
+// non-adaptive Catmull-Rom 2.02-2.06 (the model, spikes/upscaler-u1e/sim_edge.py, sim_fit.py, reader_disc.py).
+// THE JAGGY BAR, DERIVED (p = 1 / S = 2 output px a texel, theta = 30 degrees). The 3D frame is point-sampled: a
+// texel row holds the edge as one riser, at the texel boundary nearest to where the line crosses that row's centre, so
+// the riser's x error e is uniform on [-p/2, p/2) and the next row's is the same wrapped after the line moves tan theta
+// of a texel. At s 0.5 the display rows' centres sit 1/4 and 3/4 of the way between two texel rows' centres.
+//  - THE STAIRCASE (an upsample that does not follow the edge leaves each display row on its nearer riser): the error
+//    is e plus the line's run of p/4 tan theta between that texel row's centre and the display row, so across the
+//    edge R_STAIR = cos theta sqrt(p^2 / 12 + (p tan theta / 4)^2) = 0.559 (nearest-neighbour reads 0.54-0.57).
+//  - THE PROMISE OF AN UPSAMPLE THAT FOLLOWS THE EDGE: each display row's crossing lies on the edge's direction
+//    between the risers of the texel rows above and below it, at least as close as the straight segment joining the
+//    two central rows' risers (the least the 4 x 4 footprint's central rows know of the line): R_FOLLOW = cos theta x
+//    the RMS of (1 - u) e1 + u e2 over e1 and u in {1/4, 3/4}, integrated below: 0.336. An isotropic kernel only
+//    blurs the stair (bilinear 0.37-0.40, Catmull-Rom 0.42-0.45: both above); step 1 reads 0.24-0.27.
 // THE PICTURE: an emissive slab E (albedo 0, no ambient, no light) on a background B, its left edge through the
 // frame's centre at 30 degrees, the slab to its right; every other edge outside the frame.
 // THE CONTROLS (above zero): every measured row crosses 0.5 (the edge is in each row); the fitted line's slope is
@@ -22,7 +39,8 @@
 // reaches below 0.1 and above 0.9; the
 // display is the display's size while the 3D frame is half of it; and the shipped kernel (the sharpen on) is read too,
 // its width printed beside (a number, no bar: the sharpen's law is upscale.sharpen_hull's).
-// RED ONCE (spikes/upscaler-u1e/red-once/upscale.edge.txt): step 1 back to the bilinear of U1-c - its width printed.
+// RED ONCE (spikes/upscaler-u1e/red-once/): upscale.edge.txt, step 1 back to the bilinear of U1-c - (a) red;
+// upscale.edge.jaggies.txt, step 1 made nearest-neighbour - (b) red.
 
 const W = 100, H = 60, S = 0.5;
 const B = [4, 2, 6, 1];
@@ -55,6 +73,18 @@ const SLOPE_BAR = (() => {
     let a = 0, q = 0;
     for (let y = Y0; y < Y1; ++y) { a += Math.abs(y - m); q += (y - m) * (y - m); }
     return DEV * a / q;
+})();
+// THE JAGGY BARS (the head's derivation): e1 on [-1/2, 1/2) texel by the midpoint rule, e2 = e1 + tan 30 wrapped.
+const P = 1 / S, T30 = Math.tan(Math.PI / 6);
+const R_STAIR = Math.cos(Math.PI / 6) * Math.sqrt(P * P / 12 + (P * T30 / 4) ** 2);
+const R_FOLLOW = (() => {
+    const N = 4096;
+    let s = 0;
+    for (let k = 0; k < N; ++k) {
+        const e1 = -0.5 + (k + 0.5) / N, e2 = e1 + T30 - Math.floor(e1 + T30 + 0.5);
+        for (const u of [0.25, 0.75]) s += ((1 - u) * e1 + u * e2) ** 2;
+    }
+    return Math.cos(Math.PI / 6) * P * Math.sqrt(s / (2 * N));
 })();
 
 function width(sharpen) {
@@ -89,6 +119,8 @@ function width(sharpen) {
     const n = pts.length, my = pts.reduce((s, q) => s + q[1], 0) / n, mx = pts.reduce((s, q) => s + q[0], 0) / n;
     const b = pts.reduce((s, q) => s + (q[1] - my) * (q[0] - mx), 0) / pts.reduce((s, q) => s + (q[1] - my) ** 2, 0);
     const a = mx - b * my, norm = Math.sqrt(1 + b * b);
+    // (b)'s measure: the crossings' RMS distance about the fitted line, across it
+    const rms = Math.sqrt(pts.reduce((s, q) => s + ((q[0] - (a + b * q[1])) / norm) ** 2, 0) / n);
     host.check({ok: Math.abs(Math.abs(b) - Math.tan(Math.PI / 6)) <= SLOPE_BAR,
                 what: "sharpen " + sharpen + ": the control - the fitted edge's slope " + Math.abs(b).toFixed(4) +
                       " is tan 30 (" + Math.tan(Math.PI / 6).toFixed(4) + ") within " + SLOPE_BAR.toFixed(4)});
@@ -113,12 +145,17 @@ function width(sharpen) {
     host.check({ok: w10 !== null && w90 !== null,
                 what: "sharpen " + sharpen + ": the control - the profile across the edge reaches below 0.1 and above " +
                       "0.9 (" + prof[0][1].toFixed(3) + " .. " + prof[prof.length - 1][1].toFixed(3) + ")"});
-    return w10 !== null && w90 !== null ? w90 - w10 : Infinity;
+    return {width: w10 !== null && w90 !== null ? w90 - w10 : Infinity, rms};
 }
 
 const up = width(0);
-host.check({ok: up < 1.5, what: "THE LAW: the upsample's 10-90 % width across a 30-degree edge at s " + S + " is " +
-                                up.toFixed(3) + " output px (bar 1.5; the point-sampled staircase's own floor 1.25-1.30)"});
+host.check({ok: up.width < 1.5, what: "THE LAW (a), no blur: the upsample's 10-90 % width across a 30-degree edge at s " +
+                                      S + " is " + up.width.toFixed(3) + " output px (bar 1.5, the design's inferred bar)"});
+host.check({ok: up.rms <= R_FOLLOW, what: "THE LAW (b), no jaggies: the upsample's crossings lie " + up.rms.toFixed(3) +
+                                          " output px RMS about the fitted edge (bar " + R_FOLLOW.toFixed(3) +
+                                          ", derived; the staircase's own " + R_STAIR.toFixed(3) + ")"});
 const shipped = width(1);
-host.check({ok: Number.isFinite(shipped), what: "the shipped kernel (the sharpen on) reads " + shipped.toFixed(3) + " output px"});
+host.check({ok: Number.isFinite(shipped.width), what: "the shipped kernel (the sharpen on) reads " +
+                                                      shipped.width.toFixed(3) + " output px wide, its crossings " +
+                                                      shipped.rms.toFixed(3) + " px RMS"});
 engine.arm({name: "upscale.sharpen", value: 1});
