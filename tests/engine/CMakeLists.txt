@@ -1011,8 +1011,9 @@ jah_gpu_row(upscale.bounded CLASS engine FRAMES 6
 set_tests_properties(upscale.bounded PROPERTIES TIMEOUT 60 LABELS "engine")
 
 # upscale.edge (UPSCALER-U1 d, the design's L4) — THE UPSAMPLE KEEPS AN EDGE SHARP: a straight edge at 30 degrees
-# upsampled from render scale 0.5, the sharpen's lobe 0, keeps its 10-90 % width across the edge under the script's bar
-# (its head says the bar and the measure). The upsample, then the shipped kernel: 3 frames each = 6 frames.
+# upsampled from render scale 0.5, the sharpen's lobe 0, keeps its 10-90 % width across the edge under the design's
+# inferred bar (no blur) and its crossings' RMS about the fitted line under a derived bar (no jaggies); the script's head
+# says both bars and the measure. The upsample, then the shipped kernel: 3 frames each = 6 frames.
 jah_gpu_row(upscale.edge CLASS engine FRAMES 6
          COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/script_upscale_edge.js" --name upscale.edge
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
