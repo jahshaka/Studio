@@ -1377,6 +1377,16 @@ jah_no_display(engine.hit_list_law)
 # engine.render_scale_law — THE RENDER SCALE's CLAMP as a pure function (UPSCALER-U1; RenderScaleLaw.h; the law in
 # test_render_scale_law.cpp): a scale in [0.5, 1] untouched, a finite one outside clamped to the bound, a NaN or an
 # infinity (by its bits) native - what OgreView::applyPostFx and setVrRenderScaleOverride apply to a C++ caller's scale.
+# engine.texture_table — THE SCENE TEXTURE TABLE's LOGICAL IDS as a pure structure (PHOTON-S1 b; TextureTable.h says the
+# laws, test_texture_table.cpp the cases): one id a pool with Ogre's slices, a freed id held while a frame in flight can
+# read it and reused after, a set bound's out-of-set count, the generation. Fake pools, no device: a CPU code row.
+add_executable(test_texture_table test_texture_table.cpp)
+set_target_properties(test_texture_table PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_texture_table PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+add_test(NAME engine.texture_table COMMAND test_texture_table)
+set_tests_properties(engine.texture_table PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.texture_table)
+
 add_executable(test_render_scale_law test_render_scale_law.cpp)
 set_target_properties(test_render_scale_law PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(test_render_scale_law PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
