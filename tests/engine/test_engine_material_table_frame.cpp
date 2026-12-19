@@ -18,10 +18,14 @@
 //   (4) THE FIVE PERMUTATION SETTERS (workflow, alpha-test compare, a map's uv set, diffuse as grayscale, emissive as a
 //       lightmap) each leave the datablock waiting for an upload (Scene::materialSetterSchedules). THE CONTROL: after a
 //       setPbrMaterial (setDiffuse schedules, Ogre's own) the door refuses - its dirty test reads a real upload.
+//   (5) THE EMISSIVE-AS-LIGHTMAP BIT (PHOTON-S1 d piece 3, the lead's ruling): the published row's permutation bit 11,
+//       decoded alone, is on the frame after the fifth setter turned it on and off the frame after setPbrMaterial
+//       turned it off (the raster reads that emissive map untransformed: the ray reader does the same).
 // RED ONCE (spikes/photon-s1d/red-once/engine.material_table_frame.txt): the early upload removed, the publish copying
 // every row and the fork's setters without their schedule - (1), (2), (3) and (4) FAIL. (spikes/photon-s1e/red-once/
 // engine.material_table_frame.txt: the slot's own serial replaced by the table's - the whole slot FAILS; the fork's
-// emissive-as-lightmap setter without its schedule - (4)'s fifth FAILS.)
+// emissive-as-lightmap setter without its schedule - (4)'s fifth FAILS. spikes/photon-s1f/red-once/
+// engine.material_table_frame.txt: the decode reading bit 10 for bit 11 - (5) FAILS.)
 // The fewest frames: 3 to open the tier and publish; one a law; 6 for the scroll's ring.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Materials.h"
@@ -197,11 +201,24 @@ int main()
                   ok ? (scheduled ? "scheduled" : "NOT scheduled") : e->takeLastError().c_str());
             enginetest::frames(e, 1);
         }
+        // (5) THE EMISSIVE-AS-LIGHTMAP BIT (word 84 bit 11) as the ray reads it: ON in the published row the frame after
+        // the fifth setter turned it on (the material was made without it), OFF the frame after setPbrMaterial turns
+        // it off again - read from the published buffer and decoded alone (MaterialTable.h decodeMaterialRow)
+        MaterialRowFields on, off, q;
+        const bool readOn = scene->materialTableParity(s, on, q);
+        if (!readOn) e->takeLastError();
         p.albedo = Colour(0.3f, 0.3f, 0.3f);
         bool scheduled = false;
         const bool refused = scene->setPbrMaterial(s, p) && !scene->materialSetterSchedules(s, 0u, scheduled);
         if (refused) e->takeLastError();
         CHECK(refused, "(4) CONTROL: after setPbrMaterial (Ogre's own schedule) the door reads the datablock waiting");
+        enginetest::frames(e, 1);
+        const bool readOff = scene->materialTableParity(s, off, q);
+        if (!readOff) e->takeLastError();
+        CHECK(readOn && on.emissiveAsLightmap && readOff && !off.emissiveAsLightmap,
+              "(5) the published row's emissive-as-lightmap bit: on after the setter (%s), off after setPbrMaterial (%s)",
+              readOn ? (on.emissiveAsLightmap ? "on" : "OFF") : "not read",
+              readOff ? (off.emissiveAsLightmap ? "ON" : "off") : "not read");
     }
     engine.reset();
     return finish();

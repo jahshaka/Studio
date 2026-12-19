@@ -1433,7 +1433,8 @@ set_tests_properties(engine.material_table_parity PROPERTIES TIMEOUT 60 LABELS "
 # engine.material_table_frame — THE RAY's MATERIAL TABLE IS THE FRAME's OWN (PHOTON-S1 d; the lead's rulings for (d)):
 # an edit and a material made in the frame are published after ONE frame (PBS uploads before the ray tier publishes);
 # a scrolling material's publish copies its own row alone and leaves every live row the CPU table's; Ogre's five
-# permutation-only setters schedule an upload (the fork's commits). test_engine_material_table_frame.cpp says the laws.
+# permutation-only setters schedule an upload (the fork's commits); the published emissive-as-lightmap bit follows the
+# datablock's. test_engine_material_table_frame.cpp says the laws.
 add_executable(test_engine_material_table_frame test_engine_material_table_frame.cpp)
 set_target_properties(test_engine_material_table_frame PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
@@ -1444,12 +1445,13 @@ target_compile_definitions(test_engine_material_table_frame PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_engine_material_table_frame PRIVATE JahshakaEngine)
 add_dependencies(test_engine_material_table_frame JahshakaEngineMedia)
-jah_gpu_row(engine.material_table_frame CLASS engine FRAMES 18 COMMAND test_engine_material_table_frame)
+jah_gpu_row(engine.material_table_frame CLASS engine FRAMES 19 COMMAND test_engine_material_table_frame)
 set_tests_properties(engine.material_table_frame PROPERTIES TIMEOUT 60 LABELS "engine")
 
 # engine.frame_ring — THE HOST NEVER REWRITES A RING SLOT A FRAME IN FLIGHT BOUND (PHOTON-S1 d, the lead's ruling of
-# 2026-12-19; irisgl engine/src/FrameRing.h, the hit table's and the material table's rings): a job recorded early in a
-# frame stamps the slot it binds, a publish never lowers a stamp. The header only: a CPU code row over counted frames.
+# 2026-12-19; irisgl engine/src/FrameRing.h, the hit table's and the material table's rings): a job gets a slot's address
+# only through the ring's one door, which stamps it; a publish never lowers a stamp; the fourth slot allocates nothing
+# under an early reader. The header only: a CPU code row over counted frames.
 add_executable(test_frame_ring test_frame_ring.cpp)
 set_target_properties(test_frame_ring PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(test_frame_ring PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
