@@ -54,7 +54,10 @@ For more information see the LICENSE file
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <map>
 #include <memory>
+#include <string>
+#include <vector>
 
 class QTimer;
 
@@ -200,6 +203,13 @@ public:
     /// carries, joined so one string identifies a pass.
     QVariantList lastFramePasses() const { return mLastPasses; }
 
+    /// THE LAST CAPTURE'S GPU SUMMARY (UPSCALER-U1 f; `perf.stop().gpu`): the engine's own GPU timestamps over the
+    /// capture's frames, as a RESULT a row reads (never the bundle's file): {frame, passes:{<profiling id>: ...}}, each
+    /// {frames, n, median, p95, max, mean} in ms - `frames` the records it appears in, `n` those whose GPU time came
+    /// back (a pass's ms a frame is the SUM of its rows of that id: two views' upscale are one id twice). Empty until a
+    /// capture has finished; cleared when one starts.
+    QVariantMap lastGpuSummary() const { return mLastGpu; }
+
     /// The capture-length preference (`perf/captureSeconds`), and its default.
     static double defaultSeconds();
     static double preferredSeconds();
@@ -306,6 +316,13 @@ private:
     /// when a capture starts, so a stale breakdown from an hour ago can never
     /// be read as the current frame's.
     QVariantList mLastPasses;
+    /// THE CAPTURE'S GPU TIMES (lastGpuSummary): each record's frame span, and each pass id's ms a record (its rows
+    /// summed) with the records it appeared in; summarised into mLastGpu when the capture finishes.
+    std::vector<float> mGpuFrameMs;
+    unsigned long long mGpuFrames = 0;
+    std::map<std::string, std::vector<float>> mGpuPassMs;
+    std::map<std::string, unsigned long long> mGpuPassFrames;
+    QVariantMap mLastGpu;
     /// The closed bundle's totals: `status()` must still answer "how many
     /// frames did that capture get" after the writer is gone.
     double  mLastFrames = 0.0, mLastEvents = 0.0;

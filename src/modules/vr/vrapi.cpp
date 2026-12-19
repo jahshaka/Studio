@@ -356,7 +356,7 @@ QVector<VerbInfo> VrApi::verbs() const
           Needs::Engine },
         { "begin",
           "vr.begin({mirror?, worldScale?, eyeWidth?, eyeHeight?, reflections?, "
-          "renderScale?, radiance?, hiddenAreaMask?, hands?}) -> bool",
+          "renderScale?, radiance?, hiddenAreaMask?, holdHead?, hands?}) -> bool",
           "THE EDITOR'S VR PREVIEW (SPECS/VR_SPEC.md §5 phase 4): starts the VR session on the "
           "editor's scene and returns true once it exists. From the next frame the render loop is "
           "PACED BY THE RUNTIME (xrWaitFrame), both eyes are drawn in one pass into a target two "
@@ -399,6 +399,11 @@ QVector<VerbInfo> VrApi::verbs() const
           "will not be one — nobody can see the pixels it removes — but the saving cannot be "
           "measured without a control arm in the same process at the same pose, which is what "
           "false is for.\n\n"
+          "`holdHead: true` is FOR A MEASUREMENT ONLY (false by default; never a user setting): the eyes draw the "
+          "views the runtime located on the session's first located frame for the whole session, so every frame of a "
+          "measurement draws one view (a simulated headset wobbles and has no still mode). It changes only which pose "
+          "the eyes draw - the frame's work, its pacing and the hands run as for any frame; `vr.state().headHeld` says "
+          "it took.\n\n"
           "BARE HANDS follow the PROJECT (the World panel's VR section, `world.vr({hands})`) "
           "and are OFF unless it says otherwise: with them off this session suggests no "
           "`ext/hand_interaction_ext` bindings, creates no hand tracker and reports no "
@@ -542,7 +547,7 @@ QVector<VerbInfo> VrApi::verbs() const
           "vr.state() -> {active, state, runtime, version, space, eyeSize:[w,h], refreshHz, "
           "frames, rendered, missedDisplayPeriods, framesOffRenderThread, framesCovered, ipd, mirror:{mode,showing}, worldScale, "
           "asymmetricFov, "
-          "spaceChanges, head, "
+          "spaceChanges, head, headHeld, "
           "hands:{left,right}, input:{left,right}, inputFocused, profile, "
           "bindings:{offered, accepted, profiles:[{profile, bindings, accepted}]}, "
           "hiddenArea:{source, fraction:[l,r], triangles:[l,r]}, "
@@ -559,6 +564,7 @@ QVector<VerbInfo> VrApi::verbs() const
           "re-setup) — each one is absorbed into the rig so the wearer does not move, and a "
           "count climbing while nobody touched the headset is a runtime problem. With no "
           "session every field is at its zero and `state` is \"idle\" or \"unavailable\".\n\n"
+          "`headHeld` is true while a measurement's held head (vr.begin({holdHead})) is drawn. "
           "`head` and `hands.left` / `hands.right` are POSES in WORLD space — {valid, position, "
           "rotation, yaw} — the runtime's own, composed through the rig, which is the only frame "
           "a caller can reason in. The head's `valid` LATCHES once the session has located "
@@ -1060,6 +1066,7 @@ bool VrApi::begin(const QVariantMap &options)
                                        QStringLiteral("renderScale"),
                                        QStringLiteral("radiance"),
                                        QStringLiteral("hiddenAreaMask"),
+                                       QStringLiteral("holdHead"),
                                        QStringLiteral("hands") };
     for (auto it = options.constBegin(); it != options.constEnd(); ++it)
         if (!known.contains(it.key()))
@@ -1692,6 +1699,7 @@ QVariantMap VrApi::state()
     // caller can reason in — and each one reports its own validity rather than
     // a shared flag: the head latches, a hand does not (VrPose's note).
     out[QStringLiteral("head")] = vrnames::pose(s.headPosition, s.headRotation, s.posesValid);
+    out[QStringLiteral("headHeld")] = s.headHeld;   // (VrConfig::holdHead: a measurement's held head)
     QVariantMap hands;
     hands[QStringLiteral("left")] = vrnames::pose(s.hands[VrHandLeft]);
     hands[QStringLiteral("right")] = vrnames::pose(s.hands[VrHandRight]);
