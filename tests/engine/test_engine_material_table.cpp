@@ -7,7 +7,9 @@
 // floor); SpecularAsFresnel with a separate F0 colour and a non-white specular; SpecularAsFresnel from an IOR (a scalar
 // F0); a uv transform (scale, offset, rotation); an emissive with a normal-map weight; a cutout (the alpha test on, its
 // threshold); a TRANSPARENT glass (Transparent mode: kD pre-multiplied by alpha^2 and F0 by alpha at upload - the decode
-// undoes both, the lead's ruling (a)); a textured albedo (its array id present and IN THE SET the ray tier binds).
+// undoes both, the lead's ruling (a)); a textured albedo (its array id present and IN THE SET the ray tier binds); an
+// albedo map made from pixels (Scene::createTexture, outside Ogre's pools: entered as its own array, PHOTON-S1 d - the
+// same two checks).
 // THE BARS (derived; u = 2^-24, the float unit roundoff):
 //   - EXACT (bit for bit) where both derivations make the same float by the same operations: metalness (F0.x IS the
 //     metalness), the metallic F0 (the shader's constant 0.04 both sides), a non-transparent F0 (applyPbr's and the
@@ -22,7 +24,9 @@
 // THE CONTROL: rung 0's table against rung 1's reference disagrees on fields (a comparison that can fail), and the
 // textured rung's map is in the set while the untextured rungs have none.
 // RED ONCE (spikes/photon-s1c/red-once/engine.material_table_parity.txt): the decode's uv bias dropped (read as 0): the
-// uv-transform and textured rungs FAIL on the bias, every other rung passes.
+// uv-transform and textured rungs FAIL on the bias, every other rung passes. The created-map rung (PHOTON-S1 d,
+// spikes/photon-s1d/red-once/engine.material_table_parity.txt): the texture table's entry of a map outside the pools
+// removed - the rung FAILS (no array id: the base maps disagree with the reference's).
 // The fewest frames: 3 (the tier opens in a frame; PBS uploads the records in a pass; the next frame's sync publishes).
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Materials.h"
@@ -126,7 +130,10 @@ int main()
     Scene *scene = e->createScene("material-table");
     view->setScene(scene);
 
-    struct Rung { const char *name; PbrParams p; bool transparent = false; bool textured = false; MaterialId id = 0; };
+    struct Rung {
+        const char *name; PbrParams p; bool transparent = false; bool textured = false; bool created = false;
+        MaterialId id = 0;
+    };
     std::vector<Rung> ladder;
     {
         Rung r{"lambert"};
@@ -187,6 +194,12 @@ int main()
         r.textured = true;
         ladder.push_back(r);
     }
+    {
+        Rung r{"created albedo map (outside Ogre's pools)"};
+        r.textured = true;
+        r.created = true;
+        ladder.push_back(r);
+    }
     // THE MAP A MATERIAL LOADS FROM A FILE (Scene::loadTexture: Ogre's automatic batching, a slice of a pool - the maps
     // the texture table names). A one-line-header P6 of 64 x 64 (test_engine.cpp's srgbkey fixture's form), in the
     // row's own working directory.
@@ -204,13 +217,19 @@ int main()
     }
     const TextureId tex = scene->loadTexture(mapPath, true);
     CHECK(tex != 0, "the albedo map, loaded (%s)", e->lastError().c_str());
+    // ...AND A MAP MADE FROM PIXELS (Scene::createTexture: a one-slice Type2DArray outside Ogre's pools, every live
+    // texture's kind): the texture table enters it as its own array (PHOTON-S1 d, the lead's ruling)
+    std::vector<unsigned char> pixels(32u * 32u * 4u);
+    for (size_t i = 0; i < pixels.size(); ++i) pixels[i] = (unsigned char)((i / 4u) % 2u ? 200 : 30);
+    const TextureId created = scene->createTexture(32u, 32u, pixels.data(), true, true);
+    CHECK(created != 0, "the created albedo map (%s)", e->lastError().c_str());
     float x = 0.0f;
     for (Rung &r : ladder) {
         r.id = scene->createPbrMaterial(r.p);
         const NodeId node = scene->createNode();
         const MeshId mesh = scene->createMesh(quadMesh(0.5f));
         const bool ok = r.id && node && mesh && scene->attachMesh(node, mesh, r.id) &&
-                        (!r.textured || scene->setPbrTexture(r.id, PbrTextureSlot::Albedo, tex));
+                        (!r.textured || scene->setPbrTexture(r.id, PbrTextureSlot::Albedo, r.created ? created : tex));
         scene->setNodeTransform(node, Vec3{x, 0.0f, 0.0f}, Quat(), Vec3{1, 1, 1});
         x += 1.5f;
         CHECK(ok, "%s: the material and its quad (%s)", r.name, e->lastError().c_str());

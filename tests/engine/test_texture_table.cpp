@@ -8,7 +8,8 @@
 // bound and counted. (4') IN THE SET = WRITTEN IN THE LAST BUILT SET and alive (PHOTON-S1 c): a pool created after the
 // build reads false (a new id past the built count, and a reused id the build left unwritten), an id the build did not
 // write (no view) reads false, a destroyed pool reads false; the next build that writes them reads true. (5) the
-// generation moves on a create and a destroy only.
+// generation moves on a create and a destroy only. (6) a held array's residency move (PHOTON-S1 d): dropped, it leaves
+// the set at once; either way the generation moves; an unknown array moves nothing.
 // THE CONTROLS: distinct live pools never share an id; the reused id is the freed one (not a constant answer); the
 // built ids read true (inSet is not a constant false).
 #include <cstdint>
@@ -143,6 +144,27 @@ int main()
         t.poolDestroyed(&a, 2u);
         check(g1 != g0 && t.generation() != g3, "the generation moves on a create and a destroy");
         check(g2 == g1 && g3 == g2, "...and not on a pool created again or an unknown pool destroyed");
+    }
+    // 6. A RESIDENCY MOVE (PHOTON-S1 d): a held array's images dropped leave the set at once and move the generation (the
+    // next build rewrites it); re-made, the generation moves again; an array the table does not hold changes nothing
+    {
+        TextureTableIds t(kInFlight);
+        FakePool a, b;
+        t.setSetBound(16u);
+        const uint32_t ia = t.poolCreated(&a, 1u), ib = t.poolCreated(&b, 1u);
+        t.setBuilt({ia, ib});
+        const uint64_t g0 = t.generation();
+        t.residencyMoved(&a, false);
+        const uint64_t g1 = t.generation();
+        check(!t.inSet(ia) && g1 != g0, "a held array's images dropped: NOT in the set, and the generation moved");
+        check(t.inSet(ib), "...the other array stays in the set (control)");
+        t.residencyMoved(&a, true);
+        const uint64_t g2 = t.generation();
+        check(g2 != g1 && !t.inSet(ia), "re-made: the generation moves (the next build writes its new view)");
+        t.residencyMoved(reinterpret_cast<const void *>(0x20), false);
+        check(t.generation() == g2, "an array the table does not hold: the generation stays");
+        t.setBuilt({ia, ib});
+        check(t.inSet(ia) && t.idOf(&a) == ia, "the next build wrote it: in the set, its id unchanged");
     }
     if (gFail) std::printf("engine.texture_table: FAILED (%d)\n", gFail);
     else std::printf("engine.texture_table: PASSED\n");
