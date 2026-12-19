@@ -9,29 +9,34 @@
 // (View::referenceCamera, Scene::reference: the scene's own structure, materials and lights) by THE ONE LAW
 // (src/referee/referencelaw.h judgeAgainstReference), each channel apart, over the pure pixels.
 // THE SCENE: ONE PLANE (a 20 x 1 x 20 slab, its top y = 0) filling the view, seen from (0, 2.5, 3) toward the origin
-// (vertical fov 45, square, 192 x 192), under ONE light of the row's type, aimed so its highlight falls at the view's
+// (vertical fov 45, square, 144 x 144), under ONE light of the row's type, aimed so its highlight falls at the view's
 // centre; the plane wears each of the TWELVE MATERIALS of the ladder in turn - dielectric (metalness 0, the default F0)
 // and metal (metalness 1), roughness 0.1 / 0.5 / 0.9, albedo light (0.85, 0.70, 0.50) and dark (0.10, 0.08, 0.06) -
 // each one raster picture and one reference answer.
-// WHY A PLANE, AND 192 px: the raster shades ONE sample a pixel (its centre) where the reference integrates the pixel. A
+// WHY A PLANE, AND 144 px: the raster shades ONE sample a pixel (its centre) where the reference integrates the pixel. A
 // sum of point samples on a grid equals the integral of a peak up to its aliasing term (the Poisson summation: the
 // peak's Fourier transform at the grid's frequency), so the picture-wide BIAS is blind to the one-sample rule only when
-// every highlight spans a few pixels. A pixel here subtends 2 tan(22.5 deg) / 192 = 4.31 mrad: at the origin, 3.9 m away
-// and seen 39.8 deg above the plane, 17 mm across and 26 mm along the view. The narrowest lobe (roughness 0.1, alpha
+// every highlight spans a few pixels. A pixel here subtends 2 tan(22.5 deg) / 144 = 5.75 mrad: at the origin, 3.9 m away
+// and seen 39.8 deg above the plane, 22 mm across and 35 mm along the view. The narrowest lobe (roughness 0.1, alpha
 // = max(r^2, 0.001) = 0.01, JahBrdf) halves its D at a half-vector slope of alpha sqrt(sqrt 2 - 1) = 0.0064; the half
 // vector turns by half the sum of the view's and the light's turn as the point moves (the view's 0.164 rad a metre
-// along the view, 0.256 across; a lamp 3.1 m away 0.205 and 0.32), so the sun's highlight is ~6 px wide (half width
-// at half maximum 3.0 px) and a point lamp's ~2.6 px (1.3 px). GGX's core 1 / (1 + r^2 / a^2)^2 has a transform that
+// along the view, 0.256 across; a lamp 3.1 m away 0.205 and 0.32), so the sun's highlight is ~4.5 px wide (half width
+// at half maximum 2.2 px) and a point lamp's ~1.9 px (0.97 px). GGX's core 1 / (1 + r^2 / a^2)^2 has a transform that
 // falls only as (1 + 2 pi a) exp(-2 pi a): summed on the pixel centres at every sub-pixel offset its worst error is
-// under 1e-4 of its energy at a half width of 1.29 px and above, 4.7e-4 at 1.08 px (a 160 px view) and 3.6e-3 at 0.86
-// px (128 px: refused, a third of the bar on a specular-only material) - computed, ~/Developer/spikes/photon-s0p/alias.py.
+// under 1e-4 of its energy at a half width of 1.29 px and above, 1.3e-3 at 0.97 px (this view's lamp highlight: on the
+// smooth materials alone, the point's metal r0.1 a fifth of its type's light, so under 0.03 % of the type's bias),
+// 2.0e-3 at 0.92 (136 px) and 3.6e-3 at 0.86 (128 px) - computed, ~/Developer/spikes/photon-s0p/alias.py.
 // On a SPHERE the same lobe is under a pixel (its curvature shrinks the image): the one-sample rule, not the light,
 // would be measured.
-// THE BUDGET (the engine class's 10 s): at 256 px and 32 x 32 paths the row read 11.4-11.6 s, 6.0 s of it the
-// reference's twelve answers; 192 px and 32 x 16 paths cut the reference's work to 0.281 of it (3.3 s) and the row to
-// 7.0-7.1 s. The law's own error term grows: by 1 / sqrt(0.281) = 1.89x were it the published SE alone; measured, the
-// types' bars (directional / point / spot, red) went from 1.023 / 1.116 / 1.177 % to 1.056 / 1.385 / 1.588 % (the term
-// 2.4x / 3.3x / 3.3x: the bar takes the larger of the published SE and the halves' tile SE, referencelaw.h).
+// THE BUDGET (about half the engine class's 10 s: a loaded box read a 7.3 s row at 10.1 s): the row's WALL is the
+// boot (~1.3 s), the raster's settle (~0.1 s), the reference (Scene::reference blocks on every batch and folds each on
+// the CPU: its cost goes with the PIXELS x the 32 batches, hardly with the paths) and the law (with the pixels), each
+// printed. 256 px x 32 x 32 paths read 11.4-11.6 s; 192 px x 32 x 16 7.0-7.1 s (the reference 3.3 s); 160 px x 32 x
+// 12 5.5-6.8 s (the reference 2.4-3.2 s, the law 1.5-1.8 s, at fewer paths); 144 px x 32 x 32 4.8-4.9 s (the
+// reference 2.2 s, the law 1.2-1.3 s). So the cut is the VIEW, and the paths, nearly free, go UP: the reference's work
+// is 1.125x 192 px x 16's, its error term predicted 0.94x; measured, the types' bars (directional / point / spot, red)
+// read 1.072 / 1.210 / 1.321 % (192 px x 16: 1.056 / 1.385 / 1.588; 256 px x 32: 1.023 / 1.116 / 1.177): the smallest
+// bias each row catches. The bar takes the larger of the published SE and the halves' tile SE (referencelaw.h).
 // WHY THE INDIRECT TERMS ARE ZERO, EXACTLY: a plane under a black sky sees nothing of itself, so every bounce off it
 // leaves to black (a lamp it meets from the primary vertex is that vertex's direct light, the kernel's MIS); the row
 // CHECKS indirect_d = indirect_s = 0 at every pixel (no occluder, no second surface), and so the Whole term's SE and
@@ -53,8 +58,8 @@
 // cone, softness 0.3.
 // THE CONTROL (CODING_RULES § 6: the comparison is not vacuous): the same law with the reference's direct_s left out
 // must be OUTSIDE its bar on every type (the ladder's specular share is several % of the light).
-// RED ONCE (~/Developer/spikes/photon-s0p/red-once/): one light type's units broken in a scratch arm (the point's
-// power read without its pi on the reference's side): the point row +213.8 % (pi - 1), the spot row unmoved.
+// RED ONCE (~/Developer/spikes/photon-s0p/red-once/, one file a row): the row's light type's units broken in a scratch
+// arm (its power read without its pi on the reference's side): the row FAILS at (1 + its bias) x pi - 1, ~+213 %.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiModes.h"
 #include "jahshaka/engine/GiParams.h"
@@ -82,9 +87,9 @@ static int gFailures = 0;
 
 namespace {
 
-constexpr unsigned kSize = 192;          // the view's side, px (the header: every highlight's half width past 1.29 px)
+constexpr unsigned kSize = 144;          // the view's side, px (the header: every highlight's half width past 0.97 px)
 constexpr unsigned kBatches = 32;        // the reference's batches (>= 32: the SE's degrees of freedom)
-constexpr unsigned kPaths = 16;          // its paths a pixel a batch (the header's THE BUDGET)
+constexpr unsigned kPaths = 32;          // its paths a pixel a batch (the header's THE BUDGET)
 constexpr int kCols = 4, kRows = 3;      // the mosaic of the twelve materials, for the type's one judgement
 constexpr int kSettleStep = 2, kSettleCap = 60;
 
@@ -274,14 +279,16 @@ int main(int argc, char **argv)
 
     std::vector<Block> blocks(mats.size());
     int framesAll = 1;
-    double refSeconds = 0.0;
+    double refSeconds = 0.0, rasterSeconds = 0.0, lawSeconds = 0.0;   // WALL, printed (the budget's split)
     for (size_t k = 0; k < mats.size(); ++k) {
         const char *name = mats[k].name;
         Block &b = blocks[k];
         CHECK(scene->setNodeMaterial(slab, ids[k]), "%s: worn", name);
         ImageF img;
         int frames = 0;
+        const auto tr = std::chrono::steady_clock::now();
         const bool still = settle(e, scene, view, img, frames);
+        rasterSeconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - tr).count();
         framesAll += frames;
         CHECK(still && img.width == kSize && img.height == kSize,
               "%s: the raster's picture still and complete (%d frames, at most %d)", name, frames, kSettleCap);
@@ -338,6 +345,7 @@ int main(int argc, char **argv)
         // THE MATERIAL's numbers (printed, never the verdict): the one law over its own pixels, each channel
         const std::vector<const Block *> one{&b};
         double worst = 0.0;
+        const auto tl = std::chrono::steady_clock::now();
         for (int c = 0; c < 3; ++c) {
             const enginetest::RefLawResult r = judge(one, 1, c, true);
             const std::string law = std::string("ref.parity_") + type + "." + name + "." + "rgb"[c];
@@ -347,6 +355,7 @@ int main(int argc, char **argv)
                         r.structure, r.structureBar, r.lag.c_str(), r.refused ? " REFUSED " : "", r.why.c_str());
             if (!r.refused) worst = std::max(worst, std::fabs(r.bias) / r.biasBar);
         }
+        lawSeconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - tl).count();
         std::printf("     %s: the worst channel at %.3f of its bar\n", name, worst);
     }
     std::printf("reference.material_parity.%s: %d frames rendered; the reference %.3f s WALL for %zu answers of %ux%u x %u "
@@ -355,6 +364,7 @@ int main(int argc, char **argv)
     // THE TYPE's LAW: the twelve materials together, each channel; and the control without direct_s
     std::vector<const Block *> all;
     for (const Block &b : blocks) all.push_back(&b);
+    const auto tl = std::chrono::steady_clock::now();
     for (int c = 0; c < 3; ++c) {
         const std::string ch(1, "rgb"[c]);
         const enginetest::RefLawResult r = judge(all, kCols, c, true);
@@ -372,6 +382,9 @@ int main(int argc, char **argv)
               "(bias %+.3f %%, bar %.3f %%): the comparison sees the specular term", type.c_str(), ch.c_str(), ctl.bias,
               ctl.biasBar);
     }
+    lawSeconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - tl).count();
+    std::printf("reference.material_parity.%s: WALL - the raster's settle %.3f s, the reference %.3f s, the law %.3f s\n",
+                type.c_str(), rasterSeconds, refSeconds, lawSeconds);
     std::printf(gFailures ? "\n%d CHECK(S) FAILED\n" : "\nall checks passed\n", gFailures);
     return gFailures ? 1 : 0;
 }
