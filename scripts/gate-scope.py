@@ -120,6 +120,11 @@ ENGINE_SUBSYSTEMS = [
     (r"Grid|Clips", ["engine", "gizmo"], "the grid and clip planes"),
     (r"src/OgreMaterials\.cpp$|src/OgreMesh\.cpp$", ["engine", "pieces", "materialpreview", "atom", "*picture"],
      "materials and meshes (every lit pixel)"),
+    # THE MATERIAL TABLE (PHOTON-S1 c): every PBS datablock is its TablePbsDatablock (OgreMaterialTable.cpp: the upload
+    # hook, ScenePbs::createDatablockImpl) - every lit pixel, as OgreMaterials.cpp - and the ray tier publishes its rows
+    # each frame they move (the ray users), its parity row by its prefix
+    (r"MaterialTable", ["engine", "pieces", "materialpreview", "atom", "*picture", "gi", "rtreflect"],
+     "the material table (every PBS datablock's upload; the ray tier's rows)"),
     # THE RENDER LOOP (ENGINE-UPGRADE-U3): the hand-over, the serial and the publish of every frame — the frame loop's
     # own reach (OgreEngine.cpp's renderOneFrame / runFrame): everything that renders, the app rows too
     (r"src/RenderThread\.(h|cpp)$", ["*engine-fixtures", "*picture", "*vulkan-scripts"], "the render loop"),
