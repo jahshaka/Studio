@@ -173,6 +173,47 @@ set_tests_properties(vr.photon_term_stereo PROPERTIES
 # pumps for 30 eye frames = 47 (its run of 2026-11-21 with law (4); the first run's 33 pumps for 30 frames: 50 at most)
 set_tests_properties(vr.photon_term_stereo PROPERTIES JAHSHAKA_TEST_FRAMES 50)
 
+# ---------------------------------------------------------------------------
+# THE HEADSET-SIZE FRAME-LAW HARNESS (UPSCALER-U1 f; DESIGN-photon-frame-law.md § 6's GAP): tests/support/vr_frame_law.js,
+# built once, its header the contract (a held-head session at 2160 x 2376 an eye, the engine's GPU timestamps through
+# perf.stop().gpu, frames counted). jah_vr_frame_law_row(<row> <script> FRAMES <n> TIER <tier>) registers a row whose script
+# is the harness followed by <script> (the app's scripting has no include): every stereo frame law (the upscaler's here,
+# stage S7's per part) is one call.
+function(jah_vr_frame_law_row _row _script)
+    cmake_parse_arguments(F "" "FRAMES;TIER" "" ${ARGN})
+    set(_harness "${CMAKE_SOURCE_DIR}/tests/support/vr_frame_law.js")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_harness}" "${_script}")
+    file(READ "${_harness}" _h)
+    file(READ "${_script}" _s)
+    set(_out "${CMAKE_CURRENT_BINARY_DIR}/${_row}.js")
+    file(GENERATE OUTPUT "${_out}" CONTENT "${_h}\n${_s}")
+    set(_home "${CMAKE_CURRENT_BINARY_DIR}/${_row}-home")
+    jah_gpu_row(${_row} WARM_HOME "${_home}" CLASS vr TIER ${F_TIER} NEEDS photon
+             COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run_vr_app.sh"
+                     "$<TARGET_FILE:${CMAKE_PROJECT_NAME}>" "${JAH_MONADO_MANIFEST}" "${_out}"
+             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(${_row} PROPERTIES
+        LABELS "scripting"
+        TIMEOUT 60
+        RESOURCE_LOCK monado COST ${JAH_COST_MONADO}
+        SKIP_RETURN_CODE 77
+        JAHSHAKA_TEST_FRAMES ${F_FRAMES}
+        ENVIRONMENT "${JAH_TEST_DISPLAY_ENV}HOME=${_home};JAHSHAKA_DATA_ROOT=${_home}/.local/share/Jahshaka")
+    # (its script runs the app its command line hands it and reads nothing else of the build: tests/CMakeLists.txt jah_builds)
+    jah_builds(none ROWS ${_row})
+    string(REPLACE "." "_" _fx "${_row}FreshHome")
+    jah_fresh_home_fixture(${_row}.fresh_home ${_fx} "${_home}" WARM LABELS "scripting;vr")
+    set_property(TEST ${_row} APPEND PROPERTY FIXTURES_REQUIRED ${_fx})
+endfunction()
+
+# vr.frame_law_upscale (UPSCALER-U1 f) — THE UPSCALER's FRAME LAW IN THE HEADSET: native, the tier's VR scale (read from the
+# tier table) and the control at 0.5, each a held-head session at 2160 x 2376 an eye on the harness room at Medium; L1 HELD,
+# L2 PRESENCE, L3 PAYS (the script's head says the laws); the frame's GPU ms and the upscale's ns a pixel printed, never gated.
+# THE FRAMES (R7): the script's pump, counted by it - the room's 10 + per arm (two while the column reads 1) its settle and
+# counted eye frames (24 + 48, at most 4 pumps each) + 12 after the end: 10 + 2 x (4 x 72 + 12) = 610 at most (the row
+# prints its own count)
+jah_vr_frame_law_row(vr.frame_law_upscale "${CMAKE_CURRENT_SOURCE_DIR}/vr_frame_law_upscale.js" FRAMES 610 TIER medium)
+
 # vr.open_cover (SHADER-SYSTEM-1 7.6) — THE HEADSET: LOAD, THEN SWAP: an open in place with the wearer in the headset
 # ends the session with the old world and begins it again at the open's step start, under the cover (no eye, no
 # layer: the runtime's black at its own rate) until THE REVEAL; then the eyes are the world's, every frame; no frame

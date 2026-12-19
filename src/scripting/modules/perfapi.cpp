@@ -51,10 +51,16 @@ QVector<VerbInfo> PerfApi::verbs() const
           "capture block says whether the bundle has one. Refused "
           "while a capture is already running.",
           Needs::Engine },
-        { "stop", "perf.stop() -> {stopped, path, frames, events}",
+        { "stop", "perf.stop() -> {stopped, path, frames, events, gpu:{frame, passes}}",
           "Stops the running capture early and writes the bundle, exactly as the 20 s timer "
           "would. Answers {stopped:false} when nothing is running — that is an answer, not an "
-          "error. `path` names the bundle directory that was just written.",
+          "error. `path` names the bundle directory that was just written.\n\n"
+          "`gpu` is the capture's GPU time from the engine's own timestamps, as a result a script can judge without "
+          "reading the bundle: `frame` is each recorded frame's GPU span and `passes` maps each compositor pass's "
+          "profiling id (\"Jahshaka upscale\", ...) to its ms a frame (the rows of that id in one frame summed), each "
+          "{frames, n, median, p95, max, mean} - `frames` the records it appeared in, `n` those whose GPU time came "
+          "back (the median, p95 by nearest rank, max and mean are over those n, in ms; absent when n is 0). Empty with "
+          "no GPU timing in the build or the device (perf.status().engine says which).",
           Needs::Engine },
         { "status", "perf.status() -> {phase, recording, seconds, plannedFrames, remainingFrames, "
                     "remainingMs, bundle, lastBundle, frames, events, root, toast, engine}",
@@ -139,6 +145,8 @@ QVariantMap PerfApi::stop()
     // included) computed and thrown away on every perf.stop.
     out["frames"] = after.value(QStringLiteral("frames"));
     out["events"] = after.value(QStringLiteral("events"));
+    // THE GPU SUMMARY (UPSCALER-U1 f): the capture's GPU times as this verb's RESULT, so a row never reads the bundle.
+    out["gpu"] = FrameMonitor::instance().lastGpuSummary();
     return out;
 }
 

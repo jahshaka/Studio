@@ -25,7 +25,9 @@ For more information see the LICENSE file
 #include <QScreen>
 #include <QTimer>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 
 #include "bridge/enginehost.h"
 #include "data/settingsmanager.h"
@@ -41,6 +43,39 @@ For more information see the LICENSE file
 #include "jahshaka/engine/Stats.h"
 
 using namespace jahshaka::engine;
+
+namespace {
+/// One quantity's GPU ms over a capture (FrameMonitor::lastGpuSummary): the records it appeared in, the times that came
+/// back, their median, p95 (nearest rank), max and mean.
+QVariantMap gpuStats(std::vector<float> v, unsigned long long frames)
+{
+    std::sort(v.begin(), v.end());
+    const size_t n = v.size();
+    double sum = 0.0;
+    for (float x : v) sum += double(x);
+    QVariantMap m{ { QStringLiteral("frames"), double(frames) }, { QStringLiteral("n"), double(n) } };
+    if (n == 0) return m;
+    m.insert(QStringLiteral("median"), n % 2 ? double(v[n / 2]) : 0.5 * (double(v[n / 2 - 1]) + double(v[n / 2])));
+    m.insert(QStringLiteral("p95"), double(v[size_t(std::ceil(0.95 * double(n))) - 1]));
+    m.insert(QStringLiteral("max"), double(v.back()));
+    m.insert(QStringLiteral("mean"), sum / double(n));
+    return m;
+}
+
+QVariantMap gpuSummary(const std::vector<float> &frameMs, unsigned long long frames,
+                       const std::map<std::string, std::vector<float>> &passMs,
+                       const std::map<std::string, unsigned long long> &passFrames)
+{
+    QVariantMap passes;
+    for (const auto &kv : passFrames) {
+        const auto it = passMs.find(kv.first);
+        passes.insert(QString::fromStdString(kv.first),
+                      gpuStats(it == passMs.end() ? std::vector<float>() : it->second, kv.second));
+    }
+    return QVariantMap{ { QStringLiteral("frame"), gpuStats(frameMs, frames) }, { QStringLiteral("passes"), passes } };
+}
+} // namespace
+
 
 // ---------------------------------------------------------------------------
 // The one branch on the frame path, and the host stage stack
@@ -1335,6 +1370,7 @@ bool FrameMonitor::start(const Request &request, QString *error)
     // A breakdown from the PREVIOUS capture must not be readable as this
     // frame's (app.renderStats().perPass).
     mLastPasses.clear();
+    mGpuFrameMs.clear(); mGpuFrames = 0; mGpuPassMs.clear(); mGpuPassFrames.clear(); mLastGpu.clear();
     mPhase = Phase::Recording;
     // FORWARD ONLY, from this instant: the engine starts recording the frames
     // that come after this call, and there is no history behind it.
@@ -1448,6 +1484,7 @@ void FrameMonitor::finish(bool early)
     // off (Engine.h popMonitorRecords). The request above applied the stop, and
     // nothing is pushed after it: ONE pop takes the whole tail.
     drain();
+    mLastGpu = gpuSummary(mGpuFrameMs, mGpuFrames, mGpuPassMs, mGpuPassFrames);
 
     QString path;
     if (mBundle) {
@@ -1503,7 +1540,24 @@ unsigned FrameMonitor::drain()
     unsigned moved = 0;
     std::vector<MonitorRecord> frames;
     moved += eng->popMonitorRecords(frames);
-    for (const MonitorRecord &r : frames) mBundle->writeFrame(r);
+    for (const MonitorRecord &r : frames) {
+        mBundle->writeFrame(r);
+        // THE GPU SUMMARY's INPUT (lastGpuSummary): the frame's span where it came back, and each pass id's ms this
+        // record (its rows summed; a row with no time back is counted as present, not as a time).
+        ++mGpuFrames;
+        if (r.frameGpuMs >= 0.0f) mGpuFrameMs.push_back(r.frameGpuMs);
+        std::map<std::string, float> ms;
+        std::map<std::string, bool> timed;
+        for (const FramePass &p : r.passes) {
+            if (p.orphaned) continue;
+            bool &t = timed[p.pass];
+            if (p.gpuMs >= 0.0f) { ms[p.pass] += p.gpuMs; t = true; }
+        }
+        for (const auto &kv : timed) {
+            ++mGpuPassFrames[kv.first];
+            if (kv.second) mGpuPassMs[kv.first].push_back(ms[kv.first]);
+        }
+    }
     // THE BREAKDOWN `app.renderStats().perPass` READS (owner review
     // 2026-09-18). The bundle is a file a lead opens later; this is the same
     // rows, for the frame that just landed, readable NOW by the verb and the

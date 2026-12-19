@@ -155,6 +155,9 @@ bool EditorVrPreview::begin(const std::shared_ptr<Engine> &engine, IEditorViewpo
     // be askable in the same process at the same pose (the rig's own rule).
     if (options.contains(QStringLiteral("hiddenAreaMask")))
         cfg.hiddenAreaMask = options.value(QStringLiteral("hiddenAreaMask")).toBool();
+    // THE HELD HEAD (UPSCALER-U1 f; VrConfig::holdHead): a MEASUREMENT's arm, never a user row - the eyes draw the first
+    // located views for the whole session, so every measured frame is one view (the frame-law harness).
+    cfg.holdHead = options.value(QStringLiteral("holdHead")).toBool();
     // BARE HANDS ARE THE PROJECT'S CHOICE (lane HANDS-SWITCH-1; the owner,
     // 2026-09-18, joint) — the World panel's Hands switch, `world.vr({hands})`,
     // off by default. Read from the DOCUMENT here rather than from

@@ -24,9 +24,12 @@
 //      the gather's probes, its own bounce column.
 //   7. THE OFFSCREEN PICTURE CONTRACT IS DECLARED: every capture kind names the
 //      picture it renders, and only a declared kind renders a lower one.
+//   8. THE RENDER SCALE's COLUMNS (UPSCALER-U1 f): the desktop native at every tier, every VR cell a scale the engine
+//      draws as written (0.5-1 a side, finite).
 //
 // No display: the tables are pure functions (the engine's is header-only).
 #include <QGuiApplication>
+#include <cmath>
 #include <cstdio>
 
 #include "irisgl/irisglfwd.h"
@@ -296,6 +299,23 @@ static void testOffscreenContract()
             CHECK(k.tierPicture, qPrintable(QStringLiteral("%1 renders the tier's picture").arg(k.kind)));
 }
 
+static void testRenderScaleColumn()
+{
+    // THE RENDER SCALE ROW (UPSCALER-U1 f; GiQualityFacts::renderScale): the desktop's frame is native at every tier, and
+    // every VR cell is a scale the engine draws AS WRITTEN - inside RenderScaleLaw's [0.5, 1] a side and finite (a cell
+    // outside it would be clamped by the engine, and the table would say a scale no eye draws).
+    std::printf("\n-- 8. the render scale's columns --\n");
+    for (GiQuality q : { GiQuality::Low, GiQuality::Medium, GiQuality::High, GiQuality::Epic }) {
+        const float desk = giQualityFacts(q).renderScale;
+        const float vr = giQualityFacts(q, jahshaka::engine::GiViewProfile::Vr).renderScale;
+        std::printf("   quality %d: desktop %.4f, VR %.4f\n", int(q), double(desk), double(vr));
+        CHECK(desk == 1.0f, qPrintable(QStringLiteral("quality %1: the desktop column is native (1)").arg(int(q))));
+        CHECK(std::isfinite(vr) && vr >= 0.5f && vr <= 1.0f,
+              qPrintable(QStringLiteral("quality %1: the VR cell is a scale the engine draws as written (0.5-1)")
+                             .arg(int(q))));
+    }
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
@@ -308,6 +328,7 @@ int main(int argc, char **argv)
     testTriState();
     testEpic();
     testOffscreenContract();
+    testRenderScaleColumn();
     std::printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "all ok", failures, failures == 1 ? "" : "s");
     return failures ? 1 : 0;
 }
