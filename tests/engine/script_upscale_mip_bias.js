@@ -1,14 +1,15 @@
-// upscale.mip_bias — THE RENDER SCALE KEEPS THE DISPLAY's TEXTURE DETAIL (UPSCALER-U1 e; DESIGN-upscaler.md section 2,
-// U1-e). Run by jahengine (the engine's own script host, no Studio, no Qt).
+// upscale.mip_bias — THE SPATIAL UPSCALER SHARPENS NO TEXTURE LOOKUP (UPSCALER-U1 e; DESIGN-upscaler.md section 2,
+// U1-e; the lead's ruling of 2026-12-19). Run by jahengine (the engine's own script host, no Studio, no Qt).
 //
 // THE LAW. A scene drawn at an INTERNAL size s x the display's (PostFxDesc::renderScale) has 1/s times fewer pixels a
-// side, so the hardware's level of detail for a material texture rises by log2(1/s) and the picture loses the texture
-// detail the display could show. The chain hands every scene pass into an internal target the bias log2(s)
-// (CompositorPassSceneDef::mTextureMipBias; HlmsPbs adds it to the level of detail of every material texture read under
-// the property texture_mip_bias; Atom's decode, which samples by explicit gradients, scales both gradients by
-// exp2(bias)), so the level of detail sampled at s equals the level sampled at s = 1 at the same pose:
-// |LOD(s) - LOD(1)| <= BAR, at s = 0.5 and 0.8, through BOTH material paths: the Atom decode (the default draw) and
-// PBS (engine.atom.setDraw off).
+// side, so the hardware's level of detail for a material texture rises by log2(1/s). The spatial upscaler's mip bias
+// is 0 (OgreChain.cpp kSpatialUpscaleMipBias, handed to every scene pass into an internal target as
+// CompositorPassSceneDef::mTextureMipBias): a lookup at the internal size sees the mips the hardware picks for that
+// size, exactly as a native frame does (at s = 1 the two are the same frame), and no lookup is sharpened below scale 1
+// (a negative bias restores frequencies the internal grid cannot sample: a moire one frame's upscale cannot resolve;
+// log2(s) is the temporal upscaler's, U3). So the level of detail sampled at s is s = 1's plus log2(1/s) at the same
+// pose: |LOD(s) - LOD(1) - log2(1/s)| <= BAR, at s = 0.5 and 0.8, through BOTH material paths: the Atom decode (the
+// default draw) and PBS (engine.atom.setDraw off).
 // THE INSTRUMENT. tests/engine/fixtures/upscale_mip_levels.dds (made by make_mip_levels.py beside it): 64 x 64, seven
 // mip levels each ONE flat grey, 30 x (the level + 1). A trilinear read at level of detail L returns 30 (L + 1) / 255,
 // so the sampled value IS the level the hardware used. The texture is the emissive map of a plane facing the camera
@@ -19,17 +20,18 @@
 // image has the same uv derivatives at every pixel, so its level of detail is one number over the whole picture, and
 // the upscale keeps a uniform field (upscale.constant).
 // THE DISPLAY's SIZE is chosen so s x W and s x H are whole at both scales (160 x 120: 128 x 96 and 80 x 60): the 3D
-// frame is then exactly s times the display a side and log2(s) is the exact compensation. (Elsewhere Ogre's ceil leaves
-// at most log2(ceil(s W) / (s W)) < 1 / (s W ln 2) of level of detail; the row adds that residual of the size it reads.)
+// frame is then exactly s times the display a side (the row checks the published size) and log2(1/s) is the exact rise.
 // THE BAR, DERIVED: the level of detail's fixed-point step, 2^-8 (mipmapPrecisionBits, 8 on this card: the trilinear
 // weight is snapped to 1/256), once in each reading; and in radiance, each reading's half-float roundings - the
 // shader's half-precision product and the stored target, half a step each - plus at s < 1 the upscale's own (one step,
 // upscale.constant's law): three half-float steps of the value in all, in level-of-detail units 255 / (30 E) x it.
 // THE CONTROLS (above zero): the item is drawn by the path the arm names (the Atom status's item counts); at s = 1 the
 // plane's level of detail lies in [1.25, 4.75] with a fraction in [0.1, 0.9] (two levels blended: a reading off by a
-// whole level could not hide in a clamp at either end); the region is uniform within the bar; the 3D frame's published
-// size is the display's times s.
-// RED ONCE (spikes/upscaler-u1g/red-once/upscale.mip_bias.txt): the chain's bias left at 0 - LOD(0.5) reads LOD(1) + 1.
+// whole level could not hide in a clamp at either end; at s 0.5 it is then at most 5.75, under the last level, 6);
+// the region is uniform within the bar; the 3D frame's published size is the display's times s; the rise the law
+// expects is not zero (1 and 0.32 levels, far over the bar), so a chain that did not scale would read red.
+// RED ONCE (spikes/upscaler-u1g/red-once/upscale.mip_bias.txt): the chain's bias set to log2(s) (the display's detail,
+// U1-e as first built) - LOD(s) reads LOD(1), a whole level sharper at 0.5, on both paths.
 
 const W = 160, H = 120, E = 100, K = 34;
 const view = engine.view.createOffscreen({name: "upscale-mip-bias", width: W, height: H, background: [0, 0, 0, 1]});
@@ -73,7 +75,6 @@ function reading(s) {
                     p.renderHeight === Math.round(H * s),
                 what: "s " + s + ": settled in " + frames + " frames (bound 40); the picture read is " +
                       (r ? r.w + " x " + r.h : "nothing") + ", the 3D frame " + p.renderWidth + " x " + p.renderHeight});
-    r.residual = Math.max(Math.abs(Math.log2(s * W / p.renderWidth)), Math.abs(Math.log2(s * H / p.renderHeight)));
     return r;
 }
 
@@ -97,11 +98,13 @@ function arm(atom) {
     for (const s of [0.5, 0.8]) {
         const r = reading(s);
         const lod = toLod(r.mean);
-        const bar = 2 * Math.pow(2, -8) + toLodStep(3 * step(Math.max(r.mean, one.mean))) + r.residual;
-        host.check({ok: Math.abs(lod - lod1) <= bar,
+        const want = lod1 - Math.log2(s);
+        const bar = 2 * Math.pow(2, -8) + toLodStep(3 * step(Math.max(r.mean, one.mean)));
+        host.check({ok: Math.abs(lod - want) <= bar,
                     what: name + ": THE LAW at s " + s + ": the sampled level of detail " + lod.toFixed(4) +
-                          " equals s 1's " + lod1.toFixed(4) + " within " + bar.toFixed(4) + " (unbiased it would read " +
-                          (lod1 - Math.log2(s)).toFixed(4) + ")"});
+                          " equals s 1's " + lod1.toFixed(4) + " + log2(1/s) = " + want.toFixed(4) + " within " +
+                          bar.toFixed(4) + " (no lookup sharpened; the display's detail, bias log2(s), would read " +
+                          lod1.toFixed(4) + ")"});
     }
 }
 
