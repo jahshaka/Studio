@@ -7,7 +7,8 @@
 //      (DESIGN-upscaler.md, U1-d's L4, marked [I]), not derived; bilinear reads about 2.3. Alone it rejects blur but not
 //      jaggies: the point-sampled staircase itself (nearest-neighbour) reads 1.28-1.46 by this measure.
 //  (b) NO JAGGIES: the RMS distance of the rows' 0.5 crossings about the fitted line is at most R_FOLLOW, DERIVED below
-//      (0.336 output px at this slope and scale); the staircase reads 0.559 (closed form).
+//      (0.336 output px at this slope and scale: the two-row along-edge segment's AVERAGE over placings); the staircase
+//      reads 0.559 (closed form).
 // THE WIDTH ACROSS THE EDGE (the slanted-edge method): the 32 display rows about the middle; on each, the green channel
 // normalised from the background B (0) to the slab E (1) and its first crossing of 0.5 from the background's side
 // (linear between pixels); a line fitted to those 32 points (least squares, x on y); every pixel of the rows within 6
@@ -27,11 +28,15 @@
 //  - THE STAIRCASE (an upsample that does not follow the edge leaves each display row on its nearer riser): the error
 //    is e plus the line's run of p/4 tan theta between that texel row's centre and the display row, so across the
 //    edge R_STAIR = cos theta sqrt(p^2 / 12 + (p tan theta / 4)^2) = 0.559 (nearest-neighbour reads 0.54-0.57).
-//  - THE PROMISE OF AN UPSAMPLE THAT FOLLOWS THE EDGE: each display row's crossing lies on the edge's direction
-//    between the risers of the texel rows above and below it, at least as close as the straight segment joining the
-//    two central rows' risers (the least the 4 x 4 footprint's central rows know of the line): R_FOLLOW = cos theta x
-//    the RMS of (1 - u) e1 + u e2 over e1 and u in {1/4, 3/4}, integrated below: 0.336. An isotropic kernel only
-//    blurs the stair (bilinear 0.37-0.40, Catmull-Rom 0.42-0.45: both above); step 1 reads 0.24-0.27.
+//  - THE REFERENCE, THE SIMPLEST UPSAMPLE THAT FOLLOWS THE EDGE: each display row's crossing on the straight segment
+//    joining the risers of the two central texel rows above and below it (the two-row along-edge segment). R_FOLLOW is
+//    that segment's EXPECTED crossing RMS over every placing of the edge: cos theta x the RMS of (1 - u) e1 + u e2 over
+//    e1 and u in {1/4, 3/4}, integrated below: 0.336. It is an AVERAGE, not a limit every edge-following kernel meets:
+//    under this row's 32-row measure the segment itself reads 0.304-0.344 over 4000 placings (over the bar at 24 % of
+//    them), and a 4-row along-edge cubic, edge-following too, reads 0.375-0.420 (its negative lobe amplifies the risers'
+//    quantisation) (spikes/upscaler-u1e/FINAL-READ-8844df12f.md, (b)). So the bar is a line between "follows the edge at
+//    least as well as the two-row segment does on average" and "does not". An isotropic kernel only blurs the stair
+//    (bilinear 0.37-0.40, Catmull-Rom 0.42-0.45: both above even the segment's worst); step 1 reads 0.24-0.27.
 // THE PICTURE: an emissive slab E (albedo 0, no ambient, no light) on a background B, its left edge through the
 // frame's centre at 30 degrees, the slab to its right; every other edge outside the frame.
 // THE CONTROLS (above zero): every measured row crosses 0.5 (the edge is in each row); the fitted line's slope is

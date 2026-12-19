@@ -893,6 +893,15 @@ add_test(NAME source.half_store_rounded
 set_tests_properties(source.half_store_rounded PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.half_store_rounded)
 
+# source.upscale_srtm_inverse (UPSCALER-U1F): THE UPSCALE's RANGE INVERSE (FSR 1's SRTM pair in JahUpscale_cs.glsl) is
+# finite at its pole c' = 1, which no GPU row can reach, and exact to float32 on the round trip up to 65504 (its floor
+# binds nowhere a tap reaches): the shader's own two return expressions evaluated in float32; its control first.
+add_test(NAME source.upscale_srtm_inverse
+         COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/upscale_srtm_inverse.py"
+                 "${CMAKE_SOURCE_DIR}/irisgl/engine/media/Hlms/Jahshaka/JahUpscale_cs.glsl")
+set_tests_properties(source.upscale_srtm_inverse PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.upscale_srtm_inverse)
+
 # source.rough_lobe_transport (ROUGH-LOBE-HISTORY-1, V2 plan 1.8): THE ROUGH LOBE's HISTORY CARRIED TO THE CURRENT VIEW, in
 # rq_probe_integrate.comp's own text - probeLobe and probeLobeBrute one call site each (the loop of two inside roughLobeNow),
 # V_prev through jahEyeBefore( eye ), the history read carried by the lobe's change before the blend, gLobeFellBack the V
@@ -1181,7 +1190,7 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.display_guard_toy source.on_demand_rows source.on_demand_toy source.no_box_paths source.brick_list_bounded
     source.feedback_wake_rule source.feedback_pending_carry source.scene_time_one_meaning source.ray_views_cached source.card_report_layout source.ray_loops_bounded source.reflect_one_emission
     source.view_ray_origin source.engine_headers source.script_names source.no_ray_route source.one_lighting_model
-    source.mirror_prune source.no_polled_future)
+    source.mirror_prune source.no_polled_future source.upscale_srtm_inverse)
 jah_builds(none ROWS source.abandon_line_pinned)   # the sources and <build>/tests/test-cold-rows.txt (written at generate time)
 # the warm-up's key of this build (scripts/warm-app-cache.sh --key: the app's printed shader identity; the cold key: it and the staged media; the toys' header copy: the engine's build id):
 jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS tooling.warm_app_cache tooling.warm_fake_boots tooling.warm_short tooling.warm_cold_rows
