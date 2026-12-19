@@ -1,8 +1,8 @@
 #!/bin/bash
 # reference_takes.sh <jahlab> <store> [scene] - THE STORED TAKES of the referee's measure rows (PHOTON-REBUILD S0 b1; the
-# lead's ruling of 2026-12-19: the takes live in the box's store, ~/Developer/local/reference/, reached by the rows only
+# lead's ruling of 2026-12-19: the takes live in the box's store, the box-local root's reference/, reached by the rows only
 # through the injected JAH_REFERENCE_STORE; run as ONE `card` job; a row never takes):
-#   buildserver/job.sh submit <tree> card -- bash tests/reference/reference_takes.sh build-linux/bin/jahlab ~/Developer/local/reference
+#   buildserver/job.sh submit <tree> card -- bash tests/reference/reference_takes.sh build-linux/bin/jahlab <the box's reference store>
 # Each scene's take is traced ONCE at the measure rows' own view (the environment's stop, 256 x 256, its world's height
 # fog off: the referee refuses fog) and stored as
 # <store>/<file>.jref with its KEY and its ENVIRONMENT (labreference.h THE FILE): a row compares against it while the

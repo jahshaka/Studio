@@ -18,7 +18,7 @@
 set -u
 LAB=${1:?jahlab}; WD=${2:?work dir}; ENV=${3:?env}; FILE=${4:?file}; TERM_=${5:?term}
 ROW="reference.$FILE.$TERM_"
-TAKE="buildserver/job.sh submit <tree> card -- bash tests/reference/reference_takes.sh build-linux/bin/jahlab ~/Developer/local/reference $ENV"
+TAKE="buildserver/job.sh submit <tree> card -- bash tests/reference/reference_takes.sh build-linux/bin/jahlab <the box's reference store> $ENV"
 verdict() { echo "$ROW: $1"; exit "$2"; }
 STORE=${JAH_REFERENCE_STORE:-}
 [ -n "$STORE" ] || { echo "REFUSED: no reference store - JAH_REFERENCE_STORE is not set (the box's store is injected, never read)"; verdict "FAILED (1)" 1; }

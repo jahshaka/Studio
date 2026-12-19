@@ -56,8 +56,10 @@ endforeach()
 # reference_measure.sh derives each step.
 if(TARGET jahlab)
   # the frames each draws, measured (spikes/photon-s0s/m1): photon-room rests in 291 + 2 (the float readback) + 100 (the
-  # takes 5 x the gather's history 10 apart); flat-mirror: not yet measured (its take does not converge: the report)
+  # takes 5 x the gather's history 10 apart); flat-mirror: its real view holds in ~1,400 frames (tests/rtreflect/
+  # flat_mirror.sh's measure) + 2 + 100 - its own rest is measured when its take converges (spikes/photon-s0s/REPORT.md)
   set(_frames_photon_room FRAMES 393)
+  set(_frames_flat_mirror FRAMES 1502)
   foreach(_scene "photon-room;photon_room" "flat-mirror;flat_mirror")
     list(GET _scene 0 _env)
     list(GET _scene 1 _file)
