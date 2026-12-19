@@ -91,11 +91,12 @@
 //              OUTSIDE is REFUSED by name ("lamp hits under the floor": more paths) and BIAS and STRUCTURE are still
 //              judged (a summed error stays valid). The derived floor printed: the least lambda above which the Poisson
 //              tail stays under P + the allowance (the 0.1 m lamp at 5 m, ~0.7 hits at 2048 paths, is under it).
-//              THE FIREFLY GATE: a take that PUBLISHES its SE (S2 on) is judged by a Gaussian tail, which clustered
+//              THE KNOWN LIMIT (owed to S2): a take that PUBLISHES its SE is judged by a Gaussian tail, which clustered
 //              outliers break whatever the design effect (spikes of 20 sd at 1e-3 a pixel, 3 x 3 blurred, honestly
-//              stated: 0.94 % against P 0.28 %, red in 40 of 40 null seeds at 256^2: spikes/photon-s0r/ff.py); its noise
-//              proxy's kurtosis past 3 + 4 tile SEs REFUSES OUTSIDE by name. With no published SE the engine's whole
-//              error is error, and the share judges it as it is.
+//              stated: 0.94 % against P 0.28 %, red in 40 of 40 null seeds at 256^2: spikes/photon-s0r/ff.py). No gate
+//              here: a kurtosis test against 3 refuses CORRECT takes whose SE is an estimate (the S0R final read); the
+//              firefly law is S2's, built on the published SE's degrees of freedom and a measured null. With no
+//              published SE the engine's whole error is error, and the share judges it as it is.
 //   STRUCTURE  the residual of each engine take against ITS OWN half of the reference, the uniform part removed:
 //              f1 = E1 - (a1 + b1 RA), f2 = E2 - (a2 + b2 RB), (a, b) fitted per factor over the pure pixels (factor 1 holds
 //              only E1 and RA, factor 2 only E2 and RB: their noises stay independent). A constant offset (a) and a uniform
@@ -227,7 +228,6 @@ struct RefLawResult {
     double nullShare = 0.0;                    ///< %: the reference's halves' own exceedances (THE MEASURED NULL)
     double lampExcess = 0.0;                   ///< %: the lamp hits' Poisson tail over P, the mean over the pure pixels
     double hitsMin = -1.0, hitsFloor = 0.0;    ///< the least expected hits of a pure pixel a lamp reaches; the floor
-    double kurtosis = 0.0, kurtosisBound = 0.0;///< a published-SE take's noise proxy: its kurtosis and 3 + 4 SE
     bool outsideRefused = false;               ///< OUTSIDE alone refused (bias and structure still judged)
     std::string outsideWhy;
     double structure = 0.0, structureBar = 0.0;///< % of mean R, at the reported lag
@@ -325,11 +325,6 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
     long out = 0, nullOut = 0;
     double lampExcess = 0.0;
     std::vector<double> seCodes;
-    struct Standard {   // a published-SE take's noise proxy over its stated sigma, and where (THE FIREFLY GATE)
-        double z = 0.0;
-        int x = 0, y = 0;
-    };
-    std::vector<Standard> z;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
@@ -356,9 +351,6 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
                 const double lambda = in.hits.v[i];
                 lampExcess += std::max(poissonTwoSidedTail(lambda, in.k) - pooled.tail, 0.0);
                 if (lambda > 0.0 && (r.hitsMin < 0.0 || lambda < r.hitsMin)) r.hitsMin = lambda;
-            }
-            if (!in.estSe.v.empty()) {
-                z.push_back({dn / std::sqrt(pooled.var[i] + in.estSe.v[i] * in.estSe.v[i]), x, y});
             }
             seCodes.push_back(in.halfCode.v[i] > 0.0 ? in.refSe.v[i] / (2.0 * in.halfCode.v[i])
                                                      : std::numeric_limits<double>::infinity());
@@ -391,24 +383,6 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
         if (lampExcess > allowance) {
             r.outsideRefused = true;
             r.outsideWhy = "lamp hits under the floor";
-        }
-    }
-    // THE FIREFLY GATE: a take that PUBLISHES its SE is judged by a Gaussian tail; its noise proxy's kurtosis past 3 by
-    // 4 of its own (tile) SEs is a heavy tail the share cannot judge - refused by name (with no published SE every engine
-    // error is error, and the law stands)
-    if (!z.empty()) {
-        double m2 = 0.0, m4 = 0.0;
-        for (const Standard &s : z) {
-            m2 += s.z * s.z / double(z.size());
-            m4 += s.z * s.z * s.z * s.z / double(z.size());
-        }
-        TileMean u(w, h, r.tile);   // the kurtosis's linearisation, its error by tiles (a correlated take's too)
-        for (const Standard &s : z) u.add(s.x, s.y, s.z * s.z * s.z * s.z / (m2 * m2) - 2.0 * m4 * s.z * s.z / (m2 * m2 * m2));
-        r.kurtosis = m2 > 0.0 ? m4 / (m2 * m2) : 0.0;
-        r.kurtosisBound = 3.0 + 4.0 * u.se();
-        if (!(r.kurtosis <= r.kurtosisBound) && !r.outsideRefused) {
-            r.outsideRefused = true;
-            r.outsideWhy = "a heavy-tailed take (its published SE's kurtosis)";
         }
     }
     std::nth_element(seCodes.begin(), seCodes.begin() + seCodes.size() / 2, seCodes.end());

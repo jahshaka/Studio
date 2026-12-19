@@ -35,7 +35,7 @@ struct ReferenceContext {
 
 /// What a verb answered: done (a take stored, a comparison judged - its laws may still fail), or REFUSED with the reason
 /// (an unconverged take, a missing file, a stale key, a refused scene...); `laws` whether every law it JUDGED held;
-/// `outsideWhy` set when a channel's OUTSIDE was refused by name, not judged (the hit-count floor, the firefly gate).
+/// `outsideWhy` set when a channel's OUTSIDE was refused by name, not judged (the hit-count floor).
 struct ReferenceOutcome {
     bool refused = false;
     std::string why;

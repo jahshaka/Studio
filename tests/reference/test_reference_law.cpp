@@ -568,46 +568,6 @@ void rowStripes()
     }
 }
 
-/// fireflies: a take that PUBLISHES its SE, its noise Gaussian 2 % plus spikes of 20 sd at 1e-3 a pixel blurred 3 x 3,
-/// stated honestly - OUTSIDE is REFUSED by name in every seed (judged it reads red: ff.py 40 of 40); the control, the
-/// same take without spikes, is judged and passes (the gate reads a Gaussian take as one).
-void rowFireflies()
-{
-    for (int spikes = 1; spikes >= 0; --spikes) {
-        int refusedN = 0, passN = 0;
-        double kurt = 0.0, bound = 0.0;
-        for (int s = 0; s < 4; ++s) {
-            Rng rng{0xf1ffull + uint64_t(s) * 131u};
-            RefLawInput in = flatInput(rng, 256, 0.005, scaleOne, 0.0);
-            const int w = 256, h = 256;
-            const double T = in.take1.v[0], p = 1e-3, M = 20.0, sg = 0.02;
-            const double sd = sg * std::sqrt(1.0 + (spikes ? p * (1.0 - p) * M * M : 0.0));
-            in.estSe = in.ref;
-            for (double &v : in.estSe.v) v = sd * T;
-            for (RefPlane *t : {&in.take1, &in.take2, &in.take3}) {
-                std::vector<double> sp(size_t(w) * h, 0.0), g = noiseField(rng, w, h, 1);
-                for (double &v : sp) v = spikes ? ((rng.uniform() < p) ? M : 0.0) - p * M : 0.0;
-                for (int y = 0; y < h; ++y)
-                    for (int x = 0; x < w; ++x) {
-                        double b = 0.0;   // the 3 x 3 box: a sum of 9 over 3 keeps a white field's variance
-                        for (int dy = 0; dy < 3; ++dy)
-                            for (int dx = 0; dx < 3; ++dx) b += sp[size_t((y + dy) % h) * w + size_t((x + dx) % w)];
-                        t->v[size_t(y) * w + x] = T * (1.0 + sg * (g[size_t(y) * w + x] + b / 3.0));
-                    }
-            }
-            const RefLawResult r = judgeAgainstReference(in);
-            refusedN += r.outsideRefused;
-            passN += r.outsideOk();
-            kurt += r.kurtosis / 4.0;
-            bound += r.kurtosisBound / 4.0;
-        }
-        std::printf("fireflies %s: kurtosis %.3f (bound %.3f), OUTSIDE refused in %d of 4, passed in %d of 4\n",
-                    spikes ? "on" : "off (the control)", kurt, bound, refusedN, passN);
-        if (spikes) check(refusedN == 4, "fireflies: OUTSIDE refused by name in every seed (a heavy-tailed take)");
-        else check(refusedN == 0 && passN == 4, "fireflies control: a Gaussian take with its SE is judged and passes");
-    }
-}
-
 /// hits: THE HIT-COUNT FLOOR. (1) the Poisson tail's arithmetic at lambda 0.7: 1 - e^-0.7 (1 + 0.7 + 0.245 + 0.0571667)
 /// = 0.0057535; (2) a reference whose lamp is hit 0.05 times a pixel (the 1 cm lamp): OUTSIDE REFUSED "lamp hits under
 /// the floor", BIAS passes; the same take with no hits plane (the floor removed) reads OUTSIDE RED - the floor is what
@@ -648,7 +608,7 @@ int main(int argc, char **argv)
     const bool byArm = argc == 3 && std::strcmp(argv[1], "--arm") == 0;
     if (!byRow && !byArm) {
         std::printf("usage: test_reference_law --row terms|key|correlated|correlatedwide|cards|frozen|skew|stripes|"
-                    "fireflies|hits "
+                    "hits "
                     "| --arm <arm>\n");
         return 2;
     }
@@ -661,7 +621,6 @@ int main(int argc, char **argv)
         runArm(a, seed, byArm);
     }
     if (byRow && std::strcmp(argv[2], "stripes") == 0) { rowStripes(); ++ran; }
-    if (byRow && std::strcmp(argv[2], "fireflies") == 0) { rowFireflies(); ++ran; }
     if (byRow && std::strcmp(argv[2], "hits") == 0) { rowHits(); ++ran; }
     if (ran == 0) check(false, std::string(byRow ? "no row named " : "no arm named ") + argv[2]);
     if (byRow && std::strcmp(argv[2], "key") == 0) keyRules();
