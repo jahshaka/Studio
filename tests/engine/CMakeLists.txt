@@ -1040,11 +1040,11 @@ jah_gpu_row(upscale.edge CLASS engine FRAMES 6
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(upscale.edge PROPERTIES TIMEOUT 60 LABELS "engine")
 
-# upscale.mip_bias (UPSCALER-U1 e) — THE RENDER SCALE KEEPS THE DISPLAY's TEXTURE DETAIL: a plane facing the camera, its
-# emissive map a texture whose every mip level is one flat colour (red = 40 x the level: the sampled red IS the level of
-# detail), reads at render scale 0.5 and 0.8 the level of detail it reads at 1, within a derived bar, through Atom's
-# decode and through PBS (the test door engine.atom.setDraw; the script's head derives the bar). The fixture is made by
-# fixtures/make_mip_levels.py.
+# upscale.mip_bias (UPSCALER-U1 e) — THE SPATIAL UPSCALER SHARPENS NO TEXTURE LOOKUP (its mip bias 0): a plane facing the
+# camera, its emissive map a texture whose every mip level is one flat grey (30 x (the level + 1): the sampled value IS the
+# level of detail), reads at render scale 0.5 and 0.8 the level of detail it reads at 1 plus log2(1/s), within a derived
+# bar, through Atom's decode and through PBS (the test door engine.atom.setDraw; the script's head derives the bar). The
+# fixture is made by fixtures/make_mip_levels.py.
 # Two paths of three scales, each settled in two reads two frames apart: 24 frames.
 configure_file(fixtures/upscale_mip_levels.dds ${CMAKE_CURRENT_BINARY_DIR}/upscale_mip_levels.dds COPYONLY)
 jah_gpu_row(upscale.mip_bias CLASS engine FRAMES 24
