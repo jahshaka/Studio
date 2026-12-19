@@ -62,7 +62,7 @@ QVariantMap gpuStats(std::vector<float> v, unsigned long long frames)
     return m;
 }
 
-QVariantMap gpuSummary(const std::vector<float> &frameMs, unsigned long long frames,
+QVariantMap gpuSummary(const std::vector<float> &frameMs, const std::vector<float> &busyMs, unsigned long long frames,
                        const std::map<std::string, std::vector<float>> &passMs,
                        const std::map<std::string, unsigned long long> &passFrames)
 {
@@ -72,7 +72,8 @@ QVariantMap gpuSummary(const std::vector<float> &frameMs, unsigned long long fra
         passes.insert(QString::fromStdString(kv.first),
                       gpuStats(it == passMs.end() ? std::vector<float>() : it->second, kv.second));
     }
-    return QVariantMap{ { QStringLiteral("frame"), gpuStats(frameMs, frames) }, { QStringLiteral("passes"), passes } };
+    return QVariantMap{ { QStringLiteral("frame"), gpuStats(frameMs, frames) }, { QStringLiteral("busy"), gpuStats(busyMs, frames) },
+                        { QStringLiteral("passes"), passes } };
 }
 } // namespace
 
@@ -1370,7 +1371,7 @@ bool FrameMonitor::start(const Request &request, QString *error)
     // A breakdown from the PREVIOUS capture must not be readable as this
     // frame's (app.renderStats().perPass).
     mLastPasses.clear();
-    mGpuFrameMs.clear(); mGpuFrames = 0; mGpuPassMs.clear(); mGpuPassFrames.clear(); mLastGpu.clear();
+    mGpuFrameMs.clear(); mGpuBusyMs.clear(); mGpuFrames = 0; mGpuPassMs.clear(); mGpuPassFrames.clear(); mLastGpu.clear();
     mPhase = Phase::Recording;
     // FORWARD ONLY, from this instant: the engine starts recording the frames
     // that come after this call, and there is no history behind it.
@@ -1484,7 +1485,7 @@ void FrameMonitor::finish(bool early)
     // off (Engine.h popMonitorRecords). The request above applied the stop, and
     // nothing is pushed after it: ONE pop takes the whole tail.
     drain();
-    mLastGpu = gpuSummary(mGpuFrameMs, mGpuFrames, mGpuPassMs, mGpuPassFrames);
+    mLastGpu = gpuSummary(mGpuFrameMs, mGpuBusyMs, mGpuFrames, mGpuPassMs, mGpuPassFrames);
 
     QString path;
     if (mBundle) {
@@ -1546,6 +1547,7 @@ unsigned FrameMonitor::drain()
         // record (its rows summed; a row with no time back is counted as present, not as a time).
         ++mGpuFrames;
         if (r.frameGpuMs >= 0.0f) mGpuFrameMs.push_back(r.frameGpuMs);
+        if (r.frameGpuMs >= 0.0f && r.gpuIdleMs >= 0.0f) mGpuBusyMs.push_back(r.frameGpuMs - r.gpuIdleMs);
         std::map<std::string, float> ms;
         std::map<std::string, bool> timed;
         for (const FramePass &p : r.passes) {

@@ -204,9 +204,11 @@ public:
     QVariantList lastFramePasses() const { return mLastPasses; }
 
     /// THE LAST CAPTURE'S GPU SUMMARY (UPSCALER-U1 f; `perf.stop().gpu`): the engine's own GPU timestamps over the
-    /// capture's frames, as a RESULT a row reads (never the bundle's file): {frame, passes:{<profiling id>: ...}}, each
+    /// capture's frames, as a RESULT a row reads (never the bundle's file): {frame, busy, passes:{<profiling id>: ...}}, each
     /// {frames, n, median, p95, max, mean} in ms - `frames` the records it appears in, `n` those whose GPU time came
-    /// back (a pass's ms a frame is the SUM of its rows of that id: two views' upscale are one id twice). Empty until a
+    /// back (a pass's ms a frame is the SUM of its rows of that id: two views' upscale are one id twice); `frame` is the
+    /// frame's GPU SPAN (MonitorRecord::frameGpuMs: the GPU's waits for the CPU inside it), `busy` the span less those
+    /// waits (frameGpuMs - gpuIdleMs: the GPU's work, what a frame law budgets). Empty until a
     /// capture has finished; cleared when one starts.
     QVariantMap lastGpuSummary() const { return mLastGpu; }
 
@@ -318,7 +320,7 @@ private:
     QVariantList mLastPasses;
     /// THE CAPTURE'S GPU TIMES (lastGpuSummary): each record's frame span, and each pass id's ms a record (its rows
     /// summed) with the records it appeared in; summarised into mLastGpu when the capture finishes.
-    std::vector<float> mGpuFrameMs;
+    std::vector<float> mGpuFrameMs, mGpuBusyMs;
     unsigned long long mGpuFrames = 0;
     std::map<std::string, std::vector<float>> mGpuPassMs;
     std::map<std::string, unsigned long long> mGpuPassFrames;

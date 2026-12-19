@@ -8,7 +8,8 @@
 // mode, so the engine draws the first located views for the whole session - every counted frame is ONE view);
 // `settle` eye frames, then `frames` eye frames COUNTED (vr.state().rendered: frames the runtime accepted, never a
 // clock) inside one perf.capture, whose RESULT (perf.stop().gpu) is the engine's own GPU timestamps: the frame's span
-// and each pass's ms a frame, {frames, n, median, p95, max, mean}. `renderScale` absent = the session follows the
+// (its waits for the CPU inside), the BUSY span (less those waits: the GPU's work, what a frame law budgets) and each
+// pass's ms a frame, {frames, n, median, p95, max, mean}. `renderScale` absent = the session follows the
 // project (the eye pair's tier VR column: GiQualityFacts::renderScale via the mirror); a number is the session's arm.
 // What it RETURNS, for the row to judge:
 //   gpu   perf.stop().gpu as it came back;
@@ -35,7 +36,7 @@ var frameLaw = (function () {
         must(got === n, "the runtime accepted " + got + " of " + n + " eye frames in " + pumps + " pumps");
         return pumps;
     }
-    function poseKey(h) { return JSON.stringify([h.position, h.rotation]); }
+    function poseKey(h) { return JSON.stringify([h.x, h.y, h.z, h.rotation]); }   // (vr.state().head: {valid, x, y, z, rotation})
     function measure(o) {
         var opts = { mirror: "left", eyeWidth: EYE[0], eyeHeight: EYE[1], holdHead: o.hold !== false };
         if (o.renderScale !== undefined) opts.renderScale = o.renderScale;
@@ -65,7 +66,7 @@ var frameLaw = (function () {
                     pumps: pumps, gpu: stop.gpu, head: { frames: seen, distinct: distinct, first: first },
                     missed: st2.missedDisplayPeriods - missed0 };
         log(o.label + " " + JSON.stringify({ renderScale: out.renderScale, renderSize: out.renderSize,
-                                             frame: stop.gpu && stop.gpu.frame, head: out.head, missed: out.missed,
+                                             busy: stop.gpu && stop.gpu.busy, frame: stop.gpu && stop.gpu.frame, head: out.head, missed: out.missed,
                                              pumps: pumps, settlePumps: settlePumps }));
         return out;
     }

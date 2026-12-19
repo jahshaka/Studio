@@ -11,12 +11,13 @@
 //      of an arm whose scale is below 1 and in NONE at scale 1 (U1-c: absent at 1) - exact counts; the eye chain drew at
 //      the arm's scale (vr.state().postFx.eye.renderScale).
 //   L3 PAYS: an upscale must cost less than the pixels it saves. cost(s) = the two passes' median ms; saved(s) = the
-//      native frame's median less the scaled frame's median without its upscale: cost < saved, at the tier's scale
+//      native frame's BUSY median (the GPU's work: its span less its waits for the CPU) less the scaled frame's without
+//      its upscale: cost < saved, at the tier's scale
 //      and at the control (at scale 1 both are 0: nothing upscaled, nothing saved).
-// PRINTED, NEVER GATED (the lead's ruling; CODING_RULES § 2: a cost is reported with its number): the frame's GPU ms
-// (median / p95 / max) of each arm and the upscale's ns an output pixel of both eyes. The stereo frame budget (11.11 ms)
+// PRINTED, NEVER GATED (the lead's ruling; CODING_RULES § 2: a cost is reported with its number): the frame's GPU busy
+// and span ms (median / p95 / max) of each arm and the upscale's ns an output pixel of both eyes. The stereo frame budget (11.11 ms)
 // is stage S7's law, not this row's.
-// THE CONTROLS (above zero): every arm's GPU frame time came back for at least half its counted frames; the control
+// THE CONTROLS (above zero): every arm's GPU busy time came back for at least half its counted frames; the control
 // arm's upscale passes were timed.
 var SETTLE = 24, FRAMES = 48, TIER = "medium";
 function ok(c, m) { frameLaw.must(c, m); console.log("ok: " + m); }
@@ -46,9 +47,9 @@ var px = 2 * frameLaw.EYE[0] * frameLaw.EYE[1];
 var wantScale = { native: 1, tier: tierScale, control: 0.5 };
 
 arms.forEach(function (a) {
-    var s = Math.fround(wantScale[a.label]), f = a.gpu.frame, u = upscale(a);
+    var s = Math.fround(wantScale[a.label]), f = a.gpu.busy, u = upscale(a);
     ok(a.renderScale === s, a.label + ": the eye chain drew at " + a.renderScale + " (want " + s + ")");
-    ok(f.n >= FRAMES / 2, a.label + ": the control - the GPU frame time came back for " + f.n + " of " + f.frames +
+    ok(f.n >= FRAMES / 2, a.label + ": the control - the GPU busy time came back for " + f.n + " of " + f.frames +
        " recorded frames");
     // L1 HELD
     ok(a.head.frames === FRAMES && a.head.distinct === 0,
@@ -63,12 +64,13 @@ arms.forEach(function (a) {
            u.frames + ")");
     }
     // L3 PAYS
-    var cost = u.ms, saved = native.gpu.frame.median - (f.median - cost);
+    var cost = u.ms, saved = native.gpu.busy.median - (f.median - cost);
     if (s < 1)
         ok(cost < saved, a.label + ": L3 PAYS - the upscale costs " + cost.toFixed(3) + " ms < the " + saved.toFixed(3) +
            " ms its scale saves");
     console.log("FRAMELAW numbers " + a.label + " " + JSON.stringify({
-        scale: a.renderScale, renderSize: a.renderSize, frameMs: { median: f.median, p95: f.p95, max: f.max },
+        scale: a.renderScale, renderSize: a.renderSize, busyMs: { median: f.median, p95: f.p95, max: f.max },
+        spanMs: { median: a.gpu.frame.median, p95: a.gpu.frame.p95, max: a.gpu.frame.max },
         upscaleMs: cost, upscaleNsPerOutputPx: s < 1 ? cost * 1e6 / px : 0, savedMs: s < 1 ? saved : 0,
         missed: a.missed }));
 });
