@@ -55,11 +55,14 @@
 // sun toward (0, 2.5, -3) (the camera's mirror: its highlight at the origin), intensity 2; point - a sphere of the
 // product's default source radius 0.1 m at (0, 2, -2.4) (the mirror point of the camera through the origin at height
 // 2: t = 2.5 / 4.5 = 3 / (3 + 2.4)), intensity 10, range 20; spot - the same lamp aimed at the origin, a 30-degree half
-// cone, softness 0.3.
+// cone, softness 0.3; rect - an area light 1.0 x 0.6 m at the same point facing the origin, one-sided, intensity 40
+// (the raster's LTC: AreaLights_LTC_piece_ps.any; its highlight is the rectangle's image, wider than any lamp's).
 // THE CONTROL (CODING_RULES § 6: the comparison is not vacuous): the same law with the reference's direct_s left out
 // must be OUTSIDE its bar on every type (the ladder's specular share is several % of the light).
 // RED ONCE (~/Developer/spikes/photon-s0p/red-once/, one file a row): the row's light type's units broken in a scratch
 // arm (its power read without its pi on the reference's side): the row FAILS at (1 + its bias) x pi - 1, ~+213 %.
+// The rect's (~/Developer/spikes/photon-s0q/red-once/): each of the fork's two LTC fixes put back alone (PHOTON-S0Q:
+// the specular's 1 / pi; the table read at the lobe's perceptual roughness, not its alpha).
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiModes.h"
 #include "jahshaka/engine/GiParams.h"
@@ -156,6 +159,13 @@ bool addLight(Scene *s, const std::string &type)
         d.range = 20.0f;
         d.spotAngleDegrees = 30.0f;
         d.spotSoftness = 0.3f;
+    } else if (type == "rect") {
+        n = aimed(s, lamp, Vec3{-lamp.x, -lamp.y, -lamp.z});
+        d.type = LightType::Area;
+        d.intensity = 40.0f;
+        d.range = 20.0f;
+        d.rectWidth = 1.0f;
+        d.rectHeight = 0.6f;
     } else {
         return false;
     }
@@ -239,8 +249,8 @@ enginetest::RefLawResult judge(const std::vector<const Block *> &b, int cols, in
 int main(int argc, char **argv)
 {
     const std::string type = argc > 1 ? argv[1] : "";
-    if (type != "directional" && type != "point" && type != "spot") {
-        std::printf("FAIL: usage: test_reference_material_parity directional|point|spot\n");
+    if (type != "directional" && type != "point" && type != "spot" && type != "rect") {
+        std::printf("FAIL: usage: test_reference_material_parity directional|point|spot|rect\n");
         return 2;
     }
     std::printf("== reference.material_parity.%s: the raster's direct light against the reference's emit + direct_d + "
