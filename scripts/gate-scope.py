@@ -108,6 +108,8 @@ ENGINE_SUBSYSTEMS = [
     (r"Lod|Cull|Hzb|ClusterCut|LevelRule", ["engine", "atom", "scale"], "culling and LOD"),
     # the ray-query core every ray user shares
     (r"^src/rayquery/|RayQuery", ["gi", "rtreflect", "shadow"], "the ray-query core"),
+    # THE RAY TIER's RINGS' SLOT LAW (PHOTON-S1 d): the hit table's and the material table's (OgreRayQuery.cpp), its row
+    (r"src/FrameRing\.h$", ["gi", "rtreflect", "shadow", "engine"], "the ray tier's host-written rings"),
     (r"ShaderCache", ["shadercache"], "the shader cache"),
     (r"TextureCache", ["engine", "assets", "thumbnails", "openasync"], "the texture cache"),
     (r"FrameMonitor|OverlayHud", ["perf", "engine"], "the frame monitor"),

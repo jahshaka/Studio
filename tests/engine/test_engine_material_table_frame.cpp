@@ -12,11 +12,16 @@
 //   (3) ITS OWN ROW: a scrolling material (a user value written every frame: applyScrollOffsets) among nine static
 //       ones: once every ring slot has its copy, a frame's publish copies exactly ONE row (RayQueryStatus::
 //       materialRowsCopied); the CONTROL: the first publish after the ten materials were made copies ten or more.
-//   (4) THE FOUR PERMUTATION SETTERS (workflow, alpha-test compare, a map's uv set, diffuse as grayscale) each leave the
-//       datablock waiting for an upload (Scene::materialSetterSchedules). THE CONTROL: after a setPbrMaterial (setDiffuse
-//       schedules, Ogre's own) the door refuses - its dirty test reads a real upload.
+//       THE WHOLE SLOT (PHOTON-S1 d piece 2, piece 1's final read): at each of those frames every live material's
+//       published row equals its CPU row byte for byte - a publish that SKIPS a row a refilled slot lacks fails here,
+//       where the copy count alone would pass.
+//   (4) THE FIVE PERMUTATION SETTERS (workflow, alpha-test compare, a map's uv set, diffuse as grayscale, emissive as a
+//       lightmap) each leave the datablock waiting for an upload (Scene::materialSetterSchedules). THE CONTROL: after a
+//       setPbrMaterial (setDiffuse schedules, Ogre's own) the door refuses - its dirty test reads a real upload.
 // RED ONCE (spikes/photon-s1d/red-once/engine.material_table_frame.txt): the early upload removed, the publish copying
-// every row and the fork's setters without their schedule - (1), (2), (3) and (4) FAIL.
+// every row and the fork's setters without their schedule - (1), (2), (3) and (4) FAIL. (spikes/photon-s1e/red-once/
+// engine.material_table_frame.txt: the slot's own serial replaced by the table's - the whole slot FAILS; the fork's
+// emissive-as-lightmap setter without its schedule - (4)'s fifth FAILS.)
 // The fewest frames: 3 to open the tier and publish; one a law; 6 for the scroll's ring.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Materials.h"
@@ -110,6 +115,7 @@ int main()
     }
 
     // (2) A MATERIAL MADE IN THE FRAME, after one was destroyed (its slot released for reuse)
+    MaterialId liveB = 0;
     {
         PbrParams pa;
         pa.albedo = Colour(0.9f, 0.1f, 0.1f);
@@ -120,6 +126,7 @@ int main()
         pb.albedo = Colour(0.1f, 0.2f, 0.9f);
         pb.roughness = 0.25f;
         const MaterialId b = scene->createPbrMaterial(pb);
+        liveB = b;
         enginetest::frames(e, 1);
         MaterialRowFields t, q;
         const bool read = b && scene->materialTableParity(b, t, q);
@@ -131,22 +138,42 @@ int main()
     // (3) A SCROLLING MATERIAL's OWN ROW (nine static materials beside it; none attached: the table holds every
     // datablock, drawn or not)
     {
+        std::vector<MaterialId> live = {m, liveB};
         for (int i = 0; i < 9; ++i) {
             PbrParams p;
             p.albedo = Colour(0.1f * float(i), 0.5f, 0.5f);
-            CHECK(scene->createPbrMaterial(p) != 0, "(3) static material %d", i);
+            live.push_back(scene->createPbrMaterial(p));
+            CHECK(live.back() != 0, "(3) static material %d", i);
         }
         PbrParams ps;
         ps.uvVelocity[0] = 0.25f;
-        CHECK(scene->createPbrMaterial(ps) != 0, "(3) the scrolling material");
+        live.push_back(scene->createPbrMaterial(ps));
+        CHECK(live.back() != 0, "(3) the scrolling material");
         float t = 0.0f;
         std::vector<unsigned> copied;
+        unsigned staleFrames = 0u;
         for (int f = 0; f < 6; ++f) {
             t += 1.0f / 60.0f;
             scene->setShaderTime(t);
             enginetest::frames(e, 1);
             copied.push_back(scene->published().rayQuery.materialRowsCopied);
+            // THE WHOLE SLOT: every live material's published row is its CPU row byte for byte (materialTableParity's
+            // memcmp) - a skipped row left in a refilled ring slot holds an older copy and fails here
+            unsigned stale = 0u;
+            for (const MaterialId id : live) {
+                MaterialRowFields tf, qf;
+                if (!scene->materialTableParity(id, tf, qf)) {
+                    e->takeLastError();
+                    ++stale;
+                }
+            }
+            if (stale) {
+                std::printf("  frame %d: %u of %zu live rows not the CPU table's\n", f, stale, live.size());
+                ++staleFrames;
+            }
         }
+        CHECK(staleFrames == 0u, "(3) THE WHOLE SLOT: at each scroll frame every live row (%zu) published as the CPU "
+              "table holds it (%u frame(s) off)", live.size(), staleFrames);
         std::printf("  rows copied a frame: %u %u %u %u %u %u\n", copied[0], copied[1], copied[2], copied[3], copied[4],
                     copied[5]);
         CHECK(copied[0] >= 10u, "(3) CONTROL: the first publish after ten materials were made copies ten or more (%u)",
@@ -156,14 +183,14 @@ int main()
               copied[4], copied[5]);
     }
 
-    // (4) THE FOUR PERMUTATION SETTERS SCHEDULE AN UPLOAD
+    // (4) THE FIVE PERMUTATION SETTERS SCHEDULE AN UPLOAD
     {
         PbrParams p;
         const MaterialId s = scene->createPbrMaterial(p);
         enginetest::frames(e, 1);
-        const char *const names[4] = {"the workflow", "the alpha test's compare", "the albedo map's uv set",
-                                      "the diffuse map as grayscale"};
-        for (unsigned k = 0; k < 4u; ++k) {
+        const char *const names[5] = {"the workflow", "the alpha test's compare", "the albedo map's uv set",
+                                      "the diffuse map as grayscale", "the emissive map as a lightmap"};
+        for (unsigned k = 0; k < 5u; ++k) {
             bool scheduled = false;
             const bool ok = scene->materialSetterSchedules(s, k, scheduled);
             CHECK(ok && scheduled, "(4) %s changed alone: the datablock waits for an upload (%s)", names[k],
