@@ -34,7 +34,7 @@ lines GiGather.h 319
 fanout GiGather.h 6
 lines GiModes.h 138
 fanout GiModes.h 7
-lines GiParams.h 1057
+lines GiParams.h 1068
 fanout GiParams.h 4
 lines GiStatus.h 656
 fanout GiStatus.h 2
@@ -94,7 +94,7 @@ lines Stillness.h 407
 fanout Stillness.h 0
 lines VoxelReader.h 45
 fanout VoxelReader.h 0
-lines Vr.h 744
+lines Vr.h 752
 fanout Vr.h 1
 reach Fog.h 289
 reach FrameInput.h 287
