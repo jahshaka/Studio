@@ -41,6 +41,11 @@ struct State
     int                       windows = 0;    ///< open sanctioned windows
     std::atomic<unsigned>     observed{ 0 };  ///< the total at the last check
     std::atomic<unsigned>     live{ 0 };      ///< compiles counted as live (defects)
+    /// THE COMPILES A CHECK SAW MOVE (WINDOW-FREEZE): what the total moved by between two reads, a window's and a live
+    /// one alike - never arm()'s first read, which is the startup gate's whole count (observed jumps from 0 to it). The
+    /// heartbeat names a gap's compiles from this; reading `observed` it named every gap that spanned the gate's end
+    /// "shader compilation (117)", the gate's own count.
+    std::atomic<unsigned>     seen{ 0 };
     /// ASYNC-SHADERS-1: the editor's view compiles in the BACKGROUND outside a window
     /// (the engine's compile service; a placeholder draws until a shader lands). On for an
     /// interactive session, off for a scripted run (its frames are deterministic pictures)
@@ -83,6 +88,10 @@ struct State
         /// for anything in between turns it first (QSplashScreen::finish waited out its 1-s bound for a window not
         /// shown yet, on every launch: REDS-C2 f763f003e).
         int windowAtFirstTurn = -1;
+        /// THE GATE's WORST UI-THREAD GAP (WINDOW-FREEZE): the heartbeat's worst gap between its own ticks as the gate
+        /// returned, the gap still running included - the window answering THROUGH THE GATE, read at its end, before
+        /// anything after it (the editor's first entry) can stand the UI thread still. -1 = no heartbeat ran.
+        double heartbeatMaxGapMs = -1.0;
     } gateEnd;
 };
 
@@ -101,6 +110,7 @@ inline void check(const char *where)
     if (!s.total) return;
     const unsigned now = s.total();
     const unsigned before = s.observed.exchange(now, std::memory_order_relaxed);
+    if (now > before) s.seen.fetch_add(now - before, std::memory_order_relaxed);
     if (now <= before || !s.armed || s.windows > 0) return;
     const unsigned n = now - before;
     s.live.fetch_add(n, std::memory_order_relaxed);
@@ -124,8 +134,7 @@ inline void arm(std::function<unsigned()> total)
 {
     State &s = state();
     s.total = std::move(total);
-    s.observed.store(s.total ? s.total() : 0u, std::memory_order_relaxed);
-    s.armed = true;
+    s.observed.store(s.total ? s.total() : 0u, std::memory_order_relaxed);    s.armed = true;
 }
 inline bool armed() { return state().armed; }
 
@@ -150,7 +159,11 @@ inline void leaveWindow()
 {
     State &s = state();
     if (s.windows > 0) --s.windows;
-    if (s.windows == 0 && s.total) s.observed.store(s.total(), std::memory_order_relaxed);
+    if (s.windows == 0 && s.total) {
+        const unsigned now = s.total();
+        const unsigned before = s.observed.exchange(now, std::memory_order_relaxed);
+        if (now > before) s.seen.fetch_add(now - before, std::memory_order_relaxed);   // the window's, seen
+    }
 }
 inline bool inWindow() { return state().windows > 0; }
 
@@ -165,8 +178,8 @@ public:
 
 /// Live compiles counted this session.
 inline unsigned live() { return state().live.load(std::memory_order_relaxed); }
-/// The total as last read (the heartbeat's namer compares it tick to tick).
-inline unsigned observed() { return state().observed.load(std::memory_order_relaxed); }
+/// The compiles the checks saw move, arm()'s baseline never among them (the heartbeat's namer compares it tick to tick).
+inline unsigned seen() { return state().seen.load(std::memory_order_relaxed); }
 
 }  // namespace livecompiles
 

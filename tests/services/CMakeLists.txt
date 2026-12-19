@@ -109,3 +109,13 @@ target_include_directories(test_open_bar_rule PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME project.open_bar_rule COMMAND test_open_bar_rule)
 set_tests_properties(project.open_bar_rule PROPERTIES TIMEOUT 60 LABELS "services")
 jah_no_display(project.open_bar_rule)
+
+# services.gap_compiles (WINDOW-FREEZE) - the heartbeat's namer counts the compiles a check SAW, never arm()'s baseline
+# (services/livecompiles.h seen()). Header-only over Qt Core (qWarning): no engine, no display.
+find_package(Qt6 REQUIRED COMPONENTS Core)
+add_executable(test_gap_compiles test_gap_compiles.cpp)
+target_include_directories(test_gap_compiles PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_gap_compiles PRIVATE Qt6::Core)
+add_test(NAME services.gap_compiles COMMAND test_gap_compiles)
+set_tests_properties(services.gap_compiles PROPERTIES TIMEOUT 60 LABELS "services")
+jah_no_display(services.gap_compiles)

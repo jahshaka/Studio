@@ -30,7 +30,7 @@ struct Probe
     int           intervalMs = 250;
     int           ticks = 0;
     double        maxGapMs = 0.0;
-    unsigned      compilesAtTick = 0;   ///< livecompiles::observed() at the last tick
+    unsigned      compilesAtTick = 0;   ///< livecompiles::seen() at the last tick (never arm()'s baseline)
 };
 
 Probe &probe()
@@ -61,7 +61,7 @@ void start(int intervalMs)
     p.intervalMs = qMax(10, intervalMs);
     p.ticks = 0;
     p.maxGapMs = 0.0;
-    p.compilesAtTick = livecompiles::observed();
+    p.compilesAtTick = livecompiles::seen();
     if (!p.timer) {
         // Parentless and never deleted: the probe outlives every page and
         // every project, and a singleton timer on the UI thread costs one
@@ -82,7 +82,7 @@ void start(int intervalMs)
                 if (where.isEmpty()) where = UiStep::current();
                 // ...or the SHADER COMPILES the render loop saw in the gap
                 // (services/livecompiles.h): "-" used to hide the owner's.
-                const unsigned compiles = livecompiles::observed() - q.compilesAtTick;
+                const unsigned compiles = livecompiles::seen() - q.compilesAtTick;
                 if (where.isEmpty() && compiles > 0)
                     where = livecompiles::armed() && !livecompiles::inWindow()
                                 ? QStringLiteral("shader compilation (%1) — a UI-thread compile "
@@ -92,7 +92,7 @@ void start(int intervalMs)
                          where.isEmpty() ? "-" : qUtf8Printable(where));
             }
             ++q.ticks;
-            q.compilesAtTick = livecompiles::observed();
+            q.compilesAtTick = livecompiles::seen();
             q.sinceTick.restart();
             // Publish LAST: everything above is the UI thread's own
             // bookkeeping, and the watchdog only cares that a tick happened.

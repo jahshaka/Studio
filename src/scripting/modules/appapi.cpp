@@ -391,6 +391,8 @@ QVector<VerbInfo> AppApi::verbs() const
           "progress[{value, remaining}], the splash bar's values (of 1000) in order, each with the step's work remaining; "
           "windowAtFirstTurn, whether the main window was shown at the UI thread's first turn after the gate (1 shown, 0 "
           "not yet, -1 the loop has not turned): the editor shows at once, nothing waits between the gate and the show. "
+          "heartbeatMaxGapMs, the UI thread's worst gap between its heartbeat's ticks as the gate returned (the gap still "
+          "running included; -1 no heartbeat ran): the window answers THROUGH the gate, read before anything after it. "
           "rayBuildsJoinedWaiting counts the times a frame or a "
           "wait blocked on a ray pipeline build that was not finished (COLD-BOOT-1 stage 4: the startup gate waits on "
           "pending, never on a join, so it reads 0 after the gate and in every editor frame). rayBuildsLanded counts the "
@@ -1312,6 +1314,7 @@ QVariantMap AppApi::asyncShaders()
         at["computePsoInFrame"]       = QVariant::fromValue(qulonglong(g.computePsoInFrame));
         at["passRan"] = g.passRan;
         at["windowAtFirstTurn"] = g.windowAtFirstTurn;
+        at["heartbeatMaxGapMs"] = g.heartbeatMaxGapMs;
         QVariantList phases;
         for (const livecompiles::State::GateEnd::Phase &p : g.phases)
             phases.append(QVariantMap{ { QStringLiteral("name"), QString::fromStdString(p.name) },

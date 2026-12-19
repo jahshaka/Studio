@@ -374,8 +374,9 @@ jah_no_display(app.qtstd)
 
 # app.window_answers — THE WINDOW ANSWERS THROUGHOUT THE STARTUP GATE (COLD-BOOT-1 stage 4, the lead's acceptance (a);
 # window_answers.js says the law): a VIRGIN home's boot (the subject: the gate compiles the startup set cold,
-# --clear-shader-cache) and a script whose first act reads the UI thread's heartbeat - started by the watchdog before
-# the gate, never reset - whose worst gap must stay under two of its own 250-ms ticks. THE DRIVER's CACHE IS THE ROW's OWN
+# --clear-shader-cache) and a script that reads the UI thread's heartbeat - started by the watchdog before the gate -
+# as the GATE RETURNED (atGate.heartbeatMaxGapMs: the span is the gate's, WINDOW-FREEZE), whose worst gap must stay under
+# two of its own 250-ms ticks. THE DRIVER's CACHE IS THE ROW's OWN
 # (samples.cold_open.import's reason, URGENT #152): outside the wiped home, primed by the warm-up's cold-on boot (COLD
 # below; that uncapped boot is the driver-cold gate, the 104-s freeze of spikes/cold-boot-1/S1b), so the row's own boot
 # is the driver-warm first launch after a wipe, inside the cap. RED on the gate that compiled in its frames (2,187 ms).

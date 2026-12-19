@@ -65,6 +65,7 @@ For more information see the LICENSE file
 #include "ui/controls/tooltip.h"
 #include "app/versionsplashscreen.h"
 #include "services/livecompiles.h"
+#include "services/mainthreadheartbeat.h"
 #include "jah_provenance.h"   // GIT_COMMIT_HASH / _DATE (generated; SPEED-CPU B2)
 #include "app/shaderbuildgate.h"
 #include "ui/style/thememanager.h"
@@ -568,6 +569,10 @@ int main(int argc, char *argv[])
     // "step i of n"; SHADER-SYSTEM-1 7.2) and returns; the rest streams after it.
     livecompiles::State::GateEnd gateEnd;   // the core set's record (SHADER-SYSTEM-1 7.2), then the gate's totals
     holdSplashForShaderBuild(app, splash, window.database(), gateEnd);
+    // THE GATE's WORST GAP, read as it returns (app.window_answers' span): what follows - the window's show, a script
+    // run's editor entry - is not the gate's.
+    if (MainThreadHeartbeat::isRunning())
+        gateEnd.heartbeatMaxGapMs = MainThreadHeartbeat::stats().value(QStringLiteral("maxGapMs")).toDouble();
     // THE EDITOR SHOWS AT ONCE (SHADER-REDS-2): the UI thread's first turn after the gate reads whether the window is
     // shown (app.asyncShaders().atGate.windowAtFirstTurn) - every path below shows it before the loop turns.
     QTimer::singleShot(0, &window, [&window]() { livecompiles::noteFirstTurn(window.isVisible()); });
