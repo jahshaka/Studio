@@ -326,8 +326,8 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
     double lampExcess = 0.0;
     std::vector<double> seCodes;
     struct Standard {   // a published-SE take's noise proxy over its stated sigma, and where (THE FIREFLY GATE)
-        double z;
-        int x, y;
+        double z = 0.0;
+        int x = 0, y = 0;
     };
     std::vector<Standard> z;
     for (int y = 0; y < h; ++y)
