@@ -10,7 +10,9 @@
 //                64) and stores the take.
 //   self       - `reference compare furnace whole self`, the take against ITSELF: d = 0 at every pixel, so BIAS is 0 % and
 //                OUTSIDE 0 % EXACTLY, each channel, and the keys agree (the live key rebuilt equals the stored one: THE
-//                CONTROL - the key is not a value that differs every time).
+//                CONTROL - the key is not a value that differs every time). The lamp's 1 cm sphere is met by ~0.3 BRDF
+//                draws a pixel: UNDER THE HIT-COUNT FLOOR (referencelaw.h), so OUTSIDE is refused by that name and
+//                every law judged holds (PHOTON-S0R).
 //   unconverged- `reference take tight se 0.01 cap 32` - 0.01 codes needs ~2,500 x 50^2 paths a pixel, 32 batches give
 //                2,048: REFUSED by name ("unconverged"), and no file stored.
 //   stale      - the lamp moved 0.3 m (one frame drawn), `reference compare furnace whole self`: the light rows moved,
@@ -143,8 +145,12 @@ int main(int argc, char **argv)
     // self: the take against itself, the keys agreeing (the control)
     const lab::ReferenceOutcome self = run(ctx, "reference compare furnace whole self");
     CHECK(!self.refused, "self: the live key equals the stored one - judged, not refused (%s)", self.why.c_str());
-    CHECK(!self.refused && self.bias == 0.0 && self.outside == 0.0 && self.laws,
-          "self: bias %.6g %% and outside %.6g %% exactly 0, every law held", self.bias, self.outside);
+    // (the fixture's 1 cm lamp: its BRDF hits ~0.3 a pixel are UNDER THE HIT-COUNT FLOOR - OUTSIDE is refused by that
+    // name, never judged, and every law judged holds; PHOTON-S0R)
+    CHECK(!self.refused && self.bias == 0.0 && self.outside == 0.0 && self.laws &&
+              (self.outsideWhy.empty() || self.outsideWhy == "lamp hits under the floor"),
+          "self: bias %.6g %% and outside %.6g %% exactly 0, every judged law held (OUTSIDE: %s)", self.bias, self.outside,
+          self.outsideWhy.empty() ? "judged" : self.outsideWhy.c_str());
     // unconverged
     const lab::ReferenceOutcome tight = run(ctx, "reference take tight se 0.01 cap 32");
     CHECK(tight.refused && tight.why.find("unconverged") != std::string::npos && !std::filesystem::exists(dir + "/tight.jref"),

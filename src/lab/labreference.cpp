@@ -220,7 +220,8 @@ ReferenceOutcome judge(const std::string &name, unsigned w, unsigned h, const un
             o.laws = false;
             return o;
         }
-        o.laws = o.laws && res.pass();
+        o.laws = o.laws && res.biasOk() && res.structureOk() && (res.outsideRefused || res.outsideOk());
+        if (res.outsideRefused) o.outsideWhy = res.outsideWhy;
         o.bias = res.bias;
         o.outside = res.outside;
     }

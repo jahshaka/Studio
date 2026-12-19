@@ -1638,8 +1638,11 @@ bool Session::exec(const Command &c)
         ctx.dir = verbFile("reference");
         ctx.frames = [this](int n) { renderFrames(n); };
         const ReferenceOutcome out = ok ? runReference(ctx, rc) : ReferenceOutcome{true, why, false};
-        ok = !out.refused && out.laws;
-        if (!ok) labFail("LAB FAILED reference: %s\n", out.refused ? out.why.c_str() : "a law did not hold (its LAW line)");
+        ok = !out.refused && out.laws && out.outsideWhy.empty();
+        if (!ok)
+            labFail("LAB FAILED reference: %s\n", out.refused ? out.why.c_str()
+                                                  : !out.laws ? "a law did not hold (its LAW line)"
+                                                              : ("OUTSIDE refused: " + out.outsideWhy).c_str());
     } else if (c.verb == "arm") {
         // A MEASURING ARM, asked on the engine's side (Engine::request: the affinity law)
         const double v = std::strtod(c.args[1].c_str(), nullptr);
