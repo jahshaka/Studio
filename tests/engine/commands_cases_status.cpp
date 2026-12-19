@@ -145,6 +145,7 @@ void casesStatus(Fixture &f)
     tableLaws<RayQueryStatus>("RayQueryStatus");
     tableLaws<RayQueryStatus::ReflectEmitter>("RayQueryStatus::ReflectEmitter");
     tableLaws<RayQueryStatus::HitListView>("RayQueryStatus::HitListView");
+    tableLaws<RayQueryStatus::ReflectError>("RayQueryStatus::ReflectError");
     tableLaws<SunContactStatus>("SunContactStatus");
     tableLaws<AreaVisStatus>("AreaVisStatus");
     tableLaws<MobilityStatus>("MobilityStatus");

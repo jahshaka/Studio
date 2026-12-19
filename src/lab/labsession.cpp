@@ -880,6 +880,15 @@ std::string Session::statusJson()
           << ",\"neeHits\":" << rq.reflectNeeHits << ",\"restOpenFrame\":" << rq.reflectRestOpenFrame
           << ",\"restCappedSe\":" << rq.reflectRestCappedSe << ",\"restStoppedSe\":" << rq.reflectRestStoppedSe
           << ",\"restCappedVar\":" << rq.reflectRestCappedVar;
+        // ...THE VIEWS' PUBLISHED ERROR (PHOTON-S2 (a), RayQueryStatus::reflectErrors): per view its reduced frame, eyes,
+        // texels stored, texels at their cap and the capped texels' worst and 99th-percentile SE in display codes
+        o << ",\"errors\":[";
+        for (size_t i = 0; i < rq.reflectErrors.size(); ++i) {
+            const RayQueryStatus::ReflectError &e = rq.reflectErrors[i];
+            o << (i ? "," : "") << "{\"frame\":" << e.frame << ",\"eyes\":" << e.eyes << ",\"texels\":" << e.texels
+              << ",\"capped\":" << e.capped << ",\"seWorst\":" << e.seWorst << ",\"seP99\":" << e.seP99 << "}";
+        }
+        o << "]";
         // ...THE PORTAL SCAN's LANDINGS (PORTAL-LAG-1): scans adopted, the waits on their adoption frame, the last wait's
         // ms and the last scan's own ms; and the table's words EXACT (each portal's centre, radius and radiance as their
         // float bits: the emitter table's words 0-6, kPortalSlot's target)

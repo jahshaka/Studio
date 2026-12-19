@@ -1520,6 +1520,20 @@ set_tests_properties(engine.settle_window_law PROPERTIES TIMEOUT 60 LABELS "engi
 jah_no_display(engine.settle_window_law)
 jah_builds(test_settle_window_law ROWS engine.settle_window_law)
 
+# engine.ema_se_law — THE REFLECTION HISTORY's PUBLISHED ERROR (PHOTON-S2 (a); the laws in test_ema_se_law.cpp): the
+# temporal pass's count, blend and folds and the published SE^2 = v / ( 2 ( N - 1 ) ) read from jah_reflect_ema.glsl and
+# rq_reflect_temporal.comp by expression, then a stationary stream of known sigma folded at the cap N: the mean's
+# variance within its chi-square bound of sigma^2 / ( 2N - 1 ) (N 1, 2, 12) and the published SE^2 unbiased (N 2, 12).
+# The shader text its input: a CPU code row.
+add_executable(test_ema_se_law test_ema_se_law.cpp)
+set_target_properties(test_ema_se_law PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+add_test(NAME engine.ema_se_law COMMAND test_ema_se_law
+    ${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/include/jah_reflect_ema.glsl
+    ${CMAKE_SOURCE_DIR}/irisgl/engine/src/rayquery/rq_reflect_temporal.comp)
+set_tests_properties(engine.ema_se_law PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.ema_se_law)
+jah_builds(test_ema_se_law ROWS engine.ema_se_law)
+
 # engine.hit_list_reattach — THE HIT LIST IS THE VIEW's, NEVER ITS PAST SCENE's (HISTORY-1 stage 2; the law and the path in
 # test_engine_hit_list_reattach.cpp): a list grown by scene A's overflow and baked by one definition rebuild; A detached;
 # B, A's shape, attached: B's first read-back reads the view's creation records.
