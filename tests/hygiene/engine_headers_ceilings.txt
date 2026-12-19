@@ -18,7 +18,7 @@ lines Config.h 207
 fanout Config.h 6
 lines Culling.h 167
 fanout Culling.h 0
-lines Engine.h 3226
+lines Engine.h 3233
 fanout Engine.h 1
 lines EngineInspect.h 234
 fanout EngineInspect.h 0
@@ -26,7 +26,7 @@ lines Fog.h 111
 fanout Fog.h 2
 lines FrameInput.h 297
 fanout FrameInput.h 1
-lines Fwd.h 208
+lines Fwd.h 209
 fanout Fwd.h 3
 lines GiCards.h 415
 fanout GiCards.h 3
@@ -50,7 +50,7 @@ lines ImageCodec.h 30
 fanout ImageCodec.h 0
 lines Lights.h 209
 fanout Lights.h 5
-lines Materials.h 430
+lines Materials.h 446
 fanout Materials.h 1
 lines Math.h 36
 fanout Math.h 22
@@ -96,9 +96,9 @@ lines VoxelReader.h 45
 fanout VoxelReader.h 0
 lines Vr.h 744
 fanout Vr.h 1
-reach Fog.h 285
-reach FrameInput.h 283
-reach GiParams.h 305
-reach Monitor.h 286
-reach Planar.h 286
-reach Sky.h 301
+reach Fog.h 287
+reach FrameInput.h 285
+reach GiParams.h 307
+reach Monitor.h 288
+reach Planar.h 288
+reach Sky.h 303
