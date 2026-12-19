@@ -1378,22 +1378,42 @@ jah_no_display(engine.hit_list_law)
 # engine.render_scale_law — THE RENDER SCALE's CLAMP as a pure function (UPSCALER-U1; RenderScaleLaw.h; the law in
 # test_render_scale_law.cpp): a scale in [0.5, 1] untouched, a finite one outside clamped to the bound, a NaN or an
 # infinity (by its bits) native - what OgreView::applyPostFx and setVrRenderScaleOverride apply to a C++ caller's scale.
-# engine.texture_table — THE SCENE TEXTURE TABLE's LOGICAL IDS as a pure structure (PHOTON-S1 b; TextureTable.h says the
-# laws, test_texture_table.cpp the cases): one id a pool with Ogre's slices, a freed id held while a frame in flight can
-# read it and reused after, a set bound's out-of-set count, the generation. Fake pools, no device: a CPU code row.
-add_executable(test_texture_table test_texture_table.cpp)
-set_target_properties(test_texture_table PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(test_texture_table PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
-add_test(NAME engine.texture_table COMMAND test_texture_table)
-set_tests_properties(engine.texture_table PROPERTIES TIMEOUT 60 LABELS "engine")
-jah_no_display(engine.texture_table)
-
 add_executable(test_render_scale_law test_render_scale_law.cpp)
 set_target_properties(test_render_scale_law PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(test_render_scale_law PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
 add_test(NAME engine.render_scale_law COMMAND test_render_scale_law)
 set_tests_properties(engine.render_scale_law PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.render_scale_law)
+
+# engine.texture_table — THE SCENE TEXTURE TABLE's LOGICAL IDS as a pure structure (PHOTON-S1 b; TextureTable.h says the
+# laws, test_texture_table.cpp the cases): one id a pool with Ogre's slices, a freed id held while a frame in flight can
+# read it and reused after (the smallest), a set bound's out-of-set count, in the set = written in the last built set
+# (PHOTON-S1 c), the generation. Fake pools, no device: a CPU code row.
+add_executable(test_texture_table test_texture_table.cpp)
+set_target_properties(test_texture_table PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(test_texture_table PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
+add_test(NAME engine.texture_table COMMAND test_texture_table)
+set_tests_properties(engine.texture_table PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_no_display(engine.texture_table)
+# engine.material_table_parity — THE MATERIAL TABLE AND THE REFERENCE AGREE (PHOTON-S1 c; MaterialTable.h the row,
+# test_engine_material_table.cpp the ladder and the derived bars): a ladder of materials (Lambert, metal, the roughness
+# floor, SpecularAsFresnel colour and IOR, a uv transform, emissive, a cutout, a Transparent glass, a loaded albedo map),
+# each read back from the table's published buffer and decoded alone, against the reference's own row from PbrParams
+# (Scene::materialTableParity): field by field, exact where both make the same float, within the derived roundings for
+# kD (x 1/pi, x pi, the glass's alpha^2). Three frames, a bounded settle for the streamed map.
+add_executable(test_engine_material_table test_engine_material_table.cpp)
+set_target_properties(test_engine_material_table PROPERTIES
+    AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
+target_compile_definitions(test_engine_material_table PRIVATE
+    JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
+    JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
+target_link_libraries(test_engine_material_table PRIVATE JahshakaEngine)
+add_dependencies(test_engine_material_table JahshakaEngineMedia)
+jah_gpu_row(engine.material_table_parity CLASS engine FRAMES 4 COMMAND test_engine_material_table
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.material_table_parity PROPERTIES TIMEOUT 60 LABELS "engine")
 
 # engine.own_time_law — A MONITORED ROW's OWN GPU TIME as a pure function (lab.monitor law (5); test_own_time_law.cpp
 # says the law): its span less the UNION of its children's intervals (TOP_OF_PIPE siblings overlap: their sum may pass

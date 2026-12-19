@@ -3,9 +3,14 @@
 // rule (TextureGpuManager::_reserveSlotForTexture: a released slice first, else the next unused one).
 // LAWS: (1) two textures of one pool answer ONE id, each with its own slice; another pool another id. (2) a destroyed
 // pool's id is NOT handed to a new pool while a frame in flight can read it (frames in flight = 3: freed at F, held at
-// F, F+1, F+2, across the counter's wrap too). (3) a new pool after the hold reuses it (the smallest). (4) a set bound
-// of 2 with 3 pools: the third is out of the set and counted. (5) the generation moves on a create and a destroy only.
-// THE CONTROLS: distinct live pools never share an id; the reused id is the freed one (not a constant answer).
+// F, F+1, F+2, across the counter's wrap too). (3) a new pool after the hold reuses it, THE SMALLEST free id (two freed,
+// both holds passed: the smaller is taken, then the larger). (4) a set bound of 2 with 3 pools: the third is past the
+// bound and counted. (4') IN THE SET = WRITTEN IN THE LAST BUILT SET and alive (PHOTON-S1 c): a pool created after the
+// build reads false (a new id past the built count, and a reused id the build left unwritten), an id the build did not
+// write (no view) reads false, a destroyed pool reads false; the next build that writes them reads true. (5) the
+// generation moves on a create and a destroy only.
+// THE CONTROLS: distinct live pools never share an id; the reused id is the freed one (not a constant answer); the
+// built ids read true (inSet is not a constant false).
 #include <cstdint>
 #include <cstdio>
 #include <vector>
@@ -78,17 +83,51 @@ int main()
         FakePool f;
         check(t.poolCreated(&f, 1u) == ib, "across the counter's wrap: reused at frame 1, the smallest free id");
     }
+    {
+        // THE SMALLEST: ids 1 and 3 freed (3 first, so a scan by free order or from the top answers 3), both holds passed
+        TextureTableIds t(kInFlight);
+        FakePool p0, p1, p2, p3, p4, n0, n1;
+        t.poolCreated(&p0, 1u);
+        const uint32_t i1 = t.poolCreated(&p1, 1u);
+        t.poolCreated(&p2, 1u);
+        const uint32_t i3 = t.poolCreated(&p3, 1u);
+        t.poolCreated(&p4, 1u);
+        t.poolDestroyed(&p3, 2u);
+        t.poolDestroyed(&p1, 3u);
+        const uint32_t first = t.poolCreated(&n0, 10u), second = t.poolCreated(&n1, 10u);
+        check(first == i1 && i1 < i3, "two ids free past their holds: a new pool takes the SMALLER (1, not 3)");
+        check(second == i3, "...and the next new pool the other freed id (3), not a new one");
+    }
     // 4. THE SET's BOUND
     {
         TextureTableIds t(kInFlight);
         FakePool a, b, c;
         t.setSetBound(2u);
         const uint32_t ia = t.poolCreated(&a, 1u), ib = t.poolCreated(&b, 1u), ic = t.poolCreated(&c, 1u);
-        check(t.inSet(ia) && t.inSet(ib), "a bound of 2: the first two pools are in the set");
-        check(!t.inSet(ic), "a bound of 2: the third pool is out of the set");
+        check(t.inBound(ia) && t.inBound(ib), "a bound of 2: the first two pools are within it");
+        check(!t.inBound(ic), "a bound of 2: the third pool is past it");
         check(t.outOfSetCount() == 1u && t.liveCount() == 3u, "the out-of-set count is 1 of 3 live pools");
         t.poolDestroyed(&c, 2u);
         check(t.outOfSetCount() == 0u, "the out-of-set pool destroyed: the count falls to 0");
+    }
+    // 4'. IN THE SET = WRITTEN IN THE SET THE READER BINDS
+    {
+        TextureTableIds t(kInFlight);
+        FakePool a, b, c, d, e;
+        t.setSetBound(16u);
+        const uint32_t ia = t.poolCreated(&a, 1u), ib = t.poolCreated(&b, 1u), ic = t.poolCreated(&c, 1u);
+        check(!t.inSet(ia), "no set built yet: a pool within the bound is NOT in the set");
+        t.setBuilt({ia, ib});   // the backend built the set: c's master had no view, its entry unwritten
+        check(t.inSet(ia) && t.inSet(ib), "the built set wrote a and b: both in the set (control)");
+        check(!t.inSet(ic) && t.inBound(ic), "c within the bound but left unwritten (no view): NOT in the set");
+        const uint32_t id = t.poolCreated(&d, 2u);
+        check(!t.inSet(id) && t.inBound(id), "a pool created AFTER the build (a new id within the bound): NOT in the set");
+        t.poolDestroyed(&b, 2u);
+        check(!t.inSet(ib), "a destroyed pool: NOT in the set, though the built set wrote it");
+        const uint32_t ie = t.poolCreated(&e, 5u);   // b's id, its hold passed - reused after the build
+        check(ie == ib && !t.inSet(ie), "a pool created after the build on a REUSED id: NOT in the set");
+        t.setBuilt({ia, ic, id, ie});
+        check(t.inSet(ic) && t.inSet(id) && t.inSet(ie), "the next build wrote them: in the set");
     }
     // 5. THE GENERATION
     {
