@@ -79,6 +79,23 @@
 //              independent, so the correlation of two pixels' exceedance indicators falls as the threshold rises (Sibuya
 //              1960): the bound errs on the safe side. Never d's own exceedances: a localised defect would widen its own
 //              bar. The 1 % and half-code floors only make the share smaller.
+//              THE POOL's CLASSIFIER AND THE MEASURED NULL (PHOTON-S0R; referenceoutside.h says why and what was
+//              measured): a like neighbour is chosen against the MEDIAN of i's 3 x 3 neighbours' SE^2, never i's own, and
+//              the bar stands on max(P, N0), N0 the share of the reference's OWN halves' contrast |(RA - RB) / 2| past the
+//              same thresholds: dense noise edges (1-2 px stripes, a 2-px checker) the pool misreads are read by N0 too.
+//              THE HIT-COUNT FLOOR (the final read of S0A5): a sized lamp's BRDF hits each carry about the whole pixel
+//              value, so a pixel whose take expects few of them (`hits`, lambda: the kernel's sum of p_B / p_L at its
+//              visible NEE samples, the importance estimate of the chance a BRDF draw meets the lamp, over the take's
+//              paths) has a Poisson error, not a Gaussian one. Each pixel's exact two-sided Poisson tail at k over P is
+//              added to P (the law then holds it); when that excess passes the bar's own allowance k sqrt(P (1 - P) / N)
+//              OUTSIDE is REFUSED by name ("lamp hits under the floor": more paths) and BIAS and STRUCTURE are still
+//              judged (a summed error stays valid). The derived floor printed: the least lambda above which the Poisson
+//              tail stays under P + the allowance (the 0.1 m lamp at 5 m, ~0.7 hits at 2048 paths, is under it).
+//              THE FIREFLY GATE: a take that PUBLISHES its SE (S2 on) is judged by a Gaussian tail, which clustered
+//              outliers break whatever the design effect (spikes of 20 sd at 1e-3 a pixel, 3 x 3 blurred, honestly
+//              stated: 0.94 % against P 0.28 %, red in 40 of 40 null seeds at 256^2: spikes/photon-s0r/ff.py); its noise
+//              proxy's kurtosis past 3 + 4 tile SEs REFUSES OUTSIDE by name. With no published SE the engine's whole
+//              error is error, and the share judges it as it is.
 //   STRUCTURE  the residual of each engine take against ITS OWN half of the reference, the uniform part removed:
 //              f1 = E1 - (a1 + b1 RA), f2 = E2 - (a2 + b2 RB), (a, b) fitted per factor over the pure pixels (factor 1 holds
 //              only E1 and RA, factor 2 only E2 and RB: their noises stay independent). A constant offset (a) and a uniform
@@ -191,6 +208,7 @@ struct RefLawInput {
     int refBatches = 0;                        ///< the batch means its SE is taken from: nu = refBatches - 1
     RefPlane take1, take2, take3, estSe;       ///< the engine's THREE takes (take1 is E) and its published SE (empty = 0)
     RefPlane halfCode;                         ///< the linear width of HALF a display code at each pixel (the view's tonemap)
+    RefPlane hits;                             ///< the take's EXPECTED BRDF hits on a sized lamp a pixel (empty: none)
     std::vector<uint8_t> pure;                 ///< 1 = a pure pixel: judged
     std::string storedKey, liveKey;            ///< the take's key and the live scene's (referenceKey)
     double k = 3.0;
@@ -206,13 +224,19 @@ struct RefLawResult {
     double outside = 0.0, outsideBar = 0.0;    ///< % of the pure pixels
     double tail = 0.0;                         ///< P: the mean over the pure pixels of each one's Student-t tail at k
     double ownShare = 0.0;                     ///< % of the pure pixels on their own SE_ref (fewer than 4 like neighbours)
+    double nullShare = 0.0;                    ///< %: the reference's halves' own exceedances (THE MEASURED NULL)
+    double lampExcess = 0.0;                   ///< %: the lamp hits' Poisson tail over P, the mean over the pure pixels
+    double hitsMin = -1.0, hitsFloor = 0.0;    ///< the least expected hits of a pure pixel a lamp reaches; the floor
+    double kurtosis = 0.0, kurtosisBound = 0.0;///< a published-SE take's noise proxy: its kurtosis and 3 + 4 SE
+    bool outsideRefused = false;               ///< OUTSIDE alone refused (bias and structure still judged)
+    std::string outsideWhy;
     double structure = 0.0, structureBar = 0.0;///< % of mean R, at the reported lag
     std::string lag;                           ///< the reported lag: x1, y1, x2, y2
     double c = 0.0, cBound = 0.0;              ///< its product mean and its 4-SE bound (radiance^2)
     double fitB1 = 0.0, fitB2 = 0.0;           ///< the two factors' fitted scales (1 + the uniform relative bias)
     double seRefCodes = 0.0, pureShare = 0.0;  ///< the median SE_ref in display codes; the pure share, %
     bool biasOk() const { return !refused && std::fabs(bias) <= biasBar; }
-    bool outsideOk() const { return !refused && outside <= outsideBar; }
+    bool outsideOk() const { return !refused && !outsideRefused && outside <= outsideBar; }
     bool structureOk() const { return !refused && structure <= structureBar; }
     bool pass() const { return biasOk() && outsideOk() && structureOk(); }
 };
@@ -285,7 +309,7 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
     };
     if (N == 0 || !sized(in.ref, false) || !sized(in.refSe, false) || !sized(in.refHalfA, false) ||
         !sized(in.refHalfB, false) || !sized(in.take1, false) || !sized(in.take2, false) || !sized(in.take3, false) ||
-        !sized(in.estSe, true) ||
+        !sized(in.estSe, true) || !sized(in.hits, true) ||
         !sized(in.halfCode, false) || in.pure.size() != N)
         return refuse("sizes differ");
     r.tile = referenceTile(w, h);
@@ -298,8 +322,14 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
     TileMean dNoise(w, h, r.tile), exceed(w, h, r.tile);
     std::vector<double> eta(N, 0.0), eta2(N, 0.0), rho(N, 0.0);
     double sumD = 0.0, sumR = 0.0, sumVar = 0.0, sumSe2 = 0.0, sumSe4 = 0.0, sA = 0.0, sB = 0.0, s1 = 0.0, s2 = 0.0;
-    long out = 0;
+    long out = 0, nullOut = 0;
+    double lampExcess = 0.0;
     std::vector<double> seCodes;
+    struct Standard {   // a published-SE take's noise proxy over its stated sigma, and where (THE FIREFLY GATE)
+        double z;
+        int x, y;
+    };
+    std::vector<Standard> z;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
@@ -320,7 +350,16 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
             const double thr = std::max({in.k * std::sqrt(pooled.var[i] + in.estSe.at(i) * in.estSe.at(i)),
                                          0.01 * std::fabs(R), in.halfCode.v[i]});
             if (!(std::fabs(d) <= thr)) ++out;
+            if (!(std::fabs(rootHalf * rho[i]) <= thr)) ++nullOut;   // (RA - RB) / 2: the reference's noise alone
             exceed.add(x, y, std::fabs(dn) <= thr * (kOutsideDesignK / in.k) ? 0.0 : 1.0);
+            if (!in.hits.v.empty()) {
+                const double lambda = in.hits.v[i];
+                lampExcess += std::max(poissonTwoSidedTail(lambda, in.k) - pooled.tail, 0.0);
+                if (lambda > 0.0 && (r.hitsMin < 0.0 || lambda < r.hitsMin)) r.hitsMin = lambda;
+            }
+            if (!in.estSe.v.empty()) {
+                z.push_back({dn / std::sqrt(pooled.var[i] + in.estSe.v[i] * in.estSe.v[i]), x, y});
+            }
             seCodes.push_back(in.halfCode.v[i] > 0.0 ? in.refSe.v[i] / (2.0 * in.halfCode.v[i])
                                                      : std::numeric_limits<double>::infinity());
             sA += in.refHalfA.v[i];
@@ -340,7 +379,38 @@ inline RefLawResult judgeAgainstReference(const RefLawInput &in)
     // the design effect of the noise's exceedances, read at kOutsideDesignK where they are plentiful, scales the binomial
     const double pLo = exceed.mean(), seLo = exceed.se();
     const double clusterSe = pLo > 0.0 && pLo < 1.0 ? seLo * std::sqrt(r.tail * (1.0 - r.tail) / (pLo * (1.0 - pLo))) : 0.0;
-    r.outsideBar = 100.0 * outsideBar(r.tail, n, in.k, clusterSe);
+    // THE HIT-COUNT FLOOR: the lamp hits' Poisson tail over P joins P (the law then holds them); past the bar's own
+    // allowance OUTSIDE is refused by name - the share would judge the lamp's rare hits, not the engine
+    const double allowance = in.k * std::sqrt(r.tail * (1.0 - r.tail) / n);
+    lampExcess /= n;
+    r.lampExcess = 100.0 * lampExcess;
+    r.nullShare = 100.0 * double(nullOut) / n;
+    r.outsideBar = 100.0 * outsideBar(r.tail + lampExcess, n, in.k, clusterSe, double(nullOut) / n);
+    if (!in.hits.v.empty()) {
+        r.hitsFloor = poissonHitFloor(in.k, r.tail + allowance);
+        if (lampExcess > allowance) {
+            r.outsideRefused = true;
+            r.outsideWhy = "lamp hits under the floor";
+        }
+    }
+    // THE FIREFLY GATE: a take that PUBLISHES its SE is judged by a Gaussian tail; its noise proxy's kurtosis past 3 by
+    // 4 of its own (tile) SEs is a heavy tail the share cannot judge - refused by name (with no published SE every engine
+    // error is error, and the law stands)
+    if (!z.empty()) {
+        double m2 = 0.0, m4 = 0.0;
+        for (const Standard &s : z) {
+            m2 += s.z * s.z / double(z.size());
+            m4 += s.z * s.z * s.z * s.z / double(z.size());
+        }
+        TileMean u(w, h, r.tile);   // the kurtosis's linearisation, its error by tiles (a correlated take's too)
+        for (const Standard &s : z) u.add(s.x, s.y, s.z * s.z * s.z * s.z / (m2 * m2) - 2.0 * m4 * s.z * s.z / (m2 * m2 * m2));
+        r.kurtosis = m2 > 0.0 ? m4 / (m2 * m2) : 0.0;
+        r.kurtosisBound = 3.0 + 4.0 * u.se();
+        if (!(r.kurtosis <= r.kurtosisBound) && !r.outsideRefused) {
+            r.outsideRefused = true;
+            r.outsideWhy = "a heavy-tailed take (its published SE's kurtosis)";
+        }
+    }
     std::nth_element(seCodes.begin(), seCodes.begin() + seCodes.size() / 2, seCodes.end());
     r.seRefCodes = seCodes[seCodes.size() / 2];
     r.pureShare = 100.0 * n / double(N);
@@ -419,7 +489,18 @@ inline void printReferenceLaws(const std::string &name, const RefLawResult &r)
         return;
     }
     lawLine((p + ".bias").c_str(), std::fabs(r.bias), "%", "<=", r.biasBar);
-    lawLine((p + ".outside").c_str(), r.outside, "%", "<=", r.outsideBar);
+    if (r.outsideRefused) {
+        lawLine((p + ".outside.refused").c_str(), 1.0, "x", "==", 0.0);
+        std::printf("REFUSED %s.outside: %s\n", p.c_str(), r.outsideWhy.c_str());
+        std::fflush(stdout);
+    } else {
+        lawLine((p + ".outside").c_str(), r.outside, "%", "<=", r.outsideBar);
+    }
+    lawLine((p + ".null").c_str(), r.nullShare, "%");
+    if (r.hitsMin >= 0.0) {
+        lawLine((p + ".hits").c_str(), r.hitsMin, "x");
+        lawLine((p + ".hits_floor").c_str(), r.hitsFloor, "x");
+    }
     lawLine((p + ".structure").c_str(), r.structure, "%", "<=", r.structureBar);
     lawLine((p + ".se_ref").c_str(), r.seRefCodes, "codes");
     lawLine((p + ".pure").c_str(), r.pureShare, "%");

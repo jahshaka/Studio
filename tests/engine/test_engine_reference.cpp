@@ -1,4 +1,4 @@
-// engine.reference_furnace / _lamp_plane / _mirror / _seeds / _streams / _cull / _back_face / _sky / _lamp_mis /
+// engine.reference_furnace / _lamp_plane / _lamp_small / _mirror / _seeds / _streams / _cull / _back_face / _sky / _lamp_mis /
 // _rect_mis / _rect_plane / _texture / _normal_map / _cutout (PHOTON-REBUILD S0 a3, a4; SPECS/team/architect/
 // DESIGN-photon-S0.md § 5) - THE REFERENCE
 // AGAINST CLOSED FORMS. Scene::reference
@@ -43,7 +43,9 @@
 //                value with the BRDF draw's chance of meeting it, ~p_B x its solid angle a path; for r = 0.01 that
 //                was 2.4e-5, ~0.05 hits a pixel at 2048 paths - a rare whole-value event that makes a pixel's error
 //                heavy-tailed (23 of 4096 over 3 sigma against 11 expected, the bias z 0.67: unbiased), against law
-//                (a)'s near-Gaussian premise; at r = 0.3 a pixel's paths meet it ~30 times.
+//                (a)'s near-Gaussian premise; at r = 0.3 a pixel's paths meet it ~30 times. lamp_plane also proves
+//                ReferenceAnswer::lampHits against its closed form (the row's comment); lamp_small (PHOTON-S0R) keeps
+//                r = 0.01 as the row that passes UNDER THE HIT-COUNT FLOOR: law (a) refused by name, (b) judged.
 //   mirror     - A METAL PLANE (metalness 1, albedo = F0 = (0.9, 0.6, 0.3), roughness 0: the GGX alpha floor 0.001)
 //                under a box EMITTING 3.0 (albedo 0): L = 3 F(mu), F = F0 + (1 - F0)(1 - mu)^5 (JahBrdf's lobe, w = 1,
 //                whose directional albedo at alpha 0.001 is F to 1e-5), where the whole lobe lands on the box; 0 where
@@ -266,17 +268,42 @@ struct Judge {
         }
         sumS2 += sumFloor * sumFloor;   // the floor: one common error (law (b))
         const size_t n = px.size();
+        const double nd = double(n ? n : 1);
         const double share = n ? double(outside) / double(n) : 1.0;
-        const double bar = enginetest::outsideBar(pooled.tail, double(n ? n : 1), 3.0, 0.0);
+        // THE HIT-COUNT FLOOR (referencelaw.h OUTSIDE): each pixel's lamp-hit Poisson tail over P joins P; past the bar's
+        // allowance law (a) is refused by name and (b) alone judges
+        double excess = 0.0, hitsMin = -1.0;
+        for (const Px &p : px)
+            if (!hits.empty()) {
+                excess += std::max(enginetest::poissonTwoSidedTail(hits[p.i], 3.0) - pooled.tail, 0.0) / nd;
+                if (hits[p.i] > 0.0 && (hitsMin < 0.0 || hits[p.i] < hitsMin)) hitsMin = hits[p.i];
+            }
+        const double allowance = 3.0 * std::sqrt(pooled.tail * (1.0 - pooled.tail) / nd);
+        const double bar = enginetest::outsideBar(pooled.tail + excess, nd, 3.0, 0.0, -1.0);
         const double z = sumS2 > 0.0 ? sumD / std::sqrt(sumS2) : (sumD == 0.0 ? 0.0 : 1e30);
+        floorRefused = !hits.empty() && excess > allowance;
         std::printf("%s: P %.4f %%, %ld of %ld pixels on their own SE\n", what, 100.0 * pooled.tail, pooled.own, pooled.n);
-        std::printf("LAW reference.%s.outside %.4f %% <= %.4f\n", what, 100.0 * share, 100.0 * bar);
+        if (!hits.empty()) {
+            std::printf("LAW reference.%s.hits %.6g x\n", what, hitsMin);
+            std::printf("LAW reference.%s.hits_floor %.6g x\n", what,
+                        enginetest::poissonHitFloor(3.0, pooled.tail + allowance));
+            std::printf("%s: the lamp hits' Poisson excess %.4f %% against the allowance %.4f %%\n", what, 100.0 * excess,
+                        100.0 * allowance);
+        }
+        if (floorRefused)
+            std::printf("REFUSED reference.%s.outside: lamp hits under the floor (the share %.4f %%, not judged)\n", what,
+                        100.0 * share);
+        else
+            std::printf("LAW reference.%s.outside %.4f %% <= %.4f\n", what, 100.0 * share, 100.0 * bar);
         std::printf("LAW reference.%s.bias_z %.3f x <= 3\n", what, z);
         CHECK(n >= atLeast, "%s: %zu pixels judged (at least %zu)", what, n, atLeast);
-        CHECK(share <= bar, "%s: (a) %zu of %zu outside 3 sigma (%.3f %%, the bar %.3f %%)", what, outside, n,
-              100.0 * share, 100.0 * bar);
+        if (!floorRefused)
+            CHECK(share <= bar, "%s: (a) %zu of %zu outside 3 sigma (%.3f %%, the bar %.3f %%)", what, outside, n,
+                  100.0 * share, 100.0 * bar);
         CHECK(std::fabs(z) <= 3.0, "%s: (b) the summed error z = %.3f within 3", what, z);
     }
+    std::vector<double> hits;   ///< the take's expected BRDF lamp hits a pixel (ReferenceAnswer::lampHits); empty: none
+    bool floorRefused = false;  ///< law (a) refused: the lamp hits under the floor
 };
 
 double meanOf(const ReferenceAnswer &a, size_t i, int c) { return a.mean[size_t(ReferenceTerm::Whole)][i * 3u + c]; }
@@ -613,8 +640,11 @@ int main(int argc, char **argv)
         CHECK(!ran && why.find("2^32") != std::string::npos,
               "streams: %u batches of %u paths a pixel (past 2^32) refused before a batch runs (%s)", big.batches,
               big.samplesPerBatch, why.c_str());
-    } else if (mode == "lamp_plane") {
-        const float rho = 0.5f, I = 4.0f, R = 50.0f;
+    } else if (mode == "lamp_plane" || mode == "lamp_small") {
+        // lamp_small (PHOTON-S0R): the same scene with the 1 cm lamp - its BRDF hits ~0.05 a pixel, UNDER THE HIT-COUNT
+        // FLOOR: law (a) refused by name, (b) still judged and passing (the estimate is unbiased)
+        const bool small = mode == "lamp_small";
+        const float rho = 0.5f, I = 4.0f, R = 50.0f, r = small ? 0.01f : 0.3f;
         planeScene(scene, rho);
         const NodeId lamp = scene->createNode();
         const V3 lp{0.5, 2.0, 0.3};
@@ -623,20 +653,33 @@ int main(int argc, char **argv)
         l.type = LightType::Point;
         l.intensity = I;
         l.range = R;
-        l.sourceRadius = 0.3f;
+        l.sourceRadius = r;
         l.castShadows = true;
         if (!scene->setLight(lamp, l)) { std::printf("FAIL: setLight\n"); return 1; }
         enginetest::frames(e, 2);
         const ReferenceQuestion q = question(kPlaneCam, 1u);
         ReferenceAnswer a;
-        if (answered(e, scene, q, a, "lamp_plane")) {
+        if (answered(e, scene, q, a, mode.c_str())) {
             Judge j;
+            if (small) j.hits = a.lampHits;
+            // THE LAMP HITS' IDENTITY (r 0.3; the kernel's sum of p_B / p_L at its NEE samples): E[p_B / p_L] over the
+            // cone's uniform draw is the integral of p_B over the lamp's solid angle. The plane's lobe (kS 0, roughness 1)
+            // mixes p_s VNDF + (1 - p_s) cosine with p_s = clamp(0, 0.1, 0.9) = 0.1 (E_s = 0 at kS 0); at alpha 1 GGX's
+            // D = 1 / pi and G1(V) = 2 mu_V / (1 + mu_V), so the VNDF pdf G1 D / (4 mu_V) = 1 / (2 pi (1 + mu_V)) is a
+            // CONSTANT over L: its integral is Omega / (2 pi (1 + mu_V)), Omega = 2 pi (1 - cos alpha), sin alpha = r / d.
+            // The cosine's integral over a sphere's cap wholly above the plane is its projected solid angle over pi:
+            // (r / d)^2 cos theta_c. So lambda_i = N_paths x the pixel's mean of 0.1 Omega / (2 pi (1 + mu_V)) + 0.9 (r /
+            // d)^2 cos theta_c. Its SE: the sample's spread over the pixel (the 16 x 16 grid's) and over the cone (cos
+            // theta over a cone of half-angle alpha about theta_c: relative sd tan theta_c alpha / 2) over sqrt(N_paths).
+            const double nPaths = double(q.batches) * double(q.samplesPerBatch);
+            size_t hitsOut = 0, hitsN = 0;
+            double hitsSum = 0.0, hitsWant = 0.0;
             const V3 o{q.camera[0].origin[0], q.camera[0].origin[1], q.camera[0].origin[2]};
             for (unsigned py = 0; py < kSize; ++py)
                 for (unsigned px = 0; px < kSize; ++px) {
                     const size_t i = size_t(py) * kSize + px;
                     if (!a.pure[i]) continue;
-                    double L = 0.0;
+                    double L = 0.0, h = 0.0, h2 = 0.0, cone2 = 0.0;
                     for (int sy = 0; sy < 16; ++sy)
                         for (int sx = 0; sx < 16; ++sx) {
                             const V3 d = rayOf(q.camera[0], px + (sx + 0.5) / 16.0, py + (sy + 0.5) / 16.0);
@@ -646,10 +689,37 @@ int main(int argc, char **argv)
                             const double x = dist / R, x4 = x * x * x * x;
                             const double win = std::pow(std::max(0.0, 1.0 - x4), 2.0);
                             L += rho * I * (toL.y / dist) * win / (dist * dist);
+                            const double s = double(r) / dist, cosC = toL.y / dist, muV = -d.y;
+                            const double omega = 2.0 * 3.14159265358979 * s * s / (1.0 + std::sqrt(1.0 - s * s));
+                            const double hv = 0.1 * omega / (2.0 * 3.14159265358979 * (1.0 + muV)),
+                                         hc = 0.9 * s * s * cosC;
+                            h += hv + hc;
+                            h2 += (hv + hc) * (hv + hc);
+                            const double relSd = std::sqrt(1.0 - cosC * cosC) / cosC * std::asin(s) / 2.0;
+                            cone2 += hc * relSd * hc * relSd;
                         }
                     j.add(i, meanOf(a, i, 0), seOf(a, i, 0), L / 256.0, kEps);
+                    if (small) continue;
+                    const double mean = h / 256.0, var = std::max(h2 / 256.0 - mean * mean, 0.0) + cone2 / 256.0;
+                    const double want = nPaths * mean, se = std::sqrt(nPaths * var) + 1e-5 * want;   // + fp32's floor
+                    ++hitsN;
+                    hitsSum += a.lampHits[i];
+                    hitsWant += want;
+                    if (!(std::fabs(a.lampHits[i] - want) <= 3.0 * se)) ++hitsOut;
                 }
-            j.verdict("lamp_plane", 1000);
+            if (!small) {
+                // the share outside 3 SE against the normal's 0.27 % + its binomial error at 3 sd
+                const double share = hitsN ? double(hitsOut) / double(hitsN) : 1.0, P = 0.0027;
+                const double bar = P + 3.0 * std::sqrt(P * (1.0 - P) / double(hitsN ? hitsN : 1));
+                std::printf("LAW reference.lamp_plane.hits_identity %.4f %% <= %.4f (the picture's hits %.1f, the closed "
+                            "form %.1f)\n", 100.0 * share, 100.0 * bar, hitsSum, hitsWant);
+                CHECK(hitsN >= 1000 && share <= bar,
+                      "lamp_plane: the lamp hits of %zu pixels against N x the integral of p_B over the lamp's cone, %zu "
+                      "outside 3 SE (%.3f %%, the bar %.3f %%)", hitsN, hitsOut, 100.0 * share, 100.0 * bar);
+            }
+            j.verdict(mode.c_str(), 1000);
+            if (small)
+                CHECK(j.floorRefused, "lamp_small: the 1 cm lamp's hits are under the floor - law (a) refused by name");
         }
     } else if (mode == "mirror") {
         PbrParams metal;
@@ -1078,7 +1148,7 @@ int main(int argc, char **argv)
             j.verdict("cutout", 1000);
         }
     } else {
-        std::printf("usage: test_engine_reference furnace|seeds|streams|lamp_plane|mirror|cull|back_face|sky|lamp_mis|"
+        std::printf("usage: test_engine_reference furnace|seeds|streams|lamp_plane|lamp_small|mirror|cull|back_face|sky|lamp_mis|"
                     "rect_mis|rect_plane|texture|normal_map|cutout\n");
         return 2;
     }

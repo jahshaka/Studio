@@ -224,11 +224,12 @@ const std::vector<VerbDoc> &verbs()
           "as <data-root>/reference/<file>.jref with its KEY (sha256 of every content it depends on: the material and light "
           "rows, the sky, the instances' transforms and geometry, the cameras, the size, the kernel's SPIR-V, the seed) - "
           "an unconverged take is REFUSED, never stored; `compare` rebuilds the key from the LIVE scene (a missing file or a "
-          "stale key REFUSED by name) and judges the view's radiance (three takes 8 frames apart; `self`: the take against "
-          "itself, the plumbing's zero) against it over the pure pixels of the region (default the whole picture), per "
-          "channel: the LAW lines ref.<file>.<term>.<r|g|b>.bias / .outside / .structure / .se_ref / .pure "
-          "(src/referee/referencelaw.h, the one law); `region` traces those pixels live (`batches`, even, default 32) "
-          "and judges them the same way. term: emit, direct_d, direct_s, indirect_d, indirect_s, whole (default). eye: a "
+          "stale key REFUSED by name) and judges the view's radiance (three takes 5 x the gather's published history "
+          "apart; `self`: the take against itself, the plumbing's zero) against it over the pure pixels of the region "
+          "(default the whole picture), per channel: the LAW lines ref.<file>.<term>.<r|g|b>.bias / .outside / .null / "
+          ".structure / .se_ref / .pure, and .hits / .hits_floor where a sized lamp is met (src/referee/referencelaw.h, the "
+          "one law); `region` traces those pixels live to the same 0.5-code target (`batches` its cap, even, default 32; "
+          "unconverged: REFUSED) and judges them the same way. term: emit, direct_d, direct_s, indirect_d, indirect_s, whole (default). eye: a "
           "mono view's is left; right and both are S0 (e)'s" },
         { "help", "help", 0, 0, "print this table" },
         { "echo", "echo words...", 0, 64, "print the words (an agent's sync marker on stdout)" },

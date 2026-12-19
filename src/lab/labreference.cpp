@@ -1,7 +1,9 @@
 #include "labreference.h"
 
 #include "jahshaka/engine/Engine.h"
+#include "jahshaka/engine/GiStatus.h"
 #include "jahshaka/engine/Pictures.h"
+#include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Reference.h"
 #include "src/referee/displaycode.h"
 #include "src/referee/referencelaw.h"
@@ -30,7 +32,10 @@ struct Take {
     unsigned long long counts[4] = { 0, 0, 0, 0 };
     std::vector<uint8_t> pure;
     std::vector<double> mean[kTerms], se[kTerms], even[kTerms];
+    std::vector<double> hits;   ///< the expected BRDF lamp hits a pixel (ReferenceAnswer::lampHits)
 };
+
+constexpr int kJrefVersion = 2;
 
 std::string takePath(const ReferenceContext &ctx, const std::string &file)
 {
@@ -91,7 +96,7 @@ bool writeTake(const std::string &path, const Take &t)
     std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
     std::ofstream f(path, std::ios::binary | std::ios::trunc);
     if (!f) return false;
-    f << "jref 1\nkey " << t.key << "\nsize " << t.width << ' ' << t.height << "\ncameras " << t.cameras << "\nbatches "
+    f << "jref " << kJrefVersion << "\nkey " << t.key << "\nsize " << t.width << ' ' << t.height << "\ncameras " << t.cameras << "\nbatches "
       << t.batches << "\nsamples " << t.samples << "\nseed " << t.seed << "\ntarget " << t.target << "\nconverged "
       << t.converged << "\ncounts " << t.counts[0] << ' ' << t.counts[1] << ' ' << t.counts[2] << ' ' << t.counts[3]
       << "\nend\n";
@@ -99,6 +104,7 @@ bool writeTake(const std::string &path, const Take &t)
     for (size_t k = 0; k < kTerms; ++k)
         for (const std::vector<double> *v : { &t.mean[k], &t.se[k], &t.even[k] })
             f.write(reinterpret_cast<const char *>(v->data()), std::streamsize(v->size() * sizeof(double)));
+    f.write(reinterpret_cast<const char *>(t.hits.data()), std::streamsize(t.hits.size() * sizeof(double)));
     return bool(f);
 }
 
@@ -112,7 +118,7 @@ bool readTake(const std::string &path, Take &t, std::string &why)
         std::istringstream in(line);
         std::string w;
         in >> w;
-        if (w == "jref") { int v = 0; in >> v; magic = v == 1; }
+        if (w == "jref") { int v = 0; in >> v; magic = v == kJrefVersion; }
         else if (w == "key") in >> t.key;
         else if (w == "size") in >> t.width >> t.height;
         else if (w == "cameras") in >> t.cameras;
@@ -125,7 +131,10 @@ bool readTake(const std::string &path, Take &t, std::string &why)
         else if (w == "end") { ended = true; break; }
     }
     const size_t pixels = size_t(t.width) * t.height * t.cameras;
-    if (!magic || !ended || !pixels) { why = path + " is not a jref 1 take"; return false; }
+    if (!magic || !ended || !pixels) {
+        why = path + " is not a jref " + std::to_string(kJrefVersion) + " take (another version is taken again, never read)";
+        return false;
+    }
     t.pure.resize(pixels);
     f.read(reinterpret_cast<char *>(t.pure.data()), std::streamsize(pixels));
     for (size_t k = 0; k < kTerms; ++k)
@@ -133,15 +142,22 @@ bool readTake(const std::string &path, Take &t, std::string &why)
             v->resize(pixels * 3u);
             f.read(reinterpret_cast<char *>(v->data()), std::streamsize(v->size() * sizeof(double)));
         }
+    t.hits.resize(pixels);
+    f.read(reinterpret_cast<char *>(t.hits.data()), std::streamsize(pixels * sizeof(double)));
     if (!f) { why = path + " is short of its doubles"; return false; }
     return true;
 }
 
-/// The view's radiance, three takes kReferenceTakeGapFrames apart (referencelaw.h: E1, E2, E3).
+/// The view's radiance, three takes apart by THE GAP (labreference.h: 5 x the gather's published history, read live;
+/// its floor when none is published) - referencelaw.h's E1, E2, E3.
 bool engineTakes(const ReferenceContext &ctx, ImageF (&takes)[3], std::string &why)
 {
+    const unsigned h = ctx.scene->published().gi.gather.historyFrames;
+    const int gap = h ? kReferenceTakeHistories * int(h) : kReferenceTakeGapFloorFrames;
+    std::printf("LAB REFERENCE the takes %d frames apart (the gather's history %u)\n", gap, h);
+    std::fflush(stdout);
     for (int k = 0; k < 3; ++k) {
-        if (k) ctx.frames(kReferenceTakeGapFrames);
+        if (k) ctx.frames(gap);
         if (!ctx.view->readPixelsHdr(takes[k])) { why = "the view's radiance: " + ctx.engine->lastError(); return false; }
     }
     return true;
@@ -170,14 +186,15 @@ std::vector<double> rgbOf(const ImageF &img)
 /// three engine takes, the LAW lines `ref.<name>.<r|g|b>.*` printed.
 ReferenceOutcome judge(const std::string &name, unsigned w, unsigned h, const unsigned (&r)[4], unsigned batches,
                        const std::vector<double> &mean, const std::vector<double> &se, const std::vector<double> &even,
-                       const std::vector<uint8_t> &pure, const std::vector<double> (&takes)[3], const std::string &storedKey,
-                       const std::string &liveKey)
+                       const std::vector<uint8_t> &pure, const std::vector<double> &hits,
+                       const std::vector<double> (&takes)[3], const std::string &storedKey, const std::string &liveKey)
 {
     ReferenceOutcome o;
     std::vector<double> odd(mean.size());
     for (size_t i = 0; i < mean.size(); ++i) odd[i] = 2.0 * mean[i] - even[i];
-    std::vector<double> pureRgb(size_t(w) * h * 3u);
+    std::vector<double> pureRgb(size_t(w) * h * 3u), hitsRgb(size_t(w) * h * 3u, 0.0);
     for (size_t i = 0; i < size_t(w) * h; ++i) pureRgb[i * 3u] = pure[i];
+    for (size_t i = 0; i < hits.size() && i < size_t(w) * h; ++i) hitsRgb[i * 3u] = hits[i];
     static const char *const kChannel[] = { "r", "g", "b" };
     for (int c = 0; c < 3; ++c) {
         enginetest::RefLawInput in;
@@ -192,6 +209,7 @@ ReferenceOutcome judge(const std::string &name, unsigned w, unsigned h, const un
         in.halfCode = in.ref;
         for (double &v : in.halfCode.v) v = 0.5 * enginetest::oneCodeAt(v);
         for (double v : crop(pureRgb, w, r, 0).v) in.pure.push_back(uint8_t(v != 0.0));
+        if (!hits.empty()) in.hits = crop(hitsRgb, w, r, 0);
         in.storedKey = storedKey;
         in.liveKey = liveKey;
         const enginetest::RefLawResult res = enginetest::judgeAgainstReference(in);
@@ -248,6 +266,7 @@ ReferenceOutcome take(const ReferenceContext &ctx, const ReferenceCommand &cmd)
         t.se[k] = a.se[k];
         t.even[k] = a.evenMean[k];
     }
+    t.hits = a.lampHits;
     const std::string path = takePath(ctx, cmd.file);
     if (!writeTake(path, t)) return refused("take " + cmd.file + ": " + path + " could not be written");
     std::printf("LAB REFERENCE TAKE %s key %s size %ux%u batches %u of %u paths, %.3f %% of the pure pixels at %g codes\n",
@@ -302,8 +321,8 @@ ReferenceOutcome compare(const ReferenceContext &ctx, const ReferenceCommand &cm
         if (cmd.region[2] > t.width || cmd.region[3] > t.height) return refused("compare: the region lies outside the take");
         std::memcpy(r, cmd.region, sizeof r);
     }
-    return judge(cmd.file + "." + cmd.term, t.width, t.height, r, t.batches, t.mean[k], t.se[k], t.even[k], t.pure, takes,
-                 t.key, liveKey);
+    return judge(cmd.file + "." + cmd.term, t.width, t.height, r, t.batches, t.mean[k], t.se[k], t.even[k], t.pure, t.hits,
+                 takes, t.key, liveKey);
 }
 
 ReferenceOutcome region(const ReferenceContext &ctx, const ReferenceCommand &cmd)
@@ -316,10 +335,18 @@ ReferenceOutcome region(const ReferenceContext &ctx, const ReferenceCommand &cmd
     q.camera[0] = referenceRegionCamera(q.camera[0], ctx.width, ctx.height, g[0], g[1], g[2], g[3]);
     q.width = g[2] - g[0];
     q.height = g[3] - g[1];
-    q.batches = cmd.batches;
+    q.batches = cmd.batches;      // the CAP: a live region converges or is refused, as a take is (design § 1:
+    q.seTargetCodes = cmd.se;     // an unconverged answer is never judged against)
     ReferenceAnswer a;
     if (!ctx.scene->reference(q, a)) return refused("Scene::reference: " + ctx.engine->lastError());
     if (!a.refusals.empty()) return refused("region: the scene is refused: " + refusalNames(a));
+    if (!a.converged) {
+        char s[256];
+        std::snprintf(s, sizeof s, "region: unconverged - %.3f %% of the pure pixels at an SE of %g codes after %u batches "
+                      "(the cap), %.0f %% asked", 100.0 * a.convergedShare, cmd.se, a.batches,
+                      100.0 * kReferenceConvergedShare);
+        return refused(s);
+    }
     ImageF img[3];
     if (!engineTakes(ctx, img, why)) return refused("region: " + why);
     std::vector<double> takes[3];
@@ -334,8 +361,8 @@ ReferenceOutcome region(const ReferenceContext &ctx, const ReferenceCommand &cmd
     }
     const size_t k = termIndex(cmd.term);
     const unsigned all[4] = { 0, 0, q.width, q.height };
-    return judge("region." + cmd.term, q.width, q.height, all, a.batches, a.mean[k], a.se[k], a.evenMean[k], a.pure, takes,
-                 "live", "live");
+    return judge("region." + cmd.term, q.width, q.height, all, a.batches, a.mean[k], a.se[k], a.evenMean[k], a.pure,
+                 a.lampHits, takes, "live", "live");
 }
 
 }   // namespace

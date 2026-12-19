@@ -11,8 +11,12 @@
 # derivations in the header and the row.
 add_executable(test_reference_law test_reference_law.cpp)
 set_target_properties(test_reference_law PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(test_reference_law PRIVATE ${CMAKE_SOURCE_DIR}/src/referee)
-foreach(_proof terms key correlated correlatedwide cards frozen skew)
+target_include_directories(test_reference_law PRIVATE ${CMAKE_SOURCE_DIR}/src/referee
+                           ${CMAKE_SOURCE_DIR}/irisgl/engine/include)   # displaycode.h's one home: Reference.h (std only)
+# PHOTON-S0R: stripes (OUTSIDE at dense noise edges, 256^2: the median classifier and the halves' measured null), fireflies
+# (a published-SE take with clustered outliers: OUTSIDE refused by name; its Gaussian control judged), hits (THE HIT-COUNT
+# FLOOR: the Poisson tail's closed form; the 1 cm lamp's 0.05 hits refused by name, red with the floor removed).
+foreach(_proof terms key correlated correlatedwide cards frozen skew stripes fireflies hits)
   add_test(NAME reference.law_arithmetic.${_proof} COMMAND test_reference_law --row ${_proof})
   set_tests_properties(reference.law_arithmetic.${_proof} PROPERTIES TIMEOUT 60 LABELS "reference")
   jah_no_display(reference.law_arithmetic.${_proof})

@@ -1290,6 +1290,9 @@ set_tests_properties(engine.reference_streams PROPERTIES TIMEOUT 60 LABELS "engi
 jah_gpu_row(engine.reference_lamp_plane CLASS engine FRAMES 3 COMMAND test_engine_reference lamp_plane
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.reference_lamp_plane PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_gpu_row(engine.reference_lamp_small CLASS engine FRAMES 3 COMMAND test_engine_reference lamp_small
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(engine.reference_lamp_small PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_gpu_row(engine.reference_mirror CLASS engine FRAMES 3 COMMAND test_engine_reference mirror
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(engine.reference_mirror PROPERTIES TIMEOUT 60 LABELS "engine")

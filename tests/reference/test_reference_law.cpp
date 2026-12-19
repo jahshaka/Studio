@@ -493,6 +493,153 @@ void tailRules()
     lawLine("ref.t31_tail_at_3", 100.0 * studentTwoSidedTail(3.0, 31), "%");
 }
 
+// ---- PHOTON-S0R: THE LAW HARDENED FOR LARGE PICTURES (three rows, one proof each) ---------------------------------
+/// A flat truth (code 128) at 256^2, an EXACT engine unless `takeNoise` is given; the reference's 32 batch means the
+/// furnace's (skewed) at relative sd `seRef` x sqrt(32) x `scale(x, y)`, with `hitsPerPixel` lamp hits a pixel (Poisson,
+/// each the pixel's whole value over the take's expectation: the balance heuristic's small-lamp hit) when above 0.
+RefLawInput flatInput(Rng &rng, int size, double seRef, double (*scale)(int, int), double hitsPerPixel)
+{
+    const int w = size, h = size;
+    const size_t N = size_t(w) * h;
+    RefLawInput in;
+    for (RefPlane *p : {&in.ref, &in.refSe, &in.refHalfA, &in.refHalfB, &in.take1, &in.take2, &in.take3, &in.halfCode}) {
+        p->w = w;
+        p->h = h;
+        p->v.assign(N, 0.0);
+    }
+    in.refBatches = kBatches;
+    in.pure.assign(N, 1);
+    const double T = srgbDecode(128.0 / 255.0), batchSd = seRef * std::sqrt(double(kBatches));
+    const std::vector<double> &skew = furnaceBatchMeans();
+    const double perBatch = hitsPerPixel / kBatches;   // a batch's expected hits
+    for (size_t i = 0; i < N; ++i) {
+        const double sd = batchSd * scale(int(i % size_t(w)), int(i / size_t(w)));
+        double sa = 0.0, sb = 0.0, s2 = 0.0;
+        for (int k = 0; k < kBatches; ++k) {
+            double m = T * (1.0 + sd * skew[rng.next() % skew.size()]);
+            if (hitsPerPixel > 0.0) {   // NEE carries (1 - eps) T, the hits eps T on average: eps = the hits' share
+                int K = 0;
+                for (double u = -std::log(rng.uniform()); u < perBatch; u -= std::log(rng.uniform())) ++K;
+                const double eps = 0.5;
+                m = m * (1.0 - eps) + eps * T * double(K) / perBatch;
+            }
+            (k & 1 ? sb : sa) += m;
+            s2 += m * m;
+        }
+        const double Rm = (sa + sb) / kBatches;
+        in.refHalfA.v[i] = sa / (kBatches / 2);
+        in.refHalfB.v[i] = sb / (kBatches / 2);
+        in.ref.v[i] = Rm;
+        in.refSe.v[i] = std::sqrt(std::max(s2 - kBatches * Rm * Rm, 0.0) / (kBatches - 1) / kBatches);
+        in.take1.v[i] = in.take2.v[i] = in.take3.v[i] = T;
+        in.halfCode.v[i] = 0.5 * oneCodeAt(Rm);
+    }
+    std::vector<RefKeyPart> parts = sceneParts();
+    in.storedKey = in.liveKey = referenceKey(parts);
+    return in;
+}
+
+double scaleOne(int, int) { return 1.0; }
+double scaleStripes2(int x, int) { return ((x / 2) & 1) ? 2.0 : 1.0; }   // 2-px stripes of 2x noise
+double scaleStripes1(int x, int) { return (x & 1) ? 2.0 : 1.0; }         // 1-px stripes of 2x noise
+
+/// stripes: OUTSIDE's pool at DENSE noise edges (the spec's owed 2x-noise-stripes arm at 256^2): an exact engine against
+/// a skewed reference whose noise is 2x on every other 2-px (and 1-px) stripe passes OUTSIDE in every seed - the median
+/// classifier and the halves' measured null (referenceoutside.h); the smooth control passes with N0 near P.
+void rowStripes()
+{
+    struct Field { const char *name; double (*scale)(int, int); };
+    const Field fields[] = {{"smooth", scaleOne}, {"stripes2x2", scaleStripes2}, {"stripes1x2", scaleStripes1}};
+    for (const Field &f : fields) {
+        int reds = 0;
+        double share = 0.0, P = 0.0, null = 0.0;
+        for (int s = 0; s < 4; ++s) {
+            Rng rng{0x57a1ull + uint64_t(s) * 977u};
+            const RefLawResult r = judgeAgainstReference(flatInput(rng, 256, 0.01, f.scale, 0.0));
+            reds += !r.outsideOk();
+            share += r.outside / 4.0;
+            P += 100.0 * r.tail / 4.0;
+            null += r.nullShare / 4.0;
+        }
+        std::printf("stripes %s: share %.4f %%, P %.4f %%, the halves' null %.4f %% (4 seeds at 256^2)\n", f.name, share, P,
+                    null);
+        lawLine((std::string("stripes.") + f.name + ".reds").c_str(), reds, "x", "==", 0.0);
+        check(reds == 0, std::string("stripes ") + f.name + ": OUTSIDE passes an exact engine in every seed");
+    }
+}
+
+/// fireflies: a take that PUBLISHES its SE, its noise Gaussian 2 % plus spikes of 20 sd at 1e-3 a pixel blurred 3 x 3,
+/// stated honestly - OUTSIDE is REFUSED by name in every seed (judged it reads red: ff.py 40 of 40); the control, the
+/// same take without spikes, is judged and passes (the gate reads a Gaussian take as one).
+void rowFireflies()
+{
+    for (int spikes = 1; spikes >= 0; --spikes) {
+        int refusedN = 0, passN = 0;
+        double kurt = 0.0, bound = 0.0;
+        for (int s = 0; s < 4; ++s) {
+            Rng rng{0xf1ffull + uint64_t(s) * 131u};
+            RefLawInput in = flatInput(rng, 256, 0.005, scaleOne, 0.0);
+            const int w = 256, h = 256;
+            const double T = in.take1.v[0], p = 1e-3, M = 20.0, sg = 0.02;
+            const double sd = sg * std::sqrt(1.0 + (spikes ? p * (1.0 - p) * M * M : 0.0));
+            in.estSe = in.ref;
+            for (double &v : in.estSe.v) v = sd * T;
+            for (RefPlane *t : {&in.take1, &in.take2, &in.take3}) {
+                std::vector<double> sp(size_t(w) * h, 0.0), g = noiseField(rng, w, h, 1);
+                for (double &v : sp) v = spikes ? ((rng.uniform() < p) ? M : 0.0) - p * M : 0.0;
+                for (int y = 0; y < h; ++y)
+                    for (int x = 0; x < w; ++x) {
+                        double b = 0.0;   // the 3 x 3 box: a sum of 9 over 3 keeps a white field's variance
+                        for (int dy = 0; dy < 3; ++dy)
+                            for (int dx = 0; dx < 3; ++dx) b += sp[size_t((y + dy) % h) * w + size_t((x + dx) % w)];
+                        t->v[size_t(y) * w + x] = T * (1.0 + sg * (g[size_t(y) * w + x] + b / 3.0));
+                    }
+            }
+            const RefLawResult r = judgeAgainstReference(in);
+            refusedN += r.outsideRefused;
+            passN += r.outsideOk();
+            kurt += r.kurtosis / 4.0;
+            bound += r.kurtosisBound / 4.0;
+        }
+        std::printf("fireflies %s: kurtosis %.3f (bound %.3f), OUTSIDE refused in %d of 4, passed in %d of 4\n",
+                    spikes ? "on" : "off (the control)", kurt, bound, refusedN, passN);
+        if (spikes) check(refusedN == 4, "fireflies: OUTSIDE refused by name in every seed (a heavy-tailed take)");
+        else check(refusedN == 0 && passN == 4, "fireflies control: a Gaussian take with its SE is judged and passes");
+    }
+}
+
+/// hits: THE HIT-COUNT FLOOR. (1) the Poisson tail's arithmetic at lambda 0.7: 1 - e^-0.7 (1 + 0.7 + 0.245 + 0.0571667)
+/// = 0.0057535; (2) a reference whose lamp is hit 0.05 times a pixel (the 1 cm lamp): OUTSIDE REFUSED "lamp hits under
+/// the floor", BIAS passes; the same take with no hits plane (the floor removed) reads OUTSIDE RED - the floor is what
+/// stands between the law and a false red; (3) 400 hits a pixel: judged, passes, the floor printed.
+void rowHits()
+{
+    const double t07 = poissonTwoSidedTail(0.7, 3.0);
+    std::printf("hits: the Poisson tail at lambda 0.7 %.7f (closed form 0.0057535)\n", t07);
+    check(std::fabs(t07 - 0.0057535) < 2e-6, "hits: the Poisson two-sided tail at lambda 0.7 is its closed form");
+    for (double lambda : {0.05, 400.0}) {
+        Rng rng{0x417ull};
+        RefLawInput in = flatInput(rng, 128, 0.002, scaleOne, lambda);
+        RefLawInput bare = in;
+        in.hits = in.ref;
+        for (double &v : in.hits.v) v = lambda;
+        const RefLawResult r = judgeAgainstReference(in), b = judgeAgainstReference(bare);
+        printReferenceLaws(lambda < 1.0 ? "hits.small" : "hits.large", r);
+        std::printf("hits %.2f: the lamp excess %.4f %%, the floor %.3f; with no hits plane OUTSIDE %.4f %% (bar %.4f)\n",
+                    lambda, r.lampExcess, r.hitsFloor, b.outside, b.outsideBar);
+        if (lambda < 1.0) {
+            check(r.outsideRefused && r.outsideWhy == "lamp hits under the floor",
+                  "hits 0.05: OUTSIDE refused by name (lamp hits under the floor)");
+            check(r.biasOk(), "hits 0.05: BIAS still judged, and passes (the estimate is unbiased)");
+            check(!b.outsideOk(), "hits 0.05: with the floor removed OUTSIDE reads red (the control)");
+            check(lambda < r.hitsFloor, "hits 0.05: under the derived floor");
+        } else {
+            check(!r.outsideRefused && r.outsideOk(), "hits 400: above the floor, OUTSIDE judged and passes");
+            check(lambda > r.hitsFloor, "hits 400: above the derived floor");
+        }
+    }
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -500,7 +647,8 @@ int main(int argc, char **argv)
     const bool byRow = argc == 3 && std::strcmp(argv[1], "--row") == 0;
     const bool byArm = argc == 3 && std::strcmp(argv[1], "--arm") == 0;
     if (!byRow && !byArm) {
-        std::printf("usage: test_reference_law --row terms|key|correlated|correlatedwide|cards|frozen|skew "
+        std::printf("usage: test_reference_law --row terms|key|correlated|correlatedwide|cards|frozen|skew|stripes|"
+                    "fireflies|hits "
                     "| --arm <arm>\n");
         return 2;
     }
@@ -512,6 +660,9 @@ int main(int argc, char **argv)
         ++ran;
         runArm(a, seed, byArm);
     }
+    if (byRow && std::strcmp(argv[2], "stripes") == 0) { rowStripes(); ++ran; }
+    if (byRow && std::strcmp(argv[2], "fireflies") == 0) { rowFireflies(); ++ran; }
+    if (byRow && std::strcmp(argv[2], "hits") == 0) { rowHits(); ++ran; }
     if (ran == 0) check(false, std::string(byRow ? "no row named " : "no arm named ") + argv[2]);
     if (byRow && std::strcmp(argv[2], "key") == 0) keyRules();
     if (byRow && std::strcmp(argv[2], "terms") == 0) tailRules();
