@@ -20,8 +20,8 @@ endforeach()
 
 # reference.material_parity.<light> (S0 a4; the design's § 6 "THE ONE MEASUREMENT") - THE RASTER's DIRECT LIGHT AGAINST
 # THE REFERENCE: a plane filling the view wears each of a twelve-material ladder (dielectric and metal, roughness 0.1 /
-# 0.5 / 0.9, albedo light and dark) under ONE light of the row's type (a directional, and a point and a spot as their
-# sized spheres); the raster's linear radiance (GI off, no reflection, a black sky, shadows on, no occluder) against the
+# 0.5 / 0.9, albedo light and dark) under ONE light of the row's type (a directional, a point and a spot as their
+# sized spheres, a rect area light); the raster's linear radiance (GI off, no reflection, a black sky, shadows on, no occluder) against the
 # reference's emit + direct_d + direct_s by the one law: the bias over the ladder within 1 % + its own error, each
 # channel; each material's numbers printed; a control (the reference without direct_s) outside the bar.
 # test_reference_material_parity.cpp derives each part. One light type a row.
@@ -35,7 +35,7 @@ target_compile_definitions(test_reference_material_parity PRIVATE
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_reference_material_parity PRIVATE JahshakaEngine)
 add_dependencies(test_reference_material_parity JahshakaEngineMedia)
-foreach(_light directional point spot)
+foreach(_light directional point spot rect)
   jah_gpu_row(reference.material_parity.${_light} CLASS engine FRAMES 49 COMMAND test_reference_material_parity ${_light}
            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
   set_tests_properties(reference.material_parity.${_light} PROPERTIES TIMEOUT 60 LABELS "reference")
