@@ -13,6 +13,11 @@
 //                CONTROL - the key is not a value that differs every time). The lamp's 1 cm sphere is met by ~0.3 BRDF
 //                draws a pixel: UNDER THE HIT-COUNT FLOOR (referencelaw.h), so OUTSIDE is refused by that name and
 //                every law judged holds (PHOTON-S0R).
+//   term       - `reference compare furnace direct_d`: the engine has no picture of a direct term alone (its picture of
+//                a term is its own term view: whole, indirect_d the Diffuse view, indirect_s the Reflections view) -
+//                REFUSED by name (PHOTON-S0S).
+//   environment- the take's header with another driver (`elsewhere`), compared: REFUSED by name ("another
+//                environment": a take is the truth of the driver and card it was traced on; PHOTON-S0S).
 //   unconverged- `reference take tight se 0.01 cap 32` - 0.01 codes needs ~2,500 x 50^2 paths a pixel, 32 batches give
 //                2,048: REFUSED by name ("unconverged"), and no file stored.
 //   stale      - the lamp moved 0.3 m (one frame drawn), `reference compare furnace whole self`: the light rows moved,
@@ -39,6 +44,8 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 using namespace jahshaka::engine;
@@ -151,6 +158,22 @@ int main(int argc, char **argv)
               (self.outsideWhy.empty() || self.outsideWhy == "lamp hits under the floor"),
           "self: bias %.6g %% and outside %.6g %% exactly 0, every judged law held (OUTSIDE: %s)", self.bias, self.outside,
           self.outsideWhy.empty() ? "judged" : self.outsideWhy.c_str());
+    // term: the engine has no picture of a direct term alone - refused by name before any take of the view
+    const lab::ReferenceOutcome direct = run(ctx, "reference compare furnace direct_d");
+    CHECK(direct.refused && direct.why.find("no picture of direct_d") != std::string::npos,
+          "term: direct_d has no engine picture of its own, refused by name (%s)", direct.why.c_str());
+    // environment: the same take with another driver in its header, compared - refused by name, never judged
+    {
+        std::ifstream in(dir + "/furnace.jref", std::ios::binary);
+        std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        const size_t at = bytes.find("\ndriver ");
+        const size_t end = at == std::string::npos ? at : bytes.find('\n', at + 1);
+        if (end != std::string::npos) bytes.replace(at, end - at, "\ndriver another-driver");
+        std::ofstream(dir + "/elsewhere.jref", std::ios::binary | std::ios::trunc) << bytes;
+        const lab::ReferenceOutcome other = run(ctx, "reference compare elsewhere whole self");
+        CHECK(end != std::string::npos && other.refused && other.why.find("another environment") != std::string::npos,
+              "environment: a take of another driver refused by name (%s)", other.why.c_str());
+    }
     // unconverged
     const lab::ReferenceOutcome tight = run(ctx, "reference take tight se 0.01 cap 32");
     CHECK(tight.refused && tight.why.find("unconverged") != std::string::npos && !std::filesystem::exists(dir + "/tight.jref"),
@@ -172,6 +195,7 @@ int main(int argc, char **argv)
     const lab::ReferenceOutcome skyTaken = run(ctx, "reference take sky se 1 cap 512");
     CHECK(!skyTaken.refused && std::filesystem::exists(dir + "/sky.jref"), "sky: converged and stored (%s)",
           skyTaken.why.c_str());
+    enginetest::frames(e, 2);   // (the control's frames: the key is read again two frames on)
     const lab::ReferenceOutcome skySelf = run(ctx, "reference compare sky whole self");
     CHECK(!skySelf.refused, "sky: the atmosphere's key holds from frame to frame - judged, not refused (%s)",
           skySelf.why.c_str());

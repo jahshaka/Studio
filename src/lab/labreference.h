@@ -9,8 +9,10 @@
 // <non-finite> <strays> <sky escapes>`, `end` - then the doubles, little-endian: the pure mask (w x h x cameras bytes),
 // then for each term in ReferenceTerm's order its mean, its SE and its EVEN half (w x h x cameras x 3 doubles each; the
 // odd half is 2 x mean - even: B is even), then the LAMP HITS (w x h x cameras doubles: ReferenceAnswer::lampHits, the
-// hit-count floor's lambda). A stored take answers only the scene its key was taken of; a take of another version is
-// refused by name, never read (`jref 1` had no hits).
+// hit-count floor's lambda). `jref 3` adds THE ENVIRONMENT it was traced in, `driver <version>` and `gpu <ids>` (a record's
+// input includes its environment: CODING_RULES § 5) - a comparison on another driver or card is refused by name. A stored
+// take answers only the scene its key was taken of, on the environment it names; a take of another version is refused by
+// name, never read (`jref 2` named no environment, `jref 1` had no hits).
 #pragma once
 
 #include "labcommands.h"
@@ -18,12 +20,15 @@
 #include <functional>
 #include <string>
 
-namespace jahshaka { namespace engine { class Engine; class Scene; class View; } }
+namespace jahshaka { namespace engine { class Engine; class Scene; class View; enum class PhotonView; } }
 
 namespace lab {
 
 /// What a verb runs against: the engine, the scene the view draws, the view (its camera and its radiance), the picture's
-/// size, the folder takes live in (<data root>/reference), and the lab's frame (n frames drawn: the takes' gap).
+/// size, the folder takes live in (<data root>/reference), the lab's frame (n frames drawn: the takes' gap), and THE
+/// TERM's VIEW: shows the engine's own picture of a term (Scene::setPhotonView) and, when that switched the view, rests
+/// the scene again (the switch rebuilds the chain: its histories restart) - false (the reason printed) when it cannot;
+/// empty: no term but the one the view shows already can be judged.
 struct ReferenceContext {
     jahshaka::engine::Engine *engine = nullptr;
     jahshaka::engine::Scene *scene = nullptr;
@@ -31,7 +36,20 @@ struct ReferenceContext {
     unsigned width = 0, height = 0;
     std::string dir;
     std::function<void(int)> frames;
+    std::function<bool(jahshaka::engine::PhotonView)> showTerm;
 };
+
+/// THE ENVIRONMENT a take is traced in (labreference.h THE FILE, jref 3): the device's driver version as the engine reads
+/// it (DeviceInfo::driverVersion) and every display-class PCI device's `vendor:device subvendor:subdevice` (sysfs, in bus
+/// order: the records' own card field, scripts/gate_runlog.py _gpu) - "?" where one cannot be read, never equal.
+struct ReferenceEnvironment {
+    std::string driver, gpu;
+    bool operator==(const ReferenceEnvironment &o) const
+    {
+        return driver == o.driver && gpu == o.gpu && driver != "?" && gpu != "?";
+    }
+};
+ReferenceEnvironment referenceEnvironment(const jahshaka::engine::Engine &engine);
 
 /// What a verb answered: done (a take stored, a comparison judged - its laws may still fail), or REFUSED with the reason
 /// (an unconverged take, a missing file, a stale key, a refused scene...); `laws` whether every law it JUDGED held;

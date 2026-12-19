@@ -1588,6 +1588,10 @@ VERBS = {"submit": submit, "wait": wait, "result": result, "status": status, "ca
 
 def main(argv):
     if argv[:1] == ["serve"]:
+        # THE REFEREE's STORE (PHOTON-S0S, the lead's ruling 2026-12-19): the box's stored reference takes, beside its other
+        # local stores, INJECTED into every job's commands - the reference measure rows read it only through this variable
+        # (tests/reference/reference_measure.sh; CODING_RULES § 6: a test never reads the live box)
+        os.environ.setdefault("JAH_REFERENCE_STORE", local.path("reference", lead=LEAD))
         return Service(spool()).serve()
     if argv[:1] in (["-h"], ["--help"]):   # (the agents' usage: job.sh --help)
         print(__doc__)

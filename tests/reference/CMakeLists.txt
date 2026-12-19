@@ -44,3 +44,29 @@ foreach(_light directional point spot rect)
            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
   set_tests_properties(reference.material_parity.${_light} PROPERTIES TIMEOUT 60 LABELS "reference")
 endforeach()
+
+# reference.<scene>.<term> (S0 b1; the lead's ruling of 2026-12-19, "HOW THE REFEREE JUDGES PHOTON") - PHOTON's BASELINE
+# AGAINST THE REFEREE, as MEASURE rows (label `measure`: the full check and on demand, never gating a landing): the
+# environment at its stop, 256 x 256, the engine's own picture of the term (whole, indirect_d: the Diffuse view,
+# indirect_s: the Reflections view) at rest, against the box's STORED take (tests/reference/reference_takes.sh, a `card`
+# job; the store injected as JAH_REFERENCE_STORE) by the one law - the LAW triple bias / outside / structure per channel
+# printed. Each LAW outside its bar is a (finding) in the lead repo's SPECS/OPEN_REDS.md naming the row and the stage that
+# rebuilds its part (S3 the cards, S5 the gather, S6 the reflection); that stage turns its row into a gating one (E2).
+# photon-room: the matte closed-form room (diffuse); flat-mirror: its shell with a roughness-0 mirror and a checker floor.
+# reference_measure.sh derives each step.
+if(TARGET jahlab)
+  # the frames each draws, measured (spikes/photon-s0s/m1): photon-room rests in 291 + 2 (the float readback) + 100 (the
+  # takes 5 x the gather's history 10 apart); flat-mirror: not yet measured (its take does not converge: the report)
+  set(_frames_photon_room FRAMES 393)
+  foreach(_scene "photon-room;photon_room" "flat-mirror;flat_mirror")
+    list(GET _scene 0 _env)
+    list(GET _scene 1 _file)
+    foreach(_term whole indirect_d indirect_s)
+      jah_gpu_row(reference.${_file}.${_term} CLASS engine ${_frames_${_file}}
+          COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/reference_measure.sh $<TARGET_FILE:jahlab>
+                  ${CMAKE_CURRENT_BINARY_DIR}/work/${_file}.${_term} ${_env} ${_file} ${_term})
+      set_tests_properties(reference.${_file}.${_term} PROPERTIES TIMEOUT 60 LABELS "measure;reference")
+      jah_builds(none ROWS reference.${_file}.${_term})   # (jahlab, its command's binary, alone)
+    endforeach()
+  endforeach()
+endif()

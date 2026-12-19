@@ -1,13 +1,17 @@
 #include "labreference.h"
 
 #include "jahshaka/engine/Engine.h"
+#include "jahshaka/engine/Config.h"
 #include "jahshaka/engine/GiStatus.h"
+#include "jahshaka/engine/Overlay.h"
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Reference.h"
 #include "src/referee/displaycode.h"
 #include "src/referee/referencelaw.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -33,9 +37,10 @@ struct Take {
     std::vector<uint8_t> pure;
     std::vector<double> mean[kTerms], se[kTerms], even[kTerms];
     std::vector<double> hits;   ///< the expected BRDF lamp hits a pixel (ReferenceAnswer::lampHits)
+    ReferenceEnvironment env;   ///< the driver and the card it was traced on
 };
 
-constexpr int kJrefVersion = 2;
+constexpr int kJrefVersion = 3;
 
 std::string takePath(const ReferenceContext &ctx, const std::string &file)
 {
@@ -99,7 +104,7 @@ bool writeTake(const std::string &path, const Take &t)
     f << "jref " << kJrefVersion << "\nkey " << t.key << "\nsize " << t.width << ' ' << t.height << "\ncameras " << t.cameras << "\nbatches "
       << t.batches << "\nsamples " << t.samples << "\nseed " << t.seed << "\ntarget " << t.target << "\nconverged "
       << t.converged << "\ncounts " << t.counts[0] << ' ' << t.counts[1] << ' ' << t.counts[2] << ' ' << t.counts[3]
-      << "\nend\n";
+      << "\ndriver " << t.env.driver << "\ngpu " << t.env.gpu << "\nend\n";
     f.write(reinterpret_cast<const char *>(t.pure.data()), std::streamsize(t.pure.size()));
     for (size_t k = 0; k < kTerms; ++k)
         for (const std::vector<double> *v : { &t.mean[k], &t.se[k], &t.even[k] })
@@ -128,10 +133,14 @@ bool readTake(const std::string &path, Take &t, std::string &why)
         else if (w == "target") in >> t.target;
         else if (w == "converged") in >> t.converged;
         else if (w == "counts") in >> t.counts[0] >> t.counts[1] >> t.counts[2] >> t.counts[3];
-        else if (w == "end") { ended = true; break; }
+        else if (w == "driver" || w == "gpu") {   // the rest of the line (a card's ids hold spaces)
+            std::string v;
+            std::getline(in >> std::ws, v);
+            (w == "driver" ? t.env.driver : t.env.gpu) = v;
+        } else if (w == "end") { ended = true; break; }
     }
     const size_t pixels = size_t(t.width) * t.height * t.cameras;
-    if (!magic || !ended || !pixels) {
+    if (!magic || !ended || !pixels || t.env.driver.empty() || t.env.gpu.empty()) {
         why = path + " is not a jref " + std::to_string(kJrefVersion) + " take (another version is taken again, never read)";
         return false;
     }
@@ -228,6 +237,69 @@ ReferenceOutcome judge(const std::string &name, unsigned w, unsigned h, const un
     return o;
 }
 
+/// THE ENGINE's PICTURE OF A TERM (the lead's ruling, PHOTON-S0S: a term is judged against that term, never against the
+/// whole picture): `whole` the picture itself (PhotonView::Off), `indirect_d` THE OPAQUE SURFACES' indirect diffuse alone
+/// (PhotonView::Diffuse), `indirect_s` their specular environment alone (PhotonView::Reflections) - each the one lighting
+/// text's own term, written before the tonemap the HDR readback reads (Overlay.h). emit, direct_d and direct_s have no
+/// picture of their own in the engine: REFUSED by name (the raster's direct light is judged by reference.material_parity).
+bool showTerm(const ReferenceContext &ctx, const std::string &term, std::string &why)
+{
+    PhotonView v;
+    if (term == "whole") v = PhotonView::Off;
+    else if (term == "indirect_d") v = PhotonView::Diffuse;
+    else if (term == "indirect_s") v = PhotonView::Reflections;
+    else { why = "the engine has no picture of " + term + " alone (its direct light: reference.material_parity)"; return false; }
+    // (PublishedFrame::photonViewRefusals is not read: it speaks of the PRESENTED overlay - an offscreen view is erased from
+    // its list, OgrePhotonView.cpp:230 - while the term is written on the view's own chain, ChainDesc::photonTerm)
+    if (!ctx.showTerm) {
+        why = "no term view here (the context shows none): only `self` compares";
+        return false;
+    }
+    if (!ctx.showTerm(v)) { why = "the engine's picture of " + term + " was not shown and rested"; return false; }
+    return true;
+}
+
+/// THE HIT-COUNT FLOOR AT THE TAKE (referencelaw.h OUTSIDE: "below it more paths"), SAID, never a refusal here (a take
+/// under it still judges BIAS and STRUCTURE; every comparison of it refuses OUTSIDE by name): the law's test on the take's
+/// own pure pixels, at k = 3 with P the Gaussian tail 2 Phi(-3) = 0.27 % (the comparison's pooled tail is P at its noise;
+/// at B >= 32 batches within 0.01 % of it): the mean over the pure pixels of the hits' Poisson tail over P, against the
+/// allowance k sqrt(P (1 - P) / n). Under it (`LAB REFERENCE hits UNDER THE FLOOR`), the least multiple s of the paths
+/// (lambda scales with them) that brings it inside is NAMED - the stored takes' script (tests/reference/
+/// reference_takes.sh) refuses such a take by that line.
+void hitsForecast(const ReferenceAnswer &a, const ReferenceCommand &cmd)
+{
+    constexpr double k = 3.0;
+    const double P = std::erfc(k / std::sqrt(2.0));
+    std::vector<double> lambda;
+    for (size_t i = 0; i < a.pure.size() && i < a.lampHits.size(); ++i)
+        if (a.pure[i]) lambda.push_back(a.lampHits[i]);
+    if (lambda.empty()) return;   // no pure pixel: the comparison refuses on its own
+    const double allowance = k * std::sqrt(P * (1.0 - P) / double(lambda.size()));
+    const auto excess = [&](double s) {
+        double e = 0.0;
+        for (double l : lambda) e += std::max(enginetest::poissonTwoSidedTail(s * l, k) - P, 0.0);
+        return e / double(lambda.size());
+    };
+    double least = -1.0;
+    for (double l : lambda)
+        if (l > 0.0 && (least < 0.0 || l < least)) least = l;
+    const double e1 = excess(1.0);
+    std::printf("LAB REFERENCE hits: the least %.3g a pure pixel a lamp reaches, the tail over P %.4f %% (allowance %.4f %%)\n",
+                least, 100.0 * e1, 100.0 * allowance);
+    if (e1 > allowance) {
+        double s = 0.0;
+        for (int j = 1; j <= 64 && s == 0.0; ++j)
+            if (excess(std::pow(2.0, j / 4.0)) <= allowance) s = std::pow(2.0, j / 4.0);
+        const double paths = double(a.batches) * a.samplesPerBatch;
+        if (s > 0.0)
+            std::printf("LAB REFERENCE hits UNDER THE FLOOR: %.0f paths a pixel need %.3gx - about %.0f (`paths %u`)\n", paths,
+                        s, std::ceil(s * paths), unsigned(std::ceil(s * cmd.paths)));
+        else
+            std::printf("LAB REFERENCE hits UNDER THE FLOOR past 65536x the paths: OUTSIDE cannot be judged on this view\n");
+    }
+    std::fflush(stdout);
+}
+
 ReferenceOutcome take(const ReferenceContext &ctx, const ReferenceCommand &cmd)
 {
     if (cmd.eye != "left") return refused("eye " + cmd.eye + ": a stereo view's eyes are S0 (e)'s read; this view is mono");
@@ -235,6 +307,7 @@ ReferenceOutcome take(const ReferenceContext &ctx, const ReferenceCommand &cmd)
     std::string why;
     if (!viewQuestion(ctx, ctx.width, ctx.height, q, why)) return refused(why);
     q.batches = cmd.cap;
+    q.samplesPerBatch = cmd.paths;
     q.seTargetCodes = cmd.se;
     q.key = true;
     ReferenceAnswer a;
@@ -249,6 +322,7 @@ ReferenceOutcome take(const ReferenceContext &ctx, const ReferenceCommand &cmd)
                       100.0 * kReferenceConvergedShare);
         return refused(s);
     }
+    hitsForecast(a, cmd);
     t.width = a.width;
     t.height = a.height;
     t.cameras = a.cameras;
@@ -268,10 +342,12 @@ ReferenceOutcome take(const ReferenceContext &ctx, const ReferenceCommand &cmd)
         t.even[k] = a.evenMean[k];
     }
     t.hits = a.lampHits;
+    t.env = referenceEnvironment(*ctx.engine);
     const std::string path = takePath(ctx, cmd.file);
     if (!writeTake(path, t)) return refused("take " + cmd.file + ": " + path + " could not be written");
-    std::printf("LAB REFERENCE TAKE %s key %s size %ux%u batches %u of %u paths, %.3f %% of the pure pixels at %g codes\n",
-                path.c_str(), t.key.c_str(), t.width, t.height, t.batches, t.samples, 100.0 * t.converged, cmd.se);
+    std::printf("LAB REFERENCE TAKE %s key %s size %ux%u batches %u of %u paths (%u paths a pixel), %.3f %% of the pure "
+                "pixels at %g codes; driver %s gpu %s\n", path.c_str(), t.key.c_str(), t.width, t.height, t.batches,
+                t.samples, t.batches * t.samples, 100.0 * t.converged, cmd.se, t.env.driver.c_str(), t.env.gpu.c_str());
     std::fflush(stdout);
     return ReferenceOutcome();
 }
@@ -289,6 +365,11 @@ ReferenceOutcome compare(const ReferenceContext &ctx, const ReferenceCommand &cm
     Take t;
     std::string why;
     if (!readTake(takePath(ctx, cmd.file), t, why)) return refused("compare " + cmd.file + ": " + why);
+    // THE ENVIRONMENT: a take is the truth of the driver and the card it was traced on, as every card record is
+    const ReferenceEnvironment here = referenceEnvironment(*ctx.engine);
+    if (!(t.env == here))
+        return refused("compare " + cmd.file + ": another environment - the take's driver " + t.env.driver + " gpu " +
+                       t.env.gpu + ", this run's driver " + here.driver + " gpu " + here.gpu + " (take it again here)");
     // THE LIVE KEY: the same question asked of the scene now (its size and seed the take's, the view's camera now)
     std::string liveKey;
     ReferenceQuestion q;
@@ -306,7 +387,7 @@ ReferenceOutcome compare(const ReferenceContext &ctx, const ReferenceCommand &cm
         for (std::vector<double> &e : takes) e = t.mean[k];
     } else if (liveKey == t.key) {   // the view's takes only for a comparison that can stand
         ImageF img[3];
-        if (!engineTakes(ctx, img, why)) return refused("compare " + cmd.file + ": " + why);
+        if (!showTerm(ctx, cmd.term, why) || !engineTakes(ctx, img, why)) return refused("compare " + cmd.file + ": " + why);
         for (int j = 0; j < 3; ++j) {
             if (img[j].width != t.width || img[j].height != t.height)
                 return refused("compare " + cmd.file + ": the view's picture is " + std::to_string(img[j].width) + "x" +
@@ -322,7 +403,8 @@ ReferenceOutcome compare(const ReferenceContext &ctx, const ReferenceCommand &cm
         if (cmd.region[2] > t.width || cmd.region[3] > t.height) return refused("compare: the region lies outside the take");
         std::memcpy(r, cmd.region, sizeof r);
     }
-    return judge(cmd.file + "." + cmd.term, t.width, t.height, r, t.batches, t.mean[k], t.se[k], t.even[k], t.pure, t.hits,
+    // the LAW lines' name: the take's own (a stored take named by its path: its stem, ref.<scene>.<term>.<c>.*)
+    return judge(std::filesystem::path(cmd.file).stem().string() + "." + cmd.term, t.width, t.height, r, t.batches, t.mean[k], t.se[k], t.even[k], t.pure, t.hits,
                  takes, t.key, liveKey);
 }
 
@@ -331,6 +413,7 @@ ReferenceOutcome region(const ReferenceContext &ctx, const ReferenceCommand &cmd
     if (cmd.region[2] > ctx.width || cmd.region[3] > ctx.height) return refused("region: it lies outside the picture");
     ReferenceQuestion q;
     std::string why;
+    if (!showTerm(ctx, cmd.term, why)) return refused("region: " + why);
     if (!viewQuestion(ctx, ctx.width, ctx.height, q, why)) return refused(why);
     const unsigned *g = cmd.region;
     q.camera[0] = referenceRegionCamera(q.camera[0], ctx.width, ctx.height, g[0], g[1], g[2], g[3]);
@@ -367,6 +450,35 @@ ReferenceOutcome region(const ReferenceContext &ctx, const ReferenceCommand &cmd
 }
 
 }   // namespace
+
+ReferenceEnvironment referenceEnvironment(const Engine &engine)
+{
+    ReferenceEnvironment e;
+    e.driver = engine.deviceInfo().driverVersion;
+    if (e.driver.empty()) e.driver = "?";
+    // every display-class PCI device (class 0x03xxxx) in bus order, as the records' card field names it
+    std::vector<std::string> devices;
+    std::error_code ec;
+    for (const auto &d : std::filesystem::directory_iterator("/sys/bus/pci/devices", ec)) devices.push_back(d.path().string());
+    std::sort(devices.begin(), devices.end());
+    const auto word = [](const std::string &path) {
+        std::ifstream f(path);
+        std::string w;
+        f >> w;
+        return w.size() > 2 ? w.substr(2) : std::string();   // "0x10de" -> "10de"
+    };
+    for (const std::string &d : devices) {
+        std::ifstream c(d + "/class");
+        std::string cls;
+        c >> cls;
+        if (cls.compare(0, 4, "0x03") != 0) continue;
+        const std::string ids = word(d + "/vendor") + ":" + word(d + "/device") + " " + word(d + "/subsystem_vendor") + ":" +
+                                word(d + "/subsystem_device");
+        e.gpu += (e.gpu.empty() ? "[" : ";[") + ids + "]";
+    }
+    if (e.gpu.empty()) e.gpu = "?";
+    return e;
+}
 
 ReferenceOutcome runReference(const ReferenceContext &ctx, const ReferenceCommand &cmd)
 {

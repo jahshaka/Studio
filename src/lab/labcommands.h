@@ -93,6 +93,7 @@ struct ReferenceCommand {
     std::string file;
     double se = 0.5;
     unsigned cap = 1024;
+    unsigned paths = 64;   ///< a take's paths a pixel a batch (ReferenceQuestion::samplesPerBatch): the hit floor's lever
     std::string eye = "left";
     std::string term = "whole";
     bool hasRegion = false;

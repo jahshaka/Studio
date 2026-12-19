@@ -1603,6 +1603,14 @@ bool Session::exec(const Command &c)
         ok = stillness(c);
     } else if (c.verb == "lamp") {
         ok = lamp(c);
+    } else if (c.verb == "fog") {
+        // THE LAB WORLD's HEIGHT FOG (labscene.cpp's world; the document's, pushed by the mirror on the next frame)
+        ok = a0 == "off" || a0 == "on";
+        if (!ok) labFail("LAB REFUSED fog '%s' (off | on)\n", a0.c_str());
+        else {
+            mDoc->heightFog.enabled = a0 == "on";
+            std::printf("LAB FOG %s\n", a0.c_str());
+        }
     } else if (c.verb == "sky") {
         ok = sky(c);
     } else if (c.verb == "routes") {
@@ -1622,6 +1630,7 @@ bool Session::exec(const Command &c)
             labFail("LAB REFUSED photon '%s'\n", a0.c_str());
         } else {
             mScene->setPhotonView(PhotonView(mode));
+            mPhotonView = mode;
             std::printf("LAB PHOTON %s\n", a0.c_str());
         }
     } else if (c.verb == "hdr") {
@@ -1646,6 +1655,13 @@ bool Session::exec(const Command &c)
         ctx.height = vf.height;
         ctx.dir = verbFile("reference");
         ctx.frames = [this](int n) { renderFrames(n); };
+        // THE TERM's VIEW: the `photon` verb's own line, then the scene rested again (the switch restarts the chain's
+        // histories) - both said in the run's output as any script line is
+        ctx.showTerm = [this](PhotonView v) {
+            if (int(v) == mPhotonView) return true;
+            const std::string name = v == PhotonView::Diffuse ? "diffuse" : v == PhotonView::Reflections ? "reflections" : "off";
+            return execLine("photon " + name, "reference") && execLine("rest", "reference");
+        };
         const ReferenceOutcome out = ok ? runReference(ctx, rc) : ReferenceOutcome{true, why, false};
         ok = !out.refused && out.laws && out.outsideWhy.empty();
         if (!ok)

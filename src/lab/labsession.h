@@ -166,6 +166,7 @@ private:
     bool mPlaying = false;   ///< `play on`: the document's clock advances one fixed step a frame
     bool mReflectOff = false;   ///< `reflections off`: PostFxDesc::ssr 0 (an A/B's arm)
     bool mHdrReadback = false;   ///< `cardat` turned the view's float readback on (PostFxDesc::hdrReadback)
+    int mPhotonView = 0;         ///< the `photon` verb's last view (PhotonView; 0 Off): the term a comparison is shown
     bool mQuit = false;
     int mExit = 0;
     RouteSet mRoutesDeclared;     ///< the `routes` verb's declaration (judged after each frame while pending)

@@ -133,6 +133,10 @@ const std::vector<VerbDoc> &verbs()
           "judged after the NEXT frame drawn against that frame's own record (the inspect door and the published "
           "GiStatus - enginetest::requireRoutes' doors); prints LAB ROUTES ... ok, or LAB FAILED routes and the run "
           "ends with exit 1" },
+        { "fog", "fog off|on", 1, 1,
+          "THE LAB WORLD's HEIGHT FOG (labscene.cpp: every environment's world carries one) off or on in the document; the "
+          "mirror pushes it on the next frame. The referee traces no fog and refuses a fogged scene by name (PHOTON-S0S: "
+          "the reference measure rows judge their scene with it off)" },
         { "sky", "sky brightness <v> | sky rayleigh <v>", 2, 2,
           "THE SKY's DIALS (PHOTON-7-9A, the sky-invariance row's levers): the realistic sky's skyBrightness (Unreal's "
           "sky luminance factor: the sky's pixels, the Sky Light, reflections, the aerial in-scatter - never the sun) or "
@@ -216,15 +220,22 @@ const std::vector<VerbDoc> &verbs()
           "view handed over DETACHED: the script binds its own scene, engine.view.setScene; it drives that view, never "
           "destroys it). A run's scenes and views END WITH ITS HOST - at the next run, `js clear` or the lab's end: Run "
           "pressed twice starts clean" },
-        { "reference", "reference take <file> [se <codes>] [cap <batches>] [eye left|right|both] | reference compare <file> "
-          "[term] [region x0,y0,x1,y1] [self] | reference region x0,y0,x1,y1 [term] [batches]", 2, 8,
+        { "reference", "reference take <file> [se <codes>] [cap <batches>] [paths <n>] [eye left|right|both] | reference "
+          "compare <file> [term] [region x0,y0,x1,y1] [self] | reference region x0,y0,x1,y1 [term] [batches]", 2, 10,
           "THE REFEREE (PHOTON-REBUILD S0 a5; Scene::reference, a plain path tracer over the scene's own structure, "
-          "materials and lights, through the view's camera): `take` traces the view's picture until 99 % of its pure "
+          "materials and lights, through the view's camera): `take` traces the view's picture in batches of `paths` paths "
+          "a pixel (default 64, at most 4096) until 99 % of its pure "
           "pixels hold their SE at or under `se` display codes (default 0.5) or `cap` batches (default 1024) and stores it "
-          "as <data-root>/reference/<file>.jref with its KEY (sha256 of every content it depends on: the material and light "
-          "rows, the sky, the instances' transforms and geometry, the cameras, the size, the kernel's SPIR-V, the seed) - "
-          "an unconverged take is REFUSED, never stored; `compare` rebuilds the key from the LIVE scene (a missing file or a "
-          "stale key REFUSED by name) and judges the view's radiance (three takes 5 x the gather's published history "
+          "as <data-root>/reference/<file>.jref (an absolute <file>: that path) with its KEY (sha256 of every content it "
+          "depends on: the material and light "
+          "rows, the sky, the instances' transforms and geometry, the cameras, the size, the kernel's SPIR-V, the seed) and "
+          "its ENVIRONMENT (the driver, the card's PCI ids) - "
+          "an unconverged take is REFUSED, never stored; a take whose sized lamps' BRDF hits are under the hit-count floor "
+          "(src/referee/referencelaw.h: its comparisons refuse OUTSIDE) is said so with the paths a pixel it needs; `compare` rebuilds the key from the LIVE scene (a missing file, a stale key or a take of another "
+          "environment REFUSED by name), shows the engine's own picture of the term (Scene::setPhotonView: whole the "
+          "picture, indirect_d the Diffuse view, indirect_s the Reflections view; a switch rests the scene again; emit and "
+          "direct_* have no engine picture of their own: REFUSED) and judges its radiance (three takes 5 x the gather's "
+          "published history "
           "apart; `self`: the take against itself, the plumbing's zero) against it over the pure pixels of the region "
           "(default the whole picture), per channel: the LAW lines ref.<file>.<term>.<r|g|b>.bias / .outside / .null / "
           ".structure / .se_ref / .pure, and .hits / .hits_floor where a sized lamp is met (src/referee/referencelaw.h, the "
@@ -633,11 +644,14 @@ bool parseReference(const std::vector<std::string> &words, ReferenceCommand &out
             } else if (k == "cap") {
                 if (!whole(v, 32, 1 << 20, n)) return false;
                 out.cap = unsigned(n);
+            } else if (k == "paths") {
+                if (!whole(v, 1, 4096, n)) return false;   // ReferenceQuestion::samplesPerBatch's range
+                out.paths = unsigned(n);
             } else if (k == "eye") {
                 if (v != "left" && v != "right" && v != "both") { error = "eye '" + v + "' is not left, right or both"; return false; }
                 out.eye = v;
             } else {
-                error = "'" + k + "' is not se, cap or eye";
+                error = "'" + k + "' is not se, cap, paths or eye";
                 return false;
             }
             i += 2;
