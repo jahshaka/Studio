@@ -409,6 +409,19 @@ jah_gpu_row(gi.tiers_reflection_mean CLASS engine FRAMES 600
 set_tests_properties(gi.tiers_reflection_mean PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_builds(jahengine ROWS gi.tiers_one_reflection gi.tiers_reflection_mean)   # jahengine --script <row>.js (the scripts read from the source tree)
 
+# gi.converged_bound (PHOTON-S2 (b)) — "CONVERGED" IS EVERY PART AT ITS CAP, COUNTED IN FRAMES (GiStatus::converged,
+# OgreScene::stepConverged): a closed room with a glossy floor, a point lamp and an area lamp (the stores, the gather, the
+# reflection and area visibility all live) reads converged within T_s + the largest cap + the SMAA's bound of its start,
+# false on every frame inside the gather's cap after the lamp's change and inside the larger of the reflection's window
+# and area visibility's n^2 after a camera move, and true again within the bound; CONTROL: the lamp toggled every 8
+# frames reads it 0 times in 240 (converged_bound.js says the derivation and the red-once). One view, 160 x 96; ~470
+# frames (the row prints its count).
+jah_gpu_row(gi.converged_bound CLASS engine FRAMES 470
+         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/converged_bound.js" --name gi.converged_bound
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(gi.converged_bound PROPERTIES TIMEOUT 60 LABELS "engine")
+jah_builds(jahengine ROWS gi.converged_bound)   # jahengine --script converged_bound.js (the script read from the source tree)
+
 # gi.back_face_blocks (GATHER-TRUTH-1 stage 9b; the architect's back-face law) — THE BACK OF A ONE-SIDED SURFACE IS THE
 # INSIDE OF A SOLID: it blocks and answers no light in every reader (jah_rq_hit_radiance.glsl jahHitIsBack, one test). A
 # closed room whose +z wall is one emissive one-sided quad facing OUT: (1) the room reads the codes of the same room with

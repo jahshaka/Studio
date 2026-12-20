@@ -130,6 +130,7 @@ void casesStatus(Fixture &f)
     tableLaws<PublishedEngineFrame::FrameError>("PublishedEngineFrame::FrameError");
     tableLaws<PublishedEngineFrame::Refusal>("PublishedEngineFrame::Refusal");
     tableLaws<GiStatus>("GiStatus");
+    tableLaws<GiConvergedPart>("GiConvergedPart");
     tableLaws<GiStatus::CascadeStatus>("GiStatus::CascadeStatus");
     tableLaws<GatherStatus>("GatherStatus");
     tableLaws<GatherRestRecord>("GatherRestRecord");
