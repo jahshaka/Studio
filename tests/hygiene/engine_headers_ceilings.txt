@@ -30,13 +30,13 @@ lines Fwd.h 209
 fanout Fwd.h 3
 lines GiCards.h 415
 fanout GiCards.h 3
-lines GiGather.h 319
+lines GiGather.h 325
 fanout GiGather.h 6
 lines GiModes.h 138
 fanout GiModes.h 7
 lines GiParams.h 1068
 fanout GiParams.h 4
-lines GiStatus.h 656
+lines GiStatus.h 676
 fanout GiStatus.h 2
 lines GiVoxels.h 212
 fanout GiVoxels.h 0
