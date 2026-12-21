@@ -115,7 +115,7 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
         svc.call = lambda j, log, tree, spec, args, judge_declared=False: asked.append((j["kind"], judge_declared)) or ("PASS", [], 0)
         svc.build_phase = lambda *a: (None, [])
         svc.take = lambda j, w: j.update(tree_use=j.get("tree_use", 0) + 1) or True   # (the grant: its own use of the tree, the next)
-        svc.price_step = lambda *a, **k: (False, [])
+        svc.price_step = lambda *a, **k: []
         tips = {"studio": "s" * 40}
         with mock.patch.object(jobd, "tips", return_value=tips), mock.patch.object(jobd, "canon", side_effect=lambda p: p), \
                 mock.patch.object(jobd, "listed_specs", return_value=[{"spec": "LANE-X", "worktree": "/t"}]):
@@ -283,7 +283,7 @@ class AZeroPassIsNoVerdict(unittest.TestCase):
         rec = {"id": "x-2", "exit": 0, "mode": "code", "ran": 0, "served": 0, "selected": []}
         for proof in (False, True):
             self.assertEqual(jobs.test_verdict(0, rec, proof=proof),
-                             ("PASS", ["no row reached by the diff (the whole build and the six still decide a landing)"]))
+                             ("PASS", ["no row reached by the diff (the whole build still decides a landing)"]))
         self.assertEqual(jobs.land_turn("code-whole", 0, {"rec": rec}), (None, [], None))
 
     def test_a_call_that_answered_rows_is_not_judged_zero(self):

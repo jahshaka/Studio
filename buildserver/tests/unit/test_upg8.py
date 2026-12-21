@@ -1,5 +1,5 @@
 """SERVER-UPG-8 (1): THE LAND JOB FAILS EARLY - what a land job can know before its whole build and its check is judged at the
-first point it can be known, with no worker held (jobs.early_turn after the dry-run, the rebase and trunk-six; jobs.trunk_guard
+first point it can be known, with no worker held (jobs.early_turn after the dry-run and the rebase; jobs.trunk_guard
 before code-whole and the check). Fed inputs only - no box, no tree, no clock.
 Run: python3 -I -m unittest discover -s buildserver/tests/unit -v"""
 import atexit
@@ -23,8 +23,7 @@ if not os.environ.get("JAH_LOCAL_ROOT"):   # (a toy local root: never the box's)
 
 GREEN = {"id": "c0", "v": 2, "exit": 0, "reds": []}
 BASE = ["REFUSE", "base", "NOT A FAST-FORWARD in Studio - needs `spec.sh rebase TOY`"]
-MADE = (["REFUSE", "whole", "no `spec.sh test TOY --code --whole` at the tip"], ["REFUSE", "six", "THE SIX: no record at the tip"],
-        ["REFUSE", "feature-end", "THE FEATURE END: none at the tip"])
+MADE = (["REFUSE", "whole", "no `spec.sh test TOY --code --whole` at the tip"], ["REFUSE", "feature-end", "THE FEATURE END: none at the tip"])
 
 
 def dry(*objections):
@@ -61,7 +60,7 @@ class FailsEarly(unittest.TestCase):
         # control: the facts all clean (the rebase moved the lane, the gate again clean but for what a later step makes) - every
         # step in order, PASS
         ran, end = walk(dict(LANDED, **{"dry-run": (0, dry(BASE))}),
-                        {"dry-run": (0, {}), "rebase": (2, dict(MOVED, objections=list(MADE))), "trunk-six": (0, {"look": ""})})
+                        {"dry-run": (0, {}), "rebase": (2, dict(MOVED, objections=list(MADE)))})
         self.assertEqual(ran, list(jobs.LAND_STEPS))
         self.assertEqual(end[0], "PASS")
 
@@ -111,15 +110,6 @@ class FailsEarly(unittest.TestCase):
         head = jobs.early_turn("rebase", 2, dict(MOVED, objections=[warn, team]))[0]
         self.assertEqual(head, "REFUSED: PAPERWORK REFUSE team: " + team[2] + " - at the rebased tip, before any build")
 
-    def test_the_look_owed_is_said_once_the_trunk_six_exists(self):
-        # (REDS-C8's land job 20261208T015156.656703Z-3470479: LOOK OWED after a 49-min run; the dry-run's look leaves a trunk with no
-        # six at its tip to the check, and every landing leaves the next one so) after trunk-six: REFUSED, PAPERWORK, as the dry-run
-        owed = "LOOK OWED: B1, mover moved on the trunk with no pair - refs.sh look build"
-        ran, (head, body, state) = walk(early={"trunk-six": (0, {"look": owed, "log": "/s/l.out"})})
-        self.assertEqual(ran, ["dry-run", "rebase", "trunk-six"])
-        self.assertEqual((head, state), ("REFUSED: PAPERWORK REFUSE look: " + owed, None))
-        self.assertTrue(jobs.early_turn("trunk-six", 1, {"look": ""})[0].startswith("NO VERDICT"))
-
     def test_a_rebase_that_moved_nothing_is_not_judged_again(self):
         self.assertEqual(jobs.early_turn("rebase", 0, {"moved": False}), (None, [], None))
         self.assertTrue(jobs.early_turn("rebase", 2, {"moved": True})[0].startswith("NO VERDICT"))   # (no gate result)
@@ -129,7 +119,7 @@ class TheServiceAsksFirst(unittest.TestCase):
     """THE WIRING (jobd.Service.land with its spawn faked): each judgement copied forward is ASKED by the service with no worker -
     the verb's exit, its --json and its stdout fed - and ends the job there, the lane put back by `end`."""
 
-    def land(self, rebase_dry=0, gate=None, look="", held=True):
+    def land(self, rebase_dry=0, gate=None, held=True):
         S = tempfile.mkdtemp(prefix="upg8-spool-")
         self.addCleanup(shutil.rmtree, S, True)
         jobd.ensure(S)
@@ -171,11 +161,6 @@ class TheServiceAsksFirst(unittest.TestCase):
                 with open(cmd[cmd.index("--json") + 1], "w") as f:
                     json.dump(gate or {"objections": []}, f)
                 return Child(2 if (gate or {}).get("objections") else 0)
-            if "-c" in cmd and cmd[cmd.index("-c") + 1] == jobd.LOOK_PY:
-                L["asked"].append(("look", cmd[-2], cmd[-1]))
-                with open(out, "w") as f:
-                    f.write(look + "\n")
-                return Child()
             return Child()
         svc.spawn = spawn
         svc.take = lambda *a: True
@@ -191,8 +176,7 @@ class TheServiceAsksFirst(unittest.TestCase):
     def test_all_clean_lands(self):
         L = self.land()
         self.assertEqual(L["head"], "PASS")
-        self.assertEqual(L["asked"], ["rebase --dry-run", "land --dry-run",
-                                      ("look", "spikes/x/FINAL-READ-aaa.md", jobd.canon("/w/photon-2"))])
+        self.assertEqual(L["asked"], ["rebase --dry-run", "land --dry-run"])   # (R3: no trunk-six, no look asked after it)
 
     def test_the_rebase_dry_run_refusal_ends_it_at_the_first_step(self):
         L = self.land(rebase_dry=2)
@@ -205,14 +189,9 @@ class TheServiceAsksFirst(unittest.TestCase):
         self.assertEqual(L["steps"], ["dry-run", "rebase", "end"])
         self.assertTrue(L["head"].startswith("REFUSED: PAPERWORK REFUSE verdict: THE VERDICT"), L["head"])
 
-    def test_the_look_owed_ends_it_after_trunk_six(self):
-        L = self.land(look="LOOK OWED: B1 moved on the trunk with no pair - refs.sh look build")
-        self.assertEqual(L["steps"], ["dry-run", "rebase", "trunk-six", "end"])
-        self.assertEqual(L["head"], "REFUSED: PAPERWORK REFUSE look: LOOK OWED: B1 moved on the trunk with no pair - refs.sh look build")
-
     def test_the_trunk_moved_ends_it_before_code_whole_its_worker_given_back(self):
         L = self.land(held=False)
-        self.assertEqual(L["steps"], ["dry-run", "rebase", "trunk-six", "end"])
+        self.assertEqual(L["steps"], ["dry-run", "rebase", "end"])
         self.assertTrue(L["head"].startswith("NO VERDICT: the trunk moved under the landing"), L["head"])
         self.assertEqual(L["released"][-1], "build")   # (code-whole's worker, granted then given back)
 

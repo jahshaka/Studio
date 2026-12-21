@@ -37,8 +37,8 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 | `build` | none (the tree's default build) · `--targets a,b` · `--fork` (the fork's install alone: build-ogre.sh) | build |
 | `test` | `--code`, `--code --whole`, `--list` (build only) · `--subsystem <s>`, `--inventory`, `--repeat <n> --rows <row>[,<row>...]` (the named rows n times, never served: the intermittent law), none = the check | build, then card |
 | `six` | none: the selftest's five hash lines (the flag keeps its old name) | build, then card |
-| `card` | `[--short <s>] -- <cmd>` (`s` = the row's price x 2 + 10, at most 90): a command on the tree's rig; a `ctest` runs in the tree's build dir (the server adds `--test-dir`) | build (the tree, any command; a ctest's rows' targets too; the warm-up of ITS rows only: row_boots.py; a command that names no row: both boot pairs), then card |
-| `land` | `[--fixes <seq>]`: dry-run, rebase, `--code --whole`, the check, `spec.sh land`, the warm-up (in the trunk tree, never under a job running there; an exit not 0 said in the PASS). What it can know before a build is judged at once, no worker held: `spec.sh rebase --dry-run` after the dry-run, the land gate again at the rebased tip, the look owed once the trunk's six exists, the trunk unmoved before `--code --whole` and the check | build and card, the landing |
+| `card` | `[--short <s>] [--targets a,b] -- <cmd>` (`s` = the row's price x 2 + 10, at most 90): a command on the tree's rig; a `ctest` runs in the tree's build dir (the server adds `--test-dir`); `--targets` builds only those targets, then its rows' targets (never the whole default build) | build (the tree, any command - or only its `--targets`; a ctest's rows' targets too; the warm-up of ITS rows only: row_boots.py; a command that names no row: both boot pairs), then card |
+| `land` | `[--fixes <seq>]`: dry-run, rebase, `--code --whole`, the check, `spec.sh land`, the warm-up (in the trunk tree, never under a job running there; an exit not 0 said in the PASS). No six: THE FIVE ARE NOT A LANDING CONDITION (a lane whose change moves the picture runs a `six` job and names the moved pose with its cause; the `full` job runs them). What it can know before a build is judged at once, no worker held: `spec.sh rebase --dry-run` after the dry-run, the land gate again at the rebased tip, the trunk unmoved before `--code --whole` and the check | build and card, the landing |
 | `full` | none: every row once and the five, at a STAGE's CLOSE - THE LEAD's only (its last row slice: the rows no landing selects, `measure` and `long`) | build, then card in slices |
 `--fixes <red>` on any kind: A RED's FIXER, first in its worker's queue. Then a short card job's CARD phase, then a landing's step (ahead of every build phase, a short job's too), then the rest. A job runs at the tips it was SUBMITTED at. ONE JOB A
 TREE: a job whose tree another running job uses waits for it (status: `waits: its tree runs job <id>`), holding no worker; a job
@@ -52,8 +52,7 @@ runs in the tree is NO VERDICT, never RED.
 ## 4. The result file (all you read)
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with
 its first FAIL line and its log; a failed build's first error; the rows a PASS deferred; the call's id); the LAST line is the job's
-log path; after a card phase, `OVER <row> <price> > <budget>` lines for the rows THE JOB ran or served (the full job: every row; the price step: this box's prices, the tree's budget law - RED
-only for a land job's own row or verdict `<row>::<v>`, unless lead main's committed `SPECS/OPEN_REDS.md` declares it: then `- DECLARED`, listed); a row the job ran is judged on its own run, else at the table only at the version of its own record (a land job's own row it served: on this tree's own records at its newest version of the row, else the table at that version) - a name with no price there is named on an `UNPRICED (...)` line, never judged. `job.sh wait` / `result` exit 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT. A NO VERDICT is never a red. A job that
+log path; after a card phase, `OVER <row> <price> > <budget>` lines for the rows THE JOB ran or served (the full job: every row; the price step: this box's prices, the tree's budget law; a row lead main's committed `SPECS/OPEN_REDS.md` declares: `- DECLARED`). THE PRICE IS A WARN, NEVER A LANDING's RED: a land job's own row or verdict `<row>::<v>` over its budget is a `WARN price: <row> <price> > <budget>` line, one with no price at its version `WARN price: <row> unpriced` - the verdict does not move (the budgets are judged at a stage's close, the `full` job); a row the job ran is judged on its own run, else at the table only at the version of its own record (a land job's own row it served: on this tree's own records at its newest version of the row, else the table at that version) - a name with no price there is named on an `UNPRICED (...)` line, never judged. `job.sh wait` / `result` exit 0 PASS, 1 RED, 2 REFUSED, 3 NO VERDICT. A NO VERDICT is never a red. A job that
 SELECTED rows and answered ZERO (a ctest that ran none or whose selection lists none; a call whose reach selected rows and
 that ran and served none) is NO VERDICT, never PASS; a call whose diff REACHED NO ROW passes with the line `no row reached by
 the diff`.
@@ -62,21 +61,16 @@ the diff`.
 - `PASS`: go on (a `land` PASS = landed: hand back).
 - `RED`: fix the named row of YOUR code; the fix's diff re-read; submit again. (A `test` or `six` job is never RED for a row
   declared in lead main's committed `SPECS/OPEN_REDS.md` that the land gate's own judgement passes - inside its Band: such a
-  row is named `DECLARED` in a PASS; nor for its own row the call record names in `own_door` or `own_changed` that the land
-  gate's one door, `gate.exposed`, passes - an exposed defect's one banded red. A SKIPPED row is not a run row: a selection whose
-  every row skipped is NO VERDICT.)
+  row is named `DECLARED` in a PASS. OWN-ROW BY LAW, NOT BY TOUCH: a declared red of a row your lane only CHANGED (the call
+  record's `own_changed`) is judged as any declared red, with a `WARN own-by-touch: <row>` line the final read rules; a red of a
+  row your lane ADDED is always yours. A SKIPPED row is not a run row: a selection whose every row skipped is NO VERDICT.)
 - `NO VERDICT: the tree moved (...)`: you committed while it waited - submit again. Any other NO VERDICT (the owner's instance
   lives, the service is down, a timeout cold) is NOT a red: carry on with what needs no job and write it in your `SERVER:` line.
-  `NO VERDICT: prices: the lane's own row(s) with no price at their version: <rows>` (a `land`): run each at your tip -
-  `test --repeat 1 --rows <row>` (never served; a PASS with no compile in its frames is its price, a PASS that compiled in its
-  frames is judged at its own seconds when within its budget) - then `land` again. A row named `(compiled in its frames, over
-  its budget)` compiles on every run: make it fit its budget with its compile, or declare it COLD. A row the check's record
-  names in `own_door` or `own_changed` (the lead's: a changed row) that is RED there is never in that stop: the land gate's
-  C4 door judged its red, and the step says `UNPRICED <row>: an exposed defect's row ... owed to the landing that greens it`.
+- A `WARN price:` line in a `land` PASS: landed; name the row in your report (its budget is judged at the stage's close).
 - `REFUSED: CODE ...`: fix your code, `land` again. `REFUSED: the lane claimed a fix it did not make ...`: a red your spec
   CLAIMS (`spec.sh claim`) is still red, its row did not run, or (a `<row> (over its budget)`) its row is still OVER or the price
   step answered none - fix it or drop the claim, `land` again. (A check record with no `own`: every row the check selected is
-  judged yours at the price step.) `REFUSED: PAPERWORK ...`: hand back - the lead fixes it in place and
+  priced as yours at the price step.) `REFUSED: PAPERWORK ...`: hand back - the lead fixes it in place and
   `job.sh retry`s. `REFUSED: CONFLICT ...`: `spec.sh rebase`, resolve, `land` again.
 
 ## 6. Per role, the shortest life

@@ -216,7 +216,7 @@ class AJobBetweenItsPhasesCancels(Svc):
 class TheLandJobsPriceStepReadsTheDeclaredReds(Svc):
     """SPECS/REDS_SYSTEM_1_SPEC.md call C5: a land job's price step (`own` given) reads lead main's committed OPEN_REDS
     (committed_declared, fed here): a declared price of a row the lane's diff does NOT reach is listed DECLARED; the lane's own
-    row over its budget is RED, declared or not; unread, said."""
+    row over its budget is a `WARN price:` line, declared or not (WORKSPACE-CLEANUP R2); unread, said."""
 
     def step(self, decl, own):
         def spawn(job, cmd, log, cwd, out=None):
@@ -229,20 +229,19 @@ class TheLandJobsPriceStepReadsTheDeclaredReds(Svc):
             got = self.svc.price_step({"id": "J-land"}, os.path.join(self.S, "logs", "x.log"), B2, own=own, mine=row)
             listing = self.svc.price_step({"id": "J-card"}, os.path.join(self.S, "logs", "y.log"), B2, mine=row)
         self.assertEqual(read.call_count, 1)   # (a land job's step alone reads lead main)
-        self.assertEqual(listing, (False, ["OVER gi.bounce_series.high::fade 11.92 > 10"]))
+        self.assertEqual(listing, ["OVER gi.bounce_series.high::fade 11.92 > 10"])
         return got
 
     DECL = {"gi.bounce_series.high.fade (over its budget)": {"line": 17}}
 
-    def test_a_declared_verdict_the_diff_does_not_reach_is_listed_not_red(self):
-        self.assertEqual(self.step(self.DECL, set()), (False, ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED"]))
+    def test_a_declared_verdict_the_diff_does_not_reach_is_listed(self):
+        self.assertEqual(self.step(self.DECL, set()), ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED"])
 
-    def test_the_lanes_own_verdict_is_red_declared_or_not(self):
+    def test_the_lanes_own_verdict_is_a_warn_declared_or_not(self):
         for decl in (self.DECL, {}):
-            self.assertEqual(self.step(decl, {"gi.bounce_series.high"}),
-                             (True, ["OVER gi.bounce_series.high::fade 11.92 > 10 - the lane's own row: RED"]))
-        red, lines = self.step(None, {"gi.bounce_series.high"})   # (lead main unreadable: said)
-        self.assertTrue(red)
+            self.assertEqual(self.step(decl, {"gi.bounce_series.high"}), ["WARN price: gi.bounce_series.high::fade 11.92 > 10"])
+        lines = self.step(None, {"gi.bounce_series.high"})   # (lead main unreadable: said)
+        self.assertEqual(lines[0], "WARN price: gi.bounce_series.high::fade 11.92 > 10")
         self.assertIn("could not be read", lines[-1])
 
 

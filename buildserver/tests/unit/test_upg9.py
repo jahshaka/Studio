@@ -147,11 +147,10 @@ class NeverPricedRowsArePriced(unittest.TestCase):
                "own": ["s.row", "f.row"], "spec": None}
         self.assertEqual(self.child(job, unpriced=True), ([], {}))
 
-    def test_a_land_names_the_compile_in_its_no_verdict(self):
-        check = ALandJobsOwnUnpricedRowIsNoVerdict.check(self, ["f.row"])
+    def test_a_land_names_the_compile_in_its_warn(self):
+        check = ALandJobsOwnUnpricedRowIsAWarn.check(self, ["f.row"])
         L = tps.land(self, check, [], {"f.row": "compiled"})
-        self.assertIn("f.row (compiled in its frames, over its budget)", L["head"])
-        self.assertTrue(L["head"].startswith("NO VERDICT: prices:"), L["head"])
+        self.assertIn("WARN price: f.row unpriced (compiled in its frames, over its budget)", L["body"])
 
 
 class NoPriceOfItsOwnAtItsVersion(unittest.TestCase):
@@ -281,26 +280,28 @@ class AClaimedPriceRedOfAnUnpricedRowStands(unittest.TestCase):
                          {c: {"row": "f.row", "price": "within its budget at the landing"}})
 
 
-class ALandJobsOwnUnpricedRowIsNoVerdict(unittest.TestCase):
-    """Service.land after the check: an OWN row UNPRICED is NO VERDICT on its price (never a pass, never skipped); another row's
-    is said and the land goes on"""
+class ALandJobsOwnUnpricedRowIsAWarn(unittest.TestCase):
+    """Service.land after the check: an OWN row UNPRICED is a `WARN price: <row> unpriced` line, never a verdict (WORKSPACE-
+    CLEANUP R2; it was NO VERDICT); another row's is said; a CLAIMED price red of an unpriced row still stands (a claim, not a
+    price verdict: REFUSED, back)"""
     def check(self, own):
         c = "f.row (over its budget)"
         W = {"reds_closed": {}, "reds_claimed_red": {}, "reds_claim_owed": {c: "a PRICE red: the price step's"}}
         return {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 1, "served": 0, "selected": ["f.row"], "own": own,
                         "ran_rows": ["f.row"]}, "landing": {"door": {"seq": 7}, "record": W}}
 
-    def test_own_unpriced_no_verdict(self):
+    def test_own_unpriced_is_a_warn(self):
         L = tps.land(self, self.check(["f.row"]), [], {"f.row": "ran"})
-        self.assertTrue(L["head"].startswith("NO VERDICT: prices:"), L["head"])
-        self.assertIn("f.row", L["head"])
-        self.assertEqual((L["state"], L["steps"][-1]), ("none", "end"))
+        self.assertTrue(L["head"].startswith(jobs.CLAIM_REFUSED), L["head"])   # (the claim stands: back)
+        self.assertEqual((L["state"], L["steps"][-1]), ("back", "end"))
+        self.assertIn("WARN price: f.row unpriced", L["body"])
         self.assertTrue(any(x.startswith("UNPRICED") and "f.row" in x for x in L["body"]), L["body"])
-        self.assertIn("UNPRICED", L["record"]["reds_claimed_red"]["f.row (over its budget)"])   # (the claim stands)
-        # control: the row is not the lane's own - said, the land goes on (its claim still stands: REFUSED, back)
+        self.assertIn("UNPRICED", L["record"]["reds_claimed_red"]["f.row (over its budget)"])
+        # control: the row is not the lane's own - said with no WARN (its claim still stands: REFUSED, back)
         L = tps.land(self, self.check([]), [], {"f.row": "ran"})
         self.assertTrue(L["head"].startswith(jobs.CLAIM_REFUSED), L["head"])
         self.assertTrue(any(x.startswith("UNPRICED") for x in L["body"]), L["body"])
+        self.assertFalse(any(x.startswith("WARN price:") for x in L["body"]), L["body"])
 
 
 class TheJobsHandTheirRunsToThePriceStep(unittest.TestCase):

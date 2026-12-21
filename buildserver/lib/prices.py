@@ -298,27 +298,25 @@ def is_declared(name, names):
 
 
 def over_lines(over, own=None, mine=None, declared=None):
-    """(red, [lines]) of the budget law's answer `over` [(row, price, budget)] (Studio's tests/hygiene/row_budget.py `over`, the
-    law's one definition - call 5): `OVER <row> <price> > <budget>` for each row THE JOB ran or served (`mine`: its junit's rows,
-    its call record's `selected`; None - the full job - every row; SERVER-UPG-3 (4): TEST-COST-1-B1's card job listed rows it
-    never ran). `own` (a LAND job: the rows its lane's diff REACHES - added, or whose own files it changed: the check's call
-    record): each over its budget is RED, with NO declared door (SPECS/REDS_SYSTEM_1_SPEC.md call C5, the owner's: the build tool
-    never lets a lane carry its own red through), and listed even when the check did not select it. A VERDICT's or an arm's
-    price, `<row>::<v>` (name_of), is judged against its own budget (the law's entry) and belongs to its ROW: listed and red by
-    the row's name (TEST-COST-1 B2's FINAL-READ-32ef21020 S1). `declared` (declared_names of lead main's committed OPEN_REDS, a
-    land job's): a declared price of a row the lane's diff does NOT reach is listed `- DECLARED`; any other is listed bare."""
+    """[lines] of the budget law's answer `over` [(row, price, budget)] (Studio's tests/hygiene/row_budget.py `over`, the law's
+    one definition - call 5): `OVER <row> <price> > <budget>` for each row THE JOB ran or served (`mine`: its junit's rows, its
+    call record's `selected`; None - the full job - every row; SERVER-UPG-3 (4): TEST-COST-1-B1's card job listed rows it never
+    ran). THE PRICE IS A WARN, NEVER A LANDING's RED (WORKSPACE-CLEANUP R2, decision 6 (a): the 60 s cap and the budget classes
+    are judged at a stage's close, the `full` job): `own` (a LAND job: the rows its lane's diff REACHES - added, or whose own
+    files it changed: the check's call record) - each over its budget is `WARN price: <row> <price> > <budget>`, listed even
+    when the check did not select it; the job's verdict does not move. A VERDICT's or an arm's price, `<row>::<v>` (name_of), is
+    judged against its own budget (the law's entry) and belongs to its ROW (TEST-COST-1 B2's FINAL-READ-32ef21020 S1).
+    `declared` (declared_names of lead main's committed OPEN_REDS, a land job's): a declared price of a row the lane's diff does
+    NOT reach is listed `- DECLARED`; any other is listed bare."""
     def row(r):
         return r.split("::", 1)[0]
-    why = {}
-    for r, _, _ in over:
+    lines = []
+    for r, p, b in over:
         if own is not None and row(r) in own:
-            why[r] = " - the lane's own row: RED"
-        else:
-            why[r] = " - DECLARED" if declared is not None and is_declared(r, declared) else ""
-    red = [r for r, _, _ in over if why[r].endswith(": RED")]   # (never " - DECLARED": it too ends in "RED")
-    lines = [f"OVER {r} {p:g} > {b:g}" + why[r] for r, p, b in over
-             if mine is None or row(r) in mine or (own is not None and row(r) in own)]
-    return bool(red), lines
+            lines.append(f"WARN price: {r} {p:g} > {b:g}")
+        elif mine is None or row(r) in mine:
+            lines.append(f"OVER {r} {p:g} > {b:g}" + (" - DECLARED" if declared is not None and is_declared(r, declared) else ""))
+    return lines
 
 
 PRICE_RED = " (over its budget)"   # (a price red's name in OPEN_REDS: `<row> (over its budget)` - the lead's reds.PRICE)

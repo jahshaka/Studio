@@ -81,30 +81,28 @@ class TheTable(unittest.TestCase):
 
 
 class TheBudgetLaw(unittest.TestCase):
-    """call 5: the budget law (Studio's tests/hygiene/row_budget.py `over`, its one definition) is the price step's judge: a row the
-    LAND job's lane added or changed over its budget is RED, any other is listed"""
+    """call 5: the budget law (Studio's tests/hygiene/row_budget.py `over`, its one definition) is the price step's measure: a row
+    the LAND job's lane added or changed over its budget is a `WARN price:` line - THE PRICE IS A WARN, NEVER A LANDING's RED
+    (WORKSPACE-CLEANUP R2) - any other is listed"""
 
-    def test_own_rows_over_are_red_others_listed(self):
+    def test_own_rows_over_are_a_warn_others_listed(self):
         over = [("f.slow", 12.0, 10.0), ("a.slow", 61.0, 60.0)]
-        red, lines = prices.over_lines(over, own={"f.slow"})
-        self.assertTrue(red)
-        self.assertEqual(lines, ["OVER f.slow 12 > 10 - the lane's own row: RED", "OVER a.slow 61 > 60"])
-        self.assertEqual(prices.over_lines(over), (False, ["OVER f.slow 12 > 10", "OVER a.slow 61 > 60"]))   # (not a land job)
-        self.assertEqual(prices.over_lines([], own={"f.slow"}), (False, []))
+        self.assertEqual(prices.over_lines(over, own={"f.slow"}), ["WARN price: f.slow 12 > 10", "OVER a.slow 61 > 60"])
+        self.assertEqual(prices.over_lines(over), ["OVER f.slow 12 > 10", "OVER a.slow 61 > 60"])   # (not a land job)
+        self.assertEqual(prices.over_lines([], own={"f.slow"}), [])
 
-    def test_a_verdict_over_its_budget_is_listed_and_red_by_its_row(self):
+    def test_a_verdict_over_its_budget_is_listed_by_its_row(self):
         # (TEST-COST-1 B2's FINAL-READ-32ef21020 S1: a session verdict's price is `<row>::<verdict>`, judged against its own
         # budget - it was neither listed nor red, the job's rows being ROW names)
         over = [("gi.bounce_series.high::fade", 11.92, 10.0)]
         row = {"gi.bounce_series.high"}
-        self.assertEqual(prices.over_lines(over, own=row, mine=row),
-                         (True, ["OVER gi.bounce_series.high::fade 11.92 > 10 - the lane's own row: RED"]))
-        self.assertEqual(prices.over_lines(over, mine=row), (False, ["OVER gi.bounce_series.high::fade 11.92 > 10"]))
+        self.assertEqual(prices.over_lines(over, own=row, mine=row), ["WARN price: gi.bounce_series.high::fade 11.92 > 10"])
+        self.assertEqual(prices.over_lines(over, mine=row), ["OVER gi.bounce_series.high::fade 11.92 > 10"])
         # (control: another row's verdict is not this job's)
-        self.assertEqual(prices.over_lines(over, own={"gi.other"}, mine={"gi.other"}), (False, []))
+        self.assertEqual(prices.over_lines(over, own={"gi.other"}, mine={"gi.other"}), [])
 
     def test_a_declared_price_is_quiet_only_where_the_diff_does_not_reach(self):
-        # (SPECS/REDS_SYSTEM_1_SPEC.md call C5, the owner's: an OWN row or verdict over its budget is RED with NO declared door; a
+        # (an OWN row or verdict over its budget is a WARN with NO declared door (R2); a
         # declared price is quiet only for a row the lane's diff does not reach - `<row>::<v>` matched as the declared `<row>.<v>`,
         # the first cell's name before its " (" note)
         names = prices.declared_names({"gi.bounce_series.high.fade (over its budget)": {}, "gi.walk_rough.seam": {}})
@@ -113,14 +111,14 @@ class TheBudgetLaw(unittest.TestCase):
         row = {"gi.bounce_series.high"}
         # not reached: listed DECLARED, never red
         self.assertEqual(prices.over_lines(over, own=set(), mine=row, declared=names),
-                         (False, ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED"]))
-        # reached (the lane's own), declared or not: RED - listed though its check did not select it (the landing skip)
+                         ["OVER gi.bounce_series.high::fade 11.92 > 10 - DECLARED"])
+        # reached (the lane's own), declared or not: the WARN - listed though its check did not select it (the landing skip)
         for decl in (names, set(), None):
             self.assertEqual(prices.over_lines(over, own=row, mine=set(), declared=decl),
-                             (True, ["OVER gi.bounce_series.high::fade 11.92 > 10 - the lane's own row: RED"]))
+                             ["WARN price: gi.bounce_series.high::fade 11.92 > 10"])
         # not reached, undeclared: listed bare
         self.assertEqual(prices.over_lines(over, own=set(), mine=row, declared=set()),
-                         (False, ["OVER gi.bounce_series.high::fade 11.92 > 10"]))
+                         ["OVER gi.bounce_series.high::fade 11.92 > 10"])
 
 
 class TheBuildType(unittest.TestCase):

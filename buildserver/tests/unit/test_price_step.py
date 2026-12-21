@@ -84,25 +84,34 @@ class PriceStep(unittest.TestCase):
         self.assertTrue(o["why"])
         self.assertTrue(os.path.isfile(self.table))
 
-    def test_a_land_job_is_red_for_its_own_row_over_after_the_check(self):
+    def test_a_land_jobs_own_row_one_percent_over_is_a_warn_and_it_lands(self):
+        # THE PRICE IS A WARN, NEVER A LANDING's RED (WORKSPACE-CLEANUP R2; landings 186 and 200 bounced RED on `OVER
+        # gi.feedback_facing_pair::fixed 10.138 > 10 - the lane's own row: RED`): the job's verdict does not move
         L = land(self, {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 3, "served": 0, "own": ["f.row"]}},
-                 [["f.row", 12.0, 10.0], ["x.other", 11.0, 10.0]])
-        self.assertEqual(L["steps"], ["dry-run", "rebase", "trunk-six", "code-whole", "check", "price-step", "end"])
-        self.assertEqual((L["head"], L["state"]), ("RED", "back"))
-        self.assertIn("OVER f.row 12 > 10 - the lane's own row: RED", L["body"])
-        self.assertNotIn("OVER x.other 11 > 10", L["body"])   # (another row is listed - never the lane's red)
+                 [["f.row", 10.1, 10.0], ["x.other", 11.0, 10.0]])
+        self.assertEqual((L["head"], L["state"]), ("PASS", "landed"))
+        self.assertIn("WARN price: f.row 10.1 > 10", L["body"])
+        self.assertEqual(L["steps"], ["dry-run", "rebase", "code-whole", "check", "price-step", "land", "warm", "end"])
+        self.assertNotIn("OVER x.other 11 > 10", L["body"])   # (another row is listed only when the job ran or served it)
 
-    def test_a_check_record_with_no_own_judges_every_selected_row_its_own(self):
+    def test_a_land_jobs_own_row_with_no_price_is_a_warn_and_it_lands(self):
+        # (R2, addendum 4.1 F5: today NO VERDICT `prices: the lane's own row(s) with no price at their version`)
+        L = land(self, {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 1, "served": 0, "own": ["f.row"], "ran_rows": ["f.row"]}},
+                 [], {"f.row": "ran"})
+        self.assertEqual((L["head"], L["state"]), ("PASS", "landed"))
+        self.assertIn("WARN price: f.row unpriced", L["body"])
+
+    def test_a_check_record_with_no_own_prices_every_selected_row_its_own(self):
         # (SERVER-UPG-4's final read 7402a9fbc: spec.lane_reach writes no `own` when it cannot read the lane's added rows; the
-        # price step read the empty set and every own row over its budget was QUIET) the rows the check selected are judged the
-        # lane's own - fail closed, and said
+        # price step read the empty set and every own row over its budget was QUIET) the rows the check selected are priced as the
+        # lane's own - its WARN (R2), and said
         over = [["f.row", 12.0, 10.0], ["x.other", 11.0, 10.0]]
         L = land(self, {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 1, "served": 0, "selected": ["f.row"]}}, over)
-        self.assertEqual((L["head"], L["state"]), ("RED", "back"))
-        self.assertIn("OVER f.row 12 > 10 - the lane's own row: RED", L["body"])
+        self.assertEqual((L["head"], L["state"]), ("PASS", "landed"))
+        self.assertIn("WARN price: f.row 12 > 10", L["body"])
         self.assertTrue(any("names no `own`" in x for x in L["body"]), L["body"])
         self.assertNotIn("OVER x.other 11 > 10", L["body"])   # (a row the check did not select: not the lane's)
-        # control: `own` written EMPTY (the lane owns no row) - its selected row over budget is listed, never red; the land goes on
+        # control: `own` written EMPTY (the lane owns no row) - its selected row over budget is listed bare; the land goes on
         L = land(self, {"rec": {"id": "c", "v": 2, "exit": 0, "ran": 1, "served": 0, "selected": ["f.row"], "own": []}}, over)
         self.assertEqual((L["head"], L["state"], L["steps"][-2:]), ("PASS", "landed", ["warm", "end"]))
         self.assertIn("OVER f.row 12 > 10", L["body"])

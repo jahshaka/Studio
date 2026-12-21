@@ -16,9 +16,10 @@ no clock, no subprocess - every input is fed, so each decision is a unit test (b
                running card user that is not sliced (the lock passes it at the holder's next release), and at a SLICE boundary of
                the `full` job (never inside a slice); the `full` job's next slice goes after every other waiting card job.
   THE LANDING  (S2) the steps LAND_STEPS, each decided by land_turn; the dry-run's objections by KIND_CLASS (CODE | PAPERWORK),
-               but a kind a later step makes (STEP_MADE: base, feature-end, six) - that step decides it.
+               but a kind a later step makes (STEP_MADE: base, feature-end) - that step decides it.
   THE CLOSE    (S3) the `full` job (the lead submits it at a stage's close: RULINGS 18): the trunk's tip in the queue tree, its build phase, then its card SLICES (full_plan: one per
                subsystem of the inventory, the measure rows, the six), judged together (full_verdict)."""
+import collections
 import json
 import os
 
@@ -53,8 +54,8 @@ def new_job(jid, kind, tree, tips, args, by, at):
         if len(args) < 2 or not args[1].strip() or args[1].startswith("-"):
             raise ValueError("--fixes takes the red the job fixes (its row or its landing seq)")
         fixes, args = args[1], args[2:]
-    if kind == "card" and not card_split(args)[1]:
-        raise ValueError("a card job needs its command: job.sh submit <tree> card [--short <s>] -- <cmd...>")
+    if kind == "card" and not card_split(args).cmd:
+        raise ValueError("a card job needs its command: job.sh submit <tree> card [--short <s>] [--targets <t>[,<t>...]] -- <cmd...>")
     if kind == "full" and args:
         raise ValueError("a full job takes no args: the trunk's tip, every row (job.sh submit <the queue tree> full)")
     if kind == "build":
@@ -78,16 +79,26 @@ def build_targets(args):
     return [t for t in a[1].split(",") if t.strip()]
 
 
+Card = collections.namedtuple("Card", "short cmd targets")
+
+
 def card_split(args):
-    """(the declared short seconds or None, the command) of a card job's args `[--short <s>] [--] <cmd...>`."""
-    a, short = list(args or []), None
+    """Card(short: the declared short seconds or None, cmd: the command, targets: [the build targets] - [] the tree's default
+    build) of a card job's args `[--short <s>] [--targets <t>[,<t>...]] [--] <cmd...>`. `--targets` (STEP-4B-DESIGN-4B.2 ruling
+    C1, THE ENGINE GATE): its build phase builds ONLY those targets (then its rows' own), never the whole default build; refused
+    with an empty or `-` value, as a build job's `--targets` (build_targets)."""
+    a, short, targets = list(args or []), None, []
     if a[:1] == ["--short"]:
         if len(a) < 2 or not a[1].isdigit() or not 1 <= int(a[1]) <= SHORT_MAX:
             raise ValueError(f"--short takes 1-{SHORT_MAX} seconds")
         short, a = int(a[1]), a[2:]
+    if a[:1] == ["--targets"]:
+        if len(a) < 2 or not a[1].strip() or a[1].startswith("-"):
+            raise ValueError("--targets takes <target>[,<target>...]")
+        targets, a = [t for t in a[1].split(",") if t.strip()], a[2:]
     if a[:1] == ["--"]:
         a = a[1:]
-    return short, a
+    return Card(short, a, targets)
 
 
 def move(state, event):
@@ -132,7 +143,7 @@ def phases(job):
 
 def is_ctest(job):
     """a card job whose command is a ctest (its rows' targets built first; its result its junit)"""
-    cmd = card_split(job.get("args"))[1]
+    cmd = card_split(job.get("args")).cmd
     return job["kind"] == "card" and bool(cmd) and os.path.basename(cmd[0]) == "ctest"
 
 
@@ -155,7 +166,7 @@ def needs_card(job):
 
 
 def is_short(job):
-    return job["kind"] == "card" and card_split(job.get("args"))[0] is not None
+    return job["kind"] == "card" and card_split(job.get("args")).short is not None
 
 
 def sliced(job):
@@ -199,7 +210,7 @@ def changes_tree(job):
     """THE GRANT CAN CHANGE THE TREE (SERVER-UPG-6 (5), the lead 2026-12-08: two runners' card jobs on the trunk tree each read NO
     VERDICT, 20261208T103942.593747Z-2375715 and 105117.504522Z-2391990, because the other's CARD phase was counted as a use):
     the grant `job` holds now (holds) is counted in Service.used only when it can change the tree - a build phase; a land job's
-    step that takes a worker (rebase, trunk-six, code-whole, check, land: each moves or builds a tree; its start, the dry-run,
+    step that takes a worker (rebase, code-whole, check, land: each moves or builds a tree; its start, the dry-run,
     takes none); the card phase of a test, six or full job (its `spec.sh test` call builds the tree first, util.build: a commit or
     an edit since its build phase is built there) - never a CARD job's card phase (its command on the rig: it builds nothing)."""
     h = holds(job)
@@ -255,9 +266,9 @@ def tree_used(seen, now, own=0):
 
 # THE LAND STEPS THAT RUN IN THE TRUNK TREE (SERVER-UPG-4, landing 107: a land job's `land` step fast-forwarded and BUILT the
 # trunk tree while the lead's card job 20261208T082603.342437Z-566354 ran in it - the run voided, the land NO VERDICT at
-# BuiltFrom.cmake:52): `trunk-six` (`spec.sh test <parent> --six` there), `land` (`spec.sh land`: the move and its build) and
+# BuiltFrom.cmake:52): `land` (`spec.sh land`: the move and its build) and
 # `warm` (SERVER-UPG-6 (1): the warm-up of the landed tip boots the trunk's binaries - never under a job running there)
-TRUNK_STEPS = ("trunk-six", "land", "warm")
+TRUNK_STEPS = ("land", "warm")
 
 
 def trunk_of(job):
@@ -406,7 +417,7 @@ def rows_listing(job, lead, spec, build_dir=None):
         inv = job["kind"] == "full" or "--inventory" in (job.get("args") or [])
         return test_cmd(lead, spec, (["--inventory"] if inv else []) + ["--list", "--names"])
     if is_ctest(job):
-        return in_test_dir(card_split(job.get("args"))[1], build_dir) + ["-N", "--show-only=json-v1"]
+        return in_test_dir(card_split(job.get("args")).cmd, build_dir) + ["-N", "--show-only=json-v1"]
     return None
 
 
@@ -453,7 +464,7 @@ def warm_cmd(tree, build_dir, store, job=None):
     env = ["env", "-u", "DISPLAY", f"JAH_SHADER_CACHE_ROOT={store}", "nice", "-n", "10"]
     if job and job.get("kind") == "card":
         return env + ["python3", "-I", os.path.join(tree, "scripts", "row_boots.py"), "--warm-only", "--",
-                      *in_test_dir(card_split(job.get("args"))[1], build_dir)]
+                      *in_test_dir(card_split(job.get("args")).cmd, build_dir)]
     return env + [os.path.join(tree, "scripts", "warm-app-cache.sh"), build_dir, "--only", "app-off,app-on,engine-off,engine-on"]
 
 
@@ -502,7 +513,7 @@ def card_cmd(tree, job, build_dir, label=None):
     """The card job's command: `<cmd>` on the tree's own rig, through the tree's lock (scripts/rig.sh run -> gpu-exclusive.sh,
     first come first served: no class is passed - a short job's turn is the SERVER's, pick); a ctest IN `build_dir` (in_test_dir)."""
     return [os.path.join(tree, "scripts", "rig.sh"), "run", label or f"job-{job['id']}", "--",
-            *in_test_dir(card_split(job.get("args"))[1], build_dir)]
+            *in_test_dir(card_split(job.get("args")).cmd, build_dir)]
 
 
 def junit_of(cmd, default, tree):
@@ -680,14 +691,16 @@ def test_verdict(rc, rec, proof=False, declared=None):
         return (f"NO VERDICT: the call answered ZERO rows of {n or 'its'} selected (none ran, none served) - a zero pass is no "
                 "proof (CODING_RULES section 6)"), words + d
     if z == "unreached":
-        return "PASS", ["no row reached by the diff (the whole build and the six still decide a landing)"] + d
+        return "PASS", ["no row reached by the diff (the whole build still decides a landing)"] + d
     if rc == 0:
         return "PASS", d
     if rc == 1 and rec.get("reds") and declared is not None and not rec.get("build_failed"):
         reds = list(rec["reds"])
         passed = [r for r in reds if r in declared and declared[r] is None]
         said = ([f"{r}: red, DECLARED in lead main's committed SPECS/OPEN_REDS.md - not this job's red" for r in passed]
-                + [f"{r}: red, declared but its judgement refuses it: {declared[r]}" for r in reds if declared.get(r)])
+                + [f"{r}: red, declared but its judgement refuses it: {declared[r]}" for r in reds if declared.get(r)]
+                + [f"WARN own-by-touch: {r} - red, and the lane changed its own files (never added it): judged as any row; the "
+                   "final read rules whether its law changed" for r in reds if r in set(rec.get("own_changed") or ())])
         if len(passed) < len(reds):
             return "RED", words + said + d
         open_ = sorted(set(rec.get("no_verdict") or {}) | {r for r, b in (rec.get("not_run") or {}).items() if not set(b or []) & set(reds)})
@@ -778,8 +791,10 @@ def retry_job(old, jid, tips, by, at):
 
 
 # ---- THE LAND JOB (S2: the single-lane landing as a job; its impure steps are the lead repo's `queue.sh land-step <step>`, lib/queue.py) ---------
-LAND_STEPS = ("dry-run", "rebase", "trunk-six", "code-whole", "check", "land", "warm")
-LAND_WORKER = {"rebase": "build", "trunk-six": "card", "code-whole": "build", "check": "card", "land": "build",
+# THE FIVE ARE NOT A LANDING CONDITION (WORKSPACE-CLEANUP R3, decision 6 (a)): no trunk-six step - the `six` job and the `full`
+# job run the six; the check runs none (the lead's spec.master_check)
+LAND_STEPS = ("dry-run", "rebase", "code-whole", "check", "land", "warm")
+LAND_WORKER = {"rebase": "build", "code-whole": "build", "check": "card", "land": "build",
                "warm": "build"}   # (the worker
 #   each step holds beside THE LANDING: the rebase builds the fork when its pin moved, build-ogre.sh; `spec.sh land` builds the
 #   parent tree at the landed tip, land.py step 4 - S4: one build at a time, truly; the warm-up the build worker as in a build
@@ -813,8 +828,8 @@ KIND_CLASS = {
 # lane for the two records its own steps make): the kind -> the step that makes it and decides it (RED from its record, NO VERDICT
 # otherwise: land_turn). The rebase makes the fast-forward; code-whole the --code --whole at the (rebased) tip - the feature end's
 # and `done`'s MISSING whole-build record (`whole`; SERVER-UPG-1 (2): a whole build that FAILED at the tip is `build`, the lane's
-# CODE, still refused here); the trunk-six step the base's six and the check (`spec.sh test`) the six at the tip.
-STEP_MADE = {"base": "rebase", "feature-end": "code-whole", "whole": "code-whole", "six": "check"}
+# CODE, still refused here). No step makes a six (R3): a `six` objection is judged at the dry-run as it stands.
+STEP_MADE = {"base": "rebase", "feature-end": "code-whole", "whole": "code-whole"}
 
 
 def kind_class(kind):
@@ -844,11 +859,9 @@ def refusals(objections, on_trunk, parent, trunk, ran=()):
 # replay cannot drop, the tree dirty, a live check: its refusal at the rebase step came after the build worker's wait; a CONFLICT
 # stays the rebase step's own - the scratch replay, land.py:1163, the lead's ruling 2026-12-09); after a rebase that MOVED the lane,
 # the land gate again at the rebased tip (`spec.sh land --dry-run --json`: a final read that does not carry by patch identity,
-# done's product, `base` - what `spec.sh land` refused with exit 2 after a 90-min and a 104-min check, landings 98 and 99); after
-# trunk-six, THE LOOK OWED (queue.dry_run_look, the dry-run's own law) now that the trunk's six exists - the dry-run leaves a trunk
-# with no six at its tip to the check (queue.py:979), and every landing leaves the next one so (REDS-C8's 49-min LOOK OWED, seq 95).
+# done's product, `base` - what `spec.sh land` refused with exit 2 after a 90-min and a 104-min check, landings 98 and 99).
 # And before each long step (TRUNK_GUARDED) THE TRUNK UNMOVED: its tip still under the lane's (land.py:568's fast-forward test).
-EARLY = {"dry-run": "`spec.sh rebase --dry-run`", "rebase": "the land gate at the rebased tip", "trunk-six": "the look owed"}
+EARLY = {"dry-run": "`spec.sh rebase --dry-run`", "rebase": "the land gate at the rebased tip"}
 TRUNK_GUARDED = ("code-whole", "check")
 
 
@@ -857,24 +870,21 @@ def early_turn(step, rc, out):
     None) - the next step; or (head, body, None) - the job's end (nothing landed or sent back: the lane put back by `end`).
     dry-run: `spec.sh rebase --dry-run`'s exit (0 goes on, 2 REFUSED - the rebase would refuse, nothing moved). rebase: `moved`
     False (the lane already held the trunk) goes on; else the gate's RESULT (`result`, `objections`) judged as the dry-run's with
-    `base` no longer excused (refusals, ran=("rebase",)). trunk-six: `look` the LOOK OWED words (empty: none) - REFUSED, PAPERWORK,
-    as the dry-run says it. Any other exit: NO VERDICT (never a red)."""
+    `base` no longer excused (refusals, ran=("rebase",)). Any other exit: NO VERDICT (never a red)."""
     out = out or {}
     log = [f"its output: {out['log']}"] if out.get("log") else []
     if step not in EARLY:
         return None, [], None
     if step == "rebase" and not out.get("moved"):
         return None, [], None
-    if (step == "dry-run" and rc not in (0, 2)) or (step == "rebase" and not out.get("result")) or (step == "trunk-six" and rc):
+    if (step == "dry-run" and rc not in (0, 2)) or (step == "rebase" and not out.get("result")):
         return f"NO VERDICT: {EARLY[step]} exit {rc}" + (" and no result" if step == "rebase" else ""), log, None
     if step == "dry-run":
         return ("REFUSED: `spec.sh rebase --dry-run` exit 2 - the rebase would refuse (its words below), nothing moved", log, None) \
             if rc == 2 else (None, [], None)
-    if step == "rebase":   # (the gate's exit 2 is its refusal: the objections decide, as at the dry-run)
-        lines = refusals(out.get("objections"), True, None, None, ran=("rebase",))
-        return ("REFUSED: " + lines[0] + " - at the rebased tip, before any build", lines[1:] + log, None) if lines else (None, [], None)
-    lines = refusals([["REFUSE", "look", out["look"]]], True, None, None) if out.get("look") else []
-    return ("REFUSED: " + lines[0], log, None) if lines else (None, [], None)
+    # (the rebase: the gate's exit 2 is its refusal - the objections decide, as at the dry-run)
+    lines = refusals(out.get("objections"), True, None, None, ran=("rebase",))
+    return ("REFUSED: " + lines[0] + " - at the rebased tip, before any build", lines[1:] + log, None) if lines else (None, [], None)
 
 
 def trunk_guard(step, held, ptip, tip):
@@ -897,7 +907,7 @@ def land_turn(step, rc, out):
     stopped; None: no record, nothing was landed or sent back). A red at --code --whole or at the check is RED (the lane's own:
     a declared or parent-served red passed, queue.judge; a claimed red not closed at the check REFUSED and back: queue.claims,
     the price step's CLAIM_REFUSED); the dry-run's objections, a conflict, a refused rebase or land REFUSED;
-    a starved or stopped call, the tool's stop, a look owed, the trunk's six NO VERDICT (never read as red)."""
+    a starved or stopped call, the tool's stop, a look owed NO VERDICT (never read as red)."""
     out = out or {}
     log = [f"its output: {out['log']}"] if out.get("log") else []
     if step == "dry-run":
@@ -908,9 +918,6 @@ def land_turn(step, rc, out):
     if step == "rebase" and rc:
         return ("REFUSED: CONFLICT: `spec.sh rebase` stopped on a conflict, nothing moved" if rc == 1 else
                 f"REFUSED: `spec.sh rebase` exit {rc}"), log, "back"
-    if step == "trunk-six" and rc:
-        return ("NO VERDICT: the trunk's six had no card turn (exit 75)" if rc == 75 else
-                f"NO VERDICT: the trunk's (the lead's): {out.get('why') or 'exit %d' % rc}"), log, None
     if step in ("code-whole", "check"):
         what = "`spec.sh test --code --whole`" if step == "code-whole" else "the check"
         if rc == 75:

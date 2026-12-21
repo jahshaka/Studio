@@ -42,7 +42,7 @@ class LandPlan(unittest.TestCase):
     def test_the_step_list_from_a_fed_dry_run(self):
         # a clean dry-run (a WARN and the `base` objection - the job rebases - are no refusal): every step in order, PASS at the end
         ran, end = walk({"dry-run": (0, dry(WARN, BASE)), "warm": (0, {"parent": "PHOTON-7", "tip": "d" * 40})})
-        self.assertEqual(ran, ["dry-run", "rebase", "trunk-six", "code-whole", "check", "land", "warm"])
+        self.assertEqual(ran, ["dry-run", "rebase", "code-whole", "check", "land", "warm"])
         self.assertEqual(end, ("PASS", ["LANDED on PHOTON-7 at dddddddddddd"], "landed"))
 
     def test_paperwork_first_no_build_no_card(self):
@@ -71,17 +71,25 @@ class LandPlan(unittest.TestCase):
         self.assertEqual(body[0], "CODE REFUSE build: THE WHOLE BUILD FAILED")   # (every objection, each its class first)
 
     def test_what_a_later_step_makes_is_no_refusal_at_the_dry_run(self):
-        # (the first real use, job 20261207T215115.474212Z-2537538: its dry-run REFUSED `feature-end` and `six` - exactly what its
-        # own code-whole and check steps make) those two alone: the job goes on to the rebase; its own steps decide them
-        made = (["REFUSE", "feature-end", "THE FEATURE END (a tool lane): no `spec.sh test TOY --code --whole` that stands at the tip"],
-                ["REFUSE", "six", "THE SIX: no complete clean hash record of the six at the tip"])
+        # (the first real use, job 20261207T215115.474212Z-2537538: its dry-run REFUSED `feature-end` - exactly what its own
+        # code-whole step makes) it alone: the job goes on to the rebase; its own step decides it
+        made = (["REFUSE", "feature-end", "THE FEATURE END (a tool lane): no `spec.sh test TOY --code --whole` that stands at the tip"],)
         ran, end = walk({"dry-run": (2, dry(*made)), "warm": (0, {"parent": "PHOTON-7", "tip": "d" * 40})})
-        self.assertEqual(ran, ["dry-run", "rebase", "trunk-six", "code-whole", "check", "land", "warm"])
+        self.assertEqual(ran, ["dry-run", "rebase", "code-whole", "check", "land", "warm"])
         self.assertEqual(end[0], "PASS")
         # control: a real paperwork objection beside them stops the job at the dry-run, PAPERWORK, naming that one alone
         ran, end = walk({"dry-run": (2, dry(*made, ["REFUSE", "verdict", "THE VERDICT: no final read"]))})
         self.assertEqual(ran, ["dry-run"])
         self.assertEqual(end, ("REFUSED: PAPERWORK REFUSE verdict: THE VERDICT: no final read", [], None))
+
+    def test_no_step_makes_a_six_its_objection_stands_at_the_dry_run(self):
+        # THE FIVE ARE NOT A LANDING CONDITION (WORKSPACE-CLEANUP R3): no trunk-six step, and the check runs no six (the lead's
+        # spec.master_check), so a `six` REFUSE (a moved pose the read names no cause for) is judged at the dry-run as it stands
+        self.assertNotIn("trunk-six", jobs.LAND_STEPS)
+        self.assertNotIn("six", jobs.STEP_MADE)
+        ran, end = walk({"dry-run": (2, dry(["REFUSE", "six", "THE SIX MOVED at the tip and the verdict names no cause for B1"]))})
+        self.assertEqual(ran, ["dry-run"])
+        self.assertTrue(end[0].startswith("REFUSED: PAPERWORK REFUSE six: THE SIX MOVED"), end)
 
     def test_a_conflict(self):
         ran, (head, body, state) = walk({"dry-run": (0, dry()), "rebase": (1, {"log": "/q/logs/7/2-rebase.out"})})
@@ -100,7 +108,7 @@ class LandPlan(unittest.TestCase):
         red = "RED: `spec.sh test TOY` exit 1 (call c2): red a.two: NOT DECLARED"
         rec = {"id": "c2", "v": 2, "exit": 1, "reds": ["a.two"]}
         ran, (head, body, state) = walk({"dry-run": (0, dry()), "check": (1, {"rec": rec, "red": red})})
-        self.assertEqual(ran, ["dry-run", "rebase", "trunk-six", "code-whole", "check"])
+        self.assertEqual(ran, ["dry-run", "rebase", "code-whole", "check"])
         self.assertEqual((head, body[0], state), ("RED", red, "back"))
         # control: a declared red passed by the judge (no `red`) goes on to the land
         ran, _ = walk({"dry-run": (0, dry()), "check": (1, {"rec": rec, "red": None})})

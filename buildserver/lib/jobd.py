@@ -491,7 +491,7 @@ def tree_in_use(tree):
 
 
 def build_child(argv):
-    """a build phase's child: util.build of <tree> into <log> (`--targets a,b`: those only - a `build` job's); exit 0 built, 1
+    """a build phase's child: util.build of <tree> into <log> (`--targets a,b`: those only - a `build` job's, or a `card` job's: ruling C1); exit 0 built, 1
     failed, 2 refused (a stale fork source), jobs.TREE_IN_USE when a check runs in the tree - before the build, or the cause
     of its failure (BuiltFrom refuses a build under a live check mark): never the tree's RED"""
     import util
@@ -1021,7 +1021,7 @@ class Service:
             head, body, again, ran = self.card(j, log)
             run = j.get("junit_run")
             return head, pre + body + self.price_step(j, log, tree, mine=ran, ran=None if run is None else set(run),
-                                                      secs={r: s for r, s in (run or {}).items() if s is not None})[1], again
+                                                      secs={r: s for r, s in (run or {}).items() if s is not None}), again
         recs = [r for r in listed_specs() if r.get("worktree")]
         st, why = jobs.spec_of_tree([dict(r, worktree=canon(r["worktree"])) for r in recs], tree)
         if not st:
@@ -1045,7 +1045,7 @@ class Service:
         if "card" in jobs.phases(j):   # (THE PRICE STEP after every card job: the OVER rows of its call's own selection listed)
             rec = j.get("rec") or {}
             body = body + self.price_step(j, log, tree, mine=set(rec.get("selected") or []), ran=rec.get("ran_rows"),
-                                          tip=rec.get("tip"))[1]
+                                          tip=rec.get("tip"))
         return head, pre + body, False
 
     def call(self, j, log, tree, spec, args, judge_declared=False):
@@ -1092,7 +1092,9 @@ class Service:
             if step == "fork":
                 rc = self.spawn(j, jobs.fork_cmd(util.Paths().scoped, tree), log, os.path.join(tree, "irisgl"), out=blog).wait()
             elif step == "build":
-                tg = j["args"] if j["kind"] == "build" else []
+                # (a build job: its args; a card job with --targets: ONLY those - ruling C1, the engine gate; else the default)
+                ct = jobs.card_split(j["args"]).targets if j["kind"] == "card" else []
+                tg = j["args"] if j["kind"] == "build" else ["--targets", ",".join(ct)] if ct else []
                 rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "build-child", tree, blog, *tg], log,
                                 tree).wait()
             elif step == "rows":
@@ -1147,14 +1149,14 @@ class Service:
         return rc, ([f"rows' targets: {len(rows)} row(s), build exit {rc} ({blog})"] if rc else []), rows
 
     def price_step(self, j, log, tree, own=None, mine=None, ran=None, secs=None, tip=None, spec=None):
-        """THE PRICE STEP after a card job (price_child): (red, lines) - prices.over_lines of its answer (`mine`: the rows the job
+        """THE PRICE STEP after a card job (price_child): [lines] - prices.over_lines of its answer (`mine`: the rows the job
         ran or served, None the full job's every row; `own`: a land job's lane's own rows, the check's call record - then a price
         DECLARED in lead main's committed OPEN_REDS and not reached by the lane's diff is listed DECLARED; an own row over its
-        budget is RED, no declared door: prices.over_lines); a step that did not answer is said, never a verdict. `ran` (the rows
+        budget is a `WARN price:` line, never a verdict: WORKSPACE-CLEANUP R2); a step that did not answer is said, never a verdict. `ran` (the rows
         THIS JOB RAN: SERVER-UPG-9) are judged on its own run - `secs` {row: seconds} (a card job's junit), else the gate's
         records of its call at `tip` (the call record's) since the job started; None: every row at the table's price. A land
         job's own rows it served are judged on `spec`'s tree's own records at its version (tree_records, prices.tree_prices). Each name with no price at its version is
-        said on one UNPRICED line, never judged; a land job reads them from j["price_answer"] (its NO VERDICT: Service.land)."""
+        said on one UNPRICED line, never judged; a land job reads them from j["price_answer"] (its WARN: Service.land)."""
         import prices
         out = os.path.join(self.S, "logs", j["id"] + ".prices.json")
         rf = os.path.join(self.S, "logs", j["id"] + ".ran.json")
@@ -1169,14 +1171,14 @@ class Service:
         except (OSError, ValueError):
             o = {}
         if rc or o.get("over") is None:
-            return False, [f"prices: the price step answered no budget judgement (exit {rc}: {o.get('why') or 'no result'})"]
+            return [f"prices: the price step answered no budget judgement (exit {rc}: {o.get('why') or 'no result'})"]
         unpriced = o.get("unpriced") or {}
         if own is not None:   # (a land job's: the answer kept for its claimed price reds - Service.land, prices.claimed_closes)
             j["price_answer"] = {"over": [tuple(x) for x in o["over"]], "verdicts": o.get("verdicts") or {},
                                  "unpriced": sorted(unpriced), "compiled": [n for n, h in unpriced.items() if h == "compiled"]}
         decl = committed_declared() if own is not None else None
-        red, lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine,
-                                       prices.declared_names(decl) if decl is not None else None)
+        lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine,
+                                  prices.declared_names(decl) if decl is not None else None)
         for how, why in (("ran", "ran with no price fact of its own and no table line at its own record's version"),
                          ("compiled", "compiled in its frames, over its budget on that run - proves nothing"),
                          ("served", "the lane's own, served: no price of this tree's own nor in the table at this tree's version - "
@@ -1190,7 +1192,7 @@ class Service:
         if own is not None and decl is None:
             lines.append("declared reds: lead main's committed SPECS/OPEN_REDS.md could not be read - every OVER row of the lane "
                          "is judged its own")
-        return red, lines
+        return lines
 
     def card(self, j, log):
         """THE CARD JOB: `<cmd>` on the tree's own rig (`rig.sh up --env`, `rig.sh run job-<id> -- <cmd>`, then its own `down` - or
@@ -1265,7 +1267,7 @@ class Service:
             results.append((name, h, list(rec.get("reds") or [])))
             ran, tip = ran | set(rec.get("ran_rows") or []), rec.get("tip") or tip
         head, body = jobs.full_verdict(results)
-        body = body + self.price_step(j, log, tree, ran=ran, tip=tip)[1]   # (every OVER row listed)
+        body = body + self.price_step(j, log, tree, ran=ran, tip=tip)   # (every OVER row listed)
         reds = sorted({r for _, h, rr in results if h == "RED" for r in rr})
         _, eo = step("end", "--tip", o["tips"]["studio"], "--reds", ",".join(reds),
                      "--state", "incomplete" if head.startswith("NO VERDICT") else "complete")
@@ -1349,14 +1351,15 @@ class Service:
                 head, body, state = jobs.land_turn(name, rc, o)
                 if head is None and name == "check":
                     # THE PRICE STEP after the check (TEST-COST-1 call 5): a row the lane ADDED or whose own files it CHANGED
-                    # (the check's call record `own`) over its budget is RED, the lane's; any other is listed
+                    # (the check's call record `own`) over its budget, or with no price at its version, is a `WARN price:` line -
+                    # THE PRICE IS A WARN, NEVER A LANDING's RED (WORKSPACE-CLEANUP R2: judged at a stage's close, the full job)
                     rec = o.get("rec") or {}
                     own, unknown = rec.get("own"), []
                     if own is None:   # (no `own`: lane_reach could not read the lane's rows - never quiet: SERVER-UPG-4's read)
                         own = rec.get("selected") or []
                         unknown = ["prices: the check's call record names no `own` (the lane's added and changed rows could not "
                                    "be read) - every row the check selected is judged the lane's own"]
-                    red, said = self.price_step(j, log, tree, set(own), set(rec.get("selected") or []), ran=rec.get("ran_rows"),
+                    said = self.price_step(j, log, tree, set(own), set(rec.get("selected") or []), ran=rec.get("ran_rows"),
                                                 tip=rec.get("tip"), spec=spec)
                     said += unknown
                     # THE CLAIMED PRICE REDS (REDS-SYSTEM-1 stage 3 walk 5): the claims the check OWED to this step, judged on its
@@ -1367,16 +1370,10 @@ class Service:
                     A, ran = j.pop("price_answer", None) or {}, rec.get("ran_rows")   # (ran only, never served: the lead's record)
                     pc, pr = prices.claimed_closes(owed, A.get("over"), None if ran is None else set(ran), A.get("verdicts"),
                                                    A.get("unpriced"))
-                    # AN OWN ROW WITH NO PRICE AT ITS VERSION (SERVER-UPG-9's fix round, the lead's ruling): NO VERDICT on its
-                    # price - never a pass, never skipped
-                    nv = [n for n in A.get("unpriced") or () if n.split("::", 1)[0] in set(own)]
-                    # AN EXPOSED DEFECT's ROW (GATE-EXPOSED): a row the lead's record names in `own_door` (a tests-only range
-                    # changed it) or `own_changed` (a changed row of any range: the second proof) AND red at the check leaves the
-                    # stop - the land gate's C4 door (gate.exposed) judged its red; any other as above
-                    door = (set(rec.get("own_door") or ()) | set(rec.get("own_changed") or ())) & set(rec.get("reds") or ())
-                    said += [f"UNPRICED {r}: an exposed defect's row (the lead's record: own_door / own_changed) - its price is "
-                             "owed to the landing that greens it" for r in sorted({n.split("::", 1)[0] for n in nv} & door)]
-                    nv = [n for n in nv if n.split("::", 1)[0] not in door]
+                    # AN OWN ROW WITH NO PRICE AT ITS VERSION (SERVER-UPG-9): said, never a verdict (R2)
+                    slow = set(A.get("compiled") or ())
+                    said += [f"WARN price: {n} unpriced" + (" (compiled in its frames, over its budget)" if n in slow else "")
+                             for n in A.get("unpriced") or () if n.split("::", 1)[0] in set(own)]
                     if pc or pr:
                         W.setdefault("reds_closed", {}).update(pc)
                         W.setdefault("reds_claimed_red", {}).update(pr)
@@ -1384,16 +1381,7 @@ class Service:
                             owed.pop(c)
                         if not owed:
                             W.pop("reds_claim_owed")
-                    if red:
-                        head, body, state = "RED", [x for x in said if x.endswith(": RED")] + unknown, "back"   # (no "- DECLARED")
-                    elif nv:
-                        slow = set(A.get("compiled") or ())
-                        head, body, state = (f"NO VERDICT: prices: the lane's own row(s) with no price at their version: "
-                                             + ", ".join(n + (" (compiled in its frames, over its budget)" if n in slow else "")
-                                                         for n in nv)
-                                             + " - judged neither at another run's version nor passed",
-                                             [x for x in said if x.startswith("UNPRICED")] + unknown, None)
-                    elif pr:
+                    if pr:
                         head, body, state = (f"{jobs.CLAIM_REFUSED} (REDS-SYSTEM-1 C2) - "
                                              + "; ".join(f"{c}: {w}" for c, w in sorted(pr.items()))
                                              + f" (fix it, or `spec.sh claim {spec} --drop <red>`)", said, "back")
@@ -1417,26 +1405,17 @@ class Service:
         spec_sh = os.path.join(LEAD, "scripts", "lead", "spec.sh")
         if name == "dry-run":   # (the rebase's own refusals, before the build worker it waits for: never a replay - land.py:1152)
             return self.spawn(j, [spec_sh, "rebase", spec, "--dry-run"], log, self.S, out=out).wait(), {"log": out}
-        if name == "rebase":
-            if tips(tree) == j["tips"]:   # (the lane already held the trunk: the dry-run judged this very tip)
-                return 0, {"moved": False}
-            jf = os.path.join(self.S, "logs", f"{j['id']}.early-rebase.json")
-            rc = self.spawn(j, [spec_sh, "land", spec, "--dry-run", "--json", jf], log, self.S, out=out).wait()
-            try:
-                with open(jf) as f:
-                    res = json.load(f)
-            except (OSError, ValueError):
-                res = None
-            return rc, dict(res if isinstance(res, dict) else {}, moved=True, result=isinstance(res, dict), log=out)
-        verdict = ((j.get("landing") or {}).get("door") or {}).get("verdict")
-        rc = self.spawn(j, [sys.executable, "-I", "-B", "-c", LOOK_PY, LEAD_LIB, verdict or "", j.get("ptree") or ""], log, self.S,
-                        out=out).wait()
+        # (the rebase)
+        if tips(tree) == j["tips"]:   # (the lane already held the trunk: the dry-run judged this very tip)
+            return 0, {"moved": False}
+        jf = os.path.join(self.S, "logs", f"{j['id']}.early-rebase.json")
+        rc = self.spawn(j, [spec_sh, "land", spec, "--dry-run", "--json", jf], log, self.S, out=out).wait()
         try:
-            with open(out) as f:
-                look = f.read().strip()
-        except OSError:
-            look, rc = "", rc or 1
-        return rc, {"look": look, "log": out}
+            with open(jf) as f:
+                res = json.load(f)
+        except (OSError, ValueError):
+            res = None
+        return rc, dict(res if isinstance(res, dict) else {}, moved=True, result=isinstance(res, dict), log=out)
 
     def trunk_held(self, tree, ptree):
         """(the trunk's tip is under the lane's tip - None: unknown, the trunk's tip, the lane's tip) - jobs.trunk_guard's facts"""
@@ -1448,12 +1427,6 @@ class Service:
         rc = subprocess.run(["git", "-C", tree, "merge-base", "--is-ancestor", p, t], capture_output=True,
                             stdin=subprocess.DEVNULL).returncode
         return {0: True, 1: False}.get(rc), p, t
-
-
-# THE LOOK OWED, the lead's own law (queue.dry_run_look: the dry-run's), asked after the trunk-six step made the trunk's six: its
-# words on stdout, nothing when none is owed. The lead's lib first on the path (its queue.py, never the standard library's queue)
-LOOK_PY = ("import sys; sys.path.insert(0, sys.argv[1]); import queue; "
-           "print(queue.dry_run_look(sys.argv[2] or None, sys.argv[3] or None) or '')")
 
 
 def junit_cases(path):
@@ -1496,13 +1469,12 @@ def declared_judged(tree, rec):
     own reader: gate.committed - `git archive` of lead main, never the working copy; reds.declared - the one table by exact name),
     judged by THE LAND GATE's OWN judgement (gate.judge_declared: a banded row inside its band at the record it ran red in, the
     tree's tip or the one it was served red from): None passes, a why is the member's own red. None when lead main cannot be
-    read (the lead's ruling on FINAL-READ-a601cd083 point 1: never a second, name-only copy). A red of the lane's OWN rows (the
-    record's `own`: the rows its diff adds or reaches through their own files) is never handed to the judgement - declared or
-    not, it is the job's red (SPECS/REDS_SYSTEM_1_SPEC.md C4, the owner's: never a lane's own red carried through) - BUT ONE
-    DOOR (GATE-EXPOSED, the lead's RULING 2 on FINAL-READ-f065d23a1): an own red the record names in `own_door` (the lead's
-    spec.py: a changed row of a tests-only range) or `own_changed` (a changed row of any range, with the record's `own_base`: the
-    second proof) is judged by the land gate's ONE door, gate.exposed - None when it passes, its why when it refuses; a record
-    with neither (every record before the lead's half) never calls it. A DIRTY --code call writes no run record (#182): its
+    read (the lead's ruling on FINAL-READ-a601cd083 point 1: never a second, name-only copy). OWN-ROW BY LAW, NOT BY TOUCH
+    (WORKSPACE-CLEANUP R4, the land gate's gate.judge_record): a red of a row the lane ADDED (the record's `own` less its
+    `own_changed`; a batch's whole `own`, its own_changed empty) is never handed to the judgement - declared or not, it is the
+    job's red (SPECS/REDS_SYSTEM_1_SPEC.md C4, the owner's: never a lane's own red carried through); a red of a row the lane
+    only CHANGED (`own_changed`) is judged as any declared red (jobs.test_verdict says `WARN own-by-touch` for it, for the
+    final read to rule whether the row's law changed). A DIRTY --code call writes no run record (#182): its
     record's `ran_reds` {row: {verdict, laws}} (the lead's spec.ran_reds: the rows it RAN red) is handed to gate.judge_declared
     as `ran`, the record it judges - only when the record carries it (inert before the lead's half)."""
     import gate
@@ -1511,13 +1483,9 @@ def declared_judged(tree, rec):
     if decl is None:
         return None
     P, tip, out = util.Paths(), tips(tree)["studio"], {}
-    own, door, changed = set(rec.get("own") or ()), set(rec.get("own_door") or ()), set(rec.get("own_changed") or ())
+    added = set(rec.get("own") or ()) - set(rec.get("own_changed") or ())
     for red in rec.get("reds") or []:
-        if red in own and red in door | changed:
-            ok, got = gate.exposed(P, red, decl, tree, tip, (rec.get("sreds") or {}).get(red),
-                                   base=rec.get("own_base") if red in changed else None, tests_only=red in door)
-            out[red] = None if ok else got
-        elif red in decl and red not in own:
+        if red in decl and red not in added:
             ran = (rec.get("ran_reds") or {}).get(red)   # (a DIRTY --code call's own result of a row it ran: no run record)
             ok, line = gate.judge_declared(P, red, decl, tree, tip, (rec.get("sreds") or {}).get(red),
                                            **({"ran": ran} if ran is not None else {}))
