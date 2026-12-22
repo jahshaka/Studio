@@ -425,7 +425,6 @@ int main(int argc, char **argv)
         CHECK(view->scene() == nullptr, "release() detaches the assets scene from the view");
         CHECK(assets.engineScene() == nullptr, "release() dropped the engine scene");
         assets.release();
-        CHECK(true, "release() twice is harmless");
     }
 
     engine->destroyView(view);

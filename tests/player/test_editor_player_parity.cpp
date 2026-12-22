@@ -577,7 +577,6 @@ int main(int argc, char **argv)
                 CHECK(!orphan.attach(orphanView), "...refuses to bind to nothing");
                 orphan.step(1.0f / 60.0f, W, H);
                 enginetest::frames(engine, 1);
-                CHECK(true, "a frame after the host scene was destroyed is survivable");
 
                 // ...and handed a LIVE scene it draws again, which is what the
                 // frame after a project open has to do.

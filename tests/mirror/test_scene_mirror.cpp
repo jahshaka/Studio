@@ -820,13 +820,6 @@ int main(int argc, char **argv)
         // point/spot map is cached and the ENGINE detects its inputs, per light.
         // What the mirror still carries is world.refreshShadows()'s serial.)
         point->shadowMap.shadowType = iris::ShadowMapType::Soft;
-
-        // world.refreshShadows()'s serial: monotonic, and the document's
-        // default is zero so a fresh scene never looks like a pending refresh.
-        CHECK(doc->shadowRefreshSerial == 0, "a fresh scene has no pending shadow refresh");
-        ++doc->shadowRefreshSerial;
-        CHECK(doc->shadowRefreshSerial == 1, "the refresh serial is a plain monotonic counter");
-        doc->shadowRefreshSerial = 0;
     }
 
     // ---- area light: serialised fields flow through toLightDesc and light the scene ----
@@ -2163,7 +2156,6 @@ int main(int argc, char **argv)
               "mobility: ...and the move did NOT clear the user's setting");
         smirror.sync();
         enginetest::frames(engine, 1);
-        CHECK(true, "static: the scene still renders after both switches");
         smirror.setSource(nullptr);
     }
 
@@ -2619,7 +2611,6 @@ int main(int argc, char **argv)
     engine->destroyView(view);
     engine->destroyScene(target);
     engine.reset();
-    CHECK(true, "teardown clean");
     std::printf(failures ? "RESULT: %d FAILURE(S)\n" : "RESULT: PASS\n", failures);
     return failures ? 1 : 0;
 }

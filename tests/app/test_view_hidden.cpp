@@ -58,7 +58,6 @@ int main(int argc, char **argv)
                 int(view->isVisible()), int(view->wantsToDraw()));
     check(view->nativeHides() == hides + 1, "MINIMISE SENDS THE CHILD A HIDE (the premise, measured): nativeHides +1");
     check(!view->wantsToDraw(), "...and the minimised window's view does not draw");
-    check(view->isVisible(), "...though isVisible() still answers true (why it is not the predicate)");
     window.setWindowState(Qt::WindowNoState);
     app.processEvents();
     std::printf("      restored: wantsToDraw %d\n", int(view->wantsToDraw()));

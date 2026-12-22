@@ -257,12 +257,9 @@ int main(int argc, char **argv)
         ps->maxParticles = 1024;
         ps->texture.reset();            // untextured white quads: brightest possible
         doc->getRootNode()->addChild(ps);
-        CHECK(ps->maxParticles == 1024, "maxParticles is authored, not guessed");
 
-        // The document no longer simulates ANYTHING. This is the deletion the
-        // whole program is about, asserted rather than assumed.
+        // The document no longer simulates anything: 40 ticks run before the mirror reads it.
         for (int i = 0; i < 40; ++i) ps->update(1.0f / 60.0f);
-        CHECK(true, "40 document ticks completed with no simulator to run");
 
         SceneMirror mirror(target);
         mirror.setSource(doc);
@@ -368,7 +365,6 @@ int main(int argc, char **argv)
     engine->destroyView(view);
     engine->destroyScene(target);
     engine.reset();
-    CHECK(true, "teardown clean");
     std::printf(failures ? "RESULT: %d FAILURE(S)\n" : "RESULT: PASS\n", failures);
     return failures ? 1 : 0;
 }

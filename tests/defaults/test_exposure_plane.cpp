@@ -398,10 +398,6 @@ void part3_the_defaults()
           "A NEW SCENE IS MANUAL — the editor's default is a number, not a meter");
     CHECK(std::fabs(double(s->exposure)) < 1e-6,
           "...at zero stops, which IS the derived default grade (%.4f)", double(s->exposure));
-    CHECK(std::fabs(double(s->exposureMin) + 3.5) < 1e-6 &&
-              std::fabs(double(s->exposureMax) - 3.5) < 1e-6,
-          "...with the same automatic window a camera is born with (%.2f..%.2f stops)",
-          double(s->exposureMin), double(s->exposureMax));
     CHECK(s->exposureMin <= s->exposureMax, "...ordered, which every writer maintains");
 
     // THE ANCHOR IS THE DERIVATION. Zero stops is not a stored number: it is

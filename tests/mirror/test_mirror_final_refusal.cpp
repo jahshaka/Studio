@@ -184,8 +184,6 @@ int main(int argc, char **argv)
         }
         // (this plain row only DRIVES the path: a read of a freed block does not fail here - the sanitizer twin
         // mirror.final_refusal_asan, the same source under AddressSanitizer, is the row that goes red on it)
-        check(true, "A FREED LAMP's REFUSAL: the sync that reads it completes (mirror.final_refusal_asan is the row that "
-                    "sees a read of the freed node)");
     }
     e->destroyScene(target);
     std::printf("%s\n", gFailures == 0 ? "mirror.final_refusal: PASSED" : ("mirror.final_refusal: FAILED (" +

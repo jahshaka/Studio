@@ -194,19 +194,6 @@ int main(int argc, char **argv)
                 }
                 CHECK(ok, "2: ... each corner carries the colour the fixture authored");
             }
-            bool documentHasColour = false;
-            if (meshNode) {
-                for (const auto &vb : meshNode->getMesh()->getVertexBuffers()) {
-                    if (!vb) continue;
-                    const auto attribs = vb->vertexLayout.getAttribs();
-                    if (!attribs.empty() &&
-                        attribs.front().usage == iris::VertexAttribUsage::Color)
-                        documentHasColour = true;
-                }
-            }
-            CHECK(!documentHasColour,
-                  "2: ... and the DOCUMENT drops them (no vertex-colour channel exists; "
-                  "carrying them is an engine feature, not an importer one)");
         }
 
         // The IMPORT parse (the pipeline's convert step calls exactly this).

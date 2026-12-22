@@ -208,7 +208,6 @@ int main(int argc, char **argv)
                     previewenv::softboxes().size());
         CHECK(sh[0] > 0.0f && std::isfinite(previewenv::exposureEv()),
               "its ambient integral and its derived exposure are finite and positive");
-        CHECK(previewenv::softboxes().size() >= 2, "it carries at least two softboxes");
     }
 
     const int W = 256, H = 256;

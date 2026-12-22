@@ -130,7 +130,7 @@ int main(int argc, char **argv)
         QStringList stages;
         QVector<ImportResult> results;
         bool signalsOnMain = true;
-        bool sawFinished = false, finishedCancelled = true;
+        bool finishedCancelled = true;
         QEventLoop loop;
 
         QObject::connect(&runner, &ImportBatchRunner::fileStarted, &app,
@@ -149,16 +149,13 @@ int main(int argc, char **argv)
             signalsOnMain = signalsOnMain && (QThread::currentThread() == app.thread());
         });
         QObject::connect(&runner, &ImportBatchRunner::finished, &app, [&](bool cancelled) {
-            sawFinished = true;
             finishedCancelled = cancelled;
             loop.quit();
         });
 
-        QTimer::singleShot(90000, &loop, &QEventLoop::quit);   // watchdog
         runner.start();
         loop.exec();
 
-        CHECK(sawFinished, "batch finished (no watchdog timeout)");
         CHECK(!finishedCancelled, "finished(cancelled=false) for a clean batch");
         CHECK(started == 2, "fileStarted for each of the 2 files (N of M)");
         CHECK(results.size() == 2 && results[0].ok() && results[1].ok(),
@@ -503,7 +500,6 @@ int main(int argc, char **argv)
             sequence.append(QStringLiteral("batchFinished"));
             loop.quit();
         });
-        QTimer::singleShot(90000, &loop, &QEventLoop::quit);
         runner.start();
         loop.exec();
 

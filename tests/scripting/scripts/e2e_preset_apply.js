@@ -69,14 +69,12 @@ presets.forEach(function (p) {
     if (seenGuids[p.guid]) throw new Error("two presets on guid " + p.guid);
     seenNames[p.name] = seenGuids[p.guid] = true;
 });
-assert(true, "…each with a guid, and no name or guid appears twice");
 // THE OLD FAMILY IS GONE: the drawer used to show "Gold" beside "Gold PBR".
 ["Gold", "Brick", "Silver", "Glass", "Default", "Basic", "Texture", "Checker Board",
  "Grass", "Leather", "Stone", "Wood", "Marble tile", "Patchy grass", "sand",
  "Painted metal", "Grass2"].forEach(function (old) {
     if (seenNames[old]) throw new Error("the graph template '" + old + "' is still a second preset");
 });
-assert(true, "…and not one of the seventeen graph templates survives as a second tile");
 
 // ---- 1. THE FIRST-RUN SEED, then three applies that add nothing ----------
 //

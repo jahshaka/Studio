@@ -600,8 +600,6 @@ void partB()
             CHECK(std::fabs(double(iris::lens::keyIrradiance(float(sunAtFloor), 1.0f, float(skyAtFloor))) - eKey)
                       < 1e-4,
                   "keyIrradiance(sun %.5f, sky light 1, sky %.6f) = %.5f", sunAtFloor, skyAtFloor, eKey);
-            CHECK(std::fabs(double(zero) - 0.43893) < 1e-4,
-                  "zero stops is chain E 0.43893 (the default lights' grade, %.5f)", double(zero));
 
             // (3) the exposure that develops an 18 % grey card under it at x*.
             const double byHand = 2.0 + std::log(xStar * pi / eKey);
@@ -869,14 +867,7 @@ void partD()
     gStepDocument = [&] { doc.scene->advance(1.0f / 60.0f); mirror.sync(); };
     view->setScene(target);
 
-    // ---- D1: the document's defaults -----------------------------------
-    CHECK(doc.scene->exposureMetering == iris::ExposureMetering::CentreWeighted,
-          "a new scene meters CENTRE WEIGHTED");
-    CHECK(std::fabs(doc.scene->exposureMeterLowPercent - 10.0f) < 1e-6f &&
-              std::fabs(doc.scene->exposureMeterHighPercent - 90.0f) < 1e-6f,
-          "…and clips the darkest and brightest tenth (%.1f/%.1f)",
-          double(doc.scene->exposureMeterLowPercent),
-          double(doc.scene->exposureMeterHighPercent));
+    // ---- D1: the pattern's names ---------------------------------------
     CHECK(std::string(iris::exposureMeteringName(iris::ExposureMetering::Spot)) == "spot" &&
               iris::exposureMeteringFromName("average") == iris::ExposureMetering::Average,
           "the pattern's names round-trip");

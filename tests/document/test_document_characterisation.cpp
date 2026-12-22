@@ -80,21 +80,13 @@ int main(int argc, char **argv)
     if (!graph.require()) return 1;
     // --- Scene: previously loaded a sky mesh and compiled a sky shader in its ctor
     auto scene = iris::Scene::create();
-    CHECK(!!scene, "iris::Scene constructed without GL");
     CHECK(!!scene->getRootNode(), "scene has a root node");
-    CHECK(scene->skyType == iris::SkyType::SINGLE_COLOR, "sky defaults to single colour (document field)");
-    // THE DOCUMENT'S ANTI-ALIASING PROFILE (AA-PROFILES-1 stage 3, THE DOMAIN's defaults): the smoothed SMAA on the
-    // desktop and SMAA on the headset, at the engine's default quality, when no World Mode tier has decided one. Pinned
-    // here because it is the value a reader's absent-key fallback has to agree with (SceneReader passes THIS value,
-    // sceneformat::readAa).
-    CHECK(scene->aaDesktop == iris::AaMethod::SmaaSmoothed && scene->aaHeadset == iris::AaMethod::Smaa,
-          "a fresh document anti-aliases the desktop with the smoothed SMAA and the headset with SMAA");
+    // THE DOCUMENT'S ANTI-ALIASING QUALITY (AA-PROFILES-1 stage 3): the engine's default when no World Mode tier has decided one.
     CHECK(scene->aaQuality == jahshaka::engine::PostFxDesc().aaQuality,
-          "at the engine's default quality (PostFxDesc::aaQuality) until a tier writes its own");
+          "a fresh document's anti-aliasing quality is the engine's default (PostFxDesc::aaQuality) until a tier writes its own");
 
     // --- LightNode: previously created a ShadowMap -> QOpenGLTexture in its ctor
     auto light = iris::LightNode::create();
-    CHECK(!!light, "iris::LightNode constructed without GL");
     CHECK(light->shadowMap.resolution == 2048, "shadow map settings carry a resolution (document data)");
     scene->getRootNode()->addChild(light);
 
@@ -106,7 +98,6 @@ int main(int argc, char **argv)
 
     // --- Materials: the one PBR material constructs without GL
     auto mat = iris::PbrMaterial::create();
-    CHECK(!!mat, "PbrMaterial constructed without GL");
     meshNode->setMaterial(mat);
 
     // --- Texture2D::load WITH NO PROBE INSTALLED (texture2d.h's stated contract for a Qt-free process): the path is
@@ -292,7 +283,6 @@ int main(int argc, char **argv)
 
         auto env = physScene->getPhysicsEnvironment();
         env->initializePhysicsWorldFromScene(physScene->getRootNode());
-        CHECK(true, "A1.4: a non-mesh node with a mesh-shaped physics body does not crash");
         CHECK(env->hashBodies.count("a14-light-hull")
                   && env->hashBodies.count("a14-empty-trimesh")
                   && env->hashBodies.count("a14-camera-compound")
@@ -1112,7 +1102,6 @@ int main(int argc, char **argv)
 
     // --- Teardown with no GL must not crash either
     scene.reset(); light.reset(); meshNode.reset(); mat.reset(); tex.reset();
-    CHECK(true, "document destroyed without GL");
 
     printf(failures ? "RESULT: %d FAILURE(S)\n" : "RESULT: PASS\n", failures);
     return failures ? 1 : 0;

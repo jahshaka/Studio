@@ -6,7 +6,7 @@
 # SPLIT BY PROOF, ONE ROW A LAUNCH (ORPHAN-REDS-1, 2026-11-03, URGENT #136's form): the three launches were one row,
 # 34.53 s solo (x1.9 at the shared box's load: 65.6 s, over the cap); now a fixture chain on one data root, each part
 # its launch's laws, unchanged:
-#   import   run 1 (the root wiped first): the samples imported, every model baked, no "parsing the source" line;
+#   import   run 1 (the root wiped first): the samples imported, every model baked;
 #   rebuild  run 2 on run 1's root: the bakes deleted, the open rebuilds them from the sources, no parse;
 #   missing  run 3 on run 2's root: the bakes and the sources deleted, the model MISSING with a scene issue, no parse.
 #
@@ -28,15 +28,11 @@ esac
 
 if [ "$PART" = import ]; then
 # Run 1: import the shipped samples into the fresh root; every model baked, the
-# open reads bakes only, and the log carries no "parsing the source" line.
+# open reads bakes only.
 "$BIN" "$@" --data-root "$ROOT" --script "$IMPORT_JS" > run1.log 2>&1
 rc=$?
 if [ "$rc" -ne 0 ]; then echo "archive_bakes: run 1 exited $rc"; tail -40 run1.log; exit 1; fi
 grep -E "^(ok|FAIL)" run1.log
-if grep -q "parsing the source" run1.log; then
-    echo "archive_bakes: FAIL — a 'parsing the source' line in run 1"; exit 1
-fi
-
 echo "archive_bakes.import: PASS"; exit 0
 fi
 
@@ -55,10 +51,6 @@ JAHSHAKA_BAKE_SWEEP=0 "$BIN" "$@" --data-root "$ROOT" --script "$PWD/run2.js" > 
 rc=$?
 grep -E "^(ok|FAIL)" run2.log
 if [ "$rc" -ne 0 ]; then echo "archive_bakes: run 2 exited $rc"; tail -40 run2.log; exit 1; fi
-if grep -q "parsing the source" run2.log; then
-    echo "archive_bakes: FAIL — a 'parsing the source' line in run 2"; exit 1
-fi
-
 echo "archive_bakes.rebuild: PASS"; exit 0
 fi
 

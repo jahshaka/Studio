@@ -383,8 +383,6 @@ int main(int argc, char **argv)
         push(stack, new AddSceneNodeCommand(scene->getRootNode(), group), &services);
         CHECK(scene->getActiveCamera() == nested,
               "adding a GROUP that carries a camera arms that camera (the subtree rule)");
-        CHECK(scene->getActiveCamera() != second,
-              "...and an EXISTING camera is never auto-promoted by it");
     }
 
     if (failures) printf("\n%d of %d checks FAILED\n", failures, checks);

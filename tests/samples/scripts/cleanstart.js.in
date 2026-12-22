@@ -20,7 +20,7 @@
 //   * app.engineErrors() after 120 fixed-dt frames — the renderer swallows its
 //     failures by design, so a sample can look fine and still be telling the
 //     error sink that a texture would not decode. The pump is the truth serum;
-//     a sample that records ANY unexpected engine error fails here,
+//     a sample that records ANY engine error fails here,
 //   * the SAVE / CLOSE / REOPEN field diff (scene.reopen_fidelity's technique,
 //     applied to shipped content instead of a fresh default scene). This is
 //     what caught the reader's keepTransform defect: every top-level node with
@@ -109,31 +109,12 @@ var EXPECTED = {
                           types: { mesh: 4, light: 3 } }
 };
 
-// ENGINE ERRORS THE SUITE TOLERATES, each with the reason it is not this
-// sample's fault. Anything else fails the gate — that is the whole point of
-// reading the pump.
-//
-//   "setClipStates: the node has no clips" — SceneMirror::attachClipsFor
-//   disables the previous clip set before attaching a new one
-//   (irisgl/mirror/scenemirror.cpp:1703) and the engine refuses that call when
-//   the node has no clips yet, which is exactly the first attach. One entry per
-//   rigged character per open, purely cosmetic, and irisgl-side: reported
-//   2026-09-04, not fixed in this lane.
-var TOLERATED = ["setClipStates: the node has no clips"];
-
 function errorsClean(tag) {
     var e = app.engineErrors(false);
-    var bad = [];
-    for (var i = 0; i < e.entries.length; i++) {
-        var m = e.entries[i].message;
-        var ok = false;
-        for (var t = 0; t < TOLERATED.length; t++) if (m.indexOf(TOLERATED[t]) >= 0) ok = true;
-        if (!ok) bad.push(e.entries[i]);
-    }
     console.log("engineErrors " + tag + ": drains=" + e.drains + " recorded=" + e.recorded +
                 " entries=" + J(e.entries));
     assert(e.drains > 0, tag + ": the frame loop ran (drains " + e.drains + ")");
-    assert(bad.length === 0, tag + ": no unexpected engine errors " + J(bad));
+    assert(e.entries.length === 0, tag + ": no engine errors " + J(e.entries));
 }
 
 // The document state a round trip has to preserve. Live RUNTIME counters are

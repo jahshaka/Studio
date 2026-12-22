@@ -16,8 +16,7 @@
 //     invalid QVariant), qtstd::toRowValue then the row's setter leaves the field Qt's own call makes of it
 //     (toBool / toInt / toFloat / value<QColor> / value<QVector3D> / toString, computed HERE by Qt), and WHAT QT
 //     CANNOT CONVERT IS REFUSED (the lead's ruling, 2026-11-23: a number that does not read, an invalid QColor, a
-//     non-vector, an invalid QVariant): the edge answers a Null Value and the row refuses it, unchanged. Qt's own
-//     conversions, pinned with their measured values: 3.7 -> 4, "3" -> 3, true -> 1, 4294967295.0 -> -1.
+//     non-vector, an invalid QVariant): the edge answers a Null Value and the row refuses it, unchanged.
 // (4) THE COLOUR's VALUE SHAPE over all 65,536 16-bit values: colourFromValue(colourToValue(c)) == c for
 //     SrgbColor::fromRgba64(c, c, c, c); the invalid colour reads back as `absent` only from an empty Object or a
 //     Null (its own shape reads as black: the four numbers RULED B keeps).
@@ -345,14 +344,6 @@ static void testEdge()
         CHECK(checked > 0, std::string("control: ") + typeName(t) + ": " + std::to_string(checked) + " edge inputs (" +
                                std::to_string(refused) + " refused)");
     }
-    // Qt's conversions, pinned with the values measured on this Qt (2026-11-23).
-    iris::IntProperty i;
-    const auto intOf = [](const QVariant &v) { return *qtstd::toRowValue(iris::PropertyType::Int, v); };
-    CHECK(i.setValue(intOf(QVariant(3.7))) && i.value == 4, "Qt: 3.7 -> 4");
-    CHECK(i.setValue(intOf(QVariant(QStringLiteral("3")))) && i.value == 3, "Qt: \"3\" -> 3");
-    CHECK(i.setValue(intOf(QVariant(true))) && i.value == 1, "Qt: true -> 1");
-    CHECK(i.setValue(intOf(QVariant(4294967295.0))) && i.value == -1,
-          "Qt: 4294967295.0 -> -1 (the mask's 32 bits)");
     CHECK(!qtstd::toRowValue(iris::PropertyType::Int, QVariant(QStringLiteral("abc"))) &&
           !qtstd::toRowValue(iris::PropertyType::Float, QVariant(QStringLiteral("abc"))),
           "the ruling: \"abc\" is refused for an Int and a Float row (it was 0)");

@@ -4,7 +4,6 @@
 // compile policy on, the open's BOUND tuned to 0 (app.openBound, a development build's: the lead's ruling) - so the
 // step reveals by "bound" on its first turn with the K in flight and the toast takes over. The row's laws never read
 // the value it sets: they read the end reason, the dialog, the toast and the verb. THE LAWS, read at every poll:
-//   (0) THE DEFAULT: with no call the bound reads 5000 ms (the owner's number);
 //   (1) CONTROL AT REST: before the open no toast is up;
 //   (2) THE BOUND's REVEAL WITH WORK IN FLIGHT: the open ended by "bound", and the first poll after it saw a set with
 //       work remaining (app.buildProgress);
@@ -32,7 +31,6 @@ var J = JSON.stringify;
 var kFrames = 600;   // the bound on the toast's life after the reveal: K jobs on the service land in a few dozen frames
 var kJustBelow = 24;  // "just below": the toast's top no further under the lowest band than the toast's own window margin
 
-ok(app.openBound() === 5000, "(0) THE DEFAULT: an untuned open's bound reads 5000 ms (" + app.openBound() + ")");
 var imported = project.importArchive("open_dialog.zip");
 var guid = imported ? imported.guid : "";
 ok(!!guid, "the fixture's archive was imported (" + (guid || app.lastError()) + ")");

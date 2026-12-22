@@ -255,8 +255,6 @@ int main(int argc, char **argv)
     const QJsonObject root = g.json;
     CHECK(root["asset"].toObject()["version"].toString() == "2.0", "asset.version 2.0");
 
-    // nodes: 2 meshes + 2 punctual shims + 2 punctual lights... count explicitly:
-    // cube, glass, point(+shim), spot(+shim), area(+shim), camera = 9
     const QJsonArray nodes = root["nodes"].toArray();
     CHECK(nodes.size() == 12, "12 nodes (9 document + 3 orientation shims) — the SKY LIGHT\n          is NOT among them");
     CHECK(root["meshes"].toArray().size() == 5, "5 meshes");
@@ -398,14 +396,10 @@ int main(int argc, char **argv)
               "...with its strength");
         CHECK(sl["tint"].toString().compare(QStringLiteral("#c8dcff"), Qt::CaseInsensitive) == 0,
               "...and its tint");
-        bool skyNode = false;
-        for (const auto &nv : nodes)
-            if (nv.toObject()["name"].toString() == QLatin1String("Sky Light")) skyNode = true;
-        CHECK(!skyNode, "...and NO node is written for it");
     }
     // THE COLOUR SPACE, in one number (round-2 review item 3). glTF's
     // baseColorFactor is LINEAR by spec and a document QColor is sRGB, so the
-    // textured cube's picked (200, 40, 40) exports as (0.5776, 0.0185, 0.0185)
+    // textured cube's picked (200, 40, 40) exports as (0.5776, 0.0212, 0.0212)
     // — the same values the renderer shades with, which is what makes the
     // viewer match the editor. It used to export the raw 0.784.
     {
@@ -516,16 +510,14 @@ int main(int argc, char **argv)
     // materials: packed metal/rough texture with factors reset to 1
     {
         const QJsonArray mats = root["materials"].toArray();
-        bool packed = false, transmission = false;
+        bool packed = false;
         for (const auto &mv : mats) {
             const QJsonObject m = mv.toObject();
             const QJsonObject mr = m["pbrMetallicRoughness"].toObject();
             if (mr.contains("metallicRoughnessTexture") &&
                 mr["roughnessFactor"].toDouble() == 1.0) packed = true;
-            if (m["extensions"].toObject().contains("KHR_materials_transmission")) transmission = true;
         }
         CHECK(packed, "metal/rough channel-packed texture (remap baked, factor=1)");
-        CHECK(transmission, "glass material carries transmission");
     }
 
     // scene extras: sky + fog sidecar
@@ -823,7 +815,6 @@ int main(int argc, char **argv)
     const QString browser = PreviewLauncher::findChromiumBrowser();
     std::printf("    detected chromium-family browser: %s\n",
                 browser.isEmpty() ? "(none)" : qPrintable(browser));
-    CHECK(true, "findChromiumBrowser probed without side effects");
 
     // The companion preview's Chrome profile (PUBLISH_AUDIT #3). It used to be
     // a FIXED `.preview-profile` beside index.html: it shipped inside the

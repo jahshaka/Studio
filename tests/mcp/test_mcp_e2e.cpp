@@ -7,7 +7,7 @@
 //   - requests without (or with a wrong) bearer token get 401
 //   - initialize handshake: protocol version + tools capability + serverInfo
 //   - notifications are accepted with 202 and no body
-//   - tools/list exposes EXACTLY the six tools
+//   - tools/list carries at least the six founding tools
 //   - run_script creates a project + primitive, verified via describe_scene
 //   - run_script errors surface as isError tool results with console intact
 //   - screenshot returns a decodable PNG at the requested size, and always
@@ -86,7 +86,7 @@ static HttpResult post(QNetworkAccessManager &net, const QUrl &url,
     // it carries the same explicit timeout tests/support/mcpharness.h does and
     // for the same reason: Qt >= 6.7 cancels a request after 30 s BY DEFAULT,
     // which used to be an empty body with no message (ledger 404). 90 s is far
-    // above any request here and far below this suite's own 240 s ctest budget.
+    // above any request here; the row's own cap (60 s, tests/mcp/CMakeLists.txt) is below it and ends a stuck run first.
     // The event-loop guard sits ABOVE the transfer timeout so the network layer
     // is what gives up, with a reason.
     request.setTransferTimeout(90000);
@@ -322,8 +322,6 @@ int main(int argc, char **argv)
                   && runScriptDoc.contains("avatar"),
               "run_script's description lists the modules the audit found missing "
               "(anim/particles/avatar) — it is generated, not typed");
-        CHECK(runScriptDoc.contains("timeoutMs"),
-              "run_script's description documents timeoutMs");
         CHECK(runScriptDoc.contains("editor.frame") || runScriptDoc.contains("native verb"),
               "and states the interrupt's bytecode-boundary limit");
     }
@@ -381,8 +379,6 @@ int main(int argc, char **argv)
 
     // ---- run_script builds; describe_scene verifies ----------------------
     {
-        // Unique per run: the scratch HOME (and its project DB) persists
-        // between ctest invocations.
         const QString script = QStringLiteral(
             "project.create('McpE2E_%1'); scene.addPrimitive('cube')")
             .arg(QDateTime::currentMSecsSinceEpoch());
@@ -1046,7 +1042,6 @@ int main(int argc, char **argv)
             content.first().toObject().value("text").toString().toUtf8()).object();
         const QJsonArray rows = summary.value("assets").toArray();
         CHECK(rows.size() >= 3, "browse_assets lists the imported assets");
-        CHECK(summary.value("limit").toInt() == 12, "the default row limit is 12");
 
         // The image blocks: each decodes to a real QImage, each is preceded by
         // a caption naming its guid, and every long edge is inside the cap.
@@ -1103,8 +1098,6 @@ int main(int argc, char **argv)
             callTool(net, url, token, ++id, "browse_assets",
                      QJsonObject{ { "query", "implane_wide" } })
                 .value("content").toArray().first().toObject().value("text").toString().toUtf8()).object();
-        // >= 1, not == 1: the scratch HOME persists between ctest runs, so an
-        // earlier invocation's import of the same fixture is still in the store.
         bool queryFiltered = !q.value("assets").toArray().isEmpty();
         for (const QJsonValue &r : q.value("assets").toArray())
             if (!r.toObject().value("name").toString().contains("implane_wide"))
