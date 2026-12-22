@@ -172,6 +172,16 @@ def gone_cases(gs, graph, build, inv0):
                   "a LIVE test target (%s) is not retired" % tgt)
 
 
+def replayed(gs, c):
+    """A lane case's recorded paths as they are replayed: without those TEST-CUT-1 archived, and one that moved to the engine
+    suite (WORKSPACE-CLEANUP 4B.5 (b)) at its home of today - at the old one it reads as a deleted file and falls to whatever
+    rows its directory still holds."""
+    at = lambda p_: os.path.isfile(os.path.join(gs.ROOT, p_))
+    gone = set(c.get("archived_paths", ()))
+    return ["irisgl/" + p_ if p_.startswith("tests/") and not at(p_) and at("irisgl/" + p_) else p_
+            for p_ in gs.touched_paths(c["range"]) if p_ not in gone]
+
+
 def hunk_cases(gs, graph, build, inv0, cases):
     """SIMULATED HUNKS (the Fable read's negative cases): a real file of the tree with one edit
     applied in memory — the selector reads the two texts and git's -U0 diff of them, the tree is
@@ -458,7 +468,7 @@ def main(source, build):
             continue
         t0 = time.time()
         # a recorded path TEST-CUT-1 archived (its owner is gone) is not replayed: it would fall to its directory
-        paths = [p_ for p_ in gs.touched_paths(c["range"]) if p_ not in set(c.get("archived_paths", ()))]
+        paths = replayed(gs, c)
         S = gs.select(paths, c["range"], build, graph=graph, inv=fresh_inv(inv0), quiet_graph=True)
         # a replay's own new registrations fall to their test directory here (rows_at_tip_only): that is no tier
         whole = bool(S.full_tier or (S.fallback and not c.get("rows_at_tip_only")))
@@ -587,7 +597,7 @@ def lane_digest(source, build):
         base, tip = c["range"].split("..")
         if not (have(source, base) and have(source, tip)):
             print("%s\tunreadable" % c["lane"]); continue
-        paths = [p_ for p_ in gs.touched_paths(c["range"]) if p_ not in set(c.get("archived_paths", ()))]
+        paths = replayed(gs, c)
         S = gs.select(paths, c["range"], build, graph=graph, inv=fresh_inv(inv0), quiet_graph=True)
         rows = sorted(S.selected)
         print("%s\t%d\t%s" % (c["lane"], len(rows), hashlib.sha1("\n".join(rows).encode()).hexdigest()[:12]), flush=True)

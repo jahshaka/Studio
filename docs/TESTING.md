@@ -119,6 +119,10 @@ were deleted (the same verdicts, the same count of `ok` lines).
 
 ## 3. How to add a test
 
+**WHICH SUITE.** A row that needs nothing of the app lives in the ENGINE's suite, `irisgl/tests/<family>/` (it carries the label
+`engine_suite`; its CMake names every path from `${JAH_IRISGL_DIR}`, its includes from irisgl's root: `"lab/x.h"`); a row that
+needs the app lives in Studio's `tests/<family>/`. One build and one ctest hold both.
+
 **Add an ARM to your family's pool.** Write the script (`tests/scripting/scripts/e2e_<x>.js`:
 `project.create(...)` first — an arm starts from the boot, never from another arm's state —
 then assertions that throw), and add ONE line where the family's arms are declared:
@@ -154,7 +158,7 @@ the gate on a Vulkan row registered any other way, naming its CMakeLists line.
 
 **AN ENGINE ROW IS A SCRIPT (SCRIPT-IN-ENGINE-1).** A new engine row is a `.js` script run by `jahengine` (the engine's
 own script host: no Studio, no Qt), unless it tests an engine-private internal. The commands, each with its signature
-and doc: `bin/jahengine --list`. The template (`tests/<family>/my_law.js`):
+and doc: `bin/jahengine --list`. The template (`irisgl/tests/<family>/my_law.js`):
 
 ```js
 // <family>.my_law - THE LAW in one sentence; the fixture; its frames.

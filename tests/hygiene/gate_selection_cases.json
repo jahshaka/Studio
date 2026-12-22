@@ -341,7 +341,7 @@
    "must_not": []
   },
   {
-   "case": "TOOLING-3 2a: add_compile_options() at file scope of irisgl/tests/cmake/test_boot.cmake runs in its INCLUDER's scope (tests/CMakeLists.txt:360, before the add_subdirectory calls) — the WHOLE TIER, never tests/support's 2 rows",
+   "case": "TOOLING-3 2a: add_compile_options() at file scope of irisgl/tests/cmake/test_boot.cmake runs in its INCLUDER's scope (irisgl/tests/cmake/rows.cmake:147, included by tests/CMakeLists.txt before its add_subdirectory calls) — the WHOLE TIER, never tests/support's 2 rows",
    "file": "irisgl/tests/cmake/test_boot.cmake",
    "old": "set(JAH_TEST_TIERS low medium high epic document)\n",
    "new": "set(JAH_TEST_TIERS low medium high epic document)\nadd_compile_options(-ffast-math)\n",
@@ -350,13 +350,28 @@
    "must_not": []
   },
   {
-   "case": "TOOLING-3 2b: add_compile_options() at file scope of irisgl/tests/cmake/vram_rows.cmake runs in its INCLUDER's scope (tests/CMakeLists.txt:361) — the WHOLE TIER, never tests/cmake's rows",
+   "case": "TOOLING-3 2b: add_compile_options() at file scope of irisgl/tests/cmake/vram_rows.cmake runs in its INCLUDER's scope (irisgl/tests/cmake/rows.cmake:148) — the WHOLE TIER, never tests/cmake's rows",
    "file": "irisgl/tests/cmake/vram_rows.cmake",
    "old": "set(JAH_CARD_SLOTS 8)\n",
    "new": "set(JAH_CARD_SLOTS 8)\nadd_compile_options(-ffast-math)\n",
    "require_tier": true,
    "must": [],
    "must_not": []
+  },
+  {
+   "case": "WORKSPACE-CLEANUP 4B.5 (b): add_compile_options() at file scope of irisgl/tests/support/glsl_as_cpp.cmake runs in each includer's scope, an include() spelt ${JAH_IRISGL_DIR}/... - the rows of engine, gi, rtreflect and shadow",
+   "file": "irisgl/tests/support/glsl_as_cpp.cmake",
+   "old": "set(_JAH_GLSL_AS_CPP_SCRIPT \"${CMAKE_CURRENT_LIST_FILE}\")\n",
+   "new": "set(_JAH_GLSL_AS_CPP_SCRIPT \"${CMAKE_CURRENT_LIST_FILE}\")\nadd_compile_options(-ffast-math)\n",
+   "must": [
+    "engine.hit_shading_normal",
+    "gi.rayquery",
+    "rtreflect.sphere_glint",
+    "shadow.pane_lamp"
+   ],
+   "must_not": [
+    "lab.until_verb"
+   ]
   },
   {
    "case": "TOOLING-3 3: two directory-scope commands in one hunk (add_compile_options + add_definitions in irisgl/engine) are measured each by ITS OWN reach — 625 rows, never the whole tier because the second reached rows the first had selected",
@@ -373,7 +388,7 @@
    ]
   },
   {
-   "case": "TOOLING-3 F1a: add_compile_options() inside macro jah_vram_resource_spec() runs in tests/'s scope (the macro is called at tests/CMakeLists.txt:362) — the WHOLE TIER, never 'called on 0 target(s)'",
+   "case": "TOOLING-3 F1a: add_compile_options() inside macro jah_vram_resource_spec() runs in tests/'s scope (the macro is called at irisgl/tests/cmake/rows.cmake:149) — the WHOLE TIER, never 'called on 0 target(s)'",
    "file": "irisgl/tests/cmake/vram_rows.cmake",
    "old": "macro(jah_vram_resource_spec)\n",
    "new": "macro(jah_vram_resource_spec)\n    add_compile_options(-ffast-math)\n",

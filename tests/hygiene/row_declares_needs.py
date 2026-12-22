@@ -76,10 +76,12 @@ def declared(props):
 
 TESTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HARNESS_SOURCES = {}
-for _d, _sub, _files in os.walk(TESTS_DIR):
-    for _f in _files:
-        if _f.startswith("test_") and _f.endswith(".cpp"):
-            HARNESS_SOURCES.setdefault(_f[:-4], []).append(os.path.join(_d, _f))
+ENGINE_TESTS_DIR = os.path.join(os.path.dirname(TESTS_DIR), "irisgl", "tests")
+for _root in (TESTS_DIR, ENGINE_TESTS_DIR):          # both suites
+    for _d, _sub, _files in os.walk(_root):
+        for _f in _files:
+            if _f.startswith("test_") and _f.endswith(".cpp"):
+                HARNESS_SOURCES.setdefault(_f[:-4], []).append(os.path.join(_d, _f))
 
 
 def row_scripts(words, env):
@@ -292,6 +294,12 @@ def self_test(app, out):
     out.write("row_declares_needs --self-test: named %s (want %s): %s\n" % (named, want, "ok" if ok else "FAIL"))
     if not ok:
         out.write(buf.getvalue())
+    # A SUITE WHOSE SOURCES ARE NOT READ IS A BLIND LINT (4B.5 (b)): each suite's test_*.cpp are in the index
+    srcs = [p for ps in HARNESS_SOURCES.values() for p in ps]
+    for root in (TESTS_DIR, ENGINE_TESTS_DIR):
+        n = sum(p.startswith(root + os.sep) for p in srcs)
+        out.write("row_declares_needs --self-test: %d harness source(s) read under %s: %s\n" % (n, root, "ok" if n else "FAIL"))
+        ok = ok and n > 0
     return ok
 
 
