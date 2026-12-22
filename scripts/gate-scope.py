@@ -1093,6 +1093,7 @@ class Revs:
         self.rng = rng
         self.base, self.tip = rng.split("..", 1) if rng and ".." in rng else (None, None)
         self._ig = None
+        self._shown, self._cat = {}, {}     # (rev, path) -> its text; repo -> its one `git cat-file --batch`
 
     def pair(self, path):
         if not self.base: return None, None
@@ -1105,7 +1106,33 @@ class Revs:
     def texts(self, path):
         a, b = self.pair(path)
         if not a: return None, None
-        return _git_show(a, path), _git_show(b, path)
+        return self.show(a, path), self.show(b, path)
+
+    def show(self, rev, path):
+        """_git_show's text, read ONCE per side and file through one `git cat-file --batch` per repo (a process per read
+        was 1.6 s of a big move's selection); what is no blob, or a name the batch cannot take, is _git_show's own."""
+        key = (rev, path)
+        if key not in self._shown:
+            ig = path.startswith("irisgl/")
+            text = None if "\n" in path else self._cat_text(os.path.join(ROOT, "irisgl") if ig else ROOT,
+                                                            f"{rev}:{path[len('irisgl/'):] if ig else path}")
+            self._shown[key] = _git_show(rev, path) if text is None else text
+        return self._shown[key]
+
+    def _cat_text(self, repo, name):
+        try:
+            if repo not in self._cat:
+                self._cat[repo] = subprocess.Popen(["git", "cat-file", "--batch"], cwd=repo, stdin=subprocess.PIPE,
+                                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            c = self._cat[repo]
+            c.stdin.write(name.encode(errors="surrogateescape") + b"\n"); c.stdin.flush()
+            head = c.stdout.readline().split()
+            if len(head) != 3 or not head[2].isdigit(): return None
+            raw = c.stdout.read(int(head[2])); c.stdout.read(1)
+            # (decoded as subprocess's text mode does: undecodable bytes replaced, every line end a \n)
+            return raw.decode(errors="replace").replace("\r\n", "\n").replace("\r", "\n") if head[1] == b"blob" else None
+        except OSError:
+            return None
 
     def diff_u0(self, path):
         a, b = self.pair(path)
@@ -1520,17 +1547,9 @@ class Selection:
         why = f"{p}: a law helper - its importers' rows"
         hit = self.argv_rows(p, why)
         importers = []
-        for dp, _, fs in itertools.chain(*(os.walk(os.path.join(ROOT, t)) for t in ("tests", "irisgl/tests"))):
-            for f in fs:
-                if not f.endswith((".py", ".sh", ".js", ".js.in", ".cpp", ".h", ".txt")) or f == name:
-                    continue
-                full = os.path.join(dp, f)
-                try:
-                    text = open(full, errors="replace").read()
-                except OSError:
-                    continue
-                if re.search(r"\b" + re.escape(mod) + r"\b", text):
-                    importers.append(os.path.relpath(full, ROOT))
+        for full, text in self.suite_texts():
+            if os.path.basename(full) != name and mod in text and re.search(r"\b" + re.escape(mod) + r"\b", text):
+                importers.append(os.path.relpath(full, ROOT))
         importers = [x for x in sorted(importers) if not suite_rel(x).startswith("tests/support/") or LAW_HELPER.match(x)]
         before = set(self.selected)
         seen = self.__dict__.setdefault("_law_seen", set())
@@ -1549,6 +1568,17 @@ class Selection:
         self.rationale.append((p, f"A LAW HELPER (TEST-STREAMLINE-1): {len(hit)} row(s) run it, {len(importers)} file(s) import "
                                   f"it ({', '.join(importers[:6])}{' ...' if len(importers) > 6 else ''}) - "
                                   f"{len(set(self.selected) - before) + len(hit)} row(s)"))
+
+    def suite_texts(self):
+        """[(path, text)] of the two suites' scripts, sources and build files: read once per selection."""
+        if not hasattr(self, "_suite_texts"):
+            self._suite_texts = []
+            for dp, _, fs in itertools.chain(*(os.walk(os.path.join(ROOT, t)) for t in ("tests", "irisgl/tests"))):
+                for f in fs:
+                    if not f.endswith((".py", ".sh", ".js", ".js.in", ".cpp", ".h", ".txt")): continue
+                    try: self._suite_texts.append((os.path.join(dp, f), open(os.path.join(dp, f), errors="replace").read()))
+                    except OSError: pass
+        return self._suite_texts
 
     def argv_rows(self, p, why):
         """Rows whose command line or script IS this file (a wrapper, a lint, a configured .js)."""
@@ -2734,7 +2764,7 @@ class Selection:
         elif setter and depth < _CHAIN_HOPS and not rows:
             tip_text = getattr(self, "_cmake_tip_text", None)
             if (var and tip_text is not None and whole is not tip_text
-                    and not re.search(r"\b" + re.escape(var) + r"\b", tip_text) and not self.names_anywhere(var)):
+                    and not self.names_anywhere(var) and not re.search(r"\b" + re.escape(var) + r"\b", tip_text)):
                 # A VARIABLE DELETED WITH ITS USERS (an option() and the if() that read it): whatever
                 # it reached is in this diff as its users' own deleted lines
                 notes.append(f"variable {var} deleted with its users"); return True
@@ -3211,6 +3241,8 @@ _TREE_MEMO = {}     # per process and tree root: what one parse of the tree's bu
 def _reads_var(name, args, var):
     """Whether a command READS variable `var`: `${var}` in its arguments, or the bare name where CMake reads one — a
     condition (if/elseif/while), a list operation (list(<op> var …)), foreach(… IN LISTS var), string(APPEND|PREPEND)."""
+    if var not in args:
+        return False                    # (every reading below spells the name)
     if "${" + var + "}" in args:
         return True
     a_ = args.split()

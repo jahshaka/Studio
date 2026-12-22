@@ -3,8 +3,9 @@
 Reach.of(a) - gate-scope's selection of the range a..tip, per ancestor a that holds a record - is cached on disk
 (<build>/ci-reach/<key>.json), keyed by a, the tip, the build's stamp, its ctest inventory's files and the selector's
 scripts. THE LAWS, on two ancestors of the tree's HEAD: (1) the answer a second Reach reads from the disk (a hit, nothing
-computed) equals the answer computed with the disk off; (2) the key moves with the ancestor and with the tip; (3) a
-corrupt cache file is recomputed, never read. Needs the built tree (the graph) and git. No display.
+computed) equals the answer just computed, and so does the one an earlier call left there; (2) the key moves with the
+ancestor and with the tip; (3) a corrupt cache file is recomputed, never read. ONE selection per ancestor serves (1) and
+(3): the file is corrupted first, so what is computed is fresh. Needs the built tree (the graph) and git. No display.
 usage: gate_reach_cache.py <source dir> <build dir>"""
 import os
 import subprocess
@@ -37,26 +38,31 @@ def law(ok, text):
 if not tip or len(ancestors) < 2:
     print("FAIL: the tree's HEAD and two ancestors are needed")
     sys.exit(1)
-fresh = cgc.Reach(gs, build, tip, disk=False)
+def rows(reach):
+    return "every" if reach is None else len(reach)
+
+
 for a in ancestors:
+    path = os.path.join(build, "ci-reach", cgc.reach_key(build, a, tip) + ".json")
+    left = cgc.Reach(gs, build, tip) if os.path.exists(path) else None
+    kept = left.of(a) if left else None           # (what an earlier call left on the disk)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as fh:
+        fh.write("{ not json")
+    fresh = cgc.Reach(gs, build, tip)
     want = fresh.of(a)
-    first = cgc.Reach(gs, build, tip)
-    first.of(a)                                   # (a hit already, or computed and written)
+    law(fresh.hits == 0 and fresh.computed == 1,
+        "(3) %s..%s: a corrupt cache file is recomputed (and rewritten), never read" % (a[:9], tip[:9]))
     second = cgc.Reach(gs, build, tip)
     got = second.of(a)
     law(second.hits == 1 and second.computed == 0 and got == want,
         "(1) %s..%s: the disk's answer (%s rows) equals the fresh one (%s rows), read with nothing computed"
-        % (a[:9], tip[:9], "every" if got is None else len(got), "every" if want is None else len(want)))
+        % (a[:9], tip[:9], rows(got), rows(want)))
+    if left and left.hits:
+        law(kept == want, "(1) %s..%s: so does the answer an earlier call left there (%s rows)" % (a[:9], tip[:9], rows(kept)))
 k0 = cgc.reach_key(build, ancestors[0], tip)
 law(k0 != cgc.reach_key(build, ancestors[1], tip) and k0 != cgc.reach_key(build, ancestors[0], ancestors[1]),
     "(2) the key moves with the ancestor and with the tip")
-path = os.path.join(build, "ci-reach", k0 + ".json")
-with open(path, "w") as fh:
-    fh.write("{ not json")
-third = cgc.Reach(gs, build, tip)
-got = third.of(ancestors[0])
-law(third.hits == 0 and third.computed == 1 and got == fresh.of(ancestors[0]),
-    "(3) a corrupt cache file is recomputed (and rewritten), never read")
 # (4) THE COVERAGE MAP IS NO TERM OF THE KEY (the landing audit's F3, 2026-11-04: the selector never reads a map, so a map
 #     at JAH_COVERAGE_MAP - the old selector's switch - moves no key; red on b5ef0dffb, where it was a term)
 import tempfile  # noqa: E402
