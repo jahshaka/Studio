@@ -218,10 +218,11 @@ class TheLandJobsPriceStepReadsTheDeclaredReds(Svc):
     (committed_declared, fed here): a declared price of a row the lane's diff does NOT reach is listed DECLARED; the lane's own
     row over its budget is a `WARN price:` line, declared or not (WORKSPACE-CLEANUP R2); unread, said."""
 
-    def step(self, decl, own):
+    def step(self, decl, own, unpriced=None):
         def spawn(job, cmd, log, cwd, out=None):
             with open(cmd[-1], "w") as f:
-                jobd.json.dump({"over": [["gi.bounce_series.high::fade", 11.92, 10.0]]}, f)
+                jobd.json.dump({"over": [["gi.bounce_series.high::fade", 11.92, 10.0]],
+                                "unpriced": (unpriced or {}) if job["id"] == "J-land" else {}}, f)
             return mock.Mock(wait=lambda: 0)
         self.svc.spawn = spawn
         row = {"gi.bounce_series.high"}
@@ -243,6 +244,13 @@ class TheLandJobsPriceStepReadsTheDeclaredReds(Svc):
         lines = self.step(None, {"gi.bounce_series.high"})   # (lead main unreadable: said)
         self.assertEqual(lines[0], "WARN price: gi.bounce_series.high::fade 11.92 > 10")
         self.assertIn("could not be read", lines[-1])
+
+    def test_a_declared_red_with_no_price_is_said_as_one(self):
+        # (landing 220's read: its 11 UNPRICED names were the 11 declared reds - a price is a PASS, a red has none)
+        got = self.step({"a.red": {"line": 3}}, set(), {"a.red": "ran", "b.row": "ran"})
+        self.assertEqual(got[1:], ["UNPRICED (a declared red: no PASS to price; never judged): a.red",
+                                   "UNPRICED (ran with no price fact of its own and no table line at its own record's version; "
+                                   "never judged): b.row"])
 
 
 class TheCancelVerb(unittest.TestCase):

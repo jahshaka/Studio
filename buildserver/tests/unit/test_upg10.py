@@ -2,8 +2,8 @@
 repo's spikes/test-cost-1/e1/TRIAGE-126.md): the lane's calls ran its 12 own rows at its version (22:00-22:02); its land check
 served them; another tree's `test --code` ran the same 12 at the trunk's version during the land (22:22-22:23); the table's ONE
 line a row moved to that version and the land's price step found no price at the lane's: 12 UNPRICED, NO VERDICT. The law: a
-served own row is priced from THIS tree's own records at its newest version of the row (prices.tree_prices) - the table answers
-only for a name the tree never priced, and only at that version. Fed records, a toy tree - nothing of the box.
+served row is priced from THIS tree's own newest record of it (prices.tree_prices) - the table answers only for a name the tree
+never priced, and for the lane's own row only at that record's version. Fed records, a toy tree - nothing of the box.
 Run: python3 -I -B -m unittest discover -s buildserver/tests/unit"""
 import json
 import os
@@ -121,8 +121,8 @@ class ServedOwnRowsPricedFromTheTree(unittest.TestCase):
         self.assertEqual(prices.tree_prices([old, new]), ({"f.row": 11.0}, {}))
         self.write_runs("2026-12-09-a-b3d361954.jsonl", old, new)
         self.assertEqual(self.child(self.land(["f.row"]), unpriced=True), ([["f.row", 11.0, 10.0]], {}))
-        # control: the same two records under ONE environment - the lowest, 4.0, is the price (within)
-        self.assertEqual(prices.tree_prices([dict(old, env=new["env"]), new]), ({"f.row": 4.0}, {}))
+        # control: the newest record prices, whichever is the lower
+        self.assertEqual(prices.tree_prices([dict(old, ts="2026-12-09T23:00:00+01:00"), new]), ({"f.row": 4.0}, {}))
 
     def test_f_another_trees_record_at_the_same_sha_and_version_never_prices_through_the_tree(self):
         # (the TREE filter of jobd.tree_records: a record at the lane's tip whose build is ANOTHER tree's) another tree at the same
@@ -132,6 +132,24 @@ class ServedOwnRowsPricedFromTheTree(unittest.TestCase):
                         self.mine("f.row", 11.0, "22:00:00", "62ea"))
         self.assertEqual([r["seconds"] for r in jobd.tree_records(self.tree, "LANE-X", ["f.row"])], [11.0])
         self.assertEqual(self.child(self.land(["f.row"]), unpriced=True), ([["f.row", 11.0, 10.0]], {}))
+
+    def test_g_a_row_the_lane_made_slow_is_over_at_the_landing(self):
+        # (landing 220: scripts/census.py ran 0.3 -> 11 s by the lane's CMake edit; the row's version - its declaration and data -
+        # did not move, the check served it, it was not the lane's `own`: judged at the table's 0.16 s, no line) a served row of
+        # the check's selection is judged at the tree's NEWEST record: its fast run of an earlier commit is another input's
+        fast, slow = self.mine("f.row", 0.3, "21:00:00", "62ea"), self.mine("f.row", 11.0, "22:00:00", "62ea")
+        self.write_runs("2026-12-09-a-b3d361954.jsonl", fast, slow)
+        job = dict(self.land([]), selected=["f.row", ROWS[0]])
+        self.assertEqual(self.child(job, unpriced=True), ([["f.row", 11.0, 10.0]], {}))
+        self.assertEqual(self.child(self.land(["f.row"]), unpriced=True), ([["f.row", 11.0, 10.0]], {}))   # (its own row too)
+        # controls: a row not selected is the table's (the lowest PASS, 0.3: within); the slowness fixed, no line
+        self.assertEqual(self.child(self.land([]), unpriced=True), ([], {}))
+        self.write_runs("2026-12-09-b-b3d361954.jsonl", self.mine("f.row", 0.4, "22:30:00", "62ea"))
+        self.assertEqual(self.child(job, unpriced=True), ([], {}))
+        # a selected row that is not the lane's and that the tree never priced: the table's line at any version (another tree's
+        # 12.0), never UNPRICED "it must run"
+        self.write_runs("2026-12-09-a-69fb3a7f5.jsonl", self.other(ROWS[0], 12.0, "22:40:00", "3c32"))
+        self.assertEqual(self.child(job, unpriced=True), ([[ROWS[0], 12.0, 10.0]], {}))
 
 
 if __name__ == "__main__":

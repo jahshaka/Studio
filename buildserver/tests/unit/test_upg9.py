@@ -351,7 +351,8 @@ class TheJobsHandTheirRunsToThePriceStep(unittest.TestCase):
                 mock.patch.object(jobd.subprocess, "run", return_value=mock.Mock(returncode=0)):
             self.svc.work(j, os.path.join(self.S, "logs", "J-card.log"))
         self.assertEqual(self.ran, [{"ran": ["f.fail", "tooling.warm_off_taken"], "secs": {"tooling.warm_off_taken": 5.6},
-                                     "tip": None, "since": "2026-12-09T19:28:26+01:00", "own": None, "spec": None}])
+                                     "tip": None, "since": "2026-12-09T19:28:26+01:00", "own": None,
+                                     "selected": ["f.fail", "tooling.warm_off_taken", "v.skip"], "spec": None}])
 
     def test_a_test_job_hands_its_calls_ran_rows_and_tip(self):
         tips = {"studio": LANE}
@@ -366,7 +367,7 @@ class TheJobsHandTheirRunsToThePriceStep(unittest.TestCase):
                 mock.patch.object(jobd, "listed_specs", return_value=[{"spec": "LANE", "worktree": "/w/lane"}]):
             self.svc.work(j, os.path.join(self.S, "logs", "J-test.log"))
         self.assertEqual(self.ran, [{"ran": ["f.row"], "secs": None, "tip": LANE[:12], "since": "2026-12-09T18:58:00+01:00",
-                                     "own": None, "spec": None}])
+                                     "own": None, "selected": ["f.row", "x.row"], "spec": None}])
 
 
 if __name__ == "__main__":

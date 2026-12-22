@@ -232,23 +232,22 @@ def newest_versions(records):
     return out
 
 
-# A SERVED OWN ROW IS PRICED FROM ITS TREE's OWN RECORDS (SERVER-UPG-10; landing 126, the lead repo's
+# A SERVED ROW IS PRICED FROM ITS TREE's OWN RECORDS (SERVER-UPG-10; landing 126, the lead repo's
 # spikes/test-cost-1/e1/TRIAGE-126.md): the table holds ONE line a row, at the newest version ANY tree ran - another tree's run
 # of the row at another version between the lane's run and its land's price step dropped the lane's line, and its 12 served own
 # rows were UNPRICED. A lane is judged on its own runs: the table answers only for a name its tree never priced.
 def tree_prices(records):
-    """({name: seconds} facts, {name: seconds} compiled) of A TREE's OWN records (jobd.tree_records) at each name's NEWEST version
-    AND ENVIRONMENT in them (its newest record's version_of and env_of: a record at an older version - the row's files changed
-    since - or under another card or driver never counts; CODING_RULES § 5, a record's input includes the environment - the table
-    restarts at a new env, fold): the lowest price fact a name (lowest_facts), and the lowest PASS that is no fact only because it
-    compiled in its frames (lowest_compiled)"""
+    """({name: seconds} facts, {name: seconds} compiled) of A TREE's OWN records (jobd.tree_records) at each name's NEWEST record
+    alone: a row runs again only when its input moved, so that is the run its served answer stands on. Never the lowest of the
+    tree's runs: a version holds the row's declaration and data, not the code it reads, and a row the lane itself made slow has
+    its fast runs at the same version (landing 220, `source.estimator_census` 0.3 -> 11 s). A newest record that is no price fact
+    (fact_seconds) is in the second map when it is a PASS that compiled in its frames (lowest_compiled), else in neither"""
     newest = {}
     for _, r in sorted(((ts_of(r), r) for r in records if ts_of(r)), key=lambda x: x[0]):
         if name_of(r):
-            newest[name_of(r)] = (version_of(r), env_of(r))
-    recs = [r for r in records if name_of(r) and ts_of(r) and newest.get(name_of(r)) == (version_of(r), env_of(r))]
+            newest[name_of(r)] = r
     row_of = row_records(records)
-    return lowest_facts(recs, row_of), lowest_compiled(recs, row_of)
+    return lowest_facts(newest.values(), row_of), lowest_compiled(newest.values(), row_of)
 
 
 # A ROW WITH NO PRICE OF ITS OWN (SERVER-UPG-9's FINAL-READ-5c3779538, the lead's ruling): a land check's own row ran, PASS, but
@@ -259,7 +258,7 @@ def judged(rows, held, own, at):
     """THE PRICES A JOB IS JUDGED AT ({name: seconds}, row_budget.over's form). `rows`: the table's {name: (seconds, version,
     run)}. A name of a row in `held` (the rows the job RAN; a land job's lane's own rows it SERVED too) - the row's own and its
     verdicts' `<row>::<v>` - at `own` (this job's own run: own_prices, or a card job's junit seconds; a served own row's: its
-    tree's own records, tree_prices), else at the table's line
+    tree's newest record, tree_prices), else at the table's line
     ONLY when its version is `at`'s for the name (the version of this job's own record of it; a served own row's: this tree's
     newest record's); every other name - a row the job served or did not select - at the table's. `held` None (a job that cannot
     say what it ran): the table's."""

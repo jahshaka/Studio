@@ -539,8 +539,9 @@ def price_child(argv):
     scripts/gate_graph.py ctest_inventory) at the prices THE JOB is judged at (prices.judged, SERVER-UPG-9): a row it RAN at its
     own run's seconds (`--ran`'s {"ran": [rows], "secs": {name: s} - a card job's junit - or null: the gate's records of the
     call at "tip" since "since", prices.own_prices}), or at the table's line only at the version of its own record; a land
-    job's lane's own row it served ({"own": [rows], "spec"}) at THIS tree's own records (tree_records) at its newest version of
-    the row (prices.tree_prices), else at the table's line only at that version; every other row at the table's. Writes {"table", "folded", "over": [[row, price, budget]] | None,
+    job's lane's own row it served ({"own": [rows], "spec"}) at THIS tree's own newest record of the row (tree_records,
+    prices.tree_prices), else at the table's line only at that record's version; any other row it served ({"selected": [rows]})
+    at that newest record too, else at the table's; every other row at the table's. Writes {"table", "folded", "over": [[row, price, budget]] | None,
     "unpriced": {name: "ran" | "served" | "compiled"} (a name the law judges that has no price at its version: named, never
     judged; "compiled": its own run compiled in its frames and is over its budget), "compiled": [names] (a ran name judged at
     its own run that compiled in its frames, within its budget: prices.compiled_seconds),
@@ -598,15 +599,18 @@ def price_child(argv):
             at = prices.newest_versions(prices.own_records(recs, job.get("tip"), job_since, ran))
             compiled = prices.compiled_seconds(recs, job.get("tip"), job_since, ran)
         served = sorted(set(job.get("own") or ()) - set(ran or ())) if ran is not None else []
-        if served:   # (a land job's lane's own rows it SERVED: priced from THIS tree's own records at its newest version of
-            # each - SERVER-UPG-10, prices.tree_prices; the table's line only at that version, for a name the tree never priced)
-            mine = tree_records(tree, job.get("spec"), served)
+        reached = set(job.get("selected") or ()) - set(ran or ()) - set(served) if ran is not None else set()
+        facts = {}
+        if served or reached:   # (the rows a land job SERVED: priced from THIS tree's own newest record of each - SERVER-UPG-10,
+            # prices.tree_prices; an own row's name the tree never priced: the table's line only at that record's version)
+            mine = tree_records(tree, job.get("spec"), reached | set(served))
             facts, comp = prices.tree_prices(mine)
             own, compiled = dict(own or {}), dict(compiled)
             for got, into in ((prices.newest_versions(mine), at), (facts, own), (comp, compiled)):
                 into.update({n: x for n, x in got.items() if n.split("::", 1)[0] in served})
         held = None if ran is None else set(ran) | set(served)
         judge = prices.judged(new["rows"], held, own or {}, at)
+        judge.update({n: s for n, s in facts.items() if n.split("::", 1)[0] in reached})   # (no fact of the tree: the table's)
         # A RAN or SERVED OWN name with no price but a run of its own that COMPILED IN ITS FRAMES (FINAL-READ-060415b57, the lead's
         # ruling): judged at its own seconds when the law passes them (a compile only adds time); over its budget - UNPRICED
         # "compiled", never judged
@@ -1155,14 +1159,15 @@ class Service:
         budget is a `WARN price:` line, never a verdict: WORKSPACE-CLEANUP R2); a step that did not answer is said, never a verdict. `ran` (the rows
         THIS JOB RAN: SERVER-UPG-9) are judged on its own run - `secs` {row: seconds} (a card job's junit), else the gate's
         records of its call at `tip` (the call record's) since the job started; None: every row at the table's price. A land
-        job's own rows it served are judged on `spec`'s tree's own records at its version (tree_records, prices.tree_prices). Each name with no price at its version is
-        said on one UNPRICED line, never judged; a land job reads them from j["price_answer"] (its WARN: Service.land)."""
+        job's rows it served are judged on `spec`'s tree's own newest record of each (tree_records, prices.tree_prices). Each name with
+        no price at its version is said on one UNPRICED line, a declared red (no PASS to price) apart, never judged; a land job reads them from j["price_answer"] (its WARN: Service.land)."""
         import prices
         out = os.path.join(self.S, "logs", j["id"] + ".prices.json")
         rf = os.path.join(self.S, "logs", j["id"] + ".ran.json")
         with open(rf, "w") as f:
             json.dump({"ran": None if ran is None else sorted(ran), "secs": secs, "tip": tip, "since": j.get("started"),
-                       "own": None if own is None else sorted(own), "spec": spec}, f)
+                       "own": None if own is None else sorted(own),
+                       "selected": None if mine is None else sorted(mine), "spec": spec}, f)
         rc = self.spawn(j, [sys.executable, "-I", "-B", os.path.abspath(__file__), "price-step", tree, "--ran", rf, out], log,
                         tree).wait()
         try:
@@ -1177,9 +1182,11 @@ class Service:
             j["price_answer"] = {"over": [tuple(x) for x in o["over"]], "verdicts": o.get("verdicts") or {},
                                  "unpriced": sorted(unpriced), "compiled": [n for n, h in unpriced.items() if h == "compiled"]}
         decl = committed_declared() if own is not None else None
-        lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine,
-                                  prices.declared_names(decl) if decl is not None else None)
-        for how, why in (("ran", "ran with no price fact of its own and no table line at its own record's version"),
+        reds = prices.declared_names(decl) if decl is not None else None
+        lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine, reds)
+        unpriced = {n: "red" if h == "ran" and prices.is_declared(n, reds or ()) else h for n, h in unpriced.items()}
+        for how, why in (("red", "a declared red: no PASS to price"),
+                         ("ran", "ran with no price fact of its own and no table line at its own record's version"),
                          ("compiled", "compiled in its frames, over its budget on that run - proves nothing"),
                          ("served", "the lane's own, served: no price of this tree's own nor in the table at this tree's version - "
                                     "it must run")):
