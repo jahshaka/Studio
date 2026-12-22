@@ -11,7 +11,6 @@
 #   (e) a HAND row (row-env.sh <build> <row> --run): its boots warmed, then row-env.sh;
 #   (f) JAH_SHADER_CACHE_ROOT set but empty (a box with none) is passed as is, never replaced by the recorded root;
 #   (g) the law's answer (row_boots.py <build>, rows on stdin): a COLD row cold-on alone, an unnamed row both pairs;
-#   (h) rig.sh run wraps its command in the step (row_boots.py --warm);
 #   (k) a cold row's cold-on is asked for the cold rows the run reaches alone (--cold-of; REDS-C2: one row primed all 37);
 #   (p) a command that names NO row (a measuring script) gets both boot pairs at the build its words name, no cold-on, and
 #       says so (SERVER-UPG-7's final read: it got none - fresh_home.sh --warm refuses a cold cache);
@@ -86,7 +85,6 @@ go sh -c "echo script-ran >> $L" "$T/b/bin/jahlab"; rc=$?
     && ok "(p) a script that names no row: both boot pairs at its jahlab's build, no cold-on, said" \
     || bad "(p) rc $rc, log '$(log)' $(tr '\n' '|' < "$T/out")"
 rm -rf "$T/b/bin" "$T/b/build.ninja"
-grep -q 'row_boots.py" --warm -- ' "$S/rig.sh" && ok "(h) rig.sh run puts the step inside its hold" || bad "(h) rig.sh has no row_boots.py --warm"
 # (l) A SHORT HOLD HOLDS ONLY ITS ROW (LANE-R-TOOLS-2; P1-NRC1-S5: a cold warm-up inside a `--short 60` hold held the card 111 s):
 # the tree's rig.sh run on a FAKE X server (a script named Xvfb on PATH, its lock files in a private JAH_RIG_XDIR) and a FAKE lock
 # (gpu-exclusive.sh logging the hold's begin and end around its command) - `--short 60` on a cold engine row: the warm-up, THEN

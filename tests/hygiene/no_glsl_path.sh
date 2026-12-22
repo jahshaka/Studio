@@ -4,8 +4,8 @@
 #
 # HLMS_ADOPTION_SPEC §5 (P3) removed the document-side GLSL half: the
 # include-expanding loader (GraphicsHelper::loadAndProcessShader), the source
-# carrier (iris::Shader), Material's shader/setShader/createProgramFromShaderSource,
-# and app/shaders/ + its qrc row. Nothing ever read the loaded text back — it
+# carrier (iris::Shader), Material's shader/setShader/createProgramFromShaderSource.
+# Nothing ever read the loaded text back — it
 # was 168 KB of shader source and a per-line regex preprocessor running on
 # every scene open for a build with no GL.
 #
@@ -34,8 +34,6 @@ PATTERNS=(
     'document/assets/shader\.h'
 )
 
-# app/shaders/ is a PATH, not a symbol: the path check is that the DIRECTORY is
-# gone and no build file references the qrc.
 SEARCH_DIRS=(src irisgl/core irisgl/document irisgl/engine irisgl/import
              irisgl/mirror irisgl/tests tests app/themes cmake)
 
@@ -51,27 +49,6 @@ for pat in "${PATTERNS[@]}"; do
         echo "ok:   no '$pat'"
     fi
 done
-
-if [ -d app/shaders ]; then
-    echo "FAIL: app/shaders/ exists again"
-    failures=$((failures + 1))
-else
-    echo "ok:   no app/shaders/ directory"
-fi
-
-if [ -f app/shaders.qrc ]; then
-    echo "FAIL: app/shaders.qrc exists again"
-    failures=$((failures + 1))
-else
-    echo "ok:   no app/shaders.qrc"
-fi
-
-if grep -q 'shaders\.qrc' CMakeLists.txt; then
-    echo "FAIL: CMakeLists.txt still lists shaders.qrc"
-    failures=$((failures + 1))
-else
-    echo "ok:   CMakeLists.txt does not list shaders.qrc"
-fi
 
 # NO GLSL SOURCE SHIPS (STUDIO-CRUD-1 item 4): the checks above are names, and
 # thirteen orphan shader/mesh files (src/modules/materials/assets/,

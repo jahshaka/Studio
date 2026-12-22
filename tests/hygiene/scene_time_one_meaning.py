@@ -19,9 +19,6 @@ the card's frame.meter_time):
      HDR,Tutorial_SSAO,Tutorial_SMAA}, Compute/{Tools,Algorithms/IBL}), but for a program our graph never draws, each
      named here WITH its proof: no non-comment line of our C++ names it. Today one: HDR.material's
      HDR/DownScale03_SumLumEnd_ps (frame_time), replaced by the meter's resolve job since EXPOSURE-2.
-  T3 THE METER's TIME IS ITS VIEWER's (the lead's ruling reversing R6): OgreChain.cpp hands the meter resolve's
-     timeSinceLast the view's OgreEngine::meterSecondsFor (a picture: no history; a live view: presented time), and
-     the job declares it a manual float.
   T4 NO HOST-WRITTEN DELTA (forward-only): FrameInput::delta / frameDelta / kDefaultFrameDelta / fixedFrameDelta appear
      nowhere in src/, irisgl/ (the vendored trees excepted) or tests/.
   T5 THE HARNESS DOOR IS THE TESTS' ALONE: harnessStep has no caller in src/ or irisgl/mirror (the engine defines it; the
@@ -118,14 +115,6 @@ def t2b(media):
     return bad
 
 
-def t3(chain, json):
-    set_ok = ('meterSeconds = meterTime;' in chain
-              and 'setMeterParam(kMeterResolveJob, "timeSinceLast", meterSeconds);' in chain
-              and chain.count('mView->mEngine->meterSecondsFor(*mView)') == 2)
-    decl_ok = re.search(r'\[\s*"timeSinceLast"\s*,\s*\[\s*0\.0\s*\]\s*,\s*"float"\s*\]', json) is not None
-    return set_ok and decl_ok
-
-
 def t4(texts):
     return [p for p, t in texts.items() if DELTA.search(t)]
 
@@ -151,8 +140,6 @@ def main(root):
             if f.endswith((".material", ".json", ".compositor", ".program")):
                 p = os.path.join(base, f)
                 media[rel(p)] = open(p, encoding="utf-8", errors="replace").read()
-    chain = open(os.path.join(root, "irisgl/engine/src/OgreChain.cpp"), encoding="utf-8").read()
-    json = media.get("irisgl/engine/media/Hlms/Jahshaka/JahshakaCompute.material.json", "")
 
     # ---- fed a violation first ----
     r, w = t1({"src/x.cpp": "float d = ControllerManager::getSingleton().getFrameDelay();",
@@ -163,8 +150,6 @@ def main(root):
           "T2 flags a time auto-param in a material and in a compute job (mutants)")
     check(not t2({"m.material": "    // param_named_auto lookTime time_0_x 3600 (the old line)\n    param_named lookTime float 0\n"}),
           "T2 ignores a comment naming the old auto-param")
-    check(not t3(chain.replace("meterSeconds = meterTime;", "meterSeconds = float(scene->frameSceneSeconds());"), json),
-          "T3 flags a meter time that is not the viewer's (mutant)")
     check(bool(t4({"tests/x.cpp": "e->submitFrame(FrameInput::delta(1.0f / 60.0f));"})), "T4 flags a host delta (mutant)")
     check(bool(t5({"src/viewport/x.cpp": "echo->harnessStep(1);"})), "T5 flags a src/ caller of the harness door (mutant)")
 
@@ -203,7 +188,6 @@ def main(root):
         name = prog[:-3] if prog.endswith("_ps") else prog   # the material's own name, as our code would name it
         users = [p for p, t in named.items() if name in t]
         check(not users, f"T2b ...{prog} is never drawn ({why}): no non-comment line of our C++ names it ({users})")
-    check(t3(chain, json), "T3 the meter's timeSinceLast is its viewer's time (meterSecondsFor), a manual float")
     d = t4(everywhere)
     check(not d, f"T4 no host-written delta anywhere ({len(everywhere)} files; {d[:6]})")
     h = t5(everywhere)

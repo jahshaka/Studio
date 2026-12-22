@@ -33,24 +33,13 @@ WHAT THIS ASSERTS
   a caller who sets it is one refactor from a caller who does not. The one form this
   gate can see is also the one form every constructor of the class shares.
 
-THE TWO FILES BESIDE IT — both carry a reason per line, `path Class::member  # why`:
+THE FILE BESIDE IT — it carries a reason per line, `path Class::member  # why`:
 
   member_init_allow.txt     permanent exemptions: a member whose whole point is to
                             stay unwritten. Nine rows today, all of them the maths
                             types' `Qt::Uninitialized` overloads (a DMI would zero
                             the storage first and defeat the overload). Adding a line
-                            here is a decision a reviewer sees in the diff.
-
-  member_init_baseline.txt  THE SWEEP IS FINISHED AND THIS FILE IS GONE. It held the
-                            rows UNINIT-SWEEP-1 had not reached yet — 506 of them at
-                            phase 0 — and it could only SHRINK: the gate reds on a
-                            flagged member in neither file AND on a baseline row whose
-                            member is now compliant or gone, so a phase that half
-                            finished could not leave it behind. It emptied at phase 4
-                            and was deleted at phase 5. The mechanism stays: if a future
-                            sweep ever needs a staged population again, write the file
-                            (`--emit-baseline` prints it) and it works exactly as
-                            before. A stale ALLOW row reds for the same reason.
+                            here is a decision a reviewer sees in the diff. A stale row reds.
 
   A FALSE POSITIVE IS ANSWERED WITH THE DEFAULT MEMBER INITIALISER, never with an
   allow row: the initialiser costs one line and is correct however the scanner is wrong.
@@ -76,7 +65,6 @@ reach from an analysed call in the same TU, which is none of our widgets):
 
 Usage:  member_init.py <source-root>
         member_init.py <source-root> --self-test      the fixtures under fixtures/member_init/
-        member_init.py <source-root> --emit-baseline  print the rows, baseline format
 """
 
 import bisect
@@ -514,18 +502,6 @@ def read_rows(path):
     return rows
 
 
-def phase_of(rel):
-    if rel.startswith(('irisgl/core/', 'irisgl/document/', 'irisgl/import/', 'irisgl/mirror/')) \
-            or rel.startswith('irisgl/irisgl'):
-        return 1
-    if rel.startswith('irisgl/engine/'):
-        return 2
-    if rel.startswith('src/modules/materials/') or rel.startswith('src/bridge/') \
-            or os.path.basename(rel).startswith('assetwidget.'):
-        return 4
-    return 3
-
-
 # THE SCANNER'S OWN GUARD. A gate whose scanner quietly stopped flagging passes every
 # day and says nothing — so the fixtures run FIRST, on every invocation, and the tree
 # scan is only reached once the scanner has proved it still sees all five kinds, the
@@ -565,27 +541,20 @@ def main(argv):
         print('source.member_init: SELF-TEST PASSED')
         return 0
 
-    if mode != '--emit-baseline' and not self_test(root, here):
+    if not self_test(root, here):
         print('source.member_init: FAILED (1)')
         return 1
 
     rows = Scanner(root).flagged()
 
-    if mode == '--emit-baseline':
-        for rel, line, cls, nm, kind, ty in rows:
-            print('%s %s::%s  # %s, %s:%d — phase %d'
-                  % (rel, cls, nm, kind, rel, line, phase_of(rel)))
-        return 0
-
     allow = read_rows(os.path.join(here, 'member_init_allow.txt'))
-    base = read_rows(os.path.join(here, 'member_init_baseline.txt'))
     failures = []
 
     def fail(msg):
         failures.append(msg)
         print('  FAIL: %s' % msg)
 
-    for key in sorted(k for k in list(allow) + list(base) if k[0] == '?'):
+    for key in sorted(k for k in list(allow) if k[0] == '?'):
         fail('%s' % key[2])
     for r in MOVED:   # THE WALK's CONTROL for the moved folders (the lead's ruling, 4B.4): each read at least one file
         n = sum(1 for _ in source_files(root, [r]))
@@ -597,18 +566,12 @@ def main(argv):
     for rel, line, cls, nm, kind, ty in rows:
         key = (rel, cls, nm)
         live.add(key)
-        if key in allow or key in base:
+        if key in allow:
             continue
         fail('%s:%d %s::%s (%s) — add a default member initialiser '
              '(a member with no value is read before it is written the day someone '
              'adds a path to the class)' % (rel, line, cls, nm, kind))
 
-    for key, (n, why) in sorted(base.items()):
-        if key[0] == '?':
-            continue
-        if key not in live:
-            fail('member_init_baseline.txt:%d %s %s::%s is initialised (or gone) — delete the '
-                 'baseline row: this file can only shrink' % (n, key[0], key[1], key[2]))
     for key, (n, why) in sorted(allow.items()):
         if key[0] == '?':
             continue
@@ -619,14 +582,8 @@ def main(argv):
     if failures:
         print('source.member_init: FAILED (%d)' % len(failures))
         return 1
-    if base:
-        print('  ok: %d member(s) flagged by the rule, %d permanently exempt (%s), %d still on '
-              'the baseline — delete the file when it empties'
-              % (len(rows), len(allow), EXEMPT_REASON, len(base)))
-    else:
-        print('  ok: every scalar, pointer, enum, atomic and array member in scope carries a '
-              'value; the %d the rule flags are the permanently exempt ones (%s) and there is '
-              'no baseline left' % (len(rows), EXEMPT_REASON))
+    print('  ok: every scalar, pointer, enum, atomic and array member in scope carries a '
+          'value; the %d the rule flags are the permanently exempt ones (%s)' % (len(rows), EXEMPT_REASON))
     print('source.member_init: PASSED')
     return 0
 

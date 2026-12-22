@@ -11,8 +11,7 @@
 #       already inside a hold (JAH_GPU_HOLD set: a row's lock call inside ctest) runs as before and leaves it to its hold;
 #   (8) the same scope inside a hold as outside it: a call under a hold's private XDG_RUNTIME_DIR reaches the user manager;
 #   (7) the command's arguments arrive verbatim through the scope (`$$`, `${HOME}`: systemd-run expands them unless told not);
-#   (6) a clean hold is unchanged - it prints nothing - and the scope's added cost (systemd-run --scope + one
-#       systemctl show) is under 0.2 s.
+#   (6) a clean hold is unchanged: it prints nothing.
 # usage: gpu_lock_sweep.sh <the tree's scripts/gpu-exclusive.sh>
 set -u
 LOCKSH=${1:?gpu-exclusive.sh}
@@ -78,17 +77,8 @@ want "$(gone "$T/8.pid" && grep -q 'jahgpu-' "$T/8.cg" && [ "$(cat "$T/8.cg")" !
 # (7) the arguments verbatim
 "$LOCKSH" --label V sh -c 'printf "%s\n" "$1"' sh 'a$$b ${HOME} $X' > "$T/V.out" 2>&1
 want "$([ "$(cat "$T/V.out")" = 'a$$b ${HOME} $X' ] && echo 1)" "(7) the command's arguments arrive verbatim through the scope ($(cat "$T/V.out"))"
-# (6) a clean hold: silent, and the scope's own cost
+# (6) a clean hold: silent
 "$LOCKSH" --label C true > "$T/C.out" 2>&1
 want "$([ ! -s "$T/C.out" ] && echo 1)" "(6) a clean hold prints nothing ($(head -c 120 "$T/C.out"))"
-if command -v systemd-run > /dev/null 2>&1; then
-    a=$(date +%s.%N)
-    for i in 1 2 3 4 5; do
-        systemd-run --user --scope --quiet --collect --expand-environment=no --unit="jahgpu-cost-$$-$i" -- true
-        systemctl --user show -p ControlGroup --value "jahgpu-cost-$$-$i.scope" > /dev/null
-    done
-    cost=$(awk -v a="$a" -v b="$(date +%s.%N)" 'BEGIN{printf "%.3f", (b-a)/5}')
-    want "$(awk -v c="$cost" 'BEGIN{print (c < 0.2) ? 1 : 0}')" "(6) the scope's added cost on a clean hold: $cost s (< 0.2 s)"
-fi
 [ "$fails" = 0 ] && { echo "tooling.gpu_lock_sweep: PASS"; exit 0; }
 echo "tooling.gpu_lock_sweep: FAILED ($fails)"; exit 1

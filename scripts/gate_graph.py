@@ -1267,10 +1267,9 @@ def config_keys(build):
 
 def _switches(opts):
     """The options that CONFIGURE a build: every option but a LOCATION (a value that is an absolute path - a tool, a data set,
-    the tree's own spelling) and a mis-read INTERNAL probe (misread_internal: a record made before the rule stored it as an
-    option). URGENT #154: #129's guard put JAH_CONFIGURED_SOURCE_DIR (the tree's path) into every build's options, so a record
+    the tree's own spelling). URGENT #154: #129's guard put JAH_CONFIGURED_SOURCE_DIR (the tree's path) into every build's options, so a record
     served no tree but its own - a landing at the very tip a lane had proved re-planned 329 rows."""
-    return {k: v for k, v in (opts or {}).items() if not str(v).startswith("/") and not misread_internal(v)}
+    return {k: v for k, v in (opts or {}).items() if not str(v).startswith("/")}
 
 
 def config_equal(rec_cfg, cfg):
