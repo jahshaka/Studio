@@ -22,6 +22,7 @@
 #   (q) so does a long call of a script that names no row (the both pairs (p) warms: their binaries built before the hold);
 #   (l) rig.sh run --short warms BEFORE its hold (row_boots.py --warm-only): the short hold's span is the row alone; a long
 #       call's warm-up stays inside its hold; a refusing warm-up asks no hold.
+#   (r) no CPU set: rig.sh cpus is REFUSED, naming box.sh check and running nothing.
 # Red once with the step removed (spikes/lane-c/red-once/tooling.rig_warm.txt); (l) red once on the rig.sh and row_boots.py
 # before it (spikes/rig-short-warm-1/red-once/tooling.rig_warm.txt).
 # usage: rig_warm.sh <the tree's scripts directory>
@@ -221,5 +222,12 @@ assert rb["k.alone"] == R.APP_BOOTS and R.boots_for(["k.use"], rb) == R.BOOTS, r
 # ...and its cold-on primes the cold rows it reaches, two fixtures away included - none for a row that reaches none (k)
 assert R.cold_of(b, ["k.use"], doc) == ["k.seed"] and R.cold_of(b, ["k.alone"], doc) == [], R.cold_of(b, ["k.use"], doc)
 P
+# (r) A REFUSAL RUNS NOTHING (its remedy once stood in backticks inside double quotes: the refusal RAN box.sh check, which writes
+# box data): a stand-in for the lead's tool under the toy's HOME, no CPU set
+mkdir -p "$T/Developer/scripts/lead"; printf '#!/bin/bash\necho ran >> "%s"\n' "$L" > "$T/Developer/scripts/lead/box.sh"
+chmod +x "$T/Developer/scripts/lead/box.sh"; : > "$L"
+JAH_CPUS= JAH_LOCAL_ROOT="$T/none" bash "$S/rig.sh" cpus > "$T/out" 2>&1; rc=$?
+[ $rc = 2 ] && [ -z "$(log)" ] && grep -q "no CPU set.*box.sh check writes it" "$T/out" \
+    && ok "(r) no CPU set: refused, box.sh check named and not run" || bad "(r) rc $rc, log '$(log)' $(tr '\n' '|' < "$T/out")"
 [ $fails = 0 ] && { echo "tooling.rig_warm: PASSED"; exit 0; }
 echo "tooling.rig_warm: FAILED ($fails)"; exit 1

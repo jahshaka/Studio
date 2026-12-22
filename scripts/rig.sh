@@ -75,7 +75,7 @@ usage() { sed -n '4,/^# exit:/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2;
 cpus() {
     local c=${JAH_CPUS:-} f="${JAH_LOCAL_ROOT:-${JAH_LEAD_ROOT:-$uhome/Developer}/local}/CPUS"
     [ -n "$c" ] || { [ -f "$f" ] && read -r c _ < "$f"; }
-    [ -n "$c" ] || die "REFUSED: no CPU set - $f is missing (box data: `~/Developer/scripts/lead/box.sh check` writes it)"
+    [ -n "$c" ] || die "REFUSED: no CPU set - $f is missing (box data: ~/Developer/scripts/lead/box.sh check writes it)"
     [[ $c =~ ^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$ ]] || die "our CPU set '$c' is not a CPU list (JAH_CPUS / $f)"
     printf '%s\n' "$c"
 }
