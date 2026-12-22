@@ -19,7 +19,8 @@ THE LAWS:
      declared (or waiting).
 A call inside command code that no map line names does NOT cover a verb. A PUBLIC FIXTURE is a tests/**/*.cpp (tests/hygiene
 excluded) that includes a `jahshaka/engine/` header or enginetesthelpers.h and none of EngineInspect.h, EnginePrivate.h,
-irisgl/document/, irisgl/mirror/, an Ogre header (the fixtures' private doors). Comments are stripped everywhere.
+irisgl/document/, irisgl/mirror/ (spelt from irisgl's parent or, in irisgl/tests, from its root), an Ogre header (the
+fixtures' private doors). Comments are stripped everywhere.
 THE CONTROL (above zero): the fixture-and-helper verbs read and the lab's verbs read.
 Its self-test first, on its own toy tree (never the live one): the clean toy passes; one planted fault per law reds it.
 
@@ -32,7 +33,7 @@ import subprocess
 import sys
 import tempfile
 
-BAD = ('EngineInspect.h', 'EnginePrivate.h', 'irisgl/document/', 'irisgl/mirror/', '<Ogre', '"Ogre')
+BAD = ('EngineInspect.h', 'EnginePrivate.h', 'irisgl/document/', 'irisgl/mirror/', '"document/', '"mirror/', '<Ogre', '"Ogre')
 
 
 def strip(t):
@@ -207,6 +208,8 @@ TOY = {
     'tests/hygiene/script_census/waiting.txt': 'Scene::tune a test-only reader\n',
     'tests/x/test_a.cpp': '#include "jahshaka/engine/Engine.h"\nvoid t() { s->setLodBias(2); s->tune(); e->halt(); }\n',
     'tests/x/test_private.cpp': '#include "jahshaka/engine/Engine.h"\n#include "EnginePrivate.h"\nvoid t() { s->probe(); }\n',
+    'irisgl/tests/x/test_mirror.cpp': '#include "jahshaka/engine/Engine.h"\n#include "mirror/scenemirror.h"\nvoid t() { s->probe(); }\n',
+    'irisgl/tests/x/test_document.cpp': '#include "jahshaka/engine/Engine.h"\n#include "document/scene.h"\nvoid t() { s->probe(); }\n',
     'irisgl/tests/support/enginetesthelpers.h': 'void h() { s->setFog(1); }\n',
     'irisgl/lab/lab.cpp': 'void l() { v->resize(1, 1); }\n',
 }
@@ -241,7 +244,7 @@ def selftest():
         # (View::resize is the lab's: uncovered and not waiting in the clean toy unless declared - declare it)
         clean = {'tests/hygiene/script_census/declared.txt': 'Engine::halt the boot owns it\nView::resize the lab\'s\n'}
         f, _, nfix, nlab = judge(toy(base, clean), TOY_LIST)
-        expect('the clean toy passes (its control: %d fixture verbs, %d lab verbs, a private fixture\'s probe() not read)'
+        expect('the clean toy passes (its control: %d fixture verbs, %d lab verbs, the private fixtures\' probe() not read)'
                % (nfix, nlab), f if nfix == 3 + 1 and nlab == 1 else f + ['control'], None)
         expect('C1 red: a mapped command the host does not register',
                judge(toy(base, clean), TOY_LIST.replace('engine.scene.setLodBias(', 'engine.scene.lodBias('))[0], 'C1')

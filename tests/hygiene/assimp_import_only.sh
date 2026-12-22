@@ -24,8 +24,10 @@
 #   src/ui/dialogs/importsettingsdialog.cpp the import dialog's light pre-read
 #   irisgl/lab/labscene.cpp                    jahlab's import (LAB-1): `jahlab --bake-only` parses and BAKES a file into
 #                                           the lab's data root; every run reads the bake
-# White-box test suites (tests/) are not covered: a suite's fixture parse is
-# tests/support/testmesh.h, with no library behind it.
+#   irisgl/tests/atom/cluster_fixtures.cpp   two engine-suite fixtures that take the import's own door on purpose: the
+#   irisgl/tests/skeletal/test_gpu_clips.cpp  cluster rows' models (parse + bake), the FBX pivot rig end to end
+# The ENGINE suite (irisgl/tests) is read, those two files apart. Studio's white-box suites (tests/) are not covered: a
+# suite's fixture parse is tests/support/testmesh.h, with no library behind it.
 #
 # AND THE DOCUMENT INCLUDES NEITHER (NOQT-DOCUMENT-1 stage 1): no `#include` of an
 # assimp header or of import/ under irisgl/document. The document is what a scene
@@ -42,7 +44,7 @@ cd "$ROOT" || { echo "source.assimp_import_only: no such root $ROOT"; exit 1; }
 # Assimp::Importer, plus the Studio wrappers the importers call.
 ENTRY='GraphicsHelper::load|ModelSceneInfo::(read|fromSource)\b|ClipFileInfo::read[[:space:]]*\(|ModelPreRead::read|readDeclaredUnitScale[[:space:]]*\(|loadAsSceneFragment[[:space:]]*\(|MeshBake::build(Clip)?From(File|Scene)[[:space:]]*\(|readSceneFile[[:space:]]*\(|animfile::(read|isAnimationFile)[[:space:]]*\(|extractTexturesAndMaterialFromMesh[[:space:]]*\(|iris::SceneSource\b|Assimp::Importer'
 
-ALLOWED='^(irisgl/import/|src/services/import/|src/services/assethelper\.(cpp|h):|src/services/animationfile\.(cpp|h):|src/services/meshbakestore\.cpp:|src/ui/dialogs/importsettingsdialog\.cpp:|irisgl/lab/labscene\.cpp:)'
+ALLOWED='^(irisgl/import/|src/services/import/|src/services/assethelper\.(cpp|h):|src/services/animationfile\.(cpp|h):|src/services/meshbakestore\.cpp:|src/ui/dialogs/importsettingsdialog\.cpp:|irisgl/lab/labscene\.cpp:|irisgl/tests/atom/cluster_fixtures\.cpp:|irisgl/tests/skeletal/test_gpu_clips\.cpp:)'
 
 # A CALL, not a mention: comments name these all the time. A line whose first
 # non-blank characters open a comment is prose.

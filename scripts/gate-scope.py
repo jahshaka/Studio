@@ -2107,7 +2107,11 @@ class Selection:
                                tag, notes)
             # EVERY INVOKER RESOLVED, or the script is ALSO read as a build file below (TOOLING-5 item 5): one invoker
             # resolved and another not read as "the 1 command(s) that run it" — the unresolved one dropped
-            if hit == len(invokers):
+            # ...and so is one a build file include()s too (irisgl/tests/support/glsl_as_cpp.cmake: a function for its
+            # includers, a script for their custom commands): its includers' scope is not its invokers' (4B.5 (b))
+            included = any(c[0] == "include" and self.module_of(f, c[3]) == p for f, text in self.tree_cmake_files()
+                           if os.path.basename(p) in text for c in gate_graph.cmake_commands(text))
+            if hit == len(invokers) and not included:
                 if depth == 0: self.rationale.append((p, f"a -P script: the {hit} command(s) that run it; "
                                                          + "; ".join(dict.fromkeys(notes))))
                 return
@@ -2899,7 +2903,7 @@ class Selection:
         for c in cands:
             for v in ("${CMAKE_CURRENT_SOURCE_DIR}/", "${CMAKE_CURRENT_LIST_DIR}/"):
                 c = c.replace(v, fd + "/" if fd else "")
-            c = c.replace("${CMAKE_SOURCE_DIR}/", "")
+            c = c.replace("${CMAKE_SOURCE_DIR}/", "").replace("${JAH_IRISGL_DIR}/", "irisgl/")
             if "${" in c: continue
             rel = os.path.normpath(c if not os.path.isabs(c) else os.path.relpath(c, ROOT))
             if os.path.isfile(os.path.join(ROOT, rel)) and not rel.startswith(("irisgl/thirdparty/", "thirdparty/")):

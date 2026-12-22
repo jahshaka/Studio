@@ -1351,6 +1351,11 @@ def fresh_home_behaves(source):
         check(rh.returncode == 2 and "REFUSED (exit 2): no row harness above " + alone in rh.stderr
               and not os.path.exists(os.path.join(t, "ran-alone")),
               "fresh_home: no row harness above the script - REFUSED, nothing run (%d %s)" % (rh.returncode, rh.stderr[-160:]))
+        rs = subprocess.run([sys.executable, "-I", os.path.join(alone, "session_run.py"), "--row", "toy", "--class", "engine", "--",
+                             "touch", os.path.join(t, "ran-session"), "--", "v"], capture_output=True, text=True)
+        check(rs.returncode == 2 and "REFUSED (exit 2): no row harness above " + alone in rs.stderr
+              and not os.path.exists(os.path.join(t, "ran-session")),
+              "session_run: no row harness above the script - REFUSED, nothing run (%d %s)" % (rs.returncode, rs.stderr[-160:]))
         procs = []
         for k in range(12):
             h = os.path.join(td, "x", "home-c%d" % k)
