@@ -125,7 +125,7 @@ def store_rows(root, tests):
     return bad, breach
 
 
-# THE THIRD LAW (WORKSPACE-CLEANUP 4B.6; the design's D1, D2, D7): THE ENGINE SIDE (every tracked file of irisgl but its docs and
+# THE THIRD LAW (WORKSPACE-CLEANUP 4B.6; the design's D1, D2, D7): THE ENGINE SIDE (every file of irisgl git does not ignore, a new one before its commit too, but its docs and
 # vendored trees) READS NOTHING OF THE APP. Its ONE seam up is THE ROW HARNESS, Studio's scripts/: a CMake file names it by
 # JAH_HARNESS_DIR in SEAM_CMAKE alone, a script finds it by walking up to scripts/display-guard.sh. Red, comments apart:
 #   an #include that only Studio's root, src/ or tests/ answers; a `..` chain that climbs out of irisgl; CMAKE_SOURCE_DIR (the
@@ -180,7 +180,7 @@ def upward(root, rel, text):
 def upward_tree(root):
     """(files read, ["path:line why"])"""
     read, out, irisgl = 0, [], os.path.join(root, "irisgl")
-    r = subprocess.run(["git", "-C", irisgl, "ls-files", "-z"], capture_output=True)
+    r = subprocess.run(["git", "-C", irisgl, "ls-files", "-z", "--cached", "--others", "--exclude-standard"], capture_output=True)
     for rel in r.stdout.decode(errors="replace").split("\0"):
         full = os.path.join(irisgl, rel)
         if rel.startswith(("thirdparty/", "docs/")) or not rel.endswith(CODE + SCRIPT) or not os.path.isfile(full):
