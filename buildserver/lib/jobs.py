@@ -20,6 +20,7 @@ no clock, no subprocess - every input is fed, so each decision is a unit test (b
   THE CLOSE    (S3) the `full` job (the lead submits it at a stage's close: RULINGS 18): the trunk's tip in the queue tree, its build phase, then its card SLICES (full_plan: one per
                subsystem of the inventory, the measure rows, the six), judged together (full_verdict)."""
 import collections
+import datetime
 import json
 import os
 
@@ -289,6 +290,28 @@ def owner_refusal(job, owner, trees):
     if not owner or needs_card(job) or os.path.normpath(job["tree"]) not in trees:
         return None
     return f"REFUSED: {owner} and runs from this tree - it is never rebuilt under him: submit again when he has closed it"
+
+
+def owner_spans(spans, lands, waits, owner, at):
+    """THE LAND JOBS' WAITS FOR THE OWNER's INSTANCE ON RECORD ({id: [[start, end | None], ...]}) after a schedule at `at`: `lands`
+    the land jobs' ids, `waits` pick's reasons, `owner` why he lives (None: he does not). A wait opens, stays open or ends."""
+    out = {}
+    for i in lands:
+        s = [list(x) for x in spans.get(i, [])]
+        opened, now = bool(s) and s[-1][1] is None, bool(owner) and owner in waits.get(i, "")
+        if now and not opened:
+            s.append([at, None])
+        elif opened and not now:
+            s[-1][1] = at
+        if s:
+            out[i] = s
+    return out
+
+
+def owner_wait_lines(spans, at):
+    """a land job's result lines, one a wait of owner_spans (one still open ends at `at`: the service stops)"""
+    t = datetime.datetime.fromisoformat
+    return [f"waited for the owner's instance: {a} to {b or at}, {(t(b or at) - t(a)).total_seconds():.0f} s" for a, b in spans]
 
 
 def pick(pending, running, owner, hold=None, owner_trees=()):
@@ -1054,7 +1077,6 @@ def report(done, since=None):
     `ended` (ISO); `since` an ISO day or time (the submit's). {jobs, kinds {kind: {verdict: n}}, verdicts, no_verdict {cause: n},
     wait_s / run_s {n, median, max} (submit to start, start to end), land {landed, back_red (a lane's own row), back_other
     {cause: n}, no_verdict}}."""
-    import datetime
     import statistics
 
     def t(s):

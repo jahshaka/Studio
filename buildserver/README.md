@@ -24,7 +24,7 @@ here; none restates it. (The server's design: the lead repo's `SPECS/archive/202
 | `job.sh submit <tree> <kind> [args]` | the lane | queues a job, prints its id (exit 3: the service is down, nothing queued) |
 | `job.sh wait <id>` | the lane | ends when the result exists (an event, not a timer; a restart of the service never ends it) and prints it; run it in the harness's BACKGROUND |
 | `job.sh result <id>` | anyone | prints a finished job's result file |
-| `job.sh status` | anyone | what runs and WHY each pending job waits - for a question, never in a loop |
+| `job.sh status` | anyone | what runs and WHY each job waits - for a question, never in a loop |
 | `job.sh cancel <id>` | the submitter | removes a PENDING job, or ends one WAITING FOR ITS NEXT WORKER between its phases (NO VERDICT: cancelled); a phase that runs is never cut (exit 2) |
 | `job.sh retry <id>` | the lead | a done job again at the tree's tips now (after a PAPERWORK fix) |
 | `job.sh report [--since <day>]`, `report --landings`, `revert <seq> <member>` | the lead | the spool's monitor; the landings' records; the undo of a landing |
@@ -48,11 +48,13 @@ tree) waits behind the pair instead of voiding it (`job.sh cancel` of the waitin
 answers NO VERDICT if a commit came meanwhile (submit again), and the tree's use count stays the guard: a card phase never runs
 on binaries its own build phase did not make or check. A landing holds its tree to its end; a build refused because a check
 runs in the tree is NO VERDICT, never RED.
-THE OWNER's INSTANCE (`lib/owner.py`: the pid recorded in `queue/owner.pid`, or an app of ours on `:0`; read, never signalled):
+THE OWNER's INSTANCE (`lib/owner.py`: the pid recorded in `queue/owner.pid`, or a process named `Jahshaka` on `:0`; read, never signalled):
 while it lives no job that needs the card starts and no card phase begins, and nothing is built in the tree it runs from: a
 job that needs no card and would build there (`build`, `test --code`, `--list`) is `REFUSED` with the reason; a job already
-running there waits at its next step - a land job past its check at its `land` and `warm` steps - and goes on when he closes it.
-LIMIT: a hand door (§ 8) that builds is not held.
+running there waits when it next asks for a worker (a land job past its check: at its `land` and `warm` steps; a build phase already
+granted runs to its end) and goes on when he closes it. A land job's result has one line for each such wait: its start, its end
+and its seconds; `status` says what it waits for and since when.
+LIMITS: a hand door (§ 8) that builds is not held; a `jahlab` on `:0` with no record is NOT SEEN (record its pid).
 
 ## 4. The result file (all you read)
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with

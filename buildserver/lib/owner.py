@@ -11,7 +11,7 @@ def owner_running(pid_file):
     """The owner's instance, or None: (why it is held to live, its pid, {the trees its processes run from}). It is the pid the lead
     recorded at its launch (`pid_file`, <local>/queue/owner.pid: `<pid> <its start time, /proc/<pid>/stat field 22>`, both - a
     bare pid is any later process's, no record), and every process NAMED Jahshaka whose environment holds DISPLAY=:0. A record
-    whose process is gone is removed. A tree is a process's own binary's (/proc/<pid>/exe under <tree>/build-linux; replaced
+    whose process is gone is removed; one that has ended and is not reaped yet (state Z: its end already woke the scheduler) is gone. A tree is a process's own binary's (/proc/<pid>/exe under <tree>/build-linux; replaced
     since, the kernel still names its path); a process whose binary is in no build dir names none. /proc through JAH_PROC_ROOT
     (a toy's own: no toy reads the box)."""
     pr = os.environ.get("JAH_PROC_ROOT") or "/proc"
@@ -24,7 +24,8 @@ def owner_running(pid_file):
     if len(w) == 2 and w[0].isdigit():
         try:
             with open(os.path.join(pr, w[0], "stat")) as f:
-                start = f.read().rsplit(") ", 1)[1].split()[19]
+                st = f.read().rsplit(") ", 1)[1].split()
+            start = None if st[0] == "Z" else st[19]
         except (OSError, IndexError):
             start = None
         if start == w[1]:

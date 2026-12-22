@@ -3,6 +3,8 @@ a new job that would build in the tree his instance runs from is REFUSED, a land
 steps until he has closed it, and his closing it wakes the scheduler. His instance here is a record in a scratch local root and a
 fake /proc (JAH_PROC_ROOT): no display, no app, no process of the box. Run: python3 -I -B -m unittest discover -s
 buildserver/tests/unit"""
+import contextlib
+import io
 import os
 import select
 import shutil
@@ -87,6 +89,16 @@ class TheReader(Box):
         self.record("4242 77\n")
         self.assertIsNone(owner.owner_running(self.pid_file))
         self.assertFalse(os.path.exists(self.pid_file))
+
+    def test_the_tree_the_kernel_spells_through_the_links_target_is_the_jobs_tree(self):
+        # /proc/<pid>/exe names the link's target (/mnt/work/Developer/...), a job ~/Developer/...: one tree
+        os.makedirs(os.path.join(self.T, "disk"))
+        os.symlink(os.path.join(self.T, "disk"), os.path.join(self.T, "Developer"))
+        with mock.patch.dict(os.environ, {"HOME": self.T}):
+            self.lives(os.path.join(os.path.realpath(self.T), "disk", "lane"))
+            why, _, trees = jobd.owner_running()
+        self.assertEqual(trees, {os.path.join(self.T, "Developer", "lane")})
+        self.assertTrue(jobs.owner_refusal(job(1, "build", tree=os.path.join(self.T, "Developer", "lane")), why, trees))
 
     def test_a_bare_pid_is_no_record(self):
         self.process(4242, "/usr/bin/sleep", comm="sleep")
@@ -176,6 +188,78 @@ class TheService(Box):
         p.stdin.close()
         p.wait()
         self.assertEqual(select.select([self.svc.r], [], [], 60)[0], [self.svc.r])
+
+    def test_his_instance_ended_and_not_yet_reaped_is_gone(self):
+        # the pidfd wakes at the END, before the parent reaps: read "alive" there, no second wake ever came. A child of this test's
+        # is the instance, the only process its /proc shows
+        del self.svc.watch_owner
+        p = subprocess.Popen(["cat"], stdin=subprocess.PIPE)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.stdin.close)
+        os.symlink(f"/proc/{p.pid}", os.path.join(self.proc, str(p.pid)))
+        self.record(f"{p.pid} {jobd.start_of(p.pid)}\n")
+        card = job(5, "card", ["--", "ctest", "-R", "x"])
+        self.submit(card)
+        self.schedule()
+        self.assertEqual(jobd.where(self.S, card["id"]), "pending")
+        p.stdin.close()
+        self.assertEqual(select.select([self.svc.r], [], [], 60)[0], [self.svc.r])
+        with open(f"/proc/{p.pid}/stat") as f:
+            self.assertEqual(f.read().rsplit(") ", 1)[1][0], "Z")   # (control: ended, not reaped)
+        self.schedule()
+        self.assertIn(card["id"], self.svc.running)
+
+    def status(self):
+        out = io.StringIO()
+        with mock.patch.object(jobd, "spool", return_value=self.S), contextlib.redirect_stdout(out):
+            jobd.status([])
+        return out.getvalue()
+
+    def test_a_land_jobs_waits_for_him_are_on_record(self):
+        at = "2026-12-22T19:0{}:00+01:00".format
+        del self.svc.run   # (the service's own: it writes the result)
+        self.svc.work = lambda j, log: ("PASS" if self.svc.take(j, "build") else "RED", ["landing 7: x"], False)
+        j = job(8, "land", tree="/w/lane")
+        self.lives()
+        with mock.patch.object(jobd, "now_iso", side_effect=lambda: self.now), \
+                mock.patch.object(jobd, "queue_sh", return_value="/none"):
+            self.now = at(0)
+            self.submit(j)
+            self.schedule()
+            self.now = at(1)
+            again = jobd.Service(self.S)                       # (a restart while it waits keeps the start)
+            self.addCleanup(os.close, again.r)
+            self.addCleanup(os.close, again.w)
+            self.assertEqual(again.owner_waits, {j["id"]: [[at(0), None]]})
+            self.schedule()
+            self.assertIn(f"pending: {j['id']} land  /w/lane - waits: the owner's instance, pid 4242 (queue/owner.pid), is alive "
+                          f"(since {at(0)})\n", self.status())
+            self.closed()
+            self.now = at(2)
+            real = self.svc.take
+
+            def take(x, w):   # (past its check: its step works in his tree, and he has started the app again)
+                self.lives()
+                x.update(ptree=HIS, trunk_step="land")
+                return real(x, w)
+            self.svc.take = take
+            self.schedule()
+            with self.svc.cv:
+                while self.svc.running[j["id"]].get("want") != "build":
+                    self.svc.cv.wait(0.05)
+            self.now = at(3)
+            self.schedule()
+            self.assertIn(f"is alive and runs from the tree this step works in (since {at(3)})\n", self.status())
+            self.closed()
+            self.now = at(5)
+            self.schedule()
+            with self.svc.cv:
+                while j["id"] in self.svc.running:
+                    self.svc.cv.wait(0.05)
+        with open(os.path.join(self.S, "done", j["id"] + ".result")) as f:
+            self.assertEqual(f.read().splitlines()[:4], [
+                "PASS", f"waited for the owner's instance: {at(0)} to {at(2)}, 120 s",
+                f"waited for the owner's instance: {at(3)} to {at(5)}, 120 s", "landing 7: x"])
 
     def test_a_restart_that_finds_a_landing_made_does_not_warm_under_him(self):
         it = {"seq": 7, "ptree": HIS, "trunk_before": "a" * 40, "lane_tip": "b" * 40}

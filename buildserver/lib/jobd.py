@@ -10,7 +10,7 @@ integration tree), buildslot (the width), builddigest (a failed build's line), g
 the land gate's judgement of one: a test or six job is never RED for one it passes - declared_judged) - imported from <JAH_LEAD_ROOT>/scripts/lead/lib, never copied.
 
 THE SPOOL <local>/jobs/: pending/ running/ done/ <id>.json, done/<id>.result, logs/<id>.log, tmp/ (a file is written there and
-RENAMED in: never half a file), jobd.pid (`<pid> <start>` of the live service), status.json (why each pending job waits). The
+RENAMED in: never half a file), jobd.pid (`<pid> <start>` of the live service), status.json (why each job waits, and the land jobs' waits for the owner's instance). The
 service holds no state outside it: a crash leaves a job in running/, the next start puts it back in pending/ (after the process
 it had spawned, recorded with its start time, has ended - an event, its pidfd).
 
@@ -326,8 +326,10 @@ def status(argv):
         st = {}
     for sub in ("running", "pending"):
         for j in listed(S, sub):
+            since = [a for a, b in st.get("owner_waits", {}).get(j["id"], []) if b is None]
             print(f"{sub}: {j['id']} {j['kind']} {' '.join(j['args'])} {j['tree']}"
-                  + (f" - {st.get('waits', {}).get(j['id'])}" if st.get("waits", {}).get(j["id"]) else ""))
+                  + (f" - {st.get('waits', {}).get(j['id'])}" if st.get("waits", {}).get(j["id"]) else "")
+                  + (f" (since {since[0]})" if since else ""))
     print(f"done: {len(listed(S, 'done'))}")
     return 0
 
@@ -735,6 +737,11 @@ class Service:
         self.running = {}        # id -> job (the spool's running/ is the truth; this is the threads' view of it)
         self.stopping = False
         self.waits = {}
+        try:                     # (jobs.owner_spans, on disk: a wait that crosses a restart keeps its start)
+            with open(os.path.join(S, "status.json")) as f:
+                self.owner_waits = json.load(f).get("owner_waits") or {}
+        except (OSError, ValueError):
+            self.owner_waits = {}
         self.uses = {}           # tree -> the phases granted on it (Service.used)
         self.owner_pid = None    # the owner's instance whose end is waited for (Service.watch_owner)
         self.r, self.w = os.pipe()
@@ -808,7 +815,8 @@ class Service:
             elif j["kind"] == "land" and j.get("intent"):   # (cut between `spec.sh land` and its end: reconciled from the trunk)
                 head, body = self.reconcile(j)
                 j["ended"] = now_iso()
-                finish(self.S, j, jobs.result_text(head, body, os.path.join(self.S, "logs", j["id"] + ".log")))
+                finish(self.S, j, jobs.result_text(head, self.owner_waited(j) + body,
+                                                   os.path.join(self.S, "logs", j["id"] + ".log")))
                 print(f"jobd: {j['id']}: a landing cut by the restart, reconciled from the trunk: {head}", flush=True)
             else:
                 if j["kind"] == "land" and j.get("seq") and j.get("spec"):   # (a landing cut by the crash: its lane put back first)
@@ -896,7 +904,10 @@ class Service:
         grants, waits = jobs.pick(pending, running, why, trunk_hold(self.S, pending), trees)
         prev = self.waits
         self.waits = waits
-        write_atomic(self.S, ".", "status.json", json.dumps({"waits": waits}, sort_keys=True))
+        lands = {j["id"] for j in pending + running if j["kind"] == "land"}
+        with self.lock:
+            spans = self.owner_waits = jobs.owner_spans(self.owner_waits, lands, waits, why, now_iso())
+        write_atomic(self.S, ".", "status.json", json.dumps({"waits": waits, "owner_waits": spans}, sort_keys=True))
         starts = []
         with self.cv:
             for g in grants:
@@ -913,8 +924,9 @@ class Service:
                     self.record(rj)
             self.cv.notify_all()
         for j in starts:
-            if "owner" in prev.get(j["id"], "") or "HELD" in prev.get(j["id"], ""):
-                j["waited"] = prev[j["id"]]   # (the result says the job waited for the owner's instance or the trunk's hold)
+            if j["kind"] != "land" and "owner" in prev.get(j["id"], "") or "HELD" in prev.get(j["id"], ""):
+                j["waited"] = prev[j["id"]]   # (the result says the job waited for the owner's instance or the trunk's hold; a
+                #                           land job's waits for him: owner_waited)
             j["started"] = now_iso()          # (the report's wait: at -> started)
             try:
                 relocate(self.S, j["id"], "pending", "start", j)
@@ -924,6 +936,11 @@ class Service:
                 self.running[j["id"]] = j
                 self.used(j)
             threading.Thread(target=self.run, args=(j,), daemon=True).start()
+
+    def owner_waited(self, j):
+        """a land job's waits for the owner's instance as its result's lines (jobs.owner_wait_lines), taken off the record"""
+        with self.lock:
+            return jobs.owner_wait_lines(self.owner_waits.pop(j["id"], []), now_iso())
 
     def refuse(self, j, head):
         """A PENDING JOB REFUSED, never started: its result, then done/ (finish's order; cancelled since: gone)"""
@@ -1068,7 +1085,8 @@ class Service:
                 for k in ("holds", "want", "rec", "landing", "said", "tree_use", "stamp_before", "ptree", "trunk_step",
                           "junit_run"):
                     j.pop(k, None)
-                finish(self.S, j, jobs.result_text(head, ([j["waited"]] if j.get("waited") else []) + body, log))
+                finish(self.S, j, jobs.result_text(head, ([j["waited"]] if j.get("waited") else []) + self.owner_waited(j)
+                                                     + body, log))
         finally:   # (a fault of the spool never leaves the worker taken)
             try:   # (a cancel request answered: AFTER the result - job.sh cancel reads its removal with no result as a refusal)
                 os.remove(os.path.join(self.S, "running", j["id"] + ".cancel"))
