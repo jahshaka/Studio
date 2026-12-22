@@ -296,7 +296,31 @@ def is_declared(name, names):
     return name.replace("::", ".", 1) in names
 
 
-def over_lines(over, own=None, mine=None, declared=None):
+def beside(name, seconds, records, rows):
+    """WHAT AN OVER PRICE RAN BESIDE: "" or " (beside <row> for <n> s; the table: <price> at this version)" of the run that made
+    the price `seconds` of `name` (its newest record in `records` at those seconds; none: ""), so a cost that comes and goes with
+    a neighbour is read on its line. A record's `ts` is its END (gate_runlog writes it at the row's result, whole seconds), its
+    start `seconds` before; the neighbour is the row of the same `run` that overlaps it the longest, over 1 s (ts's step). A
+    verdict's span is its row's. `rows`: the table's {name: (seconds, version, run)}"""
+    row_of = row_records(records)
+    mine = [r for r in records if name_of(r) == name and r.get("seconds") == seconds and ts_of(r)]
+    if not mine:
+        return ""
+    r = max(mine, key=ts_of)
+
+    def span(x):
+        end = ts_of(x).timestamp()
+        return end - float(x.get("seconds") or 0), end
+    a, b = span(row_of.get((r.get("suite"), r.get("run"))) or r)
+    laps = [(min(b, e) - max(a, s), x["suite"]) for x in row_of.values()
+            if x.get("run") == r.get("run") and x.get("suite") != r.get("suite") and ts_of(x) for s, e in [span(x)]]
+    lap, other = max(laps, default=(0, None))
+    line = rows.get(name)
+    return (f" ({f'beside {other} for {lap:.0f} s' if lap > 1 else 'beside no other row'}; the table: "
+            f"{f'{line[0]:g}' if line and line[1] == version_of(r) else 'no price'} at this version)")
+
+
+def over_lines(over, own=None, mine=None, declared=None, notes=None):
     """[lines] of the budget law's answer `over` [(row, price, budget)] (Studio's tests/hygiene/row_budget.py `over`, the law's
     one definition - call 5): `OVER <row> <price> > <budget>` for each row THE JOB ran or served (`mine`: its junit's rows, its
     call record's `selected`; None - the full job - every row; SERVER-UPG-3 (4): TEST-COST-1-B1's card job listed rows it never
@@ -305,6 +329,7 @@ def over_lines(over, own=None, mine=None, declared=None):
     files it changed: the check's call record) - each over its budget is `WARN price: <row> <price> > <budget>`, listed even
     when the check did not select it; the job's verdict does not move. A VERDICT's or an arm's price, `<row>::<v>` (name_of), is
     judged against its own budget (the law's entry) and belongs to its ROW (TEST-COST-1 B2's FINAL-READ-32ef21020 S1).
+    `notes` {row: what it ran beside} (beside) ends its line.
     `declared` (declared_names of lead main's committed OPEN_REDS, a land job's): a declared price of a row the lane's diff does
     NOT reach is listed `- DECLARED`; any other is listed bare."""
     def row(r):
@@ -312,9 +337,10 @@ def over_lines(over, own=None, mine=None, declared=None):
     lines = []
     for r, p, b in over:
         if own is not None and row(r) in own:
-            lines.append(f"WARN price: {r} {p:g} > {b:g}")
+            lines.append(f"WARN price: {r} {p:g} > {b:g}" + (notes or {}).get(r, ""))
         elif mine is None or row(r) in mine:
-            lines.append(f"OVER {r} {p:g} > {b:g}" + (" - DECLARED" if declared is not None and is_declared(r, declared) else ""))
+            lines.append(f"OVER {r} {p:g} > {b:g}" + (" - DECLARED" if declared is not None and is_declared(r, declared) else "")
+                         + (notes or {}).get(r, ""))
     return lines
 
 

@@ -151,6 +151,26 @@ class ServedOwnRowsPricedFromTheTree(unittest.TestCase):
         self.write_runs("2026-12-09-a-69fb3a7f5.jsonl", self.other(ROWS[0], 12.0, "22:40:00", "3c32"))
         self.assertEqual(self.child(job, unpriced=True), ([[ROWS[0], 12.0, 10.0]], {}))
 
+    def test_h_an_over_line_names_the_row_it_ran_beside(self):
+        # (landing 220: gi.glass_escape 14.25 s beside gi.hit_list_demand - 14 of 18 such runs over 9 s, 0 of 31 others - and eleven
+        # OVER lines of it showed no pattern) f.row ran 21:59:49-22:00:00; ROWS[1] overlaps it 9 s, ROWS[2] 2 s, ROWS[3] ended
+        # before it, ROWS[4] is another call's
+        lane = [self.mine("f.row", 11.0, "22:00:00", "62ea", run="R"), self.mine(ROWS[1], 30.0, "21:59:58", "62ea", run="R"),
+                self.mine(ROWS[2], 2.0, "21:59:51", "62ea", run="R"), self.mine(ROWS[3], 5.0, "21:59:40", "62ea", run="R"),
+                self.mine(ROWS[4], 40.0, "22:00:00", "62ea", run="Q")]
+        self.write_runs("2026-12-09-a-b3d361954.jsonl", *lane)
+        self.write_runs("2026-12-09-a-69fb3a7f5.jsonl", self.other("f.row", 3.2, "21:00:00", "62ea"))
+        job = dict(self.land([]), selected=["f.row"])
+        over = self.child(job)
+        self.assertIn(["f.row", 11.0, 10.0], over)
+        notes = u9.read(os.path.join(self.T, "o.json"), json.load)["beside"]
+        self.assertEqual(prices.over_lines(over, own=set(), mine={"f.row"}, notes=notes),
+                         [f"OVER f.row 11 > 10 (beside {ROWS[1]} for 9 s; the table: 3.2 at this version)"])
+        # controls: alone in its call; the price of no record of the tree (the table's own line) says nothing
+        self.assertEqual(prices.beside("f.row", 11.0, lane[:1] + lane[4:], {}),
+                         " (beside no other row; the table: no price at this version)")
+        self.assertEqual(prices.beside("f.row", 12.0, lane, {}), "")
+
 
 if __name__ == "__main__":
     unittest.main()

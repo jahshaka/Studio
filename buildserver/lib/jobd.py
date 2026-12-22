@@ -570,7 +570,8 @@ def price_child(argv):
     at that newest record too, else at the table's; every other row at the table's. Writes {"table", "folded", "over": [[row, price, budget]] | None,
     "unpriced": {name: "ran" | "served" | "compiled"} (a name the law judges that has no price at its version: named, never
     judged; "compiled": its own run compiled in its frames and is over its budget), "compiled": [names] (a ran name judged at
-    its own run that compiled in its frames, within its budget: prices.compiled_seconds),
+    its own run that compiled in its frames, within its budget: prices.compiled_seconds), "beside": {an over name: the row it
+    ran beside and the table's price at that run's version, prices.beside},
     "verdicts": {row: [v]} (the sessions' declared verdicts of the same inventory), "why"}; exit 0."""
     import importlib.util
     import prices
@@ -610,7 +611,7 @@ def price_child(argv):
     with open(tmp, "w") as f:
         f.write(prices.text(new))
     os.replace(tmp, path)
-    res = {"table": path, "folded": len(recs), "over": None, "unpriced": {}, "compiled": [], "verdicts": {}, "why": None}
+    res = {"table": path, "folded": len(recs), "over": None, "unpriced": {}, "compiled": [], "beside": {}, "verdicts": {}, "why": None}
     try:
         sys.path.insert(0, os.path.join(tree, "scripts"))
         import gate_graph
@@ -645,6 +646,10 @@ def price_child(argv):
         judge.update({n: s for n, s in cand.items() if n not in slow})
         res["compiled"] = sorted(set(cand) - slow)
         res["over"] = [list(x) for x in rb.over(tests, judge)]
+        over = {n: n.split("::", 1)[0] for n, _, _ in res["over"]}
+        made = prices.own_records(recs, job.get("tip"), job_since, ran)
+        kept = tree_records(tree, job.get("spec"), {t["name"] for t in tests}) if (reached | set(served)) & set(over.values()) else []
+        res["beside"] = {n: prices.beside(n, judge[n], made if r in set(ran or ()) else kept, new["rows"]) for n, r in over.items()}
         res["unpriced"] = {n: "compiled" if n in slow else "served" if n.split("::", 1)[0] in served else "ran"
                            for n in sorted(prices.law_names(tests, held or ()) - set(judge))}
         for t in tests:   # (a session's DECLARED verdicts, JAH_VERDICTS as the law reads them: a claimed `<row>.<v>` is one of these)
@@ -1255,7 +1260,7 @@ class Service:
                                  "unpriced": sorted(unpriced), "compiled": [n for n, h in unpriced.items() if h == "compiled"]}
         decl = committed_declared() if own is not None else None
         reds = prices.declared_names(decl) if decl is not None else None
-        lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine, reds)
+        lines = prices.over_lines([tuple(x) for x in o["over"]], own, mine, reds, o.get("beside"))
         unpriced = {n: "red" if h == "ran" and prices.is_declared(n, reds or ()) else h for n, h in unpriced.items()}
         for how, why in (("red", "a declared red: no PASS to price"),
                          ("ran", "ran with no price fact of its own and no table line at its own record's version"),

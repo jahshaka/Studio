@@ -222,7 +222,8 @@ class TheLandJobsPriceStepReadsTheDeclaredReds(Svc):
         def spawn(job, cmd, log, cwd, out=None):
             with open(cmd[-1], "w") as f:
                 jobd.json.dump({"over": [["gi.bounce_series.high::fade", 11.92, 10.0]],
-                                "unpriced": (unpriced or {}) if job["id"] == "J-land" else {}}, f)
+                                "unpriced": (unpriced or {}) if job["id"] == "J-land" else {},
+                                "beside": self.beside if job["id"] == "J-land" else {}}, f)
             return mock.Mock(wait=lambda: 0)
         self.svc.spawn = spawn
         row = {"gi.bounce_series.high"}
@@ -232,6 +233,14 @@ class TheLandJobsPriceStepReadsTheDeclaredReds(Svc):
         self.assertEqual(read.call_count, 1)   # (a land job's step alone reads lead main)
         self.assertEqual(listing, ["OVER gi.bounce_series.high::fade 11.92 > 10"])
         return got
+
+    beside = {}
+
+    def test_the_line_says_what_the_row_ran_beside(self):
+        self.beside = {"gi.bounce_series.high::fade": " (beside x.row for 9 s; the table: 3 at this version)"}
+        for own, line in ((set(), "OVER"), ({"gi.bounce_series.high"}, "WARN price:")):
+            self.assertEqual(self.step({}, own), [f"{line} gi.bounce_series.high::fade 11.92 > 10 (beside x.row for 9 s; the table: 3 "
+                                                  "at this version)"])
 
     DECL = {"gi.bounce_series.high.fade (over its budget)": {"line": 17}}
 
