@@ -34,7 +34,7 @@ here; none restates it. (The server's design: the lead repo's `SPECS/archive/202
 ## 3. The kinds
 | kind | args | workers |
 |---|---|---|
-| `build` | none (the tree's default build) · `--targets a,b` · `--fork` (the fork's install alone: build-ogre.sh) | build |
+| `build` | none (the tree's default build) · `--targets a,b` · `--fork` (the fork's install alone: build-ogre.sh). A tree with no `build-linux/build.ninja`, any kind: the fork's install and the configure (`new-lane-worktree.sh --configure <tree>`) first | build |
 | `test` | `--code`, `--code --whole`, `--list` (build only) · `--subsystem <s>`, `--inventory`, `--repeat <n> --rows <row>[,<row>...]` (the named rows n times, never served: the intermittent law), none = the check | build, then card |
 | `six` | none: the selftest's five hash lines (the flag keeps its old name) | build, then card |
 | `card` | `[--short <s>] [--targets a,b] -- <cmd>` (`s` = the row's price x 2 + 10, at most 90): a command on the tree's rig; a `ctest` runs in the tree's build dir (the server adds `--test-dir`); `--targets` builds only those targets, then its rows' targets (never the whole default build) | build (the tree, any command - or only its `--targets`; a ctest's rows' targets too; the warm-up of ITS rows only: row_boots.py; a command that names no row: both boot pairs), then card |

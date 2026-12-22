@@ -381,28 +381,29 @@ def test_cmd(lead, spec, args):
 
 # ---- THE BUILD WORKER's STEPS (S3): build, then the warm-up ONLY when a card row follows (the harness audit's Q3: a warm-up that
 # no row used is a server fault), then the tree's code index (where.sh <tree> index) - after EVERY build ---------------------------
-def build_steps(card_follows, rows=False, fork=False):
+def build_steps(card_follows, rows=False, fork=False, new=False):
     """the build phase's steps: the build; THE ROWS' OWN TARGETS (`rows`: what the card phase will run needs targets out of the
     default build - the on-demand `*_asan` twins, FINAL-READ-S3-r2's carry) built HERE, on the build worker; the warm-up when a
-    card row follows; the index. A `build --fork` job: THE FORK STEP alone (build-ogre.sh; the Studio build is its caller's next)"""
+    card row follows; the index. A `build --fork` job: THE FORK STEP alone (build-ogre.sh; the Studio build is its caller's next).
+    `new`: a tree with no build dir yet (no build.ninja): the fork's install and the configure come first"""
     if fork:
         return ["fork"]
-    return ["build"] + (["rows"] if rows else []) + (["warm"] if card_follows else []) + ["index"]
+    return (["fork", "configure"] if new else []) + ["build"] + (["rows"] if rows else []) + (["warm"] if card_follows else []) + ["index"]
 
 
 TREE_IN_USE = 3   # a build child's exit: a check runs in the tree (its live mark) - the build refused, NO VERDICT, never RED
 
 
-def build_turn(step, rc, card_follows, rows=False, fork=False):
+def build_turn(step, rc, card_follows, rows=False, fork=False, new=False):
     """After `step` of the build phase ended with `rc`: (the next step or None: the phase is done, the head of a FAILED phase or
     None). A failed build ends the job (RED: its first error; another exit NO VERDICT) and runs neither the warm-up nor the
     index; a failed warm-up or index is said in the result and the job goes on (the call's own warm-up asks again)."""
     if step in ("build", "rows") and rc == TREE_IN_USE:   # (SERVER-UPG-2: TEST-COST-1-B1's three false REDs)
         return None, "NO VERDICT: the tree is in use - a check runs in it, so its build was refused (never a RED): submit again"
-    if step in ("fork", "build", "rows") and rc:
+    if step in ("fork", "configure", "build", "rows") and rc:
         return None, ("RED" if rc == 1 else f"NO VERDICT: the {dict(fork='fork build', rows='rows targets build').get(step, step)} "
                                             f"exit {rc}")
-    steps = build_steps(card_follows, rows, fork)
+    steps = build_steps(card_follows, rows, fork, new)
     i = steps.index(step) + 1
     return (steps[i] if i < len(steps) else None), None
 
@@ -490,6 +491,12 @@ def fork_cmd(scoped, tree):
     run in <tree>/irisgl, its log <tree>/build-ogre.log (spec.build_fork inside a job that holds the build worker; the build job's
     FORK step otherwise)"""
     return [scoped, "40G", "--", "nice", "-n", "19", "ionice", "-c", "3", os.path.join(tree, "irisgl", "scripts", "build-ogre.sh")]
+
+
+def configure_cmd(maker, tree):
+    """A NEW TREE's CONFIGURE: the tree maker's own door (the lead's new-lane-worktree.sh, the one home of the lane's cmake flags):
+    it configures <tree>/build-linux and nothing else, its log <tree>/.configure.log"""
+    return ["nice", "-n", "19", "ionice", "-c", "3", *maker, "--configure", tree]
 
 
 def index_cmd(lead, tree):

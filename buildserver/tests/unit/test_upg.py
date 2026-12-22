@@ -25,6 +25,12 @@ ATOM = ["atom.cut_closed.multi_mesh", "atom.no_pop.corner", "atom.no_pop.every_t
 REC = {"id": "2026-12-07T230346+0100-2778537", "exit": 1, "reds": ATOM, "sreds": {r: "4c55d318f" for r in ATOM}}
 
 
+def built(build_dir):
+    """a toy path read as a configured build dir (its build.ninja is there)"""
+    real = os.path.exists
+    return mock.patch.object(os.path, "exists", lambda p: p == os.path.join(build_dir, "build.ninja") or real(p))
+
+
 class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
     """(1) a `test` job is NOT RED for rows DECLARED in lead main's committed SPECS/OPEN_REDS.md: it names them as declared; RED
     only for an undeclared red or a failed build"""
@@ -330,7 +336,7 @@ class AZeroPassIsNoVerdict(unittest.TestCase):
         svc.spawn = spawn
         import util
         j = jobs.new_job("J6", "card", "/t", {"studio": "s" * 40}, ["--", "ctest", "-R", "^nope$"], "toy", "at")
-        with mock.patch.object(util, "build_dir_of", return_value="/t/build-linux"):
+        with mock.patch.object(util, "build_dir_of", return_value="/t/build-linux"), built("/t/build-linux"):
             head, body = svc.build_phase(j, os.path.join(S, "logs", "x.log"), "/t", True)
         self.assertTrue(head.startswith("NO VERDICT: the ctest's selection lists ZERO rows"), head)
         self.assertEqual(ran[-1], ["ctest", "--test-dir", "/t/build-linux", "-R", "^nope$", "-N", "--show-only=json-v1"])
@@ -388,7 +394,8 @@ class TheBackRoundOfServerUpg2(unittest.TestCase):
         svc.spawn = lambda *a, **k: Child()
         j = dict(jobs.new_job("J-full", "full", "/t", {"studio": "s" * 40}, [], "toy", "at"), spec="QUEUE")
         import util
-        with mock.patch.object(util, "build_dir_of", return_value="/t/build-linux"), mock.patch.object(util, "Paths"):
+        with mock.patch.object(util, "build_dir_of", return_value="/t/build-linux"), mock.patch.object(util, "Paths"), \
+                built("/t/build-linux"):
             head, _ = svc.build_phase(j, os.path.join(S, "logs", "x.log"), "/t", True)
         self.assertIsNone(head)
         self.assertEqual(listed, [(["QUEUE", "--inventory", "--list", "--names"], ""),

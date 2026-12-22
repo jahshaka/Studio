@@ -47,7 +47,8 @@ will run - `spec.sh test --list --names`, a ctest's `-N --show-only=json-v1` - a
 twin is built HERE, never in the card phase; the land job's after its code-whole step), then - only when a card row follows -
 `warm-app-cache.sh <build>` (every boot; a no-op when warm), then `where.sh <tree> index` (jobs.build_steps). `build` is that
 phase (`--targets <t,...>`: those targets only - `spec.sh reprice`'s builds, util.server_build; `--fork`: THE FORK STEP alone,
-build-ogre.sh - a hand's rebase, spec.rebase_fork_build); `test` runs `spec.sh test <SPEC> <args>`
+build-ogre.sh - a hand's rebase, spec.rebase_fork_build); a tree with no build.ninja yet takes the fork step and the
+configure (new-lane-worktree.sh --configure) first, whatever the job; `test` runs `spec.sh test <SPEC> <args>`
 (the spec whose worktree is the tree) - a --code / --list test in the build worker, any other (the check, --subsystem, the
 inventory) the build phase first, then the call on the card worker; `six` the same with `--six`. `card` runs `<cmd>` on the
 tree's rig (`rig.sh up --env`, `rig.sh run job-<id> -- <cmd>`, its own `down` or `release`): a ctest's verdict from its junit
@@ -1161,17 +1162,22 @@ class Service:
 
     def build_phase(self, j, log, tree, card_follows):
         """THE BUILD WORKER's PHASE (jobs.build_steps): util.build of the tree (a build job: its --targets; `--fork`: THE FORK
-        STEP alone, build-ogre.sh), the rows' own targets when the card phase runs rows (rows_step), the warm-up only when a card
+        STEP alone, build-ogre.sh; a tree with no build.ninja: that step and the configure first), the rows' own targets when the card phase runs rows (rows_step), the warm-up only when a card
         row follows, then the tree's code index - (the head of a failed phase or None, its lines)."""
         import util
         fork = j["kind"] == "build" and jobs.build_targets(j["args"]) is None
-        blog = os.path.join(tree, "build-ogre.log") if fork else os.path.join(self.S, "logs", j["id"] + ".build.log")
+        new = not fork and not os.path.exists(os.path.join(util.build_dir_of(tree), "build.ninja"))
+        flog = os.path.join(tree, "build-ogre.log")
+        blog = flog if fork else os.path.join(self.S, "logs", j["id"] + ".build.log")
         rlog = os.path.join(self.S, "logs", j["id"] + ".rows-build.log")
         listing = jobs.rows_listing(j, LEAD, j.get("spec") or "", util.build_dir_of(tree))
-        step, body = "fork" if fork else "build", []
+        logs = {"fork": flog, "configure": os.path.join(tree, ".configure.log"), "rows": rlog}
+        step, body = jobs.build_steps(card_follows, bool(listing), fork, new)[0], []
         while step:
             if step == "fork":
-                rc = self.spawn(j, jobs.fork_cmd(util.Paths().scoped, tree), log, os.path.join(tree, "irisgl"), out=blog).wait()
+                rc = self.spawn(j, jobs.fork_cmd(util.Paths().scoped, tree), log, os.path.join(tree, "irisgl"), out=flog).wait()
+            elif step == "configure":
+                rc = self.spawn(j, jobs.configure_cmd(util.Paths().tree_cmd, tree), log, tree).wait()
             elif step == "build":
                 # (a build job: its args; a card job with --targets: ONLY those - ruling C1, the engine gate; else the default)
                 ct = jobs.card_split(j["args"]).targets if j["kind"] == "card" else []
@@ -1194,14 +1200,16 @@ class Service:
             else:
                 rc = self.spawn(j, jobs.index_cmd(LEAD, tree), log, tree).wait()
                 body += [f"index: `where.sh {tree} index` exit {rc}"] if rc else []
-            nxt, head = jobs.build_turn(step, rc, card_follows, bool(listing), fork)
+            nxt, head = jobs.build_turn(step, rc, card_follows, bool(listing), fork, new)
             if head:
-                flog = rlog if step == "rows" else blog
+                slog = logs.get(step, blog)
+                if head == "RED" and step == "configure":
+                    return head, ["build: the configure failed", f"build: {slog}"]
                 if head == "RED":
                     import builddigest
-                    return "RED", [f"build: {builddigest.first_error(flog) or builddigest.line(flog).strip().lstrip('|').strip()}",
-                                   f"build: {flog}"]
-                return head, [f"build: {flog}"]
+                    return "RED", [f"build: {builddigest.first_error(slog) or builddigest.line(slog).strip().lstrip('|').strip()}",
+                                   f"build: {slog}"]
+                return head, [f"build: {slog}"]
             step = None if self.stopping else nxt   # (a stop: the build ended, the rest of the phase is the next run's)
         if not fork:
             self.unused(j)   # (the phase PASSED: a build that changed nothing is no use of the tree)

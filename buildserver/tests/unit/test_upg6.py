@@ -35,6 +35,7 @@ class Tree(unittest.TestCase):
         self.T = tempfile.mkdtemp(prefix="upg6-tree-")
         self.addCleanup(shutil.rmtree, self.T, True)
         os.mkdir(os.path.join(self.T, "build-linux"))
+        open(os.path.join(self.T, "build-linux", "build.ninja"), "w").close()   # (a configured tree)
         import util
         for p in (mock.patch.object(util, "build_dir_of", lambda t: os.path.join(t, "build-linux")),
                   mock.patch.object(jobd.local, "warm_store", return_value="/ws")):

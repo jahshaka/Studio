@@ -85,6 +85,45 @@ class ForkStep(unittest.TestCase):
         head, body = svc.build_phase(j, os.path.join(S, "logs", "x.log"), "/t", False)
         self.assertEqual((head, ran), (None, [("/t/irisgl/scripts/build-ogre.sh", "/t/irisgl", "/t/build-ogre.log")]))
 
+    def test_a_tree_with_no_build_dir_is_configured_first_by_the_same_job(self):
+        # a new tree's fork install and its configure were run by hand before the server's build (CLAUDE.md rule 6)
+        S, T = tempfile.mkdtemp(prefix="s5-spool-"), tempfile.mkdtemp(prefix="s5-new-")
+        self.addCleanup(shutil.rmtree, S, True)
+        self.addCleanup(shutil.rmtree, T, True)
+        jobd.ensure(S)
+        svc = jobd.Service(S)
+        self.addCleanup(os.close, svc.r)
+        self.addCleanup(os.close, svc.w)
+        tips = {"studio": "s" * 40}
+
+        def phase(rcs=None, args=()):
+            ran = []
+
+            def spawn(job, cmd, log, cwd, out=None):
+                name = next(n for w, n in (("build-ogre.sh", "fork"), ("--configure", "configure"), ("build-child", "build"),
+                                           ("index", "index")) if any(c.endswith(w) for c in cmd))
+                ran.append(name)
+                if name == "configure":
+                    self.assertEqual(cmd[-3:], ["/maker.sh", "--configure", T])
+
+                class Child:
+                    def wait(self):
+                        return (rcs or {}).get(name, 0)
+                return Child()
+            svc.spawn = spawn
+            with mock.patch.dict(os.environ, {"JAH_SPEC_WORKTREE_CMD": "/maker.sh"}):
+                head, body = svc.build_phase(jobs.new_job("J4", "build", T, tips, list(args), "toy", "at"),
+                                             os.path.join(S, "logs", "x.log"), T, False)
+            return ran, head, body
+        self.assertEqual(phase()[:2], (["fork", "configure", "build", "index"], None))
+        self.assertEqual(phase(args=["--fork"])[:2], (["fork"], None))
+        self.assertEqual(phase({"configure": 1}), (["fork", "configure"], "RED",
+                                                   ["build: the configure failed", f"build: {T}/.configure.log"]))
+        self.assertEqual(phase({"fork": 137}), (["fork"], "NO VERDICT: the fork build exit 137", [f"build: {T}/build-ogre.log"]))
+        os.mkdir(os.path.join(T, "build-linux"))
+        open(os.path.join(T, "build-linux", "build.ninja"), "w").close()   # (control: a configured tree builds alone)
+        self.assertEqual(phase()[:2], (["build", "index"], None))
+
     def test_the_rebase_door_is_the_land_jobs_rebase_step_on_its_tree(self):
         # queue_step(st, 2): open only while a running land job's record names the spec at its step `rebase` on ITS tree, the
         # service alive (the record is on disk before the step's child starts: item (2))
