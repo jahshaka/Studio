@@ -945,6 +945,17 @@ set(WIDGETS
     src/ui/dialogs/softwareupdatedialog.ui
 )
 
+# THE ENGINE VERSION STUDIO IS BUILT FOR (WORKSPACE-CLEANUP 4B.3; the law: irisgl/engine/include/jahshaka/engine/Version.h):
+# its MAJOR.MINOR, named here and nowhere else; an engine whose MAJOR.MINOR differs stops the configure.
+set(JAHSHAKA_ENGINE_REQUIRED "0.1")
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/irisgl/engine/include/jahshaka/engine/Version.h _jah_engine_version_lines
+     REGEX "^#define JAHSHAKA_ENGINE_VERSION_(MAJOR|MINOR) [0-9]+$")
+string(REGEX REPLACE ".*_MAJOR ([0-9]+).*_MINOR ([0-9]+).*" "\\1.\\2" _jah_engine_version "${_jah_engine_version_lines}")
+if(NOT _jah_engine_version STREQUAL JAHSHAKA_ENGINE_REQUIRED)
+    message(FATAL_ERROR "the engine is version ${_jah_engine_version} (irisgl/engine/include/jahshaka/engine/Version.h); "
+                        "Studio is built for ${JAHSHAKA_ENGINE_REQUIRED} (JAHSHAKA_ENGINE_REQUIRED)")
+endif()
+
 # The engine abstraction lives in the IrisGL repo (owner decision 2026-08-30:
 # Studio = the app; IrisGL = document + engine). It stays a separate library —
 # the document never links it — and keeps build-linux/engine as its binary dir

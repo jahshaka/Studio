@@ -988,6 +988,13 @@ add_test(NAME source.engine_headers
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/engine_headers.py" "${CMAKE_SOURCE_DIR}")
 set_tests_properties(source.engine_headers PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.engine_headers)
+# source.engine_version (WORKSPACE-CLEANUP 4B.3): STUDIO IS BUILT FOR THE ENGINE IT HOLDS - Version.h's macros, its version()
+# literal and the root CMakeLists.txt's JAHSHAKA_ENGINE_REQUIRED (MAJOR.MINOR) agree (engine_version.py says how).
+add_test(NAME source.engine_version
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/engine_version.py" "${CMAKE_SOURCE_DIR}")
+set_tests_properties(source.engine_version PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.engine_version)
+jah_builds(none ROWS source.engine_version)   # it reads the source tree only
 # source.reference_independent (PHOTON-REBUILD S0 a3): THE REFERENCE SHARES NO PART OF THE ESTIMATOR IT JUDGES - the
 # kernel's include list is exactly the ray seam, the one bounded ray loop (its alpha table the null one), the fork's BRDF
 # and its table, and the closure of what it includes reaches nothing of Photon's (reference_independent.py says how).
