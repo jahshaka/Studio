@@ -1,4 +1,4 @@
-"""jobd.py - THE BUILD SERVER (BUILD-SERVER-1, the lead repo's SPECS/BUILD_SERVER_1_SPEC.md; its home since stage 2b: the Studio
+"""jobd.py - THE BUILD SERVER (BUILD-SERVER-1, the lead repo's SPECS/archive/2026-12/BUILD_SERVER_1_SPEC.md; its home since stage 2b: the Studio
 repo's buildserver/, run from the trunk's integration tree - buildserver/README.md is the page an agent reads): the spool, the
 client verbs job.sh calls and the service `jah-build` runs. Its decisions are lib/jobs.py's (pure); this file reads, writes,
 spawns and waits.

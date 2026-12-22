@@ -7,8 +7,8 @@ twin, URGENT #59) 60 s, a SESSION row (JAH_VERDICTS) 60 s with each verdict `<ro
 (tests/CMakeLists.txt's JAH_MEASURE_ROWS: a guard of a named behaviour is never deleted for its price) — never excused.
 
 THE JUDGE IS THE BUILD SERVER's PRICE STEP (TEST-COST-1 call 5): after every card job it works out this box's prices from the
-run records and calls `over(tests, prices)` of THE TREE THE JOB RAN; an `OVER <row> <price> > <budget>` line is RED in a land
-job for a row the lane added or changed, listed otherwise. A price is box data, never a file of the tree.
+run records and calls `over(tests, prices)` of THE TREE THE JOB RAN; a row over is a `WARN price:` line in a land job for a
+row the lane added or changed, an `OVER` line otherwise - never a verdict: the budgets are judged at a stage's close. A price is box data, never a file of the tree.
 
 source.row_budget_law runs `row_budget.py --self-test`: the rule fed violations (a law that cannot fail guards nothing); no
 prices, no build.

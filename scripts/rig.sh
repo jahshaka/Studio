@@ -45,7 +45,7 @@
 #                            configures (a first configure under /mnt/work/... compiles uncached and re-spells every command).
 #   rig.sh cpus              OUR CPU SET, the one setting: $JAH_CPUS, else the first line of <the box-local root>/CPUS
 #                            (JAH_LOCAL_ROOT, else <JAH_LEAD_ROOT, else ~/Developer>/local: BOX-LOCAL-1, box data); no set
-#                            is REFUSED (exit 2: the lead's box-check.sh writes it). `nproc` honours the affinity, so a build run under
+#                            is REFUSED (exit 2: the lead's `box.sh check` writes it). `nproc` honours the affinity, so a build run under
 #                            `taskset -c $(rig.sh cpus)` also narrows build-ogre.sh's job count.
 # The tree is the one this script sits in; its spelling the canonical ~/Developer one (CODING_RULES §4).
 # exit: run passes its command's code (75: the card stayed held); 2 refused; 64 usage.
@@ -75,7 +75,7 @@ usage() { sed -n '4,/^# exit:/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2;
 cpus() {
     local c=${JAH_CPUS:-} f="${JAH_LOCAL_ROOT:-${JAH_LEAD_ROOT:-$uhome/Developer}/local}/CPUS"
     [ -n "$c" ] || { [ -f "$f" ] && read -r c _ < "$f"; }
-    [ -n "$c" ] || die "REFUSED: no CPU set - $f is missing (box data: ~/Developer/scripts/lead/box-check.sh writes it)"
+    [ -n "$c" ] || die "REFUSED: no CPU set - $f is missing (box data: `~/Developer/scripts/lead/box.sh check` writes it)"
     [[ $c =~ ^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$ ]] || die "our CPU set '$c' is not a CPU list (JAH_CPUS / $f)"
     printf '%s\n' "$c"
 }

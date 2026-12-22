@@ -34,7 +34,7 @@
 #
 #   --mode cold  (default) both caches wiped every run: ours under HOME and the
 #                DRIVER's under XDG_CACHE_HOME (the driver's own is worth ~9% of
-#                a cold launch — scripts/shadercache/README.md rule 1 — and a run
+#                a cold launch — irisgl/scripts/shadercache/README.md rule 1 — and a run
 #                that leaves it warm is measuring NVIDIA).
 #                MEASURED FINDING: on this tree the gate COMPILES NOTHING in this
 #                mode, so both arms report the same number. Everything

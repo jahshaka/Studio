@@ -2,7 +2,7 @@
 
 Every build, test, check and landing of a Studio tree is a JOB of the build server. You submit it, you wait for it, you read ONE
 result file. Nothing else: no build, check or landing by hand, no log, no polling. Every rule file and agent definition points
-here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVER_1_SPEC.md`.)
+here; none restates it. (The server's design: the lead repo's `SPECS/archive/2026-12/BUILD_SERVER_1_SPEC.md`.)
 
 ## 1. What it is, where it runs
 - The service `jah-build` (a systemd user unit) runs `buildserver/lib/jobd.py serve` FROM THE TRUNK's INTEGRATION TREE. ONE build

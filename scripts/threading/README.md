@@ -1,6 +1,6 @@
 # Threading measurement harnesses
 
-Sibling of `scripts/shadercache/`, same rules and the same shape of output.
+Sibling of `irisgl/scripts/shadercache/`, same rules and the same shape of output.
 Everything here backs a gate in `SPECS/THREADING_ADOPTION_SPEC.md`.
 
 ## `texture-ab.sh` — batched texture loading (gate G2-c)

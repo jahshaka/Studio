@@ -1,4 +1,4 @@
-"""jobs.py - THE BUILD SERVER's PURE DECISIONS (BUILD-SERVER-1 stage 1; the lead repo's SPECS/BUILD_SERVER_1_SPEC.md "THE DOMAIN's RULES"): no I/O,
+"""jobs.py - THE BUILD SERVER's PURE DECISIONS (BUILD-SERVER-1 stage 1; the lead repo's SPECS/archive/2026-12/BUILD_SERVER_1_SPEC.md "THE DOMAIN's RULES"): no I/O,
 no clock, no subprocess - every input is fed, so each decision is a unit test (buildserver/tests/unit/test_jobs.py). The service
 (lib/jobd.py) reads the spool, the tips, the owner's pid and the call record, asks here, and acts.
 

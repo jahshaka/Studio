@@ -12,9 +12,9 @@
 #
 # THE KEY IS WHAT THE SHADERS ARE MADE OF (TEST-COST-1 stage A; WARM-SHARE-1 S2 before it: the engine says what its cache
 # is made of, this script re-derives none of it): NAMED lines of what `<build>/bin/jahlab --print-shader-identity` prints
-# with no device - the four layer keys (each the producer of its layer), the cache fingerprint, the ray SPIR-V, the staged
-# media by content and the startup pass's OWN sources (`pass-sources`: src/app/shaderbuildgate.cpp printShaderIdentity, the
-# engine's shaderIdentityText) - and the GPU (name and driver - the one term the print cannot see: the layers whose engine
+# with no device (the engine's shaderIdentityText) - the four layer keys (each the producer of its layer), the cache
+# fingerprint, the ray SPIR-V, the staged media by content -, the startup pass's OWN sources (`pass-sources`: the build's
+# generated/jah_startup_pass_id.h, cmake/startup_pass_id.py) and the GPU (name and driver - the one term the print cannot see: the layers whose engine
 # key holds the device are dropped at load). sha256 of those, its first 16 hex digits. NOT the engine's build id (`engine`,
 # `engine-identity`, `pass-code`, `identity` carry it): the engine's caches are keyed by CONTENT (a C++ decision that changes
 # an Hlms property makes a NEW entry in the first green row that draws it, never a stale one: shadercache.property_regenerates),
