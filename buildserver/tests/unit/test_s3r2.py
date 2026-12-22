@@ -1,6 +1,6 @@
 """BUILD-SERVER-1 STAGE 3, ROUND 2 (spikes/tools-audit/RULINGS.md 20-25): a script's own build through `job.sh build-run` (no job),
 `spec.sh new`'s build through the server - fed inputs only (no box, no card, no tree, no service); the fix round of
-FINAL-READ-S3: a ctest card job's build on the build worker, the per-chunk junit's ancestry. (RULINGS 22's landing check that
+FINAL-READ-S3: a ctest card job's build on the build worker. (RULINGS 22's landing check that
 skipped a declared red is withdrawn: REDS-SYSTEM-1 C2 - every row a landing selects runs.) Run: python3 -I -m unittest discover -s buildserver/tests/unit -v"""
 import os
 import subprocess
@@ -85,17 +85,6 @@ class CardJobBuild(unittest.TestCase):   # (FINAL-READ-S3 point 8: a ctest card 
         self.assertEqual((grants, waits[ct["id"]]), ([], "waits: the build worker"))   # never a second build beside it
         grants, _ = jobs.pick([], [dict(ct, holds=[], want="card"), building], None)   # its build done: the card, the build
         self.assertEqual([(g["id"], g["holds"]) for g in grants], [(ct["id"], ["card"])])   # worker left to the other job
-
-
-class PerChunkJunit(unittest.TestCase):   # (FINAL-READ-S3 point 2: never ONE PIECE on a tree without Studio d4f053aac)
-    def test_a_ctest_card_job_on_a_tree_without_the_per_chunk_junit_is_no_verdict(self):
-        ct = jobs.new_job(jobs.job_id("20261207T120001.000000Z", 1), "card", "/t", {}, ["--short", "20", "--", "ctest"], "toy", "at")
-        other = jobs.new_job(jobs.job_id("20261207T120002.000000Z", 2), "card", "/t", {}, ["--", "true"], "toy", "at")
-        why = jobs.chunk_refusal(ct, False)
-        self.assertTrue(why.startswith("NO VERDICT: ") and "d4f053aac" in why and "ONE PIECE" in why, why)
-        self.assertIsNone(jobs.chunk_refusal(ct, True))       # (control: the tree carries it - the job runs)
-        self.assertIsNone(jobs.chunk_refusal(other, False))   # (a command that is no ctest has no junit to split)
-        self.assertEqual(jobs.PER_CHUNK_JUNIT[:9], "d4f053aac")
 
 
 if __name__ == "__main__":

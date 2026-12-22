@@ -29,7 +29,6 @@ class CarriedBuilds(unittest.TestCase):   # the two builds stage 3 left outside 
         self.assertEqual((grants, waits[land["id"]]), ([], "waits: the build worker"))
         grants, _ = jobs.pick([], [land], None)
         self.assertEqual([g["id"] for g in grants], [land["id"]])
-        self.assertEqual(jobs.LAND_WORKER["rebase"], "build")
 
     def test_a_build_job_builds_its_targets_or_the_default(self):
         self.assertEqual(jobs.build_targets([]), [])

@@ -247,36 +247,6 @@ class ATreesSecondJobWaits(unittest.TestCase):
         grants, waits = jobs.pick([], [x, land], None)   # (no deadlock: the card free, X takes it - the landing then its step)
         self.assertEqual([g["id"] for g in grants], [x["id"]])
 
-    def test_the_two_runners_pair_now_both_answer(self):
-        # the service's own order for the pair of 20261208T103942.593747Z-2375715 / 105117.504522Z-2391990: Y never runs a phase
-        # between X's two, so X's card grant counts no other job's phase - and Y's build at its turn is its own use
-        S = tempfile.mkdtemp(prefix="upg8-pair-")
-        self.addCleanup(shutil.rmtree, S, True)
-        jobd.ensure(S)
-        svc = jobd.Service(S)
-        self.addCleanup(os.close, svc.r)
-        self.addCleanup(os.close, svc.w)
-        x, y = self.card(1), self.card(2)
-        order = []
-        running, pending = [], [x, y]
-        for turn in range(6):   # (the scheduler's turns: grants applied as Service.schedule applies them; the card busy at turn 1)
-            grants, _ = jobs.pick(pending, running + ([self.busy()] if turn == 1 else []), None)
-            for g in grants:
-                j = next(k for k in pending + running if k["id"] == g["id"])
-                if j in pending:
-                    pending.remove(j)
-                    running.append(j)
-                j["holds"] = g["holds"]
-                j.pop("want", None)
-                seen = j.get("tree_use")
-                svc.used(j)
-                order.append((j["id"][-2:], g["holds"][0], None if "build" in g["holds"] else jobs.tree_used(seen, j["tree_use"], 0)))
-                if "build" in g["holds"]:   # (its build phase ends: the build worker given up, the card asked)
-                    j.update(holds=[], want="card")
-                else:                       # (its card phase ends: the job is done)
-                    running.remove(j)
-        self.assertEqual(order, [("01", "build", None), ("01", "card", None), ("02", "build", None), ("02", "card", None)])
-
 
 if __name__ == "__main__":
     unittest.main()

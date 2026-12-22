@@ -151,18 +151,6 @@ def is_ctest(job):
     return job["kind"] == "card" and bool(cmd) and os.path.basename(cmd[0]) == "ctest"
 
 
-# THE PER-CHUNK JUNIT (Studio d4f053aac, BUILD-SERVER-1 S3: scripts/rig_rows.py writes one junit per chunk and merges them): a ctest
-# card job on a tree whose history lacks it would run its rows as ONE PIECE (URGENT #262) - it answers NO VERDICT instead
-PER_CHUNK_JUNIT = "d4f053aacb9872fbfdc3043136941c37411dfd3e"
-
-
-def chunk_refusal(job, has_per_chunk):
-    """None, or the NO VERDICT of a ctest card job on a tree whose history lacks PER_CHUNK_JUNIT (`has_per_chunk`: `git
-    merge-base --is-ancestor <it> HEAD` exit 0)"""
-    if not is_ctest(job) or has_per_chunk:
-        return None
-    return (f"NO VERDICT: the tree's history lacks Studio {PER_CHUNK_JUNIT[:9]} (rig_rows.py's per-chunk junit) - a ctest card "
-            "job there would run ONE PIECE (URGENT #262); nothing run")
 
 
 def needs_card(job):

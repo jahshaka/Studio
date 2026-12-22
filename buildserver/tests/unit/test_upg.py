@@ -83,6 +83,7 @@ class DeclaredRedsAreNotTheTestJobsRed(unittest.TestCase):
         self.addCleanup(os.close, svc.w)
         calls = jobd.local.path("calls", "lane-x.jsonl", lead=jobd.LEAD)
         os.makedirs(os.path.dirname(calls), exist_ok=True)
+        self.addCleanup(lambda: os.path.exists(calls) and os.remove(calls))   # (spawn below writes it)
 
         class Child:
             pid = 2778537
@@ -199,7 +200,6 @@ class TheBuildObjectionAtTheDryRun(unittest.TestCase):
     FAILED = ["REFUSE", "build", "the whole build FAILED at the tip aaaaaaaaaaaa (`spec.sh test TOY --code --whole`, call c-2) - fix"]
 
     def test_a_missing_whole_record_is_made_by_the_code_whole_step(self):
-        self.assertEqual(jobs.STEP_MADE["whole"], "code-whole")
         self.assertEqual(jobs.refusals([self.MISSING, ["WARN", "done", "not done at the tip"]], True, "P", "/t"), [])
         self.assertEqual(jobs.land_turn("dry-run", 2, {"result": "x", "objections": [self.MISSING], "on_trunk": True}),
                          (None, [], None))

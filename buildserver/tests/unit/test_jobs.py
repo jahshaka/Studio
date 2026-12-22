@@ -69,7 +69,6 @@ class ResultText(unittest.TestCase):
         body = [f"row.{i}: FAIL {i}" for i in range(40)]
         lines = jobs.result_text("RED", body, "/l").splitlines()
         self.assertEqual(len(lines), 30)
-        self.assertEqual(len(lines) - 1, 29)
         self.assertEqual(lines[0], "RED")
         self.assertEqual(lines[27], "row.26: FAIL 26")
         self.assertEqual(lines[28], "... and 13 more line(s): the job's log")

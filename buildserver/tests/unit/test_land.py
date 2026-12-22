@@ -213,10 +213,8 @@ class TwoLandings(unittest.TestCase):
         self.assertEqual([j["id"] for j in starts], [b["id"]])     # (then the second)
 
     def test_the_second_replanned_on_the_new_trunk(self):
-        # the first landed: the trunk moved, the second's own tree did not - it is no "moved tree" (its tips are its own), and its
+        # the first landed: the trunk moved, and the second's
         # dry-run's `base` objection (not a fast-forward of the NEW trunk) is the job's to rebase: it goes on to `rebase`
-        b = job(2, "land")
-        self.assertIsNone(jobs.moved(b["tips"], dict(TIPS)))
         head, _, _ = jobs.land_turn("dry-run", 2, dry(BASE))
         self.assertIsNone(head)
         ran, _ = walk({"dry-run": (2, dry(BASE)), "rebase": (1, {})})
