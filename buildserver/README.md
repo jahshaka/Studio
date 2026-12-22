@@ -48,6 +48,11 @@ tree) waits behind the pair instead of voiding it (`job.sh cancel` of the waitin
 answers NO VERDICT if a commit came meanwhile (submit again), and the tree's use count stays the guard: a card phase never runs
 on binaries its own build phase did not make or check. A landing holds its tree to its end; a build refused because a check
 runs in the tree is NO VERDICT, never RED.
+THE OWNER's INSTANCE (`lib/owner.py`: the pid recorded in `queue/owner.pid`, or an app of ours on `:0`; read, never signalled):
+while it lives no job that needs the card starts and no card phase begins, and nothing is built in the tree it runs from: a
+job that needs no card and would build there (`build`, `test --code`, `--list`) is `REFUSED` with the reason; a job already
+running there waits at its next step - a land job past its check at its `land` and `warm` steps - and goes on when he closes it.
+LIMIT: a hand door (§ 8) that builds is not held.
 
 ## 4. The result file (all you read)
 Line 1 is exactly one of `PASS`, `RED`, `NO VERDICT: <why>`, `REFUSED: <why>`; at most 29 lines follow (a RED's rows, each with
@@ -64,10 +69,11 @@ the diff`.
   row is named `DECLARED` in a PASS. OWN-ROW BY LAW, NOT BY TOUCH: a declared red of a row your lane only CHANGED (the call
   record's `own_changed`) is judged as any declared red, with a `WARN own-by-touch: <row>` line the final read rules; a red of a
   row your lane ADDED is always yours. A SKIPPED row is not a run row: a selection whose every row skipped is NO VERDICT.)
-- `NO VERDICT: the tree moved (...)`: you committed while it waited - submit again. Any other NO VERDICT (the owner's instance
-  lives, the service is down, a timeout cold) is NOT a red: carry on with what needs no job and write it in your `SERVER:` line.
+- `NO VERDICT: the tree moved (...)`: you committed while it waited - submit again. Any other NO VERDICT (the
+  service is down, a timeout cold) is NOT a red: carry on with what needs no job and write it in your `SERVER:` line.
 - A `WARN price:` line in a `land` PASS: landed; name the row in your report (its budget is judged at the stage's close).
-- `REFUSED: CODE ...`: fix your code, `land` again. `REFUSED: the lane claimed a fix it did not make ...`: a red your spec
+- `REFUSED: <the owner's instance> and runs from this tree`: not a red of yours - carry on with what needs no build of that tree;
+  submit again when he has closed it. `REFUSED: CODE ...`: fix your code, `land` again. `REFUSED: the lane claimed a fix it did not make ...`: a red your spec
   CLAIMS (`spec.sh claim`) is still red, its row did not run, or (a `<row> (over its budget)`) its row is still OVER or the price
   step answered none - fix it or drop the claim, `land` again. (A check record with no `own`: every row the check selected is
   priced as yours at the price step.) `REFUSED: PAPERWORK ...`: hand back - the lead fixes it in place and

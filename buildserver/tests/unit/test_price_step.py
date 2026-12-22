@@ -150,10 +150,10 @@ class PriceStep(unittest.TestCase):
         self.assertEqual(L["record"]["reds_claimed_red"], {})
 
 
-def land(case, check, over, unpriced=None):
+def land(case, check, over, unpriced=None, take=lambda *a: True):
     """THE SERVICE's LAND LOOP on fed steps (Service.land, its spawn faked): `check` the check step's output, `over` the price
     step's answer (None: it answered none), `unpriced` its UNPRICED names {name: "ran" | "served"} - {steps, head, body, state
-    (the `end` step's --state), record (the working record the `end` step reads from the job's spool record)}"""
+    (the `end` step's --state), `take` the worker's grant (Service.take), record (the working record the `end` step reads from the job's spool record)}"""
     S = tempfile.mkdtemp(prefix="upg-spool-")
     case.addCleanup(shutil.rmtree, S, True)
     jobd.ensure(S)
@@ -186,7 +186,7 @@ def land(case, check, over, unpriced=None):
                           {"over": None, "why": "a toy: no answer"}, f)
         return Child()
     svc.spawn = spawn
-    svc.take = lambda *a: True
+    svc.take = take
     svc.release = lambda *a: None
     svc.rows_step = lambda *a, **k: (0, [], None)
     svc.early = lambda *a: (0, {})   # (SERVER-UPG-8 (1)'s judgements copied forward: all clean here - test_upg8's own)

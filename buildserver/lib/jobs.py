@@ -106,7 +106,7 @@ def card_split(args):
 def move(state, event):
     """THE STATE MACHINE: the next state, None for a job removed (cancel), ValueError for a move that is not allowed."""
     table = {("pending", "start"): "running", ("running", "finish"): "done", ("running", "restart"): "pending",
-             ("pending", "cancel"): None}
+             ("pending", "cancel"): None, ("pending", "refuse"): "done"}   # (owner_refusal: it never ran)
     if (state, event) not in table:
         if event == "cancel":
             raise ValueError(f"cancel removes a PENDING job only: this one is {state} (a running job is never cut)")
@@ -281,12 +281,23 @@ def trunk_of(job):
 CANCELLED_BETWEEN = "NO VERDICT: cancelled by job.sh cancel (its build phase done, waiting for its next worker; never run further)"
 
 
-def pick(pending, running, owner, hold=None):
+def owner_refusal(job, owner, trees):
+    """None, or the REFUSED head of a PENDING job that would build in a tree the owner's instance runs from (`owner`: why it lives,
+    `trees`: owner.owner_running's, canonical): never rebuilt under him (CLAUDE.md THE PROTECTIONS). A job that needs the card
+    is not refused: it waits for him whatever its tree (pick) and builds nothing before."""
+    if not owner or needs_card(job) or os.path.normpath(job["tree"]) not in trees:
+        return None
+    return f"REFUSED: {owner} and runs from this tree - it is never rebuilt under him: submit again when he has closed it"
+
+
+def pick(pending, running, owner, hold=None, owner_trees=()):
     """THE SCHEDULER: (the grants - each a copy of its job with `holds`, the workers it takes now: a pending job's start, or a
     running job's next phase (its `want`) - and {id: why a job waits}). Each worker first come, first served in rank() order: a
     job waiting for a worker holds it for every later job. `owner`: why the owner's instance lives (None: it does not) - no job
     that needs the card STARTS while it does and no card phase begins, and such a job holds NO worker for the jobs behind it (a
-    build or a `--code` test of another tree runs during his session). `hold`: THE TRUNK's HOLD {landing seq: why} - a land job
+    build or a `--code` test of another tree runs during his session; one of a tree he runs from is refused before it is picked:
+    owner_refusal). `owner_trees`: the trees he runs from - a RUNNING job's step there waits for him too (a land job's `land` and
+    `warm` in the trunk tree, or a step in its own). `hold`: THE TRUNK's HOLD {landing seq: why} - a land job
     waits while it stands, holding nothing, unless it is submitted `--fixes` one of those seqs (two land jobs: one after the
     other, each on the trunk as it stands when it starts). A SHORT card job (one at a time) starts beside a card user that is
     not sliced - the lock passes it at that holder's next release - and while a slice runs it waits for the slice's end. ONE JOB A
@@ -321,6 +332,9 @@ def pick(pending, running, owner, hold=None):
             waits[j["id"]] = f"waits: its tree runs job {in_use[tree]} (one job a tree)"
             continue
         trunk = None if new else trunk_of(j)   # (a land job's step in the trunk tree waits for the job running there)
+        if owner and not new and {tree, trunk} & set(owner_trees):
+            waits[j["id"]] = f"waits: {owner} and runs from the tree this step works in"
+            continue
         if trunk in in_use and in_use[trunk] != j["id"]:
             waits[j["id"]] = f"waits: its trunk tree runs job {in_use[trunk]} (one job a tree)"
             continue

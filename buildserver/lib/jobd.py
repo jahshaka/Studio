@@ -176,9 +176,10 @@ def service(S):
 
 
 def owner_running():
-    """THE OWNER's INSTANCE: why it lives, or None - lib/owner.py, the ONE reader."""
+    """THE OWNER's INSTANCE: (why it lives, its pid, {the trees it runs from, canonical}), or None - lib/owner.py, the ONE reader."""
     import owner
-    return owner.owner_running(local.path("queue", "owner.pid", lead=LEAD))
+    o = owner.owner_running(local.path("queue", "owner.pid", lead=LEAD))
+    return o and (o[0], o[1], {canon(t) for t in o[2]})
 
 
 def trunk_hold(S, pending):
@@ -704,6 +705,7 @@ class Service:
         self.stopping = False
         self.waits = {}
         self.uses = {}           # tree -> the phases granted on it (Service.used)
+        self.owner_pid = None    # the owner's instance whose end is waited for (Service.watch_owner)
         self.r, self.w = os.pipe()
         os.set_blocking(self.w, False)
 
@@ -815,11 +817,13 @@ class Service:
             j["landing"] = jobs.land_state(j, None, o)   # (the record the step returned, kept for the next: S4)
             write_atomic(self.S, "running", j["id"] + ".json", json.dumps(j, sort_keys=True))
             return o
-        if what == "landed":
+        held = self.warm_held(it["ptree"]) if what == "landed" else None
+        if what == "landed" and not held:
             step("warm")
         eo = step("end", "--state", "landed" if what == "landed" else "none", "--why", head + " (reconciled after a restart)")
         return head, ([f"landing {it['seq']}: {eo['record']}"] if eo.get("record") else [f"seq {it['seq']}"]) \
             + (["LANDED (reconciled after a restart: the trunk at the lane's tip)"] if what == "landed" else []) \
+            + ([held] if held else []) \
             + ([eo["restored"]] if eo.get("restored") else [])
 
     def cancels(self):
@@ -848,8 +852,17 @@ class Service:
         self.cancels()
         with self.lock:
             running = [dict(j) for j in self.running.values()]
-        pending = listed(self.S, "pending")
-        grants, waits = jobs.pick(pending, running, owner_running(), trunk_hold(self.S, pending))
+        why, pid, trees = owner_running() or (None, None, ())
+        if pid:
+            self.watch_owner(pid)
+        pending = []
+        for j in listed(self.S, "pending"):
+            head = jobs.owner_refusal(j, why, trees)
+            if head:
+                self.refuse(j, head)
+            else:
+                pending.append(j)
+        grants, waits = jobs.pick(pending, running, why, trunk_hold(self.S, pending), trees)
         prev = self.waits
         self.waits = waits
         write_atomic(self.S, ".", "status.json", json.dumps({"waits": waits}, sort_keys=True))
@@ -880,6 +893,40 @@ class Service:
                 self.running[j["id"]] = j
                 self.used(j)
             threading.Thread(target=self.run, args=(j,), daemon=True).start()
+
+    def refuse(self, j, head):
+        """A PENDING JOB REFUSED, never started: its result, then done/ (finish's order; cancelled since: gone)"""
+        j["started"] = j["ended"] = now_iso()
+        write_atomic(self.S, "done", j["id"] + ".result", jobs.result_text(head, [], os.path.join(self.S, "logs", j["id"] + ".log")))
+        try:
+            relocate(self.S, j["id"], "pending", "refuse", j)
+        except OSError:
+            pass
+
+    def watch_owner(self, pid):
+        """THE END OF THE OWNER's INSTANCE WAKES THE SCHEDULER (its pidfd: an event, never a signal): what waited for him goes on
+        with no other job's event."""
+        if pid == self.owner_pid:
+            return
+        self.owner_pid = pid
+
+        def end():
+            try:
+                fd = os.pidfd_open(pid)
+            except OSError:   # (gone already)
+                return self.wake()
+            select.select([fd], [], [])
+            os.close(fd)
+            self.wake()
+        threading.Thread(target=end, daemon=True).start()
+
+    def warm_held(self, ptree):
+        """None, or why a landing's warm-up does not run now: the owner's instance runs from the trunk tree `ptree`, and the job
+        cannot wait for him (the service stops, or reconciles a landing after its restart)"""
+        o = owner_running()
+        if not o or canon(ptree) not in o[2]:
+            return None
+        return f"the warm-up did not run: {o[0]} and runs from the trunk tree - the trunk's next card job warms it"
 
     def used(self, j):
         """THE TREE's USE (SERVER-UPG-4 (2), the lead's ruling on FINAL-READ-b3e653860): every phase GRANTED on a tree - a job's
@@ -1329,8 +1376,12 @@ class Service:
                 w = jobs.LAND_WORKER.get(name)   # (SPLIT THE HOLD: the step's own worker, beside THE LANDING)
                 if name in jobs.TRUNK_STEPS:   # (THE TRUNK TREE held for the step, granted only when no job runs there: jobs.pick)
                     j["trunk_step"] = name
-                if w and not self.take(j, w) and name != "warm":   # (from `land` on the job runs to its end: a stop at the
-                    return requeue()                                  # warm-up's turn runs it without its worker, as before)
+                if w and not self.take(j, w):   # (from `land` on the job runs to its end: a stop at the warm-up's turn runs it
+                    if name != "warm":          # without its worker - never under the owner's instance)
+                        return requeue()
+                    held = self.warm_held(ptree)
+                    if held:
+                        return end("PASS", [f"LANDED at {tips(ptree)['studio'][:12]}", held], "landed", {})
                 held, ptip, tip = self.trunk_held(tree, j.get("ptree")) if name in jobs.TRUNK_GUARDED else (None, None, None)
                 moved = jobs.trunk_guard(name, held, ptip, tip)
                 if moved:   # (THE TRUNK UNMOVED before a long step, its worker just granted: given back, the lane put back)
