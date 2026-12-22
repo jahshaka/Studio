@@ -73,10 +73,11 @@ def build_targets(args):
         return []
     if a == ["--fork"]:
         return None
-    if a[0] != "--targets" or len(a) != 2 or not a[1].strip() or a[1].startswith("-"):
+    targets = [t for t in a[1].split(",") if t.strip()] if len(a) == 2 and a[0] == "--targets" and not a[1].startswith("-") else []
+    if not targets:
         raise ValueError("a build job takes only --targets <target>[,<target>...] (none: the default build) or --fork (the fork's "
                          "install alone)")
-    return [t for t in a[1].split(",") if t.strip()]
+    return targets
 
 
 Card = collections.namedtuple("Card", "short cmd targets")

@@ -144,6 +144,16 @@ class Scheduler(unittest.TestCase):
         self.assertEqual([j["id"] for j in starts], [code["id"]])
 
 
+class BuildTargets(unittest.TestCase):
+    def test_a_list_that_names_no_target_is_refused(self):
+        # (`build --targets ,` built the default in silence; its twin card_split refuses it: test_upg3)
+        self.assertEqual(jobs.build_targets(["--targets", "a, ,b"]), ["a", "b"])
+        self.assertEqual((jobs.build_targets([]), jobs.build_targets(["--fork"])), ([], None))
+        for bad in (["--targets", ","], ["--targets", " , "], ["--targets", ""], ["--targets"], ["--targets", "-x"], ["a"]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                jobs.new_job("J", "build", "/t", TIPS, bad, "toy", "at")
+
+
 class CallRecord(unittest.TestCase):
     def test_recycled_pid_never_matches_an_old_record(self):
         old = json.dumps({"id": "2026-12-07T120000+0100-42", "exit": 1, "reds": ["a.b"]})
