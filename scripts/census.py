@@ -193,21 +193,23 @@ def cmake_vars(texts):
     return out
 
 
-def expand(s, cvars, depth=0):
-    """every value s can take (a variable set twice gives each); [] when one part cannot resolve"""
-    if depth > 16 or '$ENV{' in s or '$<' in s:
+def expand(s, cvars, busy=()):
+    """every value s can take (a variable set twice gives each); [] when one part cannot resolve. A name already being
+    expanded (busy) is not expanded inside its own value: `set(X "${X}" PARENT_SCOPE)` and a cycle through several names
+    add no value, and each level of them would double the work"""
+    if '$ENV{' in s or '$<' in s:
         return []
     m = VARREF.search(s)
     if not m:
         return [s]
     name = m.group(1)
-    vals = [BASE_VARS[name]] if name in BASE_VARS else cvars.get(name, [])
+    vals = [] if name in busy else [BASE_VARS[name]] if name in BASE_VARS else cvars.get(name, [])
     out = []
     for v in vals:
-        subs = ([posixpath.dirname(x) for x in expand(v[1], cvars, depth + 1)] if isinstance(v, tuple)
-                else expand(v, cvars, depth + 1))
+        subs = ([posixpath.dirname(x) for x in expand(v[1], cvars, busy + (name,))] if isinstance(v, tuple)
+                else expand(v, cvars, busy + (name,)))
         for sub in subs:
-            out += expand(s[:m.start()] + sub + s[m.end():], cvars, depth + 1)
+            out += expand(s[:m.start()] + sub + s[m.end():], cvars, busy)
             if len(out) > 64:
                 return out
     return sorted(set(out))
@@ -630,6 +632,34 @@ FAKE = {
 FAKE_FLOORS = {'roots': 4, 'set': 9, 'seam': 3, 'binds': 4, 'read': 10, 'generated': 1}
 
 
+def expand_test():
+    """a variable set to itself, and a cycle through two names, resolve to their real value in a counted number of calls
+    (never a time): a name's values, each expanded once, and each result's own rest"""
+    real, calls, bad = expand, [0], 0
+
+    def counted(*a):
+        calls[0] += 1
+        if calls[0] > 100:
+            raise OverflowError
+        return real(*a)
+    globals()['expand'] = counted
+    try:
+        for what, cvars in (
+                ('two values of a variable set to itself', {'X': ['/real', '${X}', '${X}']}),
+                ('a cycle through two names', {'X': ['${Y}', '${Y}'], 'Y': ['/real', '${X}', '${X}']})):
+            calls[0] = 0
+            try:
+                got = expand('${X}/a', cvars)
+            except OverflowError:
+                got = 'stopped: over 100 calls'
+            ok = got == ['/real/a']
+            print('  self-test %s: %s - %s, %d calls' % ('ok  ' if ok else 'FAIL', what, got, calls[0]))
+            bad += 0 if ok else 1
+    finally:
+        globals()['expand'] = real
+    return bad
+
+
 def self_test():
     """each violation reds the fake tree; its clean form passes"""
     cases = [
@@ -802,7 +832,7 @@ def main(argv):
     root, check = os.path.abspath(argv[1]), '--check' in argv[2:]
     if '--write' in argv[2:]:
         return write(root, argv[2:])
-    bad = (self_test() + write_test()) if check else 0
+    bad = (expand_test() + self_test() + write_test()) if check else 0
     fails = report(census(root), check, FLOORS)
     if not check:
         return 0
