@@ -401,7 +401,7 @@ if(Python3_Interpreter_FOUND)
     # COLD PRIME's SEED (TEST-COST-1 stage A, ruling 3; split from cold_share by proof: 16.0 s together): a START only, refused
     # at another card or with no record, a row stamped only by a prime that ran to its end (laws 3, 3b, 3c); store - THE BOX's
     # ONE CACHE PER KIND AND ITS MEMO (WARM-SHARE-1 S2): one warm per identity per box, a torn memo never read, unset = refused,
-    # the lab's warm-up (scripts/lab/warm.sh) handed the engine entry by --shader-cache-from (SHADER-SYSTEM-1 lab 0.5);
+    # the lab's warm-up (irisgl/scripts/lab/warm.sh) handed the engine entry by --shader-cache-from (SHADER-SYSTEM-1 lab 0.5);
     # off_first_memo / off_taken / off_torn - THE -off BOOTS ONCE PER KEY (WORKFLOW-REDESIGN-1 S2D): every promoted boot writes
     # the memo and publishes its product to <root>/state/off/<KEY>.<boot>; a tree whose box cache another key replaced takes it
     # back (no boot, no hold); off_torn (split from off_taken by proof, TEST-COST-1 E1: 9.14 s of its 10 s loaded) - only when

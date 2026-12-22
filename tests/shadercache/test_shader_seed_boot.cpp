@@ -15,7 +15,7 @@
 //   --twin   THE UNSEEDED TWIN: a virgin home, JAHSHAKA_SHADER_SEED unset — so the app resolves the BUILD's own seed
 //            directory (<exe dir>/shadercache-seed, asserted), which a lane's build does not carry (asserted "absent":
 //            a tree whose bin/ holds a seed cannot run an unseeded twin this way, and says so). Its numbers go to
-//            twin.json; the cache its clean quit saved becomes the seed through scripts/shadercache/make-seed.sh, the
+//            twin.json; the cache its clean quit saved becomes the seed through irisgl/scripts/shadercache/make-seed.sh, the
 //            producer the ship uses — so the row proves the producer's output loads.
 //   (none)   THE SEEDED BOOT: another virgin home, JAHSHAKA_SHADER_SEED = that seed. The seed must load, serve the
 //            gate (compiles <= 5 % of the twin's) and come out of the run byte-identical (never written).
@@ -183,7 +183,7 @@ int main(int argc, char **argv)
         // THE SEED, BY THE SHIP'S PRODUCER, from the cache the twin's clean quit saved.
         QProcess mk;
         mk.setProcessChannelMode(QProcess::MergedChannels);
-        mk.start(QStringLiteral("sh"), { QStringLiteral(JAHSHAKA_TEST_SOURCE_DIR) + "/scripts/shadercache/make-seed.sh",
+        mk.start(QStringLiteral("sh"), { QStringLiteral(JAHSHAKA_TEST_SOURCE_DIR) + "/irisgl/scripts/shadercache/make-seed.sh",
                                          root + "/twin/.local/share/Jahshaka/shadercache", seed });
         mk.waitForFinished(30000);
         std::printf("   %s", mk.readAll().constData());

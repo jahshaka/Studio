@@ -488,10 +488,10 @@ set_tests_properties(gi.card_build_late.window PROPERTIES ENVIRONMENT "QT_QPA_PL
                      TIMEOUT 60 LABELS "engine" JAHSHAKA_TEST_FRAMES 372)
 
 # gi.walk_bistro is ARCHIVED (PHOTON-7 stage 5, the lead's ruling): its laws cannot fit 60 s at Bistro's ~25 ms a frame in
-# Debug - measured warm (scripts/lab/warm.sh), its hold cut to the frozen arm's minimum (the reflection held from frame
+# Debug - measured warm (irisgl/scripts/lab/warm.sh), its hold cut to the frozen arm's minimum (the reflection held from frame
 # 611: 620), the live session 28.5 s, the frozen 16.5 s, then M1 past the cap. A MEASURE run by hand once at the master
 # check: walk.sh <jahlab> <work dir> --bistro <BistroExterior.fbx> <data root> under scripts/gpu-exclusive.sh, after
-# scripts/lab/warm.sh --tier epic at the walk's two poses on that data root (walk.sh says them; a stamp is keyed on the tier and
+# irisgl/scripts/lab/warm.sh --tier epic at the walk's two poses on that data root (walk.sh says them; a stamp is keyed on the tier and
 # the cameras).
 
 # gi.rest_oracle_lamp / gi.rest_oracle_mover (PHOTON-7 stage 8B, B1's acceptance: THE ORACLE) - after a change at rest

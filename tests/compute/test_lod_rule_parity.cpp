@@ -39,11 +39,11 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Stats.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "EnginePrivate.h"
 #include "cluster_draw.h"
 #include "cluster_fixtures.h"
-#include "../support/clustermesh.h"
+#include "../../irisgl/tests/support/clustermesh.h"
 
 #include "photon/voxel/PhotonVoxelizer.h"
 

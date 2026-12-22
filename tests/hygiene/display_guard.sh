@@ -36,8 +36,8 @@ scripts/threading/warmup-ab.sh guard
 irisgl/tests/support/fresh_home.sh guard
 scripts/perf-ab.py own
 scripts/width_pair.py own
-scripts/lab/dolly.sh own
-scripts/lab/warm.sh own
+irisgl/scripts/lab/dolly.sh own
+irisgl/scripts/lab/warm.sh own
 irisgl/tests/support/display_guard.cpp own
 scripts/regen-api-docs.sh unset
 irisgl/tests/support/seed_home.sh unset
@@ -46,7 +46,7 @@ scripts/gate_runlog.py reads
 scripts/lab/smoke.sh desktop
 irisgl/tests/support/documentgraph.h note
 TAB
-users=$(cd "$SRC" && grep -rlE '\$\{?DISPLAY\b|\bDISPLAY=|["'"'"']DISPLAY["'"'"']|-u DISPLAY' scripts tests/support irisgl/tests/support | grep -v '\.md$' | LC_ALL=C sort)
+users=$(cd "$SRC" && grep -rlE '\$\{?DISPLAY\b|\bDISPLAY=|["'"'"']DISPLAY["'"'"']|-u DISPLAY' scripts tests/support irisgl/tests/support irisgl/scripts | grep -v '\.md$' | LC_ALL=C sort)
 listed=$(printf '%s\n' "$TABLE" | awk 'NF{print $1}' | LC_ALL=C sort)
 new=$(comm -23 <(printf '%s\n' "$users") <(printf '%s\n' "$listed")); gone=$(comm -13 <(printf '%s\n' "$users") <(printf '%s\n' "$listed"))
 want "$([ -z "$new" ] && [ -z "$gone" ] && echo 1)" "(2) the census: $(printf '%s\n' "$users" | wc -l) users of DISPLAY, each classed (unclassed: [${new//$'\n'/ }]; classed but no longer a user: [${gone//$'\n'/ }])"
