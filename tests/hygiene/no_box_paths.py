@@ -129,17 +129,18 @@ def store_rows(root, tests):
 # vendored trees) READS NOTHING OF THE APP. Its ONE seam up is THE ROW HARNESS, Studio's scripts/: a CMake file names it by
 # JAH_HARNESS_DIR in SEAM_CMAKE alone, a script finds it by walking up to scripts/display-guard.sh. Red, comments apart:
 #   an #include that only Studio's root, src/ or tests/ answers; a `..` chain that climbs out of irisgl; CMAKE_SOURCE_DIR (the
-#   configured top, Studio's); JAH_HARNESS_DIR anywhere else; the app's content, templates or samples by path (APP_DATA);
+#   configured top, Studio's); JAH_HARNESS_DIR anywhere else; the app's content, templates, samples or binary by path (APP_DATA);
 #   and in ctest's listing an engine_suite row whose command or property names a path of the tree outside irisgl/, the build and
-#   scripts/, or whose data set (JAH_DATA) is not the engine's.
-# ITS LIMIT: a static scan of the texts, the registrations and the data sets. A path a program puts together at run time from
-# parts that name nothing is not seen: no trace of a row's file opens is taken.
+#   scripts/, or the app's own in the build (APP_DATA), or whose data set (JAH_DATA) is not the engine's.
+# ITS LIMIT: a static scan of the texts, the registrations and the data sets, no trace of a row's file opens. NOT SEEN: a target
+# named by a generator expression ($<TARGET_FILE:Jahshaka>) in a CMake file (its row's listing is read); a climb after a `cd`; a
+# path joined from parts, in a script, C++ or python (dir + "/bin/" + name); any .js, .json or .txt file.
 SEAM_CMAKE = "tests/cmake/rows.cmake"
 # spelled "irisgl/..." by bytes the references are keyed on; its target forwards the name (tests/gi/CMakeLists.txt)
 SPELLED = {("tests/gi/reference/lobe.h", "irisgl/lab/ggx_albedo.h")}
 INCLUDE = re.compile(r'^\s*#\s*include\s*"([^"]+)"')
 CLIMB = re.compile(r"(?:(\$\{?\w+\}?)[\"']?/)?((?:\.\./)*\.\.)(?![\w.])")
-APP_DATA = re.compile(r"\bapp/(?:content|templates)\b|\bbin/app\b|(?<![\w/])scenes/\w+\.zip\b")
+APP_DATA = re.compile(r"\bapp/(?:content|templates)\b|\bbin/(?:app|Jahshaka)\b|(?<![\w/])scenes/\w+\.zip\b")
 ENGINE_DATA = re.compile(r"^(engine-media|engine-fixtures/[\w-]+|NONE)$")
 CODE = (".cpp", ".cc", ".h", ".mm", ".c", ".inl")
 SCRIPT = (".sh", ".py", ".cmake", "CMakeLists.txt")
@@ -201,7 +202,7 @@ def upward_rows(root, build, tests):
             continue
         read += 1
         for p in paths.findall(repr([t.get("command"), props])):
-            if not (p + "/").startswith(inside):
+            if not (p + "/").startswith(inside) or APP_DATA.search(p):
                 out.append("%s names %s" % (t["name"], p))
         data = props.get("JAH_DATA", [])
         out += ["%s reads the data set %s" % (t["name"], d)
@@ -218,6 +219,7 @@ def upward_self_test(tmp):
     cases = [("tests/gi/x.cpp", '#include "app/qtstd.h"', 1), ("tests/gi/x.cpp", '#include "irisgl/core/a.h"', 1),
              ("tests/gi/x.cpp", '#include "core/a.h"', 0), ("tests/gi/x.cpp", '#include "b.h"', 0),
              ("tests/gi/x.cpp", 'load(dir + "/app/content/primitives/cube.obj");', 1), ("tests/gi/x.cpp", "// app/content", 0),
+             ("tests/gi/x.sh", '"$BUILD/bin/Jahshaka" --version', 1), ("tests/gi/x.sh", '"$BUILD/bin/jahlab" "$H/Jahshaka"', 0),
              ("tests/gi/x.sh", '"$HERE/../../../scripts/a.sh"', 1), ("tests/gi/x.sh", '"$HERE/../../scripts/a.sh"', 0),
              ("tests/gi/CMakeLists.txt", "f(${JAH_IRISGL_DIR}/..)", 1), ("tests/gi/CMakeLists.txt", "f(${CMAKE_SOURCE_DIR}/x)", 1),
              ("tests/gi/CMakeLists.txt", "f(${JAH_HARNESS_DIR}/x)", 1), (SEAM_CMAKE, "f(${JAH_HARNESS_DIR}/x)", 0)]
@@ -228,6 +230,7 @@ def upward_self_test(tmp):
         return {"name": "r", "command": command, "properties": [{"name": "LABELS", "value": ["engine_suite"]},
                                                                 {"name": "JAH_DATA", "value": data}]}
     for t, want in ((row([root + "/app/content/x"], ["engine-media"]), 1), (row([root + "/irisgl/x"], ["samples"]), 1),
+                    (row([root + "/b/bin/Jahshaka"], ["engine-media"]), 1), (row([root + "/b/bin/app/x"], ["engine-media"]), 1),
                     (row([root + "/irisgl/x", root + "/b/bin/y", root + "/scripts/z"], ["engine-media"]), 0)):
         if len(upward_rows(root, root + "/b", [t])[1]) != want:
             bad.append("the registration %r: want %d" % (t, want))
