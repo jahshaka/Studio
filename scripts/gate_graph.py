@@ -136,7 +136,7 @@ class NinjaGraph:
         g._memo = {}
         g._syms = None
         try:
-            tmp = cache + ".tmp"
+            tmp = f"{cache}.{os.getpid()}.tmp"
             with open(tmp, "wb") as f:
                 pickle.dump((key, g), f, protocol=pickle.HIGHEST_PROTOCOL)
             os.replace(tmp, cache)
@@ -356,9 +356,10 @@ class NinjaGraph:
                 got[o] = hs
                 cache[o] = c
         try:
-            with open(cache_p + ".tmp", "wb") as f:
+            tmp = f"{cache_p}.{os.getpid()}.tmp"
+            with open(tmp, "wb") as f:
                 pickle.dump(cache, f, protocol=pickle.HIGHEST_PROTOCOL)
-            os.replace(cache_p + ".tmp", cache_p)
+            os.replace(tmp, cache_p)
         except OSError:
             pass
         return got
@@ -874,9 +875,10 @@ def ctest_inventory(build):
         if r.returncode == 0 and r.stdout.strip() and '"command"' in r.stdout and all(
                 "command" in t for t in _json.loads(r.stdout).get("tests", [])):
             try:
-                with open(cache + ".tmp", "w") as fh:
+                part = f"{cache}.{os.getpid()}.tmp"
+                with open(part, "w") as fh:
                     _json.dump({"key": key, "stdout": r.stdout}, fh)
-                os.replace(cache + ".tmp", cache)
+                os.replace(part, cache)
             except OSError:
                 pass
         return r.stdout, r.returncode
