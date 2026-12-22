@@ -2,7 +2,7 @@
 # rtreflect.mirror_room_holds (the settle rebuild, sub-step C: the design's rtreflect.settle_bound on the Mirror Room's
 # stand-in; SPECS/team/architect/DECISION-settle-rebuild.md law 5 and law 7) - A STILL MIRROR ROOM REACHES ITS SETTLED
 # STATE WITHIN THE STOP's BOUND IN FRAMES: on jahlab's `mirror-hold` (a sealed grey box, a mirror panel, a mirror sphere, a
-# rough gold torus, one point lamp: src/lab/envs/mirror_hold.cpp) the eye still from frame 1, opened cold (the cards'
+# rough gold torus, one point lamp: irisgl/lab/envs/mirror_hold.cpp) the eye still from frame 1, opened cold (the cards'
 # readers and the gather owed at the rest's start). ONE SESSION, 960x540, Epic: `until reflect.restActive == 0` (the
 # read-back count of converging texels: 0 = every texel stopped, the view holds), its status, a picture, 256 frames, its
 # status, a picture; then the lobe draw's seed 7919 (reflect.seedOffset: a new rest on a disjoint sample sequence), the

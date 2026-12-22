@@ -575,7 +575,7 @@ ROUTES_PENDING = os.path.join("tests", "hygiene", "routes_pending.txt")
 ROUTE_WORDS = {"gather", "reflection", "field", "cards", "store", "paused", "none"}
 _ROUTES_CALL = re.compile(r"\b(declareRoutes|requireRoutes)\s*\(")
 # THE LAB's DECLARATION (PHOTON-7-9A): a jahlab row's script writes a lab `routes <words>` line (the lab judges it against
-# the frame's published record, src/lab/labsession.cpp judgeDeclaredRoutes) - at a line's start, after a quote or a
+# the frame's published record, irisgl/lab/labsession.cpp judgeDeclaredRoutes) - at a line's start, after a quote or a
 # whitespace, or after a written `\n` (a printf's line); its words from the routes' set
 _ROUTE_ALT = "|".join(sorted(ROUTE_WORDS))
 _LAB_ROUTES = re.compile(r"(?:^|[\s'\"]|\\n)routes\s+(?:%s)(?:[ \t]+(?:%s))*" % ((_ROUTE_ALT,) * 2), re.MULTILINE)
@@ -1481,14 +1481,19 @@ def main(source, build):
               "main (%s) does not (%s)" % ((mb or "none")[:9] if base16 is not None else "no copy there: the lane that "
                                             "writes it", grown[:8]))
     inspect = []
-    for root in ("src", os.path.join("irisgl", "mirror")):
+    moved = (os.path.join("irisgl", "lab"), os.path.join("irisgl", "referee"))   # hosts read under src/ until 4B.4
+    read11 = {}
+    for root in ("src", os.path.join("irisgl", "mirror")) + moved:
         for dirpath, _dirs, names in os.walk(os.path.join(source, root)):
             for n in names:
                 if n.endswith((".cpp", ".h")):
+                    read11[root] = read11.get(root, 0) + 1
                     f = os.path.join(dirpath, n)
                     if "EngineInspect.h" in open(f, errors="replace").read():
                         inspect.append(os.path.relpath(f, source))
     check(not inspect, "R11 no host source includes jahshaka/engine/EngineInspect.h (the fixtures' door): %s" % inspect[:8])
+    for root in moved:   # THE WALK's CONTROL for the moved folders (the lead's ruling, 4B.4): each read at least one file
+        check(read11.get(root, 0) > 0, "R11 the walk read %s (%d files)" % (root, read11.get(root, 0)))
     if FAILURES:
         print("source.testing_rules: FAILED (%d)" % len(FAILURES))
         return 1

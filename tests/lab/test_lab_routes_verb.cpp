@@ -1,4 +1,4 @@
-// lab.routes_verb — THE LAB's ROUTE DECLARATION, its grammar and its judgement (PHOTON-7-9A; src/lab/labcommands.h).
+// lab.routes_verb — THE LAB's ROUTE DECLARATION, its grammar and its judgement (PHOTON-7-9A; irisgl/lab/labcommands.h).
 // CPU: the parser and the judge are pure (labcommands.cpp alone). LAW (enginetest::requireRoutes' own, for jahlab rows):
 // the chain's routes (gather, reflection) and the pause match EXACTLY - a route the frame ran and the line
 // did not name is a mismatch too; a declared product (field, cards, store) must be live by the 16th frame after the

@@ -1,7 +1,7 @@
 #!/bin/bash
 # rtreflect.sky_invariant (PHOTON-7-9A, the lead's ruling R6 + (A)) — A SEALED ROOM IS THE SAME UNDER ANY SKY.
 # jahlab on photon-sealed (photon-glass's fixture - the glossy panes, the pillars, the mirror, the still mover - in the
-# CLOSED shell: roomShell without its opening, the lamp inside; src/lab/envs/photon_room.cpp), 960x540, the walk's view.
+# CLOSED shell: roomShell without its opening, the lamp inside; irisgl/lab/envs/photon_room.cpp), 960x540, the walk's view.
 # THE LAW (physics, CODING_RULES §1 L9: what blocks blocks): no light path joins the sky - nor the sun, which the walls
 # block as well, and which the second sky's rayleigh dial recolours - to any inside surface but through 0.3 m of matte
 # wall, so every inside pixel's INPUTS are the room and the lamp alone: two skies give equal codes up to the voxel

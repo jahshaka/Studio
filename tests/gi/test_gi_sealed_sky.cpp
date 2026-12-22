@@ -73,7 +73,7 @@
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Sky.h"
 #include "../support/enginetesthelpers.h"
-#include "../../src/referee/lawline.h"
+#include "../../irisgl/referee/lawline.h"
 
 #include <cstdint>
 #include <cstring>
@@ -93,7 +93,7 @@ int g_fail = 0;
 /// (the cards, the voxels, the field and the HDR picture are all RGBA16F): 2^(floor(log2 R) - 10). It replaced a picked
 /// 1 % of R.
 double quantumOf(double R) { return R > 0.0 ? std::ldexp(1.0, int(std::floor(std::log2(R))) - 10) : 0.0; }
-/// THE LAW LINES (HARNESS-3 (b); src/referee/lawline.h): every number a law below judges, in % of R against the bar
+/// THE LAW LINES (HARNESS-3 (b); irisgl/referee/lawline.h): every number a law below judges, in % of R against the bar
 /// (one store step, 100 quantumOf(R) / R), named <pass>.<law> - the pass set where its "==" header prints.
 std::string g_pass = "high";
 /// THE PLACEMENT ARM (VOXEL-R13 stage 1, the lead's ruling (3)): gi.sealed_sky_shift builds the box moved by this offset,

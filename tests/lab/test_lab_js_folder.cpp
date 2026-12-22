@@ -1,5 +1,5 @@
 // lab.js_folder — THE SCRIPTS FOLDER the strip's Load (`js next`, F10) walks (LAB-SCRIPTS-1 stage 2, the lead's ruling;
-// src/lab/labscripts.h). CPU, in a scratch folder of its own (removed at the end).
+// irisgl/lab/labscripts.h). CPU, in a scratch folder of its own (removed at the end).
 // LAW: (1) an EMPTY folder answers `no scripts in <folder>` and picks nothing; (2) the list is RE-READ at every press:
 // files added between two presses are seen at the next one, a deleted file is gone (the current one included: the press
 // goes to the name that follows it); (3) the order is BYTEWISE (`B.js` before `a.js`), only `.js` files count; (4) after

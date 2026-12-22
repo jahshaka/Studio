@@ -54,7 +54,7 @@ inline double albedo(const lobe::Material &m, double mo, int n = 96, int nphi = 
     return s;
 }
 
-// THE ROW's a' (test_gi_feedback_closed_box.cpp:119 and test_gi_bounce_series.cpp:131: src/lab/ggx_albedo.h's
+// THE ROW's a' (test_gi_feedback_closed_box.cpp:119 and test_gi_bounce_series.cpp:131: irisgl/lab/ggx_albedo.h's
 // CoupledLobe at r 1, the default dielectric) - the rows' own instrument, for the Lambertian limit's check
 inline double rowLobe(double rho) { return ggxalbedo::coupledLobe(1.0).whole(rho); }
 }   // namespace quad

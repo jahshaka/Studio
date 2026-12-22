@@ -5,14 +5,14 @@ the lead's rulings 2026-11-23).
 ITS INPUTS: tests/hygiene/script_census/<family>.txt (the MAP: each line `<command> <Class>::<verb> [<where>]`, `#` a comment),
 declared.txt (`<Class>::<verb> <its reason>`: a verb DECLARED, NOT WRAPPED), waiting.txt (`<Class>::<verb> <why>`: THE WAITING
 SET, whose length is THE CEILING), Engine.h (the public verbs of Scene, View and Engine), the public fixtures, enginetesthelpers.h
-and src/lab (who calls a verb), and the build's `jahengine --list --test-doors` (what the host registers).
+and irisgl/lab (who calls a verb), and the build's `jahengine --list --test-doors` (what the host registers).
 THE LAWS:
   C1 every mapped command is REGISTERED (read from `jahengine --list --test-doors`: a documentation-only host, no engine);
   C2 every mapped verb is a PUBLIC verb of its class in Engine.h AND is acted on in its family's file - commands_<family>.cpp,
      or the file the line's third column names (a deleter's call: `commands_engine.cpp`) - by a call (`->verb(`, `.verb(`,
      `Class::verb`), or, for a verb that acts through Commands::submitScene, by the FrameInputScene FIELD the third column
      names (`field:fog`) being written there (`part.fog =`) and declared in FrameInput.h's FrameInputScene;
-  C3 THE UNCOVERED SET - the public verbs the public fixtures, enginetesthelpers.h and src/lab call, minus the mapped verbs,
+  C3 THE UNCOVERED SET - the public verbs the public fixtures, enginetesthelpers.h and irisgl/lab call, minus the mapped verbs,
      minus declared.txt - IS waiting.txt, exactly: a verb uncovered and not waiting is RED (the 29th: map it or declare it with
      its reason); a waiting verb no longer uncovered is RED too (the ceiling only FALLS: take its line out in the same commit);
   C4 every declared / waiting line names a public verb of Engine.h (a stale line is RED), and no verb is both mapped and
@@ -158,7 +158,7 @@ def judge(root, listing):
     hp = os.path.join(root, 'tests', 'support', 'enginetesthelpers.h')
     if os.path.exists(hp):
         fixtures.append(strip(read(hp)))
-    lab = [strip(read(p)) for p in glob.glob(os.path.join(root, 'src', 'lab', '**', '*.*'), recursive=True)
+    lab = [strip(read(p)) for p in glob.glob(os.path.join(root, 'irisgl', 'lab', '**', '*.*'), recursive=True)
            if p.endswith(('.cpp', '.h'))]
     # every name the texts CALL (`->name(` / `.name(`) or qualify (`Scene|View|Engine::name`), gathered once - callrx's
     # forms, one pass a text instead of one regex a verb
@@ -177,7 +177,7 @@ def judge(root, listing):
     uncovered = (fix_v | lab_v) - set(mapped) - set(declared)
     for cv in sorted(uncovered - set(waiting)):
         faults.append('C3 %s is called by %s and neither mapped, declared nor waiting: map it (a command) or declare it with '
-                      'its reason (the waiting set only falls)' % (cv, 'a public fixture' if cv in fix_v else 'src/lab'))
+                      'its reason (the waiting set only falls)' % (cv, 'a public fixture' if cv in fix_v else 'irisgl/lab'))
     for cv in sorted(set(waiting) - uncovered):
         faults.append('C3 %s (%s) is no longer uncovered: take its line out of waiting.txt (the ceiling falls)' % (cv, waiting[cv]))
     notes.append('%d public fixture sources (+ enginetesthelpers.h); %d fixture-and-helper verbs, %d lab verbs (THE CONTROL: '
@@ -208,7 +208,7 @@ TOY = {
     'tests/x/test_a.cpp': '#include "jahshaka/engine/Engine.h"\nvoid t() { s->setLodBias(2); s->tune(); e->halt(); }\n',
     'tests/x/test_private.cpp': '#include "jahshaka/engine/Engine.h"\n#include "EnginePrivate.h"\nvoid t() { s->probe(); }\n',
     'tests/support/enginetesthelpers.h': 'void h() { s->setFog(1); }\n',
-    'src/lab/lab.cpp': 'void l() { v->resize(1, 1); }\n',
+    'irisgl/lab/lab.cpp': 'void l() { v->resize(1, 1); }\n',
 }
 TOY_LIST = ('engine.scene.create(name: string) -> scene\nengine.scene.destroy(scene) -> bool\n'
             'engine.scene.setLodBias(scene, bias) -> null\nengine.scene.setFog(scene, fog) -> null\n')

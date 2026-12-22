@@ -1,4 +1,4 @@
-// lab.js_verbs — THE LAB's `js` VERB, its grammar and its keys (LAB-SCRIPTS-1 stage 1; src/lab/labcommands.h). CPU: the
+// lab.js_verbs — THE LAB's `js` VERB, its grammar and its keys (LAB-SCRIPTS-1 stage 1; irisgl/lab/labcommands.h). CPU: the
 // parser is the lab's API (one parser for the keys, --script and stdin) and compiles alone - no engine, no host.
 // LAW: `js load <path>`, `js run`, `js next` and `js clear` parse as the verb `js` and their words - `load` keeps the REST
 // OF THE LINE as its path (spaces included); `js` alone, `js load` with no path, a fifth word (`js bogus`) and a word

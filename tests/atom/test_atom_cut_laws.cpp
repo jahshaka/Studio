@@ -53,7 +53,7 @@
 #include "atom_fixture.h"
 #include "cluster_fixtures.h"
 #include "../support/clustermesh.h"
-#include "../../src/referee/lawline.h"
+#include "../../irisgl/referee/lawline.h"
 #include "../support/proceduralshell.h"
 #include "../support/surfacedistance.h"
 

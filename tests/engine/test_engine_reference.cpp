@@ -9,8 +9,8 @@
 // row of fp32 sums: a batch's 64 samples summed in fp32 before the double fold, 64 roundings of 2^-24 = 3.8e-6, x 2.6 for
 // the hit point's float error through a falloff):
 //   (a) OUTSIDE: the share with |E_i - L_i| > 3 sigma_i is at most outsideBar = p + 3 sqrt(p (1 - p) / N), sigma_i^2 =
-//       s_i^2 + (eps L_i)^2, s_i^2 THE REFEREE's ONE OUTSIDE LAW (src/referee/referenceoutside.h outsideSigma; its
-//       derivation in src/referee/referencelaw.h, OUTSIDE): the mean SE_j^2 of i's LIKE neighbours (the judged pixels
+//       s_i^2 + (eps L_i)^2, s_i^2 THE REFEREE's ONE OUTSIDE LAW (irisgl/referee/referenceoutside.h outsideSigma; its
+//       derivation in irisgl/referee/referencelaw.h, OUTSIDE): the mean SE_j^2 of i's LIKE neighbours (the judged pixels
 //       j != i of its 5 x 5 window with SE_j^2 within 4x of SE_i^2, at least 4 of them; else SE_i itself), p the mean
 //       over the judged pixels of P(|t_nu_i| > 3), nu_i Satterthwaite's count of the pool (744 for a full window at 32
 //       batches: 0.279 %). WHY NOT THE PIXEL's OWN SE: SE_i is estimated from 32 batch means of a SKEWED path sum, and
@@ -154,7 +154,7 @@
 #include "jahshaka/engine/Reference.h"
 #include "jahshaka/engine/Sky.h"
 #include "../support/enginetesthelpers.h"
-#include "../../src/referee/referenceoutside.h"
+#include "../../irisgl/referee/referenceoutside.h"
 
 #include <algorithm>
 #include <chrono>
@@ -249,7 +249,7 @@ struct Judge {
     void verdict(const char *what, size_t atLeast)
     {
         // (a) each pixel against the reference's variance pooled over its LIKE neighbours: the ONE law,
-        // src/referee/referenceoutside.h (the header says why)
+        // irisgl/referee/referenceoutside.h (the header says why)
         std::vector<double> se2(size_t(kSize) * kSize, 0.0);
         std::vector<uint8_t> judged(se2.size(), 0);
         for (const Px &p : px) {

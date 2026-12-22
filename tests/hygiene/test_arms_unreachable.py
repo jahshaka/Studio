@@ -18,7 +18,7 @@
 # THE LAW, over the tree with comments stripped:
 #   (1) the kArms rows of the ten (irisgl/engine/src/OgreFrameMonitor.cpp) end with
 #       the TEST flag `true`, and the registry's list() hands it on (`a.test = kArms[i].test`);
-#   (2) in src/, `setArm(` is called only by the verb's file and by jahlab (src/lab/: the lab's own door);
+#   (2) in src/, `setArm(` is called only by the verb's file and by jahlab (irisgl/lab/: the lab's own door);
 #   (3) the verb refuses a test arm BEFORE it sets: `.test` is read in engineapi.cpp ahead of its `setArm(`;
 #   (4) `_jahFailRequests` appears nowhere in src/;
 #   (5) IRISGL's OWN CALLERS (the final read's leftover: Stillness.cpp sets fixed measuring arms through Engine::setArm):
@@ -38,7 +38,8 @@ TEST_ARMS = ('RayBuildHold', 'RayBuildHoldIds', 'RayBuildFail', 'ShaderAsyncFail
              'FrameIncompleteHold', 'ProceedPublishAll', 'StepBound', 'NanRay', 'GiOrbitSteps')
 MONITOR = os.path.join('irisgl', 'engine', 'src', 'OgreFrameMonitor.cpp')
 VERB = os.path.join('src', 'scripting', 'modules', 'engineapi.cpp')
-LAB = os.path.join('src', 'lab') + os.sep
+LAB = os.path.join('irisgl', 'lab') + os.sep
+WALKED = ('src', os.path.join('irisgl', 'lab'))   # laws (2) and (4): Studio's src/ and jahlab's home (WORKSPACE-CLEANUP 4B.4)
 TABLE = os.path.join('irisgl', 'engine', 'src', 'EnginePrivate.h')
 ENGINE = os.path.join('irisgl', 'engine')
 SCRIPT_DOOR = os.path.join('irisgl', 'engine', 'src', 'script', 'commands_engine.cpp')
@@ -56,7 +57,7 @@ def read(root, rel):
         return None
 
 
-def check(root):
+def check(root, walked=None):
     bad = []
     mon = read(root, MONITOR)
     if mon is None:
@@ -70,10 +71,12 @@ def check(root):
             bad.append('(1) the kArms row of ArmId::%s does not carry the TEST flag (true, last)' % arm)
     if not re.search(r'a\.test\s*=\s*kArms\[i\]\.test', code):
         bad.append('(1) the registry\'s list() does not hand the TEST flag on (a.test = kArms[i].test)')
-    for d, _, files in os.walk(os.path.join(root, 'src')):
+    for top, d, files in ((top, d, files) for top in WALKED for d, _, files in os.walk(os.path.join(root, top))):
         for f in files:
             if not f.endswith(('.cpp', '.h')):
                 continue
+            if walked is not None:
+                walked[top] = walked.get(top, 0) + 1
             rel = os.path.relpath(os.path.join(d, f), root)
             src = strip_comments(read(root, rel) or '')
             if '_jahFailRequests' in src:
@@ -217,7 +220,11 @@ def main():
     fails = 0
     if not self_test():
         fails += 1
-    bad = check(sys.argv[1])
+    walked = {}
+    bad = check(sys.argv[1], walked)
+    # THE WALK's CONTROL (WORKSPACE-CLEANUP 4B.4, the lead's ruling): each walked folder read at least one file
+    print('  files read: %s' % ', '.join('%s %d' % (top, walked.get(top, 0)) for top in WALKED))
+    bad += ['the walk of %s read 0 files' % top for top in WALKED if not walked.get(top)]
     for b in bad:
         print('  FAIL: ' + b)
     if not bad:

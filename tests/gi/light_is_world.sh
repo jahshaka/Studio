@@ -1,7 +1,7 @@
 #!/bin/bash
 # gi.light_is_world (PHOTON-7 stage 1, L1: LIGHT IS A WORLD FUNCTION; SPECS/PHOTON_7_SPEC.md stage 1's acceptance) — THE
 # VALUE OF A CACHE AT A WORLD POINT IS INDEPENDENT OF WHERE ITS CASCADE'S BOX HAPPENS TO BE. jahlab on two of its
-# environments (src/lab/envs/photon_shells.cpp says their geometry and its derivation), the lab's GI doors: `pin` (the
+# environments (irisgl/lab/envs/photon_shells.cpp says their geometry and its derivation), the lab's GI doors: `pin` (the
 # placement pin, then a forced whole rebuild - or the scroll path) and `voxels` (one cascade's level-0 DIRECT volume by
 # WORLD cell, read once the chain owes no voxel work). light_is_world.py judges, per arm:
 #   (opaque)     photon-shells, cascade 0 at (0,1.6,0) and at (0,1.6,-1.5) (its box's +Z face then 3.44 m: cuts occluder A's

@@ -1,7 +1,7 @@
 # THE REFEREE's ROWS (PHOTON-REBUILD S0: the lead repo's SPECS/PHOTON_REBUILD_SPEC.md and SPECS/team/architect/DESIGN-photon-S0.md):
 # a picture of the engine judged against a converged reference of the same view.
 
-# reference.law_arithmetic.<proof> (S0 a1) - the law's arithmetic (src/referee/referencelaw.h: bias, outside, structure,
+# reference.law_arithmetic.<proof> (S0 a1) - the law's arithmetic (irisgl/referee/referencelaw.h: bias, outside, structure,
 # the key) on SYNTHETIC pictures, ONE ROW PER PROOF (test_reference_law.cpp's head: which arms each runs; every arm and
 # every seed kept): terms (each defect fails by its own term, pure noise and an exact engine by none), key (a stale or
 # missing key and a reference with no two halves refuse), correlated / correlatedwide (correlated take noise: 0 false reds
@@ -11,7 +11,7 @@
 # derivations in the header and the row.
 add_executable(test_reference_law test_reference_law.cpp)
 set_target_properties(test_reference_law PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(test_reference_law PRIVATE ${CMAKE_SOURCE_DIR}/src/referee
+target_include_directories(test_reference_law PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/referee
                            ${CMAKE_SOURCE_DIR}/irisgl/engine/include)   # displaycode.h's one home: Reference.h (std only)
 # PHOTON-S0R: stripes (OUTSIDE at dense noise edges, 256^2: the median classifier and the halves' measured null), hits
 # (THE HIT-COUNT FLOOR: the Poisson tail's closed form; the 1 cm lamp's 0.05 hits refused by name, red with the floor

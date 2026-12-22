@@ -14,7 +14,7 @@
 // 8 and range 20 at (0, 3, 0), casting by default, its map cached (OgreLights.cpp cacheableLamp: drawn once). Two
 // casters, each BAKED by the product's own bake (tests/atom/cluster_fixtures: the cluster DAG and the level table an
 // import stores - what a user's mesh is) and placed at scale 1, present from the first frame and never edited: a 0.6 m
-// box at (0, 1.5, 0), and the flat-mirror env's torus (src/lab/envs/flat_mirror.cpp torus(): major 0.4, minor 0.12,
+// box at (0, 1.5, 0), and the flat-mirror env's torus (irisgl/lab/envs/flat_mirror.cpp torus(): major 0.4, minor 0.12,
 // 48 x 24, its ring in the xy plane) at (0, 1.8, -1). The eye low at the side, under both casters, so it sees the floor
 // beneath them without looking through either.
 //
@@ -93,7 +93,7 @@ double oneCodeAt(double L)
     const double code = std::min(std::floor(srgbEncode(std::max(L, 0.0)) * 255.0), 254.0);
     return srgbDecode((code + 1.0) / 255.0) - srgbDecode(code / 255.0);
 }
-// the flat-mirror env's torus (src/lab/envs/flat_mirror.cpp torus()), the same arrays
+// the flat-mirror env's torus (irisgl/lab/envs/flat_mirror.cpp torus()), the same arrays
 void torusArrays(std::vector<float> &p, std::vector<float> &n, std::vector<float> &uv, std::vector<unsigned> &idx,
                  float major, float minor, unsigned nu, unsigned nv)
 {

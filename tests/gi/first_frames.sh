@@ -1,6 +1,6 @@
 #!/bin/bash
 # gi.first_frames (FIRST-FRAMES-FIX; plan 1.6, GATHER-TRUTH-1 stage 9e) — TWO PROCESSES AT AN EQUAL INPUT DRAW EQUAL CODES FROM
-# THE FIRST FRAME: jahlab twice on photon-sealed (photon-glass's fixture in the CLOSED shell; src/lab/envs/photon_room.cpp),
+# THE FIRST FRAME: jahlab twice on photon-sealed (photon-glass's fixture in the CLOSED shell; irisgl/lab/envs/photon_room.cpp),
 # 960x540, rtreflect.sky_invariant's view and its first sky's schedule (`sky brightness 1.001` then `1.002`), the GI's
 # route declared, then `frames 1` / `shot kN` for N = 1..8 from the first frame - the frames BEFORE the GI arm exists and the
 # frames it is built in. THE LAW (CODING_RULES § 1-2: a fixed 1/60 s step, no wall clock; a frame's picture is a function of

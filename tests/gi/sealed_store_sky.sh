@@ -1,7 +1,7 @@
 #!/bin/bash
 # gi.sealed_store_sky (SKY-LEAK-1 stage 3, the lead's P9 D3; REDS-C6's store instrument as a row) — A SEALED ROOM's STORE IS
 # THE SAME UNDER ANY SKY INSIDE THE ROOM: jahlab on photon-sealed (photon-glass's fixture in the CLOSED shell, 0.3 m matte
-# walls; src/lab/envs/photon_room.cpp), rtreflect.sky_invariant's view and its first sky's schedule (`sky brightness 1.001`
+# walls; irisgl/lab/envs/photon_room.cpp), rtreflect.sky_invariant's view and its first sky's schedule (`sky brightness 1.001`
 # then `1.002`, so every session's GI build starts on the same frame), `frames 12`, then the lab's `voxels <c> halves` -
 # the level-0 HALF STORE of cascades 1-3 (each half (radiance x k, k), lit and gathered from its own faces) by WORLD cell
 # over the room's box. THE LAW (CODING_RULES § 1, what blocks blocks): no path joins the sky to any surface inside the room

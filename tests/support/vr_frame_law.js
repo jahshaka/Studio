@@ -70,7 +70,7 @@ var frameLaw = (function () {
                                              pumps: pumps, settlePumps: settlePumps }));
         return out;
     }
-    // THE HARNESS ROOM (S0's photon-room, src/lab/envs/photon_room.cpp roomShell + buildRoom, from primitives: matte
+    // THE HARNESS ROOM (S0's photon-room, irisgl/lab/envs/photon_room.cpp roomShell + buildRoom, from primitives: matte
     // rho 0.5 at roughness 1, an 8 m room with a 1 x 1 m opening, one lamp) and its camera, inside, looking across it.
     function photonRoom(tier) {
         var g = project.create("frame law photon-room " + Date.now(), { template: "basic" });

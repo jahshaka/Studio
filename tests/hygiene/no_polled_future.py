@@ -27,14 +27,16 @@ def strip_comments(text):
     return re.sub(r'//[^\n]*', ' ', text)
 
 
-def polls(root):
-    """['<file>:<line>'] of every future_status outside a comment"""
+def polls(root, read=None):
+    """['<file>:<line>'] of every future_status outside a comment (`read`, given: {tree: the files it read})"""
     out = []
     for tree in TREES:
         for d, _, files in os.walk(os.path.join(root, tree)):
             for f in sorted(files):
                 if not f.endswith(('.cpp', '.h', '.hpp', '.cc', '.inl')):
                     continue
+                if read is not None:
+                    read[tree] = read.get(tree, 0) + 1
                 path = os.path.join(d, f)
                 code = strip_comments(open(path, errors='replace').read())
                 for m in re.finditer(r'\bfuture_status\b', code):
@@ -74,10 +76,18 @@ def main():
     if not self_test():
         print('source.no_polled_future: FAILED (1)')
         return 1
-    found = polls(sys.argv[1])
+    read = {}
+    found = polls(sys.argv[1], read)
     for p in found:
         print('FAIL: %s tests a std::future\'s state (future_status): join it on a frame the frames decide' % p)
     print('polled futures: %d (the ceiling 0: it only falls)' % len(found))
+    # THE WALK's CONTROL (WORKSPACE-CLEANUP 4B.4, the lead's ruling): each tree read at least one file - a ban over a
+    # moved or empty tree passes on nothing
+    print('files read: %s' % ', '.join('%s %d' % (t, read.get(t, 0)) for t in TREES))
+    empty = ['the walk of %s read 0 files' % t for t in TREES if not read.get(t)]
+    for e in empty:
+        print('FAIL: ' + e)
+    found += empty
     print('source.no_polled_future: %s' % ('FAILED (%d)' % len(found) if found else 'PASSED'), flush=True)
     return 1 if found else 0
 

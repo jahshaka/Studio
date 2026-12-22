@@ -4,7 +4,7 @@ SPECS/team/architect/DESIGN-photon-S0.md section 1 WHERE).
 
 Scene::reference blocks on every batch and every download (a tool and a test, never a frame's), so its CALLERS are only:
   irisgl/engine/src/script/commands_reference.cpp  (engine.reference.trace, the scripts' door)
-  src/lab/                                          (the lab's `reference` verb)
+  irisgl/lab/                                          (the lab's `reference` verb)
   src/app/cli/selftestrunner.cpp                    (the five against the reference, S0 b2)
   tests/                                            (the rows)
 A CALL is `->reference(` or `.reference(` in the code with its comments and string literals stripped, in every C++ source
@@ -18,7 +18,7 @@ import os
 import re
 import sys
 
-ALLOWED = ('irisgl/engine/src/script/commands_reference.cpp', 'src/lab/', 'src/app/cli/selftestrunner.cpp', 'tests/')
+ALLOWED = ('irisgl/engine/src/script/commands_reference.cpp', 'irisgl/lab/', 'src/app/cli/selftestrunner.cpp', 'tests/')
 ROOTS = ('src', 'irisgl', 'tests')
 EXTS = ('.cpp', '.cc', '.cxx', '.h', '.hpp', '.inc')
 CALL = re.compile(r'(?:->|\.)\s*reference\s*\(')

@@ -896,7 +896,7 @@ set_target_properties(test_gi_reference PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
     CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-target_include_directories(test_gi_reference PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(test_gi_reference PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(test_gi_reference PRIVATE JAH_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 # (the generator's solves at -O2, so the row keeps its budget in a Debug tree; its OpenMP pragmas run single-threaded)
 target_compile_options(test_gi_reference PRIVATE -O2 -Wno-unknown-pragmas)

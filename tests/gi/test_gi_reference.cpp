@@ -182,8 +182,8 @@ int lookup(const std::string &root)
         all.append(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
     {
-        std::ifstream in(root + "/src/lab/ggx_albedo.h", std::ios::binary);
-        CHECK(bool(in), "the source src/lab/ggx_albedo.h reads");
+        std::ifstream in(root + "/irisgl/lab/ggx_albedo.h", std::ios::binary);
+        CHECK(bool(in), "the source irisgl/lab/ggx_albedo.h reads");
         all.append(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
     const std::string sha = sha256Hex(all).substr(0, 16);

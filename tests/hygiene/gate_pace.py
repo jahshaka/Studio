@@ -5,7 +5,7 @@
 # shows a frame with a permutation missing (the reveal law). The startup gate's frames are shown to nobody but the splash,
 # so the gate renders on the Streaming pace (src/app/shaderbuildgate.cpp, gateFrame: a compile lands frames later, the gate
 # waits for it on the published state); the editor's viewport sets its own pace (src/viewport/enginesceneviewport.cpp,
-# the streaming of a world it is showing); jahlab's watched window paces its own frames the same way (src/lab/labsession.cpp,
+# the streaming of a world it is showing); jahlab's watched window paces its own frames the same way (irisgl/lab/labsession.cpp,
 # frame: Streaming while work is owed, Complete given back after each frame - SHADER-SYSTEM-1 lab 0.3). Any other setter
 # would let some view draw frames with work put off.
 #
@@ -33,8 +33,9 @@ import os, re, sys, tempfile
 
 GATE = os.path.join('src', 'app', 'shaderbuildgate.cpp')
 VIEWPORT = os.path.join('src', 'viewport', 'enginesceneviewport.cpp')
-LAB = os.path.join('src', 'lab', 'labsession.cpp')
+LAB = os.path.join('irisgl', 'lab', 'labsession.cpp')
 ALLOWED = {GATE, VIEWPORT, LAB}
+WALKED = ('src', os.path.join('irisgl', 'lab'))   # Studio's src/ and jahlab's home (WORKSPACE-CLEANUP 4B.4)
 
 
 def strip_comments(text):
@@ -42,19 +43,20 @@ def strip_comments(text):
     return re.sub(r'//[^\n]*', ' ', text)
 
 
-def check(root):
+def check(root, read=None):
     bad = []
-    for d, _, files in os.walk(os.path.join(root, 'src')):
-        for f in files:
-            if not f.endswith(('.cpp', '.h')):
-                continue
-            path = os.path.join(d, f)
-            rel = os.path.relpath(path, root)
-            code = strip_comments(open(path, errors='replace').read())
-            if rel not in ALLOWED and ('FramePace::Streaming' in code or 'setFramePace(' in code):
-                bad.append('(1) %s sets the frame pace (only the gate and the viewport may)' % rel)
-            if rel == GATE:
-                bad.extend(gate_law(rel, code))
+    for top, d, f in ((top, d, f) for top in WALKED for d, _, files in os.walk(os.path.join(root, top)) for f in files):
+        if not f.endswith(('.cpp', '.h')):
+            continue
+        if read is not None:
+            read[top] = read.get(top, 0) + 1
+        path = os.path.join(d, f)
+        rel = os.path.relpath(path, root)
+        code = strip_comments(open(path, errors='replace').read())
+        if rel not in ALLOWED and ('FramePace::Streaming' in code or 'setFramePace(' in code):
+            bad.append('(1) %s sets the frame pace (only the gate and the viewport may)' % rel)
+        if rel == GATE:
+            bad.extend(gate_law(rel, code))
     return bad
 
 
@@ -136,7 +138,12 @@ def main():
     if not os.path.exists(os.path.join(root, GATE)):
         print('source.gate_pace: FAIL - %s not found (a law read over a file it never opened proves nothing)' % GATE)
         return 1
-    bad = check(root)
+    read = {}
+    bad = check(root, read)
+    # THE WALK's CONTROL (WORKSPACE-CLEANUP 4B.4, the lead's ruling): each walked folder read at least one file - a law over
+    # a moved or emptied folder passes on nothing
+    print('files read: %s' % ', '.join('%s %d' % (top, read.get(top, 0)) for top in WALKED), flush=True)
+    bad += ['the walk of %s read 0 files' % top for top in WALKED if not read.get(top)]
     for b in bad:
         print('FAIL: ' + b, flush=True)
     print('source.gate_pace: %s' % ('FAIL (%d)' % len(bad) if bad else 'PASS'), flush=True)

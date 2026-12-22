@@ -71,6 +71,8 @@ STUDIO_TARGET_FACTS = {
     "src/scripting/modules/editorapi.cpp": "editor.viewportState().offscreen - the target's fact as its doc says; no law reads it",
     "src/app/cli/selftestrunner.cpp": "the selftest's own check that its on-screen window backend took (a target fact)",
 }
+MOVED = ("irisgl/lab", "irisgl/referee")   # jahlab and the referee's laws: judged with src/ until WORKSPACE-CLEANUP 4B.4 moved them
+HOSTS = ("src/",) + tuple(m + "/" for m in MOVED)   # the hosts' sources P3's route reads and P4's declarations are judged in
 TARGET_FACT = {"irisgl/engine/src/OgreVideoReadback.cpp"}   # isOffscreen() as the TARGET's fact (window vs texture)
 # ...and ONE SITE, never its whole file (the lead, 2026-11-23): a script command that ANSWERS the target's fact to its
 # caller; it decides nothing in the engine (engine.view.isOffscreen) - any other isOffscreen() call in that file is read
@@ -119,11 +121,11 @@ def laws(files):
                   and re.search(r"\bisOffscreen\(\)", code_only(t).replace(TARGET_FACT_SITES.get(f, "\0"), "", 1)))
     out.append((not left, "P3 no isOffscreen() call left in the engine's sources but the target's fact %s and its one "
                 "answering site %s (left: %s)" % (sorted(TARGET_FACT), sorted(TARGET_FACT_SITES), left)))
-    sleft = sorted(f for f, t in files.items() if f.startswith("src/") and f not in STUDIO_TARGET_FACTS
+    sleft = sorted(f for f, t in files.items() if f.startswith(HOSTS) and f not in STUDIO_TARGET_FACTS
                    and re.search(r"\bisOffscreen\(\)", re.sub(r"bool isOffscreen\(\) const", "", code_only(t))))
     out.append((not sleft, "P3 no isOffscreen() route read left in Studio's sources but the named target facts %s (left: %s)"
                 % (sorted(STUDIO_TARGET_FACTS), sleft)))
-    decl = sorted(f for f, t in files.items() if f.startswith("src/") and "OffscreenContract::PresentedStandIn" in code_only(t)
+    decl = sorted(f for f, t in files.items() if f.startswith(HOSTS) and "OffscreenContract::PresentedStandIn" in code_only(t)
                   .replace('""', ""))
     fac = files.get("src/viewport/enginesceneviewport.cpp", "")
     gate = files.get("src/app/shaderbuildgate.cpp", "")
@@ -138,7 +140,7 @@ def laws(files):
 
 def tree_files(root):
     files = {}
-    for top in ("irisgl/engine/src", "irisgl/engine/include/jahshaka/engine", "irisgl/mirror", "src"):
+    for top in ("irisgl/engine/src", "irisgl/engine/include/jahshaka/engine", "irisgl/mirror", "src") + MOVED:
         for d, _, names in os.walk(os.path.join(root, top)):
             for n in names:
                 if n.endswith((".cpp", ".h")):
@@ -170,6 +172,9 @@ def main(root):
         check(bool(red) and a in files.get(f, ""), "the lint is fed a violation of %s (%s) and reds" % (law, f))
     for ok, what in laws(files):
         check(ok, what)
+    for top in MOVED:   # THE WALK's CONTROL for the moved folders (the lead's ruling, 4B.4): each read at least one file
+        n = sum(1 for f in files if f.startswith(top + "/"))
+        check(n > 0, "the walk read %s (%d files)" % (top, n))
     # THE VERDICT LINE (CODING_RULES 4: a suite's last line is `<name>: PASSED` or `<name>: FAILED (<n>)`, a non-zero exit
     # on failure)
     print("source.presented_predicate: %s" % ("FAILED (%d)" % len(FAIL) if FAIL else "PASSED"), flush=True)

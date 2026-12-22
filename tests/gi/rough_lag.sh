@@ -112,7 +112,7 @@
 # converged poses and its law): the three k in one session read 49.52 s, over the 45-s quiet cap (TEST-COST-1 B2's live
 # run). (HARNESS-3 (a) split the row whole - 55.78 / 57.69 s - into a fixture chain; one row's processes share its home and
 # work dir, so the session needs no chain.) 960x540. Each verdict prints its law's numbers as
-# LAW lines (src/referee/lawline.h).
+# LAW lines (irisgl/referee/lawline.h).
 # usage: rough_lag.sh law (the law's self-check: no card, no display) | rough_lag.sh <jahlab> <walk dir> session |
 #        rough_lag.sh <jahlab> <walk dir> nm|k59 <work dir> | rough_lag.sh <jahlab> <work dir> starts
 #   THE WALK's ARM DOOR (ROUGH-LOBE-HISTORY-1 stage 2A, the lead's open call 1): ROUGH_LAG_WALK_ARM=<name>=<value> in the

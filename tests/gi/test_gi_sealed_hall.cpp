@@ -29,7 +29,7 @@
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
-#include "../../src/referee/lawline.h"
+#include "../../irisgl/referee/lawline.h"
 
 #include <algorithm>
 #include <cmath>
@@ -161,7 +161,7 @@ int main(int argc, char **argv)
                 "over one code; at rest %.6f (%.3f codes), %u px over\n", mode.c_str(), rest, worst, worst / bar,
                 worstFrame, worstOver, last, last / bar, lastOver);
     CHECK(rest >= 0, "the hall comes to rest");
-    // THE LAW LINES (HARNESS-3 (b); src/referee/lawline.h): the numbers the laws below judge, in codes of R
+    // THE LAW LINES (HARNESS-3 (b); irisgl/referee/lawline.h): the numbers the laws below judge, in codes of R
     enginetest::lawLine((mode + ".rest_frames").c_str(), rest, "frames");
     enginetest::lawLine((mode + ".brightest_any_frame").c_str(), worst / bar, "codes");
     enginetest::lawLine("ray.rest_brightest", last / bar, "codes", "<=", 1.0);

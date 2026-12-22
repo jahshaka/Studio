@@ -89,8 +89,9 @@ EXTS = {'.h', '.hpp', '.cpp', '.cc', '.inl'}
 
 # The scope: our source. `tests/**` is deliberately out (232 candidates there, most of
 # them ctor-less fixtures — a follow-up, not this gate's population).
+MOVED = ['irisgl/lab', 'irisgl/referee']   # jahlab and the referee's laws: in scope under src/ until WORKSPACE-CLEANUP 4B.4
 SCOPE = ['src', 'irisgl/core', 'irisgl/document', 'irisgl/engine', 'irisgl/import',
-         'irisgl/mirror', 'irisgl/irisgl.h', 'irisgl/irisglfwd.h']
+         'irisgl/mirror', 'irisgl/irisgl.h', 'irisgl/irisglfwd.h'] + MOVED
 
 
 def in_scope(rel):
@@ -586,6 +587,11 @@ def main(argv):
 
     for key in sorted(k for k in list(allow) + list(base) if k[0] == '?'):
         fail('%s' % key[2])
+    for r in MOVED:   # THE WALK's CONTROL for the moved folders (the lead's ruling, 4B.4): each read at least one file
+        n = sum(1 for _ in source_files(root, [r]))
+        print('  files read under %s: %d' % (r, n))
+        if not n:
+            fail('the walk of %s read 0 files' % r)
 
     live = set()
     for rel, line, cls, nm, kind, ty in rows:

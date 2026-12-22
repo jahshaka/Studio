@@ -13,7 +13,7 @@
 // So per unit of stored bounce the hit sends A( mu ) / a' toward V.
 // THE LAWS:
 // (L1) THE RETURN IS THE WHOLE LOBE's, WITHIN THE TABLE's DERIVED BOUND: jahHitBounceToward( 1, ... ) against A( mu ) / a'
-//      taken INDEPENDENTLY - the lobe integrated by the converged instrument (src/lab/ggx_albedo.h coupledLobe: A, B at
+//      taken INDEPENDENTLY - the lobe integrated by the converged instrument (irisgl/lab/ggx_albedo.h coupledLobe: A, B at
 //      257 cosines k / 256 by adaptive Gauss-Kronrod at tolerance kRowTol, Es-bar their moment; the coupled diffuse's
 //      albedo 1 - Es( mu ) is its own closed form there), never the line's own formula. THE BAR, derived: the shipped
 //      read errs by | dEs | <= eA = kS ( F0 kErrA[ band( mu ) ] + kErrB[ band( mu ) ] ) + 2 kRefErr (PhotonSpecularAlbedo.h's
@@ -42,7 +42,7 @@
 #include <vector>
 
 #include "lobe_energy.h"
-#include "../../src/lab/ggx_albedo.h"
+#include "../../irisgl/lab/ggx_albedo.h"
 
 using namespace lobeenergy;
 

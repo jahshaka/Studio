@@ -1,4 +1,4 @@
-# jahlab's rows (LAB-1; SPECS/LAB_1_SPEC.md stage 1). The lab is a binary of its own (src/lab), so its rows run IT:
+# jahlab's rows (LAB-1; SPECS/LAB_1_SPEC.md stage 1). The lab is a binary of its own (irisgl/lab), so its rows run IT:
 # each is a short driver script over the real jahlab, on the rig's display (Ogre-Next's Vulkan connects to $DISPLAY
 # at boot even for an offscreen view), booting warm on the fixtures' shared shader cache (CLASS engine: the harness
 # hands JAHSHAKA_SHADER_CACHE_DIR over and jahlab honours it).
@@ -66,40 +66,40 @@ jah_no_display(lab.envs_build)
 
 # lab.sky_verb (PHOTON-7-9A) — THE SKY VERB's grammar and value rule (test_lab_sky_verb.cpp says the law): `sky
 # brightness|rayleigh <v>` parses, its value a plain decimal in the document's 0..10, refused outside it, never clamped.
-# The parser compiles alone (src/lab/labcommands.cpp): a CPU code row.
-add_executable(test_lab_sky_verb test_lab_sky_verb.cpp ${CMAKE_SOURCE_DIR}/src/lab/labcommands.cpp)
+# The parser compiles alone (irisgl/lab/labcommands.cpp): a CPU code row.
+add_executable(test_lab_sky_verb test_lab_sky_verb.cpp ${CMAKE_SOURCE_DIR}/irisgl/lab/labcommands.cpp)
 set_target_properties(test_lab_sky_verb PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(test_lab_sky_verb PRIVATE ${CMAKE_SOURCE_DIR}/src/lab)
+target_include_directories(test_lab_sky_verb PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/lab)
 add_test(NAME lab.sky_verb COMMAND test_lab_sky_verb)
 set_tests_properties(lab.sky_verb PROPERTIES TIMEOUT 60 LABELS "lab" JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(lab.sky_verb)
 
 # lab.routes_verb (PHOTON-7-9A) — THE LAB's ROUTE DECLARATION (test_lab_routes_verb.cpp says the law: enginetest::
 # requireRoutes' own - the chain and the pause exact, a declared product live by the 16th frame). The parser and the judge
-# compile alone (src/lab/labcommands.cpp): a CPU code row.
-add_executable(test_lab_routes_verb test_lab_routes_verb.cpp ${CMAKE_SOURCE_DIR}/src/lab/labcommands.cpp)
+# compile alone (irisgl/lab/labcommands.cpp): a CPU code row.
+add_executable(test_lab_routes_verb test_lab_routes_verb.cpp ${CMAKE_SOURCE_DIR}/irisgl/lab/labcommands.cpp)
 set_target_properties(test_lab_routes_verb PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(test_lab_routes_verb PRIVATE ${CMAKE_SOURCE_DIR}/src/lab)
+target_include_directories(test_lab_routes_verb PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/lab)
 add_test(NAME lab.routes_verb COMMAND test_lab_routes_verb)
 set_tests_properties(lab.routes_verb PROPERTIES TIMEOUT 60 LABELS "lab" JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(lab.routes_verb)
 
 # lab.js_verbs (LAB-SCRIPTS-1 stage 1) — THE `js` VERB's grammar and its keys (test_lab_js_verbs.cpp says the law): `js load
 # <path> | run | next | clear` parse, their wrong shapes are refused with a reason, F9 / F10 are `js run` / `js next`. The
-# parser compiles alone (src/lab/labcommands.cpp): a CPU code row.
-add_executable(test_lab_js_verbs test_lab_js_verbs.cpp ${CMAKE_SOURCE_DIR}/src/lab/labcommands.cpp)
+# parser compiles alone (irisgl/lab/labcommands.cpp): a CPU code row.
+add_executable(test_lab_js_verbs test_lab_js_verbs.cpp ${CMAKE_SOURCE_DIR}/irisgl/lab/labcommands.cpp)
 set_target_properties(test_lab_js_verbs PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(test_lab_js_verbs PRIVATE ${CMAKE_SOURCE_DIR}/src/lab)
+target_include_directories(test_lab_js_verbs PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/lab)
 add_test(NAME lab.js_verbs COMMAND test_lab_js_verbs)
 set_tests_properties(lab.js_verbs PROPERTIES TIMEOUT 60 LABELS "lab" JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(lab.js_verbs)
 
 # lab.strip_hits (LAB-SCRIPTS-1 stage 2) — THE BUTTON STRIP's GEOMETRY (test_lab_strip_hits.cpp says the law): a click's
 # strip pixel maps to its button's command line - Run `js run`, Load `js next`, Clear `js clear` - its edges exact, nothing
-# between the buttons or off the strip. The table compiles alone (src/lab/labcommands.cpp): a CPU code row.
-add_executable(test_lab_strip_hits test_lab_strip_hits.cpp ${CMAKE_SOURCE_DIR}/src/lab/labcommands.cpp)
+# between the buttons or off the strip. The table compiles alone (irisgl/lab/labcommands.cpp): a CPU code row.
+add_executable(test_lab_strip_hits test_lab_strip_hits.cpp ${CMAKE_SOURCE_DIR}/irisgl/lab/labcommands.cpp)
 set_target_properties(test_lab_strip_hits PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(test_lab_strip_hits PRIVATE ${CMAKE_SOURCE_DIR}/src/lab)
+target_include_directories(test_lab_strip_hits PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/lab)
 add_test(NAME lab.strip_hits COMMAND test_lab_strip_hits)
 set_tests_properties(lab.strip_hits PROPERTIES TIMEOUT 60 LABELS "lab" JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(lab.strip_hits)
@@ -107,20 +107,20 @@ jah_no_display(lab.strip_hits)
 # lab.until_verb (LAB-UNTIL) — THE UNTIL VERB WAITS ON ONE PUBLISHED FIELD (test_lab_until_verb.cpp says the law):
 # `until <status key> >=|== <number> <bound>` parses, reads the number at its dotted key of the `status` verb's JSON line,
 # and returns on the frame the field first satisfies the comparison - refused past the bound. The parser and the wait
-# compile alone (src/lab/labcommands.cpp): a CPU code row.
-add_executable(test_lab_until_verb test_lab_until_verb.cpp ${CMAKE_SOURCE_DIR}/src/lab/labcommands.cpp)
+# compile alone (irisgl/lab/labcommands.cpp): a CPU code row.
+add_executable(test_lab_until_verb test_lab_until_verb.cpp ${CMAKE_SOURCE_DIR}/irisgl/lab/labcommands.cpp)
 set_target_properties(test_lab_until_verb PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(test_lab_until_verb PRIVATE ${CMAKE_SOURCE_DIR}/src/lab)
+target_include_directories(test_lab_until_verb PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/lab)
 add_test(NAME lab.until_verb COMMAND test_lab_until_verb)
 set_tests_properties(lab.until_verb PROPERTIES TIMEOUT 60 LABELS "lab" JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(lab.until_verb)
 
 # lab.js_folder (LAB-SCRIPTS-1 stage 2, the lead's ruling on Load) — THE SCRIPTS FOLDER Load walks (test_lab_js_folder.cpp
 # says the law): every .js in bytewise order, re-read at every press (files added or deleted between presses seen),
-# wrapping; an empty folder answers `no scripts in <folder>`. src/lab/labscripts.cpp compiles alone: a CPU code row.
-add_executable(test_lab_js_folder test_lab_js_folder.cpp ${CMAKE_SOURCE_DIR}/src/lab/labscripts.cpp)
+# wrapping; an empty folder answers `no scripts in <folder>`. irisgl/lab/labscripts.cpp compiles alone: a CPU code row.
+add_executable(test_lab_js_folder test_lab_js_folder.cpp ${CMAKE_SOURCE_DIR}/irisgl/lab/labscripts.cpp)
 set_target_properties(test_lab_js_folder PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(test_lab_js_folder PRIVATE ${CMAKE_SOURCE_DIR}/src/lab)
+target_include_directories(test_lab_js_folder PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/lab)
 add_test(NAME lab.js_folder COMMAND test_lab_js_folder)
 set_tests_properties(lab.js_folder PROPERTIES TIMEOUT 60 LABELS "lab" JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(lab.js_folder)
@@ -128,11 +128,11 @@ jah_no_display(lab.js_folder)
 # lab.building_rows (SHADER-SYSTEM-1 lab 0.4) — THE LAB SAYS WHAT IT BUILDS (test_lab_building_rows.cpp says the law): the
 # overlay's building row and the LAB BUILDING lines are words over the engine's ONE rule's rows - hidden at no work, never
 # "0 left" or "done" while work remains, printed once per change, a batch's end seen once (lab 0.5's save). The overlay and
-# the rule compile alone (src/lab/laboverlay.cpp, irisgl/engine/src/BuildProgress.cpp): a CPU code row.
-add_executable(test_lab_building_rows test_lab_building_rows.cpp ${CMAKE_SOURCE_DIR}/src/lab/laboverlay.cpp
+# the rule compile alone (irisgl/lab/laboverlay.cpp, irisgl/engine/src/BuildProgress.cpp): a CPU code row.
+add_executable(test_lab_building_rows test_lab_building_rows.cpp ${CMAKE_SOURCE_DIR}/irisgl/lab/laboverlay.cpp
                ${CMAKE_SOURCE_DIR}/irisgl/engine/src/BuildProgress.cpp)
 set_target_properties(test_lab_building_rows PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(test_lab_building_rows PRIVATE ${CMAKE_SOURCE_DIR}/src/lab ${CMAKE_SOURCE_DIR}/irisgl/engine/include)
+target_include_directories(test_lab_building_rows PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/lab ${CMAKE_SOURCE_DIR}/irisgl/engine/include)
 add_test(NAME lab.building_rows COMMAND test_lab_building_rows)
 set_tests_properties(lab.building_rows PROPERTIES TIMEOUT 60 LABELS "lab" JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(lab.building_rows)
@@ -331,13 +331,14 @@ jah_builds(none ROWS lab.envs_build)
 # itself at bias and outside 0 exactly with the keys agreeing, an unconverged take refused, a comparison after the lamp
 # moved refused for its stale key. The LAW lines ref.furnace.whole.<r|g|b>.* in the record. 4 frames.
 if(UNIX AND NOT APPLE)
-    add_executable(test_lab_reference_verb test_lab_reference_verb.cpp ${CMAKE_SOURCE_DIR}/src/lab/labcommands.cpp
-                   ${CMAKE_SOURCE_DIR}/src/lab/labreference.cpp)
+    add_executable(test_lab_reference_verb test_lab_reference_verb.cpp ${CMAKE_SOURCE_DIR}/irisgl/lab/labcommands.cpp
+                   ${CMAKE_SOURCE_DIR}/irisgl/lab/labreference.cpp)
     set_target_properties(test_lab_reference_verb PROPERTIES
         AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
         BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
-    target_include_directories(test_lab_reference_verb PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src/lab)
+    target_include_directories(test_lab_reference_verb PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/irisgl/lab
+                               ${CMAKE_SOURCE_DIR}/irisgl)   # labreference.cpp's "referee/..." (irisgl's own spelling)
     target_compile_definitions(test_lab_reference_verb PRIVATE
         JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
         JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")

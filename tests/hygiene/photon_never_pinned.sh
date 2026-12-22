@@ -77,7 +77,8 @@ fi
 #    blob that pins photon, and the save after it), ui.photon_panel (archived: archive/tests/ui) (the panel and its undo).
 hand_report=$(python3 - <<'PYEOF'
 import os, re
-roots = ("src", "irisgl/document", "irisgl/core")
+moved = ("irisgl/lab", "irisgl/referee")   # jahlab and the referee's laws: read under src/ until WORKSPACE-CLEANUP 4B.4
+roots = ("src", "irisgl/document", "irisgl/core") + moved
 allowed = {"src/io/scenereader.cpp", "src/commands/worldmodecommand.cpp",
            "irisgl/document/scenegraph/scene.cpp"}
 # (and the Value Object's own mutable members: asObject().emplace_back(...) writes a pin no set( shows - the
@@ -107,6 +108,9 @@ for root in roots:
             seen.add(p)
 for p in sorted(allowed - seen):
     out.append("%s: the allowed file is gone (update the list)" % p)
+for r in moved:   # THE WALK's CONTROL for the moved folders (the lead's ruling, 4B.4): each read at least one file
+    if not any(p.startswith(r + "/") for p in seen):
+        out.append("%s: the walk read 0 files" % r)
 print("\n".join(out))
 PYEOF
 )

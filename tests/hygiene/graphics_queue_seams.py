@@ -42,10 +42,12 @@ def main():
             allow[(fname, code.strip())] += int(count)
     found = collections.Counter()
     where = collections.defaultdict(list)
+    read = 0
     for dirpath, _, files in os.walk(src):
         for fn in files:
             if not fn.endswith(('.cpp', '.h')):
                 continue
+            read += 1
             path = os.path.join(dirpath, fn)
             with open(path, errors='replace') as f:
                 for no, line in enumerate(f, 1):
@@ -55,6 +57,12 @@ def main():
                     key = (os.path.relpath(path, src), code)
                     found[key] += 1
                     where[key].append(no)
+    # THE WALK's CONTROL (WORKSPACE-CLEANUP 4B.4, the lead's ruling): the walk read at least one file - a law over a moved
+    # or empty tree passes on nothing
+    print('source.graphics_queue_seams: files read under irisgl/engine/src: %d' % read)
+    if not read:
+        print('source.graphics_queue_seams: FAIL — the walk of irisgl/engine/src read 0 files')
+        return 1
     bad = []
     for key, n in sorted(found.items()):
         if n > allow.get(key, 0):

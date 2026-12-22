@@ -13,7 +13,7 @@
 //     L(P -> V) = I mu atten(d) [ rho g(N.L, N.V) + F0 A(mu) + w B(mu) ]
 // - HlmsPbs's BRDF_Default diffuse lobe toward V (Form B, the coupled diffuse: g = (1 - Es(N.L)) (1 - Es(N.V)) /
 // (1 - Es-bar), Es = F0 A + w B) and, for a GATHER ray, the specular lobe's integral (the lead's ruling:
-// jah_rq_hit_direct.glsl's JAH_HIT_LOBE_INTEGRAL), A and B integrated here from the GGX lobe (src/lab/ggx_albedo.h's
+// jah_rq_hit_direct.glsl's JAH_HIT_LOBE_INTEGRAL), A and B integrated here from the GGX lobe (irisgl/lab/ggx_albedo.h's
 // CoupledLobe), never read from the engine's tables. The ray tier at High.
 // THE BAR IS THE STORE'S QUANTUM q (the lead's ruling, R12): one half-float step at the reference R,
 // 2^(floor(log2 R) - 10) - every store and readback here is RGBA16F.
@@ -54,9 +54,9 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
-#include "../../src/lab/ggx_albedo.h"
+#include "../../irisgl/lab/ggx_albedo.h"
 #include "../support/lightfalloff.h"
-#include "../../src/referee/lawline.h"
+#include "../../irisgl/referee/lawline.h"
 
 #include <algorithm>
 #include <cmath>
@@ -363,7 +363,7 @@ int main(int, char **)
                                 0.5 * b, 0.5 * b + 0.5, band[b].n, got, ref, 100.0 * (got / ref - 1.0),
                                 std::fabs(got - ref) / q);
                     within = within && std::fabs(got - ref) <= q;
-                    // THE LAW LINE (HARNESS-3 (b); src/referee/lawline.h): the band's mean against the analytic, in q
+                    // THE LAW LINE (HARNESS-3 (b); irisgl/referee/lawline.h): the band's mean against the analytic, in q
                     enginetest::lawLine((std::string(card ? "t1_card" : "t1_cascades") + ".band" + std::to_string(b)).c_str(),
                                         std::fabs(got - ref) / q, "q", "<=", 1.0);
                 }

@@ -64,6 +64,7 @@ JOB_AUTO = re.compile(r'\[\s*"[^"]+"\s*,\s*"([^"]+)"')                  # a comp
 # (the record's field and its helpers - never a word: test_rt_reflect.cpp's frameDelta() is an image difference)
 DELTA = re.compile(r"FrameInput::delta\s*\(|(?:\.|->)frameDelta\b|\bkDefaultFrameDelta\b|\bfixedFrameDelta\s*\(")
 VENDORED = ("irisgl/thirdparty/", "thirdparty/")
+MOVED = ("irisgl/lab", "irisgl/referee")   # jahlab and the referee's laws: read (and T5-judged) under src/ until 4B.4
 
 
 def cpp_files(root, dirs):
@@ -131,13 +132,16 @@ def t4(texts):
 
 def t5(texts):
     return [p for p, t in texts.items()
-            if re.search(r"\bharnessStep\s*\(", t) and (p.startswith("src/") or p.startswith("irisgl/mirror/"))]
+            if re.search(r"\bharnessStep\s*\(", t) and p.startswith(("src/", "irisgl/mirror/") + tuple(m + "/" for m in MOVED))]
 
 
 def main(root):
     rel = lambda p: os.path.relpath(p, root)
     ours = {rel(p): strip_cpp(open(p, encoding="utf-8", errors="replace").read())
-            for p in cpp_files(root, ["irisgl/engine/src", "irisgl/engine/include", "irisgl/mirror", "src"])}
+            for p in cpp_files(root, ["irisgl/engine/src", "irisgl/engine/include", "irisgl/mirror", "src"] + list(MOVED))}
+    for m in MOVED:   # THE WALK's CONTROL for the moved folders (the lead's ruling, 4B.4): each read at least one file
+        n = sum(1 for p in ours if p.startswith(m + "/"))
+        check(n > 0, f"the walk read {m} ({n} files)")
     everywhere = dict(ours)
     everywhere.update({rel(p): strip_cpp(open(p, encoding="utf-8", errors="replace").read())
                        for p in cpp_files(root, ["irisgl/document", "irisgl/core", "irisgl/import", "tests"])})

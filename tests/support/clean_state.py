@@ -9,7 +9,7 @@ POOL PROCESS: the arm runs right after the pool's boot (and before any other arm
 solo row of its own (the 3a audit's note). Per arm, every run must give:
   * the same VERDICT (PASS/FAIL/CRASH/TIMEOUT), and
   * the same LAW LINES, in order, to the character: the arm's own `ok: ` / `FAIL: ` assertion lines AND its `LAW <name>
-    <value>` lines (src/referee/lawline.h's channel) - after the one normalisation a run cannot avoid: the run's home
+    <value>` lines (irisgl/referee/lawline.h's channel) - after the one normalisation a run cannot avoid: the run's home
     path, a guid, a 13-digit Date.now() stamp, and a NAMED wall-clock field, `wall <n> ms` (the form an arm prints a
     timing in that its law does not judge). Every other number - a frame count, an engine-time "250 ms", any LAW value - is
     the law's and is compared exactly (the 3a audit's finding 3: a blanket `<n> ms` rewrite erased law values).

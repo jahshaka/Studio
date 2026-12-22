@@ -5,7 +5,7 @@ owner, 2026-11-21; SPECS/LEGACY_FLAGS.md's `brdf` row).
 The law, by construction: every PBS datablock the mirror drives is PbsBrdf::Default, because the engine sets it
 EXPLICITLY in applyPbr - `db->setBrdf(Ogre::PbsBrdf::Default)`, once, the only setBrdf of irisgl's engine (Ogre's
 constructor default can be DefaultHasDiffuseFresnel: OgreHlmsPbsDatablock.cpp:100) - and nothing of ours can ask for
-another: no file of the Studio (src/, tests/, scenes/) or of irisgl's document, mirror and engine (src, include) names
+another: no file of the Studio (src/, tests/, scenes/) or of irisgl's document, mirror, engine (src, include), lab and referee names
 the setting - the word `brdf` (the document's field and row, the engine's PbrParams member, the scene-file and
 scripting key, a sample's `brdf:`), its setter and getter (`setBrdf` / `getBrdf`, the engine's one call excepted), the
 document's tables (`brdfNames`, `brdfEngineName`, `brdfSupportsClearCoat`, `BrdfName`), the engine's
@@ -13,7 +13,7 @@ document's tables (`brdfNames`, `brdfEngineName`, `brdfSupportsClearCoat`, `Brdf
 stale text pointing at a setting that is gone is the same defect. Forward-only: a scene or project that carries the
 old key loads with it ignored (the document's setValue refuses the unknown name; document.property_rows holds it).
 Exempt: this file; a line marked `one_lighting_model: the guard` (a row that proves the key REFUSED must name it:
-document.property_rows, script.commands); the ray-hit debug dump's column `brdf.r` (src/lab/labsession.cpp: the BRDF
+document.property_rows, script.commands); the ray-hit debug dump's column `brdf.r` (irisgl/lab/labsession.cpp: the BRDF
 value of a hit, not the setting).
 
 The control: fed one hit of each token, the lint reds on each, and on the engine's explicit call missing or doubled;
@@ -31,7 +31,8 @@ PATTERN = re.compile("|".join(TOKENS))
 THE_CALL = "db->setBrdf(Ogre::PbsBrdf::Default);"
 CALL_FILE = "irisgl/engine/src/OgreMaterials.cpp"
 STUDIO_DIRS = ["src", "tests", "scenes"]
-IRISGL_DIRS = ["irisgl/document", "irisgl/mirror", "irisgl/engine/src", "irisgl/engine/include"]
+MOVED_DIRS = ["irisgl/lab", "irisgl/referee"]   # jahlab and the referee's laws, read under src/ until WORKSPACE-CLEANUP 4B.4
+IRISGL_DIRS = ["irisgl/document", "irisgl/mirror", "irisgl/engine/src", "irisgl/engine/include"] + MOVED_DIRS
 SKIP_DIRS = {"src/export/viewer/vendor"}
 EXTS = (".cpp", ".h", ".hpp", ".js", ".py", ".txt", ".cmake", ".json", ".glsl")
 EXEMPT = {"tests/hygiene/one_lighting_model.py"}
@@ -81,7 +82,7 @@ def read_tree(src):
 
 def control():
     ok_text = {CALL_FILE: "    " + THE_CALL + "\n// the fork's JahBrdf lobe; a BRDF\n",
-               "src/lab/labsession.cpp": 'fprintf(f, "c2hit(slot t brdf.r portal.r)");\n',
+               "irisgl/lab/labsession.cpp": 'fprintf(f, "c2hit(slot t brdf.r portal.r)");\n',
                "tests/x.cpp": 'refused("brdf");   // ' + GUARD_MARK + "\n"}
     h, calls = hits(ok_text)
     check(not h and calls == 1, "control: the engine's one call, the lobe's names, the debug column and a marked guard "
@@ -104,6 +105,9 @@ def main(src):
     control()
     files = read_tree(src)
     check(len(files) > 1000, "the walk read the tree (%d files)" % len(files))
+    for top in MOVED_DIRS:   # THE WALK's CONTROL for the moved folders (the lead's ruling, 4B.4): each read at least one file
+        n = sum(1 for p in files if p.startswith(top + "/"))
+        check(n > 0, "the walk read %s (%d files)" % (top, n))
     h, calls = hits(files)
     check(not h, "no file names the deleted `brdf` setting (%d hit(s))%s"
           % (len(h), "".join("\n         %s:%d %s" % x for x in h[:40])))

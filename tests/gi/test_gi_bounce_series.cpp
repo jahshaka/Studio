@@ -7,7 +7,7 @@
 // an escaping cone sees; no lamp): a wall voxel's surface radiance is
 //     L = E + a' ( (1 - e) L + e S )
 // (a' the surface's WHOLE lobe's re-emission of what it gathers - Form B's rho (1 - Es-bar) + Es-bar = 0.5095 at rho 0.5,
-// roughness 1: src/lab/ggx_albedo.h's CoupledLobe - and e the share of the voxel's gather - its sides' TLAS rays -
+// roughness 1: irisgl/lab/ggx_albedo.h's CoupledLobe - and e the share of the voxel's gather - its sides' TLAS rays -
 // that ESCAPES the sealed room), so  L = ( E + a' e S ) / ( 1 - a' (1 - e) ).
 // THREE ARMS a tier, each a fresh room run to the feedback's rest:
 //   MAIN (E 1, S 0) - the series' limit E / (1 - a'(1 - e));
@@ -102,8 +102,8 @@
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
-#include "../../src/lab/ggx_albedo.h"
-#include "../../src/referee/lawline.h"
+#include "../../irisgl/lab/ggx_albedo.h"
+#include "../../irisgl/referee/lawline.h"
 #include "../support/session.h"
 #include "reference/ref_cells.h"
 
@@ -131,7 +131,7 @@ const float kE = 1.0f;       // the walls' emission (radiance), the main and the
 const float kRho = 0.5f;     // their albedo
 const float kHalfX = 4.0f, kHalfZ = 4.0f, kHeight = 4.0f, kThick = 0.3f;
 
-// a' = THE WHOLE LOBE's re-emission of a uniform field (Form B, the coupled diffuse: src/lab/ggx_albedo.h derives
+// a' = THE WHOLE LOBE's re-emission of a uniform field (Form B, the coupled diffuse: irisgl/lab/ggx_albedo.h derives
 // it): rho (1 - Es-bar) + Es-bar - the diffuse share and the dielectric's specular layer, which the store re-emits both
 const ggxalbedo::CoupledLobe kLobe = ggxalbedo::coupledLobe(1.0);
 const double kA = kLobe.whole(kRho);
@@ -325,7 +325,7 @@ int main(int argc, char **argv)
     const bool doLamp = doFade || doStep || doTrials;
     for (int t = 0; t < 4; ++t) {
         if (argc > 1 && std::string(argv[1]) != names[t]) continue;
-        // THE LAW LINES (HARNESS-3 (b); src/referee/lawline.h): <tier>.<law>, the numbers each law below judges
+        // THE LAW LINES (HARNESS-3 (b); irisgl/referee/lawline.h): <tier>.<law>, the numbers each law below judges
         const auto law = [&](const char *what, double v, const char *unit, const char *op = nullptr, double bar = 0.0) {
             enginetest::lawLine((std::string(names[t]) + "." + what).c_str(), v, unit, op, bar);
         };

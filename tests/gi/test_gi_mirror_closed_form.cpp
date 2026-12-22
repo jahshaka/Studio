@@ -34,7 +34,7 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
-#include "../../src/lab/ggx_albedo.h"
+#include "../../irisgl/lab/ggx_albedo.h"
 #include "reference/ref_cells.h"
 
 #include <algorithm>

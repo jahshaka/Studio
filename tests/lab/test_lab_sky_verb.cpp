@@ -1,4 +1,4 @@
-// lab.sky_verb — THE LAB's SKY VERB, its grammar and its value rule (PHOTON-7-9A; src/lab/labcommands.h). CPU: the
+// lab.sky_verb — THE LAB's SKY VERB, its grammar and its value rule (PHOTON-7-9A; irisgl/lab/labcommands.h). CPU: the
 // parser is the lab's API (one parser for keys, scripts and stdin) and compiles alone - no engine, no document.
 // LAW: `sky brightness <v>` and `sky rayleigh <v>` parse as the verb `sky` and two words; the value is a plain decimal in
 // the document's range 0..10 (Scene::clampSkyRealistic), and anything else is REFUSED, never clamped (a row must set

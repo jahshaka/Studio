@@ -972,9 +972,6 @@ set_property(SOURCE src/bridge/enginehost.cpp APPEND PROPERTY COMPILE_DEFINITION
     JAHSHAKA_OGRE_PLUGIN_DIR_DEFAULT="${OGRE_NEXT_PLUGIN_DIR}"
     JAHSHAKA_OGRE_MEDIA_DIR_DEFAULT="${JAHSHAKA_MEDIA_DIR}/")
 
-# jahlab — the engine-only harness (LAB-1, src/lab/CMakeLists.txt): the engine + irisgl, nothing of Studio's src/.
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/lab ${CMAKE_CURRENT_BINARY_DIR}/lab)
-
 # Headless engine tests (tests/). include(CTest) defines BUILD_TESTING and calls
 # enable_testing() at top level, which add_test in a subdirectory requires.
 

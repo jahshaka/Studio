@@ -2,7 +2,7 @@
 // roughness r): f(L, V) = (rho / pi) g(N.L, N.V) + D Vis F - THE COUPLED DIFFUSE LOBE (Form B; MATERIAL-ENERGY-1 stages
 // 3b-4: the fork's JahBrdf jahCoupledDiffuse, the engine's every store) beside the GGX specular:
 //   g   = (1 - Es(N.L)) (1 - Es(N.V)) / (1 - Es-bar),   Es(mu) = F0 kS A(mu, r) + kS B(mu, r),   Es-bar = 2 INT Es mu dmu
-//         A, B the specular lobe's directional albedo parts BY DIRECT INTEGRATION of the GGX lobe - src/lab/ggx_albedo.h's
+//         A, B the specular lobe's directional albedo parts BY DIRECT INTEGRATION of the GGX lobe - irisgl/lab/ggx_albedo.h's
 //         directional(), PER COSINE (never the shipped table, never CoupledLobe's 65-node interpolant: so the table's
 //         error is measured by the reference, not inherited); its tolerance kEsTol below
 //   rho / pi = kD, fresnelD = 1 (BRDF "Default" carries no FLAG_HAS_DIFFUSE_FRESNEL)
@@ -13,7 +13,7 @@
 // re-emission of a uniform field rho (1 - Es-bar) (ggx_albedo.h's derivation); the whole lobe's a' = rho (1 - Es-bar) +
 // Es-bar.
 #pragma once
-#include "lab/ggx_albedo.h"
+#include "irisgl/lab/ggx_albedo.h"
 #include <cmath>
 #include <cstdint>
 #include <cstring>

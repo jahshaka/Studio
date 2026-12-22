@@ -7,7 +7,7 @@
 // reflection - the routes declared NONE and asserted on frame 1 - no screen-space pass, a black sky, shadows ON as the
 // product draws them, no occluder) against the REFERENCE's emit + direct_d + direct_s of the same view
 // (View::referenceCamera, Scene::reference: the scene's own structure, materials and lights) by THE ONE LAW
-// (src/referee/referencelaw.h judgeAgainstReference), each channel apart, over the pure pixels.
+// (irisgl/referee/referencelaw.h judgeAgainstReference), each channel apart, over the pure pixels.
 // THE SCENE: ONE PLANE (a 20 x 1 x 20 slab, its top y = 0) filling the view, seen from (0, 2.5, 3) toward the origin
 // (vertical fov 45, square, 144 x 144), under ONE light of the row's type, aimed so its highlight falls at the view's
 // centre; the plane wears each of the TWELVE MATERIALS of the ladder in turn - dielectric (metalness 0, the default F0)
@@ -72,8 +72,8 @@
 #include "jahshaka/engine/PostFx.h"
 #include "jahshaka/engine/Reference.h"
 #include "../support/enginetesthelpers.h"
-#include "../../src/referee/displaycode.h"
-#include "../../src/referee/referencelaw.h"
+#include "../../irisgl/referee/displaycode.h"
+#include "../../irisgl/referee/referencelaw.h"
 
 #include <algorithm>
 #include <chrono>

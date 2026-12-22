@@ -66,7 +66,7 @@
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
-#include "../../src/lab/ggx_albedo.h"
+#include "../../irisgl/lab/ggx_albedo.h"
 
 #include <algorithm>
 #include <cmath>
@@ -238,7 +238,7 @@ int main(int argc, char **argv)
         // umbra exactly 0, lit the lamp's closed form at the texel's own point, I mu atten(d) rho (1 - Es(mu)) - Form B's
         // light factor: the card holds the direct at the MEAN VIEW, where the view factor (1 - Es(N.V)) / (1 - Es-bar)
         // averages 1 (jah_card_view.glsl); Es the default dielectric's at roughness 0.9 by direct integration
-        // (src/lab/ggx_albedo.h); the falloff the Karis window with the 0.1 m source clamp)
+        // (irisgl/lab/ggx_albedo.h); the falloff the Karis window with the 0.1 m source clamp)
         const auto qOf = [](double R) { return R > 0.0 ? std::ldexp(1.0, int(std::floor(std::log2(R))) - 10) : 0.0; };
         // the half step of the Indirect and Flat layers - RGBA16F rounded to nearest since REDS-1 (they were R11G11B10F,
         // a 6-bit mantissa): half a step of the half float's 10-bit mantissa
@@ -546,7 +546,7 @@ int main(int argc, char **argv)
         // the view factor (1 - Es(N.V)) / (1 - Es-bar) averages 1, and the light's factor 1 - Es(muF) at the form-factor
         // vector's cosine, ONCE per light (its visibility a fraction of the rectangle's samples, (4)) - so the reference
         // is D x F x (1 - Es(muF)) x the window, Es the floor's default dielectric at roughness 0.9 by direct integration
-        // (src/lab/ggx_albedo.h). The old lobe's reference D x F x the window was the light factor 1.
+        // (irisgl/lab/ggx_albedo.h). The old lobe's reference D x F x the window was the light factor 1.
         const ggxalbedo::CoupledLobe floorLobe = ggxalbedo::coupledLobe(0.9);
         const auto coupledFormFactor = [&](double px, double pz) {
             double mu = 1.0;

@@ -547,7 +547,7 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(tooling.build_ogre_spelling PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(tooling.build_ogre_spelling)
     # tooling.law_records — A RECORD KEEPS ITS ROW's LAW NUMBERS (HARNESS-3 (b)): scripts/gate_runlog.py over a fake ctest
-    # stream keeps every `LAW <name> <value> <unit> [<op> <bar>]` line (src/referee/lawline.h) in the row's record, a
+    # stream keeps every `LAW <name> <value> <unit> [<op> <bar>]` line (irisgl/referee/lawline.h) in the row's record, a
     # green row's and a red row's, one past the 256-KB output cap too (law_records.py; a scratch HOME and run-log dir).
     add_test(NAME tooling.law_records
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/law_records.py" "${CMAKE_SOURCE_DIR}/scripts/gate_runlog.py")
@@ -1128,7 +1128,7 @@ jah_no_display(source.script_names)
 # source.script_census (SCRIPT-IN-ENGINE-1 2f, the train's tail; the lead's rulings 2026-11-23): THE ENGINE's COMMAND SET IS
 # COUNTED BY AN EXPLICIT MAP - every line of tests/hygiene/script_census/<family>.txt names a REGISTERED command (the
 # build's jahengine --list --test-doors) and a public verb of Engine.h its family file acts on (a call, or the
-# FrameInputScene field a submitScene verb writes); the verbs the public fixtures, enginetesthelpers.h and src/lab call
+# FrameInputScene field a submitScene verb writes); the verbs the public fixtures, enginetesthelpers.h and irisgl/lab call
 # that no map line names and declared.txt does not declare ARE waiting.txt, exactly (its length is THE CEILING, 28: it
 # only falls). script_census.py says the rules. Its self-test first, on its own toy tree.
 add_test(NAME source.script_census

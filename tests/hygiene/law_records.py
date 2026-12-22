@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tooling.law_records - THE RECORD KEEPS ITS ROW's LAW NUMBERS (HARNESS-3 (b)): scripts/gate_runlog.py run over a FAKE
 ctest's verbose stream (no GPU, no build, a scratch HOME and run-log dir) records every `LAW <name> <value> <unit>
-[<op> <bar>]` line a row printed (src/referee/lawline.h) in the row's record as `laws` - a green row's and a red row's,
+[<op> <bar>]` line a row printed (irisgl/referee/lawline.h) in the row's record as `laws` - a green row's and a red row's,
 one printed past the output cap (256 KB) too; a non-finite value keeps its text; a malformed line is named in
 `lawsMalformed`, never a law; a row with no LAW line has no `laws` field; a red's fail line is kept past the cap, and an
 engine fixture's `  FAIL (n) <law>` line is one (it never was). AND A ROW CTEST DID NOT RUN BEHIND A RED ROW IT NEEDS

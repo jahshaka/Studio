@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """flat_mirror.py <image|edges|sparkles|moving> <shots dir> [<shots dir B>] - rtreflect.flat_mirror's laws (flat_mirror.sh says
-the rows, the fixture and the derivations). The scene is jahlab's `flat-mirror` (src/lab/envs/flat_mirror.cpp): its numbers
+the rows, the fixture and the derivations). The scene is jahlab's `flat-mirror` (irisgl/lab/envs/flat_mirror.cpp): its numbers
 below are that env's, the camera the lab's look-at (vertical field 45 degrees, up +Y)."""
 import math
 import sys
@@ -8,7 +8,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-# THE ENV (src/lab/envs/flat_mirror.cpp, photon_room.cpp roomShell)
+# THE ENV (irisgl/lab/envs/flat_mirror.cpp, photon_room.cpp roomShell)
 MZ, PX0, PX1, PY0, PY1 = -1.0, -1.2, 1.2, 0.2, 2.0         # the panel: z, x and y extents
 EYE, TGT = (-0.6, 1.3, 1.6), (0.0, 1.0, MZ)                  # the real camera (stopFlatMirror)
 MEYE = (EYE[0], EYE[1], 2.0 * MZ - EYE[2])                   # the MIRRORED camera (z -> 2 MZ - z); the target lies on the plane

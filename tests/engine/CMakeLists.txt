@@ -1880,7 +1880,7 @@ jah_no_display(engine.lobe_energy)
 
 # engine.bounce_toward (GATHER-TRUTH-1 stage 3) — THE STORE's BOUNCE PART GOES TOWARD ITS VIEWER AS AN ISOTROPIC FIELD RETURNS:
 # the shipped jah_hit_bounce.glsl (the voxel answer's view factor) compiled as C++ on engine.lobe_energy's pieces, against
-# the whole lobe's directional albedo integrated by src/lab/ggx_albedo.h; the laws in test_bounce_toward.cpp. CPU only.
+# the whole lobe's directional albedo integrated by irisgl/lab/ggx_albedo.h; the laws in test_bounce_toward.cpp. CPU only.
 add_executable(test_bounce_toward test_bounce_toward.cpp)
 set_target_properties(test_bounce_toward PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(test_bounce_toward PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
@@ -1969,7 +1969,7 @@ jah_glsl_as_cpp(lobe_picture OUT jah_lobe_pieces.h PIECES ${JAH_LOBE_PIECES} OUT
 target_link_libraries(lobe_picture PRIVATE IrisGL Qt6::Gui)
 
 # spec_albedo_table (MATERIAL-ENERGY-1 stage 3a; a TOOL, no row) — THE GENERATOR of irisgl's PhotonSpecularAlbedo.h: the
-# nodes by the converged quadrature (src/lab/ggx_albedo.h, engine.lobe_energy's L1 instrument), the hemispherical
+# nodes by the converged quadrature (irisgl/lab/ggx_albedo.h, engine.lobe_energy's L1 instrument), the hemispherical
 # rows as the bilinear table's exact moment, the read's error per band derived and written beside the floats.
 # Run by hand: spec_albedo_table irisgl/engine/src/photon/voxel/PhotonSpecularAlbedo.h   (-O2: ~70 k quadratures)
 add_executable(spec_albedo_table ${CMAKE_SOURCE_DIR}/tests/support/spec_albedo_table.cpp)

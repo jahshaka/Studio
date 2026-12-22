@@ -1,4 +1,4 @@
-// lab.until_verb — THE UNTIL VERB (LAB-UNTIL; src/lab/labcommands.h parseUntil / statusNumber / runUntil).
+// lab.until_verb — THE UNTIL VERB (LAB-UNTIL; irisgl/lab/labcommands.h parseUntil / statusNumber / runUntil).
 // CPU: the verb's grammar, its read of ONE field of the `status` verb's JSON line, and its wait, driven by a fake frame
 // step whose status line carries the field the test scripts frame by frame.
 // LAW: (1) `until <key> >=|== <number> <bound>` parses; another operator, a value that is not a number, a bound under 1

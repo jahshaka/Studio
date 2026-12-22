@@ -9,7 +9,7 @@
 // F0 0.04), no sky. Its lobe-true fixed point is GATHER-TRUTH-1's reference, box_feedback.ref (tests/gi/reference/: the
 // transport solved on the exact lobe, Form B's coupled diffuse and the GGX specular, per cell of the store's grid; within
 // -0.055 .. +0.011 % of the Lambertian E / (1 - a'), whose limit gi.reference_lambert_limit holds). a' the material's
-// WHOLE lobe integral, Form B's rho ( 1 - Es-bar ) + Es-bar (src/lab/ggx_albedo.h's CoupledLobe): 0.90190 - the operator's
+// WHOLE lobe integral, Form B's rho ( 1 - Es-bar ) + Es-bar (irisgl/lab/ggx_albedo.h's CoupledLobe): 0.90190 - the operator's
 // spectral radius (a sealed room of one a': L* is its eigenvector).
 // THE PAIR (parts pair.*, gi.feedback_facing_pair.*): TWO CONCENTRIC SPHERES - the inner (radius 1 m, its faces outward)
 // emitting E1 = 0.1 with albedo 0.9 (a1 = 0.90190), the outer (radius 3 m, its faces inward) not emitting, albedo 0.98
@@ -117,9 +117,9 @@
 #include "jahshaka/engine/Published.h"
 #include "../support/enginetesthelpers.h"
 #include "../support/session.h"
-#include "../../src/lab/ggx_albedo.h"
+#include "../../irisgl/lab/ggx_albedo.h"
 #include "../../irisgl/engine/src/FeedbackRestLaw.h"
-#include "../../src/referee/lawline.h"
+#include "../../irisgl/referee/lawline.h"
 #include "reference/ref_cells.h"
 
 #include <algorithm>
@@ -400,7 +400,7 @@ int main(int argc, char **argv)
     // THE ROOM's SHELL (the lead's ruling 2026-11-02: gi.hold_after_stop (f) reproduced in our own rows, its ingredients
     // added one at a time - photon-room's shell red alone, its ceiling at 7 m inside cascade 0 green; its camera and the
     // lab's sun and sky no further cause): the third argument `geom` - an 8 m cube room, 0.3 m walls, the 1 x 1 m opening
-    // at 3.5-4.5 m, every surface matte rho 0.5, no emission; the lamp 6 m up, range 20 (src/lab/envs/photon_room.cpp)
+    // at 3.5-4.5 m, every surface matte rho 0.5, no emission; the lamp 6 m up, range 20 (irisgl/lab/envs/photon_room.cpp)
     const std::string ingredients = room && argc > 3 ? "," + std::string(argv[3]) + "," : std::string();
     const auto has = [&](const char *k) { return ingredients.find("," + std::string(k) + ",") != std::string::npos; };
     // THE ROUTE: every part's view runs the screen-probe GATHER at this ray chain (ROUTE-ROWS-1: every view of a ray
@@ -445,7 +445,7 @@ int main(int argc, char **argv)
                     a1, a2, F21, 0.5 * (tr + disc), 0.5 * (tr - disc));
         enginetest::testCameraLookAt(view, Vec3(kSphereCentre.x, kSphereCentre.y, kSphereCentre.z + 2.0f), kSphereCentre);
     } else if (has("geom")) {
-        // photon-room's shell (src/lab/envs/photon_room.cpp roomShell), matte rho 0.5 at roughness 1
+        // photon-room's shell (irisgl/lab/envs/photon_room.cpp roomShell), matte rho 0.5 at roughness 1
         const MaterialId m = material(s, 0.5f, 0.0f);
         const auto box = [&](const Vec3 &lo, const Vec3 &hi) {
             const NodeId n = s->createNode();

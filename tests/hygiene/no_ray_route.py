@@ -87,7 +87,7 @@ V4_PATTERN = re.compile(r"no-rays?(?!-cut)|rays off|without rays", re.IGNORECASE
 V4_FED = [("the no-rays boot", "no-rays"), ("the NO-RAY SPECULAR", "no-ray"), ("at the no-ray tier", "no-ray"),
           ("the no-ray integrate's", "no-ray"), ("--no-ray-query", "no-ray"), ("a device with rays OFF", "rays off"),
           ("a chain without rays marches", "without rays")]
-V4_TOPS = ("irisgl/engine", "irisgl/document", "src")
+V4_TOPS = ("irisgl/engine", "irisgl/document", "src", "irisgl/lab", "irisgl/referee")
 FAIL = []
 
 
@@ -141,7 +141,7 @@ def sources(root, top, exts):
 
 
 # v1's trees: the Studio's and the document's, where the scene's codec lives (SAVED-SCENE-FORMAT-1 stage 2)
-V1_TOPS = ("src", "irisgl/document")
+V1_TOPS = ("src", "irisgl/document", "irisgl/lab", "irisgl/referee")   # (lab, referee: read under src/ until 4B.4 moved them)
 
 
 def v1_hits(files):
@@ -153,7 +153,8 @@ def main(root):
     files = {}
     for top in V1_TOPS:
         tree = sources(root, top, (".cpp", ".h", ".hpp", ".js", ".ui", ".in", ".txt", ".md"))
-        check(len(tree) > (100 if top == "src" else 20), "premise: the %s/ tree is read (%d files)" % (top, len(tree)))
+        check(len(tree) > {"src": 100, "irisgl/document": 20}.get(top, 0), "premise: the %s/ tree is read (%d files)"
+              % (top, len(tree)))
         files.update(tree)
     for t in TOKENS:
         for fed_path in ("src/fed.cpp", "irisgl/document/format/fed.cpp"):

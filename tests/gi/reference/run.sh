@@ -1,6 +1,6 @@
 #!/bin/bash
 # GATHER-TRUTH-1 stage 0: build the lobe-true reference generator and write the scenes' data files (run by hand, never a
-# row; the lobe Form B: lobe.h on src/lab/ggx_albedo.h; the dense solves linalg.h, no third-party).
+# row; the lobe Form B: lobe.h on irisgl/lab/ggx_albedo.h; the dense solves linalg.h, no third-party).
 #   run.sh [outdir]          the data files (CPUs 10-19): pair_feedback.ref, pair_small_feedback.ref, box_feedback.ref,
 #                            room_bounce_series.ref, mirror_room.ref
 #   run.sh check [outdir]    + the convergence's check level, the angular check, the unfolded solve, the separable
@@ -13,16 +13,16 @@ here=$(cd "$(dirname "$0")" && pwd)
 check=0
 if [ "${1:-}" = "check" ]; then check=1; shift; fi
 out=${1:-$here}
-src=$(cd "$here/../../../src" && pwd)
+root=$(cd "$here/../../.." && pwd)
 mkdir -p "$out"
 work=$(mktemp -d)
 log=$out/run.log
 : > "$log"
 cpu="taskset -c 10-19 nice -n 19"
 export OMP_NUM_THREADS=10
-sha=$(cat "$here"/lobe.h "$here"/quad.h "$here"/expand.h "$here"/pair.h "$here"/box.h "$here"/linalg.h "$here"/ref_cells.h "$here"/lobe_reference.cpp "$src"/lab/ggx_albedo.h | sha256sum | cut -c1-16)
+sha=$(cat "$here"/lobe.h "$here"/quad.h "$here"/expand.h "$here"/pair.h "$here"/box.h "$here"/linalg.h "$here"/ref_cells.h "$here"/lobe_reference.cpp "$root"/irisgl/lab/ggx_albedo.h | sha256sum | cut -c1-16)
 echo "sources sha256 $sha" | tee -a "$log"
-$cpu g++ -O3 -march=native -fopenmp -std=c++20 -I"$src" "$here"/lobe_reference.cpp -o "$work"/lobe_reference
+$cpu g++ -O3 -march=native -fopenmp -std=c++20 -I"$root" "$here"/lobe_reference.cpp -o "$work"/lobe_reference
 status=$?
 if [ $status -ne 0 ]; then echo "BUILD FAILED"; exit 1; fi
 bin=$work/lobe_reference

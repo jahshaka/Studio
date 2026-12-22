@@ -175,7 +175,7 @@ assert(Math.abs(keyGrade / keyLight - 1) <= 0.01,
 // 0.1812, roughness 1, dielectric) on the floor under the default lights, seen from the default pose, develops
 // where the coupled lobe and the world grade put it, within 1/3 of a stop of film input. DERIVED, never read off a
 // picture (the print: spikes/reds-c7/exposure/card_lobe_key.cpp, P1-ME1-S6's card_lobe.cpp with the key the light,
-// on src/lab/ggx_albedo.h's CoupledLobe - the suites' helper, never the shader's text):
+// on irisgl/lab/ggx_albedo.h's CoupledLobe - the suites' helper, never the shader's text):
 //   THE LIGHT: the sun 2.27710, the Sky Light pi x 0.132679 = 0.41682 (above); THE KEY their sum, 2.69392.
 //   THE LOBE at the view mu_o 0.335 (the eye 4.98 m above the card, 14 m back)
 //     and the sun mu_i 0.766 in the view's azimuth: the coupled diffuse

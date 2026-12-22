@@ -1,4 +1,4 @@
-// lab.building_rows — THE LAB SAYS WHAT IT BUILDS (SHADER-SYSTEM-1 lab 0.4; src/lab/laboverlay.h buildingLine /
+// lab.building_rows — THE LAB SAYS WHAT IT BUILDS (SHADER-SYSTEM-1 lab 0.4; irisgl/lab/laboverlay.h buildingLine /
 // buildingPrints / batchEnded). CPU: the engine's ONE rule (irisgl/engine/src/BuildProgress.cpp buildProgressRows,
 // compiled in) over recorded published sets, then the lab's words over its rows.
 // LAWS:

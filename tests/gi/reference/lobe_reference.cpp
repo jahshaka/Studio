@@ -121,7 +121,7 @@ static int runPair(int argc, char **argv)
         const double b1 = std::fabs(r.M1 - c.M1), b2 = std::fabs(r.M2 - c.M2);
         FILE *fp = std::fopen(outPath.c_str(), "w");
         std::fprintf(fp, "# GATHER-TRUTH-1 stage 0: THE LOBE-TRUE REFERENCE - gi.feedback_closed_box part pair (%s)\n", row.c_str());
-        std::fprintf(fp, "# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), sources sha256 %s; "
+        std::fprintf(fp, "# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; irisgl/lab/ggx_albedo.h), sources sha256 %s; "
                          "run.sh writes this file\n", sha.c_str());
         std::fprintf(fp, "# scene: concentric spheres, the inner r1 %.3f m (faces outward) E1 %.4f albedo %.3f, the outer r2 %.3f m (faces "
                          "inward) E2 %.4f albedo %.3f; roughness 1, F0 0.04, metalness 0; nothing else (ideal spheres: the row's "
@@ -575,7 +575,7 @@ static int runMirror(int argc, char **argv)
         std::fprintf(fp, "# GATHER-TRUTH-1 stage 0: THE LOBE-TRUE REFERENCE - gi.mirror_closed_form's room: the sealed 8 x 4 x 8 m box, every "
                          "inner face E 1; the matte walls albedo 0.5 roughness 1 F0 0.04, the -z wall a near-mirror (metal F0 0.95, "
                          "roughness 0) still emitting; no sky\n");
-        std::fprintf(fp, "# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; src/lab/ggx_albedo.h), sources sha256 %s; "
+        std::fprintf(fp, "# generator: tests/gi/reference/ (lobe_reference.cpp lobe.h quad.h expand.h box.h pair.h linalg.h ref_cells.h; irisgl/lab/ggx_albedo.h), sources sha256 %s; "
                          "run.sh writes this file\n", o.count("sha") ? o["sha"].c_str() : "unset");
         std::fprintf(fp, "# THE LOBE: the matte walls HlmsPbs BRDF_Default at metalness 0 (lobe.h: the coupled diffuse, Form B, + GGX), "
                          "the mirror R(mu) = F0 A(mu, 0) + B(mu, 0) along the mirror direction (alpha 1e-3); Es and R from the cosine "

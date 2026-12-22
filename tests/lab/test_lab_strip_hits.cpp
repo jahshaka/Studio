@@ -1,4 +1,4 @@
-// lab.strip_hits — THE BUTTON STRIP's GEOMETRY (LAB-SCRIPTS-1 stage 2; src/lab/labcommands.h stripButtons / stripHit).
+// lab.strip_hits — THE BUTTON STRIP's GEOMETRY (LAB-SCRIPTS-1 stage 2; irisgl/lab/labcommands.h stripButtons / stripHit).
 // CPU: the strip's table is the lab's command surface (a click is a command LINE through the one parser, as a key is).
 // LAW: the three buttons are Run `js run`, Load `js next`, Clear `js clear`, left to right; a click at a button's first
 // column (x0) and its last (x1 - 1), on the strip's top row (0) and its bottom row (kStripHeight - 1), runs that button's

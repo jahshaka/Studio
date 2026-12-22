@@ -1,4 +1,4 @@
-# THE WAITING SET (source.script_census law C3): the public verbs a public fixture, enginetesthelpers.h or src/lab calls that
+# THE WAITING SET (source.script_census law C3): the public verbs a public fixture, enginetesthelpers.h or irisgl/lab calls that
 # no command wraps and declared.txt does not declare. ITS LENGTH IS THE CEILING (28, set once by the train's tail, the lead's
 # ruling 2026-11-23): it ONLY FALLS - a verb wrapped or declared leaves this file in the same commit; a 29th is red.
 # The 22 of the spec (stage 2, NOT WRAPPED: with TESTS-AS-SCRIPTS-1 after ENGINE-HEADERS-1 stage 3):
