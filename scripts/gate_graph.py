@@ -167,9 +167,10 @@ class NinjaGraph:
         if not getattr(self, "_syms_dirty", False) or self._syms is None: return
         p = os.path.join(self.build, ".gate-scope-syms.pickle")
         try:
-            with open(p + ".tmp", "wb") as f:
+            tmp = f"{p}.{os.getpid()}.tmp"   # (several selection rows save at once: each its own file, then the rename)
+            with open(tmp, "wb") as f:
                 pickle.dump({"version": SYMS_VERSION, "syms": self._syms}, f, protocol=pickle.HIGHEST_PROTOCOL)
-            os.replace(p + ".tmp", p)
+            os.replace(tmp, p)
             self._syms_dirty = False
         except OSError:
             pass
@@ -402,15 +403,29 @@ class NinjaGraph:
         """Every symbol a member of one of the tree's own libraries defines (the only names a
         reference needs to be kept for: a Qt or Ogre symbol links nothing of ours)."""
         if getattr(self, "_libdefs", None) is None:
-            libs = [a for a, k in self.kind.items() if k in ("shared", "static") and a in self.link_inputs]
             ds = set()
-            for L in libs:
-                for o in self.members(L):
-                    ds |= self._nm(o, member=True)[0]
+            self._nm_ahead(self._member_set(), member=True)
+            for o in self._member_set():
+                ds |= self._nm(o, member=True)[0]
             if not ds:
                 raise GraphError("the tree's libraries define no symbol by `nm`: the link graph is unreadable")
             self._libdefs = ds
         return self._libdefs
+
+    def _nm_ahead(self, paths, dynamic=False, member=None):
+        """The answers of `_nm` for these files, those not cached read at once by a pool: a tree just built has none (about 2,000
+        `nm` processes, 45 s one after the other), a rebuilt one owes its new objects and executables."""
+        import concurrent.futures
+
+        def fresh(p):
+            c = (self._syms or {}).get((p, dynamic))
+            return c is not None and os.path.exists(p) and c[0] == os.path.getmtime(p)
+        todo = [p for p in paths if not fresh(p)]
+        if not todo: return
+        if self._syms is None: self._syms = {}
+        if not member: self.libdefs()   # (what a reference is kept for: read before the threads, never inside one)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(todo))) as ex:
+            for _ in ex.map(lambda p: self._nm(p, dynamic, member), todo): pass
 
     def _nm(self, path, dynamic=False, member=None):
         """(defined, undefined, has_static_init) for an object or (dynamic=True) an executable.
@@ -493,6 +508,13 @@ class NinjaGraph:
         if not hasattr(self, "_maps") or self._maps is None: self._maps = {}
         if lib not in self._maps:
             defs, und, inits = collections.defaultdict(set), {}, set()
+            # (what closure and closure_static ask next: the references of each executable or library that links it, or the
+            # own objects of each executable)
+            if self.kind.get(lib) == "shared":
+                self._nm_ahead([x for x in self.rev.get(lib, ()) if x in self.exes or self.kind.get(x) == "shared"], dynamic=True)
+            else:
+                self._nm_ahead({i for x in self.rev.get(lib, ()) if x in self.exes for i in self.link_inputs.get(x, ())
+                                if self.kind.get(i) == "object"})
             for o in self.members(lib):
                 d, u, init = self._nm(o, member=True)
                 und[o] = u

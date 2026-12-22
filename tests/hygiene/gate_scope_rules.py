@@ -48,6 +48,7 @@ import subprocess
 import sys
 import shutil
 import tempfile
+import threading
 
 FAILURES = []
 
@@ -433,7 +434,7 @@ def never_compiled_case(source):
 
 
 def through_library_case(source):
-    """28. AN ARCHIVE MEMBER REACHED ONLY THROUGH A MIDDLE LIBRARY's CODE (NOQT-DOCUMENT-1 stage 6: libIrisGL over
+    """28 (and 30, on its toy build). AN ARCHIVE MEMBER REACHED ONLY THROUGH A MIDDLE LIBRARY's CODE (NOQT-DOCUMENT-1 stage 6: libIrisGL over
     libIrisDocument, Bullet's archives in the latter): a toy build - archive libbt.a (bt_fn), libdoc.so (doc_fn calls bt_fn;
     libbt.a linked in), libgl.so (gl_fn calls doc_fn; links libdoc.so), and three executables linking all three: exe_through
     calls gl_fn alone (it runs bt_fn ONLY through libgl's code), exe_direct calls doc_fn, exe_none calls nothing of ours.
@@ -481,6 +482,26 @@ def through_library_case(source):
         check({"exe_through", "exe_direct"} <= set(reached),
               "28. an archive member reached ONLY through a middle library's code (exe -> libgl -> libdoc -> libbt.a's "
               "member) selects its executable, and the direct caller's (%s)" % reached)
+        # 30. A COLD SYMBOL CACHE IS READ BY THE POOL (a fresh tree: about 2,000 `nm` one after the other, 45 s under a 60 s cap;
+        # gate.selection 55.14 s): every `nm` of the walk runs on a worker, the answer the one the serial walk gives
+        nm, real = [], subprocess.run
+
+        def counted(a, **k):
+            if a[0] == "nm": nm.append(threading.current_thread() is threading.main_thread())
+            return real(a, **k)
+        bt = os.path.join(b, "libbt.a")
+        subprocess.run = counted
+        try:
+            g._load_syms(); g._memo, g._closure = {}, {}
+            pooled = sorted(os.path.basename(e) for e in g.reach_objects(g.members(bt)))
+            cold, serial = list(nm), gg.NinjaGraph.load(b)
+            serial._nm_ahead = lambda *a, **k: None
+            alone = sorted(os.path.basename(e) for e in serial.reach_objects(serial.members(bt)))
+        finally:
+            subprocess.run = real
+        check(len(cold) > 0 and not any(cold) and len(nm) == 2 * len(cold) and all(nm[len(cold):]) and pooled == alone == reached,
+              "30. a cold symbol cache is read by the pool (%d nm, %d on the main thread; the serial walk's %d), one answer"
+              % (len(cold), sum(cold), len(nm) - len(cold)))
     finally:
         shutil.rmtree(w, ignore_errors=True)
 
