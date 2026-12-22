@@ -456,8 +456,9 @@ def report(argv):
 
 def install(argv):
     """the unit FROM THE TRUNK's INTEGRATION TREE (util.integration_tree, whichever tree this call came from: jobs.install_source),
-    its buildserver/ written in its one spelling, into ~/.config/systemd/user/, enabled and RESTARTED (jobs.install_cmds); exit 2
-    when no integration tree is named or it holds no server yet (said)"""
+    its buildserver/ written in its one spelling, into ~/.config/systemd/user/, enabled and RESTARTED (jobs.install_cmds), and
+    waited for until the new server ANSWERS (answers); exit 2 when no integration tree is named or it holds no server yet (said),
+    1 when the new server ended first"""
     import util
     server, why = jobs.install_source(util.integration_tree(LEAD), UNIT, os.path.isfile)
     if not server:
@@ -477,8 +478,32 @@ def install(argv):
         if rc:
             print(f"job.sh install: {' '.join(cmd)} exit {rc}", file=sys.stderr)
             return rc
-    print(f"job.sh install: {UNIT} enabled and restarted from {server} (`systemctl --user status {UNIT}`)")
+    main = subprocess.run(["systemctl", "--user", "show", "-p", "MainPID", "--value", UNIT], capture_output=True,
+                          text=True).stdout.strip()
+    if not answers(spool(), int(main or 0)):
+        print(f"job.sh install: the server restarted from {server} (pid {main or '-'}) ended before it answered: `systemctl --user "
+              f"status {UNIT}`", file=sys.stderr)
+        return 1
+    print(f"job.sh install: {UNIT} enabled and restarted from {server}, answering as pid {main}")
     return 0
+
+
+def answers(S, pid):
+    """True once the server `pid` serves the spool (its jobd.pid names it: service), False when it ended first - two events (a
+    file moved into the spool, the process's end), no timer: `systemctl restart` returns before a Type=simple unit has begun"""
+    ensure(S)
+    ino = Inotify(S)   # (watched BEFORE the first look: no pid file can slip between the two)
+    try:
+        fd = os.pidfd_open(pid)
+    except OSError:
+        return False
+    try:
+        while (service(S) or (None,))[0] != pid:
+            if fd in ino.wait(fd):
+                return False
+        return True
+    finally:
+        os.close(fd)
 
 
 def tree_in_use(tree):

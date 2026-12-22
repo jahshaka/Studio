@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -67,19 +68,50 @@ class InstallFromTheTrunk(unittest.TestCase):
         open(os.path.join(trunk, "buildserver", "lib", "jobd.py"), "w").close()
         home = os.path.join(T, "home")
         ran = []
+
+        def run(c, **k):
+            if "show" in c:
+                return subprocess.CompletedProcess(c, 0, stdout="4242\n")
+            ran.append(c)
+            return subprocess.CompletedProcess(c, 0)
         import util
         with mock.patch.object(util, "integration_tree", return_value=trunk), mock.patch.dict(os.environ, {"HOME": home}), \
-                mock.patch.object(jobd.subprocess, "run", side_effect=lambda c: (ran.append(c), subprocess.CompletedProcess(c, 0))[1]):
+                mock.patch.object(jobd.subprocess, "run", side_effect=run), \
+                mock.patch.object(jobd, "answers", side_effect=lambda S, pid: pid == 4242) as answers:
             self.assertEqual(jobd.install([]), 0)
+            answers.side_effect = lambda S, pid: False   # (the new server ended before it answered: never "restarted")
+            self.assertEqual(jobd.install([]), 1)
         unit = open(os.path.join(home, ".config", "systemd", "user", "jah-build.service")).read()
         self.assertIn(f"ExecStart=/usr/bin/python3 -I -B {trunk}/buildserver/lib/jobd.py serve\n", unit)
         self.assertNotIn(SERVER + "/lib", unit.replace(trunk + "/buildserver/lib", ""))   # (never this test's own tree)
-        self.assertEqual(ran, jobs.install_cmds("jah-build"))
+        self.assertEqual(ran, jobs.install_cmds("jah-build") * 2)
         ran.clear()
         with mock.patch.object(util, "integration_tree", return_value=None), mock.patch.dict(os.environ, {"HOME": home}), \
-                mock.patch.object(jobd.subprocess, "run", side_effect=lambda c: (ran.append(c), subprocess.CompletedProcess(c, 0))[1]):
+                mock.patch.object(jobd.subprocess, "run", side_effect=run):
             self.assertEqual(jobd.install([]), 2)   # (no integration tree: refused, nothing run)
         self.assertEqual(ran, [])
+
+    def test_install_waits_for_the_new_servers_answer(self):
+        # (`status` right after an install read "NOT RUNNING": the unit is Type=simple, its pid file written later) a toy server
+        # that says it serves only when this test lets it, and one that ends without serving
+        S = tempfile.mkdtemp(prefix="s2b-answers-")
+        self.addCleanup(shutil.rmtree, S, True)
+        jobd.ensure(S)
+        serve = ("import os, sys; sys.stdin.readline(); s = open('/proc/self/stat').read(); "
+                 "open(sys.argv[1] + '/tmp/p', 'w').write('%d %s' % (os.getpid(), s[s.rfind(')') + 2:].split()[19])); "
+                 "os.rename(sys.argv[1] + '/tmp/p', sys.argv[1] + '/jobd.pid'); sys.stdin.read()")
+        for code, want in ((serve, True), ("import sys; sys.stdin.readline()", False)):
+            p = subprocess.Popen([sys.executable, "-I", "-c", code, S], stdin=subprocess.PIPE)
+            got = []
+            t = threading.Thread(target=lambda: got.append(jobd.answers(S, p.pid)))
+            t.start()
+            self.assertEqual(got, [])   # (it has not served yet: no answer)
+            p.stdin.write(b"\n")
+            p.stdin.flush()
+            t.join(60)
+            self.assertEqual(got, [want])
+            p.stdin.close()
+            p.wait()
 
 
 # THE FOUR STUDIO SCRIPTS THAT BUILD BESIDE THE SERVER (RULINGS 20): each calls <its repo>/buildserver/job.sh build-run by a path

@@ -28,7 +28,7 @@ here; none restates it. (The server's design: the lead repo's `SPECS/BUILD_SERVE
 | `job.sh cancel <id>` | the submitter | removes a PENDING job, or ends one WAITING FOR ITS NEXT WORKER between its phases (NO VERDICT: cancelled); a phase that runs is never cut (exit 2) |
 | `job.sh retry <id>` | the lead | a done job again at the tree's tips now (after a PAPERWORK fix) |
 | `job.sh report [--since <day>]`, `report --landings`, `revert <seq> <member>` | the lead | the spool's monitor; the landings' records; the undo of a landing |
-| `job.sh install` | the lead | after a server change LANDS: installs and RESTARTS the service from the trunk's integration tree |
+| `job.sh install` | the lead | after a server change LANDS: installs and RESTARTS the service from the trunk's integration tree; ends when the new server answers (exit 1: it ended first) |
 | `job.sh build-run <tree> [--build <dir>] -- <cmd>` | a Studio script | NOT a job: waits while another ninja builds that dir, then runs `<cmd>` with the box's width appended |
 
 ## 3. The kinds
