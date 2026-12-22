@@ -9,7 +9,7 @@ find_package(Qt6 REQUIRED COMPONENTS Gui)
 # The subject is a COMPARISON: the same scene opened once with the editor scene's real worker pool and
 # once with it pinned to a single thread (JAHSHAKA_SCENE_THREADS=1, read once at scene creation:
 # src/bridge/sceneworkerthreads.h), and the claim is that threaded and serial shader compilation produce
-# IDENTICAL pixels. tests/threading/pair.sh runs BOTH halves in sequence in one row:
+# IDENTICAL pixels. One row runs BOTH halves in sequence:
 #   * TWO VIRGIN HOMEs, one per half (fresh_home.sh, the one wipe). Both halves must COMPILE, and a
 #     shared HOME would leave the second reading the first one's shader cache — turning the "it really
 #     compiled" assertion into a no-op and the serial half into no serial compile at all.
@@ -26,7 +26,7 @@ set(SOURCE_DIR ${CMAKE_SOURCE_DIR})
 # exercise: world.refreshGi() EXACTLY ONE rendered frame after the compile burst) and what fixed it
 # (Ogre fork 1bccc3f93+a98e2b0af: BufferPacked's creation serial in the descriptor slots).
 # TSan, run 2026-10-11 (RUNNER-A7A): red — TSAN-BOOT-TOO-SLOW (testing/defects.json, recheck 2026-11-15)
-# — the real binary cannot start under GCC 15's libtsan; threading.staging_race carries the lane's coverage.
+# — the real binary cannot start under GCC 15's libtsan.
 
 # threading.import_soak (archived: archive/tests/threading) / threading.newproject_stall (archived: archive/tests/threading) — THE TWO HANGS
 # (defect wave 2026-09-08; the mechanisms are in the scripts' own headers).
@@ -67,7 +67,7 @@ set_tests_properties(threading.texture_wait_watchdog PROPERTIES
     LABELS "threading" TIMEOUT 60)
 
 # The SEGV's precondition, greped off the logs both runs just wrote
-# (nogrouplesstexture.cmake carries the mechanism, and fails on an empty directory).
+# (the inspector fails on an empty directory).
 # DEPENDS on the run it inspects (ordering: it reads THIS gate's logs, and it still
 # runs when that run went red — the grep is its own claim) AND FIXTURES_REQUIRED on
 # the run's fresh-home wipe (D6B-GATE-SHAPE: the comment used to claim a fixture the

@@ -12,13 +12,11 @@ Scene::giFeedbackBricks a test-only GI reader: TESTS-AS-SCRIPTS-1
 Engine::giLaw a test-only GI reader: TESTS-AS-SCRIPTS-1
 Scene::giHalfStoreWords a test-only GI reader: TESTS-AS-SCRIPTS-1
 Scene::takeGiBrickMask a test-only GI reader: TESTS-AS-SCRIPTS-1
-Engine::cardReadParity a test-only GI reader: TESTS-AS-SCRIPTS-1
 Scene::meshVaoShape a test-only GI reader: TESTS-AS-SCRIPTS-1
 Scene::rayTracingResolved a test-only GI reader: TESTS-AS-SCRIPTS-1
 Scene::readCardTexel a test-only GI reader: TESTS-AS-SCRIPTS-1
 Scene::requestGiVoxelDigests a test-only GI reader: TESTS-AS-SCRIPTS-1
 Scene::refreshGlobalIllumination waiting: TESTS-AS-SCRIPTS-1
-Scene::setGiTuning waiting: TESTS-AS-SCRIPTS-1
 Engine::setShadowMapBudget waiting: TESTS-AS-SCRIPTS-1
 Engine::processShaderCompileErrors waiting: TESTS-AS-SCRIPTS-1
 # + the six a public fixture calls with no command (measured by the tail at the stacked tip: 101 public fixture sources, not

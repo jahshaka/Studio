@@ -241,7 +241,7 @@ OGRE_SCENE_FUNCTIONS = {
     "refreshSkyEnv": _REFL,
     **{f: _NODES for f in ("createDocumentNode", "applyNodeRecords", "applyNodeRecord", "enforceGraphClass",
                            "enforceSubtreeClass", "switchNodeClass", "setOrientationExact", "publishFrame")},
-    **{f: _NODES for f in ("removeNode", "createNode", "setNodeParent", "setNodeTransform", "registryNode",
+    **{f: _NODES for f in ("removeNode", "createNode", "setNodeTransform", "registryNode",
                            "releaseNode", "node", "track", "nodeWorldPose", "nodeWorldPoseDrawn", "itemVisibilityFlags",
                            "applyNodeVisibilityFlags", "inheritedShown", "applyShownSubtree", "setNodeVisible",
                            "setNodeVisibleUnder", "setNodeVisibleImpl")},
