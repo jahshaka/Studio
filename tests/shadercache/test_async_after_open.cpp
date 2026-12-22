@@ -244,9 +244,9 @@ bool copyTree(const QString &from, const QString &to)
 }
 
 /// THE KEYS' OWN CASES (CPU, no card, no app: shadercache.startup_pass_key) - the pass key's and the seed key's terms are
-/// WHAT DECIDES THE PASS's BYTES (TEST-STREAMLINE-1 point 3): the media by content, never a path or a time; the key moves
-/// with the pass's code id, the media and the fingerprint, and holds a Studio commit apart; the build's list names the pass
-/// (its completeness against the compiler's deps: source.startup_pass_closure); a re-seed starts on the stale seed's layers.
+/// WHAT DECIDES THE PASS's BYTES (TEST-STREAMLINE-1 point 3): the key moves with the pass's code id, the media and the
+/// fingerprint; the build's list names the pass (its completeness against the compiler's deps:
+/// source.startup_pass_closure); a re-seed starts on the stale seed's layers.
 int keySelfTest()
 {
     int failures = 0;
@@ -260,11 +260,10 @@ int keySelfTest()
     // (THE MEDIA DIGEST's own laws are the engine's: engine.shader_cache_keys law 5 - SHADER-SYSTEM-1 stage 6a moved it.)
     const QString da = QStringLiteral("da"), db = QStringLiteral("da");
     const QString k = startuppass::passKey(QStringLiteral("P"), da, QStringLiteral("F"));
-    CHECK(k == startuppass::passKey(QStringLiteral("P"), db, QStringLiteral("F")) &&
-              k != startuppass::passKey(QStringLiteral("Q"), da, QStringLiteral("F")) &&
+    CHECK(k != startuppass::passKey(QStringLiteral("Q"), da, QStringLiteral("F")) &&
               k != startuppass::passKey(QStringLiteral("P"), db + QStringLiteral("0"), QStringLiteral("F")) &&
               k != startuppass::passKey(QStringLiteral("P"), da, QStringLiteral("G")),
-          "the pass key moves with its code id, its media and the cache fingerprint, and with nothing else (no commit term)");
+          "the pass key moves with its code id, its media and the cache fingerprint");
     // THE BUILD's LIST (cmake/startup_pass_id.py writes it at build time; source.startup_pass_closure holds it to the
     // compiler's own deps - completeness is that row's): it exists and names the pass's own source
     QFile list(QFileInfo(QFileInfo(QStringLiteral(JAHSHAKA_BINARY)).absolutePath()).absolutePath() +

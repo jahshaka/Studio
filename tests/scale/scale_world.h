@@ -245,9 +245,6 @@ inline iris::Vec3 worldEye() { return iris::Vec3(0.0f, 1.7f, 0.0f); }
 void armMonitor(Env &env);
 /// Drain the monitor's records (attributed by MonitorRecord::frame, never order).
 std::vector<MonitorRecord> drain(Env &env);
-/// The frame monitor's GPU timing needs a capture's query pool: false when the
-/// build or the device has none (every GPU ms then reads negative — never 0).
-bool gpuTimed(Env &env);
 
 float median(std::vector<float> v);
 double medianD(std::vector<double> v);

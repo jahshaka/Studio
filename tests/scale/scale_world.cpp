@@ -768,12 +768,6 @@ std::vector<MonitorRecord> drain(Env &env)
     return out;
 }
 
-bool gpuTimed(Env &env)
-{
-    const MonitorStatus st = env.engine->published().monitor;
-    return st.gpuCompiled && st.gpuSupported;
-}
-
 float median(std::vector<float> v)
 {
     if (v.empty()) return -1.0f;

@@ -1,5 +1,24 @@
 # tests/shadercache - THE ROWS OF THIS FOLDER THAT STAY IN STUDIO's SUITE (they need the app, or die with the old module); the engine's
 # rows, and the targets and sources both use, are irisgl/tests/shadercache (WORKSPACE-CLEANUP 4B.5).
+# The application-level contract: the verbs, --clear-shader-cache, and the
+# owner's rule that the startup shader build happens behind the launch screen.
+# Spawns the REAL binary into a scratch HOME (the import.shutdown pattern) and reads
+# app.shaderCache() from its output. ONE ROW A LAUNCH (TESTING-SPEED-B3 made two of one row of five launches; HARNESS-4 split
+# the first BY PROOF, 2026-10-29: three launches priced 48.36 s, over a row's 45-s law, timed out at 60.09 s on 8B's loaded
+# check; URGENT #136, 2026-11-02: its cold + warm row, 32.08 s quiet, timed out at 60.11 s (10-30) and 60.02 s (11-02) on
+# loaded master checks - a row at the cap with no margin, #96's class); ONE SESSION SINCE TEST-COST-1 B2 on .cold's home:
+#   shadercache.app.cold      `--cold`: run 1 on a wiped data root (enabled, located, the startup build before the window,
+#                          save writes files, clear keeps only the lock); its numbers kept for run 2 (cold-run.json) -
+#                          its own row (COLD, call 10), FIXTURES_SETUP shadercacheAppCold;
+#   shadercache.app           the session (app_session.sh, its verdicts by the split rows' names): .cold_gate_gap; .warm
+#                          `--warm`, run 2 on that home (the steady state's compiled == 0 is its bar, the first warm launch IS
+#                          the steady state since WARMUPSET-2; its laws read run 1's numbers: the
+#                          same fingerprint; it refuses a home with no cold run) - its home left WARM; .warm_gate_gap;
+#                          .warm_saved `--warm-saved`, run 2b on the home run 2 saved (its pass's record holds the key);
+#                          .cleared `--cleared`, one launch with --clear-shader-cache on that warm home (it refuses a home
+#                          with no cache) - cold again, no layer loaded;
+#   shadercache.app.clean     `--clean`: the FIXTURES_CLEANUP of .cold's fixture, the home removed after every row that ran
+#                          (no launch, no card; URGENT #133's rule: no DEPENDS chain).
 find_package(Qt6 REQUIRED COMPONENTS Core)
 add_executable(test_shader_cache_app test_shader_cache_app.cpp)
 set_target_properties(test_shader_cache_app PROPERTIES CXX_STANDARD 17
@@ -138,10 +157,10 @@ if(TEST app.build_progress)
     set_property(TEST app.build_progress APPEND PROPERTY FIXTURES_REQUIRED buildProgressFreshHome)
 endif()
 
-# shadercache.startup_pass_key (TEST-STREAMLINE-1 point 3, CPU: no card, no app) - the startup pass's key and the seeds'
-# tree key are WHAT DECIDES THE PASS's BYTES, never the Studio commit: the media digest by content (no path, no time), the
-# key's three terms and nothing else, the code id's generator (a listed source and the engine's full id move it, an
-# unlisted file does not), the build's list (test_async_after_open.cpp keySelfTest).
+# shadercache.startup_pass_key (TEST-STREAMLINE-1 point 3, CPU: no card, no app) - the startup pass's key moves with its code
+# id, its media term and the cache fingerprint; the build's list names shaderbuildgate.cpp; a re-seed starts on the stale
+# seed's layers (test_async_after_open.cpp keySelfTest). The media digest's laws are engine.shader_cache_keys (5); the
+# list's completeness is source.startup_pass_closure.
 add_test(NAME shadercache.startup_pass_key COMMAND test_async_after_open --key-self-test)
 set_tests_properties(shadercache.startup_pass_key PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_no_display(shadercache.startup_pass_key)
@@ -177,11 +196,6 @@ jah_gpu_row(shadercache.seed_boot CLASS app TIER document FRAMES 445 COMMAND tes
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.seed_boot PROPERTIES TIMEOUT 60 LABELS "shadercache"
     FIXTURES_REQUIRED shaderSeedBoot DEPENDS shadercache.seed_boot.twin)
-
-# shader.async_soak (archived: archive/tests/shader) (ASYNC-SHADERS-1): 50 applies while flying, a blocking render meeting a pending
-# permutation, a scene switch mid-compile and a quit with compiles pending — validation layer on.
-# STAGE-CLOSE (TESTING-SPEED-B3): the soak is the ship's; shader.async_after_open is the merge tier's guard of
-# the background compile.
 
 # FRAMES — THE FRAMES EACH ROW RENDERS (TESTING-SPEED-B3; SPECS/TESTING_SPEED_SPEC.md §2 A8): the test property
 # JAHSHAKA_TEST_FRAMES, measured 2026-10-12 at the lane's tip by spikes/testing-speed-b3/framecount (an LD_PRELOAD meter of

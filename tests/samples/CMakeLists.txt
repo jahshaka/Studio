@@ -62,7 +62,7 @@ endforeach()
 
 # samples.cold_open.import / .open / .clean — THE OWNER'S FIRST RUN AFTER A WIPE (URGENT #48's follow-up, the lead's ruling
 # (b)): the smallest shipped sample (Showroom) imported and opened from a VIRGIN home on a COLD shader cache, the open's
-# law alone - imported, opened, 120 frames, no engine error the suite does not tolerate. SPLIT BY PROOF, ONE ROW A LAUNCH
+# law alone - imported, opened, 120 frames, no engine error. SPLIT BY PROOF, ONE ROW A LAUNCH
 # (ORPHAN-REDS-1, 2026-11-03, URGENT #136's form): the one-launch row was 47.34 s quiet, 56.18 s at load, and TIMED OUT at
 # 60.08 s (§3667: the boot's cold compile at the cap). A fixture chain on one home:
 #   .fresh_home  the wipe (jah_fresh_home_fixture WITHOUT WARM: the home and its shader cache) - samplesColdOpenHome;
@@ -131,14 +131,6 @@ jah_no_display(samples.cold_open.clean)
 set_property(TEST samples.cold_open.import PROPERTY JAHSHAKA_TEST_FRAMES 584)
 set_property(TEST samples.cold_open.open PROPERTY JAHSHAKA_TEST_FRAMES 155)
 jah_ship_row(samples.cleanstart.Tornado)   # THE SHIP SET (TEST-CUT-1)
-
-# THE MULTI-ARCHIVE SESSION (code review of the cleanup, 2026-09-10): seven
-# archives imported into ONE home and opened back to back in ONE process — the
-# shape the cleanstart fold lost (cross-archive dedup, catalog growth, live
-# scene switches across the process-wide-state class). ~35 s, no pixel probes. STAGE-CLOSE
-# (TESTING-SPEED-B2): seven archives in one process is the stage close's, not a merge's.
-set(_shome ${CMAKE_CURRENT_BINARY_DIR}/home-session)
-file(MAKE_DIRECTORY ${_shome}/run)
 
 # samples.mirror_room_boots.boot1 / .boot2 — REFLECT-STATE-1: the Mirror Room sample's picture is ONE picture across
 # boots (ATOM-DECODE-CLASS-1 recorded two). Each row is ONE boot on a virgin data root: the scene's offscreen picture

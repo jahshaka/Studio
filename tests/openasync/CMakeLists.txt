@@ -1,39 +1,4 @@
-# open.responsive — the force-quit fix, measured.
-#
-# Spawns the REAL binary (the import.shutdown pattern), imports the Matcaps
-# sample, opens it through the THREADED path while a main-thread heartbeat
-# probe records the worst gap between its own ticks, and asserts:
-#   * the open completes and really loaded the world,
-#   * the app answered requests while it was in flight,
-#   * no UI-thread gap beyond the budget (500 ms, or twice what the app's own
-#     frame loop costs on this box right now — see kControlFactor in the suite),
-#   * the synchronous project.open still opens the same world unchanged,
-#   * EVERY shipped sample, opened through the synchronous verb, parses no
-#     model on the UI thread (app.openStats(); OPEN-ASSIMP-1),
-#   * quitting with an open in flight terminates the process cleanly,
-#   * AND (OPEN-COVER-2b) THE STREAMING ARM: with the loading cover off — the
-#     default — a create blocks no frame over 300 ms and draws no cover, the
-#     Showroom open's worst frame is printed against the same 300 and
-#     asserted at 600 until PCC-BUDGET-1 lands, the watchdog reports no stall
-#     at its default 2,000 ms, app.openTimings() carries the CREATE's ledger,
-#     and project.createAsync hands back a guid before the world is installed,
-#   * AND (CREATE-GAP-1) THE FULL LIBRARY: a create over a 40-project desktop
-#     stays inside the same budget, rebuilds no grid, leaves one tile per
-#     project, and its ledger carries the close it began with — and after those
-#     40+ creates in one process the Properties column is shown, mounted and owes
-#     nothing (the create-loop SIGSEGV's column; ui.show_walk (archived: archive/tests/ui) is its mechanism).
-# EVERY RUN STARTS FROM A FIXED LIBRARY: the suite deletes the home's library
-# database, its lock, the asset store and the project folders before it spawns
-# the app (the shader cache stays) — the home used to grow ~14 projects a run.
 find_package(Qt6 REQUIRED COMPONENTS Core Network)
-
-# ONE ROW, AT THE STAGE CLOSE (TESTING-SPEED-B3): open.responsive.timing (archived: archive/tests/open) below is the suite — every
-# count, structure and ledger assertion AND the millisecond bars armed (JAHSHAKA_TIMING_BARS=1), on a quiet
-# box under the GPU-timing lock. Its push-tier twin `open.responsive` (the same binary in a second home,
-# the bars only printed: 147 s a merge) is deleted; the merge tier's openasync guard is open.frames.
-# open.responsive.timing (archived: archive/tests/open) — the counts and the millisecond bars (stage-close; `quiet-box`: never a scoped gate).
-set(_open_timing_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-open-timing)
-file(MAKE_DIRECTORY ${_open_timing_home}/run)
 
 # open.frames — THE THREADED OPEN DRIVES ITS OWN FRAMES (lane OPEN-FRAMES-1).
 #
@@ -105,30 +70,6 @@ set(OPEN_STREAMS_TRIANGLES ${_streams_triangles})
 configure_file(e2e_open_streams.js.in ${CMAKE_CURRENT_BINARY_DIR}/e2e_open_streams.js @ONLY)
 set(_streams_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-streams)
 file(MAKE_DIRECTORY ${_streams_home}/run)
-
-# open.first_frame_work — THE WORK BEFORE AN OPEN'S FIRST WORLD FRAME IS OFF THE UI THREAD (OPEN-PATH-1 stage 2; the law
-# is the script's head): the same generated project with 100 materials and 100 textures beside the model, opened by the
-# threaded runner — the session registration's queries one per asset type, the plan / membership / blob a worker's,
-# and the same session set and node count as the blocking open. RED at the base (no db:sessionRows; the blob and the
-# plan the UI thread's). FRAMES 478: the B3 meter over one run on this tree.
-set(_first_materials 100)
-set(_first_model ${CMAKE_CURRENT_BINARY_DIR}/first-frame/many-meshes-${_streams_meshes}x${_streams_triangles}m${_first_materials}.obj)
-if(NOT EXISTS ${_first_model})
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
-    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/first-frame)
-    execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/make_many_meshes.py
-                            ${_first_model} ${_streams_meshes} ${_streams_triangles} ${_first_materials}
-                    RESULT_VARIABLE _first_rc)
-    if(NOT _first_rc EQUAL 0)
-        message(FATAL_ERROR "open.first_frame_work: make_many_meshes.py failed (${_first_rc})")
-    endif()
-endif()
-set(OPEN_FIRST_MODEL ${_first_model})
-set(OPEN_FIRST_MESHES ${_streams_meshes})
-set(OPEN_FIRST_MATERIALS ${_first_materials})
-configure_file(e2e_open_first_frame.js.in ${CMAKE_CURRENT_BINARY_DIR}/e2e_open_first_frame.js @ONLY)
-set(_first_home ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-first-frame)
-file(MAKE_DIRECTORY ${_first_home}/run)
 
 jah_gpu_row(open.streams_to_the_end CLASS app TIER low NEEDS NONE TEST_WINDOW FRAMES 693
          COMMAND ${JAH_FRESH_HOME} --warm ${_streams_home} --

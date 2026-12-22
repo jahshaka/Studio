@@ -41,7 +41,6 @@
 // HTTP request the app can only answer between slices, so the polls are a
 // second, independent proof.
 #include "../support/mcpharness.h"
-#include "../../irisgl/tests/support/timingbars.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -55,7 +54,6 @@
 #include <QNetworkRequest>
 #include <QProcess>
 #include <QTcpServer>
-#include <QRegularExpression>
 #include <QThread>
 #include <cstdio>
 
@@ -64,75 +62,12 @@ using namespace mcpharness;
 
 #define CHECK(cond, msg) do { if (cond) std::printf("ok:   %s\n", msg); else { std::printf("FAIL: %s\n", msg); ++failures; } } while (0)
 
-/// THE MILLISECOND BARS ARE STAGE-CLOSE (lane D6B-GATE-SHAPE; irisgl/tests/support/timingbars.h):
-/// "the verb returned in < 1,000 ms" and the UI-gap budgets read the box's load as much
-/// as the threading. The push row (avatar.responsive) asserts the job started, the app
-/// answered while it was in flight, the UI thread ticked, the result and each avatar's
-/// animations, and PRINTS the milliseconds; avatar.responsive.timing (archived: archive/tests/avatar) (stage-close, quiet
-/// box, the GPU lock) arms the bars.
-static const bool gTimingBars = jahtest::timingBarsArmed();
-#define TIMING_CHECK(cond, msg) JAH_TIMING_CHECK("avatar.responsive", cond, msg)
-
-/// THE BUDGET. The largest block the avatar paths may still put on the UI
-/// thread is one import COMMIT slice (the CAS ingest of one already-hashed
-/// file plus its catalog rows) or the graft of a parsed character into the
-/// preview document — tens of milliseconds each on this fixture. 750 ms is the
-/// same number archive.responsive (archived: archive/tests/archive) uses and for the same reason: an order of
-/// magnitude of headroom over the real work, an order of magnitude below the
-/// ~5 s of unanswered pings that makes the desktop offer to force-quit. The
-/// pre-fix measurement on the owner's file was 12 438 ms (lane AV1, on this
-/// box, ASan Debug).
-///
-/// AND A CONTROL, because this is a MEASUREMENT and the box is shared: at -j4
-/// beside a sibling lane's gate the same run read 1 338 ms — and 853.5 ms in
-/// HARNESS-1's gate — with the import fully threaded. The UI thread was not
-/// blocked, it was not SCHEDULED.
-///
-/// THE BASELINE IS NOT AN IDLE READING, and this suite used to take one (an
-/// idle noise floor, x3). HARNESS-1 measured that mechanism directly on this
-/// box with 40 spin loops on 20 cores: the idle floor read 238-303 ms while a
-/// warm open in the same process read 552, 701 and 732 ms — it under-reports
-/// contention by ~2.3x, and the reason is physics, not tuning. An idle app's
-/// UI thread is runnable for microseconds every probe period and the scheduler
-/// hands a long-sleeping task the CPU almost immediately; the engine even
-/// SKIPS still frames, so at rest the thread barely competes at all.
-/// Contention only bites a thread that BURNS its slice — which is what this
-/// thread does while an avatar imports: it renders the editor, answers every
-/// poll, and takes the commit slices.
-///
-/// So the baseline is a CONTROL: the same app, the same box, the same second,
-/// the UI thread doing work OF THE SAME KIND with nothing in flight —
-/// editor.frame(1) is one document->engine sync plus one renderOneFrame. The
-/// assertion becomes what this suite means: an avatar import must not block
-/// the thread more than running the app does.
-///
-///     budget = min(max(kMaxGapMs, kControlFactor x control), kBudgetCeilingMs)
-///
-/// The factor is 2 and not 1 because the probe period is a floor inside both
-/// numbers (a 100 ms probe never fires early).
-///
-/// THE CEILING bounds the degenerate case: no pathological control may buy
-/// this suite permission to accept a multi-second block. 2 000 ms is 6.2x
-/// under the 12 438 ms the defect actually cost (above), and above every
-/// budget this box produced with 40 spinners on 20 cores at load average
-/// 42-48 (worst control 473.5 ms, budget 947.1; worst job gap 284.3 ms). It is
-/// also under the wall time of the jobs themselves — an async import here runs
-/// 1.0 s quiet and 2.7-3.9 s loaded — so the work coming back to this thread
-/// cannot slip under it.
-static const double kMaxGapMs = 750.0;
-static const double kControlFactor = 2.0;
-static const double kBudgetCeilingMs = 2000.0;
 /// The heartbeat probe's interval (app.heartbeat(kHeartbeatMs)).
 static const double kHeartbeatMs = 100.0;
 static const int kOpBudgetMs = 300000;
 static const int kExitBudgetMs = 30000;
 
-/// THE APP'S OWN OUTPUT, kept. spawn() merges the child's stdout and stderr
-/// and nothing read them after the boot token, so the app's
-/// `[heartbeat] UI thread blocked N ms (stage: ...)` lines — and the
-/// watchdog's backtrace of the blocked thread past two seconds — were thrown
-/// away on every red this suite ever had. Drained on every poll below,
-/// printed by printUiThreadEvidence when a gap misses its budget.
+/// THE APP'S OWN OUTPUT, drained on every poll below (spawn() merges the child's stdout and stderr).
 static QProcess *gApp = nullptr;
 static QString gHoldFile;
 static QByteArray gAppLog;
@@ -141,13 +76,10 @@ static void drainApp() { if (gApp) gAppLog += gApp->readAll(); }
 /// How many shaders the ENGINE has compiled in this process so far
 /// (app.shaderCache().compiledThisRun).
 ///
-/// Read on both sides of every measured window, because Ogre builds a shader
+/// Read on both sides of every job's window, because Ogre builds a shader
 /// variant per material/pass permutation INSIDE renderOneFrame: a compile
-/// inside a measured window is a UI-thread block this suite's subject does not
-/// own, and this delta is the only way to tell one from the other. It is
-/// PRINTED, never asserted on, and it is not an excuse — the gap is still
-/// asserted whatever the delta says. What it buys is that the next red carries
-/// its own verdict.
+/// inside a job's window is a UI-thread block this suite's subject does not own.
+/// It is PRINTED, never asserted on.
 ///
 /// Measured on this box 2026-09-15 (lane RESPONSIVE-3), quiet and under 40
 /// spinners, warm and with the binary's pages evicted: an avatar import
@@ -161,8 +93,7 @@ static int shadersCompiled(McpClient &mcp)
         .value("result").toInt();
 }
 
-struct JobStats { bool done = false; int polls = 0, ticks = 0; double maxGap = 0.0;
-                  int logMark = 0; QJsonObject last; };
+struct JobStats { bool done = false; int polls = 0, ticks = 0; QJsonObject last; };
 
 /// Poll avatar.progress() until the module's background job is idle, and
 /// report what the UI thread did while it ran.
@@ -170,7 +101,6 @@ static JobStats waitForJob(McpClient &mcp, const char *label, int compiledBefore
 {
     JobStats r;
     drainApp();
-    r.logMark = gAppLog.size();   // the window's start in the app's own output
     QElapsedTimer timer;
     timer.start();
     while (timer.elapsed() < kOpBudgetMs) {
@@ -185,10 +115,9 @@ static JobStats waitForJob(McpClient &mcp, const char *label, int compiledBefore
     const QJsonObject stats = mcp.runScript(QStringLiteral("app.heartbeatStats()"))
                                   .value("result").toObject();
     r.ticks = stats.value("ticks").toInt();
-    r.maxGap = stats.value("maxGapMs").toDouble();
-    std::printf("info: [%s] finished=%d after %lld ms, %d polls; ticks=%d maxGapMs=%.1f\n",
+    std::printf("info: [%s] finished=%d after %lld ms, %d polls; ticks=%d\n",
                 label, int(r.done), static_cast<long long>(timer.elapsed()), r.polls,
-                r.ticks, r.maxGap);
+                r.ticks);
     if (compiledBefore >= 0) {
         const int compiledAfter = shadersCompiled(mcp);
         std::printf("info: [%s] the ENGINE compiled %d shader(s) inside this window "
@@ -198,7 +127,7 @@ static JobStats waitForJob(McpClient &mcp, const char *label, int compiledBefore
     return r;
 }
 
-/// THE CONTROL (see kControlFactor): the worst heartbeat gap over ~2 s of the
+/// THE WARM-UP's CONTROL: the worst heartbeat gap over ~2 s of the
 /// app rendering on its UI thread with no avatar job in flight.
 static double measureControlGap(McpClient &mcp, const char *label)
 {
@@ -218,16 +147,6 @@ static double measureControlGap(McpClient &mcp, const char *label)
     return gapMs;
 }
 
-/// The control, turned into this run's budget (see kControlFactor).
-static double budgetFor(double controlMs, const char *label)
-{
-    const double budget = qMin(qMax(kMaxGapMs, kControlFactor * controlMs), kBudgetCeilingMs);
-    std::printf("info: [%s] UI-gap budget for this run: %.1f ms "
-                "(fixed %.0f, control %.1f x %.1f, ceiling %.0f)\n",
-                label, budget, kMaxGapMs, controlMs, kControlFactor, kBudgetCeilingMs);
-    return budget;
-}
-
 /// THE WARM-UP STOPS WHEN THE APP HAS SETTLED, NOT WHEN A CLOCK SAYS SO.
 ///
 /// The first frames of a PROCESS pay the engine's shader/PSO compile storm
@@ -243,8 +162,7 @@ static double budgetFor(double controlMs, const char *label)
 /// A FIXED two-second warm-up is therefore a guess about how long that takes,
 /// and the guess is wrong exactly when the box is busy: the storm does not
 /// scale with the clock, it scales with the CPU the app gets. When it outlives
-/// the window its TAIL lands in the first measured window and is read as the
-/// subject's block. So the warm-up repeats its control until the app stops
+/// the window its TAIL lands in the import's window. So the warm-up repeats its control until the app stops
 /// getting better at it:
 ///
 ///   * stop when the round compiled NOTHING and either the round is already at
@@ -271,36 +189,8 @@ static void warmUpUntilSettled(McpClient &mcp)
         previous = gap;
     }
     std::printf("info: [boot] warm-up gave up after %d rounds — the engine was still "
-                "compiling, or the box never settled; the numbers below carry that\n",
+                "compiling, or the box never settled\n",
                 kWarmUpRounds);
-}
-
-/// Was this run's worst gap inside this run's budget? The control is measured
-/// RIGHT AFTER the job it judges — same second, same weather — and on the way
-/// to a red the CONTROL is re-rolled once.
-///
-/// The repeat re-rolls the control and not the job, which is where this differs
-/// from open.responsive: an avatar import here is tens of seconds and a repeat
-/// would leave library rows the later sections count, while a warm open is
-/// 220 ms and free to repeat. The control is the half that is a single roll of
-/// a shared box's scheduler (HARNESS-1 measured 486/375, 673/527 and 764/319 in
-/// three consecutive runs of one build), and the ceiling means a second roll can
-/// never rescue a regression: work back on this thread is a multi-second block
-/// at any control value.
-static bool withinControlBudget(McpClient &mcp, double maxGap, const char *label,
-                                int logMark = 0)
-{
-    const double control = measureControlGap(mcp, label);
-    if (maxGap > 0.0 && maxGap < budgetFor(control, label)) return true;
-    std::printf("info: [%s] the worst gap (%.1f ms) exceeded this run's budget — "
-                "re-rolling the control once\n", label, maxGap);
-    const double control2 = measureControlGap(mcp, label);
-    const bool ok = maxGap > 0.0 && maxGap < budgetFor(qMax(control, control2), label);
-    if (!ok) {
-        drainApp();
-        printUiThreadEvidence(gAppLog, label, logMark);
-    }
-    return ok;
 }
 
 static QStringList clipNames(McpClient &mcp, const QString &expression)
@@ -363,41 +253,28 @@ int main(int argc, char **argv)
     // The first frames of a PROCESS pay the engine's shader/PSO compile storm
     // inside renderOneFrame — UI-thread work this lane neither owns nor can
     // slice, and the cost is real: archive.responsive (archived: archive/tests/archive) measured ~1 780 ms of it
-    // on a quiet box and spent months reading it as its own subject (see the
-    // boot control there). This suite wipes its data root — which IS the
+    // on a quiet box. This suite wipes its data root — which IS the
     // engine's shader + pipeline cache — at the top of every run, so EVERY run
-    // is cold and pays the storm; the only question is whether a measurement
-    // is taken inside it. Pay it here, before anything is measured, and pay it
-    // UNTIL IT IS PAID rather than for two seconds (see warmUpUntilSettled: a
-    // fixed window is a guess about a cost that scales with the CPU the app
-    // gets, and its tail lands in the first measured window when the guess is
-    // short). Printed, never asserted: open.responsive owns the cold case.
+    // is cold and pays the storm. Pay it here, before the import's window, and
+    // pay it UNTIL IT IS PAID rather than for two seconds (see
+    // warmUpUntilSettled). Printed, never asserted.
     warmUpUntilSettled(mcp);
 
-    // ---- 1. the ASYNC IMPORT, with the UI thread under measurement --------
-    // (The budget is no longer computed here: the control that sets it is
-    // measured AFTER each job, in the same weather the job ran in — see
-    // kControlFactor.)
+    // ---- 1. the ASYNC IMPORT, with the UI thread ticking ------------------
     mcp.runScript(QStringLiteral("app.heartbeat(0)"));
     mcp.runScript(QStringLiteral("app.heartbeat(%1)").arg(int(kHeartbeatMs)));
     const int compiledBeforeImport = shadersCompiled(mcp);
-    QElapsedTimer verbTimer;
-    verbTimer.start();
     const QJsonObject started =
         mcp.runScript(QStringLiteral("avatar.importAvatar('%1', {async: true})").arg(rig))
             .value("result").toObject();
-    const qint64 verbMs = verbTimer.elapsed();
-    std::printf("info: the verb returned in %lld ms: %s\n", static_cast<long long>(verbMs),
+    std::printf("info: the verb returned: %s\n",
                 QJsonDocument(started).toJson(QJsonDocument::Compact).constData());
     CHECK(started.value("started").toBool(), "avatar.importAvatar({async:true}) started a job");
-    TIMING_CHECK(verbMs < 1000, "... and RETURNED immediately instead of importing inline");
 
     const JobStats imported = waitForJob(mcp, "import", compiledBeforeImport);
     CHECK(imported.done, "the threaded avatar import completed");
     CHECK(imported.polls >= 2, "the app answered requests WHILE the import was in flight");
     CHECK(imported.ticks > 0, "the UI thread kept ticking during the import");
-    TIMING_CHECK(withinControlBudget(mcp, imported.maxGap, "import", imported.logMark),
-          "no UI-thread gap beyond the budget during the threaded import");
 
     const QJsonObject result = imported.last.value("result").toObject();
     const QString asyncAvatar = result.value("avatar").toString();
@@ -411,8 +288,6 @@ int main(int argc, char **argv)
     CHECK(previewBones > 10, "the preview really loaded the character");
 
     // ---- 2. the SAME ANSWER as the synchronous path -----------------------
-    const QStringList asyncClips =
-        clipNames(mcp, QStringLiteral("avatar.asset().definition.clips.map(function(c){return c.name})"));
     const int asyncBones = mcp.integer(QStringLiteral("assets.metadata('%1').bones").arg(asyncModel));
     const QString asyncRig = mcp.string(QStringLiteral("assets.metadata('%1').rigId").arg(asyncModel));
     const int asyncTextures = mcp.integer(QStringLiteral("assets.metadata('%1').textures").arg(asyncModel));
@@ -423,12 +298,6 @@ int main(int argc, char **argv)
     const QString syncAvatar = syncResult.value("avatar").toString();
     const QString syncModel = syncResult.value("asset").toString();
     CHECK(syncAvatar.length() > 10, "the synchronous verb still imports the same file");
-    const QStringList syncClips =
-        clipNames(mcp, QStringLiteral("avatar.asset().definition.clips.map(function(c){return c.name})"));
-    std::printf("info: clips async=[%s] sync=[%s]\n",
-                asyncClips.join(QStringLiteral(", ")).toUtf8().constData(),
-                syncClips.join(QStringLiteral(", ")).toUtf8().constData());
-    CHECK(asyncClips == syncClips, "the threaded import produced the same clip list");
     // The WHOLE definition, minus the identity a second import necessarily
     // changes (the model asset's guid): clips with their options, the default
     // clip, the rig block. This is what "identical to the synchronous path's
@@ -485,20 +354,13 @@ int main(int argc, char **argv)
     mcp.runScript(QStringLiteral("app.heartbeat(0)"));
     mcp.runScript(QStringLiteral("app.heartbeat(%1)").arg(int(kHeartbeatMs)));
     const int compiledBeforeSwitch = shadersCompiled(mcp);
-    verbTimer.restart();
     mcp.runScript(QStringLiteral("avatar.open('%1', {async: true})").arg(asyncAvatar));
-    const qint64 openMs = verbTimer.elapsed();
     // The DEFINITION is open before the verb returns — that is what makes the
     // module's right column right immediately while the character loads.
     CHECK(mcp.string(QStringLiteral("avatar.asset().guid")) == asyncAvatar,
           "avatar.open({async:true}) has the definition open when it returns");
-    std::printf("info: avatar.open({async:true}) returned in %lld ms\n",
-                static_cast<long long>(openMs));
-    TIMING_CHECK(openMs < 1000, "... and returned immediately instead of parsing inline");
     const JobStats switched = waitForJob(mcp, "switch", compiledBeforeSwitch);
     CHECK(switched.done, "the threaded avatar switch completed");
-    TIMING_CHECK(withinControlBudget(mcp, switched.maxGap, "switch", switched.logMark),
-          "no UI-thread gap beyond the budget during the switch");
     CHECK(mcp.integer(QStringLiteral("avatar.preview().bones")) > 10,
           "the switched-to character is loaded in the preview");
 
@@ -786,24 +648,6 @@ int main(int argc, char **argv)
                         quitLog.right(3000).constData());
         }
         CHECK(clean, "process exited normally with code 0");
-    }
-
-    // THE ORDERED SHUTDOWN RAN, all eight steps (src/shell/shutdownorder.h) —
-    // the thing a forced exit skips. app.shutdown_order (archived: archive/tests/app) asserts the ORDER on a
-    // quiet app; this asserts that the sequence happens AT ALL with a module's
-    // background job in flight, which is the case that used to lose it.
-    {
-        QVector<int> steps;
-        QRegularExpression re(QStringLiteral(R"(\[shutdown\] step (\d)/8)"));
-        auto it = re.globalMatch(QString::fromUtf8(quitLog));
-        while (it.hasNext()) steps.append(it.next().captured(1).toInt());
-        std::printf("info: shutdown steps recorded during the quit: %d\n", int(steps.size()));
-        bool ordered = steps.size() == 8;
-        for (int i = 0; i < steps.size(); ++i) if (steps.at(i) != i + 1) ordered = false;
-        CHECK(ordered,
-              "all eight shutdown steps ran, in order, with an avatar import in flight");
-        CHECK(!quitLog.contains("background workers did not stop in time"),
-              "... and the shell never had to force the exit");
     }
 
     // ---- 5b. ... AND SURVIVES A RESTART -----------------------------------

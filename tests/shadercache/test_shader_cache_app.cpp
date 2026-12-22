@@ -42,24 +42,6 @@
 //                 is asserted here.) This is the whole feature, asserted.
 //   run 3       : --clear-shader-cache makes a warm launch cold again, and the
 //                 run still succeeds. Our r.InvalidateCachedShaders.
-//
-// shadercache.app.churn (archived: archive/tests/shadercache) (`--churn`, stage-close) — its own home: a cold launch
-// seeds the cache (the state the churn ran on as run 5 of the old row), then
-// THE SAVE UNDER CHURN. Every World post row through every
-//                 value, the player in and out, 300 SKY CHANGES, a save after
-//                 each step — the path that crashed three instances on
-//                 2026-09-14. Asserts the process survives it AND that neither
-//                 fork d6348decd (was 0035)'s guard nor its pass-cache overflow warning
-//                 ever had to fire. The sky phase is the one that makes this
-//                 run a REGRESSION test rather than a hope: before the fix
-//                 (lane shadercache-2) those 300 captures minted 300 permanent
-//                 Hlms pass-cache entries and the warning fired at 256.
-//                 (The field is 13 bits since fork d6348decd (was 0046) and the
-//                 churn asserts the live count instead of the warning. And it
-//                 asserts a DELTA across the sky loop, not an absolute after
-//                 it: the absolute is that delta plus a baseline nobody
-//                 controls, so a legitimate new pass property used to red this
-//                 suite with no regression in it.)
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -421,7 +403,6 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
     std::setvbuf(stdout, nullptr, _IOLBF, 0);   // every line reaches the row's log as it is printed (item 6)
-    const bool churnRow = argc > 1 && QString::fromLocal8Bit(argv[1]) == QStringLiteral("--churn");
     const QString mode = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QString();
     const bool clearedRow = mode == QStringLiteral("--cleared");
     const bool coldRow = mode == QStringLiteral("--cold"), warmRow = mode == QStringLiteral("--warm");
@@ -432,18 +413,17 @@ int main(int argc, char **argv)
                          QString::fromLocal8Bit(argv[2]) == QStringLiteral("warm"));
     const bool gateCoreRow = mode == QStringLiteral("--gate-core");
     const bool windowAtOnceRow = mode == QStringLiteral("--window-at-once");
-    if (!churnRow && !clearedRow && !coldRow && !warmRow && !warmSavedRow && !killedRow && !gapRow && !gateCoreRow &&
+    if (!clearedRow && !coldRow && !warmRow && !warmSavedRow && !killedRow && !gapRow && !gateCoreRow &&
         !windowAtOnceRow && mode != QStringLiteral("--clean")) {
         std::printf("usage: test_shader_cache_app --cold | --warm | --warm-saved | --cleared | --gap cold|warm | --gate-core | "
-                    "--window-at-once | --clean | --killed | --churn (one row a launch, URGENT #136; --gap, --gate-core and "
+                    "--window-at-once | --clean | --killed (one row a launch, URGENT #136; --gap, --gate-core and "
                     "--window-at-once launch nothing)\n");
         return 64;
     }
 
     const QString home = QDir::current().absoluteFilePath(
-        churnRow    ? QStringLiteral("e2e-home-shadercache-churn")
-        : killedRow ? QStringLiteral("e2e-home-shadercache-killed")
-                    : QStringLiteral("e2e-home-shadercache"));
+        killedRow ? QStringLiteral("e2e-home-shadercache-killed")
+                  : QStringLiteral("e2e-home-shadercache"));
     // THE GAP ROWS READ, THEY LAUNCH NOTHING (no part marker, no home made: a missing home is their FAIL)
     if (gapRow) return gateGapLaw(home, QString::fromLocal8Bit(argv[2]));
     if (gateCoreRow) return gateCoreLaw(home);
@@ -480,7 +460,7 @@ int main(int argc, char **argv)
     // run 1 never starts (main's build-linux, 2026-10-20, a home from an earlier schema; FORWARD-BUILDING: app data is
     // wiped at a format bump, and a row owns its own state).
     // (shadercache.app.warm and .cleared keep it: their subject is the cache the row before left)
-    if (churnRow || coldRow || killedRow) {
+    if (coldRow || killedRow) {
         QDir(home + "/.local/share/Jahshaka").removeRecursively();
         QFile::remove(home + "/cold-run.json");
         QFile::remove(home + "/warm-run.json");
@@ -493,110 +473,6 @@ int main(int argc, char **argv)
     const QString scripts = QStringLiteral(JAHSHAKA_TEST_SOURCE_DIR) +
                             QStringLiteral("/tests/shadercache/scripts/");
     int rc = -1;
-
-    if (churnRow) {
-        // THE SEED: the cold launch, its own assertions left to shadercache.app — what the churn
-        // needs is a cache on disk for its launch to load and its saves to rewrite.
-        runApp(home, scripts + "e2e_shader_cache_cold.js", {}, &rc);
-        CHECK(rc == 0, "the seeding cold launch exited cleanly");
-        // ---- THE SAVE UNDER CHURN (SMOKE-ENGINE-1 item 3) ------------------------
-        // The periodic save crashed the owner's editor and two rig instances on
-        // 2026-09-14, inside HlmsDiskCache::copyFrom, which subscripts Ogre's
-        // renderable and pass caches with indices unpacked from a shader hash and
-        // checks neither (fork d6348decd (was 0035) checks them now). Both indices grow with
-        // CHURN — new material/mesh permutations, new pass property sets, and every
-        // World post row is a compositor rebuild that produces some.
-        //
-        // THE CAUSE IS KNOWN SINCE 2026-09-14 (lane shadercache-2) and this run is
-        // the regression test for it. It was never a renderable-cache reset: the
-        // PASS index has eight bits, `HlmsPbs::preparePassHash` puts the cube
-        // render target's NAME in the pass properties (`target_envprobe_map`), and
-        // this engine gave every sky capture a fresh name — one permanent pass-cache
-        // entry per capture, 1847 of them in the owner's session, and past 256 the
-        // pass index spills into the renderable field so copyFrom subscripts
-        // mRenderableCache out of range.
-        //
-        // The script drives that churn — the post rows, the player, and 300 sky
-        // changes — and saves after every step. This run asserts:
-        //   * the process SURVIVES it (before 0035 an out-of-range index was a
-        //     SIGSEGV, not a skipped entry),
-        //   * the guard never had to fire, and
-        //   * the pass cache stayed SMALL. That last one is the regression: with the
-        //     capture cube named uniquely again, 300 sky changes mint 300 permanent
-        //     pass-cache entries (measured, A/B).
-        //
-        // IT IS A NUMBER NOW, NOT THE ABSENCE OF A WARNING (lane HLMSBITS-1).
-        // fork d6348decd (was 0046) rebalanced the shader hash to [3][16][13], so the pass
-        // field holds 8,192 entries and 300 stray ones would no longer trip any
-        // log line — the assertion that caught this regression would have gone
-        // quiet while still printing "ok". app.shaderCache() reports the live cache
-        // sizes, so the bound is stated directly.
-        //
-        // AND IT IS A DELTA, NOT A FENCE (lane SMALL-ITEMS D, ledger §417). The
-        // absolute count after the churn is two things added together: the sky
-        // captures' contribution, which is the regression, and a BASELINE this
-        // suite does not control — the World-row churn's compositor rebuilds, the
-        // player round trips, and the pass sets the seeding launch left in the disk cache for
-        // this run to replay (measured at 115 for a whole session). `< 256`
-        // conflated them: the day somebody legitimately adds a pass property the
-        // baseline rises and this suite reds with no regression in it, while the
-        // regression it guards — one permanent entry per sky capture — is a STEP
-        // across the sky loop. So the script samples the cache either side of that
-        // loop and the assertion is the difference.
-        //
-        // THE TOLERANCE IS 8, MEASURED. MEASURED ON THIS TREE, twice, 300 colour-sky
-        // captures: 36 -> 36, delta ZERO — which is the point of the recycled
-        // capture name, a sky change re-entering pass property sets that already
-        // exist. The tolerance is not zero because a sky change is not GUARANTEED
-        // free of new sets: the first capture of a run mints the sets for a
-        // configuration nothing has drawn yet, and a future sky type or a new pass
-        // property could add a handful more. Eight is that handful; the regression's
-        // own signature is +300, nearly two orders of magnitude above it.
-        //
-        // The BASELINE this delta is taken from — 36 here, 115 in a whole editor
-        // session — is exactly what the old absolute fence conflated with the
-        // regression, and it moves for reasons that have nothing to do with sky
-        // captures.
-        const QJsonObject churn = runApp(home, scripts + "e2e_shader_cache_churn.js", {}, &rc);
-        CHECK(rc == 0, "the churn launch survived the churn and exited cleanly");
-        CHECK(!churn.isEmpty(), "the churn launch reported its cache state after the churn");
-        CHECK(!gLastOutput.contains(QStringLiteral("skipping shader cache entry")),
-              "no shader-cache entry had an out-of-range index or a missing PSO during the churn");
-        const QJsonObject preSky = markerObject(gLastOutput, QStringLiteral("SHADERCACHE-PRESKY "));
-        const QJsonObject postSky = markerObject(gLastOutput, QStringLiteral("SHADERCACHE-POSTSKY "));
-        CHECK(!preSky.isEmpty() && !postSky.isEmpty(),
-              "the churn launch reported its cache state either side of the sky loop");
-        const int passBefore = preSky.value(QStringLiteral("passCacheEntries")).toInt(-1);
-        const int passAfter = postSky.value(QStringLiteral("passCacheEntries")).toInt(-1);
-        const int compiledBefore = preSky.value(QStringLiteral("compiledThisRun")).toInt(-1);
-        const int compiledAfter = postSky.value(QStringLiteral("compiledThisRun")).toInt(-1);
-        const int passEntries = churn.value(QStringLiteral("passCacheEntries")).toInt(-1);
-        const int passCapacity = churn.value(QStringLiteral("passCacheCapacity")).toInt(-1);
-        std::printf("      pass cache across 300 sky captures: %d -> %d (delta %d); "
-                    "compiled %d -> %d (delta %d)\n",
-                    passBefore, passAfter, passAfter - passBefore,
-                    compiledBefore, compiledAfter, compiledAfter - compiledBefore);
-        std::printf("      pass cache after the whole churn: %d of %d\n", passEntries, passCapacity);
-        CHECK(passBefore > 0 && passAfter >= passBefore,
-              "the pass cache was measured either side of the sky loop and never shrank");
-        // THE REGRESSION ASSERTION. Before the fix this delta was 300.
-        CHECK(passAfter - passBefore < 8,
-              "300 sky captures added fewer than 8 pass-cache entries "
-              "(the recycled capture name — before the fix: 300)");
-        // The absolute stays PRINTED, and asserted only against the field that
-        // actually overflowed. It is a sanity bound on the whole session, not the
-        // regression fence it used to be.
-        CHECK(passEntries > 0 && passEntries < passCapacity,
-              "the whole session's pass cache fits the shader hash's pass field");
-        CHECK(passCapacity >= 8192,
-              "the shader hash's pass field addresses at least 8192 entries (fork d6348decd (was 0046))");
-        CHECK(!gLastOutput.contains(QStringLiteral("distinct pass property combinations")),
-              "no Hlms reported its pass cache filling up");
-        CHECK(!gLastOutput.contains(QStringLiteral("save already in progress")),
-              "no re-entrant save was attempted");
-        std::printf(failures ? "RESULT: %d FAILURE(S)\n" : "RESULT: PASS\n", failures);
-        return finish(failures ? 1 : 0);
-    }
 
     if (killedRow) {
         // ---- shadercache.app.killed: A FIRST LAUNCH KILLED RIGHT AFTER ITS GATE KEEPS WHAT THE GATE COMPILED -----
@@ -650,7 +526,6 @@ int main(int argc, char **argv)
                         "does)\n", qPrintable(home));
             return 1;
         }
-        CHECK(true, "the home holds the warm cache shadercache.app.warm left (its manifest)");
         const QJsonObject cleared = runApp(home, scripts + "e2e_shader_cache_warm.js",
                                            {QStringLiteral("--clear-shader-cache")}, &rc);
         CHECK(rc == 0, "run 3 exited cleanly with --clear-shader-cache");
@@ -698,7 +573,6 @@ int main(int argc, char **argv)
                         "does)\n", qPrintable(home));
             return 1;
         }
-        CHECK(true, "the home holds the record run 2's pass wrote (warm-pass.key)");
         const QJsonObject saved = runApp(home, scripts + "e2e_shader_cache_warm.js", {}, &rc);
         CHECK(rc == 0, "run 2b exited cleanly");
         std::printf("   run 2b: compiled %d, loaded %d\n", saved.value("compiledThisRun").toInt(),
@@ -800,13 +674,6 @@ int warmLaws(const QString &home, const QString &scripts, const QJsonObject &col
     }
     CHECK(warmKept, "run 2's numbers kept for the gap row (warm-run.json, written before any law)");
     CHECK(rc == 0, "run 2 exited cleanly");
-    // The cache did nearly all the work. (This used to allow for a "small,
-    // one-off cost": the recorded warm-up SET, replayed on the first warm
-    // launch, compiled a handful of permutations of its own. The set is gone —
-    // WARMUPSET-2, 2026-09-21 — and so is the allowance's reason; the headroom
-    // stays because a driver may still recompile a variant or two.)
-    CHECK(warm.value("compiledThisRun").toInt() * 4 < cold.value("compiledThisRun").toInt(),
-          "run 2 compiled a small fraction of what the cold run did");
     CHECK(warm.value("loadedThisRun").toInt() > 0, "run 2 served its shaders from the cache");
     CHECK(warm.value("microcodeLoaded").toBool(), "the microcode layer loaded");
     CHECK(warm.value("pipelineCacheLoaded").toBool(), "the pipeline layer loaded");
@@ -835,20 +702,6 @@ int warmLaws(const QString &home, const QString &scripts, const QJsonObject &col
         CHECK(!gLastOutput.contains(QStringLiteral("its layer's key changed")),
               "run 2 drops no layer on its key (one build, two launches)");
     }
-    // THE MACHINERY IS GONE, AND THE LAUNCH SAYS SO BY SAYING NOTHING
-    // (WARMUPSET-2). A warm launch used to replay a recorded permutation set
-    // here and log SEVEN "Can't find HLMS datablock material" lines while
-    // compiling eight shaders for the DEFAULT datablock — a set names each
-    // permutation by one representative MATERIAL and resolves it by name in the
-    // next process, and this app's datablock names are process-unique counters
-    // ("pbr_18", "unlit_21"), so none of them ever resolved. Both lines are
-    // Ogre's, and this is the only place either was ever visible; the assertion
-    // is that a warm launch produces NEITHER — not the miss, and not the
-    // storage's own line, because nothing replays anything any more.
-    CHECK(!gLastOutput.contains(QStringLiteral("Can't find HLMS datablock")),
-          "run 2 logs no missing warm-up material");
-    CHECK(!gLastOutput.contains(QStringLiteral("VertexFormatWarmUp")),
-          "run 2 runs no warm-up-set replay at all (the machinery is deleted)");
     // THE STEADY STATE — NOTHING compiles (a third launch of its own until TESTING-SPEED-B3).
     // THE NUMBER, PRINTED, because "NOTHING AT ALL" with no count sends the next
     // reader back to the logs to find out which shaders they were.

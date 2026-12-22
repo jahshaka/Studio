@@ -104,7 +104,6 @@
 #include "irisgl/import/modelsceneinfo.h"
 #include "irisgl/import/scenesource.h"
 #include "irisgl/import/clipfileinfo.h"
-#include "../../irisgl/tests/support/timingbars.h"
 #include "../db/dbseam.h"
 #include "cutcurve_stock.h"
 
@@ -1273,16 +1272,7 @@ static void surfaceCards()
     // outside an import — and those are exactly the meshes a user's import
     // and Preferences' bake-all hand to the UI thread.
     //
-    // WHAT IS ASSERTED, and why it is shaped this way: the claim is a BOUND, so
-    // the assertion is that the cost stops tracking the triangle count —
-    // quadrupling the triangles must not quadruple the time — plus a generous
-    // absolute ceiling that a "seconds" regression trips and a loaded box does
-    // not. A tight wall-clock threshold here would be the flake class CLAUDE.md
-    // names; the measured numbers are PRINTED so a reader sees the real shape.
-    // Measured on this box (Debug): 65 k tris 100 ms, 259 k 190 ms, 2 M 632 ms
-    // — against 115 / 414 ms and rising linearly with the ceiling removed.
-    //
-    // AND COVERAGE MUST NOT PAY FOR THE BOUND. Both halves of this were found
+    // WHAT IS ASSERTED: COVERAGE MUST NOT PAY FOR THE CEILING. Both halves of this were found
     // by measurement and both were wrong first: a uniform stride aliased
     // against the grid's own period (1.000 -> 0.399), and a centre-sampled
     // raster leaves a texel empty whenever every triangle in it is finer than a
@@ -1291,9 +1281,7 @@ static void surfaceCards()
     // them: the same surface at five densities must read the same coverage.
     {
         std::printf("      %-44s %9s %9s\n", "synthetic chainless grid", "triangles", "cards ms");
-        double previousMs = 0.0;
-        int previousTris = 0;
-        bool bounded = true, covered = true, underCeiling = true;
+        bool covered = true;
         for (int n : { 120, 180, 360, 700 }) {
             const iris::MeshPtr mesh = crumpledGrid(n);
             CHECK(mesh->lodIndices.empty(), "the synthetic grid carries no LOD chain");
@@ -1304,28 +1292,10 @@ static void surfaceCards()
             std::printf("      %-44s %9d %9.1f   cov %.3f\n", "", mesh->numFaces, ms,
                         double(mesh->cardCoverage));
             if (mesh->cardCoverage < 0.95f) covered = false;
-            if (ms > 4000.0) underCeiling = false;
-            // The bound: 4x the triangles must not cost 4x the time. Compared
-            // against the FIRST measured pair only, and with a wide factor,
-            // because this is a shape assertion and not a benchmark.
-            if (previousTris > 0) {
-                const double triRatio = double(mesh->numFaces) / double(previousTris);
-                const double msRatio = previousMs > 0.5 ? ms / previousMs : 1.0;
-                if (msRatio > triRatio) bounded = false;
-            }
-            previousMs = ms;
-            previousTris = mesh->numFaces;
         }
         CHECK_LOUD(covered,
                    "the same surface reads the same coverage at every density — the raster's "
                    "ceiling does not buy its bound with coverage");
-        // Both wall-clock bars are STAGE-CLOSE (lane D6B-GATE-SHAPE; irisgl/tests/support/timingbars.h):
-        // meshbake.cards.timing (archived: archive/tests/meshbake) arms them on a quiet box; this row asserts the coverage.
-        JAH_TIMING_CHECK("meshbake.cards", bounded,
-                   "and the cost stops tracking the triangle count: 4x the triangles is less "
-                   "than 4x the time, at every step");
-        JAH_TIMING_CHECK("meshbake.cards", underCeiling,
-                   "no density takes seconds (the unbounded raster did, on the UI thread)");
     }
 }
 

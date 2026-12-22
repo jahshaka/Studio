@@ -7,7 +7,7 @@ triangles share no vertex (3T vertices a mesh, nothing to weld) and T stays unde
 (256 triangles), so the import is the parse and a distance field per mesh, nothing else.
 With a fourth argument M, the file also carries M materials (`<out>.mtl`), each with its own 4x4 texture
 (`<out>-tex-<k>.png`), mesh i wearing material i % M — a session set of M materials and M textures beside the
-model (open.first_frame_work: the session registration's queries per asset type).
+model (project.open_live: 20 meshes wearing 20 materials).
 Usage: make_many_meshes.py <out.obj> <meshes> <triangles per mesh> [materials]"""
 import math, os, struct, sys, zlib
 

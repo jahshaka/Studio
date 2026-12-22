@@ -244,24 +244,6 @@ set_tests_properties(vr.open_cover PROPERTIES JAHSHAKA_TEST_FRAMES 900)
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/broken-openxr-runtime.json"
      "{ \"file_format_version\": \"1.0.0\", \"runtime\": { \"name\": \"Broken\", \"library_path\": \"/nonexistent/libopenxr_broken.so\" } }\n")
 
-# vr.frame_budget (archived: archive/tests/vr) — THE 90 Hz BAR'S RIG ARMS (lane V1-RIG item 5;
-# SPECS/PHOTON_SPEC.md §11 item 8, MASTER_QUEUE §681-C).
-#
-# Split in two like perf.capture_bundle (archived: archive/tests/perf), and for the same reason: the app
-# RECORDS (vr_frame_budget.js drives a session at the Quest Pro's eye size and
-# writes two capture bundles) and a reader JUDGES what it wrote, because the
-# scripting engine has no file access. The reader prints the budget lines the
-# ledger wants and asserts only the rig-independent one — no frame over three
-# times the run's own median. Its header says why a red against 11.1 ms on an
-# Xvfb rig with free clocks would be a red about the rig.
-# STAGE-CLOSE and in the GPU-timing lock (lane D6B-GATE-SHAPE; audit §3c/R3, verdict STAGE-CLOSE):
-# 105 s of two capture bundles whose one assertion is a timing ratio — a measurement,
-# so `quiet-box` too: no scoped gate runs it on a shared box.
-set(JAH_VR_BUDGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/vr-budget-bundles")
-set(JAH_VR_BUDGET_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/vr_frame_budget.js.in"
-               "${CMAKE_CURRENT_BINARY_DIR}/vr_frame_budget.js" @ONLY)
-
 # ---------------------------------------------------------------------------
 # vr.eye_grade (archived: archive/tests/vr) — THE WEARER'S PICTURE IS THE PROJECT'S PICTURE (lane
 # EYE-GRADE-1; SPECS/VR_SPEC.md §6).

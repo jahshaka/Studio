@@ -10,7 +10,7 @@
 # command — the pool driver, which starts `<app> --vr` for its arms and again
 # after a crash — run inside it with the runtime's environment.
 #
-# The same wrapper as run_vr_session.sh: a private, SHORT XDG_RUNTIME_DIR (the
+# The wrapper: a private, SHORT XDG_RUNTIME_DIR (the
 # 108-byte sun_path trap), a runtime named explicitly, the service spawned in
 # the foreground and killed by the pid recorded at spawn. SKIPS (77) where the
 # no-hardware runtime is not installed.
