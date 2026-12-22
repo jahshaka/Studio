@@ -1229,13 +1229,16 @@ def fresh_home_behaves(source):
             "#define JAHSHAKA_COMPILE_PATH_COMPUTE_ID \"1\"\n")
         for d in ("Hlms", "Photon"):
             open(os.path.join(wb, "bin/media", d, "a.txt"), "w").write(d)
-        # (the key is the app's printed identity, WARM-SHARE-1 S2; since TEST-COST-1 stage A its NAMED lines - a print without
-        # one gives no key: the toy build's app prints each of them)
-        open(os.path.join(wb, "bin", "Jahshaka"), "w").write(
+        # (the key is the engine's printed identity, WARM-SHARE-1 S2; since TEST-COST-1 stage A its NAMED lines - a print without
+        # one gives no key: the toy build's jahlab prints each of them - and the startup pass's generated ids, 4B.6)
+        os.makedirs(os.path.join(wb, "generated"), exist_ok=True)
+        open(os.path.join(wb, "generated", "jah_startup_pass_id.h"), "w").write(
+            "#define JAH_STARTUP_PASS_CODE_ID \"1\"\n#define JAH_STARTUP_PASS_SOURCES_ID \"1\"\n")
+        open(os.path.join(wb, "bin", "jahlab"), "w").write(
             "#!/bin/sh\n" + "".join("echo '%s 1'\n" % k for k in ("layer.pipeline", "layer.microcode", "layer.hlms",
-                                                                  "layer.compute", "cache", "ray-spirv", "media", "pass-sources"))
-            + "echo 'identity pass=1|media=1'\n")
-        os.chmod(os.path.join(wb, "bin", "Jahshaka"), 0o755)
+                                                                  "layer.compute", "cache", "ray-spirv", "media"))
+            + "echo 'engine-identity engine=1|media=1'\n")
+        os.chmod(os.path.join(wb, "bin", "jahlab"), 0o755)
         for st in (".shadercache.warm-key", ".shadercache.driver-key"):
             open(os.path.join(wt, st), "w").write("0000000000000000\n")
         wh, ran = os.path.join(wt, "x", "home-cold"), os.path.join(t, "wk", "ran")

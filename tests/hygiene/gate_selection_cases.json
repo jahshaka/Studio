@@ -253,7 +253,7 @@
   },
   {
    "case": "TOOLING-2 round 3 B: set(${out} … PARENT_SCOPE) inside a function writes its CALLER's variable — the whole tier, never nothing",
-   "file": "cmake/OgreInstallStamp.cmake",
+   "file": "irisgl/cmake/OgreInstallStamp.cmake",
    "old": "    set(${out} \"${_files}\" PARENT_SCOPE)\n",
    "new": "    set(${out} \"${_files}\" PARENT_SCOPE)\n    set(${out} \"${_files}\" PARENT_SCOPE)\n",
    "require_tier": true,

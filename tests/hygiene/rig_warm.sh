@@ -149,21 +149,24 @@ rm -rf "$T/b/build.ninja" "$T/b/bin" "$T/b/.ninja_log" "$T/b/.row-targets.pickle
     || bad "(n) --ensure: rc $e3/$e4 $(tr '\n' '|' < "$T/en3.out") $(tr '\n' '|' < "$T/en4.out")"
 # (o) A BUILD NEVER RUNS INSIDE THE CARD's HOLD (the lead's ruling 27 (b), FINAL-READ-641a4a2b9.md R1: the warm-up rig.sh run
 # asks inside its hold built the app and jahlab there - a build place asked, on a full box waited for, the card held and idle):
-# a long call on a cold engine row - the warm-up's binaries (the toy build's Jahshaka and jahlab) built through the tree's
+# a long call on a cold engine row - what the warm-up keys on and boots (the toy build's jahlab and the startup pass's
+# generated id, not made yet; 4B.6: never the app, which no engine boot runs) built through the tree's
 # build-run (its stub buildserver/job.sh logging `slot` in the order log) BEFORE hold-begin; the warm-up inside the hold is told
 # JAH_BUILT_FIRST=1.
 # (red on rig.sh and row_boots.py before: the hold first, no build before it, the warm-up told nothing -
 # spikes/build-place-1/red-once/tooling.rig_warm.build_first.txt)
 mkdir -p "$T/b/bin"; : > "$T/b/bin/Jahshaka"; : > "$T/b/bin/jahlab"
 printf '#!/bin/bash\necho slot >> "%s"\nwhile [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n' "$L" > "$T/tree/buildserver/job.sh"
-printf 'rule t\n  command = touch $out\nbuild bin/Jahshaka: t\nbuild Jahshaka: phony bin/Jahshaka\nbuild bin/jahlab: t\nbuild jahlab: phony bin/jahlab\nbuild all: phony Jahshaka jahlab\ndefault all\n' > "$T/b/build.ninja"
+printf 'rule t\n  command = touch $out\nbuild bin/Jahshaka: t\nbuild Jahshaka: phony bin/Jahshaka\nbuild bin/jahlab: t\nbuild jahlab: phony bin/jahlab\nbuild generated/jah_startup_pass_id.h: t\nbuild JahStartupPassId: phony generated/jah_startup_pass_id.h\nbuild all: phony Jahshaka jahlab\ndefault all\n' > "$T/b/build.ninja"
+mkdir -p "$T/b/generated"; printf 'JahStartupPassId=%s\nall=%s\n' "$T/b/generated/jah_startup_pass_id.h" "$T/b/generated/jah_startup_pass_id.h" > "$T/b/built_from_artefacts.txt"
 rig up > "$T/up.out" 2>&1 || bad "(o) rig.sh up on the fake server: $(tr '\n' '|' < "$T/up.out")"
 : > "$L"; rm -f "$T/bf"; rig run toy-long-built -- "$T/tree/scripts/row-env.sh" "$T/b" e1 --run > "$T/out" 2>&1; rc=$?
 rig down > /dev/null 2>&1; read -r xp _ 2> /dev/null < "$T/tree/rig-xvfb.pid" && kill "$xp" 2> /dev/null
-rm -rf "$T/b/build.ninja" "$T/b/bin" "$T/b/.ninja_log" "$T/b/.row-targets.pickle"
-[ $rc = 0 ] && [ "$(log)" = "slot|hold-begin|warm $T/b --only engine-off,engine-on root=$T/store|row-env e1|hold-end|" ] \
-    && [ "$(cat "$T/bf" 2> /dev/null)" = 1 ] && grep -q "the warm-up's binaries, before the hold - the targets of what it runs (2: Jahshaka, jahlab) built first: REBUILT" "$T/out" \
-    && ok "(o) a long call: the warm-up's binaries built through the tree's build-run BEFORE the hold; the warm-up inside it told JAH_BUILT_FIRST=1 (builds nothing)" \
+[ -f "$T/b/generated/jah_startup_pass_id.h" ] && pass_id=made || pass_id=absent
+rm -rf "$T/b/build.ninja" "$T/b/bin" "$T/b/generated" "$T/b/built_from_artefacts.txt" "$T/b/.ninja_log" "$T/b/.row-targets.pickle"
+[ $rc = 0 ] && [ $pass_id = made ] && [ "$(log)" = "slot|hold-begin|warm $T/b --only engine-off,engine-on root=$T/store|row-env e1|hold-end|" ] \
+    && [ "$(cat "$T/bf" 2> /dev/null)" = 1 ] && grep -q "the warm-up's binaries, before the hold - the targets of what it runs (2: JahStartupPassId, jahlab) built first: REBUILT" "$T/out" \
+    && ok "(o) a long call of an engine row: jahlab and the startup pass's id, not the app, built through the tree's build-run BEFORE the hold; the warm-up inside it told JAH_BUILT_FIRST=1 (builds nothing)" \
     || bad "(o) build first: rc $rc, log '$(log)' bf '$(cat "$T/bf" 2> /dev/null)' $(tr '\n' '|' < "$T/out" | cut -c1-400)"
 # (q) A LONG CALL OF A SCRIPT THAT NAMES NO ROW BUILDS ITS WARM-UP's BINARIES BEFORE THE HOLD (SERVER-UPG-7's FINAL-READ-e0d94e83e:
 # --warm gave it both pairs under JAH_BUILT_FIRST=1 while --build-first found no boots and built nothing - a stale jahlab booted

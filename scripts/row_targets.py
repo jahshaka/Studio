@@ -247,6 +247,17 @@ def _build_dir_of(path):
     return None
 
 
+def _custom_target_of(bd, path):
+    """The custom target whose JAH_ARTEFACT `path` is - a generated header, a stamp (<bd>/built_from_artefacts.txt:
+    `<target>=<file>`; a group of many files and `all` name no one of them) - or None."""
+    try:
+        art = [ln.split("=", 1) for ln in open(os.path.join(bd, "built_from_artefacts.txt")).read().splitlines() if "=" in ln]
+    except OSError:
+        return None
+    real, names = os.path.realpath(path), [n for n, _ in art]
+    return next((n for n, f in art if n != "all" and names.count(n) == 1 and os.path.realpath(f) == real), None)
+
+
 def _ctest_rows(bd, args):
     """The rows a ctest command line selects in build dir `bd` (its selection options only, read by `ctest -N`)."""
     sel, i = [], 0
@@ -305,11 +316,11 @@ def ensure(cmd, cwd, out=sys.stdout):
     for w in words:
         w = w.split("=", 1)[1] if w.startswith("-") and "=" in w else w
         w = os.path.join(cwd, w) if w and not os.path.isabs(w) else w
-        if not w or not os.path.exists(w):
+        if not w:
             continue
-        bd = _build_dir_of(w)
+        bd = _build_dir_of(w)   # (an artefact not made yet has its target all the same: it is built)
         nj = Ninja.load(bd) if bd else None
-        tg = nj.target_of.get(os.path.realpath(w)) if nj else None
+        tg = (nj.target_of.get(os.path.realpath(w)) or _custom_target_of(bd, w)) if nj else None
         if tg:
             want.setdefault(os.path.realpath(bd), set()).add(tg)
             if os.path.realpath(w) in nj.drives:

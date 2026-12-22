@@ -424,7 +424,7 @@ AREA_RULES = [
     # --- engine: THE SUBSYSTEM TABLE selects irisgl/engine/** (ENGINE_SUBSYSTEMS above; Selection.engine_path), the fork
     # by component (FORK_COMPONENTS; Selection.fork). What builds or links Ogre reaches every engine fixture:
     (r"^irisgl/scripts/(build|prune)-ogre", ["*engine-fixtures"], []),
-    (r"^cmake/IncludeOgre\.cmake$", ["*engine-fixtures"], []),
+    (r"^irisgl/cmake/IncludeOgre\.cmake$", ["*engine-fixtures"], []),
     (r"^irisgl/mirror/",
      ["mirror", "skeletal", "sockets", "cameras", "gizmo", "player", "thumbnails",
       "materialpreview", "samples", "picking", "particles",
@@ -2274,7 +2274,7 @@ class Selection:
 
     def binary_dirs(self, d):
         """The build directories of a source directory and of every source directory below it. Not the same path under
-        the build dir: Studio adds irisgl/engine as `engine` (add_subdirectory(… ${CMAKE_CURRENT_BINARY_DIR}/engine)) — read
+        the build dir: irisgl adds its engine as <build>/engine (add_subdirectory(engine ${CMAKE_BINARY_DIR}/engine)) — read
         from each build directory's cmake_install.cmake ("# Install script for directory: <source dir>"). THE BUILD
         DIRECTORIES ARE THE GRAPH's: build.ninja's `# Folder: <dir>` sections (every directory this configure made, the
         EXCLUDE_FROM_ALL ones too), never a walk of the build dir, where a removed add_subdirectory's stale directory stays

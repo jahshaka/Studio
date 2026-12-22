@@ -12,7 +12,7 @@ jah_no_display(source.no_glsl_path)
 # source.fork_stamp — D6-FORK-TOOLING: a configure against an engine install built
 # from another fork commit than the ogre-next checkout is REFUSED (the stale-engine
 # class: the old C++ linked against the new commit's staged media, silently). The
-# script drives cmake/OgreInstallStamp.cmake against scratch fixtures.
+# script drives irisgl/cmake/OgreInstallStamp.cmake against scratch fixtures.
 add_test(NAME source.fork_stamp
          COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/fork_stamp.sh"
                  "${CMAKE_SOURCE_DIR}")
@@ -1089,7 +1089,9 @@ set_tests_properties(source.on_demand_rows source.on_demand_toy PROPERTIES TIMEO
 jah_no_display(source.on_demand_rows source.on_demand_toy)
 # source.no_box_paths (CODING_RULES § 7, the owner and the lead 2026-11-21: THE STUDIO REPO KNOWS NO BOX): no tracked Studio or
 # irisgl file names the lead repo's box-local root, literally or composed; today's two namings sit in the
-# shrink-only tests/hygiene/box_paths_pending.txt with their fix (BOX-SILO-1 stage 3, S1/S2). Its self-test first.
+# shrink-only tests/hygiene/box_paths_pending.txt with their fix (BOX-SILO-1 stage 3, S1/S2). Its third law (WORKSPACE-CLEANUP 4B.6):
+# IRISGL READS NOTHING OF THE APP but the row harness - its includes, `..` chains, app content by path, and the engine_suite rows'
+# registrations and data sets (a static scan: its limit is stated in the script). Its self-test first.
 add_test(NAME source.no_box_paths
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/no_box_paths.py" "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}")
 set_tests_properties(source.no_box_paths PROPERTIES TIMEOUT 60 LABELS "hygiene")
@@ -1199,12 +1201,12 @@ jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transac
     source.view_ray_origin source.engine_headers source.script_names source.no_ray_route source.one_lighting_model
     source.mirror_prune source.no_polled_future source.upscale_srtm_inverse)
 jah_builds(none ROWS source.abandon_line_pinned)   # the sources and <build>/tests/test-cold-rows.txt (written at generate time)
-# the warm-up's key of this build (scripts/warm-app-cache.sh --key: the app's printed shader identity; the cold key: it and the staged media; the toys' header copy: the engine's build id):
-jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS tooling.warm_app_cache tooling.warm_fake_boots tooling.warm_short tooling.warm_cold_rows
+# the warm-up's key of this build (scripts/warm-app-cache.sh --key: jahlab's printed shader identity and the startup pass's generated ids; the cold key: they and the fork's Hlms implementation; the toys' header copy: the engine's build id):
+jah_builds(jahlab JahStartupPassId JahshakaEngineMedia JahshakaEngineBuildId ROWS tooling.warm_app_cache tooling.warm_fake_boots tooling.warm_short tooling.warm_cold_rows
     tooling.warm_cold_calls tooling.warm_key tooling.warm_cold_share tooling.warm_cold_seed tooling.warm_store tooling.warm_off_first_memo tooling.warm_off_taken
     tooling.warm_off_torn source.display_guard)
 # (and the warm-up's key read by a row of its modules, with the ray tier's *_spv.h the build-id header's edge makes first)
-jah_builds(${CMAKE_PROJECT_NAME} JahshakaEngineMedia JahshakaEngineBuildId ROWS source.shader_local_arrays)
+jah_builds(jahlab JahStartupPassId JahshakaEngineMedia JahshakaEngineBuildId ROWS source.shader_local_arrays)
 jah_builds(JahshakaEngineMedia ROWS source.compute_size_keys)                  # <build>/bin/media, the staged media
 jah_builds(JahStartupPassId ROWS source.startup_pass_closure)                  # <build>/startup-pass-files.txt
 jah_builds(JahshakaEngine JahshakaScript Jahshaka IrisGL jahengine ROWS source.script_neutral)   # nm on each

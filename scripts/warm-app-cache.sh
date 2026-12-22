@@ -11,7 +11,7 @@
 # This is not a test: it boots the app ONCE, UNCAPPED, when the key moved, and leaves the shared cache warm for the rows.
 #
 # THE KEY IS WHAT THE SHADERS ARE MADE OF (TEST-COST-1 stage A; WARM-SHARE-1 S2 before it: the engine says what its cache
-# is made of, this script re-derives none of it): NAMED lines of what `<build>/bin/Jahshaka --print-shader-identity` prints
+# is made of, this script re-derives none of it): NAMED lines of what `<build>/bin/jahlab --print-shader-identity` prints
 # with no device - the four layer keys (each the producer of its layer), the cache fingerprint, the ray SPIR-V, the staged
 # media by content and the startup pass's OWN sources (`pass-sources`: src/app/shaderbuildgate.cpp printShaderIdentity, the
 # engine's shaderIdentityText) - and the GPU (name and driver - the one term the print cannot see: the layers whose engine
@@ -248,29 +248,43 @@ fi
 CARD=${JAH_GPU_FAKE-$(nvidia-smi --query-gpu=name,driver_version,pci.device_id --format=csv,noheader 2>/dev/null | head -1)}
 GPU_LINE="gpu ${CARD%, *}"; [ -n "$CARD" ] || GPU_LINE="gpu unknown"
 GPU_PCI=""; [ -z "$CARD" ] || GPU_PCI=${CARD##*, }
-identity_inputs() {   # the build's own app prints them (never --app: a guard row's fake boots, the build says what it is)
-    local p x="$BUILD/bin/Jahshaka"
-    p=$("$x" --print-shader-identity 2>/dev/null) && printf '%s\n' "$p" | grep -q '^identity ' ||
+# THE KEY's ONE READER (4B.6: a warm-up of engine boots needs no app): the engine's lines are jahlab's print - the app prints the
+# same bytes (shadercache.identity_print, law 4) - and the startup pass's two ids are the build's generated header, which the
+# app's own print reads them from (cmake/startup_pass_id.py). The app's `identity` line is not a term: it composes pass-code,
+# media and cache (startuppass::passKey, src/app/startuppasskey.h), each a line of its own here
+identity_inputs() {   # the build's own lab prints them (never --lab: a guard row's fake boots, the build says what it is)
+    local p x="$BUILD/bin/jahlab" h="$BUILD/generated/jah_startup_pass_id.h" ids
+    p=$("$x" --print-shader-identity 2>/dev/null) && printf '%s\n' "$p" | grep -q '^engine-identity ' ||
         { echo "warm-app-cache: no shader identity from $x --print-shader-identity (build the tree first)" >&2; return 1; }
+    ids=$(sed -n 's/^#define JAH_STARTUP_PASS_CODE_ID "\([0-9a-f]*\)"$/pass-code \1/p
+                  s/^#define JAH_STARTUP_PASS_SOURCES_ID "\([0-9a-f]*\)"$/pass-sources \1/p' "$h" 2>/dev/null)
+    case "$ids" in "pass-code "?*"
+pass-sources "?*) ;; *) echo "warm-app-cache: no startup pass ids (pass-code, pass-sources) in $h (build the target JahStartupPassId)" >&2; return 1 ;; esac
     printf '%s\n' "$p" | grep -v '^shader-identity '
+    printf '%s\n' "$ids"
     printf '%s\n' "$GPU_LINE"
 }
 # THE BINARIES IT KEYS ON AND BOOTS, BUILT FIRST (URGENT #248, GT-1 launch 21: a `--code` relinked the app but not jahlab, and
-# the engine-off boot - jahlab's - stamped the box store warm at the app's identity with the OLD ray SPIR-V): the app (whose
-# identity is the key), the app and jahlab it boots - each only when it is an artefact of this build (a guard row's fake is
-# not) - by scripts/row_targets.py --ensure (a current target is ninja's no-op). A read-only call builds nothing, and nor does
+# the engine-off boot - jahlab's - stamped the box store warm at the app's identity with the OLD ray SPIR-V): jahlab and the
+# startup pass's generated id (the key's two sources; jahlab boots the engine's pair), and the app when an app boot is
+# selected (--only; a cold row boots it when the engine's suite did not register it: its directory is not under tests/irisgl) - by scripts/row_targets.py --ensure (a current target is ninja's no-op). A read-only call builds nothing, and nor does
 # a TOY's call (any of --tests-dir/--app/--lab/--cold-rows: it boots its fakes, and its build dir may be a real tree's). Nor does
 # a call INSIDE A CARD's HOLD whose binaries were built before it (JAH_BUILT_FIRST=1: rig.sh run's warm-up, row_boots.py
 # --build-first; the lead's ruling 27 (b) - a build inside the hold asked a build place with the card held and idle)
 if [ "$RO" = 0 ] && [ -z "$FAKED" ] && [ "${JAH_BUILT_FIRST:-}" != 1 ]; then
-    python3 "$SRC/scripts/row_targets.py" --ensure -- "$BUILD/bin/Jahshaka" "${APP:-$BUILD/bin/Jahshaka}" "${LAB:-$BUILD/bin/jahlab}" \
+    FIRST=("$BUILD/bin/jahlab" "$BUILD/generated/jah_startup_pass_id.h")
+    case " $SEL" in *" app-"*) FIRST+=("$BUILD/bin/Jahshaka") ;;
+        *" cold-on "*) awk -F '\t' -v set="$COLDOF_SET" -v want=",$COLDOF," '(set == 0 || index(want, "," $1 ",")) && index($2 "/", "/tests/irisgl/") == 0 { n++ }
+                                 END { exit !n }' "$BUILD/tests/test-cold-rows.txt" 2>/dev/null && FIRST+=("$BUILD/bin/Jahshaka") ;;
+    esac
+    python3 "$SRC/scripts/row_targets.py" --ensure -- "${FIRST[@]}" \
         | sed 's/^row_targets: /warm-app-cache: /' >&2
     [ "${PIPESTATUS[0]}" = 0 ] || { echo "warm-app-cache: REFUSED (exit 2): the binaries it boots did not build - nothing booted" >&2; exit 2; }
 fi
 FULL=$(identity_inputs) || exit 2
 # THE KEY's NAMED LINES (the header), in this order; one missing = no key
 KEY_TERMS="layer.pipeline layer.microcode layer.hlms layer.compute cache ray-spirv media pass-sources gpu"
-INPUTS=$(for t in $KEY_TERMS; do printf '%s\n' "$FULL" | grep -m1 "^$t " || { echo "warm-app-cache: no \`$t\` line in $BUILD/bin/Jahshaka --print-shader-identity (a build older than the key's terms: build the tree)" >&2; echo MISSING; }; done)
+INPUTS=$(for t in $KEY_TERMS; do printf '%s\n' "$FULL" | grep -m1 "^$t " || { echo "warm-app-cache: no \`$t\` line in $BUILD/bin/jahlab --print-shader-identity (a build older than the key's terms: build the tree)" >&2; echo MISSING; }; done)
 case "$INPUTS" in *MISSING*) exit 2 ;; esac
 KEY=$(printf '%s\n' "$INPUTS" | sha256sum | cut -c1-16)
 # THE BOX ROOT (the header): refused to a toy's shape unless the toy says the root is its own scratch (URGENT #193's class: a toy

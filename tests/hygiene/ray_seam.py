@@ -39,7 +39,7 @@ TOKEN = re.compile('|'.join(rx for _, rx in FAMILIES))
 SHADER = ('.comp', '.glsl', '.vert', '.frag', '.any')
 ENGINE = ('irisgl/engine', ('src', 'media', 'include'), SHADER + ('.cpp', '.h'))
 ENGINE_CMAKE = 'irisgl/engine/CMakeLists.txt'
-OGRE_CMAKE = 'cmake/IncludeOgre.cmake'
+OGRE_CMAKE = 'irisgl/cmake/IncludeOgre.cmake'
 # THE FLOORS (3): the files each path set read at irisgl 23b2725c0 / fork 6828d2d78 (engine: shaders and C++ of
 # src/media/include; staged: the shaders of the 9 folders the staging copies from outside irisgl/engine - the fork's
 # Hlms Common/Pbs/Unlit, 2.0/scripts/materials Common/HDR/Tutorial_SSAO/Tutorial_SMAA, Compute/Tools, Compute/Algorithms/IBL);
@@ -55,8 +55,8 @@ DIRNAME = re.compile(r'get_filename_component\(\s*(\w+)\s+"\$\{(\w+)\}"\s+DIRECT
 def staged(engine_cmake, ogre_cmake):
     """([the staged source folders relative to the root], [the copy_directory sources it could not resolve]): every
     `copy_directory "${VAR}/..."` of the engine's CMakeLists, VAR resolved through the set() and DIRECTORY lines of the
-    two CMake files (CMAKE_SOURCE_DIR = the root, CMAKE_CURRENT_SOURCE_DIR = irisgl/engine)"""
-    var = {'CMAKE_SOURCE_DIR': '', 'CMAKE_CURRENT_SOURCE_DIR': 'irisgl/engine'}
+    two CMake files (CMAKE_SOURCE_DIR = the root, JAH_IRISGL_DIR = irisgl, CMAKE_CURRENT_SOURCE_DIR = irisgl/engine)"""
+    var = {'CMAKE_SOURCE_DIR': '', 'CMAKE_CURRENT_SOURCE_DIR': 'irisgl/engine', 'JAH_IRISGL_DIR': 'irisgl'}
     pairs = SET.findall(ogre_cmake) + SET.findall(engine_cmake)
     dirs = DIRNAME.findall(engine_cmake)
     for _ in range(8):   # a value names others: resolve until nothing moves
@@ -179,7 +179,7 @@ def self_test():
         bad.append('a missing seam did not red')
     # THE STAGING, RESOLVED: the engine's own forms (a fork folder by the media root's DIRECTORY, an engine folder, a
     # sub-folder of a set variable) resolve; a variable no set() line defines is unresolved, and unresolved reds
-    ogre = 'set(OGRE_NEXT_SOURCE "${CMAKE_SOURCE_DIR}/irisgl/thirdparty/ogre-next"\n' \
+    ogre = 'set(OGRE_NEXT_SOURCE "${JAH_IRISGL_DIR}/thirdparty/ogre-next"\n' \
            'set(OGRE_NEXT_HLMS_SOURCE_DIR "${OGRE_NEXT_SOURCE}/Samples/Media/Hlms")\n'
     eng = 'get_filename_component(_ogre_media_root "${OGRE_NEXT_HLMS_SOURCE_DIR}" DIRECTORY)\n' \
           'set(OGRE_NEXT_IBL_MEDIA_DIR "${_ogre_media_root}/Compute/Algorithms/IBL")\n' \
@@ -205,7 +205,7 @@ def self_test():
     # none of them and reds at its floor; the same tree with one staged file in place reads it
     with tempfile.TemporaryDirectory(prefix='ray-seam-') as t:
         os.makedirs(os.path.join(t, 'irisgl', 'engine', 'src'))
-        os.makedirs(os.path.join(t, 'cmake'))
+        os.makedirs(os.path.join(t, 'irisgl', 'cmake'))
         open(os.path.join(t, ENGINE_CMAKE), 'w').write(eng.replace('"${OGRE_NEXT_NEW_DIR}"', '"${OGRE_NEXT_IBL_MEDIA_DIR}"'))
         open(os.path.join(t, OGRE_CMAKE), 'w').write(ogre)
         _, counts, _ = read_tree(t)

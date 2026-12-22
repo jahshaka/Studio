@@ -46,19 +46,28 @@ APP_BOOTS, ENGINE_BOOTS = ("app-off", "app-on"), ("engine-off", "engine-on")
 
 
 def cold_rows(build):
-    """The rows of <build>/tests/test-cold-rows.txt (each primes its own cold cache)."""
+    """{row: its directory} of <build>/tests/test-cold-rows.txt (each primes its own cold cache)."""
     try:
         with open(os.path.join(build, "tests", "test-cold-rows.txt"), errors="replace") as f:
-            return {ln.split("\t", 1)[0] for ln in f if ln.strip()}
+            return {ln.split("\t")[0]: (ln.rstrip("\n").split("\t") + [""])[1] for ln in f if ln.strip()}
     except OSError:
-        return set()
+        return {}
+
+
+def boots_app(bd, rows, doc, boots):
+    """True when a warm-up of `boots` for `rows` boots the app: an app boot, or a cold row the engine's suite did not register
+    (its directory is not under tests/irisgl: warm-app-cache.sh's own rule); the listing unread: yes."""
+    if boots is None or any(b in APP_BOOTS for b in boots):
+        return True
+    cold = cold_rows(bd) if "cold-on" in boots else {}
+    return any("/tests/irisgl/" not in cold[r] + "/" for r in (cold_of(bd, rows, doc) if cold else ()))
 
 
 def cold_of(build, rows, doc):
     """The COLD rows a run of `rows` reaches - each row and every row ctest runs with it - sorted: the only ones its cold-on
     boot primes (REDS-C2: a hold of one row primed all 37, ~4 min of card)."""
     pulls = row_targets.pulls(doc)
-    return sorted(cold_rows(build) & (set(rows) | {m for r in rows for m in pulls.get(r, ())}))
+    return sorted(set(cold_rows(build)) & (set(rows) | {m for r in rows for m in pulls.get(r, ())}))
 
 
 def row_boots(build, doc=None):
@@ -149,20 +158,22 @@ def build_of(cmd, cwd):
 def build_first(cmd, cwd):
     """THE WARM-UP's BUILD, BEFORE THE CARD's HOLD (the lead's ruling 27 (b), FINAL-READ-641a4a2b9.md R1: the warm-up rig.sh
     asks inside its hold built its binaries there - a build place asked, on a full box WAITED for, with the card held and idle):
-    when the rows of `cmd` need any boot, the binaries warm-app-cache.sh keys on and boots - the app, jahlab - are built here
+    when the rows of `cmd` need any boot, what warm-app-cache.sh keys on (jahlab, the startup pass's generated id) and boots
+    (jahlab, and the app when an app boot is due) is built here
     (row_targets.ensure, under the box's place), and the warm-up inside the hold is told so (JAH_BUILT_FIRST: it builds
     nothing). rc 0 built or nothing to build, 2 a build failed."""
-    bd, rows, _, boots = needs(cmd, cwd)
+    bd, rows, doc, boots = needs(cmd, cwd)
     if bd is None:   # (a command that names no row: warm()'s branch - it warms both pairs at build_of's build, so their
         # binaries are built HERE, never booted stale under JAH_BUILT_FIRST: SERVER-UPG-7's FINAL-READ-e0d94e83e)
         bd = build_of(cmd, cwd)
         boots = APP_BOOTS + ENGINE_BOOTS if bd else ()
     if boots == ():
         return 0
-    exes = [e for e in (os.path.join(bd, "bin", "Jahshaka"), os.path.join(bd, "bin", "jahlab")) if os.path.exists(e)]
+    names = (["Jahshaka"] if boots_app(bd, rows, doc, boots) else []) + ["jahlab"]
+    exes = [e for e in (os.path.join(bd, "bin", n) for n in names) if os.path.exists(e)]
     if not exes:   # (none there: nothing of this build to check - the warm-up says what it lacks, as before)
         return 0
-    ok, lines = row_targets.ensure(exes, cwd)
+    ok, lines = row_targets.ensure(exes + [os.path.join(bd, "generated", "jah_startup_pass_id.h")], cwd)
     for ln in lines:
         print(f"rig.sh: the warm-up's binaries, before the hold - {ln}", flush=True)
     return 0 if ok else 2

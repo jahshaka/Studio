@@ -4,10 +4,10 @@
 #
 # D6-FORK-TOOLING (audit V2-D F11): irisgl/scripts/build-ogre.sh records in
 # `<install>/BUILT_FROM` the fork commit it built (+ `dirty`, + `buildsettings
-# <sha256 of OgreBuildSettings.h>`), and cmake/OgreInstallStamp.cmake refuses a
+# <sha256 of OgreBuildSettings.h>`), and irisgl/cmake/OgreInstallStamp.cmake refuses a
 # configure whose ogre-next checkout is at another commit — the pin bump that used
 # to link the old engine's C++ against the new commit's staged media, silently.
-# cmake/IncludeOgre.cmake is the caller. This drives the SAME function in script
+# irisgl/cmake/IncludeOgre.cmake is the caller. This drives the SAME function in script
 # mode against scratch fixtures (a one-commit git repo as the checkout, a fake
 # install as the prefix) and asserts every refusal and every acceptance, then that
 # the writer (build-ogre.sh) and the caller (IncludeOgre.cmake) are still wired, and
@@ -17,7 +17,7 @@
 set -u
 
 ROOT="${1:?usage: fork_stamp.sh <source-root>}"
-MODULE="$ROOT/cmake/OgreInstallStamp.cmake"
+MODULE="$ROOT/irisgl/cmake/OgreInstallStamp.cmake"
 [ -f "$MODULE" ] || { echo "source.fork_stamp: FAIL no $MODULE"; exit 1; }
 command -v git > /dev/null && command -v cmake > /dev/null ||
     { echo "source.fork_stamp: FAIL needs git and cmake on PATH"; exit 1; }
@@ -101,8 +101,8 @@ grep -q 'echo "buildsettings ' "$ROOT/irisgl/scripts/build-ogre.sh" &&
 grep -q 'BUILT_FROM' "$ROOT/irisgl/scripts/build-ogre.sh" &&
     ok "build-ogre.sh writes BUILT_FROM with its buildsettings line" ||
     bad "build-ogre.sh no longer writes the buildsettings line OgreInstallStamp.cmake reads"
-grep -q 'jah_ogre_install_stamp_problem' "$ROOT/cmake/IncludeOgre.cmake" &&
-grep -q 'jah_ogre_install_stamp_inputs' "$ROOT/cmake/IncludeOgre.cmake" &&
+grep -q 'jah_ogre_install_stamp_problem' "$ROOT/irisgl/cmake/IncludeOgre.cmake" &&
+grep -q 'jah_ogre_install_stamp_inputs' "$ROOT/irisgl/cmake/IncludeOgre.cmake" &&
     ok "IncludeOgre.cmake refuses a stale install and re-checks when the stamp or HEAD moves" ||
     bad "IncludeOgre.cmake no longer calls the stamp check (or no longer makes it a configure input)"
 

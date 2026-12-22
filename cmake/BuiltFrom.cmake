@@ -226,7 +226,7 @@ add_custom_target(jah_built_reach
     COMMENT "BUILT_FROM: the targets a by-reach pass built (JAH_BUILT_REACH)"
     VERBATIM)
 # THE ARTEFACT MAP (the union's check above): `<target>=<its file>` for every executable and library, the out-of-`all` ones
-# included, and every custom target that names its JAH_ARTEFACT
+# included, and every custom target that names its JAH_ARTEFACT (a group: a line for each file it names)
 function(_jah_artefacts dir out)
     get_property(ts DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
     get_property(subs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
@@ -241,11 +241,13 @@ function(_jah_artefacts dir out)
             set(f "")
         endif()
         if(f)
-            string(APPEND lines "${t}=${f}\n")
             get_target_property(excluded ${t} EXCLUDE_FROM_ALL)
-            if(NOT excluded AND NOT t MATCHES "^jah_built_(from|reach)$")
-                string(APPEND lines "all=${f}\n")   # a default target's file: what `all` claims
-            endif()
+            foreach(file IN LISTS f)
+                string(APPEND lines "${t}=${file}\n")
+                if(NOT excluded AND NOT t MATCHES "^jah_built_(from|reach)$")
+                    string(APPEND lines "all=${file}\n")   # a default target's file: what `all` claims
+                endif()
+            endforeach()
         endif()
     endforeach()
     foreach(s IN LISTS subs)

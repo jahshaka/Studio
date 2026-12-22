@@ -92,7 +92,7 @@ MEDIA_VAR = '${JAHSHAKA_MEDIA_DIR}'
 # THE CMAKE READER: the tree's root and the build tree stand for themselves (a path in the build is no source).
 ROOT, BUILD = '\x00root', '\x00build'
 BASE_VARS = {'CMAKE_SOURCE_DIR': ROOT, 'PROJECT_SOURCE_DIR': ROOT, 'CMAKE_BINARY_DIR': BUILD,
-             'CMAKE_CURRENT_BINARY_DIR': BUILD, 'PROJECT_BINARY_DIR': BUILD}
+             'CMAKE_CURRENT_BINARY_DIR': BUILD, 'PROJECT_BINARY_DIR': BUILD, 'JAH_IRISGL_DIR': ROOT + '/irisgl'}
 CMAKE_PRUNE = ('.git', 'thirdparty', '.claude', 'node_modules')
 CMAKE_TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|([^\s()"]+)|([()])')
 VARREF = re.compile(r'\$\{(\w+)\}')
@@ -600,9 +600,9 @@ FAKE_CMAKE = ('get_filename_component(_ogre_media_root "${OGRE_NEXT_HLMS_SOURCE_
 FAKE = {
     CEILINGS: '# quantity ceiling\npixel.diffuse 2\ncard.direct 1\npixel.ambient_visibility 1\n',
     FOG: 'constexpr ExtraPassSlot kExtraPassSlots[] = {\n    { "jah_probe_gather", "jahProbeIrradiance" },\n};\n',
-    'cmake/IncludeOgre.cmake': (
-        'if(EXISTS "${CMAKE_SOURCE_DIR}/irisgl/thirdparty/ogre-next/CMakeLists.txt")\n'
-        '    set(_ogre_src_default "${CMAKE_SOURCE_DIR}/irisgl/thirdparty/ogre-next")\nelse()\n'
+    'irisgl/cmake/IncludeOgre.cmake': (
+        'if(EXISTS "${JAH_IRISGL_DIR}/thirdparty/ogre-next/CMakeLists.txt")\n'
+        '    set(_ogre_src_default "${JAH_IRISGL_DIR}/thirdparty/ogre-next")\nelse()\n'
         '    set(_ogre_src_default "$ENV{HOME}/Developer/engines/ogre-next")\nendif()\n'
         'set(OGRE_NEXT_SOURCE "${_ogre_src_default}" CACHE PATH "the fork (for its media)")\n'
         'set(OGRE_NEXT_HLMS_SOURCE_DIR "${OGRE_NEXT_SOURCE}/Samples/Media/Hlms")\n'

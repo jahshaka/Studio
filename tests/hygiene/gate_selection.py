@@ -409,7 +409,7 @@ def tooling_cases(gs, graph, build, inv0):
     check(gs.product_paths(["irisgl/docs/OGRE_BUILD.md", "docs/TESTING.md", "scripts/x.py", "tests/hygiene/y.py",
                             "irisgl/README.md"]) == []
           and len(gs.product_paths(["irisgl/engine/src/OgreGi.cpp", "app/content/x.obj", "CMakeLists.txt",
-                                    "cmake/IncludeOgre.cmake", "scenes/Tornado.zip", "thirdparty/qlementine/x.h",
+                                    "irisgl/cmake/IncludeOgre.cmake", "scenes/Tornado.zip", "thirdparty/qlementine/x.h",
                                     "irisgl/thirdparty/ogre-next", ".gitmodules", "newtopdir/tool.cpp"])) == 9,
           "the rule fails CLOSED: the sources, content, vendored code, build files AND a new top-level directory "
           "nobody classified are product; docs, scripts and tests are not")

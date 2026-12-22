@@ -108,7 +108,7 @@ if(UNIX AND NOT APPLE)
     add_link_options(-rdynamic)
 endif()
 
-set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
+set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake ${CMAKE_CURRENT_SOURCE_DIR}/irisgl/cmake)
 
 # ThreadSanitizer: the race lane (deep audit 2026-09, area 3 finding 4).
 #
@@ -195,11 +195,8 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 set_property(GLOBAL PROPERTY AUTOGEN_TARGETS_FOLDER AutoMocFolder)
 
-# Ogre-Next must be resolved BEFORE irisgl is added: the document library now
-# owns the scene graph (SPECS/SCENEGRAPH_SPEC.md D2) and its one Ogre-private
-# translation unit — irisgl/document/scenegraph/nodegraph.cpp — links OgreNext.
-# Nothing else changes: this file only defines the OgreNext INTERFACE target and
-# the media/plugin paths.
+# Ogre-Next is resolved (irisgl/cmake/IncludeOgre.cmake) BEFORE irisgl is added, in this scope: irisgl's engine links the
+# OgreNext INTERFACE target it defines, and the media and plugin paths it sets are read here and by tests/ as well.
 include(IncludeOgre)
 
 # ---- CCACHE ACROSS TREES (SPEED-CPU, perf audit B2) --------------------------
@@ -956,11 +953,7 @@ if(NOT _jah_engine_version STREQUAL JAHSHAKA_ENGINE_REQUIRED)
                         "Studio is built for ${JAHSHAKA_ENGINE_REQUIRED} (JAHSHAKA_ENGINE_REQUIRED)")
 endif()
 
-# The engine abstraction lives in the IrisGL repo (owner decision 2026-08-30:
-# Studio = the app; IrisGL = document + engine). It stays a separate library —
-# the document never links it — and keeps build-linux/engine as its binary dir
-# so test and tooling paths are unchanged.
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/irisgl/engine ${CMAKE_CURRENT_BINARY_DIR}/engine)
+# (the engine itself, JahshakaEngine, is irisgl's: its CMakeLists.txt adds it, at build-linux/engine)
 if(JAH_COVERAGE)   # (THE COVERAGE BUILD, the option's block above: the engine's own sources alone carry the counters)
     target_compile_options(JahshakaEngine PRIVATE --coverage -fprofile-update=atomic)
 endif()
