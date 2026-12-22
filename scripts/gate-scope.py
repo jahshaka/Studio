@@ -2472,7 +2472,9 @@ class Selection:
 
     def names_anywhere(self, token):
         """Whether any build file of THIS tree still names the token (a fixture, a target, a
-        row registered under a variable the inventory cannot see)."""
+        row registered under a variable the inventory cannot see): a whole name, never a part of one.
+        The text is read ONCE per selection into an index, name -> where it starts; a token with other characters
+        in it (`a+b`) is looked for only where its first name stands."""
         if not hasattr(self, "_all_cmake"):
             texts = []
             for dp, dns, fs in os.walk(ROOT):
@@ -2482,7 +2484,14 @@ class Selection:
                         try: texts.append(open(os.path.join(dp, f), errors="replace").read())
                         except OSError: pass
             self._all_cmake = "\n".join(texts)
-        return re.search(r"(?<![\w.\-])" + re.escape(token) + r"(?![\w.\-])", self._all_cmake) is not None
+            self._cmake_names = {}
+            for m in re.finditer(r"[\w.\-]+", self._all_cmake):
+                self._cmake_names.setdefault(m.group(), []).append(m.start())
+        rx = re.compile(r"(?<![\w.\-])" + re.escape(token) + r"(?![\w.\-])")
+        first = re.search(r"[\w.\-]+", token)
+        if first is None: return rx.search(self._all_cmake) is not None      # no name in it: nothing to look up
+        return any(rx.match(self._all_cmake, at - first.start()) for at in self._cmake_names.get(first.group(), ())
+                   if at >= first.start())
 
     def cmake_command(self, p, d, name, args, fn, changed_text, whole, tag, notes, depth=0, line=None):
         """Resolve one changed CMake command to what it names. True when something owned it."""
