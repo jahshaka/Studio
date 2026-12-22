@@ -88,14 +88,16 @@ def card_split(args):
     C1, THE ENGINE GATE): its build phase builds ONLY those targets (then its rows' own), never the whole default build; refused
     with an empty or `-` value, as a build job's `--targets` (build_targets)."""
     a, short, targets = list(args or []), None, []
-    if a[:1] == ["--short"]:
-        if len(a) < 2 or not a[1].isdigit() or not 1 <= int(a[1]) <= SHORT_MAX:
-            raise ValueError(f"--short takes 1-{SHORT_MAX} seconds")
-        short, a = int(a[1]), a[2:]
-    if a[:1] == ["--targets"]:
-        if len(a) < 2 or not a[1].strip() or a[1].startswith("-"):
-            raise ValueError("--targets takes <target>[,<target>...]")
-        targets, a = [t for t in a[1].split(",") if t.strip()], a[2:]
+    while a[:1] in (["--short"], ["--targets"]):   # (either order)
+        if a[0] == "--short":
+            if len(a) < 2 or not a[1].isdigit() or not 1 <= int(a[1]) <= SHORT_MAX:
+                raise ValueError(f"--short takes 1-{SHORT_MAX} seconds")
+            short = int(a[1])
+        else:
+            targets = [] if len(a) < 2 or a[1].startswith("-") else [t for t in a[1].split(",") if t.strip()]
+            if not targets:
+                raise ValueError("--targets takes <target>[,<target>...]")
+        a = a[2:]
     if a[:1] == ["--"]:
         a = a[1:]
     return Card(short, a, targets)

@@ -23,7 +23,7 @@ to its directory's subsystem. A fork pin bump selects by the FORK DIFF'S reach (
 never by a special case elsewhere; tests/hygiene/gate_selection_cases.json replays the cases that taught them.
 EVERY source.* LINT ROW rides every non-empty diff (lint_rows): the reach adds rows, it never drops the lints.
 """
-import argparse, json, os, re, subprocess, sys, collections, time
+import argparse, glob, itertools, json, os, re, subprocess, sys, collections, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate_graph                                   # noqa: E402  the build graph, symbols, CMake
@@ -452,7 +452,7 @@ AREA_RULES = [
     # (src/services/worldmodes.) names at the ranges before the move — the same reach, ahead of the irisgl/document rules
     (r"^irisgl/document/scenegraph/worldmodes\.", ["hdr", "ssr", "looks", "*picture"], []),
     # THE LAB (LAB-1; the merge read's F2): a jahlab change reaches the lab's rows
-    (r"^(irisgl|scripts|tests)/lab/", ["lab"], []),   # (irisgl/lab: jahlab's home since WORKSPACE-CLEANUP 4B.4)
+    (r"^(irisgl|scripts|tests|irisgl/tests)/lab/", ["lab"], []),   # (irisgl/lab: jahlab's home since WORKSPACE-CLEANUP 4B.4)
     (r"^irisgl/document/(physics|animation)/",
      ["document", "skeletal", "avatar", "particles", "player", "cameras", "samples",
       "*headless-scripts"], ["node", "anim", "avatar", "player", "scene"]),
@@ -596,7 +596,7 @@ AREA_RULES = [
 # A TOOLING-ONLY DIFF SELECTS NO PRODUCT ROW: a diff with no product path (NON_PRODUCT lists what is NOT a product input;
 # every other path is, a new top-level directory included — the rule fails closed) takes the hygiene and tooling rows,
 # the rows that run its files and the rows whose declaration changed; never an app or compiled product row.
-NON_PRODUCT = re.compile(r"^(scripts/|tests/|docs/|testing/|\.claude/|irisgl/docs/)|\.md$")
+NON_PRODUCT = re.compile(r"^(scripts/|(irisgl/)?tests/|docs/|testing/|\.claude/|irisgl/docs/)|\.md$")
 TOOLING_OWN = re.compile(r"^(scripts/|tests/(hygiene|tooling)/|testing/)")
 def fork_lines(f):
     """[(pattern, tokens | "none")] — the FIRST FORK_COMPONENTS line a changed fork file matches (the lines run specific ->
@@ -625,7 +625,7 @@ def product_paths(paths):
 # judged by itself - the lead's util.six_served_from loads the TREE's copy of this file, the second engineer's review). Anything else - src/**, media/**, cmake/**, any CMakeLists.txt or *.cmake, the irisgl gitlink (a pin), a
 # new top-level directory, a path this list does not name - REACHES them: the six run. (A .md counts only at the top level or
 # under the docs: one under src/ may be compiled in - src/scripting/claude/skills/*.md.)
-SIX_SERVABLE = re.compile(r"^(docs/|irisgl/docs/|testing/|\.claude/|tests/|scripts/)|^[^/]+\.md$")
+SIX_SERVABLE = re.compile(r"^(docs/|irisgl/docs/|testing/|\.claude/|(irisgl/)?tests/|scripts/)|^[^/]+\.md$")
 SIX_RUNNERS = re.compile(r"^scripts/(gpu-exclusive\.sh|display-guard\.sh|gate_runlog\.py|gate-scope\.py|gate_graph\.py|rig\.sh)$")
 BUILD_FILE = re.compile(r"(^|/)CMakeLists\.txt$|\.cmake$")
 
@@ -651,17 +651,31 @@ def six_inputs(paths):
 ALWAYS_ON_CODE = ["api.contract"]   # (app.startup_quiet, its pair, was archived by TEST-CUT-1)
 # the Studio paths that sit on the subsystem table (their AREA_RULES line is their whole reach — no build graph)
 STUDIO_TABLE_PATHS = (r"^src/services/worldmodes\.", r"^irisgl/document/scenegraph/worldmodes\.")
-HARNESS_PATHS = re.compile(r"^(tests/support/|tests/CMakeLists\.txt$|tests/cmake/)")
+HARNESS_PATHS = re.compile(r"^(irisgl/)?tests/(support/|CMakeLists\.txt$|cmake/)")
 # THE TOOLING ROWS ARE THE TOOLS' (TESTING-SPEED-A item 5): the `hygiene` and `tooling` labelled rows (the lints, the
 # selector's and the judge's own suites, pool.runner) are selected by a change under these paths ONLY — never by a
 # product path (the builder's self-audit runs the hygiene label in the lane; a product merge does not re-run it)
-TOOLING_PATHS = re.compile(r"^(scripts/|testing/|tests/hygiene/|tests/support/|"
-                           r"tests/CMakeLists\.txt$|tests/cmake/|\.claude/)")
+TOOLING_PATHS = re.compile(r"^(scripts/|testing/|tests/hygiene/|(irisgl/)?tests/(support/|CMakeLists\.txt$|cmake/)|"
+                           r"\.claude/)")
 TOOLING_LABELS = {"hygiene", "tooling"}
 # A ROW THAT MEASURES (label `measure`: a timing, soak, churn or scale row) is never selected: it runs at the sprint's
 # ship only (DOCS/PROCESS.md, Testing). A `long` row - a sanitizer twin whose laws are its plain row's (source.testing_rules
 # R17) - runs only in the stage-close full job (TEST-COST-1 stage C): its plain twin carries its laws at every landing.
 NEVER_SELECTED = {"measure", "long"}
+
+
+# A TEST DIRECTORY IS A FOLDER OF EITHER SUITE (WORKSPACE-CLEANUP 4B.5; STEP-4B-DESIGN-4B.2 D6): Studio's tests/<d> or the
+# engine suite's irisgl/tests/<d>. THE SUBSYSTEM is <d>, the same name in both.
+ENGINE_VERSION = "irisgl/engine/include/jahshaka/engine/Version.h"
+
+
+def is_test(p):
+    return p.startswith(("tests/", "irisgl/tests/"))
+
+
+def suite_rel(p):
+    """A path of the engine suite as its Studio twin's (irisgl/tests/gi/x -> tests/gi/x); any other path as it is."""
+    return p[len("irisgl/"):] if p.startswith("irisgl/tests/") else p
 
 
 def sh(cmd, cwd=None):
@@ -896,10 +910,10 @@ def load_inventory(build):
                 break
             n = nodes[n["parent"]]
         def _in_test_dir(f):
-            r = _rel_to_root(os.path.dirname(f)).split(os.sep)
-            return len(r) >= 2 and r[0] == "tests"
+            r = suite_rel(_rel_to_root(os.path.dirname(f)) + "/").strip("/").split(os.sep)
+            return len(r) >= 2 and r[0] == "tests" and r[1] not in ("cmake", "support")   # (the macros' home)
         cm = next((f for f in frames if _in_test_dir(f)), frames[0] if frames else ROOT)
-        d = _rel_to_root(os.path.dirname(cm))          # tests/<dir>
+        d = _rel_to_root(os.path.dirname(cm))          # tests/<dir> or irisgl/tests/<dir>
         cmd = t.get("command", [])   # absent for a not-yet-built executable (partial build dir)
         props = {p["name"]: p["value"] for p in t.get("properties", [])}
         # THE SCRIPTS A ROW RUNS: the --script argument, and every argument that is a file of the
@@ -941,7 +955,7 @@ def load_inventory(build):
                     arms[cmd[k + 1]] = os.path.normpath(cmd[k + 2])
         inv[t["name"]] = {
             "pool": pool, "arms": arms,
-            "dir": d.split("/")[-1] if d.startswith("tests") else d,
+            "dir": d.split("/")[-1] if suite_rel(d + "/").startswith("tests") else d,
             "reldir": d,
             "cmd": [os.path.normpath(c) if os.path.isabs(c) else c for c in cmd],
             "app": any(c.endswith("bin/Jahshaka") for c in cmd),
@@ -1472,7 +1486,7 @@ class Selection:
         that has one) — and it selects THE SUBSYSTEM OF ITS DIRECTORY by AREA_RULES (the nearest parent directory a rule
         matches), NEVER the whole tier."""
         # the reason is recorded WITH ITS OUTCOME (TOOLING-2: master_check prints it — "its directory's rows" or NOTHING)
-        parts = p.split("/")
+        parts = suite_rel(p).split("/")
         if parts[:2] == ["tests", "lanes"] and len(parts) > 3:
             parts = ["tests"] + parts[2:]      # tests/lanes/<LANE>/: the lane's own directory
         if parts[0] == "tests" and len(parts) > 2 and parts[1] in self.by_dir:
@@ -1506,7 +1520,7 @@ class Selection:
         why = f"{p}: a law helper - its importers' rows"
         hit = self.argv_rows(p, why)
         importers = []
-        for dp, _, fs in os.walk(os.path.join(ROOT, "tests")):
+        for dp, _, fs in itertools.chain(*(os.walk(os.path.join(ROOT, t)) for t in ("tests", "irisgl/tests"))):
             for f in fs:
                 if not f.endswith((".py", ".sh", ".js", ".js.in", ".cpp", ".h", ".txt")) or f == name:
                     continue
@@ -1517,7 +1531,7 @@ class Selection:
                     continue
                 if re.search(r"\b" + re.escape(mod) + r"\b", text):
                     importers.append(os.path.relpath(full, ROOT))
-        importers = [x for x in sorted(importers) if not x.startswith("tests/support/") or LAW_HELPER.match(x)]
+        importers = [x for x in sorted(importers) if not suite_rel(x).startswith("tests/support/") or LAW_HELPER.match(x)]
         before = set(self.selected)
         seen = self.__dict__.setdefault("_law_seen", set())
         seen.add(p)
@@ -1644,6 +1658,11 @@ class Selection:
             r = self.rules_for(p, tag)
             self.rationale.append((p, f"the subsystem table (a Studio line): {r}"))
             return
+        if p == ENGINE_VERSION and self.graph is not None and not self.graph.includers(os.path.join(ROOT, p)):
+            # THE ENGINE's VERSION, READ BY NO SOURCE (Studio's configure and source.engine_version read its text): the lints
+            self.expand(["hygiene"], [], f"{tag}: the engine's version, included by no source")
+            if depth == 0: self.rationale.append((p, "the engine's version, included by no source → the source lints"))
+            return
         if p.startswith("irisgl/engine/") and not is_cmake:
             # THE SUBSYSTEM TABLE (TESTING-SPEED-A item 4): engine code and media are selected by the table only
             if is_cxx and self.revs.base and depth == 0:
@@ -1680,7 +1699,7 @@ class Selection:
         # A DATA FILE OUTSIDE tests/ that tests load by name (app/content/primitives/cube.obj, read
         # by seven gi/atom tests): the test sources that name it are reached paths (the Fable read,
         # small item a) — a runtime read is no build edge
-        if (not is_cxx and not p.startswith(("tests/", "docs/", "scripts/", ".")) and not p.endswith(".md")
+        if (not is_cxx and not p.startswith(("tests/", "irisgl/tests/", "docs/", "scripts/", ".")) and not p.endswith(".md")
                 and depth == 0):
             users = [u for u in self.naming_tests(os.path.basename(p)) if u.endswith(CXX_EXT + (".js", ".js.in", ".sh"))]
             for u in users: self.path(u, 1, via=f"loads {os.path.basename(p)}")
@@ -1688,7 +1707,7 @@ class Selection:
 
         # a build input that is not C/C++ (a .ui form, a .qrc, a shader the build compiles into
         # SPIR-V) is the graph's too; runtime data (engine media, scenes) is not in it
-        graph_input = (not is_cxx and self.graph is not None and not p.startswith("tests/")
+        graph_input = (not is_cxx and self.graph is not None and not is_test(p)
                        and "/media/" not in p and self.graph.known(os.path.join(ROOT, p))
                        and bool(self.graph.reach(os.path.join(ROOT, p))))
         if is_cxx and self.revs.base and depth == 0 and self._deleted(p):
@@ -1729,9 +1748,9 @@ class Selection:
             if g is not None:
                 n_exe, app = g
                 notes.append(f"graph: {n_exe} executable(s)" + (" incl. the app" if app else ""))
-                r = self.rules_for(p, tag, kinds={"app", "other"}) if not p.startswith("tests/") else None
+                r = self.rules_for(p, tag, kinds={"app", "other"}) if not is_test(p) else None
                 if r: notes.append(r + " (app/other rows)")
-                elif app and not p.startswith("tests/"):
+                elif app and not is_test(p):
                     self.expand(["*app-rows"], [], f"{tag}: the app relinked and no rule narrows it")
                     notes.append("the app relinked, no rule narrows it → every app row")
                 if depth == 0: self.rationale.append((p, "; ".join(notes)))
@@ -1741,7 +1760,7 @@ class Selection:
                 # no graph (an unbuilt dir): the tests CMake files that list this source, as before
                 for d, files in cmake_src_refs().items():
                     if p in files: self.add(self.by_dir.get(d, []), f"{tag}: compiled into tests/{d}")
-        if p.startswith("tests/"):
+        if is_test(p):
             self.tests_path(p, tag, notes, hit_argv)
             if depth == 0: self.rationale.append((p, "; ".join(notes) or "fallback"))
             return
@@ -1818,7 +1837,7 @@ class Selection:
         return bool(a) and not b
 
     def tests_path(self, p, tag, notes, hit_argv):
-        parts = p.split("/")
+        parts = suite_rel(p).split("/")
         d = parts[1] if len(parts) > 2 else ""
         if d == "lanes" and len(parts) > 3:
             d = parts[2]                       # tests/lanes/<LANE>/: the lane's own rows (their dir is <LANE>)
@@ -1850,12 +1869,15 @@ class Selection:
         self._fallback(p, tag, notes, "no suite owns this tests/ path")
 
     def naming_tests(self, fname):
-        try:
-            r = subprocess.run(["git", "grep", "-l", "-F", fname, "--", "tests"], cwd=ROOT,
-                               capture_output=True, text=True)
-        except OSError:
-            return []
-        return [f for f in r.stdout.split() if not f.endswith(fname)]
+        out = []
+        for top in ("", "irisgl/"):   # (each repo its own grep: a submodule's files are not the superproject's)
+            try:
+                r = subprocess.run(["git", "grep", "-l", "-F", fname, "--", "tests"], cwd=os.path.join(ROOT, top),
+                                   capture_output=True, text=True)
+            except OSError:
+                continue
+            out += [top + f for f in r.stdout.split() if not f.endswith(fname)]
+        return out
 
     # An identifier named by more files than this is too common to select by (a member called
     # `bound` or `positions`): the header then selects every includer, the graph's answer.
@@ -2021,11 +2043,11 @@ class Selection:
         """A build file, read by what its CHANGED commands name (see cmake_command)."""
         notes = []
         d = os.path.dirname(p)
-        parts = p.split("/")
+        parts = suite_rel(p).split("/")
         if not self.revs.base:
             # --files: no diff to read. A test dir's CMakeLists registers its dir's rows; any
             # other build file cannot be resolved without its diff.
-            if p.startswith("tests/") and len(parts) == 3 and parts[1] in self.by_dir:
+            if is_test(p) and len(parts) == 3 and parts[1] in self.by_dir:
                 self.add(self.by_dir[parts[1]], f"{tag}: tests/{parts[1]} registration")
                 if depth == 0: self.rationale.append((p, f"tests/{parts[1]}'s registration → its rows"))
                 return
@@ -2186,7 +2208,7 @@ class Selection:
                          + (f"the subsystems of {len(got)} named file(s)" if got else "every engine fixture"))
             unresolved = []
         if unresolved:
-            parts = p.split("/")
+            parts = suite_rel(p).split("/")
             if parts[0] == "tests" and len(parts) == 3 and parts[1] in self.by_dir and parts[2] == "CMakeLists.txt":
                 # a test directory's own build file: its commands build and register that directory's rows only
                 self._fallback(p, tag, notes, f"CMake command(s) that name nothing a suite owns: {', '.join(unresolved)}")
@@ -2578,7 +2600,7 @@ class Selection:
             for tgt in calls:
                 if self.graph and tgt in self.graph.targets:
                     self.target_changed(tgt, f"{tag}: {helper}({tgt})", notes)
-            if via or calls or p.startswith("tests/"):
+            if via or calls or is_test(p):
                 notes.append(f"{helper}() called on {len(calls)} target(s)")
                 got = True
         if name in self._STRUCTURAL and (fn or got):
@@ -2792,13 +2814,13 @@ class Selection:
         """A setting at directory scope of <under> (step 7): every target compiled under it; a top-level directory (the
         root, cmake/, tests/, irisgl/) or a setting that reaches no row is the whole tier, said."""
         under = under or "."
-        if under in (".", "cmake", "tests", "irisgl", "irisgl/cmake") or p.startswith("cmake/"):
+        if under in (".", "cmake", "tests", "irisgl", "irisgl/cmake", "irisgl/tests") or p.startswith("cmake/"):
             self.full_tier.append(f"{tag}: {name}() at directory scope of {under} reaches every target under it")
-        elif under.startswith("tests/"):
+        elif is_test(under):
             # a test directory's rows and the executables built under it; reaching none, the whole tier (TOOLING-3 item 2:
             # the tests/ branch had no "reaches nothing" rule)
             tok = self._reach_begin()
-            dd = under.split("/")[1]
+            dd = suite_rel(under).split("/")[1]
             self.add(self.by_dir.get(dd, []), f"{tag}: {name}() at directory scope of {under}")
             self.exes_under(under, tag)
             cap, tiered = self._reach_end(tok)
@@ -3139,7 +3161,7 @@ class Selection:
         if not hasattr(self, "_cmake_texts"):
             self._cmake_texts = []
             for top in ("CMakeLists.txt", "cmake", "tests", "irisgl/CMakeLists.txt", "irisgl/cmake",
-                        "irisgl/engine", "src"):
+                        "irisgl/engine", "irisgl/tests", "src"):
                 full = os.path.join(ROOT, top)
                 if os.path.isfile(full):
                     self._cmake_texts.append(open(full, errors="replace").read()); continue
@@ -3237,12 +3259,13 @@ def _block_spans(parsed):
 def cmake_src_refs():
     """tests/<dir> -> src/irisgl files its CMakeLists compiles (the no-graph fallback only)."""
     refs = collections.defaultdict(set)
-    tests = os.path.join(ROOT, "tests")
-    for d in os.listdir(tests):
-        cm = os.path.join(tests, d, "CMakeLists.txt")
-        if not os.path.exists(cm): continue
-        for m in re.finditer(r"\$\{CMAKE_SOURCE_DIR\}/((?:src|irisgl)/[A-Za-z0-9_/.\-]+)", open(cm).read()):
+    for cm in sorted(glob.glob(os.path.join(ROOT, "tests", "*", "CMakeLists.txt"))
+                     + glob.glob(os.path.join(ROOT, "irisgl", "tests", "*", "CMakeLists.txt"))):
+        d, text = os.path.basename(os.path.dirname(cm)), open(cm).read()
+        for m in re.finditer(r"\$\{CMAKE_SOURCE_DIR\}/((?:src|irisgl)/[A-Za-z0-9_/.\-]+)", text):
             refs[d].add(m.group(1))
+        for m in re.finditer(r"\$\{JAH_IRISGL_DIR\}/([A-Za-z0-9_/.\-]+)", text):   # (the engine suite's root: D1)
+            refs[d].add("irisgl/" + m.group(1))
     return refs
 
 
@@ -3250,7 +3273,10 @@ def script_test_dir(script, build):
     """The tests/<dir> a script lives in - under the build tree (a configured script) or the source tree - else None."""
     s = os.path.realpath(script)
     for root in ([build] if build else []) + [ROOT]:
-        parts = os.path.relpath(s, os.path.realpath(root)).split(os.sep)
+        rel = os.path.relpath(s, os.path.realpath(root))
+        if rel.startswith("tests/irisgl/"):                # the engine suite's binary directory: <build>/tests/irisgl/<dir>
+            rel = "tests/" + rel[len("tests/irisgl/"):]
+        parts = suite_rel(rel).split(os.sep)
         if parts[0] == "tests" and len(parts) > 2:
             return parts[1]
     return None
@@ -3261,8 +3287,7 @@ def header_included_by_dir(name, d):
     pat = re.compile(r'^\s*#\s*include\s*[<"](?:[^">]*/)?' + re.escape(name) + r'[">]', re.M)
     rel = d.split("tests/", 1)[1] if "tests/" in d else d
     if not rel or rel.startswith(".."): return False
-    root = os.path.join(ROOT, "tests", rel)
-    for dirpath, _, files in os.walk(root):
+    for dirpath, _, files in itertools.chain(*(os.walk(os.path.join(ROOT, t, rel)) for t in ("tests", "irisgl/tests"))):
         for f in files:
             if f.endswith((".cpp", ".h", ".hpp")):
                 try:
@@ -3352,11 +3377,12 @@ def select(paths, rng, build, graph=None, inv=None, quiet_graph=False):
 # THE PLUMBING, BY NAME (the stage-1 audit's finding 3, the lead's ruling: only the runners, the home, the warm-up and the
 # CMake helpers collapse; a LAW helper - rise_law.py, owed_rows.py, any module a row's law imports -
 # reaches every row that imports it, by import: LAW_HELPER_IMPORTERS below)
-SHARED_HARNESS = re.compile(r"^(tests/support/(fresh_home\.sh|run_pool\.py|samepath\.sh|test_boot\.cmake|warm_app_boot\.sh|"
-                            r"warm_cold_rows\.sh|warm_tier\.js|shadercache_check\.py)$|tests/cmake/|tests/CMakeLists\.txt$|"
+SHARED_HARNESS = re.compile(r"^((irisgl/)?tests/support/(fresh_home\.sh|run_pool\.py|samepath\.sh|test_boot\.cmake|warm_app_boot\.sh|"
+                            r"warm_cold_rows\.sh|warm_tier\.js|shadercache_check\.py)$|"
+                            r"(irisgl/)?tests/cmake/|(irisgl/)?tests/CMakeLists\.txt$|"
                             r"scripts/(gpu-exclusive\.sh|warm-app-cache\.sh|gate_runlog\.py|kernel_xid\.py|row-env\.sh)$)")
 # A LAW HELPER: a non-compiled file of tests/support/ outside the plumbing (its rows are its importers')
-LAW_HELPER = re.compile(r"^tests/support/[^/]+\.(py|sh|js)$")
+LAW_HELPER = re.compile(r"^(irisgl/)?tests/support/[^/]+\.(py|sh|js)$")
 # THE CLASSES (the harness paths a row runs through; read from its registration): the pick is per class
 HARNESS_CLASSES = ("app", "selftest", "vr", "engine", "jahlab", "cold", "seed", "pool", "cpu")
 

@@ -15,7 +15,7 @@ service holds no state outside it: a crash leaves a job in running/, the next st
 it had spawned, recorded with its start time, has ended - an event, its pidfd).
 
   jobd.py submit <tree> build|test|six [--fixes <red>] [args...] | land [--fixes <seq>] | card [--fixes <red>] [--short <s>]
-                           -- <cmd...> | full     writes pending/<id>.json, wakes the service, prints the id (exit 3: the
+                           [--targets a,b] -- <cmd...> | full     writes pending/<id>.json, wakes the service, prints the id (exit 3: the
                            service is not running - nothing written); `--fixes`: A RED's FIXER, first in its worker's queue
   jobd.py wait <id>        until done/<id>.result exists (inotify; a restart of the service never ends it), prints it
   jobd.py result <id>      prints the result file           jobd.py status    the spool and the service
@@ -58,9 +58,9 @@ a ctest on a tree whose history lacks Studio d4f053aac (the per-chunk junit) is 
 inventory's names, then jobs.full_plan's SLICES on the card worker - each `spec.sh test <SPEC> <args>`, the card worker given to
 every waiting card job between two - judged by jobs.full_verdict; `full-step end` writes the long record `sprint.sh push` reads.
 `land` (S2, the LANE submits it): `queue.sh land-step <step>` in jobs.LAND_STEPS' order (the dry-run's objections REFUSED by
-their class; rebase; the trunk's six; --code --whole; the check; spec.sh land; the warm-up), each judged by jobs.land_turn, then
+their class; rebase; --code --whole; the check; spec.sh land; the warm-up), each judged by jobs.land_turn, then
 its `end` (the lane back at its tips at submit unless it landed; the landing record); THE LANDING held for the whole job, the
-build worker for its --code --whole, the card worker for the trunk's six and the check. A TERM (systemctl --user stop): no new job;
+build worker for its --code --whole, the card worker for the check. A TERM (systemctl --user stop): no new job;
 a running test asked `spec.sh stop` (its next row boundary, never mid-row) and re-queued (a landing not yet at `spec.sh land`: its
 lane put back first); every running job waited for; then the service exits. It never kills anything."""
 import ctypes

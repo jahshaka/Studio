@@ -35,7 +35,7 @@ GATE = os.path.join('src', 'app', 'shaderbuildgate.cpp')
 VIEWPORT = os.path.join('src', 'viewport', 'enginesceneviewport.cpp')
 LAB = os.path.join('irisgl', 'lab', 'labsession.cpp')
 ALLOWED = {GATE, VIEWPORT, LAB}
-WALKED = ('src', os.path.join('irisgl', 'lab'))   # Studio's src/ and jahlab's home (WORKSPACE-CLEANUP 4B.4)
+WALKED = ('src', os.path.join('irisgl', 'lab'), os.path.join('irisgl', 'referee'))   # Studio's src/, jahlab's home and the referee's laws (WORKSPACE-CLEANUP 4B.4, 4B.5)
 
 
 def strip_comments(text):
@@ -105,6 +105,7 @@ def control():
     gate_ok = frame + guard + tail
     cases = [
         ('a third setter', {GATE: gate_ok, 'src/ui/x.cpp': 'void f(E &e) { e.setFramePace(FramePace::Streaming); }'}, True),
+        ('a setter in the referee\'s laws', {GATE: gate_ok, 'irisgl/referee/x.h': 'void f(E &e) { e.setFramePace(FramePace::Streaming); }'}, True),
         ('a bare frame in the gate', {GATE: gate_ok + 'void g(E &e) { e.renderOneFrame(); }'}, True),
         ('a gate that never gives the pace back', {GATE: frame + tail}, True),
         ('a gate with a Complete tail',

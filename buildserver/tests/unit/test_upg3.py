@@ -75,7 +75,9 @@ class ACardJobBuildsFirst(Svc):
         self.assertEqual(self.built(["--short", "30", "--targets", "engine_suite,jahlab", "--", "python3", "x.py"]),
                          [["--targets", "engine_suite,jahlab"]])
         self.assertEqual(jobs.card_split(["--targets", "a,b", "--", "ctest"]), jobs.Card(None, ["ctest"], ["a", "b"]))
-        for bad in (["--targets", "--", "x"], ["--targets", ""], ["--targets"]):
+        # the two flags in either order; a list that names no target is refused, never the default build in silence
+        self.assertEqual(jobs.card_split(["--targets", "x", "--short", "30", "--", "cmd"]), jobs.Card(30, ["cmd"], ["x"]))
+        for bad in (["--targets", "--", "x"], ["--targets", ""], ["--targets"], ["--targets", ",", "--", "x"]):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 jobs.card_split(bad)
 

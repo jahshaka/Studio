@@ -1,5 +1,5 @@
 #!/bin/bash
-# job.sh submit <tree> build|test|six [--fixes <red>] [args...] | land [--fixes <seq>] | card [--fixes <red>] [--short <s>] -- <cmd>
+# job.sh submit <tree> build|test|six [--fixes <red>] [args...] | land [--fixes <seq>] | card [--fixes <red>] [--short <s>] [--targets a,b] -- <cmd>
 # | full | build-run <tree> [--build <dir>] -- <cmd> | wait <id> | result <id> | retry <id> | status | report [--since <ISO>] [--json]
 # | report --landings [--since <day>] | revert <seq> <member> | cancel <id> | install | --help - THE
 # BUILD SERVER's CLIENT (BUILD-SERVER-1; lib/jobd.py the spool and the service `jah-build`, lib/jobs.py its pure decisions;

@@ -1013,7 +1013,7 @@ DATA_SETS = {                                  # a named set -> the source-tree 
 # THE HARNESS IS NOT DATA (the lead's read of RUNNER-A2B): a command-line path under these source-tree dirs is a wrapper of
 # the harness (scripts/gpu-exclusive.sh, tests/support/fresh_home.sh, run_pool.py …) — it never makes
 # a row's data known; the row's set is its real data arguments, its walked directories and its declared families only.
-HARNESS_DIRS = ("scripts/", "tests/support/")
+HARNESS_DIRS = ("scripts/", "tests/support/", "irisgl/tests/support/")
 # A PATH THE ROW REMOVES OR MAKES IS ITS OUTPUT, NEVER ITS DATA (URGENT #137b, 2026-11-02): the value after the harness's
 # `--rm` / `--reset` / `--mkdir` (tests/support/fresh_home.sh) names what the row wipes or creates - scripting.e2e.material_share
 # .fresh_home's `--rm <build>/tests/scripting/material_share.jbundle`, a file its consumers write, hashed as its data: every
@@ -1035,7 +1035,9 @@ def data_set_paths(name, cur_root):
         return [], f"sample '{n}' is in neither scenes/ nor tests/samples/data/"
     if name.startswith("fixtures/") and len(name) > 9:
         return [f"tests/{name[len('fixtures/'):]}/fixtures"], None
-    return [], f"'{name}' is not a data set (engine-media, library-template, samples/<name>, fixtures/<dir>, NONE)"
+    if name.startswith("engine-fixtures/") and len(name) > 16:   # the engine suite's twin (irisgl/tests/<dir>)
+        return [f"irisgl/tests/{name[len('engine-fixtures/'):]}/fixtures"], None
+    return [], f"'{name}' is not a data set (engine-media, library-template, samples/<name>, fixtures/<dir>, engine-fixtures/<dir>, NONE)"
 
 
 def _walk(path, memo):
@@ -1612,7 +1614,7 @@ def _files_naming_grep(root, identifiers, roots, exclude):
             # code and the tests' scripts only: a CMake file, a doc or a bundled JS library that
             # happens to carry the word names no family (measured: a vendored three.js matched
             # a member name and pulled in the export rule)
-            if not (f.endswith(CXX_EXT) or (f.startswith("tests/") and f.endswith((".js", ".js.in")))):
+            if not (f.endswith(CXX_EXT) or (f.startswith(("tests/", "irisgl/tests/")) and f.endswith((".js", ".js.in")))):
                 continue
             hits[f].add(tok)
     return hits

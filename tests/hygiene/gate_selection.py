@@ -264,6 +264,29 @@ def hunk_cases(gs, graph, build, inv0, cases):
             check(len(S.selected) <= c["max_selected"], "%s: at most %d rows (%d)" % (c["case"][:60], c["max_selected"], len(S.selected)))
 
 
+def gg_data(gs):
+    return gs.gate_graph.data_set_paths
+
+
+def toy_dir(gs, d):
+    """(dir, reldir) load_inventory gives a row registered at <d>/CMakeLists.txt through the engine suite's macro file: ctest's
+    listing fed as a toy (one row, its backtrace the macro's frame then the directory's)."""
+    files = [os.path.join(gs.ROOT, "irisgl/tests/cmake/rows.cmake"), os.path.join(gs.ROOT, d, "CMakeLists.txt")]
+    toy = {"tests": [{"name": "toy.row", "command": ["/bin/true"], "backtrace": 0, "properties": []}],
+           "backtraceGraph": {"files": files, "commands": ["add_test", "jah_gpu_row"],
+                              "nodes": [{"file": 0, "line": 9, "command": 0, "parent": 1}, {"file": 1, "line": 3, "command": 1}]}}
+    import tempfile
+    held = gs.gate_graph.ctest_inventory
+    gs.gate_graph.ctest_inventory = lambda *_a, **_k: (json.dumps(toy), 0)
+    try:
+        with tempfile.TemporaryDirectory(prefix="gate-selection-toy-") as b:
+            open(os.path.join(b, "CTestTestfile.cmake"), "w").close()
+            t = gs.load_inventory(b)["toy.row"]
+    finally:
+        gs.gate_graph.ctest_inventory = held
+    return t["dir"], t["reldir"]
+
+
 def tooling_cases(gs, graph, build, inv0):
     """TESTING_V3 §1.3.4 (TESTING-CLEANUP-2B item 1): A TOOLING-ONLY DIFF SELECTS NO PRODUCT ROW. A diff with no
     product path (gate-scope.py NON_PRODUCT is the list of the paths that are NOT; everything else is) selects the hygiene + tooling rows, the runner's own self-test and the rows whose declaration
@@ -345,6 +368,28 @@ def tooling_cases(gs, graph, build, inv0):
     check(law <= set(SL.selected) and not getattr(SL, "harness_picks", None),
           "a LAW helper alone (tests/support/rise_law.py): every row whose wrapper imports it (%s), no one-per-class collapse "
           "(missing %s)" % (len(set(SL.selected) - tools), sorted(law - set(SL.selected))))
+    # THE ENGINE SUITE's TWIN PATHS (WORKSPACE-CLEANUP 4B.5; STEP-4B-DESIGN-4B.2 T1-T3): irisgl/tests/<d> is the subsystem <d>, its
+    # support/ is harness, its fixtures resolve under it. RED ON BASE (6550d40e5): "irisgl/" read as product, no rule owned it.
+    # (toy names: the selector reads the path, and a file neither suite holds is owned by its directory alone)
+    SE = sel(["irisgl/tests/support/fresh_home.sh"])
+    check(SE.tooling_only and "api.contract" in SE.selected and not SE.fallback
+          and gs.SHARED_HARNESS.match("irisgl/tests/support/fresh_home.sh") and gs.LAW_HELPER.match("irisgl/tests/support/x.py"),
+          "irisgl/tests/support/ is the harness, as its Studio twin (the smoke row selected; tooling-only %s)" % SE.tooling_only)
+    gi = {n for n, t in inv0.items() if t["dir"] == "gi" and not (t["labels"] & gs.NEVER_SELECTED)}
+    SG, ST = sel(["irisgl/tests/gi/toy_twin.txt"]), sel(["tests/gi/toy_twin.txt"])
+    check(SG.tooling_only and gi and gi <= set(SG.selected) and set(SG.selected) == set(ST.selected),
+          "a file of irisgl/tests/gi reaches that folder's rows (%d), as its Studio twin does" % len(gi))
+    check(gg_data(gs)("engine-fixtures/gi", None) == (["irisgl/tests/gi/fixtures"], None)
+          and gg_data(gs)("fixtures/gi", None) == (["tests/gi/fixtures"], None),
+          "the declared set engine-fixtures/gi reads irisgl/tests/gi/fixtures")
+    check(toy_dir(gs, "irisgl/tests/gi") == ("gi", "irisgl/tests/gi") and toy_dir(gs, "tests/gi") == ("gi", "tests/gi"),
+          "a row registered under irisgl/tests/gi through the macro file is keyed to its own directory (%s)"
+          % (toy_dir(gs, "irisgl/tests/gi"),))
+    # THE ENGINE's VERSION HEADER ALONE (4B.3's final read): no source includes it, so its reach is the source lints
+    SV = sel(["irisgl/engine/include/jahshaka/engine/Version.h"])
+    past = sorted(n for n in SV.selected if not n.startswith("source.") and n not in gs.ALWAYS_ON_CODE)
+    check({"source.engine_version", "source.engine_headers"} <= set(SV.selected) and not past and not SV.fallback,
+          "Version.h alone selects the source lints and no engine row (%d past them: %s)" % (len(past), past[:4]))
     S2 = sel(["tests/support/fresh_home.sh", "tests/gi/test_gi_rayquery.cpp"])
     check("gi.rayquery" in S2.selected and set(getattr(S2, "harness_picks", {}).values()) <= set(S2.selected),
           "...with a row's OWN file beside it: that row selected as before (gi.rayquery), the classes' picks too")

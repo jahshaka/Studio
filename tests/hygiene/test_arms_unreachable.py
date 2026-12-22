@@ -39,7 +39,7 @@ TEST_ARMS = ('RayBuildHold', 'RayBuildHoldIds', 'RayBuildFail', 'ShaderAsyncFail
 MONITOR = os.path.join('irisgl', 'engine', 'src', 'OgreFrameMonitor.cpp')
 VERB = os.path.join('src', 'scripting', 'modules', 'engineapi.cpp')
 LAB = os.path.join('irisgl', 'lab') + os.sep
-WALKED = ('src', os.path.join('irisgl', 'lab'))   # laws (2) and (4): Studio's src/ and jahlab's home (WORKSPACE-CLEANUP 4B.4)
+WALKED = ('src', os.path.join('irisgl', 'lab'), os.path.join('irisgl', 'referee'))   # laws (2) and (4): Studio's src/, jahlab's home and the referee's laws (WORKSPACE-CLEANUP 4B.4, 4B.5)
 TABLE = os.path.join('irisgl', 'engine', 'src', 'EnginePrivate.h')
 ENGINE = os.path.join('irisgl', 'engine')
 SCRIPT_DOOR = os.path.join('irisgl', 'engine', 'src', 'script', 'commands_engine.cpp')
@@ -188,6 +188,9 @@ def self_test():
                                            LAWFUL_VERB), True),
         ('a second src/ caller of setArm', synthetic(LAWFUL_MONITOR, LAWFUL_VERB,
                                                      {os.path.join('src', 'app', 'x.cpp'): 'void g() { e.setArm("y", 1); }'}),
+         True),
+        ('a caller of setArm in the referee\'s laws', synthetic(LAWFUL_MONITOR, LAWFUL_VERB,
+                                                              {os.path.join('irisgl', 'referee', 'x.h'): 'void g() { e.setArm("y", 1); }'}),
          True),
         ('the verb sets without refusing', synthetic(LAWFUL_MONITOR, 'void arm() { armed = e.setArm(key, v); }'), True),
         ('a src/ call of _jahFailRequests', synthetic(LAWFUL_MONITOR, LAWFUL_VERB,

@@ -76,13 +76,16 @@ the diff`.
 ## 6. Per role, the shortest life
 - BUILDER / SHADER-BUILDER (parent the trunk): code + its code tests; before each commit `test --code` -> PASS -> commit (never
   commit while your job is unanswered). A card row while developing: `card --short <s> -- ctest -R '^<row>$'`. Stage end: `test
-  --code --whole` (a picture stage: `six`). Close: the reader's FINAL verdict file at your tip -> `spec.sh done <SPEC> <your
-  REPORT> --team ...` (the lane's report, never the read: `done` refuses a read) -> `land`. A parent that is not the trunk: a `test` job, then `spec.sh land` by hand.
-- READER: no jobs. FINAL mode reads the builder's `test --code --whole` RESULT FILE (its id in the hand-back) and its call record.
+  --code --whole` (a picture stage: `six`). Close: the reader's FINAL verdict file at your tip, then ONE command, the lead repo's
+  `scripts/lead/closelane.sh <SPEC> <your REPORT> --team <type> --out <file>` in the background (`spec.sh done` - the lane's report,
+  never the read: `done` refuses a read - then the `land` job; last line `CLOSE <SPEC>: LANDED <seq>`); never a hand `done` then a
+  hand `land` submit. A parent that is not the trunk: a `test` job, then `spec.sh land` by hand.
+- READER: no jobs. FINAL mode reads the lane's jobs' RESULT FILES (their ids in the hand-back) and their call records, and the kept
+  red-once file of every row the lane added (a `WARN red-once:` or `WARN own-by-touch:` line is the read's to rule).
 - RUNNER: `scripts/rig.sh up|run|down` as before (interactive, not a job); a binary at another sha: a `build` job of that tree.
 - TEST-ENGINEER: a Studio harness or server fix lands by its own `land` job; a server change is then reinstalled by the lead.
   The server's own unit tests: `python3 -I -B -m unittest discover -s buildserver/tests/unit` (the row `source.buildserver_unit`).
-- MERGE-SURGEON: a `build` job of the scratch tree.
+- MERGE-SURGEON: jobs of the scratch tree: `build`, its tests as `test` and `card` jobs, the five as one `six` job.
 - THE LEAD: reads result files and `job.sh report`; PAPERWORK fixed in place and `job.sh retry`; the stage-close `full` job;
   `job.sh install` after a server landing. Never a build, check or landing by hand.
 
