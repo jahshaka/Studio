@@ -306,7 +306,7 @@ def tooling_cases(gs, graph, build, inv0):
           "scripts/gate-scope.py alone is TOOLING-ONLY: the hygiene label (%d rows), no product row (%s)"
           % (len(hyg), product(S)[:6]))
     lints = {n for n in inv0 if n.startswith("source.") and not (inv0[n]["labels"] & gs.NEVER_SELECTED)}
-    S = sel(["tests/gi/test_gi_rayquery.cpp"])
+    S = sel(["irisgl/tests/gi/test_gi_rayquery.cpp"])
     kept = {n for n in S.selected if not (inv0[n]["labels"] & gs.NEVER_SELECTED)}
     check(S.tooling_only and kept - lints == {"gi.rayquery"},
           "a test source alone selects its row and the lints, nothing else — no smoke pair, no other tooling row, its "
@@ -363,10 +363,10 @@ def tooling_cases(gs, graph, build, inv0):
           % (len(p0), len(moved), ", ".join("%s %s->%s" % (c, p0[c], p1.get(c)) for c in moved[:4])))
     # A LAW HELPER IS NOT PLUMBING (the stage-1 audit's finding 3; RED before it: rise_law.py collapsed to three picks): it
     # reaches every row that imports it - the wrappers that run it - never one row per class
-    SL = sel(["tests/support/rise_law.py"])
+    SL = sel(["irisgl/tests/support/rise_law.py"])
     law = {"gi.hold_after_stop", "gi.feedback_closed_box.up", "rtreflect.lamp_step_held", "rtreflect.still_after_stop.hold"}
     check(law <= set(SL.selected) and not getattr(SL, "harness_picks", None),
-          "a LAW helper alone (tests/support/rise_law.py): every row whose wrapper imports it (%s), no one-per-class collapse "
+          "a LAW helper alone (irisgl/tests/support/rise_law.py): every row whose wrapper imports it (%s), no one-per-class collapse "
           "(missing %s)" % (len(set(SL.selected) - tools), sorted(law - set(SL.selected))))
     # THE ENGINE SUITE's TWIN PATHS (WORKSPACE-CLEANUP 4B.5; STEP-4B-DESIGN-4B.2 T1-T3): irisgl/tests/<d> is the subsystem <d>, its
     # support/ is harness, its fixtures resolve under it. RED ON BASE (6550d40e5): "irisgl/" read as product, no rule owned it.
@@ -390,7 +390,7 @@ def tooling_cases(gs, graph, build, inv0):
     past = sorted(n for n in SV.selected if not n.startswith("source.") and n not in gs.ALWAYS_ON_CODE)
     check({"source.engine_version", "source.engine_headers"} <= set(SV.selected) and not past and not SV.fallback,
           "Version.h alone selects the source lints and no engine row (%d past them: %s)" % (len(past), past[:4]))
-    S2 = sel(["irisgl/tests/support/fresh_home.sh", "tests/gi/test_gi_rayquery.cpp"])
+    S2 = sel(["irisgl/tests/support/fresh_home.sh", "irisgl/tests/gi/test_gi_rayquery.cpp"])
     check("gi.rayquery" in S2.selected and set(getattr(S2, "harness_picks", {}).values()) <= set(S2.selected),
           "...with a row's OWN file beside it: that row selected as before (gi.rayquery), the classes' picks too")
     S3 = sel(["irisgl/tests/support/fresh_home.sh", "src/services/vrworld.cpp"])

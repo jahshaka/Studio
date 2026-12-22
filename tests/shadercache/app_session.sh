@@ -1,5 +1,5 @@
 #!/bin/bash
-# shadercache.app (TEST-COST-1 B2; tests/support/session.sh) — THE APP's SHADER CACHE AFTER ITS FIRST LAUNCH, ONE SESSION ON
+# shadercache.app (TEST-COST-1 B2; irisgl/tests/support/session.sh) — THE APP's SHADER CACHE AFTER ITS FIRST LAUNCH, ONE SESSION ON
 # .cold's HOME, A VERDICT PER LAUNCH by the names its split rows had (call 8): shadercache.app.cold (run 1 on a wiped data
 # root) stays its OWN row (call 10: it is COLD - the warm-up's cold-on primes it) and this session REQUIRES its fixture;
 # test_shader_cache_app.cpp says each mode's laws:
@@ -11,7 +11,7 @@
 # usage: app_session.sh <test_shader_cache_app>   (its working directory the rows' build dir: the run files live there)
 set -u
 BIN=${1:?test_shader_cache_app}
-. "$(dirname "$0")/../support/session.sh" shadercache.app
+. "$(dirname "$0")/../../irisgl/tests/support/session.sh" shadercache.app
 verdict_run cold_gate_gap "$BIN" --gap cold
 verdict_run warm "$BIN" --warm
 verdict_needs warm_gate_gap warm && verdict_run warm_gate_gap "$BIN" --gap warm

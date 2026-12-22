@@ -21,7 +21,7 @@ irisgl/engine/src/OgreEngine.cpp runFrame; TEST-COST-1 stage A, the lead's call 
 past the output cap), `coldRow` (the row is declared COLD: tests/test-cold-rows.txt - its in-frame compiles are its subject),
 `load` (the box's 1-minute load averaged over the row: /proc/loadavg sampled at its start, every 2 s and at its end;
 $JAH_LOADAVG_FILE a toy's) and `ncpu` (our CPUs: this process's affinity). The build server's price step (buildserver/lib/
-prices.py, TEST-COST-1 stage D) prices no such run. A SESSION row (TEST-COST-1 B2, tests/support/session.sh) records one
+prices.py, TEST-COST-1 stage D) prices no such run. A SESSION row (TEST-COST-1 B2, irisgl/tests/support/session.sh) records one
 `session` record per declared verdict beside its row's (verdicts_of).
 """
 import argparse
@@ -52,7 +52,7 @@ _PREAMBLE = re.compile(r"^(Test command: |Working Directory: |Environment variab
 _VNOISE = re.compile(r"^(test \d+|UpdateCTestConfiguration .*|Constructing a list of tests|Done constructing a list "
                      r"of tests|Updating test list for fixtures|Added \d+ tests? to meet fixture requirements|"
                      r"Checking test dependency graph(\.\.\.| end))\s*$")
-# the pools' arm lines (tests/support/run_pool.py) and a SESSION's verdict lines (tests/support/session.sh, TEST-COST-1 B2):
+# the pools' arm lines (tests/support/run_pool.py) and a SESSION's verdict lines (irisgl/tests/support/session.sh, TEST-COST-1 B2):
 # `ARM-BEGIN <name>`, then `ARM <name> PASS|FAIL <ms> [why]` (a session's skipped verdict: `ARM <name> NOTRUN 0 behind
 # <name>`); an arm that began and never ended is a CRASH
 _ARM = re.compile(r"^\s*ARM\s+(\S+)\s+(PASS|FAIL|CRASH|TIMEOUT|SKIP|NOTRUN)\b(?:\s+(\d+(?:\.\d+)?)(?:\s*(ms|s)\b)?)?"
@@ -158,7 +158,7 @@ def arms_of(text):
 
 def verdicts_of(text, row, declared, timed_out=False):
     """([(full name, {verdict, seconds[, behind][, why][, laws][, undeclared]})], the first FAIL line printed OUTSIDE every
-    verdict or None) of a SESSION row's output (TEST-COST-1 B2, tests/support/session.sh / session.h / session_run.py): every
+    verdict or None) of a SESSION row's output (TEST-COST-1 B2, irisgl/tests/support/session.sh / session.h / session_run.py): every
     DECLARED verdict `<row>.<v>` in its declared order - printed: its verdict (a CRASH or TIMEOUT the session runner printed
     included); begun and never ended: CRASH (TIMEOUT when ctest killed the row); never begun: NOTRUN, never green - then every
     verdict it printed that is not declared (`undeclared`). A verdict's LAW lines are the ones printed between its ARM-BEGIN

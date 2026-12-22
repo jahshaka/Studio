@@ -318,9 +318,9 @@ def speed_cases(source, build):
     check(bool(sel(["irisgl/thirdparty/ogre-next"]).full_tier), "8. the fork pin with no diff to read reaches every row")
     # 10. a row registered through a helper (jah_gpu_row's add_test is in irisgl/tests/cmake/rows.cmake) is its CALL SITE's: a
     # change to a test source selects its own row
-    S = sel(["tests/gi/test_gi_rayquery.cpp"])
+    S = sel(["irisgl/tests/gi/test_gi_rayquery.cpp"])
     check("gi.rayquery" in S.selected,
-          "10. tests/gi/test_gi_rayquery.cpp selects its own row gi.rayquery (%d rows)" % len(S.selected))
+          "10. irisgl/tests/gi/test_gi_rayquery.cpp selects its own row gi.rayquery (%d rows)" % len(S.selected))
     # 11. THE SUBJECTS SELECT THEIR GUARDS (the suites audit's S1/S2)
     # (TEST-CUT-1: the archived guards left the tuples — OgreChain.cpp's engine.atom_*, meshbake.cpp's atom.cluster_* and
     # engine.lod_rule_parity (archived: archive/tests/engine), projectarchiver.cpp's archive.responsive (archived: archive/tests/archive); the archive's kept row is a `measure` row, which
@@ -334,8 +334,8 @@ def speed_cases(source, build):
     # 27. A SANITIZER TWIN RUNS ONLY IN THE STAGE-CLOSE FULL JOB (TEST-COST-1 stage C; its laws are its plain row's, R17): a
     # change to the twins' one source reaches the plain row, which is selected; its `long` twin is reached and NEVER
     # selected; FAST (the `ship` label) holds the plain row alone
-    for src_, plain_ in (("tests/ssr/test_ssr.cpp", "ssr.engine"), ("tests/looks/test_looks.cpp", "looks.engine"),
-                         ("tests/distortion/test_distortion.cpp", "distortion.engine"),
+    for src_, plain_ in (("irisgl/tests/ssr/test_ssr.cpp", "ssr.engine"), ("irisgl/tests/looks/test_looks.cpp", "looks.engine"),
+                         ("irisgl/tests/distortion/test_distortion.cpp", "distortion.engine"),
                          ("tests/planar/test_planar.cpp", "engine.planar")):
         R = gs.reach([src_], None, build)
         twin_ = plain_ + "_asan"

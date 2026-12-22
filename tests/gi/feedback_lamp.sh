@@ -1,6 +1,6 @@
 #!/bin/sh
 # gi.feedback_closed_box.lamp.up's and .room's wrapper (BISTRO-REST-1): the fixture's laws, then THE PICTURE's per-frame change after the
-# interior lamp step judged by the one rise law (tests/support/rise_law.py - gi.hold_after_stop (f)'s), the quantum one
+# interior lamp step judged by the one rise law (irisgl/tests/support/rise_law.py - gi.hold_after_stop (f)'s), the quantum one
 # pixel-code over the picture's channels averaged (64 x 64 x 3; the room part 960 x 540 x 3).
 # usage: feedback_lamp.sh <test_gi_feedback_closed_box> <work dir> [part: lamp.up (default) | room] [the room's ingredients]
 set -u
@@ -10,7 +10,7 @@ rm -rf "$WD"; mkdir -p "$WD"
 rc=$?
 HERE=$(cd "$(dirname "$0")" && pwd)
 PX=$([ "$PART" = room ] && echo $((960 * 540 * 3)) || echo $((64 * 64 * 3)))
-python3 -I - "$HERE/../support" "$WD/lamp_picture.txt" "$PX" <<'PY' || rc=1
+python3 -I - "$HERE/../../irisgl/tests/support" "$WD/lamp_picture.txt" "$PX" <<'PY' || rc=1
 import sys
 sys.path.insert(0, sys.argv[1])
 import rise_law

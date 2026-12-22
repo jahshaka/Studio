@@ -157,7 +157,7 @@ assert(fogC.b > fogC.r * 1.5, "...a sky BLUE (" + J(fogC) + ")");
 // THE KEY IS THE LIGHT (REDS-C7, the owner's choice 2026-12-04; the lead's ruling 4): the world grade's key - read
 // back as pi / exposureMultiplier (m = e^(E-2) / 0.18 = pi / E_key, iris::lens) - is the default lights' own
 // irradiance on the upward floor: the sun pi x sin 50 x its atmosphere tint 0.94619 (luminance, haze 10: the
-// Beer-Lambert model of tests/sky/test_sun_transmittance.cpp; spikes/p1-me1-s6/tint.py) = 2.27710, plus the Sky
+// Beer-Lambert model of irisgl/tests/sky/test_sun_transmittance.cpp; spikes/p1-me1-s6/tint.py) = 2.27710, plus the Sky
 // Light pi x the sky's SH at +Y, MEASURED here every run through world.clouds().live.skyUp (cameralens.cpp
 // defaultKeyIrradiance holds 0.132679). Within 1 %: the measured sky term may drift that far before the constant is
 // stale (the sky is 15 % of the key: 1 % of the key is 7 % of the sky's term).

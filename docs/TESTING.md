@@ -188,7 +188,7 @@ positions, rotations, scales})` (flat arrays: 3 / 4 / 3 numbers a node). What a 
 (r g b a) in every command. A RADIANCE picture: `engine.view.readPixels({view, content: "radiance"})` on a view whose post
 chain asked `hdrReadback` answers `{radiance, width, height}` - the scene's linear radiance before the tonemap, held natively,
 read in place by `engine.radiance.mean` / `range` / `hash` / `columnStep` and freed by `engine.radiance.release`; a law on it admits
-BOTH half floats that bracket its closed form (the card's rounding is not a law: `tests/engine/script_radiance_picture.js`).
+BOTH half floats that bracket its closed form (the card's rounding is not a law: `irisgl/tests/engine/script_radiance_picture.js`).
 
 The laws of a script row: every law is a `host.check({ok, what})` - a script that checks nothing FAILS, and so does
 one whose `await`ed work or rejected promise never ran or was never handled; a route declared and never asserted by a

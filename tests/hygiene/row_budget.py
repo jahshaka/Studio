@@ -17,7 +17,7 @@ import sys
 
 BUDGET = {"app": 60.0, "vr": 60.0, "selftest": 60.0}       # every other class (engine, a CPU row): 10 s
 SANITIZER = 60.0   # a sanitizer row (`*_asan`, URGENT #59): the instrumented run of a guard, its own class
-# A SESSION (TEST-COST-1 B2, call 9: tests/support/session.sh; jah_gpu_row VERDICTS -> JAH_VERDICTS): the row 60 s, and EACH
+# A SESSION (TEST-COST-1 B2, call 9: irisgl/tests/support/session.sh; jah_gpu_row VERDICTS -> JAH_VERDICTS): the row 60 s, and EACH
 # VERDICT held to the budget its proof's class gives a row (an engine fixture's 10 s, a jahlab session's 60 s) by its own
 # price `<row>::<v>` (the server's price of the verdict record's own seconds) - "a fixture under its 10-s class budget" per proof
 SESSION = 60.0

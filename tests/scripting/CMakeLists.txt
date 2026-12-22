@@ -279,7 +279,7 @@ add_test(NAME scripting.e2e.clip_ref
                  $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
                  ${CMAKE_SOURCE_DIR}/tests/avatar/fixtures/rig2.glb
                  ${CMAKE_SOURCE_DIR}/tests/avatar/fixtures/rig2_walk_anim.glb
-                 ${CMAKE_SOURCE_DIR}/tests/skeletal/fixtures/mixamo_tpose.fbx
+                 ${CMAKE_SOURCE_DIR}/irisgl/tests/skeletal/fixtures/mixamo_tpose.fbx
                  ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_clip_ref.js
          WORKING_DIRECTORY ${_home}/run)
 set_tests_properties(scripting.e2e.clip_ref PROPERTIES

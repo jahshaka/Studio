@@ -102,7 +102,7 @@ SAMPLE_MS = 250
 # A ROW WITH A TIMING LAW the labels cannot see: gi.walk_court's hitch law reads the frame's wall (the spec's stage 4: "only
 # the 7 GPU measure rows and gi.walk_court carry timing laws").
 # (lab.monitor left it, the landing audit's F6: its law (4) is judged on its own process's spans - a foreign context's slice
-# is not a gap, tests/lab/monitor.sh - so a neighbour's slices cannot red it; block C's relabel to `measure` is reverted)
+# is not a gap, irisgl/tests/lab/monitor.sh - so a neighbour's slices cannot red it; block C's relabel to `measure` is reverted)
 TIMING_LAW_ROWS = {"gi.walk_court"}
 OOM = re.compile(r"OUT_OF_DEVICE_MEMORY|OUT_OF_HOST_MEMORY|out of (device|video) memory", re.I)
 XID = re.compile(r"\bXid\b")

@@ -2958,7 +2958,7 @@ static void clipBake()
         QTemporaryDir unitDir;
         const QString cmRig = QDir(unitDir.path()).filePath(QStringLiteral("pivot_rig_cm.fbx"));
         {
-            QFile in(fixture(QStringLiteral("tests/skeletal/fixtures/pivot_rig.fbx")));
+            QFile in(fixture(QStringLiteral("irisgl/tests/skeletal/fixtures/pivot_rig.fbx")));
             QFile out(cmRig);
             if (in.open(QIODevice::ReadOnly) && out.open(QIODevice::WriteOnly)) {
                 QByteArray text = in.readAll();

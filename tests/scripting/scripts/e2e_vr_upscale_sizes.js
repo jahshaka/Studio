@@ -1,5 +1,5 @@
 // vr.upscale_target_sizes — THE INTERNAL RESOLUTION's SIZES IN A STEREO VIEW (UPSCALER-U1, the brief's law (1), its
-// stereo half; the mono half and the whole law: tests/engine/script_upscale_target_sizes.js). A live session against
+// stereo half; the mono half and the whole law: irisgl/tests/engine/script_upscale_target_sizes.js). A live session against
 // Monado with the eyes at 333 x 187 (odd: ceil tells itself from floor and round) and the session's render scale at
 // 0.5, then 0.8 (vr.begin({renderScale}), VrConfig::renderScale): read from the engine's own published sizes
 // (vr.state().postFx.eye: renderSize, targets):

@@ -25,7 +25,7 @@
 //       door is seen to run (every brick of cascade 0 that can move a frame, no outer cascade forced);
 //   (2) THE SERIES' LIMIT WITH NO ESCAPE (PHOTON-7 10-3 R12: physics, not a picked 3 % around a measured e): a sealed
 //       room escapes nothing, so the reference is the room's LOBE-TRUE fixed point (GATHER-TRUTH-1 stage 0:
-//       tests/gi/reference/room_bounce_series.ref, the transport on the exact lobe per cell of the store's grid, -0.136 ..
+//       irisgl/tests/gi/reference/room_bounce_series.ref, the transport on the exact lobe per cell of the store's grid, -0.136 ..
 //       +0.028 % of the Lambertian E / (1 - a'), a' the material's WHOLE lobe: the coupled diffuse's rho (1 - Es-bar) + the
 //       dielectric's 4 % specular layer Es-bar) over the voxels read - the Jacobi within ONE STORE STEP of it
 //       (2^(floor(log2 L) - 10)), the feedback within that and its stop law's code. The voxels are read on their ROOM-FACING side (the preflight's W3: a two-sided voxel's light is its
@@ -105,7 +105,7 @@
 #include "../../irisgl/lab/ggx_albedo.h"
 #include "../../irisgl/referee/lawline.h"
 #include "../../irisgl/tests/support/session.h"
-#include "reference/ref_cells.h"
+#include "../../irisgl/tests/gi/reference/ref_cells.h"
 
 #include <algorithm>
 #include <chrono>

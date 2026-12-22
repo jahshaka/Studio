@@ -415,23 +415,16 @@ add_subdirectory(gizmo)
 add_subdirectory(thumbnails)
 add_subdirectory(previews)
 add_subdirectory(player)
-add_subdirectory(skeletal)
 add_subdirectory(gi)
-add_subdirectory(compute)
 add_subdirectory(atom)
 # jahlab, the engine-only harness (LAB-1, irisgl/lab): its boot + bake-cache law and its one command parser.
 add_subdirectory(lab)
-add_subdirectory(lights)
 add_subdirectory(shadow)
 add_subdirectory(planar)
-add_subdirectory(ssr)
 add_subdirectory(rtreflect)
-add_subdirectory(reference)     # the referee's rows (PHOTON-REBUILD S0): a picture judged against a converged reference
 add_subdirectory(hdr)
 add_subdirectory(defaults)
 add_subdirectory(sky)
-add_subdirectory(looks)
-add_subdirectory(distortion)
 add_subdirectory(assets)
 add_subdirectory(materialpreview)
 add_subdirectory(materialbundle)
@@ -481,8 +474,6 @@ add_subdirectory(sockets)
 # THREADING ADOPTION (SPECS/THREADING_ADOPTION_SPEC.md): the frame loop's
 # scene gate and the staging-manager race it closes.
 add_subdirectory(threading)
-# LOD-RACE-1: LodStrategy::lodSet and the ObjectMemoryManager's padding slots (pure OgreMain).
-add_subdirectory(lod)
 # The scene-graph BENCHMARK GATE (SCENEGRAPH_SPEC §6) — the measurement suite
 # that exists BEFORE the swap, so v1 has a recorded baseline to be judged
 # against. Labels `stage-close;quiet-box`: minutes, not seconds; the MERGE tier skips it.
@@ -572,9 +563,10 @@ jah_scope_path_defines("${CMAKE_CURRENT_SOURCE_DIR}")
 # tests/<dir>/ whose directory holds a fixtures/ reads it (fixtures/<dir>); the directories whose tests open the shipped
 # samples through their compiled-in source path (JAHSHAKA_TEST_SOURCE_DIR "/scenes/…", a script's scenes/ path) read
 # `samples`; the lint rows of tests/hygiene read the source tree through the selector's own rules and NOTHING else (NONE,
-# unless their directory gave them a set). Needs CMake 3.28's TEST DIRECTORY scope.
+# unless their directory gave them a set), and so do the law rows left in tests/engine (its one fixture is
+# upscale.mip_bias's, in irisgl/tests/engine: WORKSPACE-CLEANUP 4B.5 (b)). Needs CMake 3.28's TEST DIRECTORY scope.
 set(JAH_DATA_SAMPLE_DIRS archiveasync openasync perf threading scripting meshbake)
-set(JAH_DATA_NONE_DIRS hygiene)
+set(JAH_DATA_NONE_DIRS hygiene engine)
 function(jah_data_pass _dir)
     file(RELATIVE_PATH _rel "${CMAKE_CURRENT_SOURCE_DIR}" "${_dir}")
     string(REGEX REPLACE "^\\.\\./irisgl/tests/" "" _top "${_rel}")

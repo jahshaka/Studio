@@ -15,7 +15,7 @@ verbose stream, no GPU, no build, a scratch HOME and run-log dir):
   (4) `load` is the box's 1-minute load over the row ($JAH_LOADAVG_FILE's 42.5 here) and `ncpu` our CPUs (the affinity);
   (5) the cap edge (gate_runlog.no_verdict) reads the box's price table, $JAH_ROW_PRICES: unset = no prices, the cap edge never
       fires; a fed table: a row priced at least CAP_EDGE of its cap is NO VERDICT at its TIMEOUT, a cheaper one a red;
-  (6) a SESSION's verdicts (TEST-COST-1 B2): tests/support/session.sh's own lines become one record per declared verdict
+  (6) a SESSION's verdicts (TEST-COST-1 B2): irisgl/tests/support/session.sh's own lines become one record per declared verdict
       (PASS, FAIL, CRASH begun-not-ended, NOTRUN behind, NOTRUN never begun, an undeclared one flagged; its span's LAW lines
       and its seconds), a session row read PASSED with a verdict that did not pass is FAIL, and session_end fails a declared
       verdict its script never reached; A RED OUTSIDE EVERY VERDICT is recorded on the row (a FAIL line between verdicts, a red
@@ -24,7 +24,7 @@ verbose stream, no GPU, no build, a scratch HOME and run-log dir):
       cap is killed - TIMEOUT - and one that CRASHES is CRASH, and each time the process RESTARTS for the verdicts after it
       (each still gets its own result), the passed ones handed over (JAH_SESSION_PASSED) so a dependant still runs; its guard is
       twice the verdict's class budget (row_budget.class_budget: an engine fixture 20 s, its sanitizer twin 120 s).
-usage: runlog_facts.py <the tree's scripts/gate_runlog.py> <the tree's tests/support/session.sh>
+usage: runlog_facts.py <the tree's scripts/gate_runlog.py> <the tree's irisgl/tests/support/session.sh>
        <the tree's irisgl/tests/support/session_run.py> (each named on the command line: the selector reaches the row from them)"""
 import glob
 import json
@@ -155,7 +155,7 @@ with tempfile.TemporaryDirectory(prefix="runlog-facts-") as tmp:
          "(5) a table: a row priced 50 s timing out at its 60-s cap is NO VERDICT (cap edge), one priced 10 s is a red (%s; %s)"
          % (edge, small))
 
-# (6) A SESSION's VERDICTS (TEST-COST-1 B2): tests/support/session.sh's own lines, through a fake ctest, to one record per
+# (6) A SESSION's VERDICTS (TEST-COST-1 B2): irisgl/tests/support/session.sh's own lines, through a fake ctest, to one record per
 #     DECLARED verdict (JAH_VERDICTS, read from the build's inventory): printed PASS / FAIL -> PASS / FAIL; begun and never
 #     ended -> CRASH; skipped behind a verdict -> NOTRUN behind it; never begun -> NOTRUN; printed and not declared ->
 #     recorded and flagged; a session row ctest read PASSED with a verdict that did not pass -> FAIL (NOTRUN is never green);
