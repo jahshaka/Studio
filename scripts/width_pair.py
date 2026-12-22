@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """width_pair.py - THE PAIRED WIDTH RUN (TEST-STREAMLINE-1 stage 4; card block C): may the small GPU rows share the card?
 
-Today every GPU row takes all 8 vram slots (tests/support/test_boot.cmake JAH_SLOTS_*, URGENT #44), so GPU rows run one at a
+Today every GPU row takes all 8 vram slots (irisgl/tests/cmake/test_boot.cmake JAH_SLOTS_*, URGENT #44), so GPU rows run one at a
 time. #44's fault was a neighbour INFLATING a row's wall toward its 60-s cap (gi.card_lamp_shadow 11.18 s alone timed out at 60
 s beside 24 GPU rows). This run decides the width by ONE paired measurement:
 
@@ -56,7 +56,7 @@ s beside 24 GPU rows). This run decides the width by ONE paired measurement:
              open red until it is green and measured, the timing-law, cold and measure rows, the 10-s rows, the rows over
              their budget alone - keeps the whole card, 8 x W slots, alone (<out>/whole-set-alone.txt, each with its reason).
   PER ROW    (block C's ruling) each row adopts width 2 on its OWN bars in every width-2 run: <out>/width2-rows.txt and
-             <out>/width2-alone.txt (each with its reason) - THE ONLY LIST tests/support/card-width-2-rows.txt is written
+             <out>/width2-alone.txt (each with its reason) - THE ONLY LIST irisgl/tests/cmake/card-width-2-rows.txt is written
              from. The two judgements never share a file name (the landing audit's F2: the whole set's width-1 cover once
              overwrote the per-row list, so a row that refused width 2 read as adopting it).
 
@@ -86,7 +86,7 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SLOTS_PER_ROW = 8          # tests/support/test_boot.cmake: every GPU class takes the card's 8 slots (#44)
+SLOTS_PER_ROW = 8          # irisgl/tests/cmake/test_boot.cmake: every GPU class takes the card's 8 slots (#44)
 SMALL_S = 10.0             # "the small rows": priced under 10 s (the spec's 151 rows priced under 10 s)
 ROW_CAP_S = 45.0           # the adoption bar: no row past 45 s (CODING_RULES §5: under 45 s on a quiet box, the cap 60 s)
 CAP_S = 60.0               # every row's cap (CLAUDE.md Testing)
@@ -656,7 +656,7 @@ def write_per_row(recs, budget, excl, out, w=2):
     open(rows_f, "w").write("".join(f"{n}\n" for n in sorted(adopted)))
     open(alone_f, "w").write("".join(f"{n}\t{alone[n]}\n" for n in sorted(alone)))
     print(f"width_pair: PER ROW at width {w}: {len(adopted)} row(s) adopt it ({rows_f} - the list "
-          f"tests/support/card-width-2-rows.txt is written from), {len(alone)} keep the card alone ({alone_f}, each with its "
+          f"irisgl/tests/cmake/card-width-2-rows.txt is written from), {len(alone)} keep the card alone ({alone_f}, each with its "
           f"reason)")
     return adopted, alone
 

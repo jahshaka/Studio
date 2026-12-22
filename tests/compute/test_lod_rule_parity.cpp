@@ -39,11 +39,11 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Stats.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "EnginePrivate.h"
 #include "cluster_draw.h"
 #include "cluster_fixtures.h"
-#include "../support/clustermesh.h"
+#include "../../irisgl/tests/support/clustermesh.h"
 
 #include "photon/voxel/PhotonVoxelizer.h"
 
@@ -143,7 +143,7 @@ static MeshData chainedMesh(const std::vector<float> &bounds = kBounds)
 // clusters: affordable, the object draws nothing there (a card under its own extent vanishes). The runtime must
 // agree on it: the twin and the device draw nothing for an affordable empty group and not its members. Since ATOM-2
 // every mesh's DAG ends in an empty top (its error the last cluster's extent), so a far view affords it on every
-// fixture and the whole object vanishes; the card soup (tests/support/clustermesh.h) stays as the many-islands case.
+// fixture and the whole object vanishes; the card soup (irisgl/tests/support/clustermesh.h) stays as the many-islands case.
 // THE HARNESS MESHES (ATOM-TESTS-BACK-1 stage 1): the product's primitives, the closed sphere and the procedural shell
 // at the Physics sample's 4,936-triangle class (proceduralShell(4936): 5,292) — no sample model.
 static void clusterCutParity(Engine *e)

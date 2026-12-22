@@ -148,14 +148,14 @@ def judge(root, listing):
         faults.append('C4 %s is both declared and waiting' % cv)
     # who calls a verb: the public fixtures, the helpers, the lab
     fixtures = []
-    for p in glob.glob(os.path.join(root, 'tests', '**', '*.cpp'), recursive=True):
+    for p in [f for suite in ('tests', 'irisgl/tests') for f in glob.glob(os.path.join(root, suite, '**', '*.cpp'), recursive=True)]:
         rel = os.path.relpath(p, root)
         if rel.startswith(os.path.join('tests', 'hygiene') + os.sep):
             continue
         raw = read(p)
         if ('#include "jahshaka/engine/' in raw or 'enginetesthelpers.h' in raw) and not any(b in raw for b in BAD):
             fixtures.append(strip(raw))
-    hp = os.path.join(root, 'tests', 'support', 'enginetesthelpers.h')
+    hp = os.path.join(root, 'irisgl', 'tests', 'support', 'enginetesthelpers.h')
     if os.path.exists(hp):
         fixtures.append(strip(read(hp)))
     lab = [strip(read(p)) for p in glob.glob(os.path.join(root, 'irisgl', 'lab', '**', '*.*'), recursive=True)
@@ -207,7 +207,7 @@ TOY = {
     'tests/hygiene/script_census/waiting.txt': 'Scene::tune a test-only reader\n',
     'tests/x/test_a.cpp': '#include "jahshaka/engine/Engine.h"\nvoid t() { s->setLodBias(2); s->tune(); e->halt(); }\n',
     'tests/x/test_private.cpp': '#include "jahshaka/engine/Engine.h"\n#include "EnginePrivate.h"\nvoid t() { s->probe(); }\n',
-    'tests/support/enginetesthelpers.h': 'void h() { s->setFog(1); }\n',
+    'irisgl/tests/support/enginetesthelpers.h': 'void h() { s->setFog(1); }\n',
     'irisgl/lab/lab.cpp': 'void l() { v->resize(1, 1); }\n',
 }
 TOY_LIST = ('engine.scene.create(name: string) -> scene\nengine.scene.destroy(scene) -> bool\n'

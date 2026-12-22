@@ -71,7 +71,7 @@
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/PostFx.h"
 #include "jahshaka/engine/Reference.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "../../irisgl/referee/displaycode.h"
 #include "../../irisgl/referee/referencelaw.h"
 

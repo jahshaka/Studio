@@ -35,7 +35,7 @@
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "irisgl/mirror/scenemirror.h"
 
 using namespace jahshaka::engine;

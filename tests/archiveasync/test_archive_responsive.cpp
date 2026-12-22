@@ -24,7 +24,7 @@
 // And correctness is not allowed to move: what comes back out of an archive
 // this wrote is the same world, and a cancelled import leaves no orphan.
 #include "../support/mcpharness.h"
-#include "../support/timingbars.h"
+#include "../../irisgl/tests/support/timingbars.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
@@ -56,7 +56,7 @@ using namespace mcpharness;
 
 #define CHECK(cond, msg) do { if (cond) std::printf("ok:   %s\n", msg); else { std::printf("FAIL: %s\n", msg); ++failures; } } while (0)
 
-/// THE UI-GAP BUDGETS ARE STAGE-CLOSE (lane D6B-GATE-SHAPE; tests/support/timingbars.h): a
+/// THE UI-GAP BUDGETS ARE STAGE-CLOSE (lane D6B-GATE-SHAPE; irisgl/tests/support/timingbars.h): a
 /// wall-clock gap reads the box's load as much as the archiver. The push row
 /// (archive.responsive (archived: archive/tests/archive)) asserts the round trip, the manifest, the cancel, the quit and
 /// that the probe measured every operation, and PRINTS each gap against its budget;

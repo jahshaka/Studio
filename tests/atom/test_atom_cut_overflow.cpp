@@ -1,5 +1,5 @@
 // atom.cut_overflow_whole / atom.still_does_nothing (ATOM-TESTS-BACK-1 stage 4; SPECS/ATOM_TESTS_BACK_1_SPEC.md). COUNTS,
-// NEVER MS. One scene: a grid of the closed sphere (tests/support/clustermesh.h, baked by the product's bake) in one view.
+// NEVER MS. One scene: a grid of the closed sphere (irisgl/tests/support/clustermesh.h, baked by the product's bake) in one view.
 //
 // atom.cut_overflow_whole — AN OVERFLOW DRAWS EVERY OBJECT WHOLE AND GROWS THE BUDGET ONCE, TO WHAT WAS ASKED
 // (irisgl/engine/src/OgreGpuCull.cpp ensureCut :97, noteCutOverflow :162-177; JahCullCut_cs.glsl :595-645). The scene's
@@ -31,7 +31,7 @@
 // unchanged. NEGATIVE CONTROL: one sphere moved, two frames: wordSlotVisits rises (the counter counts).
 #include "atom_fixture.h"
 #include "cluster_fixtures.h"
-#include "../support/clustermesh.h"
+#include "../../irisgl/tests/support/clustermesh.h"
 
 #include "EnginePrivate.h"
 #include "GpuScene.h"

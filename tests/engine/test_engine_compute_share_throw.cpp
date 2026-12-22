@@ -15,7 +15,7 @@
 //      margin; it returns before the first. RED with the guard removed: the worker waits on the share for ever; the
 //      row prints its FAIL and ends the process at once (the waiter cannot be joined).
 #include "jahshaka/engine/Engine.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <OgreException.h>
 #include <OgreHighLevelGpuProgram.h>

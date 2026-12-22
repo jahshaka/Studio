@@ -38,7 +38,7 @@
 #include "irisgl/mirror/scenemirror.h"
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/EngineInspect.h"
-#include "../support/documentgraph.h"
+#include "../../irisgl/tests/support/documentgraph.h"
 #include "../support/testmesh.h"
 
 static int gFailures = 0;

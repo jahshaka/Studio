@@ -76,7 +76,7 @@ def self_test(tmp):
 # (jah_no_warm_store: JAH_SHADER_CACHE_ROOT unset in its ENVIRONMENT_MODIFICATION, or its own value in ENVIRONMENT) - a toy that
 # inherited the box's store from a lead tool published toy caches at the real key. fresh_home.sh and row-env.sh call it with
 # --key only, which exits before any store (their lines are checked to say so).
-KEY_ONLY = ("tests/support/fresh_home.sh", "scripts/row-env.sh")
+KEY_ONLY = ("irisgl/tests/support/fresh_home.sh", "scripts/row-env.sh")
 CALL = re.compile(r"warm-app-cache\.sh")
 
 

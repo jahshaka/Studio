@@ -147,7 +147,7 @@
 #include "jahshaka/engine/Monitor.h"
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Shaders.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -487,7 +487,7 @@ int main(int argc, char **argv)
         return g_fail ? 1 : 0;
     }
     // .pso IS a permutation still compiling: its row is COLD (its CMake line) and boots with no shader cache - a warm one
-    // loads the room's permutations ready (every green row's run promotes its cache: tests/support/fresh_home.sh); so is
+    // loads the room's permutations ready (every green row's run promotes its cache: irisgl/tests/support/fresh_home.sh); so is
     // .failwait's placeholder
     const std::string log = "test-gi-card-build-late-" + mode + "-ogre.log";
     const bool cold = mode == "pso" || mode == "failwait" || mode == "landing_gather" || mode == "landing_capture" ||

@@ -4,7 +4,7 @@
 // before any engine exists in this process, as engine.ray_refusal's control is. An offscreen view (the surfaceless window)
 // makes the device; no frame is drawn.
 #include "jahshaka/engine/Engine.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include <cstdio>
 #include <cstdlib>
 #include <string>

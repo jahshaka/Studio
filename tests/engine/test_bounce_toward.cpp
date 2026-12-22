@@ -1,8 +1,8 @@
 // engine.bounce_toward (GATHER-TRUTH-1 stage 3) - THE STORE's BOUNCE PART GOES TOWARD ITS VIEWER AS AN ISOTROPIC FIELD
 // RETURNS: THE WHOLE LOBE's DIRECTIONAL ALBEDO. CPU only: the shipped text jah_hit_bounce.glsl (jahHitBounceToward, the
 // voxel answer's one call site jah_rq_hit_radiance.glsl jahHitStoreRead) COMPILED as C++ beside the fork's JahBrdf /
-// JahSpecularAlbedo pieces it reads (tests/support/glsl_as_cpp.h, the engine's own unwrap step), the table #included
-// (irisgl PhotonSpecularAlbedo.h); tests/support/lobe_energy.h.
+// JahSpecularAlbedo pieces it reads (irisgl/tests/support/glsl_as_cpp.h, the engine's own unwrap step), the table #included
+// (irisgl PhotonSpecularAlbedo.h); irisgl/tests/support/lobe_energy.h.
 //
 // THE QUANTITY. A store of one value a half holds what a surface re-emitted of the field it gathered, by the lobes'
 // HEMISPHERICAL albedos: a' = rho ( 1 - Es-bar ) + Es-bar (per channel; rho the diffuse albedo after the metallic

@@ -5,7 +5,7 @@
 # waited for with one `gpu-lock: waiting …` line and one `gpu-lock: waited <s> s` line; the command runs with
 # JAH_GPU_LOCK_HELD=1, so a row that takes the lock itself under a holder that has it (spec.sh test / merge and
 # sprint.sh ship hold it around their ctest) runs at once. Inside one ctest the width per class is ctest's own
-# (tests/cmake/vram_rows.cmake: the card's 8 slots). Every app or GPU binary run by hand outside ctest, and every
+# (irisgl/tests/cmake/vram_rows.cmake: the card's 8 slots). Every app or GPU binary run by hand outside ctest, and every
 # measurement, runs through this. --run-timeout: the command's own bound, counted after the wait (timeout(1)).
 # --wait-max <s>: wait for the card at most <s> seconds, else exit 75 with one `gpu-lock: the card stayed held …` line and
 # nothing run (URGENT FIX LIST #26: a caller with a foreground limit bounds its whole call; it is still the lock's one wait).

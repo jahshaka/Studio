@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """source.display_guard_linked - EVERY TEST BINARY CARRIES THE DISPLAY GUARD (DEV_ERRORS 37 + 38, 2026-11-22;
-tests/support/display_guard.cpp, linked by tests/cmake/display_guard.cmake's walk). CPU only, no display.
+irisgl/tests/support/display_guard.cpp, linked by irisgl/tests/cmake/display_guard.cmake's walk). CPU only, no display.
   (A) every ELF executable a ctest row runs from inside the build (ctest's own listing, --show-only=json-v1: never a walk of
       the build tree) carries the guard's section `jah_display_guard` (readelf -S: the headers only) - except the app,
       jahlab and jahengine (not test targets: hosts that run through rig.sh or the owner's launch; jahengine opens no
@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory(prefix="display-guard-linked.") as t:
     os.makedirs(os.path.join(t, "src", "late", "deeper"))
     with open(os.path.join(t, "src", "CMakeLists.txt"), "w") as f:
         f.write("cmake_minimum_required(VERSION 3.16)\nproject(display_guard_late CXX)\n"
-                "include(\"%s/tests/cmake/display_guard.cmake\")\njah_display_guard_library()\n"
+                "include(\"%s/irisgl/tests/cmake/display_guard.cmake\")\njah_display_guard_library()\n"
                 "add_subdirectory(late)\njah_display_guard_all(\"${CMAKE_CURRENT_SOURCE_DIR}\")\n" % SRC)
     main = ('#include <cstdio>\n#include <cstdlib>\nint main() { const char *n[] = {"DISPLAY", '
             '"WAYLAND_DISPLAY", "QT_QPA_PLATFORM"}; for (const char *k : n) { const char *v = std::getenv(k); '

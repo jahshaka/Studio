@@ -26,7 +26,7 @@
 //         line: spikes/m1d/red-once/gi.card_law.txt.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiCards.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <algorithm>
 #include <cmath>

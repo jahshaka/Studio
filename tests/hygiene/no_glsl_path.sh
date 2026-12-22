@@ -37,7 +37,7 @@ PATTERNS=(
 # app/shaders/ is a PATH, not a symbol: the path check is that the DIRECTORY is
 # gone and no build file references the qrc.
 SEARCH_DIRS=(src irisgl/core irisgl/document irisgl/engine irisgl/import
-             irisgl/mirror tests app/themes cmake)
+             irisgl/mirror irisgl/tests tests app/themes cmake)
 
 for pat in "${PATTERNS[@]}"; do
     hits=$(grep -rn --include='*.cpp' --include='*.h' --include='*.qrc' \

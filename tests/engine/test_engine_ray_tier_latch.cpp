@@ -11,7 +11,7 @@
 //   (PublishedEngineFrame::frameErrors, the frames' errors kept - 16 >= kFrames).
 #include "jahshaka/engine/Engine.h"
 #include "RayPredicate.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include <cstdio>
 #include <cstdlib>
 #include <string>

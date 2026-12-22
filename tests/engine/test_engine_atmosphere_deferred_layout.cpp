@@ -27,8 +27,8 @@
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Shaders.h"
 #include "jahshaka/engine/Sky.h"
-#include "../support/enginetesthelpers.h"
-#include "../support/validationproof.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/validationproof.h"
 #include <algorithm>
 #include <cstdio>
 #include <string>

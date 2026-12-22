@@ -39,7 +39,7 @@ THE LAWS:
   (3) ...AND EACH SAVE MAKES IT WHOLE: after every boot the directory is one consistent generation (shadercache_check)
       whose case layer decodes to its manifest's raw size.
 RED ONCE (spikes/shader-system-1/w2b/red-once/shadercache.corrupt_layer.<part>.txt): each part at its loaders unchecked.
-Run: corrupt_layer.py <jahengine> <script_compressed.js> <tests/support/shadercache_read.py> <tests/support/shadercache_check.py>
+Run: corrupt_layer.py <jahengine> <script_compressed.js> <irisgl/tests/support/shadercache_read.py> <irisgl/tests/support/shadercache_check.py>
 """
 import time
 import importlib.util

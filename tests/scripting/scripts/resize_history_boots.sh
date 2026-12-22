@@ -7,7 +7,7 @@
 # usage: resize_history_boots.sh <app> <boot.js.in> <workdir> <a|b>
 set -u
 APP="$1"; SCRIPT_IN="$2"; WORK="$3"; K="$4"
-# THE SHADER CACHE COMES WARM (2026-10-27, the same form as a fixture's WARM: tests/support/fresh_home.sh --warm): the
+# THE SHADER CACHE COMES WARM (2026-10-27, the same form as a fixture's WARM: irisgl/tests/support/fresh_home.sh --warm): the
 # virgin data root links the tree's ONE shared app cache (<build>/tests/.shadercache, under its lock, shared; the cache
 # writes by rename, so a link is never written through; its lock file never linked) - the row's law is the resize's, not
 # a cold boot's; cold, each boot compiled ~300 shaders (40 s) and the rows sat at their 60 s cap.

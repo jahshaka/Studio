@@ -7,7 +7,7 @@
 // match the view; release() must detach cleanly.
 #include "../support/previewdump.h"
 #include "irisgl/document/srgbcolor.h"
-#include "../support/thumbnailgrade.h"
+#include "../../irisgl/tests/support/thumbnailgrade.h"
 
 #include "../support/testmesh.h"
 #include "irisgl/core/math/vec.h"
@@ -29,7 +29,7 @@
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "bridge/engineassetscene.h"
 #include "viewport/previewframing.h"
 #include "io/skyassetdefinition.h"

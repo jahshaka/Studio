@@ -53,7 +53,7 @@
 #include "irisgl/document/scenegraph/scenenode.h"
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Stats.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 using namespace jahshaka::engine;
 

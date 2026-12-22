@@ -11,7 +11,7 @@
 // CONTROL: each run's report holds its window (the run drew and read frames: a run that did nothing passes (1)).
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Stillness.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include <cstdio>
 #include <string>
 using namespace jahshaka::engine;

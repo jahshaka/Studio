@@ -4,7 +4,7 @@
 #include "app/qtstdgui.h"
 #include "jahshaka/engine/EngineInspect.h"   // the engine\'s record of what the fixture pushed (U3 stage 2)
 
-#include "../support/proceduralshell.h"
+#include "../../irisgl/tests/support/proceduralshell.h"
 
 #include "irisgl/document/assets/mesh.h"
 #include "irisgl/document/assets/texture2d.h"
@@ -41,8 +41,8 @@
 #include <functional>
 #include <fstream>
 #include <random>
-#include "../support/enginetesthelpers.h"
-#include "../support/mirrorframe.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/mirrorframe.h"
 #include "jahshaka/engine/Camera.h"
 #include "jahshaka/engine/Config.h"
 #include "jahshaka/engine/GiStatus.h"

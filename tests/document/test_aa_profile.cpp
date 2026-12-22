@@ -10,14 +10,14 @@
 //               the last tier's.
 //   camera      camera.aa_override - a camera's `aa` override takes None (the chain without its AA: compositor shape)
 //               and refuses every other method (a per-camera method would rebuild the chain on every cut).
-// CPU only: the document's own types on the headless engine (NULL render system, tests/support/documentgraph.h).
+// CPU only: the document's own types on the headless engine (NULL render system, irisgl/tests/support/documentgraph.h).
 #include "irisgl/document/scenegraph/aamethod.h"
 #include "irisgl/document/scenegraph/cameranode.h"
 #include "irisgl/document/scenegraph/scene.h"
 #include "irisgl/document/scenegraph/worldmodes.h"
 #include "io/sceneformat.h"
 
-#include "../support/documentgraph.h"
+#include "../../irisgl/tests/support/documentgraph.h"
 
 #include <QGuiApplication>
 #include <QJsonObject>

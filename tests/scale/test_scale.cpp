@@ -12,7 +12,7 @@
 #include "scale_world.h"
 #include "app/qtstdgui.h"
 #include "jahshaka/engine/EngineInspect.h"   // the engine\'s record of what the fixture pushed (U3 stage 2)
-#include "../support/gesture.h"
+#include "../../irisgl/tests/support/gesture.h"
 
 #include "bridge/sceneworkerthreads.h"
 #include "jahshaka/engine/GpuSubstrate.h"

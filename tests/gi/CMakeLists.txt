@@ -595,7 +595,7 @@ target_compile_definitions(test_gi_card_residency PRIVATE
 target_link_libraries(test_gi_card_residency PRIVATE JahshakaEngine)
 add_dependencies(test_gi_card_residency JahshakaEngineMedia)
 # TWO SESSIONS THAT SHARE A BOOT, A VERDICT A RUN (TEST-COST-1 B2, the lead's ruling (b) 2026-12-08; the fixture's header
-# says each run's laws; tests/support/session.h prints each verdict's ARM lines, session_run.py restarts the process after
+# says each run's laws; irisgl/tests/support/session.h prints each verdict's ARM lines, session_run.py restarts the process after
 # a verdict that crashed or timed out): the runs were one process before PHOTON-7
 # stage 10's split (V2 plan 0.2: 12.4-16.9 s a row then; each its own row since, 4.7-10.6 s, each on its own boot):
 #   gi.card_residency       walk (writes walk.snapshot), teleport ((1) (2) (3) against it; writes teleport.snapshot), pinned
@@ -830,7 +830,7 @@ jah_gpu_row(gi.feedback_closed_box.first CLASS engine FRAMES 40 COMMAND test_gi_
 jah_gpu_row(gi.feedback_closed_box.relight CLASS engine FRAMES 80 COMMAND test_gi_feedback_closed_box box.relight
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 # gi.feedback_facing_pair ONE SESSION ON ONE BOOT, A VERDICT PER PART (TEST-COST-1 B2, the lead's ruling 2026-12-08; the
-# fixture's --session mode through tests/support/session_run.py): fixed ((i) at the first rest: 797 frames, the engine's own
+# fixture's --session mode through irisgl/tests/support/session_run.py): fixed ((i) at the first rest: 797 frames, the engine's own
 # rest predicate - no fewer - read 10.07 s as its own row, over the 10-s class; the boot is the session's now; its
 # verdict 10.03-10.14 s until the pair's parts stopped reading the box's mark (i'), a whole-volume download of ~2 s), small
 # (OPEN_REDS: declared, its verdict judged by its name), up, down - each its own view and scene, each verdict held to the
@@ -928,10 +928,10 @@ set_tests_properties(gi.card_law PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscre
 
 # gi.lobe_parity (MATERIAL-ENERGY-1 stage 4) - THE COUPLED DIFFUSE LOBE THE RAY JOBS COMPILE IS THE PIXEL'S: the fork's
 # JahBrdf / JahSpecularAlbedo as the build unwraps them for the ray jobs and the card's read (jah_card_view.glsl), on the
-# GPU through Engine::giLaw's test-only job, against the same fork text compiled as C++ (tests/support/lobe_energy.h) and
+# GPU through Engine::giLaw's test-only job, against the same fork text compiled as C++ (irisgl/tests/support/lobe_energy.h) and
 # the card's store-and-read route against the pixel's lobe (test_gi_lobe_parity.cpp says the laws). An engine fixture: one
 # dispatch.
-include(${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake)
+include(${CMAKE_SOURCE_DIR}/irisgl/tests/support/glsl_as_cpp.cmake)
 add_executable(test_gi_lobe_parity test_gi_lobe_parity.cpp)
 set_target_properties(test_gi_lobe_parity PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -1082,7 +1082,7 @@ target_compile_definitions(test_gi_bounce_series PRIVATE
 target_link_libraries(test_gi_bounce_series PRIVATE JahshakaEngine)
 add_dependencies(test_gi_bounce_series JahshakaEngineMedia)
 # (High and Epic: ONE SESSION A TIER on ONE boot, A VERDICT PER PART (TEST-COST-1 B2, the lead's ruling 2026-12-08; the
-# fixture's `<tier> --session <row> <part>...` through tests/support/session_run.py): whole they passed the fixture's 10 s
+# fixture's `<tier> --session <row> <part>...` through irisgl/tests/support/session_run.py): whole they passed the fixture's 10 s
 # budget (PHOTON-7 stage 7 split them into three rows), so each part keeps its own work and its own verdict, held to 10 s by
 # its own ARM ms (the boot is the session's): `series` (the sky-leak, main and operator arms and the resume arm: laws
 # (1)-(4), and (8) the voxel sides' TLAS gather on the sky-leak arm); `fade` (the main room and the resume arm's state

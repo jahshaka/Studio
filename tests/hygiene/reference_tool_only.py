@@ -18,7 +18,7 @@ import os
 import re
 import sys
 
-ALLOWED = ('irisgl/engine/src/script/commands_reference.cpp', 'irisgl/lab/', 'src/app/cli/selftestrunner.cpp', 'tests/')
+ALLOWED = ('irisgl/engine/src/script/commands_reference.cpp', 'irisgl/lab/', 'src/app/cli/selftestrunner.cpp', 'tests/', 'irisgl/tests/')
 ROOTS = ('src', 'irisgl', 'tests')
 EXTS = ('.cpp', '.cc', '.cxx', '.h', '.hpp', '.inc')
 CALL = re.compile(r'(?:->|\.)\s*reference\s*\(')

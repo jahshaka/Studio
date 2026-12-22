@@ -1,4 +1,4 @@
-// display_guard_probe.cpp — source.display_guard_toy's probe (tests/support/display_guard.cpp). Built twice: guarded like
+// display_guard_probe.cpp — source.display_guard_toy's probe (irisgl/tests/support/display_guard.cpp). Built twice: guarded like
 // every test binary (display_guard_probe) and as the toy's NEGATIVE CONTROL, unguarded (display_guard_probe_unguarded).
 //   --env-only   prints what the guard left (DISPLAY, WAYLAND_DISPLAY, QT_QPA_PLATFORM) and exits 0 BEFORE any
 //                Q*Application exists: a case run with a literal DISPLAY=:0 can reach no display even if the guard is broken.

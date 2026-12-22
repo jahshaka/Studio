@@ -60,7 +60,7 @@
 #include "irisgl/mirror/scenemirror.h"
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Mesh.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include "bridge/enginethumbnailrenderer.h"
 #include "data/constants.h"

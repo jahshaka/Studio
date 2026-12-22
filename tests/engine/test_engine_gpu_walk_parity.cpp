@@ -33,8 +33,8 @@
 #include "jahshaka/engine/Skeleton.h"
 #include "jahshaka/engine/GpuSubstrate.h"
 #include "jahshaka/engine/EngineInspect.h"
-#include "../support/enginetesthelpers.h"
-#include "../support/gesture.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/gesture.h"
 
 #include <cstdio>
 #include <cstring>

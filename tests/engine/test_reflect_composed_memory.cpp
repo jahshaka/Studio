@@ -1,7 +1,7 @@
 // engine.reflect_composed_memory (FLAT-MIRROR-1 stage 4) — THE MOVING MIRROR's MEMORY FOLLOWS THE COMPOSED LOBE: the shipped
 // jah_reflect_draw.glsl (jahReflectHitDraw, jahReflectComposedChance, jahReflectMaxFrames - the one text the temporal pass's
 // MaxFrames and the spatial filter's support read, mono and per eye alike: no eye enters it) compiled as C++ (the shim,
-// tests/support/glsl_as_cpp.h), against the stage's laws:
+// irisgl/tests/support/glsl_as_cpp.h), against the stage's laws:
 //   (1) a mirror of a SHARP METAL keeps ONE frame: the primary at the packing floor (p = 1) and its hit at the floor (C2
 //       draws its centre ray, q = 0) - MaxFrames 1, the filter's support factor ( 1 - p ) 0;
 //   (2) a mirror of a ROUGH hit takes Lumen's 12: the hit's lobe (alpha 0.25, thrown 1 m) outgrows a texel - q 1,

@@ -108,7 +108,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # changed between two by-reach calls - the set STARTS EMPTY, so a binary built from older bytes is never claimed. A FAILED
     # build leaves no stamp (util.build removes it). tests/hygiene/built_from_heals.py cases 5-8; the readers:
     # scripts/row_targets.py (a row's targets), gate_runlog.py (a record whose row's targets are not here is never its tip's),
-    # tests/support/on_demand.sh (an on-demand binary runs only when named here).
+    # irisgl/tests/support/on_demand.sh (an on-demand binary runs only when named here).
     if(REACH)
         set(now "$ENV{JAH_BUILT_REACH}")
         if(now STREQUAL "")

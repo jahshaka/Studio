@@ -10,7 +10,7 @@
 // irisgl/lab/ggx_albedo.h's CoupledLobe, which derives it - never read from the engine's tables), and
 // on the OUTER faces, which see the black void alone, L = E exactly.
 // THE BAR IS THE STORE'S QUANTUM q (the lead's ruling, R12): one half-float step at the reference.
-// A SESSION (TEST-COST-1 B2; tests/support/session.h): ONE boot, ONE VERDICT A PROOF, each its own scene, view and rest
+// A SESSION (TEST-COST-1 B2; irisgl/tests/support/session.h): ONE boot, ONE VERDICT A PROOF, each its own scene, view and rest
 // (REDS-BUDGET-3: the two ray counts in one unnamed process read 10.44 s against the fixture's 10-s budget) -
 //   tier  - the tier's 16 rays;
 //   truth - the truth door's 128 (gi.truthRays, set before its scene is built).
@@ -46,8 +46,8 @@
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
-#include "../support/session.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/session.h"
 #include "../../irisgl/lab/ggx_albedo.h"
 
 #include <algorithm>

@@ -28,7 +28,7 @@
 #include "irisgl/mirror/scenemirror.h"
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/documentgraph.h"
+#include "../../irisgl/tests/support/documentgraph.h"
 
 static int gFailures = 0;
 static void check(bool ok, const std::string &what)

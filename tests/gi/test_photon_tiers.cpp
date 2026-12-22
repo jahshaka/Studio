@@ -39,7 +39,7 @@
 #include "jahshaka/engine/GiModes.h"
 #include "jahshaka/engine/GiParams.h"
 
-#include "../support/documentgraph.h"
+#include "../../irisgl/tests/support/documentgraph.h"
 #include "app/qtstd.h"
 
 static int failures = 0;

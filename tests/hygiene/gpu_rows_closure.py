@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """source.gpu_rows_closure — EVERY VULKAN ROW IS ON THE CARD'S SLOTS (lane GATE-ADMIT-1; TESTING-SIMPLE).
 
-ctest keeps each class to its width on the card (tests/cmake/vram_rows.cmake: 8 slots; a fixture 1, an app row 2, a
+ctest keeps each class to its width on the card (irisgl/tests/cmake/vram_rows.cmake: 8 slots; a fixture 1, an app row 2, a
 measuring row 8) only if EVERY process that boots Vulkan in a test is registered with its class; one unregistered row is
 an allocation nobody counted, and the card over-fills exactly as it did on 2026-09-27 (47 VK_ERROR_OUT_OF_DEVICE_MEMORY
 reds). So the list is closed here, on what ctest will actually RUN (`ctest --show-only=json-v1`: every
@@ -30,7 +30,7 @@ row's resolved command, environment and properties), not on what a CMakeLists sa
   lane builds had evicted it, with nothing printed (22 TIMEOUT + 5 FAIL in 252 runs). Output is
   line-buffered now, so a killed row still shows what it printed.
   A row is REGISTERED when it carries the test property JAH_CLASS (jah_gpu_row, jah_gpu_exclusive_test,
-  jah_add_pool: tests/cmake/vram_rows.cmake sets it beside the row's slots).
+  jah_add_pool: irisgl/tests/cmake/vram_rows.cmake sets it beside the row's slots).
   THE CHECK: Vulkan rows minus registered rows = EMPTY, and every row that runs an APP process
   (the app, a harness that spawns it) declared an app-sized class (app/selftest/vr, its JAH_CLASS).
   Each offender is named with the CMakeLists line that registered it.

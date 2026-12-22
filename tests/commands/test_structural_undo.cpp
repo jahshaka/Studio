@@ -20,7 +20,7 @@
 //     serializer persists — for every session after it.
 //
 // Framework-free (printf + a failure counter), offscreen, and DISPLAY-FREE: the
-// document graph boots Ogre's NULL render system (tests/support/documentgraph.h).
+// document graph boots Ogre's NULL render system (irisgl/tests/support/documentgraph.h).
 //
 // THE LINK STUBS (test_stubs.cpp) are the tree's idiom for this: the command
 // TUs reference SceneEditService/SelectionService to raise UI refreshes, and
@@ -50,7 +50,7 @@
 #include "irisgl/document/scenegraph/scenenode.h"
 #include "services/services.h"
 
-#include "../support/documentgraph.h"
+#include "../../irisgl/tests/support/documentgraph.h"
 #include "test_stubs.h"
 
 static int failures = 0;

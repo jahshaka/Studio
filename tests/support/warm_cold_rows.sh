@@ -12,7 +12,7 @@
 # in photon-7's tree (2026-11-03 03:52) six of them - four full app boots: both seeds re-seeding, shadercache.app.cold,
 # samples.cold_open.import - shared the card: .cold's prime died VK_ERROR_OUT_OF_DEVICE_MEMORY 35 s in (2.5 GB its own),
 # the stamp was written over it, and the row then met a 4.5-MB driver cache and timed out at 60.11 s in every call. Every
-# GPU row takes the whole card (tests/cmake/vram_rows.cmake, #44), and so does a prime: each row's command runs alone,
+# GPU row takes the whole card (irisgl/tests/cmake/vram_rows.cmake, #44), and so does a prime: each row's command runs alone,
 # through scripts/gpu-exclusive.sh (--wait-max $JAH_COLD_WAIT, default 600; the Unreal session's holds fit between two
 # rows), in its row's working directory as ctest runs it, bounded by <deadline> (the unix second the call's budget ends,
 # read after ITS card wait - never the 60-s cap).

@@ -46,7 +46,7 @@
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Sky.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <cmath>
 #include <functional>

@@ -34,7 +34,7 @@
 //   scene-lights-and-shadows.md), so its Lambert part is rho I mu_l W / d^2 = 0.5 x 8 x 0.8944 x 0.99842 / 11.25 =
 //   0.3175. THE PIXEL's lobe is BRDF_Default's - the coupled diffuse (Form B: g = (1 - Es(mu_l)) (1 - Es(mu_v)) /
 //   (1 - Es-bar), relative to rho / pi) plus the GGX specular toward the eye (F0 0.04, roughness 1) - so the bar is
-//   pi I W / d^2 x mu_l x (rho / pi x g + jahSpecularLobe), the SHIPPED text compiled as C++ (tests/support/lobe_energy.h,
+//   pi I W / d^2 x mu_l x (rho / pi x g + jahSpecularLobe), the SHIPPED text compiled as C++ (irisgl/tests/support/lobe_energy.h,
 //   lobe_picture's direct term); both printed.
 // RED BEFORE LAMP-SHADOW-1's FIX (spikes/lamp-shadow-1/red-once/shadow.lamp_still_caster.txt): the umbrae read the lamp
 // unshadowed - the box's 0.44 (rho I W / 9), the torus's 0.27 - and the control its closed form.
@@ -45,9 +45,9 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Pictures.h"
 #include "../atom/cluster_fixtures.h"
-#include "../support/enginetesthelpers.h"
-#include "../support/lightfalloff.h"
-#include "../support/lobe_energy.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/lightfalloff.h"
+#include "../../irisgl/tests/support/lobe_energy.h"
 
 #include <QCoreApplication>
 

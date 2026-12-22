@@ -24,7 +24,7 @@ tree and the build's registration, each with its name in the failure line:
      FRAMES the list does not name is RED, and a listed row that states FRAMES (or is gone) is RED until the list drops
      it (the ratchet only tightens; `--trim-frames-pending` drops them).
   R10 ONE FIXTURE CONFIG (FIXTURE-CONFIG-1). No test source under tests/ constructs a
-     `jahshaka::engine::EngineConfig` except tests/support/enginetesthelpers.h: every engine fixture takes its config
+     `jahshaka::engine::EngineConfig` except irisgl/tests/support/enginetesthelpers.h: every engine fixture takes its config
      from `enginetest::testEngineConfig(logFile, EngineOverrides)`, the one place the harness sets what every fixture
      shares (the BOOT lane's shader cache). Read from the source with comments and strings blanked: an EngineConfig
      temporary (`EngineConfig{}`, `EngineConfig()`, `new EngineConfig`), a variable default- or brace-constructed
@@ -37,7 +37,7 @@ tree and the build's registration, each with its name in the failure line:
      keeps what it set.
   R12 A ROW WITH A SCRATCH ROOT UNDER THE BUILD DIR DECLARES ITS WIPE (TOOLING-7 stage 1). Every row whose
      ENVIRONMENT sets JAHSHAKA_DATA_ROOT or HOME to a path under the build dir owns that root: its command is
-     tests/support/fresh_home.sh wiping it (the in-row wipe, a one-script row's default), or it FIXTURES_REQUIRES a
+     irisgl/tests/support/fresh_home.sh wiping it (the in-row wipe, a one-script row's default), or it FIXTURES_REQUIRES a
      fixture whose setup row is fresh_home.sh wiping it (jah_fresh_home_fixture: the same root, or a home the root sits
      in, or one of its --reset dirs), or it carries the test property JAHSHAKA_TEST_KEEPS_HOME with its one-line reason
      (a row whose LAW is a later launch on the same root). WHY: a root kept across runs outlives a library schema change
@@ -67,13 +67,13 @@ tree and the build's registration, each with its name in the failure line:
      NO_PROMOTE): a promoted run would cache them, and its next run would request none.
   R15 THE SHIPPED SEED IS OFF IN THE HARNESS (URGENT #143, 2026-11-02). Every GPU row that boots the app's EngineHost
      (JAH_CLASS app, selftest, vr) carries a JAHSHAKA_SHADER_SEED entry in its ENVIRONMENT or ENVIRONMENT_MODIFICATION -
-     `set:none` from the registration (tests/cmake/vram_rows.cmake), or the row's own (a seed row's `unset:`, printed) -
+     `set:none` from the registration (irisgl/tests/cmake/vram_rows.cmake), or the row's own (a seed row's `unset:`, printed) -
      and scripts/warm-app-cache.sh exports JAHSHAKA_SHADER_SEED=none. WHY: a tree's bin/shadercache-seed (the ship tree
      after its seed step) is served to every data root without a microcode layer, so every cold test home booted on the
      seed's SPIR-V, never the build's own compile; only shadercache.app opted out.
   R16 A GI OR REFLECTION ROW DECLARES THE ROUTE IT MEASURES (URGENT #146, 2026-11-02). Every gi.* / rtreflect.* engine row
      (JAH_CLASS engine: it renders) has a fixture that declares its measured view's route - enginetest::declareRoutes /
-     requireRoutes (tests/support/enginetesthelpers.h: asserted on the first frame against the frame's own record, the
+     requireRoutes (irisgl/tests/support/enginetesthelpers.h: asserted on the first frame against the frame's own record, the
      view's chain and the pause) - or is listed in tests/hygiene/routes_pending.txt with its derived declaration (a
      ratchet: never a name its copy at the merge-base with main lacks; a listed row that declares now, or is gone, is
      stale). WHY: BISTRO-REST-1's gi.feedback_closed_box rows measured the SCREEN INTEGRATE of a Live offscreen view as
@@ -83,8 +83,8 @@ tree and the build's registration, each with its name in the failure line:
      runs, with the same argv but the binary's `_asan`, the same environment but the sanitizer's options and the same
      frames - one source's laws, so every landing runs them once (the plain twin) and the full job adds the sanitizer.
   R18 THE CARD-WIDTH-2 LIST NAMES REAL ROWS AT HALF THE CARD (the landing audit's F2, 2026-11-04). Every name in
-     tests/support/card-width-2-rows.txt - read by the list's ONE parse rule (width2_rows: a line stripped of its whitespace
-     is a row unless empty or starting with '#'; tests/cmake/vram_rows.cmake and the lead's lib/sprint.py width2 read it so)
+     irisgl/tests/cmake/card-width-2-rows.txt - read by the list's ONE parse rule (width2_rows: a line stripped of its whitespace
+     is a row unless empty or starting with '#'; irisgl/tests/cmake/vram_rows.cmake and the lead's lib/sprint.py width2 read it so)
      - is a row name, listed once, a registered row, not `measure`, and registered at HALF the card's slots (vram:4: the
      registration read it); and every row at half the card is in the list (nothing else halves).
   R19 A BASH SCRIPT RUNS UNDER BASH (URGENT #183, 2026-11-20). A row whose command hands a script to `sh` (or `dash`) - at any
@@ -96,8 +96,8 @@ tree and the build's registration, each with its name in the failure line:
      2026-11-23). Engine::setFramePace holds a pace until it is set again and enginetest::frames never touches it; four rows
      set Streaming with "the engine resets it" and every later law of theirs ran Streaming unasked (a screen-bind row's (4) and
      (6), gi.async_arm_cold's Complete-frame control). A test source (tests/**, its comments and strings blanked) that calls
-     setFramePace(FramePace::Streaming) is RED; the guard (tests/support/enginetesthelpers.h) sets it and gives Complete back.
-And tests/support/fresh_home.sh behaves (a green run wipes, a red run keeps its evidence, concurrent warm runs).
+     setFramePace(FramePace::Streaming) is RED; the guard (irisgl/tests/support/enginetesthelpers.h) sets it and gives Complete back.
+And irisgl/tests/support/fresh_home.sh behaves (a green run wipes, a red run keeps its evidence, concurrent warm runs).
 
 Run: testing_rules.py <source-dir> <build-dir>
 """
@@ -124,7 +124,7 @@ MEASURE = "measure"
 
 def measures(n, t):
     """A row that MEASURES: a `.timing` twin, a `.benchmark`, or one whose environment arms the
-    timing bars (JAHSHAKA_TIMING_BARS=1, tests/support/timingbars.h). A fixture's setup row
+    timing bars (JAHSHAKA_TIMING_BARS=1, irisgl/tests/support/timingbars.h). A fixture's setup row
     measures nothing; a soak (open.crash_soak) is a `measure` row for its minutes, not a bar."""
     if t.get("fixture_setup"): return False
     return (n.endswith((".timing", ".benchmark")) or ".timing." in n
@@ -248,7 +248,16 @@ def _base_pending(source, name="frames_pending.txt"):
     return mb, [x for x in (l.split("#", 1)[0].strip() for l in p.stdout.splitlines()) if x]
 
 
-R10_HELPER = os.path.join("tests", "support", "enginetesthelpers.h")
+R10_HELPER = os.path.join("irisgl", "tests", "support", "enginetesthelpers.h")
+SUITES = ("tests", os.path.join("irisgl", "tests"))   # Studio's suite and the engine's (WORKSPACE-CLEANUP 4B.5)
+
+
+def suite_walk(source):
+    """os.walk over the two suites' trees."""
+    for top in SUITES:
+        yield from os.walk(os.path.join(source, top))
+
+
 R10_EXTS = (".cpp", ".cc", ".cxx", ".h", ".hpp")
 _R10_BLANK = re.compile(r'R"([^(\s]*)\((?:.|\n)*?\)\1"|//[^\n]*|/\*(?:.|\n)*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'')
 _R10_TYPE = re.compile(r"(?<![\w])EngineConfig\b")
@@ -283,9 +292,9 @@ def r10_bad(files):
 
 
 def r10_files(source):
-    """{path relative to the source: text} of every C++ source under tests/."""
+    """{path relative to the source: text} of every C++ source of the two suites."""
     out = {}
-    for root, _dirs, names in os.walk(os.path.join(source, "tests")):
+    for root, _dirs, names in suite_walk(source):
         for n in names:
             if n.endswith(R10_EXTS):
                 p = os.path.join(root, n)
@@ -297,12 +306,12 @@ ROOT_VARS = ("JAHSHAKA_DATA_ROOT", "HOME")
 KEEPS_HOME = "JAHSHAKA_TEST_KEEPS_HOME"
 
 
-FRESH_HOME = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "support", "fresh_home.sh")
+FRESH_HOME = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "irisgl", "tests", "support", "fresh_home.sh")
 _FH_FLAGS = None
 
 
 def fresh_home_flags(text=None):
-    """{flag: words it takes, itself included} - READ FROM tests/support/fresh_home.sh's own option loop (the arms of
+    """{flag: words it takes, itself included} - READ FROM irisgl/tests/support/fresh_home.sh's own option loop (the arms of
     its `case "$1" in`: `--x) ...; shift N`), never a copy of it here (URGENT #149: --seed came in with #139 and this
     parser, not knowing it took a word, read `--seed` as the <home> - R12 red on the row #139 had just wiped right)."""
     global _FH_FLAGS
@@ -488,13 +497,13 @@ def r15_bad(tests):
     return bad, own
 
 
-WIDTH2_LIST = os.path.join("tests", "support", "card-width-2-rows.txt")
-HALF_CARD = 4                          # tests/cmake/vram_rows.cmake: JAH_CARD_SLOTS 8 / 2
+WIDTH2_LIST = os.path.join("irisgl", "tests", "cmake", "card-width-2-rows.txt")
+HALF_CARD = 4                          # irisgl/tests/cmake/vram_rows.cmake: JAH_CARD_SLOTS 8 / 2
 _ROW_NAME = re.compile(r"[A-Za-z0-9_.\-]+")
 
 
 def width2_rows(text):
-    """THE LIST's ONE PARSE RULE (tests/cmake/vram_rows.cmake's file(STRINGS) + TRANSFORM STRIP + FILTER, the lead's
+    """THE LIST's ONE PARSE RULE (irisgl/tests/cmake/vram_rows.cmake's file(STRINGS) + TRANSFORM STRIP + FILTER, the lead's
     lib/sprint.py width2): a line stripped of its surrounding whitespace is a row unless it is empty or starts with '#'
     (CMake's file(STRINGS) drops the CR of a CRLF line; so does this)."""
     return [l.strip() for l in text.replace("\r", "").split("\n") if l.strip() and not l.strip().startswith("#")]
@@ -546,7 +555,7 @@ def _bash_script(path, first_line=None):
 
 
 R20_STREAMING = re.compile(r"setFramePace\s*\(\s*(?:[\w:]*::)?FramePace::Streaming\s*\)")
-R20_GUARD = "tests/support/enginetesthelpers.h"
+R20_GUARD = "irisgl/tests/support/enginetesthelpers.h"
 
 
 def r20_bad(files):
@@ -605,9 +614,9 @@ def routes_pending(text):
 
 
 def r16_fixture_sources(source):
-    """{executable: [its C++ sources]} of every add_executable (and jahshaka_rt_reflect_test) under tests/."""
+    """{executable: [its C++ sources]} of every add_executable (and jahshaka_rt_reflect_test) of the two suites."""
     out = {}
-    for root, _dirs, names in os.walk(os.path.join(source, "tests")):
+    for root, _dirs, names in suite_walk(source):
         if "CMakeLists.txt" not in names:
             continue
         txt = open(os.path.join(root, "CMakeLists.txt"), errors="replace").read()
@@ -716,8 +725,8 @@ def _binary_of(row, cmd):
 
 
 def _unguarded(cmd):
-    """A row's argv without the on-demand guard `sh <...>/tests/support/on_demand.sh <build> <target>` before its binary."""
-    i = next((k for k, a in enumerate(cmd) if a.endswith("/tests/support/on_demand.sh")), None)
+    """A row's argv without the on-demand guard `sh <...>/irisgl/tests/support/on_demand.sh <build> <target>` before its binary."""
+    i = next((k for k, a in enumerate(cmd) if a.endswith("/irisgl/tests/support/on_demand.sh")), None)
     if i is None:
         return list(cmd)
     return list(cmd[:i - 1 if i and os.path.basename(cmd[i - 1]) == "sh" else i]) + list(cmd[i + 3:])   # (ctest lists /usr/bin/sh)
@@ -841,7 +850,7 @@ def the_rules_catch():
     check(not new and not stale and new2 == ["n"] and not stale2 and not new3 and stale3 == ["a", "gone"],
           "R7 flags a GPU row without FRAMES that the ratchet does not list (a NEW row), and a listed row that states "
           "FRAMES or is gone (the ratchet tightens); a CPU row needs none")
-    h = "tests/support/enginetesthelpers.h"
+    h = "irisgl/tests/support/enginetesthelpers.h"
     check(r10_bad({"tests/a/x.cpp": "int f() {\n    EngineConfig cfg;\n    cfg.pluginDir = P;\n}"}) == ["tests/a/x.cpp:2", "tests/a/x.cpp:3"]
           and r10_bad({"tests/a/y.cpp": "auto c = jahshaka::engine::EngineConfig{};"}) == ["tests/a/y.cpp:1"]
           and r10_bad({"tests/a/n.cpp": "auto *c = new jahshaka::engine::EngineConfig;"}) == ["tests/a/n.cpp:1"]
@@ -855,7 +864,7 @@ def the_rules_catch():
           "R10 flags an EngineConfig built outside the helper (a default/brace variable, a temporary, a new, a field write), "
           "not the helper itself, a comment, a string, a wrapper of the helper or a read")
     C = lambda name, cmd, **p: dict(T(name, **p), command=cmd)
-    fh = "/s/tests/support/fresh_home.sh"
+    fh = "/s/irisgl/tests/support/fresh_home.sh"
     env = ["HOME=/b/tests/x/h", "JAHSHAKA_DATA_ROOT=/b/tests/x/h/.local/share/Jahshaka"]
     r12 = r12_bad([C("bare", ["/b/bin/Jahshaka"], ENVIRONMENT=env),
                    C("inrow", ["/s/scripts/gpu-exclusive.sh", "--label", "l", "sh", fh, "--warm", "/b/tests/x/h", "--",
@@ -885,7 +894,7 @@ def the_rules_catch():
                            '        --)  exit 2 ;;\n        *)   break ;;\n    esac\ndone\n')
     check(fl.get("--warm") == 1 and fl.get("--setup") == 1 and fl.get("--reset") == 2 and fl.get("--seed") == 2
           and fl.get("--cache") == 2 and "--" not in fl and syn == {"--a": 1, "--bb": 2, "--c": 2},
-          "fresh_home's flags are READ from tests/support/fresh_home.sh's option loop (each arm and the words it shifts; a "
+          "fresh_home's flags are READ from irisgl/tests/support/fresh_home.sh's option loop (each arm and the words it shifts; a "
           "new arm known with no line here), never a copy (%s; a synthetic loop: %s)" % (sorted(fl.items()), syn))
     app = "/b/bin/Jahshaka"
     r13 = r13_bad([C("cold", [app, "--data-root", "/b/tests/x/d"]),
@@ -951,7 +960,7 @@ def the_rules_catch():
     src = {"test_l": {"/s/l.cpp"}, "test_l_asan": {"/s/l.cpp"}, "test_k": {"/s/k.cpp"}, "test_k_asan": {"/s/k.cpp"}}
     same = r17_bad([A("l.e", "test_l", ["engine"]), A("l.e_asan", "test_l_asan", ["engine", "long"], [asan])], src)
     G = dict(A("l.e_asan", "test_l_asan", ["engine", "long"], [asan]))
-    G["command"] = G["command"][:4] + ["/usr/bin/sh", "/s/tests/support/on_demand.sh", "/b", "test_l_asan"] + G["command"][4:]
+    G["command"] = G["command"][:4] + ["/usr/bin/sh", "/s/irisgl/tests/support/on_demand.sh", "/b", "test_l_asan"] + G["command"][4:]
     guarded = r17_bad([A("l.e", "test_l", ["engine"]), G], src)
     G2 = dict(G, command=G["command"][:-1] + ["/b/test_l2_asan"])
     other_bin = r17_bad([A("l.e", "test_l", ["engine"]), G2])
@@ -986,7 +995,7 @@ def the_rules_catch():
     check([b.split(" ")[0] for b in r17] == ["a.e_asan", "f.e_asan", "m.e_asan", "o.e_asan", "p.plain", "q.e_asan"],
           "R17 flags a `long` row that is not a sanitizer twin of an every-pass guard (no _asan name, no plain twin, the twin "
           "itself measure, another argv, environment or frames), never the exact twin or an unlabelled one (%s)" % r17)
-    E = lambda name, exe: dict(T(name, JAH_CLASS="engine"), command=["sh", "/s/tests/support/fresh_home.sh", "--", "/b/" + exe])
+    E = lambda name, exe: dict(T(name, JAH_CLASS="engine"), command=["sh", "/s/irisgl/tests/support/fresh_home.sh", "--", "/b/" + exe])
     rows16 = [E("gi.decl", "test_decl"), E("gi.bare", "test_bare"), E("gi.listed", "test_bare"), E("rtreflect.lab", "jahlab"),
               E("gi.done", "test_decl"), T("gi.cpu"), E("other.x", "test_bare")]
     dec16 = lambda t: os.path.basename(t["command"][-1]) == "test_decl"
@@ -1036,7 +1045,7 @@ def the_rules_catch():
 
 
 def fresh_home_behaves(source):
-    """THE WIPE AFTER, RUN (fix round item 7): tests/support/fresh_home.sh on a toy build tree — green: the home gone, its
+    """THE WIPE AFTER, RUN (fix round item 7): irisgl/tests/support/fresh_home.sh on a toy build tree — green: the home gone, its
     cache promoted as the tree's one shared cache by THE THREE RULES (urgent #36: size decides nothing) - (1) a layer's
     key differs: replaced; (2) equal keys and the shared cache still the generation the home was seeded from: replaced;
     (3) equal keys and another home promoted since the seed: MERGED (the toy build's jahlab), the next run warm for
@@ -1047,7 +1056,7 @@ def fresh_home_behaves(source):
     import shutil
     import tempfile
     import time
-    fh = os.path.join(os.path.abspath(source), "tests", "support", "fresh_home.sh")
+    fh = os.path.join(os.path.abspath(source), "irisgl", "tests", "support", "fresh_home.sh")
     # the cases run on the wipe's default: a caller's JAH_KEEP_HOME (a diagnosis run) never reaches them
     os.environ.pop("JAH_KEEP_HOME", None)
     t = tempfile.mkdtemp(prefix="fresh-home-test-")
@@ -1076,9 +1085,9 @@ def fresh_home_behaves(source):
 
         # THE TOY's FILES ARE ONE GENERATION, AS THE ENGINE's ARE (URGENT #117): each file's bytes are its name's (so a
         # file kept from the shared cache has the bytes its manifest line says) and each manifest line carries the
-        # engine's hash of them (tests/support/shadercache_check.py) - fresh_home promotes only such a cache
+        # engine's hash of them (irisgl/tests/support/shadercache_check.py) - fresh_home promotes only such a cache
         ck_spec = importlib.util.spec_from_file_location(
-            "shadercache_check", os.path.join(os.path.abspath(source), "tests", "support", "shadercache_check.py"))
+            "shadercache_check", os.path.join(os.path.abspath(source), "irisgl", "tests", "support", "shadercache_check.py"))
         ck = importlib.util.module_from_spec(ck_spec)
         ck_spec.loader.exec_module(ck)
         body = lambda n: ((n + "\n") * (4096 // (len(n) + 1) + 1)).encode()[:4096]
@@ -1333,6 +1342,15 @@ def fresh_home_behaves(source):
               and not [n for n in os.listdir(td) if n.startswith(".shadercache-next")],
               "fresh_home: rule (3) - a merge the engine REFUSES promotes nothing: the run green, the shared cache the "
               "other home's generation, the refusal said, no copy left (%d %s)" % (rr.returncode, rr.stderr[-200:]))
+        # NO ROW HARNESS ABOVE IT (WORKSPACE-CLEANUP 4B.5): the script finds scripts/display-guard.sh in a directory above its
+        # own; a copy with none refuses and runs nothing
+        alone = os.path.join(t, "alone")
+        shutil.copytree(os.path.dirname(fh), alone)
+        rh = subprocess.run(["sh", os.path.join(alone, "fresh_home.sh"), os.path.join(td, "x", "home-n"), "--", "touch",
+                             os.path.join(t, "ran-alone")], capture_output=True, text=True)
+        check(rh.returncode == 2 and "REFUSED (exit 2): no row harness above " + alone in rh.stderr
+              and not os.path.exists(os.path.join(t, "ran-alone")),
+              "fresh_home: no row harness above the script - REFUSED, nothing run (%d %s)" % (rh.returncode, rh.stderr[-160:]))
         procs = []
         for k in range(12):
             h = os.path.join(td, "x", "home-c%d" % k)
@@ -1366,10 +1384,11 @@ def main(source, build):
     bad = r1_bad(inv)
     check(not bad, "R1 timing inside the lock: every measuring row runs through %s %s" % (LOCK, bad[:8]))
 
-    files = subprocess.run(["git", "ls-files"], cwd=source, capture_output=True, text=True).stdout.split()
+    ls = lambda *at: subprocess.run(["git", "ls-files", *at[1:]], cwd=at[0], capture_output=True, text=True).stdout.split()
+    files = ls(source) + ["irisgl/" + f for f in ls(os.path.join(source, "irisgl"), "tests")]   # (the engine suite: its own repo)
     gpu_rows = {n for n, t in inv.items() if any(c.endswith(LOCK) for c in t["cmd"])}
     bad = []
-    for cm in glob.glob(os.path.join(source, "tests", "**", "CMakeLists.txt"), recursive=True):
+    for cm in [os.path.join(d, "CMakeLists.txt") for d, _, names in suite_walk(source) if "CMakeLists.txt" in names]:
         bad += r4_bad(os.path.relpath(cm, source), open(cm, errors="replace").read(), gpu_rows)
     check(not bad, "R4 no RUN_SERIAL without its verdict comment (or the GPU lock) %s" % bad[:8])
 
@@ -1391,9 +1410,9 @@ def main(source, build):
     # a gating row (R1, the estimate, max_rows). RED ON 9eb5343e2: the two threading parents read as wipes.
     if not hasattr(gs, "_is_wipe"):
         gs._is_wipe = lambda cmd: False                  # a base before F3: the checks below read red, not a crash
-    check(gs._is_wipe(["sh", "/s/tests/support/fresh_home.sh", "--warm", "/h"]) and gs._is_wipe(["sh", "-c", "rm -rf /h"])
+    check(gs._is_wipe(["sh", "/s/irisgl/tests/support/fresh_home.sh", "--warm", "/h"]) and gs._is_wipe(["sh", "-c", "rm -rf /h"])
           and not gs._is_wipe(["/b/bin/Jahshaka", "--script", "x.js"])
-          and not gs._is_wipe(["sh", "/s/tests/support/fresh_home.sh", "--promote", "/h", "--", "/b/bin/Jahshaka"]),
+          and not gs._is_wipe(["sh", "/s/irisgl/tests/support/fresh_home.sh", "--promote", "/h", "--", "/b/bin/Jahshaka"]),
           "a fixture setup is a WIPE only when its command is fresh_home.sh / freshhome.cmake / sh -c rm -rf - never "
           "fresh_home.sh --promote (a WARM fixture's consumer: the row itself)")
     # the RUN fixtures (TEST-CUT-1: the threading parents this named were archived; the fixture chains of the cut —
@@ -1457,7 +1476,7 @@ def main(source, build):
     check(not bad, "R19 a bash script runs under bash: no row hands a bash-shebang script to sh / dash (registered COMMAND "
           "bash) (%d under sh: %s)" % (len(bad), bad[:12]))
     r20_files = {}
-    for root, _, names in os.walk(os.path.join(source, "tests")):
+    for root, _, names in suite_walk(source):
         for n in names:
             if n.endswith((".cpp", ".h", ".hpp")):
                 fp = os.path.join(root, n)

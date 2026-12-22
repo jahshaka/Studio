@@ -20,7 +20,7 @@ src = sys.argv[1]
 sys.path.insert(0, os.path.join(src, "scripts"))
 import gate_runlog  # noqa: E402
 
-FH = os.path.join(src, "tests", "support", "fresh_home.sh")
+FH = os.path.join(src, "irisgl", "tests", "support", "fresh_home.sh")
 fails = []
 
 

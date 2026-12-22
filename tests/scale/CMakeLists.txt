@@ -14,7 +14,7 @@
 #   the WORLD   — scale_world.cpp (a document through the product's mirror and
 #                 tier tables; the sixteen primitives + two procedural shells (68,220
 #                 and 4,936-triangle classes) through the product's bake);
-#   the ASSETS  — enginetest::proceduralShell (tests/support/proceduralshell.h)
+#   the ASSETS  — enginetest::proceduralShell (irisgl/tests/support/proceduralshell.h)
 #                 at 250 k / 1 M / 5 M / 10 M triangles through the same bake. The
 #                 big bakes are W11 itself (minutes and gigabytes), so they are made
 #                 ONCE PER BAKE FORMAT FOR THE WHOLE BOX (re-baked in place when stale) by

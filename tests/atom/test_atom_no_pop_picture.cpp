@@ -2,7 +2,7 @@
 // law is a CPU sweep; ONE card row confirms the device's picture agrees with it). An engine fixture, GI off by construction
 // (an id image only: no lighting term is read).
 //
-// ONE S1 BRACKET: the closed sphere (tests/support/clustermesh.h) baked by the product's bake, one instance at the origin,
+// ONE S1 BRACKET: the closed sphere (irisgl/tests/support/clustermesh.h) baked by the product's bake, one instance at the origin,
 // ONE scene shown by two offscreen views - the desktop lens (45 deg vertical, 16:9, 960 x 540) aimed at the frame's
 // CENTRE and at its CORNER. The group g is chosen on the CPU: a reduction (it produced clusters) whose flip is ISOLATED in
 // both views (no other group's t* within 1e-3 of it: atom.switch_bracket's condition), each view's camera placed so g flips
@@ -20,7 +20,7 @@
 //       moves no farther than the measure says.
 #include "atom_fixture.h"
 #include "cluster_fixtures.h"
-#include "../support/clustermesh.h"
+#include "../../irisgl/tests/support/clustermesh.h"
 #include "../../irisgl/referee/lawline.h"
 
 #include <QCoreApplication>

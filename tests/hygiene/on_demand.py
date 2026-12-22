@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """source.on_demand_rows + source.on_demand_toy - A ROW RUNS ONLY BINARIES THE CALL BUILT: an on-demand binary is built before it
 runs and never runs absent or stale, and every CODE row says what it needs built (ENGINE-HEADERS-1 stage 0; tests/CMakeLists.txt
-jah_on_demand, tests/support/on_demand.sh, scripts/row_targets.py: build by reach, CODING_RULES § 4). CPU only.
+jah_on_demand, irisgl/tests/support/on_demand.sh, scripts/row_targets.py: build by reach, CODING_RULES § 4). CPU only.
 
   rows <source dir> <build dir>   (1) EVERY ROW (ctest's own listing, --show-only=json-v1) whose command runs an executable of
       the build that a default build does not make (outside the closure of build.ninja's `all`: an EXCLUDE_FROM_ALL target - the
-      sanitizer twin's `*_asan` executables) runs it through tests/support/on_demand.sh <build> <target> <that executable>, and
+      sanitizer twin's `*_asan` executables) runs it through irisgl/tests/support/on_demand.sh <build> <target> <that executable>, and
       carries the property JAH_BUILD_TARGETS naming that same target, a target of the build - the lead tools build it before
       the row (spec.sh test, --code, sprint.sh ship). Red with every row named: such a row would run a binary no build made
       (a skip, an exit 127) or one an older build made (a stale green).
@@ -13,7 +13,7 @@ jah_on_demand, tests/support/on_demand.sh, scripts/row_targets.py: build by reac
       JAH_BUILD_TARGETS - the targets its script runs beyond its command line's artefacts, `none`, or `all` (it reads every
       binary) - each a target of the build: `spec.sh test --code` builds only the targets of the rows it runs, so a script
       that runs an unlisted binary would run it STALE. (An undeclared row costs the call the whole build: row_targets.py.)
-  toy                             tests/support/on_demand.sh on a scratch build: the stamp absent, the binary absent, the stamp
+  toy                             irisgl/tests/support/on_demand.sh on a scratch build: the stamp absent, the binary absent, the stamp
       claiming other targets, `all` alone (a default build never builds an on-demand binary), a name it merely contains - each
       exit 1 with `ON DEMAND: FAILED` and the command that builds it, the binary never run; a stamp naming its target runs the
       binary with its arguments, its exit the row's.
@@ -44,7 +44,7 @@ def rows(src, build):
         want(False, "the build's graph and ctest's listing read (%s)" % build)
         return
     outside = {os.path.realpath(e) for e in g.exes if e in g.outside_all}
-    guard = os.path.realpath(os.path.join(src, "tests", "support", "on_demand.sh"))
+    guard = os.path.realpath(os.path.join(src, "irisgl", "tests", "support", "on_demand.sh"))
     targets = set(g.targets)
     bad, n = [], 0
     for t in json.loads(raw).get("tests", []):
@@ -107,7 +107,7 @@ def rows(src, build):
 
 
 def toy(src):
-    sh = os.path.join(src, "tests", "support", "on_demand.sh")
+    sh = os.path.join(src, "irisgl", "tests", "support", "on_demand.sh")
     w = tempfile.mkdtemp(prefix="on-demand-toy-")
     try:
         b = os.path.join(w, "build")

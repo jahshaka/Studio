@@ -1,7 +1,7 @@
 // rtreflect.sphere_glint_energy — A SPHERE LIGHT'S GLINT REFLECTS THE SPHERE'S FLUX (PHOTON-7 stage 11; the law re-derived
 // by MATERIAL-ENERGY-1 stage 3c, the lead's P8 (c): a lamp's size widens its glint's distribution, never what it reflects).
 // CPU: the fork's SHIPPED jahSphereLightWiden (JahSpecularAlbedo_piece_all.any, compiled as C++ with JahBrdf through
-// tests/support/glsl_as_cpp.h, on irisgl's shipped table: tests/support/lobe_energy.h) against integrals taken
+// irisgl/tests/support/glsl_as_cpp.h, on irisgl's shipped table: irisgl/tests/support/lobe_energy.h) against integrals taken
 // independently of the table by the converged instrument (irisgl/lab/ggx_albedo.h).
 //
 // THE DERIVATION. A uniform sphere of radiance L_e and angular radius s, its centre at cosine mu and wholly above the

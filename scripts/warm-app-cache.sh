@@ -3,7 +3,7 @@
 # SHADER CACHES, AND THE DRIVER CACHES OF THE EXES THAT USE NEITHER, WARM AT THEIR KEY
 # (URGENT #52, 2026-10-24; the engine rows' cache and the ray tier's SPIR-V in the key: PHOTON-7 11-2, 2026-10-28).
 #
-# WHY. Every app row boots on the tree's ONE shared app cache (<build>/tests/.shadercache; tests/support/fresh_home.sh
+# WHY. Every app row boots on the tree's ONE shared app cache (<build>/tests/.shadercache; irisgl/tests/support/fresh_home.sh
 # --warm) and a GREEN run promotes what it compiled. Under the 60 s cap (URGENT #48) a row whose boot compiles cold past
 # the cap times out, and a timed-out run promotes nothing: after an input of the cache's key moves (a fork bump, an
 # engine rebuild, a media edit, a driver), no row can warm the cache for itself (the photon-7r merge's master check:
@@ -53,7 +53,7 @@
 # WARM AT THE KEY = for an -off boot, its stamp (<shared>.warm-key, written after the boot was promoted) names this key
 # AND the shared cache's manifest still carries the layer keys it recorded then (a later promotion at the same key only
 # grows the union; one at another key replaced it) AND the cache passes the engine's own load check - every file its
-# manifest names there at its length and hash (tests/support/shadercache_check.py; URGENT #117: a torn shared cache
+# manifest names there at its length and hash (irisgl/tests/support/shadercache_check.py; URGENT #117: a torn shared cache
 # read "warm" here by its keys while every engine row seeded from it booted cold, eight timed out in turn; the -off
 # boot on it boots cold and its promotion replaces it, fresh_home's rule 2); for an -on boot, its stamp (<shared>.driver-key) names this key and
 # the exe as it is now (the two-boot law, below).
@@ -123,7 +123,7 @@
 #                a relink at the same key needs no -on boot; NVIDIA documents nothing (the rest of its key unverified).
 #                THE RESIDUE: every other exe (each test fixture) keeps a cold driver cache after a shader change and
 #                pays that compile ONCE on its first run - stored during the run, never awaited at its exit
-#                (tests/support/enginetesthelpers.h).
+#                (irisgl/tests/support/enginetesthelpers.h).
 # THE COLD ROWS (cold-on; URGENT #119 + #122, HARNESS-4): a row declared COLD makes its own cache, so no boot above
 #   reaches it. An ENGINE row so declared (its fixture states its own cache: frame.streaming_picture's shaderCacheOff,
 #   frame.monitor_pop's own dir) boots on NO shared pipeline cache, so every pipeline it creates is the NVIDIA driver's,
@@ -132,12 +132,12 @@
 #   every run. An APP row so declared keeps a cache keyed on the shaders (shader.async_after_open.seed: its startup
 #   seed, a 64-s boot of the epic World Mode whenever its stamp is stale, timed out at 60.04 s on 8B's check, the row
 #   behind it NOT RUN). The cold-on boot runs every command of <build>/tests/test-cold-rows.txt (written at generate
-#   time from the COLD registrations with each row's test tier, tests/CMakeLists.txt _jah_cold_row) once, UNCAPPED (the
+#   time from the COLD registrations with each row's test tier, irisgl/tests/cmake/rows.cmake _jah_cold_row) once, UNCAPPED (the
 #   call's end, never the 60-s cap), the driver's cache ON, ONE ROW AT A TIME, EACH ITS OWN HOLD (tests/support/
 #   warm_cold_rows.sh; SHIP-CUT-2 0b, URGENT #155: run all at once, a prime died out of GPU memory and was stamped).
 #   A STAMP PER ROW, written only for a run the runner judged PRIMED (it ended GREEN on the cache it made - a failed prime never
 #   stamps, TEST-COST-1 E1; a seed fresh after it) whose
-#   own state holds bytes (REDS-C5: prime_carries - a COLD engine row's driver cache is its own, tests/CMakeLists.txt
+#   own state holds bytes (REDS-C5: prime_carries - a COLD engine row's driver cache is its own, irisgl/tests/cmake/rows.cmake
 #   _jah_cold_driver_cache; a stamp whose bytes have gone reads cold):
 #   <tests>/.cold-rows/<row>.driver-key - the COLD key (--cold-key; NOT COVERED: a fork edit outside ShaderCompilePath.txt and
 #   Components/Hlms that changes shader text - "THE COLD ROWS' KEY" below), the row's line digest (its command: a new or changed
@@ -161,7 +161,7 @@
 #           World (HARNESS-1, measured: log.engine at epic + photon built 3 pbs permutations and 256,658 bytes of
 #           pipelines on every run, and the 31 rows a WARM fixture seeds never promote). The stamp's third line is the
 #           sets file's digest: a new tier reads cold.
-#   engine  <tests-dir>/.shadercache-engine (the CLASS engine rows', fresh_home --warm --cache engine, tests/CMakeLists.txt
+#   engine  <tests-dir>/.shadercache-engine (the CLASS engine rows', fresh_home --warm --cache engine, irisgl/tests/cmake/rows.cmake
 #           jah_gpu_row): jahlab on photon-rough at Epic, a few frames - the ray tier's every pipeline (the
 #           gather, the reflection and its compact pass, the resolve, the temporal, the filter) and the photon envs' Hlms
 #           set the lab rows share (--lab <exe>, default <build>/bin/jahlab).
@@ -219,7 +219,7 @@ SRC=$(cd "$HERE/.." && pwd)
 # THE WARM-UP's OWN BOOTS run on the caches they are warming: fresh_home.sh --warm's stamp check (URGENT #140) is not theirs
 export JAH_WARM_CHECK=0
 # THE SHIPPED SEED OFF (URGENT #143): the warm-up compiles the build's own pipelines into the shared caches every row links,
-# never serves a tree's bin/shadercache-seed - the rows boot with JAHSHAKA_SHADER_SEED=none (tests/cmake/vram_rows.cmake)
+# never serves a tree's bin/shadercache-seed - the rows boot with JAHSHAKA_SHADER_SEED=none (irisgl/tests/cmake/vram_rows.cmake)
 export JAHSHAKA_SHADER_SEED=none
 TESTS=${TESTS:-$BUILD/tests}
 # A READ-ONLY CALL (--check, --where, --key, --cold-key) WRITES AND DELETES NOTHING (B2-TRAIN's red, 2026-11-29: a --check run
@@ -346,7 +346,7 @@ cold_why() {   # <shared> <stamp> [<sets digest>]: empty when warm at the key, e
     elif [ "$(sed -n 1p "$2")" != "$KEY" ]; then echo "the key moved (warmed at $(sed -n 1p "$2")$(moved_terms "$2"))"
     elif [ ! -f "$1/cache-manifest.txt" ]; then echo "the shared cache is gone"
     elif [ "$(sed -n 2p "$2")" != "$(layer_keys "$1")" ]; then echo "the shared cache was replaced at another key since"
-    elif ! torn=$(python3 -I "$SRC/tests/support/shadercache_check.py" "$1"); then   # its stderr (#132's fallback line) passes
+    elif ! torn=$(python3 -I "$SRC/irisgl/tests/support/shadercache_check.py" "$1"); then   # its stderr (#132's fallback line) passes
         echo "the shared cache fails its own manifest ($torn) - the engine would boot every row seeded from it cold"
     elif [ $# -ge 3 ] && [ "$(sed -n 3p "$2")" != "$3" ]; then echo "the rows' test tiers changed since (test-boot-sets.txt)"
     elif [ ! -s "$2.used" ]; then echo "no list of the warm-up's own modules beside its stamp (the shared cache is a union: a" \
@@ -499,7 +499,7 @@ what_of() {
 # <root>/state/cold/<hash of a row's stamp>/ = {stamp, stamp.inputs, paths}: a primed row - its stamp and the build-relative
 # paths of its own state (row_state), published by temp-then-rename (a half-made entry is a dot-named temp, never read). THE
 # BYTES OF A PATH ARE STORED ONCE, HOWEVER MANY ROWS NAME IT (REDS-C5, the lead's ruling 2026-12-03: a COLD engine row's driver
-# cache is its EXECUTABLE's, tests/CMakeLists.txt _jah_cold_driver_cache, shared by that exe's rows): <root>/state/cold-files/
+# cache is its EXECUTABLE's, irisgl/tests/cmake/rows.cmake _jah_cold_driver_cache, shared by that exe's rows): <root>/state/cold-files/
 # <hash of the cold key, the built digest and the path>/files/<path>, COPIED out of the tree after each prime that grew it and
 # installed over the last copy under that entry's own lock (install_dir: <entry>.lock - never two writers).
 # <root>/state/seedhome/<seed key>/ the template. A tree TAKES an entry by COPY (take: the driver grows its cache file in
@@ -658,19 +658,19 @@ cold_seed() {   # <rows>: each named row's empty driver caches seeded from the b
         "and path; another cold key) - a START only, each prime still runs and stamps itself:$seeded"
     return 0
 }
-# THE SEEDED LIBRARY TEMPLATE (TEST-STREAMLINE-1 3a item 5; tests/support/seed_home.sh): the 17 shipped meshes' library,
+# THE SEEDED LIBRARY TEMPLATE (TEST-STREAMLINE-1 3a item 5; irisgl/tests/support/seed_home.sh): the 17 shipped meshes' library,
 # made ONCE per seed key (seed_home.sh key: the bake producer, the assimp pin, the 17 sources...) by one NULL headless boot (no
 # card, ~3 s) when the template is missing or at another key - TAKEN from the box's state at that key first, and the one made
 # published there - so every --warm home is COPIED a seeded library and its boot seeds nothing (0.93 s a boot). With the app
 # boots asked for, never under --check; a tests dir with no seed key inputs (a toy's, the guard rows') makes none, says nothing.
 seed_key_of() { head -1 "$1/seed-key" 2>/dev/null; }   # <template dir>
 if [ "$CHECK" = 0 ] && [ -f "$TESTS/seed-key-inputs.txt" ] && case " $SEL " in *" app-off "*) true ;; *) false ;; esac; then
-    bk=$(sh "$SRC/tests/support/seed_home.sh" key "$TESTS")
+    bk=$(sh "$SRC/irisgl/tests/support/seed_home.sh" key "$TESTS")
     if [ -n "$STATE" ] && [ -n "$bk" ] && [ "$(seed_key_of "$TESTS/.seedhome")" != "$bk" ] && [ "$(seed_key_of "$STATE/seedhome/$bk")" = "$bk" ]; then
         take "$STATE/seedhome/$bk" "$TESTS/.seedhome" && touch -c "$STATE/seedhome/$bk" &&
             echo "warm-app-cache: the seeded library template TAKEN from the box's state at its seed key"
     fi
-    sh "$SRC/tests/support/seed_home.sh" make "$APPX" "$TESTS" || true
+    sh "$SRC/irisgl/tests/support/seed_home.sh" make "$APPX" "$TESTS" || true
     if [ -n "$STATE" ] && [ -n "$bk" ] && [ "$(seed_key_of "$TESTS/.seedhome")" = "$bk" ] && [ ! -d "$STATE/seedhome/$bk" ]; then
         tmp="$STATE/seedhome/.tmp.$$"; rm -rf "${tmp:?}"; mkdir -p "$STATE/seedhome"
         { cp -a "$TESTS/.seedhome" "$tmp" && mv -T "$tmp" "$STATE/seedhome/$bk" 2>/dev/null; } || rm -rf "${tmp:?}"
@@ -764,7 +764,7 @@ off_take() {   # the -off boots still cold after the memo: each whose product at
         if ! { [ -f "$c/stamp" ] && [ -f "$c/cache/cache-manifest.txt" ] && [ -s "$c/stamp.used" ] && [ -s "$c/stamp.used.modules" ] &&
                [ "$(sed -n 1p "$c/stamp")" = "$KEY" ] && [ "$(sed -n 2p "$c/stamp")" = "$(layer_keys "$c/cache")" ] &&
                { [ "$b" != app-off ] || [ "$(sed -n 3p "$c/stamp")" = "$SETS_DIGEST" ]; } &&
-               python3 -I "$SRC/tests/support/shadercache_check.py" "$c/cache" > /dev/null; }; then
+               python3 -I "$SRC/irisgl/tests/support/shadercache_check.py" "$c/cache" > /dev/null; }; then
             rm -rf "${c:?}"; echo "warm-app-cache: the box's published product at $KEY ($b) REFUSED - its copy is not one whole generation at this key; the boot runs"
             continue
         fi
@@ -933,7 +933,7 @@ boot() {
     # which every exe loads - a driver-cache hit would leave it out of it
     ( cd "$BUILD/bin" && HOME="$home" JAHSHAKA_DATA_ROOT="$home/.local/share/Jahshaka" QT_QPA_PLATFORM=xcb \
           __GL_SHADER_DISK_CACHE=0 nice -n 10 env JAH_GPU_CALLER=$$ "$SRC/scripts/gpu-exclusive.sh" --wait-max "$WAIT" "${SHORT[@]}" \
-          --label "warm-app-cache ($name) at $KEY" env $(cov_env "$name") sh "$SRC/tests/support/fresh_home.sh" $FH_ARGS \
+          --label "warm-app-cache ($name) at $KEY" env $(cov_env "$name") sh "$SRC/irisgl/tests/support/fresh_home.sh" $FH_ARGS \
           --used "$stamp.used.new" "$home" -- "$@" ) > "$log" 2>&1
     rc=$?
     [ $rc = 75 ] && held "$log" "$name" "$name $rest"
@@ -997,7 +997,7 @@ driver_boot() {
     t0=$(now_ns)
     ( cd "$BUILD/bin" && HOME="$home" JAHSHAKA_DATA_ROOT="$home/.local/share/Jahshaka" QT_QPA_PLATFORM=xcb \
           env -u __GL_SHADER_DISK_CACHE nice -n 10 env JAH_GPU_CALLER=$$ "$SRC/scripts/gpu-exclusive.sh" --wait-max "$WAIT" "${SHORT[@]}" \
-          --label "warm-app-cache ($name) at $KEY" env $(cov_env "$name") sh "$SRC/tests/support/fresh_home.sh" $FH_ARGS "$home" -- "$@" ) > "$log" 2>&1
+          --label "warm-app-cache ($name) at $KEY" env $(cov_env "$name") sh "$SRC/irisgl/tests/support/fresh_home.sh" $FH_ARGS "$home" -- "$@" ) > "$log" 2>&1
     rc=$?
     [ $rc = 75 ] && held "$log" "$name" "$name $rest"
     wall=$(tenths_since "$t0")
@@ -1072,7 +1072,7 @@ cold_boot() {
     # it again - made nothing a later run can use, and a call that returned 0 over it re-primed it at every call unseen
     if [ -n "$nobytes" ]; then
         echo "warm-app-cache: the cold-on boot FAILED after ${wall} s - A PRIME CARRIED NO BYTES, NOT STAMPED:${nobytes}" \
-             "(a COLD row's own state - its exe's private driver cache, its seed - holds nothing: tests/CMakeLists.txt" \
+             "(a COLD row's own state - its exe's private driver cache, its seed - holds nothing: irisgl/tests/cmake/rows.cmake" \
              "_jah_cold_driver_cache) - ${n} other row(s) primed and stamped; each row's log in $LOGS/cold-on"
         return 1
     fi

@@ -15,7 +15,7 @@
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Vr.h"
 #include "RayPredicate.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include <cstdio>
 #include <cstdlib>
 #include <string>

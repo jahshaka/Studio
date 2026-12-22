@@ -3,7 +3,7 @@ find_package(Qt6 REQUIRED COMPONENTS Gui OpenGL)
 
 # ---------------------------------------------------------------------------
 # THE CLUSTER CUT'S CPU LAWS (ATOM-TESTS-BACK-1 stage 1; test_atom_cut_laws.cpp says each law): one verb a row, 0 frames,
-# no display, no card - the harness meshes (tests/support/clustermesh.h, proceduralshell.h; no sample model) baked by the
+# no display, no card - the harness meshes (irisgl/tests/support/clustermesh.h, proceduralshell.h; no sample model) baked by the
 # product's bake, handed across by the product's SceneMirror::toMeshData, cut by Mesh.h's clusterCut (the rule
 # engine.lod_rule_parity holds the device to). The scenemirror and the engine library are the hand-off's, never a frame.
 add_executable(test_atom_cut_laws test_atom_cut_laws.cpp cluster_fixtures.cpp
@@ -14,7 +14,7 @@ set_target_properties(test_atom_cut_laws PROPERTIES
 target_include_directories(test_atom_cut_laws PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src
     ${CMAKE_SOURCE_DIR}/irisgl ${CMAKE_SOURCE_DIR}/irisgl/thirdparty/bullet3/src)
 target_link_libraries(test_atom_cut_laws PRIVATE IrisGL Qt6::Gui)
-# (the independent measure's branch and bound, tests/support/surfacedistance.h, is the no-pop rows' CPU half: optimised, so
+# (the independent measure's branch and bound, irisgl/tests/support/surfacedistance.h, is the no-pop rows' CPU half: optimised, so
 # the rows keep the CPU row's 10 s budget in a Debug tree - test_gi_mirror_closed_form's precedent)
 target_compile_options(test_atom_cut_laws PRIVATE -O2)
 # (measure_agrees reads the bake's tightness literal from its source: irisgl/import/atomdag/measure.cpp)

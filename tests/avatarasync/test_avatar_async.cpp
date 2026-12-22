@@ -41,7 +41,7 @@
 // HTTP request the app can only answer between slices, so the polls are a
 // second, independent proof.
 #include "../support/mcpharness.h"
-#include "../support/timingbars.h"
+#include "../../irisgl/tests/support/timingbars.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -64,7 +64,7 @@ using namespace mcpharness;
 
 #define CHECK(cond, msg) do { if (cond) std::printf("ok:   %s\n", msg); else { std::printf("FAIL: %s\n", msg); ++failures; } } while (0)
 
-/// THE MILLISECOND BARS ARE STAGE-CLOSE (lane D6B-GATE-SHAPE; tests/support/timingbars.h):
+/// THE MILLISECOND BARS ARE STAGE-CLOSE (lane D6B-GATE-SHAPE; irisgl/tests/support/timingbars.h):
 /// "the verb returned in < 1,000 ms" and the UI-gap budgets read the box's load as much
 /// as the threading. The push row (avatar.responsive) asserts the job started, the app
 /// answered while it was in flight, the UI thread ticked, the result and each avatar's
@@ -317,7 +317,7 @@ int main(int argc, char **argv)
 
     // A FRESH library per run (this suite asserts ABSOLUTE row counts around a cancel, "the library is exactly as it
     // was"): the row's wrapper wipes the whole home before every run and seeds the boot's shader cache WARM from the
-    // tree's shared app cache (tests/support/fresh_home.sh --warm; URGENT #48's follow-up, 2026-10-24) - this suite's
+    // tree's shared app cache (irisgl/tests/support/fresh_home.sh --warm; URGENT #48's follow-up, 2026-10-24) - this suite's
     // own wipe of the data root, the shader cache with it, made every run a cold compile, over the 60 s cap on the
     // photon-7r merge's tree, so it is deleted.
     // AFTER the wipe (the archive.responsive (archived: archive/tests/archive) ordering lesson): unseeded, the

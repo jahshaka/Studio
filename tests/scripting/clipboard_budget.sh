@@ -8,7 +8,7 @@
 #
 # usage: clipboard_budget.sh <jahshaka-binary> --headless <script.js>   cwd = the row's fresh home's run dir
 #   (`--headless` is forwarded to every process; the row's command carries it so the selector sees a
-#   headless script row — the home is wiped by tests/support/fresh_home.sh before this runs)
+#   headless script row — the home is wiped by irisgl/tests/support/fresh_home.sh before this runs)
 set -u
 BIN="$1"; MODEFLAG="$2"; JS="$3"
 [ "$MODEFLAG" = "--headless" ] || { echo "FAIL: usage: clipboard_budget.sh <bin> --headless <js>"; exit 2; }

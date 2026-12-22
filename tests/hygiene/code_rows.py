@@ -83,7 +83,7 @@ def main(source, build):
              T("g.setup", JAH_CLASS="app", FIXTURES_SETUP=["fxs"]), T("c.pulls", LABELS=["code"], FIXTURES_REQUIRED=["fxs"]),
              T("c.setup_ok", LABELS=["code"], FIXTURES_SETUP=["fxc"]), T("c.user_ok", LABELS=["code"], FIXTURES_REQUIRED=["fxc"]),
              T("c.left_out", LABELS=["hygiene"]),
-             dict(T("c.warm", LABELS=["code"]), command=["sh", "/s/tests/support/fresh_home.sh", "--warm", "/b/h", "--", "x"]),
+             dict(T("c.warm", LABELS=["code"]), command=["sh", "/s/irisgl/tests/support/fresh_home.sh", "--warm", "/b/h", "--", "x"]),
              T("c.lock", LABELS=["code"], JAH_CARD_LOCK="a policy"), T("c.long", LABELS=["long", "code"])]
     _, wrong, left = judge(synth)
     check(sorted(n for n, _ in wrong) == ["c.boots", "c.class", "c.half", "c.lock", "c.long", "c.measure", "c.pulls", "c.slots", "c.warm"] and left == ["c.left_out"],

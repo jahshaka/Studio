@@ -143,7 +143,7 @@
  "hunks": [
   {
    "case": "U1-A a body line of a header-only helper reaches the callers of its WRAPPER (the Fable read: 120 rows missed)",
-   "file": "tests/support/enginetesthelpers.h",
+   "file": "irisgl/tests/support/enginetesthelpers.h",
    "old": "    const Vec3 upW{ 0.f, 1.f, 0.f };\n",
    "new": "    const Vec3 upW{ 0.f, 0.f, 1.f };\n",
    "must": [
@@ -341,8 +341,8 @@
    "must_not": []
   },
   {
-   "case": "TOOLING-3 2a: add_compile_options() at file scope of tests/support/test_boot.cmake runs in its INCLUDER's scope (tests/CMakeLists.txt:360, before the add_subdirectory calls) — the WHOLE TIER, never tests/support's 2 rows",
-   "file": "tests/support/test_boot.cmake",
+   "case": "TOOLING-3 2a: add_compile_options() at file scope of irisgl/tests/cmake/test_boot.cmake runs in its INCLUDER's scope (tests/CMakeLists.txt:360, before the add_subdirectory calls) — the WHOLE TIER, never tests/support's 2 rows",
+   "file": "irisgl/tests/cmake/test_boot.cmake",
    "old": "set(JAH_TEST_TIERS low medium high epic document)\n",
    "new": "set(JAH_TEST_TIERS low medium high epic document)\nadd_compile_options(-ffast-math)\n",
    "require_tier": true,
@@ -350,8 +350,8 @@
    "must_not": []
   },
   {
-   "case": "TOOLING-3 2b: add_compile_options() at file scope of tests/cmake/vram_rows.cmake runs in its INCLUDER's scope (tests/CMakeLists.txt:361) — the WHOLE TIER, never tests/cmake's rows",
-   "file": "tests/cmake/vram_rows.cmake",
+   "case": "TOOLING-3 2b: add_compile_options() at file scope of irisgl/tests/cmake/vram_rows.cmake runs in its INCLUDER's scope (tests/CMakeLists.txt:361) — the WHOLE TIER, never tests/cmake's rows",
+   "file": "irisgl/tests/cmake/vram_rows.cmake",
    "old": "set(JAH_CARD_SLOTS 8)\n",
    "new": "set(JAH_CARD_SLOTS 8)\nadd_compile_options(-ffast-math)\n",
    "require_tier": true,
@@ -374,7 +374,7 @@
   },
   {
    "case": "TOOLING-3 F1a: add_compile_options() inside macro jah_vram_resource_spec() runs in tests/'s scope (the macro is called at tests/CMakeLists.txt:362) — the WHOLE TIER, never 'called on 0 target(s)'",
-   "file": "tests/cmake/vram_rows.cmake",
+   "file": "irisgl/tests/cmake/vram_rows.cmake",
    "old": "macro(jah_vram_resource_spec)\n",
    "new": "macro(jah_vram_resource_spec)\n    add_compile_options(-ffast-math)\n",
    "require_tier": true,
@@ -383,7 +383,7 @@
   },
   {
    "case": "TOOLING-3 F1b: add_compile_options() inside function jah_test_boot_env() runs in every caller's directory scope — the WHOLE TIER, never 'called on 0 target(s)'",
-   "file": "tests/support/test_boot.cmake",
+   "file": "irisgl/tests/cmake/test_boot.cmake",
    "old": "function(jah_test_boot_env _out _tier)\n    set(_needs ${ARGN})\n",
    "new": "function(jah_test_boot_env _out _tier)\n    set(_needs ${ARGN})\n    add_compile_options(-ffast-math)\n",
    "require_tier": true,

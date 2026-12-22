@@ -328,7 +328,7 @@ def tooling_cases(gs, graph, build, inv0):
           "ONE product path makes it a product diff: the union (vrworld.cpp's %d rows + the tool's hygiene/tooling rows); "
           "the product path alone selects no tools' row and no smoke pair (TESTING-SPEED-A item 5)" % len(alone))
     held = os.environ.pop("JAH_ROW_PRICES", None)   # (no price table: the harness pick below ties by name - its fed case follows)
-    S = sel(["tests/support/fresh_home.sh"])
+    S = sel(["irisgl/tests/support/fresh_home.sh"])
     check("api.contract" in S.selected,
           "a change to the test harness (tests/support/) selects the smoke row (%s)" % sorted(S.selected)[:4])
     # A HARNESS-ONLY DIFF: ONE ROW PER CLASS THROUGH ITS SHARED HARNESS (TEST-STREAMLINE-1 1c; gate-scope.py SHARED_HARNESS).
@@ -338,7 +338,7 @@ def tooling_cases(gs, graph, build, inv0):
     rest = sorted(set(S.selected) - tools - set(gs.ALWAYS_ON_CODE))
     check(S.tooling_only and picks and sorted(rest) == sorted(picks.values()) and len(picks) <= len(gs.HARNESS_CLASSES)
           and all(gs.harness_class(r, inv0[r], set()) == c or c in ("cold", "seed") for c, r in picks.items()),
-          "a shared-harness path alone (tests/support/fresh_home.sh): ONE row per class it reaches (%s), the tools' rows "
+          "a shared-harness path alone (irisgl/tests/support/fresh_home.sh): ONE row per class it reaches (%s), the tools' rows "
           "and the smoke row beside them, nothing else (%d other)" % (", ".join("%s %s" % kv for kv in sorted(picks.items())),
                                                                     len(set(rest) - set(picks.values()))))
     # ...AND THE PICK READS THE BOX's PRICE TABLE ($JAH_ROW_PRICES, TEST-COST-1 stage D): with none (above) every row ties by name;
@@ -351,7 +351,7 @@ def tooling_cases(gs, graph, build, inv0):
             with open(tab, "w") as fh:
                 fh.write("# a toy table\n" + "".join("%s %s v run\n" % (n, 50.0 if n in p0.values() else 1.0) for n in inv0))
             os.environ["JAH_ROW_PRICES"] = tab
-            p1 = dict(getattr(sel(["tests/support/fresh_home.sh"]), "harness_picks", {}))
+            p1 = dict(getattr(sel(["irisgl/tests/support/fresh_home.sh"]), "harness_picks", {}))
     finally:
         os.environ.pop("JAH_ROW_PRICES", None)
         if held is not None:
@@ -390,10 +390,10 @@ def tooling_cases(gs, graph, build, inv0):
     past = sorted(n for n in SV.selected if not n.startswith("source.") and n not in gs.ALWAYS_ON_CODE)
     check({"source.engine_version", "source.engine_headers"} <= set(SV.selected) and not past and not SV.fallback,
           "Version.h alone selects the source lints and no engine row (%d past them: %s)" % (len(past), past[:4]))
-    S2 = sel(["tests/support/fresh_home.sh", "tests/gi/test_gi_rayquery.cpp"])
+    S2 = sel(["irisgl/tests/support/fresh_home.sh", "tests/gi/test_gi_rayquery.cpp"])
     check("gi.rayquery" in S2.selected and set(getattr(S2, "harness_picks", {}).values()) <= set(S2.selected),
           "...with a row's OWN file beside it: that row selected as before (gi.rayquery), the classes' picks too")
-    S3 = sel(["tests/support/fresh_home.sh", "src/services/vrworld.cpp"])
+    S3 = sel(["irisgl/tests/support/fresh_home.sh", "src/services/vrworld.cpp"])
     check(not S3.tooling_only and not getattr(S3, "harness_picks", None) and len(S3.selected) > len(S.selected) + 50,
           "...with ONE product path: today's reach, no collapse (%d rows)" % len(S3.selected))
     check(gs.product_paths(["irisgl/docs/OGRE_BUILD.md", "docs/TESTING.md", "scripts/x.py", "tests/hygiene/y.py",

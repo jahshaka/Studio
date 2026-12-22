@@ -201,7 +201,7 @@ out, data = os.path.join(build, "x", "out.jbundle"), os.path.join(root, "tests",
 open(data, "w").write("one")
 roots = {"root": root, "build": build, "cur_root": root, "cur_build": build}
 row = {"name": "x.fresh_home", "properties": [],
-       "command": ["/bin/sh", os.path.join(root, "tests", "support", "fresh_home.sh"), "--setup", "--rm", out, data,
+       "command": ["/bin/sh", os.path.join(root, "irisgl", "tests", "support", "fresh_home.sh"), "--setup", "--rm", out, data,
                    os.path.join(build, "x", "home")]}
 hashes = []
 for content in (None, "first export", "second export"):

@@ -2,7 +2,7 @@
 // TOOL, compiled into the suites that name it and into nothing else).
 //
 // Document side only: the product's primitives read through assimp exactly as an
-// import reads them, the harness meshes (tests/support/clustermesh.h) built as
+// import reads them, the harness meshes (irisgl/tests/support/clustermesh.h) built as
 // iris::Mesh arrays, and every one of them BAKED through the product's own
 // entry points (MeshBake::buildClusterDag + buildLevelTable) and handed across through the product's own
 // SceneMirror::toMeshData — so what a suite measures is what an import produces
@@ -12,7 +12,7 @@
 #include "irisgl/document/assets/mesh.h"
 #include "irisgl/import/meshbake.h"
 #include "jahshaka/engine/Mesh.h"
-#include "../support/proceduralshell.h"
+#include "../../irisgl/tests/support/proceduralshell.h"
 
 #include <string>
 #include <vector>
@@ -34,7 +34,7 @@ struct Fixture
 iris::MeshPtr meshFromArrays(const std::vector<float> &positions, const std::vector<float> &normals,
                              const std::vector<float> &uvs, const std::vector<unsigned> &indices);
 
-/// The same from a harness mesh's plain arrays (tests/support/clustermesh.h, proceduralshell.h).
+/// The same from a harness mesh's plain arrays (irisgl/tests/support/clustermesh.h, proceduralshell.h).
 iris::MeshPtr meshFromShell(const enginetest::ShellMesh &m);
 
 /// Every triangle mesh of a model file, parsed with the import's own flags (the product's primitives).

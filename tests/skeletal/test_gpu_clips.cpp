@@ -35,7 +35,7 @@
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Skeleton.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "armrig.h"
 
 using namespace jahshaka::engine;

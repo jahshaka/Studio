@@ -185,7 +185,7 @@ file(MAKE_DIRECTORY ${_pumpdefer_home}/run)
 # the row ran 51.9 s and timed out at 60.6-60.7 s - 33.7 s of it the cold boot, 27.3 s the startup shader build's 307
 # compiles, which no assertion reads): the wiped home is seeded with THIS TIER's STARTUP SEED (a boot-and-quit cache,
 # test_async_after_open.cpp's seed code - the second instance, at this row's TIER/NEEDS - keyed on the tree's shader key,
-# the Studio build the app's global pass keys on, and the tier; tests/support/fresh_home.sh --seed: linked, never
+# the Studio build the app's global pass keys on, and the tier; irisgl/tests/support/fresh_home.sh --seed: linked, never
 # promoted), so the boot compiles 0 and SKIPS the global pass (the lead's ruling (A'): one seed boot a Studio commit, in
 # the warm-up's cold-on - never inside this row), while every change's own shaders still compile at the change - the
 # subject - and the script ASSERTS it all: 0 startup compiles, clouds_on and the chain's switch > 0 (a startup set that

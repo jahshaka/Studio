@@ -25,7 +25,7 @@
 // gi.hit_on_plane-far.txt - the window a fixed 1e-4 of a texel: the far hits read 0.25.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiCards.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <cmath>
 #include <cstdio>

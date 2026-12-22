@@ -19,7 +19,7 @@ prints one line per arm; this driver owns what the app cannot:
     is the solo retry of one arm, through the real row). A pool the variable does
     not name runs every arm; `<pool>` alone names the whole pool.
   * THE TIER (TEST-TIER-1, TEST-NEEDS-1). The pool's declaration (`TIER` + `NEEDS`,
-    tests/support/test_boot.cmake) rides the ROW'S ENVIRONMENT — JAHSHAKA_TEST_TIER and
+    irisgl/tests/cmake/test_boot.cmake) rides the ROW'S ENVIRONMENT — JAHSHAKA_TEST_TIER and
     JAHSHAKA_TEST_NEEDS reach every process this driver starts, which boots that World Mode
     with only the named features on (services/testtier.h); the driver passes no tier of its
     own. At every boot the app prints `POOL-MEM <pool> gpuPoolUsed=<MB>

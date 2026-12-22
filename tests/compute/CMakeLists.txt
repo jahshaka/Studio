@@ -3,7 +3,7 @@
 # over 10,000 evaluations of the REAL cull shader on the device.
 # ATOM stage 2 (lane ATOM-CLUSTER-1) added the FOURTH copy — the cluster cut's C++
 # rule against the product GLSL piece JahClusterCut.glsl, over the harness meshes'
-# baked DAGs (tests/support/clustermesh.h, proceduralshell.h, the product's primitives). That arm needs the bake (IrisGL), the mirror's hand-off, the
+# baked DAGs (irisgl/tests/support/clustermesh.h, proceduralshell.h, the product's primitives). That arm needs the bake (IrisGL), the mirror's hand-off, the
 # cluster fixtures and the harness's device runner (tests/atom/cluster_*), and the
 # harness reaches EnginePrivate.h and links Ogre, as tests/shadow's spike does.
 find_package(Qt6 REQUIRED COMPONENTS Gui OpenGL)

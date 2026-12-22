@@ -63,7 +63,7 @@
 #include "services/imagedecode.h"
 #include "irisgl/document/srgbcolor.h"
 
-#include "../support/documentgraph.h"
+#include "../../irisgl/tests/support/documentgraph.h"
 #include <cstdint>
 #include "irisgl/document/mapvalue.h"
 static int failures = 0;

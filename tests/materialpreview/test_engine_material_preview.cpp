@@ -27,7 +27,7 @@
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "bridge/enginematerialpreviewscene.h"
 
 // Materials Evaluator phase 3: a graph baked by GraphBaker must reach pixels.

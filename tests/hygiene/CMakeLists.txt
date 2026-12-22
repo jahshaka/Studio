@@ -509,7 +509,7 @@ if(Python3_Interpreter_FOUND)
     endforeach()
     # tooling.owner_home_guard — A TEST NEVER BOOTS THE APP ON THE LOGIN USER's OWN DATA ROOT (TEST-STREAMLINE-1 block A: a hand
     # fresh_home.sh call with no HOME rewrote the owner's shader cache): fresh_home.sh's two command paths and warm_app_boot.sh
-    # refuse it, exit 2 (tests/support/owner_home_guard.sh); a fake app, nothing written outside the row's scratch.
+    # refuse it, exit 2 (irisgl/tests/support/owner_home_guard.sh); a fake app, nothing written outside the row's scratch.
     add_test(NAME tooling.owner_home_guard
              COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/owner_home_guard_toy.sh" "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
     set_tests_properties(tooling.owner_home_guard PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
@@ -560,7 +560,7 @@ if(Python3_Interpreter_FOUND)
     # (runlog_facts.py; a fake ctest)
     add_test(NAME tooling.runlog_facts
              COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/runlog_facts.py" "${CMAKE_SOURCE_DIR}/scripts/gate_runlog.py"
-                     "${CMAKE_SOURCE_DIR}/tests/support/session.sh" "${CMAKE_SOURCE_DIR}/tests/support/session_run.py")
+                     "${CMAKE_SOURCE_DIR}/tests/support/session.sh" "${CMAKE_SOURCE_DIR}/irisgl/tests/support/session_run.py")
     set_tests_properties(tooling.runlog_facts PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
     jah_no_display(tooling.runlog_facts)
     # tooling.built_from_heals (URGENT #187) — A SOURCE NINJA COULD NOT SEE IS HEALED, NEVER STAMPED AS BUILT: a toy CMake +
@@ -720,7 +720,7 @@ jah_no_display(source.gpu_rows_closure)
 
 # source.row_declares_needs — TEST-NEEDS-1: every row that starts the app declares the World Mode
 # it boots and the switchable features it keeps (TIER + NEEDS on jah_gpu_row / jah_add_pool;
-# tests/support/test_boot.cmake). Read from what ctest will RUN (the closure's detector): an
+# irisgl/tests/cmake/test_boot.cmake). Read from what ctest will RUN (the closure's detector): an
 # app row without both `set:` entries, with a bad word, or with JAHSHAKA_TEST_TIER/NEEDS typed
 # into its ENVIRONMENT or `--test-tier` on its command fails, named with its CMakeLists line;
 # --self-test proves a toy row without the words is named.
@@ -1053,7 +1053,7 @@ jah_no_display(source.display_guard)
 jah_no_warm_store(source.display_guard)
 # source.display_guard_linked + source.display_guard_toy (DEV_ERRORS 37 + 38, 2026-11-22): NO TEST BINARY REACHES A DISPLAY THAT
 # IS NOT A RIG - a builder ran a Qt test binary directly with the shell's DISPLAY=:0 / Wayland session, twice in one night.
-# tests/support/display_guard.cpp runs before main in EVERY test executable (tests/cmake/display_guard.cmake's walk, no line per
+# irisgl/tests/support/display_guard.cpp runs before main in EVERY test executable (irisgl/tests/cmake/display_guard.cmake's walk, no line per
 # target). _linked: every binary ctest runs carries it (the app and jahlab are not test targets), and the walk reaches a target
 # in a NEW subdirectory (a scratch project). _toy: the guarded probe with DISPLAY=:0, a demanded xcb, and the agent shell's
 # Wayland session against recording fakes - offscreen, zero connects, REFUSED where X is demanded; the unguarded probe (the
@@ -1074,8 +1074,8 @@ add_test(NAME source.display_guard_toy
 set_tests_properties(source.display_guard_linked source.display_guard_toy PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
 jah_no_display(source.display_guard_linked source.display_guard_toy)
 # source.on_demand_rows + source.on_demand_toy (ENGINE-HEADERS-1 stage 0): A ROW RUNS ONLY BINARIES THE CALL BUILT - rows: every
-# row whose binary is out of the default build (the sanitizer twin's `*_asan` executables, jah_on_demand in tests/CMakeLists.txt)
-# runs through tests/support/on_demand.sh and names its target in JAH_BUILD_TARGETS, and every CODE row whose command is a
+# row whose binary is out of the default build (the sanitizer twin's `*_asan` executables, jah_on_demand in irisgl/tests/cmake/rows.cmake)
+# runs through irisgl/tests/support/on_demand.sh and names its target in JAH_BUILD_TARGETS, and every CODE row whose command is a
 # script declares JAH_BUILD_TARGETS (jah_builds: `spec.sh test --code` builds by reach, scripts/row_targets.py); toy: on_demand.sh
 # fails by name on a missing stamp, a missing binary and a stamp that does not claim its target (`all` alone, other targets, a
 # name containing its own) or claims it on a STALE pass (stale= / stale_fork= not 0), and runs a claimed one with its arguments
@@ -1175,7 +1175,7 @@ add_test(NAME source.scene_time_one_meaning
 set_tests_properties(source.scene_time_one_meaning PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.scene_time_one_meaning)
 
-# WHAT EACH SCRIPT ROW HERE NEEDS BUILT (jah_builds, tests/CMakeLists.txt; build by reach): every one read for what its script
+# WHAT EACH SCRIPT ROW HERE NEEDS BUILT (jah_builds, irisgl/tests/cmake/rows.cmake; build by reach): every one read for what its script
 # runs or reads of the build (ENGINE-HEADERS-1 stage 0, 2026-11-22).
 # nothing the build makes - the sources, its own toys, ctest's listing, compile_commands.json, configure outputs:
 jah_builds(none ROWS source.no_glsl_path source.fork_stamp source.no_raw_transaction source.no_ui_folder_delete

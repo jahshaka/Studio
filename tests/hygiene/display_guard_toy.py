@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """source.display_guard_toy - A GUARDED TEST BINARY REACHES NO DISPLAY THAT IS NOT A RIG (DEV_ERRORS 37 + 38, 2026-11-22;
-tests/support/display_guard.cpp). CPU only, no real display: every run is a clean environment (no inherited DISPLAY, no
+irisgl/tests/support/display_guard.cpp). CPU only, no real display: every run is a clean environment (no inherited DISPLAY, no
 inherited Wayland session) whose displays are FAKES of this toy - a Wayland socket in a private XDG_RUNTIME_DIR and an X
 server on a free ABSTRACT socket @/tmp/.X11-unix/X<N> (N outside the rig range 60-99, no file made) - that only RECORD a
 connect and hold it open (a client blocks, never aborts: an abort would file an apport crash report on this box).

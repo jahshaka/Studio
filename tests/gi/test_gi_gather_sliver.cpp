@@ -41,7 +41,7 @@
 #include "jahshaka/engine/GiStatus.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <algorithm>
 #include <cmath>

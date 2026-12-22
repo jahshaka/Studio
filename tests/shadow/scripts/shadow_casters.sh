@@ -7,7 +7,7 @@
 # usage: shadow_casters.sh <cutout|twosided> <app> <script.js.in> <fixture.png> <workdir> <runs>
 set -u
 WHAT="$1"; APP="$2"; SCRIPT_IN="$3"; FIXTURE="$4"; WORK="$5"; RUNS="$6"
-# THE SHADER CACHE COMES WARM (2026-10-27, the same form as a fixture's WARM: tests/support/fresh_home.sh --warm): the
+# THE SHADER CACHE COMES WARM (2026-10-27, the same form as a fixture's WARM: irisgl/tests/support/fresh_home.sh --warm): the
 # virgin data root links the tree's ONE shared app cache (<build>/tests/.shadercache, under its lock, shared; the cache
 # writes by rename, so a link is never written through; its lock file never linked) - the row's law is the cut-out's shadow, not
 # a cold boot's; cold, each boot compiled ~300 shaders (40 s) and the rows sat at their 60 s cap.
@@ -28,7 +28,7 @@ rm -rf "$WORK"; mkdir -p "$WORK" || exit 1
 # EACH PROCESS'S HOME IS FRESH AND ITS SHADER CACHE COMES WARM (fresh_home.sh --warm: the tree's one shared app cache,
 # a green run's growth promoted). Booted cold the row compiled ~375 shaders and every ray pipeline per process and sat
 # at its 60 s cap on a loaded box (PHOTON-7 10-4: timed out there); the data root is still new each process.
-FRESH_HOME="$(cd "$(dirname "$0")/../../support" && pwd)/fresh_home.sh"
+FRESH_HOME="$(cd "$(dirname "$0")/../../../irisgl/tests/support" && pwd)/fresh_home.sh"
 for i in $(seq 1 "$RUNS"); do
     seed_shaders "$WORK/root$i"
     sed -e "s#@OUT@#$WORK/r$i#g" -e "s#@FIXTURE@#$FIXTURE#g" -e "s#@WHAT@#$WHAT#g" "$SCRIPT_IN" > "$WORK/r$i.js"

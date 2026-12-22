@@ -316,7 +316,7 @@ def speed_cases(source, build):
         S = sel([path])
         check([n for n in S.selected if n.startswith(("engine.atom_", "atom."))], "8. %s reaches the Atom rows" % path)
     check(bool(sel(["irisgl/thirdparty/ogre-next"]).full_tier), "8. the fork pin with no diff to read reaches every row")
-    # 10. a row registered through a helper (jah_gpu_row's add_test is in tests/CMakeLists.txt) is its CALL SITE's: a
+    # 10. a row registered through a helper (jah_gpu_row's add_test is in irisgl/tests/cmake/rows.cmake) is its CALL SITE's: a
     # change to a test source selects its own row
     S = sel(["tests/gi/test_gi_rayquery.cpp"])
     check("gi.rayquery" in S.selected,
@@ -494,7 +494,7 @@ def wrapper_case(source):
     spec = importlib.util.spec_from_file_location("gate_scope_w", os.path.join(source, "scripts", "gate-scope.py"))
     gs = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gs)
-    fh = "/t/tests/support/fresh_home.sh"
+    fh = "/t/irisgl/tests/support/fresh_home.sh"
     cases = [
         (["/usr/bin/sh", fh, "/b/homes/r", "--", "/b/bin/test_usage_mcp", "x"], ["/b/bin/test_usage_mcp", "x"]),
         (["sh", fh, "--warm", "--cache", "engine", "/b/homes/r", "--", "env", "A=1", "/b/bin/jahengine"],

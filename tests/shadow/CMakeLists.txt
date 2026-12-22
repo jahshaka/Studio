@@ -23,7 +23,7 @@
 # 144 / 80 / 129 s — ~34 s of each the shutdown waiting on the shader-cache write under the box's I/O load. In the
 # first stage-close batch the churn twins took 1008 / 1159 s, over the old TIMEOUT 900: they passed only through the
 # hidden +900 s every gpu row's TIMEOUT carried for the admission wait — deleted by TESTING-CLEANUP-2B (the wait left
-# the clock: tests/cmake/vram_rows.cmake), so 2100 / 1950 is now the twins' whole bound.
+# the clock: irisgl/tests/cmake/vram_rows.cmake), so 2100 / 1950 is now the twins' whole bound.
 jah_gpu_row(shadow.cutout_caster SHIP CLASS app TIER epic NEEDS photon bloom ssao aa planar
          COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/shadow_casters.sh cutout
                  $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
@@ -127,7 +127,7 @@ set_tests_properties(shadow.pane_lamp PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=of
 # torus, never edited; the floor under each reads 0, the lit control its closed form through the shipped lobe
 # (test_shadow_lamp_still_caster.cpp says the laws; red before the fork's prepass branch counted the sun's maps). A
 # fixture: the casters baked by the product's bake (tests/atom/cluster_fixtures), the lobe the fork's JahBrdf as C++.
-include(${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake)
+include(${CMAKE_SOURCE_DIR}/irisgl/tests/support/glsl_as_cpp.cmake)
 find_package(Qt6 REQUIRED COMPONENTS Gui)
 add_executable(test_shadow_lamp_still_caster test_shadow_lamp_still_caster.cpp
     ${CMAKE_SOURCE_DIR}/tests/atom/cluster_fixtures.cpp ${CMAKE_SOURCE_DIR}/irisgl/mirror/scenemirror.cpp)

@@ -49,7 +49,7 @@
 #include "jahshaka/engine/RayQuery.h"
 #include "jahshaka/engine/Sky.h"
 #include "jahshaka/engine/VoxelReader.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "../../irisgl/referee/lawline.h"
 
 #include <algorithm>

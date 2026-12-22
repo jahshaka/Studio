@@ -17,7 +17,7 @@
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Shaders.h"
 #include "jahshaka/engine/Snapshot.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include <cstdio>
 #include <filesystem>
 #include <string>

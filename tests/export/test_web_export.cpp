@@ -45,7 +45,7 @@
 #include "export/exportservice.h"
 #include "export/previewlauncher.h"
 
-#include "../support/documentgraph.h"
+#include "../../irisgl/tests/support/documentgraph.h"
 #include <algorithm>
 static int failures = 0;
 #define CHECK(cond, msg)                                                     \

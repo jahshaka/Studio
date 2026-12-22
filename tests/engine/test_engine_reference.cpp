@@ -153,7 +153,7 @@
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Reference.h"
 #include "jahshaka/engine/Sky.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "../../irisgl/referee/referenceoutside.h"
 
 #include <algorithm>

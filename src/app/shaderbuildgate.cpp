@@ -405,7 +405,7 @@ void coreWorld(Engine &engine, View *view, Database *db, const std::function<voi
 }
 
 // THE GLOBAL PASS's RECORD LIVES IN THE CACHE IT DESCRIBES (URGENT #104, 2026-10-28). It was the setting
-// shader_warm_pass, in the SETTINGS file - and every test row boots on a fresh home (tests/support/fresh_home.sh wipes
+// shader_warm_pass, in the SETTINGS file - and every test row boots on a fresh home (irisgl/tests/support/fresh_home.sh wipes
 // it) with the tree's shared cache linked in, so the record never survived: every app row ran the whole pass over a
 // warm cache, 25-31 s under the validation layer (a control on the same exe skipped it in 1.1 s). Here it is a file
 // in the shader cache directory: linked and promoted with the cache (fresh_home's generation names it), deleted with

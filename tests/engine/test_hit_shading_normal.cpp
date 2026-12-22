@@ -1,6 +1,6 @@
 // engine.hit_shading_normal (FLAT-MIRROR-1 stage 3) — A RAY's HIT IS SHADED BY ITS MESH's VERTEX NORMALS: the shipped
 // jah_shading_normal.glsl (the arithmetic jahHitShadingNormal hands the three corners to; C2 and the near-mirror
-// continuation read it at every hit) compiled as C++ (tests/support/glsl_as_cpp.h), against closed forms:
+// continuation read it at every hit) compiled as C++ (irisgl/tests/support/glsl_as_cpp.h), against closed forms:
 //   (1) the interpolated normal: on a known triangle whose three corner normals differ (the CONTROL: they differ by over
 //       0.3, else the law reads the geometric normal too), at three barycentric points the result is
 //       normalize( n0 (1 - u - v) + n1 u + n2 v ) within 1e-5;

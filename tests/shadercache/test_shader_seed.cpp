@@ -17,8 +17,8 @@
 // and after all of them the seed is byte-identical, with no file added (no lock, no tmp, no save).
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Shaders.h"
-#include "../support/enginetesthelpers.h"
-#include "../support/shadercache_layer.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/shadercache_layer.h"
 
 #include <cstdio>
 #include <cstdlib>

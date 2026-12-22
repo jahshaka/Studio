@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """source.no_renders_tracked — A RUN LEAVES NOTHING, AND NOTHING A RUN LEFT IS TRACKED (TESTING-SPEED-A item 7;
-SPECS/TESTING_SPEED_SPEC.md §2 A8). Every row's home and shots are deleted on a green exit (tests/support/fresh_home.sh's
+SPECS/TESTING_SPEED_SPEC.md §2 A8). Every row's home and shots are deleted on a green exit (irisgl/tests/support/fresh_home.sh's
 wipe after) and kept once as evidence on a red one (build-linux/tests/.evidence/) — never in git. `git ls-files` must
 hold no render (*.png *.jpg *.xwd *.ppm *.exr), no `*home*/` directory and no `Testing/` directory, except the FIXTURE
 INPUTS a row reads (FIXTURE_INPUTS: the spec's list), under the paths a run writes to (tests/, scripts/, testing/ — the
@@ -55,9 +55,13 @@ def main(source):
                      "docs/HOMEWORK.md"]) == ["tests/gi/out/shot.png", "tests/x/e2e-home-a/run/lib.db",
                                               "tests/Testing/Temporary/LastTest.log", "src/home/thing.cpp"],
           "a render, a home's file and a Testing/ file are flagged; the fixture inputs and a file NAMED home are not")
-    files = subprocess.run(["git", "ls-files"], cwd=source, capture_output=True, text=True).stdout.split()
+    ls = lambda d: subprocess.run(["git", "ls-files"], cwd=d, capture_output=True, text=True).stdout.split()
+    files = ls(source)
     # the tests' tree and the tools': where a run writes (the product's own images — app/ icons — are content)
     files = [f for f in files if f.startswith(("tests/", "scripts/", "testing/"))]
+    engine = [f for f in ls(os.path.join(source, "irisgl")) if f.startswith("tests/")]   # the engine suite (its own repo)
+    check(len(engine) > 0, "the control: irisgl/tests is read (%d tracked files)" % len(engine))
+    files += engine
     # THE CONTROL (TEST-ARCHIVE-1 T5; CODING_RULES § 6): the listing is the tracked tree - it holds the fixture inputs the
     # filter exempts; an empty or foreign listing (no git, another directory) would pass the scan below for nothing
     present = [p for p in FIXTURE_INPUTS if any(fnmatch.fnmatch(f, p) for f in files)]

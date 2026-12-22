@@ -57,7 +57,7 @@
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Pictures.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include "irisgl/core/math/mat4.h"
 #include "irisgl/core/math/vec.h"

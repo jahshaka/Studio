@@ -20,7 +20,7 @@ APP="$1"; SCRIPT_IN="$2"; FIXTURE="$3"; WORK="$4"; ROW="$5"
 # driver APPENDS "GLCache" to the path it is given: the value is the directory above it)
 REAL_GLCACHE="${__GL_SHADER_DISK_CACHE_PATH:-$HOME/.cache/nvidia}"
 # THE SHADER CACHE COMES WARM (2026-10-27): each stage's data root links the tree's ONE shared app cache
-# (<build>/tests/.shadercache, tests/support/fresh_home.sh --warm's: linked under its lock, shared; the cache writes by
+# (<build>/tests/.shadercache, irisgl/tests/support/fresh_home.sh --warm's: linked under its lock, shared; the cache writes by
 # rename, so a link is never written through; its lock file never linked) - the row's law is the live graph's
 # PERSISTENCE, and the PIECE cache it empties (ShaderPieces) is another store. Cold, the author boot compiled 297
 # shaders (43 s) and the row crossed its 60 s cap.

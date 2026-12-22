@@ -20,12 +20,12 @@ verbose stream, no GPU, no build, a scratch HOME and run-log dir):
       and its seconds), a session row read PASSED with a verdict that did not pass is FAIL, and session_end fails a declared
       verdict its script never reached; A RED OUTSIDE EVERY VERDICT is recorded on the row (a FAIL line between verdicts, a red
       exit no verdict explains);
-  (7) THE ONE-BOOT SESSION RUNNER (tests/support/session_run.py, the lead's rulings 2026-12-08): a verdict that HANGS past its
+  (7) THE ONE-BOOT SESSION RUNNER (irisgl/tests/support/session_run.py, the lead's rulings 2026-12-08): a verdict that HANGS past its
       cap is killed - TIMEOUT - and one that CRASHES is CRASH, and each time the process RESTARTS for the verdicts after it
       (each still gets its own result), the passed ones handed over (JAH_SESSION_PASSED) so a dependant still runs; its guard is
       twice the verdict's class budget (row_budget.class_budget: an engine fixture 20 s, its sanitizer twin 120 s).
 usage: runlog_facts.py <the tree's scripts/gate_runlog.py> <the tree's tests/support/session.sh>
-       <the tree's tests/support/session_run.py> (each named on the command line: the selector reaches the row from them)"""
+       <the tree's irisgl/tests/support/session_run.py> (each named on the command line: the selector reaches the row from them)"""
 import glob
 import json
 import os
@@ -224,7 +224,7 @@ with tempfile.TemporaryDirectory(prefix="runlog-session-") as tmp:
          "(%r); a session whose reds are its verdicts' carries none (%r)" % (g.get("outside"), t.get("outside"), s.get("outside")))
 
 # (7) THE ONE-BOOT SESSION RUNNER: a fake fixture (each verdict: hang, crash, or pass; the passed ones it was handed are its
-#     own) run through tests/support/session_run.py at a toy's cap of 2 s - the hang killed there
+#     own) run through irisgl/tests/support/session_run.py at a toy's cap of 2 s - the hang killed there
 session_run = os.path.abspath(sys.argv[3])
 with tempfile.TemporaryDirectory(prefix="runlog-sessionrun-") as tmp:
     fix = os.path.join(tmp, "fixture.sh")

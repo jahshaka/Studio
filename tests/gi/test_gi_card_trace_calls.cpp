@@ -34,7 +34,7 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Monitor.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <cstdio>
 #include <vector>

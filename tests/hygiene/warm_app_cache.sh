@@ -26,7 +26,7 @@ W="$SRC/scripts/warm-app-cache.sh"
 # (name, driver, PCI id - nvidia-smi's own csv; a law that needs another card sets its own)
 export JAH_GPU_FAKE="Toy Card, 1.0, 0xAAAA"
 T=${KEEP_T:-$(mktemp -d)}; [ -n "${KEEP_T:-}" ] || trap 'rm -rf "$T"' EXIT   # (KEEP_T=<dir>: a hand debug run keeps its toys)
-CK="$SRC/tests/support/shadercache_check.py"
+CK="$SRC/irisgl/tests/support/shadercache_check.py"
 # A TOY CACHE THAT IS ONE GENERATION (URGENT #117): its two files and a manifest naming them at their length and the
 # engine's hash - the warm reads a cache that fails its own manifest as cold
 # toy_cache <dir> <saved> <shaders> [<pipeline bytes added>]
@@ -114,7 +114,7 @@ F=(--app "$T/fake-app" --lab "$T/fake-app" --cold-rows "$T/cold-none")
 # fake that records its start and end (0.3 s apart: the one-at-a-time law reads their order, not their length)
 CR="$T/cold-rows"; mkdir -p "$T/cwd"; CS="$B/tests/.cold-rows"
 # (their build is a TOY's, $CB: a stamp says warm only when the bytes it names exist - REDS-C5 - so each fake, as a COLD engine
-# row does (tests/CMakeLists.txt _jah_cold_driver_cache), writes its private driver cache under the build: never the live one)
+# row does (irisgl/tests/cmake/rows.cmake _jah_cold_driver_cache), writes its private driver cache under the build: never the live one)
 toy_tree "$T/ct"; CB="$T/ct/build"; ckey=$("$W" "$CB" --key); S="$CB/tests/s"
 dcl() { printf 'env\t__GL_SHADER_DISK_CACHE_PATH=%s/tests/dc/%s' "$CB" "$1"; }   # <row>: the line's private driver cache words
 DCW='mkdir -p "$__GL_SHADER_DISK_CACHE_PATH/GLCache"; echo b > "$__GL_SHADER_DISK_CACHE_PATH/GLCache/p.bin"'   # a fake's driver cache
@@ -275,7 +275,7 @@ out=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 "$W" "$BUILD" --tests-dir "$B/tests" "${F[
 # `rig.sh up --env` and the rig it started comes down at the end. Hermetic: a tree of links to this one's scripts and tests (its
 # rig-xvfb.pid there, never in the real tree; no lane's live rig reused) and a FAKE X server (a script named Xvfb on PATH, its
 # files in a private X dir). (red on the old script: it started its own Xvfb, a real one, recorded by `$!` of its wrapper)
-mkdir -p "$T/rt/scripts" "$T/xr" "$T/xbin"; ln -s "$SRC"/scripts/* "$T/rt/scripts/"; ln -s "$SRC/tests" "$T/rt/tests"
+mkdir -p "$T/rt/scripts" "$T/xr" "$T/xbin"; ln -s "$SRC"/scripts/* "$T/rt/scripts/"; ln -s "$SRC/tests" "$T/rt/tests"; ln -s "$SRC/irisgl" "$T/rt/irisgl"
 printf '%s\n' '#!/bin/bash' 'n=${1#:}; d=${JAH_RIG_XDIR:?}' 'printf "%10d\n" $$ > "$d/.X$n-lock"; mkdir -p "$d/.X11-unix"; : > "$d/.X11-unix/X$n"' \
     'trap '"'"'rm -f "$d/.X$n-lock" "$d/.X11-unix/X$n"; exit 0'"'"' TERM' 'for i in $(seq 300); do sleep 0.2; done' > "$T/xbin/Xvfb"; chmod +x "$T/xbin/Xvfb"
 rm -f "$B/tests/.shadercache.driver-key"
@@ -836,7 +836,7 @@ rm -rf "${SR2:?}/state/off"
 seed_tree() {   # <dir>: a toy tests dir with seed key inputs (a producer line: no file)
     s_tree "$1"; printf 'root %s\nproducer toy-1\n' "$1" > "$1/build/tests/seed-key-inputs.txt"
 }
-seed_tree "$T/hS1"; seed_tree "$T/hS2"; bk=$(sh "$SRC/tests/support/seed_home.sh" key "$T/hS1/build/tests")
+seed_tree "$T/hS1"; seed_tree "$T/hS2"; bk=$(sh "$SRC/irisgl/tests/support/seed_home.sh" key "$T/hS1/build/tests")
 mkdir -p "$T/hS1/build/tests/.seedhome/data"; printf '%s\n1 shipped meshes\n' "$bk" > "$T/hS1/build/tests/.seedhome/seed-key"; echo db > "$T/hS1/build/tests/.seedhome/data/JahLibrary.db"
 DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_CACHE_ROOT_ALLOW_FAKES=1 JAH_SHADER_CACHE_ROOT="$SR2" "$W" "$T/hS1/build" --app "$T/fake-app" --lab "$T/lab" \
     --cold-rows "$T/hS1/build/tests/rows.txt" --only app-off > "$T/hS1.out" 2>&1
@@ -1066,8 +1066,8 @@ o2=$(DISPLAY=:99 JAH_GPU_LOCK_HELD=1 JAH_SHADER_CACHE_ROOT="$RS" "$W" "$PB" --ap
 # its environment links the box cache the tree's record names, for ITS display state - with DISPLAY the .display one (the
 # warm-up's), without it the .headless one (another directory: a blob primed in one state is refused in the other)
 PH=$(where "$PB" app ""); toy_cache "$PH" 3 7
-oD=$(env -u JAH_SHADER_CACHE_ROOT DISPLAY=:99 JAH_WARM_CHECK=0 sh "$SRC/tests/support/fresh_home.sh" --warm --keep-home "$PT/hD" -- true 2>&1); rD=$?
-oH=$(env -u JAH_SHADER_CACHE_ROOT -u DISPLAY JAH_WARM_CHECK=0 sh "$SRC/tests/support/fresh_home.sh" --warm --keep-home "$PT/hH" -- true 2>&1); rH=$?
+oD=$(env -u JAH_SHADER_CACHE_ROOT DISPLAY=:99 JAH_WARM_CHECK=0 sh "$SRC/irisgl/tests/support/fresh_home.sh" --warm --keep-home "$PT/hD" -- true 2>&1); rD=$?
+oH=$(env -u JAH_SHADER_CACHE_ROOT -u DISPLAY JAH_WARM_CHECK=0 sh "$SRC/irisgl/tests/support/fresh_home.sh" --warm --keep-home "$PT/hH" -- true 2>&1); rH=$?
 c="$PT/hD/.local/share/Jahshaka/shadercache"; ch="$PT/hH/.local/share/Jahshaka/shadercache"
 [ $rD = 0 ] && [ $rH = 0 ] && [ "$PH" != "$PA" ] && case "$PH" in *.headless) true ;; *) false ;; esac &&
     [ "$(stat -c %i "$c/hlms.1.bin")" = "$(stat -c %i "$PA/hlms.1.bin")" ] && [ "$(stat -c %i "$ch/hlms.1.bin")" = "$(stat -c %i "$PH/hlms.1.bin")" ] &&
@@ -1077,7 +1077,7 @@ c="$PT/hD/.local/share/Jahshaka/shadercache"; ch="$PT/hH/.local/share/Jahshaka/s
 # and says so (never a copy)
 XS=$(mktemp -d /dev/shm/warm-root-toy.XXXXXX)
 mkdir -p "$T/b8/tests"; touch "$T/b8/CMakeCache.txt"; toy_cache "$XS/fh" 1 2; f8=$(find "$XS/fh" -type f | wc -l); ln -s "$XS/fh" "$T/b8/tests/.shadercache"
-o8=$(env -u DISPLAY -u JAH_SHADER_CACHE_ROOT JAH_WARM_CHECK=0 sh "$SRC/tests/support/fresh_home.sh" --warm --keep-home "$T/b8/tests/h8" -- true 2>&1)
+o8=$(env -u DISPLAY -u JAH_SHADER_CACHE_ROOT JAH_WARM_CHECK=0 sh "$SRC/irisgl/tests/support/fresh_home.sh" --warm --keep-home "$T/b8/tests/h8" -- true 2>&1)
 n8=$(find "$T/b8/tests/h8/.local/share/Jahshaka/shadercache" -type f 2>/dev/null | wc -l)
 rm -rf "$XS"
 echo "$o8" | grep -q "$f8 file(s) of $T/b8/tests/.shadercache NOT linked into the home" && [ "$n8" = 0 ] &&
@@ -1125,7 +1125,7 @@ toy_tree "$T/sC"; CB="$T/sC/build"; ck=$("$W" "$CB" --key)
 CA=$(where "$CB" app.display); CE=$(where "$CB" engine.display); toy_cache "$CA" 1 2; toy_cache "$CE" 1 2
 mkdir -p "$CB/engine/generated/rayquery"; printf 'static const unsigned x[] = { 0x07230203, 0x00010000, 0x00000001 };\n' > "$CB/engine/generated/rayquery/x_spv.h"
 printf 'build engine/generated/rayquery/x_spv.h: CUSTOM_COMMAND x.comp\n' > "$CB/build.ninja"   # (the built-in is the GRAPH's output: ITEM 33)
-python3 -I - "$SRC/tests/support" "$CB/tests" "$ck" <<'P'
+python3 -I - "$SRC/irisgl/tests/support" "$CB/tests" "$ck" <<'P'
 import os, sys
 sys.path.insert(0, sys.argv[1]); import shadercache_entries as s
 t, key = sys.argv[2], sys.argv[3]
@@ -1137,7 +1137,7 @@ for own, base in ((".shadercache", 1), (".shadercache-engine", 3)):
     s.write_modules(st + ".used.modules", [(k, b"\x03\x02\x23\x07" + k.encode()) for k in keys])
 P
 for d in "$CA" "$CE"; do sed -i 's/ k[12]$/ k9/' "$d/cache-manifest.txt"; done   # another key's promotion replaced them
-wm() { JAH_SHADER_CACHE_ROOT="$SR" python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1] + "/tests/support"); import shadercache_entries as s
+wm() { JAH_SHADER_CACHE_ROOT="$SR" python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1] + "/irisgl/tests/support"); import shadercache_entries as s
 try:
     m, n = s.warm_modules(sys.argv[1], sys.argv[2]); print("modules %d built-ins %d" % (len(m), n))
 except ValueError as e:

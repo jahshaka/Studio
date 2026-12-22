@@ -1,5 +1,5 @@
 // engine.route_declarations — THE ROUTE DECLARATIONS' LIFETIME (PHOTON-7-9A, the reader's audit of R7;
-// tests/support/enginetesthelpers.h). CPU: the declarations are a list in the helper, judged without a device - no
+// irisgl/tests/support/enginetesthelpers.h). CPU: the declarations are a list in the helper, judged without a device - no
 // engine is created and no view is ever read (the pointers below are never dereferenced).
 // LAWS: (forget) a view's pending declarations are dropped when it dies (enginetest::destroyView ->
 // framesdetail::forgetRoutes), each said as a FAIL by name, the others kept - the frame verb then never reads a freed
@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 using namespace enginetest;
 static int gFail = 0;

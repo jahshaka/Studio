@@ -45,7 +45,7 @@
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/VoxelReader.h"
 #include "jahshaka/engine/EngineInspect.h"   // the engine\'s record of what the fixture pushed (U3 stage 2)
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <algorithm>
 #include <cmath>
@@ -67,7 +67,7 @@ static int failures = 0;
 static int gFrames = 0;
 static void render(Engine *e, int frames = 8) { enginetest::frames(e, frames); gFrames += frames; }
 
-// THE ROOM ITSELF LIVES IN tests/support/enginetesthelpers.h SINCE GATHER-0
+// THE ROOM ITSELF LIVES IN irisgl/tests/support/enginetesthelpers.h SINCE GATHER-0
 // (its fix round, B1): gi.gather measures the same room with a third arm
 // and the two suites compare their numbers against each other, which is only
 // worth anything while the rooms are the same room. `enginetest::leakroom`

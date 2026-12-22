@@ -458,7 +458,7 @@ def env_fingerprint(build):
 #       measured the cache, not the row (CODING_RULES § 5). A COLD row's in-frame compiles are its subject: (a) alone judges it.
 # A no-verdict record is never served red (ci_gate_check.py); the caller runs the row once more, warm (JAH_ROW_RETRY=1: that run's
 # TIMEOUT is a verdict unless it is cold again - (a) its stamp, or (c) it compiled in its frames AGAIN: a TIMEOUT promotes
-# nothing (tests/support/fresh_home.sh), so the retry can be as cold as the first run, and a red is a result at a WARM input
+# nothing (irisgl/tests/support/fresh_home.sh), so the retry can be as cold as the first run, and a red is a result at a WARM input
 # (CODING_RULES § 5) - only a TIMEOUT whose frames compiled nothing is the row's own; the cap edge is judged once). A row that
 # can never prime inside its cap stays NO VERDICT with that reason at every call - listed by the caller's INCOMPLETE line
 # (spec.py), never a red and never a green.
@@ -499,7 +499,7 @@ def no_verdict(row, secs, inframe=0, cold_row=False):
     if inframe and not cold_row:
         if retry:   # (c) STILL COLD: its first run promoted nothing, so no prime ran to its end for these shaders
             return (f"still cold on its retry: compiled {inframe} shaders in its frames again (a run that does not pass "
-                    "promotes nothing, tests/support/fresh_home.sh; no prime ran to its end for them) - it cannot prime "
+                    "promotes nothing, irisgl/tests/support/fresh_home.sh; no prime ran to its end for them) - it cannot prime "
                     "inside its cap")
         return f"compiled {inframe} shaders in its frames (a warm row: the cache lacked them, the run measured it)"
     if retry:

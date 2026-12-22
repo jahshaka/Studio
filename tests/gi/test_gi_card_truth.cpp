@@ -53,9 +53,9 @@
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "../../irisgl/lab/ggx_albedo.h"
-#include "../support/lightfalloff.h"
+#include "../../irisgl/tests/support/lightfalloff.h"
 #include "../../irisgl/referee/lawline.h"
 
 #include <algorithm>

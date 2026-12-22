@@ -1,7 +1,7 @@
 // engine.lobe_energy (MATERIAL-ENERGY-1 stages 1, 3a, 3b) - THE LOBE RETURNS NO MORE LIGHT THAN IT RECEIVES. CPU only: the
-// fork's shipped JahBrdf / JahSpecularAlbedo text COMPILED as C++ (tests/support/glsl_as_cpp.h, through the engine's own
+// fork's shipped JahBrdf / JahSpecularAlbedo text COMPILED as C++ (irisgl/tests/support/glsl_as_cpp.h, through the engine's own
 // unwrap step) - the coupled diffuse lobe the pixel shades with (jahCoupledDiffuse on jahSpecularEs / jahSpecularEsBar) -
-// the table it reads #included (irisgl PhotonSpecularAlbedo.h); tests/support/lobe_energy.h.
+// the table it reads #included (irisgl PhotonSpecularAlbedo.h); irisgl/tests/support/lobe_energy.h.
 //
 // THE QUANTITY. A surface lit by a uniform white sky of radiance 1 (the WHITE FURNACE) returns toward a view at cosine mu
 // its TOTAL DIRECTIONAL ALBEDO A( mu ) = int ( f_d + f_s ) mu_i dw_i. The specular part is Es( mu ) = kS ( F0 A + B ), the
@@ -10,7 +10,7 @@
 //     A( mu ) = rho_d + ( 1 - rho_d ) Es( mu )        (= 1 in the furnace, rho_d = 1; = Es <= 1 for a metal, rho_d = 0)
 // which holds iff D( mu ) = 1 - Es( mu ). FORM B (the shipped text) gives D = ( 1 - Es( mu ) ) ( 1 - M ) / ( 1 - Es-bar ),
 // M = 2 int Es mu dmu: exact iff the table's hemispherical rows ARE the moment M of its own bilinear directional table -
-// P1: the shipped rows since stage 3a (tests/support/spec_albedo_table.cpp writes them; checked here against
+// P1: the shipped rows since stage 3a (irisgl/tests/support/spec_albedo_table.cpp writes them; checked here against
 // exactMomentTable(), to one float rounding; the rows before 3a were off by 1.64e-4).
 //
 // THE LAW IN TWO PARTS (the lead's ruling 2026-11-22):

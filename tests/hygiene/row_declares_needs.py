@@ -6,7 +6,7 @@ it needs; if you don't need Photon, run Low").
 A process with no test tier honours the DOCUMENT's tier — Epic, the whole chain, ~1.5-3 GB — so a
 row that declares nothing boots a picture its claim never named. The declaration is two words on
 the registration (jah_gpu_row / jah_gpu_exclusive_test CLASS app|vr, jah_add_pool; the lookup and
-the vocabulary are tests/support/test_boot.cmake): `TIER <low|medium|high|epic>` and
+the vocabulary are irisgl/tests/cmake/test_boot.cmake): `TIER <low|medium|high|epic>` and
 `NEEDS <photon bloom ssao aa planar…>|NONE`, which the helpers put on the row as
 ENVIRONMENT_MODIFICATION `JAHSHAKA_TEST_TIER=set:<tier>` / `JAHSHAKA_TEST_NEEDS=set:<list|none>`
 — or, for `TIER document` (no test tier: the process honours each scene's own tier, for a claim
@@ -131,7 +131,7 @@ def reads_picture(files):
 
 def site(test, listing):
     """The CMakeLists line that REGISTERED the row: the innermost backtrace frame outside the
-    helpers' file (tests/CMakeLists.txt holds jah_gpu_row / jah_add_pool)."""
+    helpers' files (irisgl/tests/cmake/rows.cmake holds jah_gpu_row, tests/CMakeLists.txt jah_add_pool)."""
     bt = test.get("backtrace")
     graph = listing.get("backtraceGraph") or {}
     nodes, files = graph.get("nodes") or [], graph.get("files") or []
@@ -142,7 +142,7 @@ def site(test, listing):
             chain.append((files[n["file"]], n["line"]))
         bt = n.get("parent")
     for f, line in chain:
-        if not f.endswith("/tests/CMakeLists.txt"):
+        if not f.endswith(("/tests/CMakeLists.txt", "/tests/cmake/rows.cmake")):
             return "%s:%d" % (os.path.relpath(f), line)
     return "%s:%d" % (os.path.relpath(chain[0][0]), chain[0][1]) if chain else "?"
 

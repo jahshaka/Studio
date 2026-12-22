@@ -17,7 +17,7 @@ export HOME="$T" JAH_GPU_LOCK="$T/lock"
 unset JAH_GPU_LOCK_HELD JAH_GPU_HOLD
 fails=0
 want() { if [ "$1" = 1 ]; then echo "  ok   $2"; else echo "  FAIL $2"; fails=$((fails + 1)); fi; }
-FH=$(cd "$(dirname "$RE")/../tests/support" && pwd)/fresh_home.sh
+FH=$(cd "$(dirname "$RE")/../irisgl/tests/support" && pwd)/fresh_home.sh
 mkdir -p "$T/src"
 cat > "$T/src/CMakeLists.txt" <<EOF
 cmake_minimum_required(VERSION 3.20)

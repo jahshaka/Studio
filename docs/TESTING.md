@@ -33,7 +33,7 @@ There are three shapes, and a new test takes the cheapest one that can see its c
 `QT_QPA_PLATFORM=offscreen`, no display, no engine. Milliseconds. One ctest row per binary.
 
 **A headless engine test** — a C++ binary that boots the Ogre engine with no window
-(`tests/support/enginetesthelpers.h`) and reads real pixels back. About 2 s of boot. One row
+(`irisgl/tests/support/enginetesthelpers.h`) and reads real pixels back. About 2 s of boot. One row
 per claim, often one binary run in several modes (`--bound-bar`, `_norays`): its boot is cheap
 and a mode is often a device latch that needs a fresh process.
 
@@ -89,7 +89,7 @@ solo retry: JAH_POOL_ARMS=gi_verbs.gi_bounds ctest -R '^pool\.gi_verbs$'
   `JAH_POOL_ARMS=p.a,p.b ctest -R '^pool\.(p|q)$'`;
 - the run log (`scripts/gate_runlog.py`) records one line per arm from the driver's `ARM` lines — the one channel.
 
-**THE POOL'S DECLARATION** (TEST-TIER-1, TEST-NEEDS-1; `tests/support/test_boot.cmake`). Every
+**THE POOL'S DECLARATION** (TEST-TIER-1, TEST-NEEDS-1; `irisgl/tests/cmake/test_boot.cmake`). Every
 engine-up pool — like every row that starts the app — declares what its process boots,
 `jah_add_pool(<pool> TIER <low|medium|high|epic> NEEDS <photon bloom ssao aa planar…>|NONE …)` or
 `TIER document`, and it is the PROCESS's, never the document's:
@@ -145,7 +145,7 @@ names which:
 Engine and unit binaries keep one row per claim — their boot is cheap. A spec's acceptance tests are arm names
 (`gi_verbs.my_claim`) as often as row names.
 
-**A row that boots Vulkan declares its class** (the card's slots, `tests/cmake/vram_rows.cmake`): register it with
+**A row that boots Vulkan declares its class** (the card's slots, `irisgl/tests/cmake/vram_rows.cmake`): register it with
 `jah_gpu_row(<row> CLASS app|selftest|engine|vr COMMAND …)` instead of `add_test(NAME <row>
 COMMAND …)` — `app` for a `Jahshaka` process, `engine` for an engine/Qt suite binary, `vr` for a
 Monado row. A row that boots no Vulkan is a plain `add_test` with `jah_no_display()`. A pool
@@ -214,7 +214,7 @@ jahengine select it in `gate-scope` by its command line: nothing to list by hand
 - **The card's lock.** `scripts/gpu-exclusive.sh <command>` runs a command holding the ONE lock on the GPU (a flock;
   the verbs hold it around their ctest runs, a measuring row registered with `jah_gpu_exclusive_test()` takes it
   itself, an app or measurement you run by hand wraps itself in it). Inside one ctest EVERY GPU row takes all 8 of the
-  card's slots (`tests/support/test_boot.cmake`, URGENT #44: a neighbour inflated a row's wall to its cap), so GPU rows
+  card's slots (`irisgl/tests/cmake/test_boot.cmake`, URGENT #44: a neighbour inflated a row's wall to its cap), so GPU rows
   run one at a time; `scripts/width_pair.py` is the paired run that decides a wider width.
 - **Priority.** Builds run under `nice -n 19 ionice -c 3`; ctest, hand-started app instances and measurements under
   `nice -n 10`, no ionice (URGENT #84: a capped row at a build's nice 19 lost the CPU race; IONICE-1: an idle-class read

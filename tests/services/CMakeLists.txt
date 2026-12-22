@@ -51,7 +51,7 @@ target_include_directories(test_memory_ownership PRIVATE
 target_link_libraries(test_memory_ownership PRIVATE IrisGL Qt6::Gui)
 # This suite builds a DOCUMENT, and a document node is an engine node now
 # (SPECS/SCENEGRAPH_SPEC.md D2), so it boots the HEADLESS engine — NULL render
-# system, no display, no GPU (tests/support/documentgraph.h). jah_no_display
+# system, no display, no GPU (irisgl/tests/support/documentgraph.h). jah_no_display
 # below runs it with DISPLAY unset, which is the proof of that claim.
 jah_document_graph(test_memory_ownership)
 add_test(NAME services.memory COMMAND test_memory_ownership

@@ -64,7 +64,7 @@ REACH = ("GiParams.h", "FrameInput.h", "Monitor.h", "Sky.h", "Fog.h", "Planar.h"
 TUS = (".cpp", ".mm", ".cc")
 WALKED = TUS + (".h", ".hpp", ".inl", ".inc")
 ROOTS = (".", "src", "irisgl", "irisgl/engine/include", "irisgl/engine/src", "irisgl/engine", "irisgl/core", "irisgl/lab", "tests",
-         "tests/support", "extras/downloader")
+         "tests/support", "irisgl/tests/support", "extras/downloader")
 ANY_INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*(?:"([^"]+)"|<([^>]+)>|([A-Za-z_]\w*))', re.M)
 fails = 0
 
@@ -200,7 +200,7 @@ def judge(root, say=False):
         out.append("H1 %s/Types.h exists" % INC)
     users = []
     for p in list(studio_files(root)) + [os.path.join(dp, f) for top in ("irisgl/engine", "irisgl/document", "irisgl/mirror",
-                                                                        "irisgl/import", "irisgl/core", "irisgl/lab",
+                                                                        "irisgl/import", "irisgl/core", "irisgl/lab", "irisgl/tests",
                                                                         "irisgl/referee")
                                          for dp, dn, fn in os.walk(os.path.join(root, top)) if "/thirdparty" not in dp
                                          for f in fn if f.endswith(CXX)]:

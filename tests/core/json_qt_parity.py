@@ -21,7 +21,7 @@ def main():
         rows = con.execute('SELECT guid, asset, properties FROM assets').fetchall()
     except sqlite3.Error as e:
         print('FAIL no seeded template library at %s (%s) - the warm-up makes it (spec.sh test warms the tree; by hand '
-              'tests/support/seed_home.sh make)' % (sys.argv[2], e))
+              'irisgl/tests/support/seed_home.sh make)' % (sys.argv[2], e))
         print('core.json_qt_parity: FAILED (1)')
         return 1
     with tempfile.TemporaryDirectory() as tmp:

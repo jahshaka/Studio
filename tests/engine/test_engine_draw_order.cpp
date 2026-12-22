@@ -11,7 +11,7 @@
 //   (4) the verb refuses by name: an unknown node, an order past 6, a node with no on-top part, a blended part.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Pictures.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <cstdio>
 #include <string>

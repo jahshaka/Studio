@@ -25,7 +25,7 @@ the card's frame.meter_time):
   T4 NO HOST-WRITTEN DELTA (forward-only): FrameInput::delta / frameDelta / kDefaultFrameDelta / fixedFrameDelta appear
      nowhere in src/, irisgl/ (the vendored trees excepted) or tests/.
   T5 THE HARNESS DOOR IS THE TESTS' ALONE: harnessStep has no caller in src/ or irisgl/mirror (the engine defines it; the
-     harness, tests/support/enginetesthelpers.h, calls it).
+     harness, irisgl/tests/support/enginetesthelpers.h, calls it).
 Fed a violation first: each rule is checked against a mutated copy that must fail (a lint that cannot fail guards nothing).
 
 Run: scene_time_one_meaning.py <source-dir>
@@ -144,7 +144,7 @@ def main(root):
         check(n > 0, f"the walk read {m} ({n} files)")
     everywhere = dict(ours)
     everywhere.update({rel(p): strip_cpp(open(p, encoding="utf-8", errors="replace").read())
-                       for p in cpp_files(root, ["irisgl/document", "irisgl/core", "irisgl/import", "tests"])})
+                       for p in cpp_files(root, ["irisgl/document", "irisgl/core", "irisgl/import", "irisgl/tests", "tests"])})
     media = {}
     for base, _, files in os.walk(os.path.join(root, "irisgl/engine/media")):
         for f in files:

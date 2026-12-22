@@ -21,7 +21,7 @@ target_compile_definitions(test_web_export PRIVATE JAHSHAKA_TEST_SOURCE_DIR="${C
 target_link_libraries(test_web_export PRIVATE IrisGL Qt6::Gui Qt6::OpenGL)
 # This suite builds a DOCUMENT, and a document node is an engine node now
 # (SPECS/SCENEGRAPH_SPEC.md D2), so it boots the HEADLESS engine — NULL render
-# system, no display, no GPU (tests/support/documentgraph.h). jah_no_display
+# system, no display, no GPU (irisgl/tests/support/documentgraph.h). jah_no_display
 # below runs it with DISPLAY unset, which is the proof of that claim.
 jah_document_graph(test_web_export)
 add_test(NAME export.web COMMAND test_web_export
@@ -48,7 +48,7 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 # exporter's only extra link dependency.
 # This suite builds a DOCUMENT, and a document node is an engine node now
 # (SPECS/SCENEGRAPH_SPEC.md D2), so it boots the HEADLESS engine — NULL render
-# system, no display, no GPU (tests/support/documentgraph.h). jah_no_display
+# system, no display, no GPU (irisgl/tests/support/documentgraph.h). jah_no_display
 # below runs it with DISPLAY unset, which is the proof of that claim.
 
 # The leak lane (scripts/sanitize.sh lsan): the walkers and writers build whole

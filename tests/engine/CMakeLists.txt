@@ -904,7 +904,7 @@ set_target_properties(test_script_host PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AU
     BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
 target_link_libraries(test_script_host PRIVATE JahshakaScript)
 # the route declaration's judgement (irisgl/engine/src/script/RouteDeclaration.h: pure, engine-private) proved on the CPU
-target_include_directories(test_script_host PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src ${CMAKE_SOURCE_DIR}/tests/support)
+target_include_directories(test_script_host PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src ${CMAKE_SOURCE_DIR}/irisgl/tests/support)
 target_compile_definitions(test_script_host PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}" JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 add_dependencies(test_script_host JahshakaEngineMedia)
@@ -924,7 +924,7 @@ set_target_properties(test_script_commands PROPERTIES CXX_STANDARD 17 AUTOMOC OF
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
 target_link_libraries(test_script_commands PRIVATE JahshakaScript)
-target_include_directories(test_script_commands PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src ${CMAKE_SOURCE_DIR}/tests/support)
+target_include_directories(test_script_commands PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src ${CMAKE_SOURCE_DIR}/irisgl/tests/support)
 target_compile_definitions(test_script_commands PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}" JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 add_dependencies(test_script_commands JahshakaEngineMedia)
@@ -960,7 +960,7 @@ add_executable(test_script_view_ownership test_script_view_ownership.cpp)
 set_target_properties(test_script_view_ownership PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
-target_include_directories(test_script_view_ownership PRIVATE ${CMAKE_SOURCE_DIR}/tests/support)
+target_include_directories(test_script_view_ownership PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/tests/support)
 target_compile_definitions(test_script_view_ownership PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}" JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_script_view_ownership PRIVATE JahshakaScript)
@@ -1119,7 +1119,7 @@ set_target_properties(test_png_pixels PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUT
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
 target_link_libraries(test_png_pixels PRIVATE JahshakaEngine ZLIB::ZLIB)
-target_include_directories(test_png_pixels PRIVATE ${CMAKE_SOURCE_DIR}/tests/support)
+target_include_directories(test_png_pixels PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/tests/support)
 target_compile_definitions(test_png_pixels PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}" JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 add_dependencies(test_png_pixels JahshakaEngineMedia)
@@ -1374,7 +1374,7 @@ add_executable(test_exit_only_teardown test_exit_only_teardown.cpp)
 set_target_properties(test_exit_only_teardown PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
-target_include_directories(test_exit_only_teardown PRIVATE ${CMAKE_SOURCE_DIR}/tests/support)
+target_include_directories(test_exit_only_teardown PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/tests/support)
 target_compile_definitions(test_exit_only_teardown PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}" JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_exit_only_teardown PRIVATE JahshakaEngine)
@@ -1742,7 +1742,7 @@ set_target_properties(test_frame_meter PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
-target_include_directories(test_frame_meter PRIVATE ${CMAKE_SOURCE_DIR}/tests/support)
+target_include_directories(test_frame_meter PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/tests/support)
 target_compile_definitions(test_frame_meter PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
@@ -1758,7 +1758,7 @@ set_target_properties(test_frame_integration PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
-target_include_directories(test_frame_integration PRIVATE ${CMAKE_SOURCE_DIR}/tests/support)
+target_include_directories(test_frame_integration PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/tests/support)
 target_compile_definitions(test_frame_integration PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
@@ -1777,7 +1777,7 @@ set_target_properties(test_frame_particles PROPERTIES
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
-target_include_directories(test_frame_particles PRIVATE ${CMAKE_SOURCE_DIR}/tests/support)
+target_include_directories(test_frame_particles PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/tests/support)
 target_compile_definitions(test_frame_particles PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
@@ -1845,9 +1845,9 @@ jah_no_display(engine.ray_input_guard)
 
 # engine.lobe_energy (MATERIAL-ENERGY-1 stages 1, 3a, 3b, 3c) — THE LOBE RETURNS NO MORE LIGHT THAN IT RECEIVES: the fork's
 # shipped JahBrdf / JahSpecularAlbedo text (the coupled diffuse lobe the pixel shades with) COMPILED as C++
-# (tests/support/glsl_as_cpp.*: the engine's own unwrap step, two counted rewrites), the table #included; the laws and their
+# (irisgl/tests/support/glsl_as_cpp.*: the engine's own unwrap step, two counted rewrites), the table #included; the laws and their
 # derivation in test_lobe_energy.cpp. CPU only.
-include(${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake)
+include(${CMAKE_SOURCE_DIR}/irisgl/tests/support/glsl_as_cpp.cmake)
 # THE SHIM's COUNTED REWRITES, CHECKED AT CONFIGURE (REFLECT-ESTIMATOR-1 0-shim; no row): the shipped
 # jah_reflect_draw.glsl takes its two `out vec3` and two `out bool` at their counts; the same text at a miscount, and a text
 # holding an `out vec2` (a type the shim has no rewrite for), are REFUSED - a shim that took either would feed a row a text
@@ -1855,7 +1855,7 @@ include(${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake)
 function(jah_glsl_as_cpp_case expect what in vec3s bools)
     execute_process(COMMAND ${CMAKE_COMMAND} "-DIN=${in}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/glsl_as_cpp_case.h"
                             -DOUT_PARAMS=0 -DARRAYS=0 "-DOUT_VEC3=${vec3s}" "-DOUT_BOOL=${bools}"
-                            -P "${CMAKE_SOURCE_DIR}/tests/support/glsl_as_cpp.cmake"
+                            -P "${CMAKE_SOURCE_DIR}/irisgl/tests/support/glsl_as_cpp.cmake"
                     RESULT_VARIABLE _rc OUTPUT_QUIET ERROR_QUIET)
     if((expect STREQUAL "takes" AND NOT _rc EQUAL 0) OR (expect STREQUAL "refuses" AND _rc EQUAL 0))
         message(FATAL_ERROR "glsl_as_cpp: the shim no longer ${expect} ${what} (exit ${_rc})")
@@ -1960,9 +1960,9 @@ jah_no_display(engine.reflect_composed_memory)
 jah_builds(test_reflect_composed_memory ROWS engine.reflect_composed_memory)
 
 # lobe_picture (MATERIAL-ENERGY-1 stage 0; a TOOL, no row) — the owner's before/after PNG of the lobe, rendered through
-# engine.lobe_energy's own code path (tests/support/lobe_energy.h) and the viewport's display chain (thumbnailgrade.h).
+# engine.lobe_energy's own code path (irisgl/tests/support/lobe_energy.h) and the viewport's display chain (thumbnailgrade.h).
 # Run by hand: lobe_picture <out.png>
-add_executable(lobe_picture ${CMAKE_SOURCE_DIR}/tests/support/lobe_picture.cpp)
+add_executable(lobe_picture ${CMAKE_SOURCE_DIR}/irisgl/tests/support/lobe_picture.cpp)
 set_target_properties(lobe_picture PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(lobe_picture PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
 jah_glsl_as_cpp(lobe_picture OUT jah_lobe_pieces.h PIECES ${JAH_LOBE_PIECES} OUT_PARAMS 12 ARRAYS 0)
@@ -1972,8 +1972,9 @@ target_link_libraries(lobe_picture PRIVATE IrisGL Qt6::Gui)
 # nodes by the converged quadrature (irisgl/lab/ggx_albedo.h, engine.lobe_energy's L1 instrument), the hemispherical
 # rows as the bilinear table's exact moment, the read's error per band derived and written beside the floats.
 # Run by hand: spec_albedo_table irisgl/engine/src/photon/voxel/PhotonSpecularAlbedo.h   (-O2: ~70 k quadratures)
-add_executable(spec_albedo_table ${CMAKE_SOURCE_DIR}/tests/support/spec_albedo_table.cpp)
+add_executable(spec_albedo_table ${CMAKE_SOURCE_DIR}/irisgl/tests/support/spec_albedo_table.cpp)
 set_target_properties(spec_albedo_table PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(spec_albedo_table PRIVATE ${CMAKE_SOURCE_DIR}/irisgl)
 target_compile_options(spec_albedo_table PRIVATE -O2)
 
 # engine.service_priority (SHADER-SYSTEM-1 7.5) — THE SERVICE TAKES IN PRIORITY ORDER; THE REPLAY UNDER A COUNTED BUDGET, LIVE

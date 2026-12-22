@@ -2,7 +2,7 @@
 """core.guid - THE ONE GUID's FORM, AND THE STORED KEYS IT MUST MATCH (NOQT-CORE-1 stage 1; irisgl/core/guid.h).
   1. test_core_guid: 100,000 iris::newGuid() (4 threads) are unique and of the form: 36 characters, lowercase hex, dashes at
      8/13/18/23, version 4, variant 8-b.
-  2. the seeded template library (<build>/tests/.seedhome, the warm-up's; tests/support/seed_home.sh): EVERY `assets` key
+  2. the seeded template library (<build>/tests/.seedhome, the warm-up's; irisgl/tests/support/seed_home.sh): EVERY `assets` key
      has the 36-character lowercase 8-4-4-4-12 TEXT form (a guid is compared as text, never parsed), and every key that is
      not a shipped fixed id has the GENERATED form above - those counted == 17 (the 17 shipped meshes' members). The
      shipped fixed ids are READ from their one table, src/data/primitives.h (every guid-text literal of the file; > 0 read,
@@ -37,7 +37,7 @@ def main():
         keys = [r[0] for r in con.execute('SELECT guid FROM assets')]
     except sqlite3.Error as e:
         print('FAIL no seeded template library at %s (%s) - the warm-up makes it (spec.sh test warms the tree; by hand '
-              'tests/support/seed_home.sh make)' % (sys.argv[2], e))
+              'irisgl/tests/support/seed_home.sh make)' % (sys.argv[2], e))
         print('core.guid: FAILED (1)')
         return 1
     generated = [k for k in keys if k not in shipped]

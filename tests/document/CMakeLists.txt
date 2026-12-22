@@ -25,7 +25,7 @@ qt_add_resources(test_document_characterisation "document_fixtures"
     PREFIX "/document-fixtures" BASE fixtures FILES fixtures/commented_header.obj)
 # This suite builds a DOCUMENT, and a document node is an engine node now
 # (SPECS/SCENEGRAPH_SPEC.md D2), so it boots the HEADLESS engine — NULL render
-# system, no display, no GPU (tests/support/documentgraph.h). jah_no_display
+# system, no display, no GPU (irisgl/tests/support/documentgraph.h). jah_no_display
 # below runs it with DISPLAY unset, which is the proof of that claim.
 jah_document_graph(test_document_characterisation)
 add_test(NAME document.characterisation COMMAND test_document_characterisation

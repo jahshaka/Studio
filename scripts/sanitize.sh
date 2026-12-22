@@ -245,7 +245,7 @@ run_tsan() {
         echo
         echo "=== quarantined suites (label tsan-blocked) — cannot run under TSan today ==="
         echo "$tblocked" | sed 's/^/  /'
-        echo "  why: tests/CMakeLists.txt, above jah_tsan_blocked()"
+        echo "  why: irisgl/tests/cmake/rows.cmake, above jah_tsan_blocked()"
     fi
 
     echo

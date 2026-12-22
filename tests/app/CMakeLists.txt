@@ -243,11 +243,11 @@ set_tests_properties(app.seed_home_template PROPERTIES
     JAHSHAKA_HEADLESS TRUE   # every boot is --headless: the NULL render system (testing_rules R13)
     LABELS "scripting;tooling" TIMEOUT 60)
 jah_no_display(app.seed_home_template)
-# app.seed_library — THE SEEDED TEMPLATE LIBRARY AS A FIXTURE (URGENT #249): tests/support/seed_home.sh make, the warm-up's own
+# app.seed_library — THE SEEDED TEMPLATE LIBRARY AS A FIXTURE (URGENT #249): irisgl/tests/support/seed_home.sh make, the warm-up's own
 # step - at the build's seed key already, nothing (said); else ONE NULL headless boot. core.guid and core.json_qt_parity read
 # its tests/.seedhome (FIXTURES_REQUIRED seed_library), so a tree never warmed seeds before them. No display, no card.
 add_test(NAME app.seed_library
-         COMMAND sh ${CMAKE_SOURCE_DIR}/tests/support/seed_home.sh make $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${CMAKE_BINARY_DIR}/tests)
+         COMMAND sh ${CMAKE_SOURCE_DIR}/irisgl/tests/support/seed_home.sh make $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${CMAKE_BINARY_DIR}/tests)
 set_tests_properties(app.seed_library PROPERTIES FIXTURES_SETUP seed_library
     JAHSHAKA_HEADLESS TRUE   # its one boot is --headless: the NULL render system (testing_rules R13)
     LABELS "scripting;tooling" TIMEOUT 60)
@@ -269,7 +269,7 @@ set_target_properties(test_render_route PROPERTIES AUTOMOC ON AUTOUIC OFF AUTORC
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     BUILD_RPATH "${OGRE_NEXT_PREFIX}/lib" INSTALL_RPATH "${OGRE_NEXT_PREFIX}/lib")
 target_include_directories(test_render_route PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src
-    ${CMAKE_SOURCE_DIR}/irisgl ${CMAKE_SOURCE_DIR}/tests/support)
+    ${CMAKE_SOURCE_DIR}/irisgl ${CMAKE_SOURCE_DIR}/irisgl/tests/support)
 target_compile_definitions(test_render_route PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}" JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/")
 target_link_libraries(test_render_route PRIVATE JahshakaEngine Qt6::Widgets)

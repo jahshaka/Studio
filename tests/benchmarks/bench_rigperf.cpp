@@ -81,7 +81,7 @@
 #include "jahshaka/engine/EngineInspect.h"   // the engine\'s record of what the fixture pushed (U3 stage 2)
 
 #include "../skeletal/multipiecerig.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 using namespace jahshaka::engine;
 using Clock = std::chrono::steady_clock;

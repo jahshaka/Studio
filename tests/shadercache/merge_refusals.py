@@ -16,7 +16,7 @@ THE LAWS:
   5  NOT WHOLE: a layer whose count claims a blob it does not hold (its manifest consistent) -> REFUSED
   6  IN USE: into's writer lock held by another process -> REFUSED
   and after every refusal INTO is byte-identical, nothing added (a lock file aside: the engine's own).
-usage: merge_refusals.py <jahlab binary> <tests/support/shadercache_check.py> <tests/support/shadercache_read.py>"""
+usage: merge_refusals.py <jahlab binary> <irisgl/tests/support/shadercache_check.py> <irisgl/tests/support/shadercache_read.py>"""
 import fcntl
 import importlib.util
 import os

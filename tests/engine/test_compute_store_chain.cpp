@@ -27,7 +27,7 @@
 #include <string>
 #include <unistd.h>
 #include "jahshaka/engine/Shaders.h"
-#include "../support/shadercache_layer.h"   // compute.bin's contents (7.10: stored as one zstd frame)
+#include "../../irisgl/tests/support/shadercache_layer.h"   // compute.bin's contents (7.10: stored as one zstd frame)
 
 using namespace jahshaka::engine::detail;
 

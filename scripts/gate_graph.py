@@ -998,7 +998,7 @@ def _is_elf(path):
 #   walked    a DIRECTORY argument inside the source tree, walked (every regular file, the VCS and cache dirs pruned) —
 #             never the tree root itself (a lint's whole-tree argument: the selector's source rules own those rows) and
 #             never a build dir;
-#   declared  the IMPLICIT sets the row's CMake declares in its JAH_DATA test property (tests/CMakeLists.txt: the `DATA`
+#   declared  the IMPLICIT sets the row's CMake declares in its JAH_DATA test property (irisgl/tests/cmake/rows.cmake: the `DATA`
 #             clause of jah_gpu_row / jah_gpu_exclusive_test / jah_add_pool, and the families' pass): `engine-media`,
 #             `library-template`, `samples/<name>`, `fixtures/<tests dir>`, or `NONE` (a row that reads nothing).
 # A row whose set is EMPTY is known ONLY when its CMake says DATA NONE; otherwise its data is UNKNOWN (null, never served:
@@ -1011,11 +1011,11 @@ DATA_SETS = {                                  # a named set -> the source-tree 
     "samples": ("scenes",),                    # every shipped sample (scenes/ beside the binary); samples/<name>: one
 }
 # THE HARNESS IS NOT DATA (the lead's read of RUNNER-A2B): a command-line path under these source-tree dirs is a wrapper of
-# the harness (scripts/gpu-exclusive.sh, tests/support/fresh_home.sh, run_pool.py …) — it never makes
+# the harness (scripts/gpu-exclusive.sh, irisgl/tests/support/fresh_home.sh, run_pool.py …) — it never makes
 # a row's data known; the row's set is its real data arguments, its walked directories and its declared families only.
 HARNESS_DIRS = ("scripts/", "tests/support/", "irisgl/tests/support/")
 # A PATH THE ROW REMOVES OR MAKES IS ITS OUTPUT, NEVER ITS DATA (URGENT #137b, 2026-11-02): the value after the harness's
-# `--rm` / `--reset` / `--mkdir` (tests/support/fresh_home.sh) names what the row wipes or creates - scripting.e2e.material_share
+# `--rm` / `--reset` / `--mkdir` (irisgl/tests/support/fresh_home.sh) names what the row wipes or creates - scripting.e2e.material_share
 # .fresh_home's `--rm <build>/tests/scripting/material_share.jbundle`, a file its consumers write, hashed as its data: every
 # run rewrote the hash, the row was never served, and `spec.sh test --all` stopped NO PROGRESS planning it again.
 OUTPUT_FLAGS = ("--rm", "--reset", "--mkdir")
@@ -1303,7 +1303,7 @@ def row_facts(build, hashed=True):
             out[t["name"]] = {"labels": props.get("LABELS", []) or [], "data_dirs": d["dirs"], "data_hash": None,
                               "data_why": d["why"]}
             continue
-        verdicts = props.get("JAH_VERDICTS") or []   # a SESSION's declared verdicts (tests/CMakeLists.txt jah_gpu_row VERDICTS)
+        verdicts = props.get("JAH_VERDICTS") or []   # a SESSION's declared verdicts (irisgl/tests/cmake/rows.cmake jah_gpu_row VERDICTS)
         out[t["name"]] = {"labels": props.get("LABELS", []) or [], "declaration": declaration(t, roots),
                           "verdicts": verdicts.split(";") if isinstance(verdicts, str) else list(verdicts),
                           "data_hash": d["hash"], "data_why": d["why"], "data_dirs": d["dirs"],

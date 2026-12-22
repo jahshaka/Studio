@@ -31,7 +31,7 @@ def main():
     root, build = sys.argv[1], sys.argv[2]
     failures = []
     door_sites = 0
-    for top in ('src', 'tests'):
+    for top in ('src', 'tests', 'irisgl/tests'):
         for path in files(root, top):
             rel = os.path.relpath(path, root).replace(os.sep, '/')
             text = open(path, encoding='utf-8', errors='replace').read()

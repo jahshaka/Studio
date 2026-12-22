@@ -8,7 +8,7 @@ file of another build beside the build's own:
      escaped, across a `$` continuation - and never the stale file on disk
   G2 tests/hygiene/no_qt_below.built_images: the images bin/ the graph outputs, present - never a stale image, never an output
      not built yet
-  G3 tests/support/shadercache_entries.ray_headers: the ray tier's *_spv.h the graph outputs - never a stale header
+  G3 irisgl/tests/support/shadercache_entries.ray_headers: the ray tier's *_spv.h the graph outputs - never a stale header
   G4 scripts/ci_gate_check.reach_key: its inventory term is ctest's subdirs() chain - a deep chained CTestTestfile moves the
      key (the old glob read two levels), a stale one in a dropped directory does not (URGENT #166's rule)
   G5 scripts/gate_runlog.configured_cxx: the compiler of the CMake version CMakeCache.txt names - never an older CMake's
@@ -22,7 +22,7 @@ import sys
 import tempfile
 
 src = os.path.realpath(sys.argv[1])
-for d in ("scripts", os.path.join("tests", "support"), os.path.join("tests", "hygiene")):
+for d in ("scripts", os.path.join("irisgl", "tests", "support"), os.path.join("tests", "hygiene")):
     sys.path.insert(0, os.path.join(src, d))
 import gate_graph  # noqa: E402
 

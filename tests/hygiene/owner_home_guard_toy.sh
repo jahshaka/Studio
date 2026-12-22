@@ -1,5 +1,5 @@
 #!/bin/sh
-# tooling.owner_home_guard - A TEST NEVER BOOTS THE APP ON THE LOGIN USER's OWN DATA ROOT (tests/support/owner_home_guard.sh,
+# tooling.owner_home_guard - A TEST NEVER BOOTS THE APP ON THE LOGIN USER's OWN DATA ROOT (irisgl/tests/support/owner_home_guard.sh,
 # TEST-STREAMLINE-1 block A): fresh_home.sh (both command paths) and warm_app_boot.sh refuse, exit 2, a command that launches
 # the app (a fake `Jahshaka` here: it only touches a marker in the toy's scratch) when the app's effective data root is the
 # login user's ~/.local/share/Jahshaka; a test home, --data-root, an env word and a non-app command are never refused.
@@ -7,7 +7,7 @@
 SRC=$1; T=$2/owner-home-guard.$$; rm -rf "$T"; mkdir -p "$T/bin"
 O=$(getent passwd "$(id -un)" | cut -d: -f6)
 printf '#!/bin/sh\n: > "%s/ran"\n' "$T" > "$T/bin/Jahshaka"; chmod +x "$T/bin/Jahshaka"
-FH="$SRC/tests/support/fresh_home.sh"; WB="$SRC/tests/support/warm_app_boot.sh"; fails=0
+FH="$SRC/irisgl/tests/support/fresh_home.sh"; WB="$SRC/tests/support/warm_app_boot.sh"; fails=0
 case_() {   # <want: refused|ran> <what> <command...>
     want=$1 what=$2; shift 2; rm -f "$T/ran"
     out=$(env -u JAHSHAKA_DATA_ROOT -u XDG_DATA_HOME "$@" 2>&1); rc=$?

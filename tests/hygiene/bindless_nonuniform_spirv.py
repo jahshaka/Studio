@@ -31,7 +31,7 @@ import os, re, shutil, struct, subprocess, sys, tempfile
 args = sys.argv[1:]
 src, build = os.path.realpath(args[0]), args[1]
 glslang = args[2] if len(args) > 2 else (shutil.which("glslangValidator") or "/usr/bin/glslangValidator")
-sys.path.insert(0, os.path.join(src, "tests", "support"))
+sys.path.insert(0, os.path.join(src, "irisgl", "tests", "support"))
 from shadercache_entries import ray_headers  # noqa: E402  (the build's own ray-tier outputs)
 
 NAME = "source.bindless_nonuniform_spirv"

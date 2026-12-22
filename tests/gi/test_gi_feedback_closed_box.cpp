@@ -115,8 +115,8 @@
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
-#include "../support/session.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/session.h"
 #include "../../irisgl/lab/ggx_albedo.h"
 #include "../../irisgl/engine/src/FeedbackRestLaw.h"
 #include "../../irisgl/referee/lawline.h"
@@ -371,8 +371,8 @@ int main(int argc, char **argv)
 {
     // the part: <scene>[.<step>] - the scene box, pair, scroll, lamp or room; the step up or down (each its own row, the
     // fixture's 10 s budget: one step a process). A SESSION (TEST-COST-1 B2, the lead's ruling 2026-12-08), run through
-    // tests/support/session_run.py: `--session <row> <scene> <step>...` - each step a verdict `<row>.<step>` on this ONE boot
-    // (its own view and scene, destroyed after it; tests/support/session.h prints its ARM lines)
+    // irisgl/tests/support/session_run.py: `--session <row> <scene> <step>...` - each step a verdict `<row>.<step>` on this ONE boot
+    // (its own view and scene, destroyed after it; irisgl/tests/support/session.h prints its ARM lines)
     const bool sessionMode = argc > 1 && std::string(argv[1]) == "--session";
     if (sessionMode && argc < 5) { std::printf("FAIL: usage: --session <row> <scene> <step>...\n"); return 1; }
     const std::string work = !sessionMode && argc > 2 ? argv[2] : ".";

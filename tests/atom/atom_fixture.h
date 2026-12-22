@@ -9,8 +9,8 @@
 //   the REQUIRED OffscreenContract (Engine.h:2049-2055; ROUTE-ROWS-1 deletes the argument: one line here), each view's
 //   camera placed from a Placement, and readAtomIds per view. No row reads the cut probe or the status but for the first
 //   view (Engine.h:914-919: they read the first view only).
-#include "../support/enginetesthelpers.h"
-#include "../support/surfacedistance.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/surfacedistance.h"
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Mesh.h"
 

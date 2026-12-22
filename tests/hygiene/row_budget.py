@@ -31,7 +31,7 @@ def check(ok, what):
 
 
 def unsets_display(props):
-    """The row runs with no display (tests/CMakeLists.txt jah_no_display: DISPLAY=unset: in ENVIRONMENT_MODIFICATION) -
+    """The row runs with no display (irisgl/tests/cmake/rows.cmake jah_no_display: DISPLAY=unset: in ENVIRONMENT_MODIFICATION) -
     a CPU row: a Vulkan engine cannot boot without one."""
     env = props.get("ENVIRONMENT_MODIFICATION") or []
     env = [env] if isinstance(env, str) else env

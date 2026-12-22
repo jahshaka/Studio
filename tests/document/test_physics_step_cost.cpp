@@ -75,7 +75,7 @@
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/EngineInspect.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "irisgl/document/mapvalue.h"
 
 static int gFailures = 0;

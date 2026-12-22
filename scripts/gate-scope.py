@@ -813,8 +813,8 @@ def bind_root(build):
 
 
 def _is_wipe(cmd):
-    """A fixture setup's command is a home WIPE: tests/support/fresh_home.sh, tests/samples/freshhome.cmake, or an
-    `sh -c "rm -rf …"` (the three forms tests/CMakeLists.txt's fresh-home section names). `fresh_home.sh --promote` is
+    """A fixture setup's command is a home WIPE: irisgl/tests/support/fresh_home.sh, tests/samples/freshhome.cmake, or an
+    `sh -c "rm -rf …"` (the three forms irisgl/tests/cmake/rows.cmake's fresh-home section names). `fresh_home.sh --promote` is
     NOT one: it wipes nothing and runs a WARM fixture's consumer, the row itself (HARNESS-1; scripting.e2e.material_share
     is such a consumer and a run fixture's setup at once)."""
     cmd = list(cmd or [])
@@ -978,7 +978,7 @@ def load_inventory(build):
             "fixture_cleanup": bool(props.get("FIXTURES_CLEANUP")),   # a fixture's cleanup (ctest runs it after its users)
             "labels": set(props.get("LABELS", []) or []),
             "frame_count": props.get("JAHSHAKA_TEST_FRAMES"),     # FRAMES <n>: the frames the row renders (item 7)
-            "jah_class": props.get("JAH_CLASS"),                 # the row's card class (tests/CMakeLists.txt), if any
+            "jah_class": props.get("JAH_CLASS"),                 # the row's card class (irisgl/tests/cmake/rows.cmake), if any
             "kind": "other", "exes": set(),
         }
     picture_set(inv)
@@ -3481,7 +3481,7 @@ def tooling_paths(S, paths):
         S.add(ALWAYS_ON_CODE, f"{harness[0]}: the test harness moved — the smoke pair")
 
 
-WIDTH = 8        # ctest -j: the card's slots (tests/cmake/vram_rows.cmake) bound each class's width under it
+WIDTH = 8        # ctest -j: the card's slots (irisgl/tests/cmake/vram_rows.cmake) bound each class's width under it
 
 
 def ctest_line(rows, pool_env=""):

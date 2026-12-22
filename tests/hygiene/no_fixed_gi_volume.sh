@@ -29,7 +29,7 @@ VISUALIZER_UNIFORM+="|^${VIS_VS}glsl:[0-9]+:#define p_voxelResolution voxelResol
 VISUALIZER_UNIFORM+="|^${VIS_VS}any:[0-9]+:[[:space:]]*[a-zA-Z.]+ = [a-zA-Z]+( %| /) p_voxelResolution\\.[xy];\$"
 VISUALIZER_UNIFORM+="|^${VIS_VS}any:[0-9]+:[[:space:]]*uint yRow = cubeInstance / p_voxelResolution\\.x;\$"
 hits=$(grep -rn -E "$PATTERN" \
-         src irisgl/engine/src irisgl/engine/include irisgl/engine/media irisgl/mirror irisgl/document tests \
+         src irisgl/engine/src irisgl/engine/include irisgl/engine/media irisgl/mirror irisgl/document tests irisgl/tests \
          --include='*.cpp' --include='*.h' --include='*.js' --include='*.js.in' \
          --include='*.glsl' --include='*.any' --include='*.json' --include='*.compositor' \
          --include='*.material' --include='*.program' 2>/dev/null |

@@ -13,7 +13,7 @@
 // Frames, never time: 12 frames at each size and arm (48 in all). The split off on a device is a stated skip.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Atom.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <OgreHlmsCompute.h>
 #include <OgreHlmsComputeJob.h>

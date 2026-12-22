@@ -8,7 +8,7 @@
 # WHAT IT READS - THE BYTES THE ENGINE CREATED ITS MODULES FROM, at the build's cache key:
 #   (1) THIS BUILD's WARM-UP's OWN entries (NONDET-1 stage 4, the lead's ruling 2026-11-29: the box's shared cache is a union
 #       of every tree's forms at its cache id; each -off boot's list of the microcode keys it used, <build>/tests/<own>.warm-key
-#       .used, tests/support/shadercache_entries.py) of the two warm MICROCODE CACHES where the warm-up put them - the box
+#       .used, irisgl/tests/support/shadercache_entries.py) of the two warm MICROCODE CACHES where the warm-up put them - the box
 #       root's directories (warm-app-cache.sh --where), else the tree's <build>/tests/.shadercache/microcode.cache (the app's warm-up) and
 #       <build>/tests/.shadercache-engine/microcode.cache (the engine rows'): Ogre's file (uint32 count; per entry a
 #       16-byte hash, a uint32 length, the blob), each blob the fork's JRL0 frame (OgreVulkanProgram.cpp:317-430: the magic
@@ -31,7 +31,7 @@
 import concurrent.futures, hashlib, os, shutil, struct, subprocess, sys, tempfile
 
 src, build = sys.argv[1], sys.argv[2]
-sys.path.insert(0, os.path.join(src, "tests", "support"))
+sys.path.insert(0, os.path.join(src, "irisgl", "tests", "support"))
 import shadercache_read   # noqa: E402  (the stored layer, 7.10: the controls write their microcode.cache as the engine stores it)
 from shadercache_entries import read_cache, stage_of, warm_modules  # noqa: E402  (the one reader of the cache and of the warm-up's list)
 glslang = sys.argv[3] if len(sys.argv) > 3 else (shutil.which("glslangValidator") or "/usr/bin/glslangValidator")

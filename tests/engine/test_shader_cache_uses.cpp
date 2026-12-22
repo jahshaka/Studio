@@ -53,7 +53,7 @@
 #include <OgreRoot.h>
 
 #include "irisgl/core/files.h"   // the staged primitives the temps' writers use (law 6)
-#include "../support/shadercache_layer.h"   // a stored layer's contents (7.10: law 7 reads the hlms header)
+#include "../../irisgl/tests/support/shadercache_layer.h"   // a stored layer's contents (7.10: law 7 reads the hlms header)
 
 #include <cstdio>
 #include <cstdlib>
@@ -481,7 +481,7 @@ static int run(const std::string &mode) {
         std::printf("\n== the microcode layer ==\n");
         runLaws(dir, [](const std::string &c) { return std::unique_ptr<Toy>(new MicrocodeToy(c)); });
         {   // (8) A RECOMPILE IS NOT A USE (SHADER-REDS): a launch that uses A and whose replay compiles R stamps A with
-            // itself and R with an older launch - the warm-up's used list (tests/support/shadercache_entries.py
+            // itself and R with an older launch - the warm-up's used list (irisgl/tests/support/shadercache_entries.py
             // launch_keys: stamp == launch) holds what a draw used, never what a replay recompiled. RED before: a new
             // entry was stamped with the launch (EntryUses.h), 2 entries "used". CONTROL: R is in the saved table.
             const std::string c = dir + "/replay";

@@ -165,8 +165,11 @@ def main(root):
         print("    %s:%d: %s" % (path, n, t), flush=True)
     check(not found, "no src/ or irisgl/document file names a rays-off switch or the backdrop (%d hits)" % len(found))
 
-    tests = sources(root, "tests", (".cpp", ".h", ".hpp", ".js", ".in", ".txt", ".cmake", ".py", ".sh", ".lab"))
-    check(len(tests) > 100, "premise: the tests/ tree is read (%d files)" % len(tests))
+    tests = {}
+    for top in ("tests", "irisgl/tests"):   # Studio's suite and the engine's
+        tree = sources(root, top, (".cpp", ".h", ".hpp", ".js", ".in", ".txt", ".cmake", ".py", ".sh", ".lab"))
+        check(len(tree) > {"tests": 100}.get(top, 0), "premise: the %s/ tree is read (%d files)" % (top, len(tree)))
+        tests.update(tree)
     for fed_text, what in (("e->setRayTracing(true);", "setRayTracing("),
                            ("const RayTracingMode m{};", "RayTracingMode"),
                            ("if (e->rayTracing()) {}", "->rayTracing()"),

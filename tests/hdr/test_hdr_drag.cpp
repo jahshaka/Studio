@@ -49,7 +49,7 @@
 // flickers identically).
 //
 // ONE BOOT, TWO VERDICTS (TEST-COST-1 B2, the lead's ruling 2026-12-08; argv: <row> <verdict>..., run through
-// tests/support/session_run.py; tests/support/session.h prints each verdict's ARM lines, each held to the fixture's 10 s by
+// irisgl/tests/support/session_run.py; irisgl/tests/support/session.h prints each verdict's ARM lines, each held to the fixture's 10 s by
 // its own ms): `drag` - statement 1 and the spark arms, every run's
 // settle and drag WITH the HDR readback the CPU meter reads; `rest` - statement 2, every run's settle and drag
 // WITHOUT the readback (it moves no exposure: the grade reads the chain's own 1x1 history), the filter's settle, then the rest
@@ -58,8 +58,8 @@
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Pictures.h"
-#include "../support/enginetesthelpers.h"
-#include "../support/session.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/session.h"
 
 #include <algorithm>
 #include <cmath>

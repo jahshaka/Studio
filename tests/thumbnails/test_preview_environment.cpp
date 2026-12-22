@@ -74,7 +74,7 @@ static const double kGreyHi = greyCardDisplay(130.0, kRoughLobeAlbedo);
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "bridge/enginematerialpreviewscene.h"
 #include "bridge/enginethumbnailrenderer.h"
 #include "bridge/previewenvironment.h"

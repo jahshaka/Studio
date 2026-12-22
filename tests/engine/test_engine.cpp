@@ -19,8 +19,8 @@
 #include "jahshaka/engine/Stats.h"
 #include "jahshaka/engine/EngineInspect.h"
 #include "jahshaka/engine/GpuSubstrate.h"   // (the frames in flight: the sky's deferred read is due one past them)   // the engine\'s record of what the fixture pushed (U3 stage 2)
-#include "../support/enginetesthelpers.h"
-#include "../support/proceduralshell.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/proceduralshell.h"
 
 #include <algorithm>
 #include <cmath>
@@ -6465,7 +6465,7 @@ void monitor_is_forward_only_for_compiles() {
 /// records carried an id-pass time). Now a pool is recycled only once its
 /// results are back and a record waits for every sample it asked for. The
 /// fixture is GPU-bound on purpose — the 10 M-triangle procedural shell
-/// (tests/support/proceduralshell.h, unbaked) drawn 64 times through stock
+/// (irisgl/tests/support/proceduralshell.h, unbaked) drawn 64 times through stock
 /// PBS, 640 M triangles a frame, against a CPU frame of a handful of items — and
 /// the bar is the
 /// brief's: at least 95 % of the records carry the heavy pass's GPU time, and no

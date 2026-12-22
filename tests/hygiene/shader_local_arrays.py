@@ -29,7 +29,7 @@ args = [a for a in sys.argv[1:] if not a.startswith("--")]
 flags = {a for a in sys.argv[1:] if a.startswith("--")}
 src, build = args[0], args[1]
 glslang = args[2] if len(args) > 2 else (shutil.which("glslangValidator") or "/usr/bin/glslangValidator")
-sys.path.insert(0, os.path.join(src, "tests", "support"))
+sys.path.insert(0, os.path.join(src, "irisgl", "tests", "support"))
 from shadercache_entries import warm_modules  # noqa: E402  (the one set the SPIR-V rows read)
 
 NAME = "source.shader_local_arrays"

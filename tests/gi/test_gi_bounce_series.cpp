@@ -93,18 +93,18 @@
 // already reads an outer one's bounce.)
 // ONE TIER A ROW (gi.bounce_series.<tier>, the argument; none = every tier). A fixture (the engine alone, one small
 // offscreen view on the gather; the field and the cards off). Counted in frames. ONE SESSION A TIER (TEST-COST-1 B2, the
-// lead's ruling 2026-12-08; run through tests/support/session_run.py): `<tier> --session <row> <part>...` runs the tier's
-// parts on ONE boot, each a verdict `<row>.<part>` (tests/support/session.h), each part as its own row ran it.
+// lead's ruling 2026-12-08; run through irisgl/tests/support/session_run.py): `<tier> --session <row> <part>...` runs the tier's
+// parts on ONE boot, each a verdict `<row>.<part>` (irisgl/tests/support/session.h), each part as its own row ran it.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/GiParams.h"
 #include "jahshaka/engine/GiStatus.h"
 #include "jahshaka/engine/GiVoxels.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "../../irisgl/lab/ggx_albedo.h"
 #include "../../irisgl/referee/lawline.h"
-#include "../support/session.h"
+#include "../../irisgl/tests/support/session.h"
 #include "reference/ref_cells.h"
 
 #include <algorithm>

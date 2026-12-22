@@ -15,8 +15,8 @@
 // (subgroupBroadcastFirst) - every lane reads its subgroup leader's array and 4 of 5 lanes return a wrong code.
 // The fewest frames: 2 (the ray tier opens in a frame).
 #include "jahshaka/engine/Engine.h"
-#include "../support/enginetesthelpers.h"
-#include "../support/validationproof.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/validationproof.h"
 
 #include <cstdint>
 #include <cstdio>

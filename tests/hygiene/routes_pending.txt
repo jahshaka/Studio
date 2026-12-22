@@ -1,6 +1,6 @@
 # THE ROUTES RATCHET (URGENT #146, 2026-11-02; source.testing_rules R16): every gi.* / rtreflect.* engine row that renders
 # declares the route its measured view runs - enginetest::declareRoutes / requireRoutes in its fixture (asserted on the first
-# frame against the frame's own record: tests/support/enginetesthelpers.h) - or is listed here with its DECLARATION, derived
+# frame against the frame's own record: irisgl/tests/support/enginetesthelpers.h) - or is listed here with its DECLARATION, derived
 # STATICALLY from its fixture (GI on -> the gather in every view, Live or StillPicture: ROUTE-ROWS-1 stage 0;
 # the post chain + ssr row -> the ray reflection; ddgi On -> the field; GiMode::Vct -> the store; updateBudget 0 -> paused).
 # A row LEAVES the list the commit its fixture declares (its first run asserts what is written here); a name is never added

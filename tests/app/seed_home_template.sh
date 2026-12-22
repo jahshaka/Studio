@@ -1,6 +1,6 @@
 #!/bin/sh
 # app.seed_home_template — THE 17 SHIPPED MESHES SEEDED ONCE PER SEED KEY, NOT ONCE PER WARM HOME (TEST-STREAMLINE-1 3a
-# item 5 + its audit F4; the reader's P6; tests/support/seed_home.sh says the mechanism). The NULL headless app: no display,
+# item 5 + its audit F4; the reader's P6; irisgl/tests/support/seed_home.sh says the mechanism). The NULL headless app: no display,
 # no card. A toy tree (a CMakeCache.txt, tests/seed-key-inputs.txt = the build's list, its root a scratch COPY of the
 # listed sources so a case can change one):
 #   1. the warm-up's step: ONE boot makes the template, its seed's result every planned row; again at the key, nothing;
@@ -17,7 +17,7 @@
 # LAW: a seed is made once per input (the seed key), never per launch, and never serves another input's meshes.
 # Usage: seed_home_template.sh <Jahshaka> <source dir> <build tests dir> <scratch dir>
 app=$1; src=$2; btests=$3; s=$4
-seedsh="$src/tests/support/seed_home.sh"; fh="$src/tests/support/fresh_home.sh"
+seedsh="$src/irisgl/tests/support/seed_home.sh"; fh="$src/irisgl/tests/support/fresh_home.sh"
 fail=0
 check() { if [ "$1" = 0 ]; then echo "ok: $2"; else echo "FAIL: $2"; fail=1; fi; }
 export JAH_WARM_CHECK=0          # (the toy tree has no warm-up stamps: fresh_home's #140 check is not this row's)

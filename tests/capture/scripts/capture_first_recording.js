@@ -14,7 +14,7 @@ function assert(cond, msg) {
     if (!cond) throw new Error("assert failed: " + msg);
     console.log("ok: " + msg);
 }
-// A MILLISECOND BAR (TESTING-CLEANUP-2 P10f; tests/support/timingbars.h's rule for a script):
+// A MILLISECOND BAR (TESTING-CLEANUP-2 P10f; irisgl/tests/support/timingbars.h's rule for a script):
 // asserted in capture.first_recording.timing — a copy of this script with JAH_TIMING_BARS defined
 // (jah_timing_script), on the quiet box under the GPU-timing lock — and PRINTED here, where the
 // pool's arm keeps every count (no shader compiled, none loaded, frames recorded).

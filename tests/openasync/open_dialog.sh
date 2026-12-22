@@ -3,7 +3,7 @@
 # (e2e_open_dialog.js's head says why): the row's home (HOME, its cwd <home>/run) runs the fixture; the open under test
 # runs in a SECOND home inside it, its shader cache hard-linked from the row's cache as its fixture row seeded it (the
 # row's fresh_home: the tree's shared cache, fresh every run) BEFORE the fixture ran (the cache writes by rename, never
-# in place: tests/support/fresh_home.sh), so the fixture's compiles never reach it. The next run's fresh home removes
+# in place: irisgl/tests/support/fresh_home.sh), so the fixture's compiles never reach it. The next run's fresh home removes
 # both. The first that fails ends the row with its status; the verdict line (<row>'s) last.
 set -u
 app="$1"

@@ -1,5 +1,5 @@
 // test_atom_cut_laws — THE CLUSTER CUT'S CPU LAWS (ATOM-TESTS-BACK-1 stage 1; SPECS/ATOM_TESTS_BACK_1_SPEC.md). One verb a
-// row (`test_atom_cut_laws <row>`), 0 frames, no engine, no display: the harness meshes (tests/support/clustermesh.h,
+// row (`test_atom_cut_laws <row>`), 0 frames, no engine, no display: the harness meshes (irisgl/tests/support/clustermesh.h,
 // proceduralshell.h) baked through the product's own bake (MeshBake::buildClusterDag) and handed across by the product's
 // own SceneMirror::toMeshData, and the cut evaluated by the product's own C++ rule (Mesh.h clusterCut, the GLSL twin's
 // reference: engine.lod_rule_parity holds the device cell-identical to it). No sample model, no scene file.
@@ -28,7 +28,7 @@
 //
 // STAGE 2 — THE NO-POP ROWS: the owner's law "Atom never pops: the switch error under ONE pixel at every tier", measured as
 // a CPU sweep over EVERY flip of EVERY group of the harness meshes (the closed sphere, the round bar, the procedural shell
-// at the 4,936-triangle class), judged by THE INDEPENDENT MEASURE (tests/support/surfacedistance.h: never the bake's
+// at the 4,936-triangle class), judged by THE INDEPENDENT MEASURE (irisgl/tests/support/surfacedistance.h: never the bake's
 // measure.h). For each finite group g and view v the instance is placed so g flips at t: its sphere's centre on the ray
 // through the view's aim at D_c = r_g + error_g P11 H / (2 t) (Types.h:314-325, :342-344: t*_g = error_g s / F_g,
 // F_g = 2 max(0, D_c - r_g s) / (P11 H); s = 1), and switch_px(g, v) is read over the points that project within the
@@ -52,10 +52,10 @@
 //                           breaks this row's build - the fold into centre/corner is forced there).
 #include "atom_fixture.h"
 #include "cluster_fixtures.h"
-#include "../support/clustermesh.h"
+#include "../../irisgl/tests/support/clustermesh.h"
 #include "../../irisgl/referee/lawline.h"
-#include "../support/proceduralshell.h"
-#include "../support/surfacedistance.h"
+#include "../../irisgl/tests/support/proceduralshell.h"
+#include "../../irisgl/tests/support/surfacedistance.h"
 
 #include "irisgl/import/atomdag/adjacency.h"
 #include "irisgl/document/scenegraph/worldmodes.h"

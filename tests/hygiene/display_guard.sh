@@ -3,7 +3,7 @@
 # DISPLAY=:0, the OWNER's, and warm-app-cache.sh booted jahlab there ("booting ... jahlab on :0"). CPU only: fakes for the
 # app, jahlab and Xvfb, a private lock, a scratch tree; nothing connects to any X server and the card is never taken.
 #   (1) the one definition: scripts/display-guard.sh check - :60-:99 (a screen suffix allowed) a rig, empty 1, all else 2;
-#   (2) THE CENSUS: every file under scripts/ and tests/support/ that USES DISPLAY in code is in the table below with its
+#   (2) THE CENSUS: every file under scripts/, tests/support/ and irisgl/tests/support/ that USES DISPLAY in code is in the table below with its
 #       class, and the class's own check holds (guard: it sources or calls display-guard.sh; own: its own 60-99 test; unset:
 #       it runs with `-u DISPLAY`); a new user of DISPLAY outside the table is red until it is classed;
 #   (3) warm-app-cache.sh under DISPLAY=:0: REFUSED, exit 2, the safe line (env -u DISPLAY <abs path> ...) printed, nothing
@@ -33,20 +33,20 @@ scripts/row-env.sh guard
 scripts/sanitize.sh guard
 scripts/threading/texture-ab.sh guard
 scripts/threading/warmup-ab.sh guard
-tests/support/fresh_home.sh guard
+irisgl/tests/support/fresh_home.sh guard
 scripts/perf-ab.py own
 scripts/width_pair.py own
 scripts/lab/dolly.sh own
 scripts/lab/warm.sh own
-tests/support/display_guard.cpp own
+irisgl/tests/support/display_guard.cpp own
 scripts/regen-api-docs.sh unset
-tests/support/seed_home.sh unset
+irisgl/tests/support/seed_home.sh unset
 scripts/rig.sh maker
 scripts/gate_runlog.py reads
 scripts/lab/smoke.sh desktop
-tests/support/documentgraph.h note
+irisgl/tests/support/documentgraph.h note
 TAB
-users=$(cd "$SRC" && grep -rlE '\$\{?DISPLAY\b|\bDISPLAY=|["'"'"']DISPLAY["'"'"']|-u DISPLAY' scripts tests/support | grep -v '\.md$' | LC_ALL=C sort)
+users=$(cd "$SRC" && grep -rlE '\$\{?DISPLAY\b|\bDISPLAY=|["'"'"']DISPLAY["'"'"']|-u DISPLAY' scripts tests/support irisgl/tests/support | grep -v '\.md$' | LC_ALL=C sort)
 listed=$(printf '%s\n' "$TABLE" | awk 'NF{print $1}' | LC_ALL=C sort)
 new=$(comm -23 <(printf '%s\n' "$users") <(printf '%s\n' "$listed")); gone=$(comm -13 <(printf '%s\n' "$users") <(printf '%s\n' "$listed"))
 want "$([ -z "$new" ] && [ -z "$gone" ] && echo 1)" "(2) the census: $(printf '%s\n' "$users" | wc -l) users of DISPLAY, each classed (unclassed: [${new//$'\n'/ }]; classed but no longer a user: [${gone//$'\n'/ }])"
@@ -62,7 +62,7 @@ while read -r f c; do
 done <<< "$TABLE"
 want "$([ -z "$badc" ] && echo 1)" "(2) each class's check holds (guard: display-guard.sh named; own: a 60-99 test; unset: -u DISPLAY)${badc:+ - RED:$badc}"
 # (3) warm-app-cache.sh: fakes that write the DISPLAY they were handed; a scratch tree whose scripts are the real ones
-mkdir -p "$T/rt/scripts" "$T/x" "$T/bin" "$T/tests"; ln -s "$SRC"/scripts/* "$T/rt/scripts/"; ln -s "$SRC/tests" "$T/rt/tests"
+mkdir -p "$T/rt/scripts" "$T/x" "$T/bin" "$T/tests"; ln -s "$SRC"/scripts/* "$T/rt/scripts/"; ln -s "$SRC/tests" "$T/rt/tests"; ln -s "$SRC/irisgl" "$T/rt/irisgl"
 printf '#!/bin/sh\necho "DISPLAY=${DISPLAY:-none}" >> %s/seen\nexit 0\n#lab\n' "$T" > "$T/lab"; cp "$T/lab" "$T/app"; chmod +x "$T/lab" "$T/app"
 : > "$T/cold-none"
 printf '%s\n' '#!/bin/bash' 'n=${1#:}; d=${JAH_RIG_XDIR:?}' \
@@ -173,10 +173,10 @@ want "$([ $r10a = 2 ] && grep -q 'display :60 is taken .*abstract socket' "$T/r1
      "(10) a display whose abstract socket is live is taken: up 60 exit $r10a, up took [$(grep -o 'DISPLAY=:[0-9]*' "$T/r10b.out")] (exit $r10b)"
 # (5) fresh_home.sh: a home four deep, no build above it (no shared cache)
 H="$T/h/o/m/e"; mkdir -p "$H"
-DISPLAY=:0 sh "$SRC/tests/support/fresh_home.sh" "$H" -- sh -c "touch '$T/ran0'" > "$T/f.out" 2>&1; rc=$?
+DISPLAY=:0 sh "$SRC/irisgl/tests/support/fresh_home.sh" "$H" -- sh -c "touch '$T/ran0'" > "$T/f.out" 2>&1; rc=$?
 want "$([ $rc = 2 ] && [ ! -e "$T/ran0" ] && grep -q 'fresh_home.sh: REFUSED (exit 2): DISPLAY=:0 is not a rig display' "$T/f.out" && echo 1)" \
      "(5) fresh_home.sh under DISPLAY=:0: exit $rc, its command not run"
-env -u DISPLAY sh "$SRC/tests/support/fresh_home.sh" "$H" -- sh -c "touch '$T/ran1'" > "$T/f1.out" 2>&1; rc=$?
+env -u DISPLAY sh "$SRC/irisgl/tests/support/fresh_home.sh" "$H" -- sh -c "touch '$T/ran1'" > "$T/f1.out" 2>&1; rc=$?
 want "$([ $rc = 0 ] && [ -e "$T/ran1" ] && echo 1)" "(5) ...with no DISPLAY its command runs (exit $rc)"
 [ "$fails" = 0 ] && { echo "source.display_guard: PASSED"; exit 0; }
 echo "source.display_guard: $fails FAILED"; exit 1

@@ -17,7 +17,7 @@
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Particles.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "irisgl/mirror/scenecommands.h"   // THE APP's ROUTE: every product call of a setter
 
 #include <cstdio>

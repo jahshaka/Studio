@@ -64,7 +64,7 @@
 //       fills the atlas with quarter-page cards) to room B (whole pages): the arrivals find no free page and the atlas
 //       merges its sub-cut pages (compaction moves > 0, each moved card re-captured), and B comes to rest carded.
 // THE SESSIONS (TEST-COST-1 B2, the lead's ruling (b) 2026-12-08: two sessions that truly share a boot, each verdict a run;
-// argv: <row> <the snapshots' directory> <verdict>...; tests/gi/CMakeLists.txt registers them, tests/support/session.h prints
+// argv: <row> <the snapshots' directory> <verdict>...; tests/gi/CMakeLists.txt registers them, irisgl/tests/support/session.h prints
 // each verdict's ARM lines): gi.card_residency - walk (the walk A -> B, writes walk.snapshot), teleport (the teleport at B
 // against the walk's snapshot, (1) (2) (3), writes teleport.snapshot), pinned (the teleport pinned to the walk's placement, (6),
 // against walk.snapshot), late (the late first reader, (5), against teleport.snapshot); gi.card_residency_held - in (the band
@@ -85,8 +85,8 @@
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Mesh.h"
 #include "jahshaka/engine/Published.h"
-#include "../support/enginetesthelpers.h"
-#include "../support/session.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/session.h"
 
 #include <algorithm>
 #include <cmath>

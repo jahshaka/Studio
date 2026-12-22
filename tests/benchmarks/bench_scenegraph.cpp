@@ -171,7 +171,7 @@
 #include "jahshaka/engine/Published.h"
 #include "jahshaka/engine/Skeleton.h"
 #include "jahshaka/engine/Stats.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 using namespace jahshaka::engine;
 using Clock = std::chrono::steady_clock;

@@ -46,7 +46,7 @@
 //      with it. That is a hand-computed expectation, not a regression pin.
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Materials.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <cmath>
 #include <cstdio>

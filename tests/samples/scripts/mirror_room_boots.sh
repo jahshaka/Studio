@@ -26,7 +26,7 @@ esac
 home="$WORK/home-$K"; dr="$home/.local/share/Jahshaka"; shot="$WORK/shot-$K.png"; js="$WORK/boot-$K.js"
 sed "s#@SHOT@#$shot#g" "$SCRIPT_IN" > "$js"
 HERE=$(cd "$(dirname "$0")" && pwd)
-FRESH="$HERE/../../support/fresh_home.sh"
+FRESH="$HERE/../../../irisgl/tests/support/fresh_home.sh"
 APPDIR=$(dirname "$APP")
 sh "$FRESH" --warm "$home" -- sh -c 'cd "$1" && exec env HOME="$2" JAHSHAKA_NO_DITHER=1 timeout -k 10 300 "$3" --data-root "$4" --script "$5"' \
     sh "$APPDIR" "$home" "$APP" "$dr" "$js" > "$WORK/boot-$K.log" 2>&1

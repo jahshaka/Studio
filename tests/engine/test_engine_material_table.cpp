@@ -30,7 +30,7 @@
 // The fewest frames: 3 (the tier opens in a frame; PBS uploads the records in a pass; the next frame's sync publishes).
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Materials.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <cmath>
 #include <cstdint>

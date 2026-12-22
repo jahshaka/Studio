@@ -39,7 +39,7 @@
 #include "irisgl/mirror/scenemirror.h"
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/Pictures.h"
-#include "../support/enginetesthelpers.h"
+#include "../../irisgl/tests/support/enginetesthelpers.h"
 #include "bridge/enginepreviewscene.h"
 
 using namespace jahshaka::engine;

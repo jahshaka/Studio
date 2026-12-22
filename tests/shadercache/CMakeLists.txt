@@ -211,7 +211,7 @@ target_compile_definitions(test_shader_seed PRIVATE
     JAHSHAKA_TEST_PLUGIN_DIR="${OGRE_NEXT_PLUGIN_DIR}"
     JAHSHAKA_TEST_MEDIA_DIR="${JAHSHAKA_MEDIA_DIR}/"
     JAHSHAKA_TEST_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-target_link_libraries(test_shader_seed PRIVATE JahshakaEngine libzstd_static)   # (zstd: tests/support/shadercache_layer.h)
+target_link_libraries(test_shader_seed PRIVATE JahshakaEngine libzstd_static)   # (zstd: irisgl/tests/support/shadercache_layer.h)
 add_dependencies(test_shader_seed JahshakaEngineMedia)
 jah_gpu_row(shadercache.seed CLASS engine FRAMES 18
          COLD "the seed and the cache are the subject — the suite states its own directories and attacks them"
@@ -276,8 +276,8 @@ set_tests_properties(shadercache.pipeline_guard PROPERTIES TIMEOUT 60 LABELS "sh
 # byte-identical (merge_refusals.py says the laws).
 add_test(NAME shadercache.merge_refusals
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/merge_refusals.py" "$<TARGET_FILE:jahlab>"
-                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py"
-                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_read.py")
+                 "${CMAKE_SOURCE_DIR}/irisgl/tests/support/shadercache_check.py"
+                 "${CMAKE_SOURCE_DIR}/irisgl/tests/support/shadercache_read.py")
 set_tests_properties(shadercache.merge_refusals PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_no_display(shadercache.merge_refusals)
 jah_builds(jahlab ROWS shadercache.merge_refusals)
@@ -301,7 +301,7 @@ jah_gpu_row(shadercache.compressed CLASS engine FRAMES 24   # 3 boots x 8 drawn
          COLD "the cache is the subject - three boots on a cache of its own, the first on an empty one compiles every program"
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/compressed.py" $<TARGET_FILE:jahengine>
                  "${CMAKE_CURRENT_SOURCE_DIR}/script_compressed.js"
-                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_read.py" "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py"
+                 "${CMAKE_SOURCE_DIR}/irisgl/tests/support/shadercache_read.py" "${CMAKE_SOURCE_DIR}/irisgl/tests/support/shadercache_check.py"
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.compressed PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_builds(jahengine ROWS shadercache.compressed)
@@ -318,7 +318,7 @@ jah_gpu_row(shadercache.corrupt_layer CLASS engine FRAMES 56   # 7 boots x 8 dra
          VERDICTS cold microcode_count microcode_truncated hlms_count compute_count enum ceiling
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/corrupt_layer.py" $<TARGET_FILE:jahengine>
                  "${CMAKE_CURRENT_SOURCE_DIR}/script_compressed.js"
-                 "${CMAKE_SOURCE_DIR}/tests/support/shadercache_read.py" "${CMAKE_SOURCE_DIR}/tests/support/shadercache_check.py"
+                 "${CMAKE_SOURCE_DIR}/irisgl/tests/support/shadercache_read.py" "${CMAKE_SOURCE_DIR}/irisgl/tests/support/shadercache_check.py"
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(shadercache.corrupt_layer PROPERTIES TIMEOUT 60 LABELS "shadercache")
 jah_builds(jahengine ROWS shadercache.corrupt_layer)
