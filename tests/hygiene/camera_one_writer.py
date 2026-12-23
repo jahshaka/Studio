@@ -23,7 +23,6 @@ CEILINGS = {
     'OgreView.cpp': ('mPipCamera', 11, "the picture-in-picture inset's"),
     'OgreSky.cpp': ('mIblCamera', 2, "the sky's image-based light"),
     'OgreSurfaceCache.cpp': ('', 5, "the surface cards'"),
-    'OgreVrSession.cpp': ('', 10, "the session's located view: its eyes' data and its cull camera (stage 2 moves them)"),
 }
 
 

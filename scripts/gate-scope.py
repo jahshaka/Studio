@@ -314,7 +314,7 @@ OGRE_VIEW_FUNCTIONS = {
     # ATOM-3 stage 1: the view's pixel-error threshold on its cameras (the stock chain's level walk)
     "syncLodTolerance": ["atom", "engine", "scale", "compute"],
     **{f: ["engine", "gizmo"] for f in ("overlaysAllowed", "setOverlay", "overlay", "setHelpersVisible")},
-    **{f: ["vr"] for f in ("setVrHelpersVisible", "setStereo", "setHiddenAreaMask")},
+    **{f: ["vr"] for f in ("setVrHelpersVisible", "setStereo", "createCullCamera", "setHiddenAreaMask")},
     "setVrSsrOverride": ["vr"] + _REFL,
     # AA-PROFILES-1 stage 3: the smoothed SMAA's per-eye gate (its rows: engine.smaa_smooth_*)
     "smaaSmoothGates": _CHAIN + ["engine"],
