@@ -11,8 +11,8 @@ this rule stands on its own law.) The law on the source:
      a pattern that knew only `.frame`, in a file list that did not walk): the process frame (frameNow()), a view's or a
      state's `.frame`, a member counter (mFrame..., m...Frame...) or a bare `frame`, masked to 16 bits (`& 0xFFFF`) or
      wrapped (`% 65536`, `% 0x10000`), or written straight into a float parameter (`float(frameNow())`, `float(x.frame)`);
-  M2 each known moving site reads the helper: the reflection's pp.knobs[2], the gather's rp.seq[0] and pp.knobs6[2], the
-     area visibility's pp.strata[1], the glass escape's pp.knobs3[0] (its moving draws; at rest its rest sequence);
+  M2 each known moving site reads the helper: the reflection's pp.knobs[2], the gather's rp.seq[0] and pp.knobs6[2], the new
+     gather's p.grid[2], the area visibility's pp.strata[1], the glass escape's pp.knobs3[0] (its moving draws; at rest its rest sequence);
   M3 the helper restarts on a scene id or a size change and on nothing else (its one `if`), with a unique scene id
      (OgreScene::historyId from reserveNodeId);
   M4 A STORED VIEW COMPARES THE SCENE's ID, NEVER ITS ADDRESS (the 3c audit): no per-view `<view>.scene != scene` in the
@@ -45,6 +45,7 @@ SITES = [
     ("OgreRayQuery.cpp", "pp.knobs[2] = float(rv.moving.index(rv.frame,", "the reflection's moving sample"),
     ("OgreScreenProbeGather.cpp", "rp.seq[0] = float(v.moving.index(v.frame,", "the gather's moving sample"),
     ("OgreScreenProbeGather.cpp", "pp.knobs6[2] = float(v.moving.index(v.frame,", "the gather's history rounding"),
+    ("photon/gather/PhotonGather.cpp", "p.grid[2] = float(v.moving.index(v.frame, v.sceneId,", "the new gather's moving sample"),
     ("OgreAreaVis.cpp", "st.moving.index(st.frame, sceneId, w, h)", "the area visibility's moving stratum"),
     ("OgreRayQuery.cpp", ": ev.moving.index(ev.frame, scene->historyId(), ev.width, ev.height));",
      "the glass escape's moving area draws (the 3c audit: it sampled by the process frame count)"),
@@ -67,12 +68,15 @@ def laws(files):
     hid = "const NodeId mHistoryId = reserveNodeId();" in files.get("EnginePrivate.h", "")
     out.append((bool(rule) and ifs == 1 and hid, "M3 the helper restarts on a scene id or a size change only (its one if: %d), "
                 "the scene id unique (reserveNodeId)" % ifs))
-    addr = sorted("%s: %s" % (f, m.group(0)) for f in ("OgreRayQuery.cpp", "OgreScreenProbeGather.cpp")
-                  for m in re.finditer(r"\b(?:rv|sv|av|hv|ev|v|o|kv\.second)\.scene\s*!=\s*(?:in\.)?scene\b",
+    addr = sorted("%s: %s" % (f, m.group(0)) for f in ("OgreRayQuery.cpp", "OgreScreenProbeGather.cpp", "photon/gather/PhotonGather.cpp")
+                  for m in re.finditer(r"\b(?:rv|sv|av|hv|ev|v|o|(?:kv\.|it->)second)\.scene\s*[!=]=\s*(?:in\.)?scene\b",
                                        code_only(files.get(f, ""))))
     reset = "if (detail::rebindScene(v.sceneId, in.scene->historyId())) v.age = 0u;" in files.get("OgreScreenProbeGather.cpp", "")
     out.append((not addr and reset, "M4 a stored view compares the scene's history id, never its address (address compares: %s; "
                 "the gather's reset through rebindScene: %s)" % (addr, reset)))
+    new = files.get("photon/gather/PhotonGather.cpp", "")
+    out.append(("v.sceneId == in.scene->historyId() &&" in new and "v = View();" in new,
+                "M4 the new gather makes a view again, its history gone, when the scene's id differs"))
     return out
 
 
@@ -97,7 +101,8 @@ def main(src):
     muts = [("M1", "OgreAreaVis.cpp", "st.moving.index(st.frame, sceneId, w, h)", "(st.frame & 0xFFFFu)"),
             ("M2", "OgreRayQuery.cpp", "rv.moving.index(rv.frame,", "rv.moving_index(rv.frame,"),
             ("M3", "MovingSample.h", " || width != mW || height != mH", ""),
-            ("M4", "OgreRayQuery.cpp", "if (rv.sceneId != scene->historyId()) continue;", "if (rv.scene != scene) continue;")]
+            ("M4", "OgreRayQuery.cpp", "if (rv.sceneId != scene->historyId()) continue;", "if (rv.scene != scene) continue;"),
+            ("M4", "photon/gather/PhotonGather.cpp", "v.sceneId == in.scene->historyId()", "v.scene == in.scene")]
     for law, f, a, b in muts:
         m = dict(files)
         m[f] = m.get(f, "").replace(a, b, 1)
