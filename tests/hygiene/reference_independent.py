@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """source.reference_independent - THE REFERENCE SHARES NO PART OF THE ESTIMATOR IT JUDGES (PHOTON-REBUILD S0 a3;
-SPECS/team/architect/DESIGN-photon-S0.md § 1 "WHAT IT MUST NOT INCLUDE").
+SPECS/REFEREE_SPEC.md).
 
 The reference (irisgl/engine/src/rayquery/rq_reference.comp) is the referee of Photon's estimates; a referee that shares
 the fault it is there to catch passes it. It shares DEFINITIONS only - the ray seam, the engine's one bounded ray loop,

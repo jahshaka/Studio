@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """source.reference_tool_only - THE REFERENCE IS NEVER A PRODUCT PATH (PHOTON-REBUILD S0 a5; the lead repo's
-SPECS/team/architect/DESIGN-photon-S0.md section 1 WHERE).
+SPECS/REFEREE_SPEC.md).
 
 Scene::reference blocks on every batch and every download (a tool and a test, never a frame's), so its CALLERS are only:
   irisgl/engine/src/script/commands_reference.cpp  (engine.reference.trace, the scripts' door)
