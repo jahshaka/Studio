@@ -337,6 +337,15 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(source.shader_local_arrays PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling" JAH_BOOTS "app-off;engine-off")
     jah_no_display(source.shader_local_arrays)
     jah_no_warm_store(source.shader_local_arrays)
+    # source.shader_local_array_sources (CODING_RULES § 2, 2026-11-30) - NO NEW LOCAL ARRAY INDEXED BY A NON-CONSTANT IN A
+    # SHADER's SOURCE: the DYN-INDEX sweep's census of our and the fork's shader text held to
+    # shader_local_array_sources_ceiling.txt, which only falls (its tool refuses a rise). Its own row, not a part of
+    # source.shader_local_arrays: that one proves the warm-up's compiled SPIR-V (a build and two boots); this one the source
+    # text (no build, no warm-up, ~0.3 s) - one row per proof
+    add_test(NAME source.shader_local_array_sources
+             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/shader_local_array_sources.py" "${CMAKE_SOURCE_DIR}")
+    set_tests_properties(source.shader_local_array_sources PROPERTIES TIMEOUT 60 LABELS "hygiene;tooling")
+    jah_no_display(source.shader_local_array_sources)
     # source.bindless_nonuniform_spirv (PHOTON-S1 a) - THE BINDLESS READ's IMAGE OPERAND IS NonUniform IN THE BUILT SPIR-V
     # (VUID-RuntimeSpirv-subgroupSize-10149; neither spirv-val nor the layer checks it, and NVIDIA reads right without it):
     # in this build's ray-tier SPIR-V, every image instruction whose image derives from a NonUniform value carries NonUniform
@@ -1224,6 +1233,7 @@ jah_builds(JahshakaEngineBuildId ROWS source.script_build_id)                  #
 jah_builds(JahshakaEngineBuildId ROWS source.ray_spirv_id)   # the build-id header, and the ray *_spv.h its edge makes first (+ build.ninja)
 jah_builds(JahshakaEngineBuildId ROWS source.bindless_nonuniform_spirv)   # the ray *_spv.h (and their depfiles) the build-id edge makes first (+ build.ninja)
 jah_builds(none ROWS source.compute_pace_one_place)            # the engine's sources only
+jah_builds(none ROWS source.shader_local_array_sources)         # the shader sources only
 # the whole default build: every test binary ctest runs (readelf), the build's whole dependency graph (its deps log)
 # (source.testing_rules: R5 classifies the compiled rows by the deps log - on a by-reach build a test binary not yet built
 # read as "no subject selects it": core.json, core.log, db.failed_opens at RIG-DEBUGINFOD-1 2f171e759, green on the whole build)

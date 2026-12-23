@@ -1,0 +1,2 @@
+# source.shader_local_array_sources: local arrays indexed by a non-constant in our and the fork's shader source; only falls (--write).
+arrays 87
