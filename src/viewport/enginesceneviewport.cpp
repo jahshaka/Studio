@@ -860,7 +860,7 @@ QRectF EngineSceneViewport::pictureRect() const
     // THE CAMERA THE PICTURE IS TAKEN THROUGH, not the one we are flying
     // (PLAY-SELECT-1 fix round, F1). The ENGINE letterboxes on one condition
     // and one only — `ChainDesc::letterbox` = the DRIVING camera's
-    // `constrainAspect` (OgreView.cpp: setAutoAspectRatio(!letterbox)) — so
+    // `constrainAspect` (its camera record: CameraRecord.h, `aspect`) — so
     // that is the condition here too. Keyed on `mPilot` it was right for the
     // only case that existed when it was written and wrong the moment a run
     // rendered through an ARMED camera that constrains its aspect: the engine

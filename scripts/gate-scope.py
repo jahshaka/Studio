@@ -63,6 +63,10 @@ ENGINE_SUBSYSTEMS = [
     # THE SCENE'S ONE LIGHT LIST (P1C-LIGHT-LIST; round 21): every world-lighting consumer reads its lights from it — the
     # voxels' light injection and the cards' relight (gi), Atom's hit decode (atom); the light rows and scale.lights
     (r"SceneLightList", ["lights", "gi", "atom"], "the scene's one light list"),
+    # THE CAMERA RECORD AND ITS ONE WRITER (ONE-CAMERA-1): every view's camera, every frame - the engine's fixtures and the
+    # picture set (what OgreView's setCamera selects), the GI that reads the record, the headset's eyes
+    (r"CameraRecord", ["engine", "gi", "rtreflect", "vr", "*engine-fixtures", "*picture"],
+     "a view's camera record and its writer"),
     # THE AREA LIGHTS' VISIBILITY's HOST TEXT (PHOTON-7 stage 7, 7-A): the ray tier's area shadow every opaque pixel
     # reads (gi), its reflection's chain (rtreflect), the lights' rows
     (r"src/OgreAreaVis\.cpp$", ["gi", "rtreflect", "lights", "*screenshots"],
@@ -297,14 +301,14 @@ OGRE_VIEW_FUNCTIONS = {
     # PHOTON-REBUILD S0 a5: the reference's pinhole of the view (Scene::reference's camera: the lab's verb, the rows)
     "referenceCamera": ["engine", "lab", "reference"],
     **{f: ["engine"] for f in ("name", "scene", "published", "width", "height", "isOffscreen", "isEnabled", "sampleCount", "target",
-                               "targetSamples", "targetTexture", "viewAspect", "background", "cameraWorldPosition",
+                               "targetSamples", "targetTexture", "background",
                                "addWorkspaceListener", "removeWorkspaceListener", "workspaceGeneration",
                                "attachBlankWorkspace", "detachBlankWorkspace")},
     **{f: _CHAIN for f in ("orthoPostFxAdapted", "chainDesc", "writeLiveClearColour", "applyFixedExposure",
                            "pipTonemapEffective", "pipAllowed", "setPip", "pip", "syncPip", "pipGeneration",
                            "pipTexFactors", "destroyPip", "applyLetterboxAndPip", "applyPip", "setPostFx", "applyPostFx", "postFx",
                            "resetExposureHistory", "seedExposureHistory", "measuredExposureScale", "destroyBlankChain",
-                           "applyLensShift", "applyLetterbox", "readChainTexture", "chainLocal", "chainTexture")},
+                           "applyLetterbox", "readChainTexture", "chainLocal", "chainTexture")},
     **{f: ["atom", "engine", "scale"] for f in ("hzbLevelsFor", "finishAtomOcclusion", "setLodHysteresisOffscreen",
                                                 "incompleteDraws", "sceneShapeMoved")},
     # ATOM-3 stage 1: the view's pixel-error threshold on its cameras (the stock chain's level walk)

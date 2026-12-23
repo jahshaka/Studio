@@ -967,6 +967,14 @@ add_test(NAME source.webgpu_census
          COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/webgpu_census.py" "${CMAKE_SOURCE_DIR}")
 set_tests_properties(source.webgpu_census PROPERTIES TIMEOUT 60 LABELS "hygiene")
 jah_no_display(source.webgpu_census)
+# source.camera_one_writer (ONE-CAMERA-1): A VIEW's CAMERA HAS ONE WRITER - a camera's shape setters are called only by the
+# record's builder (irisgl/engine/src/OgreCameraRecord.cpp), the engine's other cameras each at a ceiling; no camera takes
+# Ogre's automatic aspect. Its self-test first (camera_one_writer.py).
+add_test(NAME source.camera_one_writer
+         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/camera_one_writer.py" "${CMAKE_SOURCE_DIR}")
+set_tests_properties(source.camera_one_writer PROPERTIES TIMEOUT 60 LABELS "hygiene")
+jah_no_display(source.camera_one_writer)
+jah_builds(none ROWS source.camera_one_writer)   # it reads the source tree only
 # source.engine_headers (ENGINE-HEADERS-1 stage 1, the spec's call 13): THE ENGINE's PUBLIC HEADERS ARE ONE SUBJECT EACH AND ONLY GET
 # SMALLER - Types.h gone (no header, no includer); Engine.h's own engine includes exactly the BASE + Fwd.h; every public header's
 # line count and header fan-out (H4: the STRUCTURE) held at a ceiling; the source files whose include closure reaches each of
