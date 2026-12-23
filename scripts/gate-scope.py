@@ -300,6 +300,7 @@ OGRE_VIEW_FUNCTIONS = {
     "noteGiCamera": ["gi", "engine"],
     # PHOTON-REBUILD S0 a5: the reference's pinhole of the view (Scene::reference's camera: the lab's verb, the rows)
     "referenceCamera": ["engine", "lab", "reference"],
+    "setEyePair": ["engine", "lab", "reference"],
     **{f: ["engine"] for f in ("name", "scene", "published", "width", "height", "isOffscreen", "isEnabled", "sampleCount", "target",
                                "targetSamples", "targetTexture", "background",
                                "addWorkspaceListener", "removeWorkspaceListener", "workspaceGeneration",
