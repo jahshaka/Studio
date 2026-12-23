@@ -1,6 +1,8 @@
 Engine::create jahengine's boot: the host is made over an engine that exists; a script never creates one
 Scene::createDocumentNode the document's (its mirror makes a document node): no engine command
 Engine::captureSnapshot 484 leaves read once by its one caller (a C++ capture), never a script's
+Engine::createStereoView a tool's: the lab's --stereo and the engine's fixtures; the headset's pair is the VR session's
+View::setEyePair a tool's: the lab's --stereo and the engine's fixtures; the headset's pair is the VR session's
 Engine::createView takes a NativeWindowHandle (Engine.h): a script has none; the lab hands its view in by lab.view()
 Engine::setFreeRunning nothing to act on without a render thread: jahengine's host is lockstep only
 Engine::setFramePace nothing to act on without a render thread: jahengine's host is lockstep only

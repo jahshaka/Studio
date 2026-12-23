@@ -12,13 +12,13 @@
 # GENERATED: `engine_headers.py <tree> --write` (the row's header: a conflict here is resolved by regenerating, the diff shown).
 lines Atom.h 338
 fanout Atom.h 0
-lines Camera.h 258
+lines Camera.h 271
 fanout Camera.h 4
 lines Config.h 207
 fanout Config.h 6
 lines Culling.h 167
 fanout Culling.h 0
-lines Engine.h 3238
+lines Engine.h 3246
 fanout Engine.h 1
 lines EngineInspect.h 234
 fanout EngineInspect.h 0
@@ -98,9 +98,9 @@ lines VoxelReader.h 45
 fanout VoxelReader.h 0
 lines Vr.h 752
 fanout Vr.h 1
-reach Fog.h 294
-reach FrameInput.h 292
-reach GiParams.h 314
-reach Monitor.h 295
-reach Planar.h 295
-reach Sky.h 310
+reach Fog.h 295
+reach FrameInput.h 293
+reach GiParams.h 315
+reach Monitor.h 296
+reach Planar.h 296
+reach Sky.h 311
