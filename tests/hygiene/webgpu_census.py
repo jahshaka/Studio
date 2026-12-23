@@ -9,8 +9,9 @@ B3, re-measured). THE LAW, both ways:
   count < ceiling  RED - "lower the ceiling to M in the same commit", so a fall is recorded and cannot creep back;
   THE ONE FLOOR, MULTIVIEW (the target, CODING_RULES § 1): the law reversed - count < floor RED with every site (a per-eye
   pass lost), count > floor RED "raise the floor to M in the same commit" (a rise recorded, never undone silently);
-  a class at 0 stays 0. The raw Vulkan class is held PER FILE (a file not in its table has ceiling 0); the three files
-  the doors exempt (OgreRayQuery.cpp the ray tier, OgreScreenProbeGather.cpp the gather, OgreVrSession.cpp VR) are
+  a class at 0 stays 0. The raw Vulkan class is held PER FILE (a file not in its table has ceiling 0); the files
+  the doors exempt (OgreRayQuery.cpp the ray tier, OgreScreenProbeGather.cpp the gather, OgreVrSession.cpp VR, and
+  photon/gather/PhotonGather.cpp, the new module's ray passes only) are
   counted and printed, never held.
 COMMENTS DO NOT COUNT: strip() blanks // and /* */ comments outside "string" and 'c' literals, keeping every newline (so
 file:line stays true); #if 0 blocks DO count (a guard reads text, not the preprocessor). The self-test runs first, always:
@@ -49,7 +50,9 @@ CLASSES = [
     # 67 -> 69 (PHOTON-REBUILD S0 a3, declared): the reference kernel rq_reference.comp's two extension lines - the
     # engine's one bounded ray loop it must include (jah_rq_alpha.glsl, the lead's ruling (1)) and the raster's geometry
     # rows (jah_geom_rows.glsl) are read through device addresses; a test and tool kernel of the ray tier
-    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 69,
+    # 69 -> 71 (PHOTON-REBUILD P1 commit 4, declared): the new gather's ray pass rq_photon_trace.comp's two extension
+    # lines - the alpha table's and the hit table's readers, the old gather's own two; that file leaves at the switch-over
+    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 71,
      'stage 4 (4.1 the stores final form: a bound buffer indexed by pool and offset); D5'),
     ('push constants', r'\bpush_constant\b', 'shaders', 5,
      'WebGPU program (64-B immediates); atomdraw'),
@@ -100,9 +103,12 @@ CLASSES = [
 ]
 # THE CLASSES HELD AS A FLOOR (the count only rises): the rest are ceilings (the count only falls)
 FLOORS = ('multiview (the target)',)
-# The raw Vulkan class: \bvk[A-Z]\w*\( in engine/src C++, held per file. Growth is allowed only in the exempt three.
+# The raw Vulkan class: \bvk[A-Z]\w*\( in engine/src C++, held per file. Growth is allowed only in the exempt files.
 RAW_VK = r'\bvk[A-Z]\w*\('
-RAW_VK_EXEMPT = ('src/OgreRayQuery.cpp', 'src/OgreScreenProbeGather.cpp', 'src/OgreVrSession.cpp')
+# PhotonGather.cpp: the new module's ray passes only (Ogre's eight binding types hold no acceleration structure: the fork's
+# OgreRootLayout.h:78-89); it replaces OgreScreenProbeGather.cpp, which leaves this list at the switch-over.
+RAW_VK_EXEMPT = ('src/OgreRayQuery.cpp', 'src/OgreScreenProbeGather.cpp', 'src/OgreVrSession.cpp',
+                 'src/photon/gather/PhotonGather.cpp')
 RAW_VK_CEILINGS = {
     'src/OgreAtomCasterPass.cpp': 63,    # Atom's caster pass: an Ogre compute job (D7)
     'src/OgreAtomIdPass.cpp': 35,        # Atom's id pass: an Ogre compute job (D7)
