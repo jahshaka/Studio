@@ -8,6 +8,8 @@ stands only in the builder's file, but for the engine's OTHER cameras, each held
 site, a fall reds "lower the ceiling"): the picture-in-picture inset's (one writer: OgreView::applyPip), the sky's
 image-based light, the surface cards'. And no camera takes Ogre's automatic aspect: setAutoAspectRatio(true) is 0 everywhere,
 the builder's file too - a pass over a target of another shape would re-aspect the camera behind a reader.
+AND THE DELETED PAIR STAYS DELETED: `StereoEyeBasis` and `setStereoEyes` are 0 in the engine, the lab, the mirror, Studio and
+the tests (the record's eyes replaced them; a second per-eye basis is a second camera).
 The self-test runs first: one violation of each setter must red. Run: camera_one_writer.py <source-root>
 """
 import os
@@ -18,6 +20,8 @@ BUILDER = 'OgreCameraRecord.cpp'
 SETTERS = ('setAspectRatio', 'setAutoAspectRatio', 'setOrthoWindow', 'setFOVy', 'setFrustumOffset', 'setFrustumExtents',
            'setCustomProjectionMatrix', 'setVrData', 'setNearClipDistance', 'setFarClipDistance', 'setProjectionType')
 CALL = re.compile(r'(?:->|\.)\s*(%s)\s*\(\s*(true\b)?' % '|'.join(SETTERS))
+GONE = re.compile(r'\b(StereoEyeBasis|setStereoEyes)\b')
+GONE_ROOTS = (('irisgl', 'engine'), ('irisgl', 'lab'), ('irisgl', 'mirror'), ('irisgl', 'tests'), ('src',), ('tests',))
 # file -> (the receiver every one of its calls is on, the ceiling, which camera)
 CEILINGS = {
     'OgreView.cpp': ('mPipCamera', 11, "the picture-in-picture inset's"),
@@ -61,6 +65,25 @@ def judge(files):
     return red
 
 
+def judge_gone(files):
+    red = []
+    for name, text in sorted(files.items()):
+        code = blank_comments(text)
+        red += ['RED  %s is back: %s:%d' % (m.group(1), name, code.count('\n', 0, m.start()) + 1) for m in GONE.finditer(code)]
+    return red
+
+
+def read_tree(root, sub):
+    files = {}
+    top = os.path.join(root, *sub)
+    for d, _, names in os.walk(top):
+        for f in names:
+            if f.endswith(('.cpp', '.h')):
+                with open(os.path.join(d, f), encoding='utf-8', errors='replace') as fh:
+                    files[os.path.relpath(os.path.join(d, f), root)] = fh.read()
+    return files
+
+
 def self_test():
     good = {base: ''.join('%s->setFOVy( a );\n' % (r or 'cam') for _ in range(n)) for base, (r, n, _) in CEILINGS.items()}
     good[BUILDER] = ''.join('mCamera->%s( a );\n' % s for s in SETTERS)
@@ -76,6 +99,8 @@ def self_test():
             bad.append('the violation %r in %s did not red' % (line.strip(), name))
     if not judge(dict(good, **{'OgreSky.cpp': ''})):
         bad.append('a fall under a ceiling did not red')
+    if judge_gone({'a.h': '// StereoEyeBasis\n'}) or len(judge_gone({'a.h': 'StereoEyeBasis b;\nv->setStereoEyes(b);\n'})) != 2:
+        bad.append('the deleted pair is not counted')
     return bad
 
 
@@ -83,14 +108,12 @@ def main():
     bad = self_test()
     for b in bad:
         print('FAIL  self-test: ' + b)
-    src = os.path.join(sys.argv[1], 'irisgl', 'engine', 'src')
-    files = {}
-    for d, _, names in os.walk(src):
-        for f in names:
-            if f.endswith(('.cpp', '.h')):
-                with open(os.path.join(d, f), encoding='utf-8', errors='replace') as fh:
-                    files[os.path.relpath(os.path.join(d, f), src)] = fh.read()
-    red = judge(files)
+    src = os.path.join('irisgl', 'engine', 'src')
+    files = {os.path.relpath(f, src): text for f, text in read_tree(sys.argv[1], (src,)).items()}
+    gone = {}
+    for sub in GONE_ROOTS:
+        gone.update(read_tree(sys.argv[1], sub))
+    red = judge(files) + judge_gone(gone)
     for r in red:
         print(r)
     if BUILDER not in files:
