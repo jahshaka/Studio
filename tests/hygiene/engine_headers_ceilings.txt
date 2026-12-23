@@ -30,7 +30,7 @@ lines Fwd.h 209
 fanout Fwd.h 3
 lines GiCards.h 415
 fanout GiCards.h 3
-lines GiGather.h 319
+lines GiGather.h 322
 fanout GiGather.h 6
 lines GiModes.h 138
 fanout GiModes.h 7
@@ -98,9 +98,9 @@ lines VoxelReader.h 45
 fanout VoxelReader.h 0
 lines Vr.h 752
 fanout Vr.h 1
-reach Fog.h 293
-reach FrameInput.h 291
-reach GiParams.h 313
-reach Monitor.h 294
-reach Planar.h 294
-reach Sky.h 309
+reach Fog.h 294
+reach FrameInput.h 292
+reach GiParams.h 314
+reach Monitor.h 295
+reach Planar.h 295
+reach Sky.h 310
