@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """scripts/census.py - THE ESTIMATOR CENSUS (PHOTON-REBUILD's exit law E1: no quantity has more than one answer; S0 (d);
-the lead repo's SPECS/PHOTON_REBUILD_SPEC.md § 2 and SPECS/team/architect/DESIGN-photon-S0.md § 4).
+the lead repo's SPECS/PHOTON_REWRITE_SPEC.md § 0 and SPECS/team/architect/DESIGN-photon-S0.md § 4).
 
 THE TAG, in a COMMENT (so it changes no generated code: glslang drops a comment, and no tag sits in a staged media file,
 whose bytes the warm-up's key hashes - scripts/warm-app-cache.sh "THE KEY"):
