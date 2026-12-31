@@ -28,13 +28,13 @@ lines FrameInput.h 297
 fanout FrameInput.h 1
 lines Fwd.h 209
 fanout Fwd.h 3
-lines GiCards.h 428
+lines GiCards.h 431
 fanout GiCards.h 3
 lines GiGather.h 326
 fanout GiGather.h 6
 lines GiModes.h 138
 fanout GiModes.h 7
-lines GiParams.h 1068
+lines GiParams.h 1074
 fanout GiParams.h 4
 lines GiStatus.h 656
 fanout GiStatus.h 2
