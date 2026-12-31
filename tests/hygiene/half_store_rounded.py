@@ -9,8 +9,8 @@
 # on the float's bits so the truncating store rounds to nearest.
 #
 # THE LAW, two halves:
-#   (1) THE RAY JOBS: every imageStore into an image declared rgba16f / rg16f / r16f in engine/src/rayquery/*.comp
-#       carries jahRoundHalf in its stored value.
+#   (1) THE RAY JOBS: every imageStore into an image declared rgba16f / rg16f / r16f in engine/src/rayquery/**/*.comp
+#       (the new module's own folder, photon/, with them) carries jahRoundHalf in its stored value.
 #   (2) THE HLMS COMPUTE MEDIA whose formats are bound at run time (no qualifier in the text): the stores named below -
 #       the Photon voxel light store (the injection, the bounce, the directional levels), the cards' relight and the
 #       upscale's two stores (UPSCALER-U1, through its macro jahDstStore) - write through jahRoundHalf or a store macro
@@ -129,11 +129,13 @@ def main():
     print('ok   the negative control: an unrounded half-float store is refused, a rounded one passes')
     bad, ray_stores = [], 0
     rq = os.path.join(ENGINE, 'src', 'rayquery')
-    for f in sorted(os.listdir(rq)):
-        if f.endswith('.comp'):
-            text = open(os.path.join(rq, f)).read()
-            ray_stores += len(stores(text, half_images(text)))
-            bad += check_ray_job('engine/src/rayquery/' + f, text)
+    jobs = sorted(os.path.relpath(os.path.join(d, f), rq) for d, _, fs in os.walk(rq) for f in fs if f.endswith('.comp'))
+    if not any(f.startswith('photon' + os.sep) for f in jobs):
+        bad.append('engine/src/rayquery/photon: no ray job found - the guard reads a stale folder')
+    for f in jobs:
+        text = open(os.path.join(rq, f)).read()
+        ray_stores += len(stores(text, half_images(text)))
+        bad += check_ray_job('engine/src/rayquery/' + f, text)
     for path, entry in sorted(HLMS_STORES.items()):
         bad += check_hlms(path, open(os.path.join(ENGINE, path)).read(), job_pieces(entry[0]))
     for b in bad:

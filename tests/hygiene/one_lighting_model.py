@@ -12,6 +12,9 @@ document's tables (`brdfNames`, `brdfEngineName`, `brdfSupportsClearCoat`, `Brdf
 (`brdfFromName`, `warnUnknownBrdfOnce`) or the picker's label `Shading BRDF`. Code, comments and strings alike: a
 stale text pointing at a setting that is gone is the same defect. Forward-only: a scene or project that carries the
 old key loads with it ignored (the document's setValue refuses the unknown name; document.property_rows holds it).
+BESIDE IT, THE ONE UV SET (PHOTON-REBUILD P3): a ray's hit reads the mesh's uv set 0, so no material may ask for another. The
+one call of setTextureUvSource is the test verb's (OgreMaterialTable.cpp materialSetterSchedules). The day an importer writes a
+second set and a material names it, this reddens: the hit's reader and the case of gi.hit_reads_table are owed with that work.
 Exempt: this file; a line marked `one_lighting_model: the guard` (a row that proves the key REFUSED must name it:
 document.property_rows, script.commands); the ray-hit debug dump's column `brdf.r` (irisgl/lab/labsession.cpp: the BRDF
 value of a hit, not the setting).
@@ -37,6 +40,8 @@ SKIP_DIRS = {"src/export/viewer/vendor"}
 EXTS = (".cpp", ".h", ".hpp", ".js", ".py", ".txt", ".cmake", ".json", ".glsl")
 EXEMPT = {"tests/hygiene/one_lighting_model.py"}
 GUARD_MARK = "one_lighting_model: the guard"
+UV_CALL = re.compile(r"\bsetTextureUvSource\s*\(")
+UV_FILE = "irisgl/engine/src/OgreMaterialTable.cpp"
 FAIL = []
 
 
@@ -64,6 +69,12 @@ def hits(files):
             for m in PATTERN.finditer(line):
                 out.append((path, n, m.group(0)))
     return out, calls
+
+
+def uv_calls(files):
+    """[(path, line)] of every call that gives a map a uv set."""
+    return [(p, n) for p in sorted(files) if p not in EXEMPT
+            for n, line in enumerate(files[p].splitlines(), 1) if UV_CALL.search(line)]
 
 
 def read_tree(src):
@@ -99,6 +110,8 @@ def control():
     check(calls == 2, "control: the call doubled reads 2 calls")
     h, _ = hits({"irisgl/engine/src/Other.cpp": THE_CALL + "\n"})
     check(len(h) >= 1, "control: the call in another file is a hit (%d)" % len(h))
+    check(uv_calls({"irisgl/mirror/x.cpp": "db->setTextureUvSource(Ogre::PBSM_DIFFUSE, 1u);\n"}) == [("irisgl/mirror/x.cpp", 1)],
+          "control: a planted setTextureUvSource is caught")
 
 
 def main(src):
@@ -112,6 +125,8 @@ def main(src):
     check(not h, "no file names the deleted `brdf` setting (%d hit(s))%s"
           % (len(h), "".join("\n         %s:%d %s" % x for x in h[:40])))
     check(calls == 1, "the engine sets PbsBrdf::Default explicitly, once, in %s (%d call(s))" % (CALL_FILE, calls))
+    uv = uv_calls(files)
+    check(len(uv) == 1 and uv[0][0] == UV_FILE, "the test verb alone gives a map a uv set: a hit reads set 0 (%s)" % uv)
     print("source.one_lighting_model: %s" % ("PASSED" if not FAIL else "FAILED (%d)" % len(FAIL)), flush=True)
     return 1 if FAIL else 0
 
