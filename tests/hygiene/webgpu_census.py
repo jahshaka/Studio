@@ -56,7 +56,8 @@ CLASSES = [
     # 73 -> 76 (PHOTON-REBUILD P3 commit 0, declared): jah_photon_material.glsl's one reference, the material table's rows
     # (published by device address since PHOTON-S1 c), and its test job rq_photon_hit_law.comp's two extension lines
     # 76 -> 78 (PHOTON-REBUILD P3 commit 3, declared): the far cache's ray pass rq_photon_far.comp's same two lines
-    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 78,
+    # 78 -> 80 (PHOTON-REBUILD P3 commit 6, declared): the glass records' ray pass rq_photon_glass.comp's same two lines
+    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 80,
      'stage 4 (4.1 the stores final form: a bound buffer indexed by pool and offset); D5'),
     ('push constants', r'\bpush_constant\b', 'shaders', 5,
      'WebGPU program (64-B immediates); atomdraw'),
