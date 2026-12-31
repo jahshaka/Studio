@@ -3,7 +3,7 @@
 # stage 3; spikes/black-specks/DIAGNOSIS.md).
 #
 # WHAT WAS WRONG. The Forward+ lamp's visibility ray (jah_lamp_ray.glsl) and the glass escape's record
-# (PhotonVct_piece_ps.any) started on the drawn surface lifted by the float bound alone - `jahRayOrigin( p, n, carried,
+# (PhotonShared_piece_ps.any) started on the drawn surface lifted by the float bound alone - `jahRayOrigin( p, n, carried,
 # 0.0 )` - while the sun contact, the reflection and the gather's probes added the drawn surface's bound
 # (jahViewDrawnBound). A large triangle's own ray-triangle test rounds at the triangle's scale: the lamp ray hit the
 # plane it started on at t ~ 1e-6 - 24 pure-black pixels in a lamp's highlight on an 80 m plane (lights.lamp_ray_origin).
@@ -40,7 +40,7 @@ VIEW = {   # a ray from a point the view drew
     "src/rayquery/rq_probe_gather.comp": "the gather's probes (a placed point)",
     "src/rayquery/rq_probe_integrate.comp": "the integrate's pixel rays (a depth-rebuilt point)",
     "src/rayquery/include/jah_lamp_ray.glsl": "the Forward+ lamp's ray (a rasterised point)",
-    "media/Photon/Hlms/PhotonVct_piece_ps.any": "the glass escape's record (a rasterised point)",
+    "media/Photon/Hlms/PhotonShared_piece_ps.any": "the glass escape's record (a rasterised point)",
 }
 POINT_CASE = {"src/rayquery/rq_area_vis.comp": "the area visibility's lift (its own sum: bit-equal)"}
 CACHE = {   # a ray from a hit (on level 0) or a stored cache point (its stored bound)
