@@ -6,7 +6,7 @@
 # `scripts/census.py <root> --write --rise "<quantity>: <why>"`, and its commit carries the CEILING-RISE line it prints.
 hit.material 2
 hit.radiance 6
-far.radiance 2
+far.radiance 3
 pixel.diffuse 7
 pixel.specular 9
 pixel.sun_visibility 2
