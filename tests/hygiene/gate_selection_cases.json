@@ -53,7 +53,7 @@
   },
   {
    "lane": "BLOOM-1 (TESTING-SPEED-A replay)",
-   "range": "0beeac4d3..f070bb426",
+   "range": "1625aebbc..7e268655d",
    "evidence": "spikes/testing-speed-a/bloom-replay.txt",
    "must": [],
    "env": [],
@@ -68,7 +68,7 @@
     "photon"
    ],
    "no_whole_pool": true,
-   "note": "SPECS/TESTING_SPEED_SPEC.md §2 A4: the bloom chain's media + OgreChain.cpp + worldmodes.cpp select hdr + ssr + looks + THE PICTURE SET, ZERO gi rows, no pool selected whole (its screenshot arms only); not an exact set (the range also reaches test_engine, vrapi.cpp's vr rows and scripting.e2e.ssr_mirror)",
+   "note": "SPECS/TESTING_SPEED_SPEC.md §2 A4: the bloom chain's media + OgreChain.cpp + worldmodes.cpp select hdr + ssr + looks + THE PICTURE SET, ZERO gi rows, no pool selected whole (its screenshot arms only); not an exact set (the range also reaches test_engine, vrapi.cpp's vr rows and scripting.e2e.ssr_mirror) | RE-RECORDED (TE-BOX-ROWS): the lane as first recorded (0beeac4d3..f070bb426) was rebased and its old tip is on no branch of the remotes; the range is that rebase as it stands in photon-7's own history, over the same irisgl commits (4d38b3093..70a0a5fb5), every assertion kept",
    "rows_at_tip_only": true,
    "archived_paths": [
     "tests/scripting/scripts/e2e_ssr_mirror.js.in"
