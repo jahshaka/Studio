@@ -52,7 +52,8 @@ CLASSES = [
     # rows (jah_geom_rows.glsl) are read through device addresses; a test and tool kernel of the ray tier
     # 69 -> 71 (PHOTON-REBUILD P1 commit 4, declared): the new gather's ray pass rq_photon_trace.comp's two extension
     # lines - the alpha table's and the hit table's readers, the old gather's own two; that file leaves at the switch-over
-    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 71,
+    # 71 -> 73 (PHOTON-REBUILD P2 commit 3, declared): the cards' ray pass rq_photon_cards.comp's same two lines
+    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 73,
      'stage 4 (4.1 the stores final form: a bound buffer indexed by pool and offset); D5'),
     ('push constants', r'\bpush_constant\b', 'shaders', 5,
      'WebGPU program (64-B immediates); atomdraw'),

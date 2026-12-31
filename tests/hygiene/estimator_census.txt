@@ -13,7 +13,7 @@ pixel.sun_visibility 2
 pixel.lamp_visibility 2
 pixel.area_visibility 2
 card.direct 1
-card.indirect 1
+card.indirect 2
 pixel.inscatter 1
 pixel.transmission 1
 pixel.ambient_visibility 1

@@ -50,6 +50,7 @@ CACHE = {   # a ray from a hit (on level 0) or a stored cache point (its stored 
     "src/rayquery/rq_voxel_sides.comp": "a voxel side's stored point",
     "src/rayquery/rq_card_movers.comp": "a card texel's captured point",
     "src/rayquery/rq_card_gather.comp": "a card texel's captured point",
+    "src/rayquery/photon/rq_photon_cards.comp": "a card texel's captured point",
 }
 SRC_EXTS = (".comp", ".glsl")
 MEDIA_EXTS = (".glsl", ".any")
