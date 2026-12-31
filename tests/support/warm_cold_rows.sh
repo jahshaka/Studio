@@ -85,19 +85,25 @@ PASSED=$'\n'   # THE SETUPS THAT PASSED IN THIS CALL (the re-read's ruling): a s
 # dependent sorted before its setup (corrupt_layer.ceiling before .cold) ran that setup cold at every new key and failed.
 FIRST=" $(printf '%s\n' "$SETUPS" | cut -f2 | tr '|' ' ' | tr '\n' ' ') "
 ORDER=$(awk -F '\t' -v first="$FIRST" 'index(first, " " $1 " ")' "$ROWS"; awk -F '\t' -v first="$FIRST" '!index(first, " " $1 " ")' "$ROWS")
+# THE ROW's DEATH IS READ BY ITS OWN SHELL, UNDER THE BOUND (TE-BOX-ROWS): how `timeout` relays a command killed by SIGTERM is
+# its implementation's (GNU coreutils exits 143, uutils 0.8.0 exits 15: judge() read a crashed prime as red and ran it twice).
+# bash waits for the row and gives a death by signal n as 128 + n, a plain exit either `timeout` passes on. The trap: at the
+# bound the shell outlives the TERM its group gets, so the row has its --kill-after grace; --pdeathsig: when the shell is
+# killed the row dies with it (uutils sends the KILL to its direct child alone, GNU to the group).
+DEATH='trap : TERM; setpriv --pdeathsig KILL "$@"; exit $?'
 hold() {   # <setups> <log>: the row's fixture setups, then its command bounded by the call's end, in ONE hold of the card; its exit
     local left_ w
     left_=$(( DEADLINE - $(date +%s) ))
     w=$(( left_ - ${JAH_COLD_MIN_LEFT:-30} )); [ "$w" -ge 1 ] || w=1; [ "$w" -le "$WAITMAX" ] || w=$WAITMAX
     ( cd "$wd" && exec env "${unsets[@]}" "${sets[@]}" JAH_COLD_PRIME=1 "$LOCK" --wait-max "$w" --label "warm-app-cache (cold-on: $row)${JAH_WARM_KEY:+ at $JAH_WARM_KEY}" \
-          bash -c 'dl=$1; su=$2; cdir=$3; shift 3
+          bash -c 'dl=$1; su=$2; cdir=$3; death=$4; shift 4
               if [ -n "$su" ]; then
                   echo "cold-setup: $su"
                   ctest --test-dir "$cdir" -R "^($(printf "%s" "$su" | sed "s/[.]/[.]/g"))\$" -FC ".*" --output-on-failure ||
                       { echo "cold-setup: FAILED (ctest exit $?)"; exit 1; }
               fi
-              b=$(( dl - $(date +%s) )); [ "$b" -ge 1 ] || b=1; exec timeout --kill-after=10 "$b" "$@"' \
-          cold-bound "$DEADLINE" "$1" "${JAH_COLD_CTEST_DIR:-}" "${cmd[@]}" ) < /dev/null > "$2" 2>&1
+              b=$(( dl - $(date +%s) )); [ "$b" -ge 1 ] || b=1; exec timeout --kill-after=10 "$b" bash -c "$death" row "$@"' \
+          cold-bound "$DEADLINE" "$1" "${JAH_COLD_CTEST_DIR:-}" "$DEATH" "${cmd[@]}" ) < /dev/null > "$2" 2>&1
 }
 judge() {   # <log> <exit>: the run's class - held, setup, killed, crashed, abandoned, stale (a seed row's seed), red or green
     if [ "$2" = 75 ] && grep -q '^gpu-lock: the card stayed held' "$1"; then echo held
