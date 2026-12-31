@@ -53,7 +53,9 @@ CLASSES = [
     # 69 -> 71 (PHOTON-REBUILD P1 commit 4, declared): the new gather's ray pass rq_photon_trace.comp's two extension
     # lines - the alpha table's and the hit table's readers, the old gather's own two; that file leaves at the switch-over
     # 71 -> 73 (PHOTON-REBUILD P2 commit 3, declared): the cards' ray pass rq_photon_cards.comp's same two lines
-    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 73,
+    # 73 -> 76 (PHOTON-REBUILD P3 commit 0, declared): jah_photon_material.glsl's one reference, the material table's rows
+    # (published by device address since PHOTON-S1 c), and its test job rq_photon_hit_law.comp's two extension lines
+    ('device address', r'GL_EXT_buffer_reference\w*|\blayout\s*\([^)\n]*\bbuffer_reference\b', 'shaders', 76,
      'stage 4 (4.1 the stores final form: a bound buffer indexed by pool and offset); D5'),
     ('push constants', r'\bpush_constant\b', 'shaders', 5,
      'WebGPU program (64-B immediates); atomdraw'),
@@ -77,7 +79,9 @@ CLASSES = [
     # 0 -> 3 (PHOTON-S1 a, the lead's rulings): jah_bindless.glsl's #extension line and its one read's two nonuniformEXT
     # (the index, and the constructed image the fetch reads: VUID-RuntimeSpirv-subgroupSize-10149), the ONLY file that
     # names them - every bindless reader calls its functions
-    ('nonuniform', r'\bnonuniformEXT\b|GL_EXT_nonuniform_qualifier', 'shaders', 3,
+    # 3 -> 7 (PHOTON-REBUILD P3 commit 0, declared): the same file's one filtered read, its index and its image marked where
+    # it samples and where it asks the array's size
+    ('nonuniform', r'\bnonuniformEXT\b|GL_EXT_nonuniform_qualifier', 'shaders', 7,
      'PHOTON-S1 ruling 1 (SPECS/PHOTON_S1_DESIGN.md): Vulkan\'s bindless door through ONE include; WebGPU\'s packer '
      'later replaces that include'),
     ('geometry/tessellation stages', r'\b(EmitVertex|EndPrimitive|EmitStreamVertex|gl_TessLevel(Outer|Inner)'
