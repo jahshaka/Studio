@@ -3016,6 +3016,10 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
         const jahshaka::engine::ConvergedStatus c = view()->published().converged;
         out.converged            = c.converged;
         out.convergedBound       = c.bound;
+        out.convergedOwed        = c.owed;
+        out.convergedStill       = c.still;
+        out.convergedVisits      = c.visitsLeast;
+        out.convergedVisitsAsked = c.visitsAsked;
     }
     out.settleStage          = st.settleStage;
     out.ssaoSuppressed       = st.ssaoSuppressed;
@@ -3234,6 +3238,9 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     out.gather.cpuMs        = st.gather.cpuMs;
     out.gather.temporal     = st.gather.temporal;
     out.gather.historyAge   = int(std::min(st.gather.historyAge, 1u << 30));
+    out.gather.photonSe = st.gather.photonSe;
+    out.gather.photonReflectSe = st.gather.photonReflectSe;
+    out.gather.photonRoughSe = st.gather.photonRoughSe;
     out.gather.starvedDiffuse = int(std::min(st.gather.starvedDiffuse, 1u << 30));
     out.gather.starvedRough   = int(std::min(st.gather.starvedRough, 1u << 30));
     out.gather.shotValid      = st.gather.shotValid;
@@ -3549,30 +3556,32 @@ QVector<float> EngineSceneViewport::takeScreenshotRadiance(int *width, int *heig
     return out;
 }
 
-QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrade grade)
+bool EngineSceneViewport::takeRadianceAsk(ScreenshotGrade grade)
 {
-    // THE RADIANCE REQUEST is one shot's, taken whatever happens below.
-    const bool wantRadiance = mShotRadianceWanted && grade == ScreenshotGrade::Plain;
+    const bool want = mShotRadianceWanted && grade == ScreenshotGrade::Plain;
     mShotRadianceWanted = false;
     mShotRadiance.clear();
     mShotRadianceW = mShotRadianceH = 0;
+    return want;
+}
+
+jahshaka::engine::View *EngineSceneViewport::openShotView(int width, int height, ScreenshotGrade grade)
+{
     // Offscreen render of the same engine scene at the requested size, then readback.
-    if (!mEngine || !mEngineScene || width <= 0 || height <= 0) return QImage();
+    if (!mEngine || !mEngineScene || width <= 0 || height <= 0) return nullptr;
     // ONE PICTURE (PictureHistory::SingleShot, AA-PROFILES-1 stage 3): nothing earlier to smooth - plain SMAA.
     View *shot = mEngine->createOffscreenView("screenshot-" + std::to_string(++mViewSerial),
                                              unsigned(width), unsigned(height),
                                              Colour(0.10f, 0.11f, 0.14f), jahshaka::engine::OffscreenContract::StillPicture,
                                              jahshaka::engine::TargetFormat::Rgba8Unorm,
                                              jahshaka::engine::PictureHistory::SingleShot);
-    if (!shot) return QImage();
-    // A STILL PICTURE (View::setOffscreenContract): it gathers, and the settle
-    // below waits for giAtRest before the readback.
+    if (!shot) return nullptr;
     // THE USER'S PICTURE OPENS NEITHER HELPER CHANNEL (VR-4-FIX finding 2).
     //
-    // `pushEditorHelpers(false)` below takes away the furniture the MIRROR
-    // owns — the grid, the wires and icons, the outline, the gizmo — and that
-    // is everything the editor puts in the scene ITSELF. It is not everything
-    // in the scene: while a VR session runs, the wearer's CONTROLLER PROXIES
+    // The furniture the MIRROR owns — the grid, the wires and icons, the
+    // outline, the gizmo — stays in the scene, for the editor's own frames,
+    // and is out of this view. So is what the VR module puts there: while a
+    // VR session runs, the wearer's CONTROLLER PROXIES
     // are pushed by the VR module, carry kHelperBit|kVrHelperBit, and a view
     // whose ordinary channel is open therefore drew them straight into the
     // user's screenshot. The channels are the structural answer — one mask,
@@ -3588,6 +3597,118 @@ QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrad
     if (!kUserShotKeepsEditorHelpers && grade == ScreenshotGrade::Scene)
         shot->setHelpersVisible(false);
     shot->setScene(mEngineScene);
+    return shot;
+}
+
+bool EngineSceneViewport::pushShotView(jahshaka::engine::View *shot, ScreenshotGrade grade, bool wantRadiance)
+{
+    // The shot view starts with a hardcoded background; its part of the frame gives it the document sky (flat
+    // colour), the world settings and the view camera like the live view's — drained on the shot's first frame,
+    // before its first render, where the four verbs used to land on the spot.
+    SceneMirror::FrameView sv;
+    sv.view = shot;
+    sv.environment = true;
+    sv.sky = true;
+    sv.camera = viewCamera();
+    sv.framingAspect = freeCameraFramingAspect();
+    sv.finish = [&](jahshaka::engine::FrameInputView &part, jahshaka::engine::View *v) {
+        // THE GRADE, ON THE SHOT'S PART OF THE RECORD (U0 3a): the description the mirror built for the shot
+        // (the world's chain and the camera's), opted in here — never on the view on the spot, which the
+        // drain would overwrite with the record's chain.
+        jahshaka::engine::PostFxDesc fx = part.postFx ? *part.postFx : v->pushedPostFx();
+        // The mirror built the scene's
+        // post-fx description — the VIEWPORT's description — which an offscreen
+        // view ignores unless it is told otherwise (POST_CHAIN_SPEC §7.3).
+        // `grade` is that opt-in, and IEditorViewport::ScreenshotGrade documents
+        // the four answers; this is where each one is carried out:
+        //   Plain     nothing at all — the neutral, exactly reproducible
+        //             readback every pixel suite asserts;
+        //   Tonemap   the deterministic filmic grade ONLY, at the SCENE's
+        //             exposure — the thumbnail picture;
+        //   Scene     the whole chain at the on-screen view's MEASURED
+        //             exposure — the editor's own picture, what a user gets;
+        //   Viewport  the whole chain with its own adaptive exposure re-seeded
+        //             from the description — what `postFx: true` has always
+        //             meant, and the door a pipped camera's exposure uses.
+        if (grade == ScreenshotGrade::Scene) {
+            // THE MEASURED EXPOSURE COMES FROM THE VIEW ON SCREEN, read here
+            // because this is the only place that has both views: the shot can
+            // never measure (two frames), the viewport has been measuring this
+            // same scene for as long as it has been open. 0 (no on-screen view,
+            // no HDR, nothing presented yet) falls back inside applyScene.
+            secondaryfx::applyScene(fx, measuredExposureScale());
+        } else if (grade == ScreenshotGrade::Viewport) {
+            fx.allowOffscreen = true;
+            // A ONE-SHOT RENDER CANNOT ADAPT (CAMERA_LENS_SPEC §4). The HDR
+            // chain's auto exposure is a temporal filter seeded at workspace
+            // build and converging at ~75%/s; this view lives for two frames,
+            // so without this the shot grades at the SEED and the exposure the
+            // caller asked for — the world's, or the driving camera's own —
+            // barely reaches the picture. Re-seeding from the description just
+            // pushed makes the first frame the right frame.
+            part.resetExposure = true;
+        } else if (grade == ScreenshotGrade::Tonemap) {
+            // ...at the SCENE's exposure, which is what the description
+            // the mirror built carries (SS1: this used to be the
+            // caller's default and the World's value was thrown away, so every
+            // regraded world photographed at +0.6).
+            secondaryfx::apply(fx, true, fx.exposure);
+        } else if (wantRadiance) {
+            // THE PLAIN PICTURE, KEPT IN FLOAT TOO (readRadianceWithNextScreenshot):
+            // honoured on an offscreen view whatever allowOffscreen says — it is a
+            // property of what the view keeps, not a post effect (PostFxDesc).
+            fx.hdrReadback = true;
+        }
+        part.postFx = fx;
+    };
+    mMirror->sync(SceneMirror::FrameViews{ { sv } });
+    // A GI CONFIGURATION THIS SHOT'S RECORD CHANGES lands at the shot's first frame (U0 3a): the answer. The engine's
+    // compare says so (U0 3c: the mirror keeps no copy of what it pushed).
+    return view() && view()->scene() && mEngine->pendingGiConfiguration(view()->scene());
+}
+
+QImage EngineSceneViewport::finishShot(Picture &&p)
+{
+    mLastShotSettleFrames = int(p.frames);
+    mLastShotAtRest = p.converged;
+    mLastShotRestReason = p.converged ? QString() : QStringLiteral("the view's bound");
+    if (p.hdr.width && p.hdr.height) {
+        mShotRadiance = QVector<float>(p.hdr.rgba.begin(), p.hdr.rgba.end());
+        mShotRadianceW = int(p.hdr.width);
+        mShotRadianceH = int(p.hdr.height);
+    }
+    return pictureImage(p.rgba);
+}
+
+void EngineSceneViewport::requestScreenshot(int width, int height, ScreenshotGrade grade,
+                                            std::function<void(const QImage &)> done)
+{
+    const bool wantRadiance = takeRadianceAsk(grade);
+    View *shot = openShotView(width, height, grade);
+    if (!shot) { done(QImage()); return; }
+    // The pose, the lens and the grade are the ASK's: pushed once, here. The editor's furniture stays in its own frames:
+    // the user's grade leaves it out by the view's mask, a measuring grade shows the gizmo at the window's own size.
+    if (mMirror) {
+        const iris::CameraNodePtr cam = viewCamera();
+        const bool authored = cam && mPilot && cam->constrainAspect;
+        const float saved = cam ? cam->aspectRatio : 0.0f;
+        if (cam && !authored) cam->setAspectRatio(float(width) / float(height));
+        mMirror->setHideDefaultFloor(false);
+        mMirror->setGroundPlane(mShowGroundPlane);
+        pushShotView(shot, grade, wantRadiance);
+        if (cam && !authored) cam->setAspectRatio(saved);
+    }
+    const QPointer<EngineSceneViewport> self(this);
+    EngineHost::instance().pictures().ask(mEngine.get(), shot, wantRadiance, [self, done](Picture &&p) {
+        done(self ? self->finishShot(std::move(p)) : QImage());
+    });
+}
+
+QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrade grade)
+{
+    const bool wantRadiance = takeRadianceAsk(grade);
+    View *shot = openShotView(width, height, grade);
+    if (!shot) return QImage();
 
     // THE GIZMO IS SIZED FOR THE SHOT, NOT FOR THE WINDOW (hygiene lane,
     // 2026-09-09; the follow-up recorded with the free-camera framing fix).
@@ -3626,13 +3747,8 @@ QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrad
     // differs between windows because the POSE does; a shot of a pose set with
     // editor.setCamera is the same picture at any window size (ui.shot_aspect).
     const iris::CameraNodePtr shotCam = viewCamera();
-    // The helpers question, resolved once (see kUserShotKeepsEditorHelpers).
-    // Only the USER's picture is affected: the script grades are measuring
-    // instruments and their contents are pinned by suites.
-    const bool hideHelpers = !kUserShotKeepsEditorHelpers &&
-                             grade == ScreenshotGrade::Scene && !mGameView;
     const bool resizeGizmo = shotCam && mGizmo && mOverlay && mSelectedNode &&
-                             !mGameView && !hideHelpers;
+                             !mGameView && grade != ScreenshotGrade::Scene;
     const float viewportAspect = shotCam ? shotCam->aspectRatio : 0.0f;
     const bool authoredAspect = shotCam && mPilot && shotCam->constrainAspect;
     iris::Vec3 gizmoRayPos, gizmoRayDir, gizmoViewDir;
@@ -3645,20 +3761,6 @@ QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrad
 
     bool shotGiChanged = false;   // the shot's record changes the GI configuration (the settle below)
     if (mMirror) {
-        if (hideHelpers) {
-            // Game View's own answer, for the duration of one picture, through
-            // the ONE function that knows what every helper should be — so the
-            // restore below is exact rather than approximate (review item 3:
-            // the first cut cleared five switches by hand and left the next
-            // shot in the same run helper-less, which would have moved the
-            // plain readback the whole pixel corpus asserts).
-            pushEditorHelpers(false);
-            if (mOverlay) {
-                iris::Vec3 rayPos, rayDir, viewDir;
-                mouseRay(rayPos, rayDir, viewDir);
-                mOverlay->update(nullptr, rayPos, rayDir, viewDir);
-            }
-        }
         // AN EDITOR SHOT IS THE EDITOR'S PICTURE, at every grade
         // (PLAYER-FLOOR-1): the Player may have left its floor hide on the
         // SHARED mirror, and a plain readback that quietly lost the ground
@@ -3666,72 +3768,7 @@ QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrad
         // same thing in pushEditorHelpers; a shot does not go through it.
         mMirror->setHideDefaultFloor(false);
         mMirror->setGroundPlane(mShowGroundPlane);
-        // The shot view starts with a hardcoded background; its part of the frame gives it the document sky (flat
-        // colour), the world settings and the view camera like the live view's — drained on the shot's first frame,
-        // before its first render, where the four verbs used to land on the spot.
-        {
-            SceneMirror::FrameView sv;
-            sv.view = shot;
-            sv.environment = true;
-            sv.sky = true;
-            sv.camera = viewCamera();
-            sv.framingAspect = freeCameraFramingAspect();
-            sv.finish = [&](jahshaka::engine::FrameInputView &part, jahshaka::engine::View *v) {
-                // THE GRADE, ON THE SHOT'S PART OF THE RECORD (U0 3a): the description the mirror built for the shot
-                // (the world's chain and the camera's), opted in here — never on the view on the spot, which the
-                // drain would overwrite with the record's chain.
-                jahshaka::engine::PostFxDesc fx = part.postFx ? *part.postFx : v->pushedPostFx();
-                // The mirror built the scene's
-                // post-fx description — the VIEWPORT's description — which an offscreen
-                // view ignores unless it is told otherwise (POST_CHAIN_SPEC §7.3).
-                // `grade` is that opt-in, and IEditorViewport::ScreenshotGrade documents
-                // the four answers; this is where each one is carried out:
-                //   Plain     nothing at all — the neutral, exactly reproducible
-                //             readback every pixel suite asserts;
-                //   Tonemap   the deterministic filmic grade ONLY, at the SCENE's
-                //             exposure — the thumbnail picture;
-                //   Scene     the whole chain at the on-screen view's MEASURED
-                //             exposure — the editor's own picture, what a user gets;
-                //   Viewport  the whole chain with its own adaptive exposure re-seeded
-                //             from the description — what `postFx: true` has always
-                //             meant, and the door a pipped camera's exposure uses.
-                if (grade == ScreenshotGrade::Scene) {
-                    // THE MEASURED EXPOSURE COMES FROM THE VIEW ON SCREEN, read here
-                    // because this is the only place that has both views: the shot can
-                    // never measure (two frames), the viewport has been measuring this
-                    // same scene for as long as it has been open. 0 (no on-screen view,
-                    // no HDR, nothing presented yet) falls back inside applyScene.
-                    secondaryfx::applyScene(fx, measuredExposureScale());
-                } else if (grade == ScreenshotGrade::Viewport) {
-                    fx.allowOffscreen = true;
-                    // A ONE-SHOT RENDER CANNOT ADAPT (CAMERA_LENS_SPEC §4). The HDR
-                    // chain's auto exposure is a temporal filter seeded at workspace
-                    // build and converging at ~75%/s; this view lives for two frames,
-                    // so without this the shot grades at the SEED and the exposure the
-                    // caller asked for — the world's, or the driving camera's own —
-                    // barely reaches the picture. Re-seeding from the description just
-                    // pushed makes the first frame the right frame.
-                    part.resetExposure = true;
-                } else if (grade == ScreenshotGrade::Tonemap) {
-                    // ...at the SCENE's exposure, which is what the description
-                    // the mirror built carries (SS1: this used to be the
-                    // caller's default and the World's value was thrown away, so every
-                    // regraded world photographed at +0.6).
-                    secondaryfx::apply(fx, true, fx.exposure);
-                } else if (wantRadiance) {
-                    // THE PLAIN PICTURE, KEPT IN FLOAT TOO (readRadianceWithNextScreenshot):
-                    // honoured on an offscreen view whatever allowOffscreen says — it is a
-                    // property of what the view keeps, not a post effect (PostFxDesc).
-                    fx.hdrReadback = true;
-                }
-                part.postFx = fx;
-            };
-            mMirror->sync(SceneMirror::FrameViews{ { sv } });
-            // A GI CONFIGURATION THIS SHOT'S RECORD CHANGES lands at the shot's first frame (U0 3a), so the settle
-            // below cannot read it yet: the shot draws that frame first and then waits for giAtRest, as a gathering
-            // scene does. The engine's compare says so (U0 3c: the mirror keeps no copy of what it pushed).
-            shotGiChanged = view() && view()->scene() && mEngine->pendingGiConfiguration(view()->scene());
-        }
+        shotGiChanged = pushShotView(shot, grade, wantRadiance);
     }
     // A screenshot is an offscreen render of this same scene: without this
     // the on-screen viewport draws two extra full frames and presents them
@@ -3748,55 +3785,15 @@ QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrad
     // The engine's clock is FROZEN for these frames (particles, shader time and
     // texture animation stay at the instant the script asked for; the document's
     // clock is not stepped at all) and handed back before the shot's own frames.
-    // ...AND A GATHERING SCENE SETTLES WHOEVER ASKED (the fix round): the
-    // shot view is a StillPicture, so a shot the script did not ask to settle
-    // (the Screenshot button, a preview tile) still waits for its own history
-    // — at the verb's cap — rather than photographing the raw estimate.
-    {
-        jahshaka::engine::Scene *sc0 = view() ? view()->scene() : nullptr;
-        if (mShotSettleFrames <= 0 && sc0 && (sc0->published().gi.gather.on || shotGiChanged)) mShotSettleFrames = 2000;
-    }
-    // THE PICTURE SERVICE (U3 stage 3): one settle, one readback — the photo's own copy of the settle is gone. A
-    // gathering scene (or a GI configuration this shot's record changes) draws the shot's first frame unconditionally,
-    // then waits for the ONE predicate; a scene that does not gather but is not at rest waits for rest; the cap is the
-    // verb's; the clock is handed back as the viewport's own.
+    // A gathering scene, and one a GI configuration of this shot's record changes, waits for the shot's own view; one that
+    // does not gather waits only where the editor's view has not converged.
+    jahshaka::engine::Scene *sc = view() ? view()->scene() : nullptr;
     PictureRequest req;
     req.view = shot;
     req.hdr = wantRadiance;
-    mLastShotSettleFrames = -1;
-    mLastShotAtRest = true;
-    mLastShotRestReason.clear();
-    if (mShotSettleFrames > 0) {
-        req.settleCap = unsigned(mShotSettleFrames);
-        mShotSettleFrames = 0;
-        jahshaka::engine::Scene *sc = view() ? view()->scene() : nullptr;
-        // The GI machine as the last frame closed it (ENGINE-UPGRADE-U3 stage 2: the snapshot).
-        const bool gathering = sc && (sc->published().gi.gather.on || shotGiChanged);
-        req.scene = sc;
-        req.firstFrame = gathering;
-        req.untilRest = sc && (gathering || (view() && !view()->published().converged.converged));
-        if (!req.untilRest) req.firstFrame = false;
-    }
-    QImage result;
-    takePicture(mEngine.get(), req, [&](Picture &&p) {
-        // (the settle's report: its frames, and whether it ended at rest or at its cap)
-        if (req.firstFrame || req.untilRest) {
-            mLastShotSettleFrames = int(p.frames);
-            const bool rest = !req.untilRest || shot->published().converged.converged;
-            mLastShotAtRest = rest;
-            mLastShotRestReason = rest ? QString() : QStringLiteral("the settle's cap");
-        }
-        if (p.ok && p.rgba.width && p.rgba.height) {
-            result = QImage(int(p.rgba.width), int(p.rgba.height), QImage::Format_RGBA8888);
-            for (unsigned y = 0; y < p.rgba.height; ++y)
-                memcpy(result.scanLine(int(y)), &p.rgba.rgba[size_t(y) * p.rgba.width * 4u], p.rgba.width * 4u);
-        }
-        if (wantRadiance && p.hdr.width && p.hdr.height) {
-            mShotRadiance = QVector<float>(p.hdr.rgba.begin(), p.hdr.rgba.end());
-            mShotRadianceW = int(p.hdr.width);
-            mShotRadianceH = int(p.hdr.height);
-        }
-    });
+    req.untilConverged = sc && (sc->published().gi.gather.on || shotGiChanged || !view()->published().converged.converged);
+    const QImage result = finishShot(takePicture(mEngine.get(), req));
+    if (!req.untilConverged) mLastShotSettleFrames = -1;
     mEngine->destroyView(shot);
     // ...and the viewport gets its own sizing back, before anything presents
     // another on-screen frame.
@@ -3804,24 +3801,6 @@ QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrad
     if (resizeGizmo) {
         mGizmo->updateSize(shotCam);
         mOverlay->update(mGizmo, gizmoRayPos, gizmoRayDir, gizmoViewDir);
-    }
-    if (hideHelpers) {
-        // ...and the viewport gets its helpers back, in full, before the mirror
-        // is synced by anything else — including the very next screenshot in
-        // the same script run. The overlay half is syncFrame's own block: the
-        // mirror carries the wires, the outline, the grid and the GI boxes,
-        // the OVERLAY carries the gizmo, and a restore that did only one of
-        // them would still be a restore that does not restore.
-        pushEditorHelpers(!mGameView);
-        if (mMirror) mMirror->sync();
-        // Back to the size the PICTURE asks for (F7).
-        if (mGizmo && pickCamera() && mSelectedNode) mGizmo->updateSize(pickCamera());
-        if (mOverlay) {
-            iris::Vec3 rayPos, rayDir, viewDir;
-            mouseRay(rayPos, rayDir, viewDir);
-            mOverlay->update((!mGameView && mSelectedNode) ? mGizmo : nullptr,
-                             rayPos, rayDir, viewDir);
-        }
     }
     return result;
 }
@@ -4704,6 +4683,8 @@ void EngineSceneViewport::clearScene()
     // draws is still whole: the recorder drains its readback and finishes the
     // file, then the view goes.
     endRecordingForTeardown();
+    // ...and a shot not delivered yet is answered with no picture.
+    if (mEngineScene) EngineHost::instance().pictures().end(mEngineScene);
     if (mOverlay) { mOverlay->clear(); mOverlay.reset(); }
     // THE INSET IS WITHDRAWN BEFORE THE MIRROR GOES (VIEWS-XID-1). Once the
     // mirror is reset syncPip has no camera to preview and cannot speak for

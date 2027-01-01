@@ -27,13 +27,18 @@
 // UI THREAD ONLY, like every Engine call, and meant to be used INSIDE an
 // OffscreenRenderScope so the on-screen views do not pay for the extra frames.
 
+#include <QImage>
+
 #include <chrono>
+#include <cstring>
 #include <functional>
 #include <thread>
+#include <vector>
 
 #include "jahshaka/engine/Engine.h"
 #include "jahshaka/engine/FrameInput.h"
 #include "jahshaka/engine/Monitor.h"
+#include "jahshaka/engine/PhotonStatus.h"
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"
 #include "services/framemonitor.h"
@@ -104,69 +109,126 @@ inline unsigned renderStableFrames(jahshaka::engine::Engine *engine,
 }
 
 // ---- THE PICTURE SERVICE (ENGINE-UPGRADE-U3 stage 3; ONE_PICTURE E3) ------------------------------------------------
-// EVERY PICTURE LEAVES THE ENGINE THROUGH HERE: the editor's photo, the player's shot, the preview tiles and the
-// thumbnails ask for one — {the view, the settle policy} — and receive the image. ONE settle (the photo's inline copy
-// of it is gone), one readback. Served inline on one thread for now (the frames are rendered here and the image is
-// handed to `done` before this returns); stage 4 serves the request on the render thread behind a fence and delivers
-// it on the game thread.
+// EVERY PICTURE LEAVES THE ENGINE THROUGH HERE, in one of two forms.
+// LATER (PictureQueue, the product's: the Screenshot button, the shot verbs, the MCP tool): the view is handed over and
+// drawn by the render loop beside the editor's own; on the tick it has converged, or reaches its bound, it is read and
+// delivered. No frame is rendered inside the ask.
+// NOW (takePicture): the frames are rendered inside the call. For a run that owns the render loop (a script run with the
+// loop off: every test), and for a preview's or a thumbnail's two frames: their scenes gather no light and never wait.
+// BOTH WAIT FOR THE VIEW's `converged` (ViewFrames::converged), at most its published bound.
+
+/// The frames a picture waits at most: the view's published bound; while it is not known yet (the cards' reflectance is
+/// not read), the old Photon's own.
+inline unsigned pictureCap(const jahshaka::engine::ConvergedStatus &c) { return c.bound ? c.bound : 2000u; }
+
 struct PictureRequest {
-    jahshaka::engine::Scene *scene = nullptr;   ///< whose GI decides the policy
-    jahshaka::engine::View  *view = nullptr;    ///< what is read back (null = settle only)
-    /// THE SETTLE (PHOTON-GATHER-1d): a photograph does not advance the world — and needs no freeze to say so
-    /// (ONE-FRAME-1): a scene's time is the steps its document's serial moved, and nothing here steps a document, so
-    /// every settle and stable frame advances 0. Draw the shot's first frame unconditionally where its own history
-    /// starts young (`firstFrame`: a gathering scene, a GI configuration the shot's record changes), then frames until
-    /// the view has converged (`untilRest`: ViewFrames::converged; one wait, no second hold loop), at most `settleCap`.
-    unsigned settleCap = 2000u;
-    bool     firstFrame = false;
-    bool     untilRest = false;
+    jahshaka::engine::View  *view = nullptr;    ///< what is read back
+    /// Draw until the view has converged. A scene's time is the steps its document's serial moved (ONE-FRAME-1) and
+    /// nothing here steps a document: every frame advances 0.
+    bool     untilConverged = false;
     bool     hdr = false;                       ///< the linear radiance too (View::readPixelsHdr)
-    /// THE STILL PICTURE'S POLICY (View::setOffscreenContract StillPicture): a scene that gathers draws the first frame
-    /// and waits for rest; a scene that does not takes the path it always took (no settle frames).
-    static PictureRequest stillPicture(jahshaka::engine::Scene *scene, jahshaka::engine::View *view,
-                                       unsigned cap = 2000u)
-    {
-        PictureRequest r;
-        r.scene = scene;
-        r.view = view;
-        r.settleCap = cap;
-        r.firstFrame = r.untilRest = scene && scene->published().gi.gather.on;   // the snapshot (U3 stage 2)
-        return r;
-    }
 };
 struct Picture {
     bool                    ok = false;
+    bool                    converged = true;  ///< false: it stopped at its bound, what stands is delivered
     jahshaka::engine::Image  rgba;
     jahshaka::engine::ImageF hdr;
-    unsigned                frames = 0;        ///< the settle's and the stable frames' count
+    unsigned                frames = 0;        ///< the frames drawn for it
 };
-inline void takePicture(jahshaka::engine::Engine *engine, const PictureRequest &req,
-                        const std::function<void(Picture &&)> &done)
+inline QImage pictureImage(const jahshaka::engine::Image &img)
+{
+    if (!img.width || !img.height || img.rgba.size() < size_t(img.width) * img.height * 4u) return QImage();
+    QImage out(int(img.width), int(img.height), QImage::Format_RGBA8888);
+    for (unsigned y = 0; y < img.height; ++y)
+        std::memcpy(out.scanLine(int(y)), &img.rgba[size_t(y) * img.width * 4u], img.width * 4u);
+    return out;
+}
+/// The readback, a request (U3 stage 4a): answered on the engine's side.
+inline void readPicture(jahshaka::engine::Engine *engine, jahshaka::engine::View *view, bool hdr, Picture &pic)
+{
+    engine->request([&](jahshaka::engine::Engine &) {
+        pic.ok = view->readPixels(pic.rgba);
+        if (hdr) view->readPixelsHdr(pic.hdr);
+    });
+}
+inline Picture takePicture(jahshaka::engine::Engine *engine, const PictureRequest &req)
 {
     Picture pic;
-    if (engine && (req.firstFrame || req.untilRest)) {
-        // FRAMES NOBODY SAW: the settle renders outside the driver's tick, and the monitor must not read them as driven.
-        const auto frame = [&] {
+    if (!engine || !req.view) return pic;
+    if (req.untilConverged) {
+        // (a view is published with the frame it was made in, before it has drawn: its first frame is drawn whatever that says)
+        jahshaka::engine::ConvergedStatus c;
+        do {
+            // FRAMES NOBODY SAW: rendered outside the driver's tick; the monitor must not read them as driven.
             if (framemonitor::active())
                 engine->submitFrame(jahshaka::engine::FrameInput::withCause(jahshaka::engine::FrameCause::Offscreen));
             engine->renderOneFrame();
             ++pic.frames;
-        };
-        unsigned i = 0;
-        if (req.firstFrame) { frame(); ++i; }
-        if (req.untilRest)
-            for (; i < req.settleCap && !(req.view && req.view->published().converged.converged); ++i) frame();
+            c = req.view->published().converged;
+        } while (!c.converged && pic.frames < pictureCap(c));
+        pic.converged = c.converged;
     }
     // Plus whatever the texture load-request counter still owes (THREADING_ADOPTION_SPEC.md P2 item 4).
     pic.frames += renderStableFrames(engine);
-    if (req.view) {
-        // THE READBACK IS A REQUEST (U3 stage 4a): answered on the engine's side.
-        engine->request([&](jahshaka::engine::Engine &) {
-            pic.ok = req.view->readPixels(pic.rgba);
-            if (req.hdr) req.view->readPixelsHdr(pic.hdr);
-        });
-    }
-    if (done) done(std::move(pic));
+    readPicture(engine, req.view, req.hdr, pic);
+    return pic;
 }
+
+/// THE PICTURES ASKED FOR AND NOT DELIVERED YET. One a process (EngineHost::pictures), polled after every driver tick.
+class PictureQueue {
+public:
+    using Done = std::function<void(Picture &&)>;
+    /// `view` is the queue's from here: enabled, drawn with every frame, destroyed before `done` is called.
+    void ask(jahshaka::engine::Engine *engine, jahshaka::engine::View *view, bool hdr, Done done)
+    {
+        mAsked.push_back(Asked{ engine, view, hdr, 0ull, std::move(done) });
+    }
+    /// The pictures that are due are read and delivered.
+    void poll()
+    {
+        for (size_t i = 0; i < mAsked.size();) {
+            Asked &a = mAsked[i];
+            Picture pic;
+            const jahshaka::engine::PublishedEngineFrame &p = a.engine->published();
+            const jahshaka::engine::ViewFrames *v = p.view(a.view->id());
+            if (!v) { ++i; continue; }   // (its first frame is not closed yet)
+            if (!a.first) a.first = p.frame;
+            pic.frames = unsigned(p.frame - a.first) + 1u;
+            const jahshaka::engine::ConvergedStatus c = v->converged;
+            pic.converged = c.converged;
+            // (two frames at least: a window-less target holds its picture after the second pass through the compositor)
+            if (pic.frames < 2u || (!c.converged && pic.frames < pictureCap(c))) { ++i; continue; }
+            readPicture(a.engine, a.view, a.hdr, pic);
+            deliver(i, std::move(pic));
+            i = 0;   // (`done` may have asked or ended others)
+        }
+    }
+    /// THE SCENE GOES (null: the engine does): each of its pictures is answered with none.
+    void end(jahshaka::engine::Scene *scene)
+    {
+        for (size_t i = 0; i < mAsked.size();) {
+            if (scene && mAsked[i].view->scene() != scene) { ++i; continue; }
+            deliver(i, Picture());
+            i = 0;
+        }
+    }
+
+private:
+    struct Asked {
+        jahshaka::engine::Engine *engine = nullptr;
+        jahshaka::engine::View *view = nullptr;
+        bool hdr = false;
+        unsigned long long first = 0ull;   ///< the first published frame that drew it (0: none yet)
+        Done done;
+    };
+    void deliver(size_t i, Picture &&pic)
+    {
+        Asked a = std::move(mAsked[i]);
+        mAsked.erase(mAsked.begin() + long(i));
+        a.engine->destroyView(a.view);
+        if (a.done) a.done(std::move(pic));
+    }
+    std::vector<Asked> mAsked;
+};
 
 #endif   // STABLEOFFSCREENRENDER_H

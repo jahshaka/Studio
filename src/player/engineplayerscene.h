@@ -33,6 +33,7 @@
 // No GL, no Ogre, no QWidget — so it is testable headless with an offscreen
 // View (tests/player). EnginePlayerView wraps it.
 #include "irisgl/core/math/mat4.h"
+#include <functional>
 #include <memory>
 #include <QElapsedTimer>
 #include <QImage>
@@ -43,6 +44,7 @@ class SceneMirror;
 class PlayBack;
 class PlayerVr;
 
+class PictureQueue;
 class EnginePlayerScene
 {
 public:
@@ -156,6 +158,11 @@ public:
     /// Viewport — fix wave 2026-09-07 item 6). An int rather than the enum so
     /// this header keeps not including the editor viewport's.
     QImage takeScreenshot(int width, int height, int grade);
+    /// The same picture, delivered later (bridge/stableoffscreenrender.h, PictureQueue): `done` gets a null image when
+    /// there is none to take or the scene goes first.
+    void requestScreenshot(int width, int height, int grade, PictureQueue &queue, std::function<void(const QImage &)> done);
+    /// A shot's view with its part of the frame pushed (null: no picture to take); the caller destroys it.
+    jahshaka::engine::View *openShot(int width, int height, int grade);
 
     /// Steps and renders exactly n frames synchronously (editor.frame's
     /// pattern for the player): PlayBack + mirror + renderOneFrame, `dt` as

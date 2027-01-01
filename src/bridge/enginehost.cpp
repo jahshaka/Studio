@@ -1,3 +1,4 @@
+#include "bridge/stableoffscreenrender.h"
 #include "bridge/enginehost.h"
 #include "bridge/renderroute.h"
 
@@ -388,6 +389,7 @@ bool EngineHost::startEngine(QString &error)
     mEngine = std::move(engine);
     mRoute = route.route;
     mDriver = new EngineRenderDriver(mEngine.get());
+    QObject::connect(mDriver, &EngineRenderDriver::afterFrame, mDriver, [this] { pictures().poll(); });
 
     // (The transform-write counter is no longer handed over: the renderer learns what moved from each frame's
     // ChangeSet, which the mirror drains from the document's write journal — ENGINE-UPGRADE-1 U0 3b.)
@@ -484,6 +486,12 @@ void EngineHost::shaderCacheSaved()
     mQuietTicks = 0;
 }
 
+PictureQueue &EngineHost::pictures()
+{
+    static PictureQueue queue;
+    return queue;
+}
+
 void EngineHost::shutdown()
 {
     if (mCacheWatchdog) { mCacheWatchdog->stop(); delete mCacheWatchdog; mCacheWatchdog = nullptr; }
@@ -523,6 +531,7 @@ void EngineHost::shutdown()
         mEngine->saveTextureCache();
         mEngine->flushShaderCache(20000);
     }
+    pictures().end(nullptr);
     if (mDriver) {
         mDriver->stop();
         delete mDriver;

@@ -12,6 +12,7 @@ For more information see the LICENSE file
 #include "scripting/modules/cameraapi.h"
 
 #include "scripting/modules/moduleshared.h"
+#include "scripting/modules/shotwait.h"
 #include "commands/setnodepropertycommand.h"
 #include "commands/transformscenenodecommand.h"
 #include "services/sceneeditservice.h"
@@ -1083,12 +1084,10 @@ bool CameraApi::lookAt(const QString &id, const QVariant &target)
 // screenshot already renders the live engine scene into a THROWAWAY offscreen
 // view and points that view at whatever CameraNode the viewport currently holds
 // (`buildCamera(mEditorCam, shot)`). So the whole of "render through a
-// different camera" is: hand the viewport this camera for the duration of one
-// synchronous call, take the shot, hand back the one it had. Nothing renders in
-// between — there is no event loop turn inside takeScreenshot — so the user's
-// on-screen view never sees the substitution, and the ONE thing that would have
-// leaked (the camera controller's bound camera) is restored by the same
-// setEditorCamera call that restores the pointer.
+// different camera" is: hand the viewport this camera, take or ask for the
+// shot, hand back the one it had. The shot's pose is pushed inside that call
+// (pushShotView), so a picture delivered later is this camera's too, and the
+// user's on-screen view never sees the substitution.
 //
 // The alternative — a takeCameraScreenshot() on IEditorViewport — is a cleaner
 // signature and is worth doing when the viewport is next opened up; it was not
@@ -1153,8 +1152,6 @@ QVariantMap CameraApi::screenshot(const QString &id, const QString &path,
                                                              : iris::ScenePtr();
     const bool substituting = scene && scene->isPlaying();
     const QString savedActive = scene ? QString::fromStdString(scene->getActiveCameraGuid()) : QString();
-    if (substituting) scene->setActiveCamera(id.toStdString());
-
     // BORROWING THE VIEWPORT IS NOW SAFE, and this is where that was proved.
     // Building this verb (2026-09-05) found that setEditorCamera resyncs the
     // camera CONTROLLER, and both controllers' setCamera() used to end in
@@ -1168,10 +1165,18 @@ QVariantMap CameraApi::screenshot(const QString &id, const QString &path,
     // (cameracontrollerbase.h states the contract). The workaround is gone, and
     // the roll assertions in sockets.e2e and cameras.e2e.pilot are what keep it
     // from needing to come back.
-    host.viewport->setEditorCamera(cam);
-    const QImage img = host.viewport->takeScreenshot(width, height, grade);
-    host.viewport->setEditorCamera(saved);
-    if (substituting) scene->setActiveCamera(savedActive.toStdString());
+    const auto borrow = [&](const std::function<void()> &shoot) {
+        if (substituting) scene->setActiveCamera(id.toStdString());
+        host.viewport->setEditorCamera(cam);
+        shoot();
+        host.viewport->setEditorCamera(saved);
+        if (substituting) scene->setActiveCamera(savedActive.toStdString());
+    };
+    const QImage img = shotPicture(
+        [&] { QImage taken; borrow([&] { taken = host.viewport->takeScreenshot(width, height, grade); }); return taken; },
+        [&](std::function<void(const QImage &)> done) {
+            borrow([&] { host.viewport->requestScreenshot(width, height, grade, done); });
+        });
 
     if (img.isNull()) { fail("camera.screenshot: the viewport returned no image"); return out; }
 

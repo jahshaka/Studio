@@ -15,6 +15,7 @@
 #include "bridge/renderroute.h"
 
 class EngineRenderDriver;
+class PictureQueue;
 
 class EngineHost
 {
@@ -67,6 +68,8 @@ public:
     /// sentence, Engine::rayQueryWhy): main() shows it in one dialog and ends the run, opening no scene.
     bool raysRefused() const { return mRaysRefused; }
     EngineRenderDriver *driver() const { return mDriver; }
+    /// The pictures asked for and delivered later (bridge/stableoffscreenrender.h), polled after every driver tick.
+    PictureQueue &pictures();
 
     /// Stops the loop and drops the host's reference. Viewports that still hold
     /// the Engine keep it alive until they are destroyed (weak/shared contract in

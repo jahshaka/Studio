@@ -138,6 +138,7 @@ private:
     MainWindow *mShell = nullptr;
     StudioServices *mServices = nullptr;
     QtAwesome *fontIcons = nullptr;
+    QPushButton *mScreenshotBtn = nullptr;
     QMainWindow *mViewPort = nullptr;
     IEditorViewport *sceneView = nullptr;
     PlayerWidget *playerView = nullptr;

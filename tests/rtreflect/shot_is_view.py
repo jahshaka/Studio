@@ -5,13 +5,11 @@ both the window's own display codes. usage: shot_is_view.py <A.png> <B.png> <sho
 THE MIRROR's PIXELS: the viewport's own pick on a 4 px grid (shotview.json 'mirror'), each point its 4 x 4 cell, eroded one
 cell (the panel's own silhouette and its AA left out: the law is the reflection's).
 THE LAWS
- (0) THE SHOT IS A SETTLED PICTURE OF ITS OWN VIEW: the shot ended at rest (giAtRest) and its own reflection view HELD (the
-     shot-view fold: reflectShotValid, reflectShotHeld) - the newborn view's stop passed, not the scene's other views'.
- (1) THE VALUE: two views of one pose estimate one radiance. At rest every texel of each stopped at its bar - SE at most
-     max( 1 code, 1 % ) of the shown pixel (RayQueryStatus::reflectRestOpenFrame's law, jah_reflect_rest.glsl) - so per
-     pixel and channel |A - B| <= 3 sqrt( SE_A^2 + SE_B^2 ) = 3 sqrt 2 max( 1 code, 1 % ). A 3-sigma bound is broken by
-     0.27 % of pixels of an exact estimator and the capped texels' SE is over the bar by design (reflectRestCappedSe), so
-     the law is the SHARE over it: at most 1 % of the mirror's pixels (the 1 % rule for a sampled estimate).
+ (0) THE SHOT IS A CONVERGED PICTURE OF ITS OWN VIEW (ViewFrames::converged): a newborn view's own means passed.
+ (1) THE VALUE: two views of one pose estimate one radiance, each to an SE of at least one 8-bit code (the stores' chance
+     rounding, the display's) and of the reflection's published error e of the light (photonReflectSe; 0 where a mirror's
+     rays all agree): |A - B| <= 3 sqrt 2 max(1, e x the code), in the family form: at most 1 % of the mirror's pixels
+     over it. (A shown code moves by at most e of itself: the film curve's log-log slope is under 2, the encode's 1 / 2.4.)
  (2) THE SHARPNESS a blur cannot pass: per row of the mirror, the VIEW's steepest reflected edge (a rise >= 30 codes of
      luma in a 17 px window about it); in that same window of EACH picture the edge's width = its rise / its steepest
      one-pixel step (a step spread over w pixels rises rise / w a pixel); an edge the shot lost there (under half the
@@ -36,15 +34,15 @@ def load(p):
 A, B = load(sys.argv[1]), load(sys.argv[2])
 meta = json.load(open(sys.argv[3]))
 fails = []
-print("sizes: view %dx%d, shot %dx%d; settle: view %d frames, shot %d frames (atRest %s); the shot's own reflection: "
-      "fold %s, rest %d frames, held %s" % (A.shape[1], A.shape[0], B.shape[1], B.shape[0], meta["viewSettle"],
-                                            meta["shotSettle"], meta["shotAtRest"], meta["shotValid"], meta["shotRest"],
-                                            meta["shotHeld"]))
+print("sizes: view %dx%d, shot %dx%d; the view converged in %d frames, the shot in %d (%s); the reflection's error %.4f of the light"
+      % (A.shape[1], A.shape[0], B.shape[1], B.shape[0], meta["viewSettle"], meta["shotSettle"], meta["shotConverged"], meta["se"]))
 if A.shape != B.shape:
     print("FAIL: the sizes differ")
     sys.exit(1)
-if not (meta["shotAtRest"] and meta["shotValid"] and meta["shotHeld"]):
-    fails.append("(0) the shot did not end at rest with its OWN reflection view held")
+if not meta["shotConverged"]:
+    fails.append("(0) the shot did not converge by its bound")
+if not meta["se"] >= 0.0:
+    fails.append("(1) the control: no reflection error is published")
 
 # the mirror mask
 h, w = A.shape[0], A.shape[1]
@@ -67,7 +65,7 @@ if n < 2000:
 
 # (1) THE VALUE
 d = np.abs(A - B)[mask]
-bound = 3.0 * np.sqrt(2.0) * np.maximum(1.0, 0.01 * np.maximum(A, B)[mask])
+bound = 3.0 * np.sqrt(2.0) * np.maximum(1.0, meta["se"] * np.maximum(A, B)[mask])
 over = (d > bound).any(axis=1)
 share = 100.0 * float(over.mean())
 print("(1) value: mean |A-B| %.3f codes, mean (B-A) %+.3f, p99 %.1f, max %.0f; over 3 SE: %d px = %.3f %% (law <= 1 %%)" %

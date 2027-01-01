@@ -72,10 +72,6 @@ void EnginePlayerScene::setEditorScene(Scene *scene, SceneMirror *mirror)
 /// not a lifecycle), and unset — every ordinary run, every gate that does not
 /// ask for it — it is one getenv and a compare on a path that runs at a page
 /// switch, not per frame.
-/// THE SHOT'S SETTLE CAP, in frames: editor.screenshot's (editorapi.cpp
-/// kScreenshotSettleFrames), so the two spaces' pictures at rest are the same rule.
-static constexpr int kShotSettleCap = 2000;
-
 static bool playerTestNoAttach()
 {
     static const bool no = qEnvironmentVariableIntValue("JAHSHAKA_PLAYER_TEST_NO_ATTACH") > 0;
@@ -371,17 +367,17 @@ void EnginePlayerScene::stepFrames(int n, float dt, int width, int height)
     }
 }
 
-QImage EnginePlayerScene::takeScreenshot(int width, int height, int grade)
+View *EnginePlayerScene::openShot(int width, int height, int grade)
 {
     auto engine = mEngine.lock();
-    if (!engine || width <= 0 || height <= 0) return QImage();
+    if (!engine || width <= 0 || height <= 0) return nullptr;
     // A screenshot can be the FIRST thing asked of the player — before the page
     // has ever been shown, so before attach() ran. It needs no window and no
     // player view: the scene is the editor's and it already exists, so the shot
     // is answerable whether or not the page has been up.
-    if (!ensureScene()) return QImage();
+    if (!ensureScene()) return nullptr;
     auto cam = camera();
-    if (!cam) return QImage();
+    if (!cam) return nullptr;
 
     static unsigned serial = 0;
     // ONE PICTURE (PictureHistory::SingleShot, AA-PROFILES-1 stage 3): nothing earlier to smooth - plain SMAA.
@@ -390,7 +386,7 @@ QImage EnginePlayerScene::takeScreenshot(int width, int height, int grade)
                                              Colour(0.10f, 0.11f, 0.14f), jahshaka::engine::OffscreenContract::StillPicture,
                                              jahshaka::engine::TargetFormat::Rgba8Unorm,
                                              jahshaka::engine::PictureHistory::SingleShot);
-    if (!shot) return QImage();
+    if (!shot) return nullptr;
     // A PICTURE OF THE PLAYER, so it hides what the player hides: the grid, the
     // wires and icons, the gizmo, the selection shell (ChainDesc::helpers).
     // Before setScene, so the workspace is built once in its final shape.
@@ -434,32 +430,35 @@ QImage EnginePlayerScene::takeScreenshot(int width, int height, int grade)
         cam->setAspectRatio(saved);
     }
 
-    // Quiet the on-screen views for the two forced frames (fps audit F5) —
-    // the same scope the editor's screenshot uses.
-    OffscreenRenderScope quiet(engine.get());
-    // THE PICTURE AT REST, as the editor's shot takes it (PHOTON-GATHER-1d): a
-    // hit is lit from the surface cache, which relights over frames after the
-    // geometry it describes changes (a hidden floor shown again is recaptured),
-    // and the shot view's own history starts young — bridge/stableoffscreenrender.h.
-    // THE PICTURE SERVICE (U3 stage 3): the settle, the stable frames and the readback are one request.
-    Image img;
-    bool read = false;
-    takePicture(engine.get(), PictureRequest::stillPicture(mScene, shot, kShotSettleCap), [&](Picture &&p) {
-        read = p.ok;
-        img = std::move(p.rgba);
-    });
-    QImage result;
-    if (read && img.width && img.height) {
-        result = QImage(int(img.width), int(img.height), QImage::Format_RGBA8888);
-        for (unsigned y = 0; y < img.height; ++y)
-            memcpy(result.scanLine(int(y)), &img.rgba[size_t(y) * img.width * 4u], img.width * 4u);
-    }
-    engine->destroyView(shot);
-    // The mirror's per-view latches were just satisfied by a view that no longer
-    // exists (buildEnvironment/buildSky above). Drop them so the next on-screen
+    // The mirror's per-view latches were just satisfied by the shot's view
+    // (buildEnvironment/buildSky above). Drop them so the next on-screen
     // frame — this page's, or the editor's — pushes its own chain again. Cheap:
     // every value below it is idempotent in the engine, and the GI half is a
     // binding re-assert, never a rebuild (SceneMirror::invalidateEnvironment).
     if (mMirror) mMirror->invalidateEnvironment();
-    return result;
+    return shot;
+}
+
+QImage EnginePlayerScene::takeScreenshot(int width, int height, int grade)
+{
+    auto engine = mEngine.lock();
+    View *shot = openShot(width, height, grade);
+    if (!shot) return QImage();
+    Picture pic;
+    {
+        // Quiet the on-screen views for the frames drawn here (fps audit F5) —
+        // the same scope the editor's screenshot uses.
+        OffscreenRenderScope quiet(engine.get());
+        pic = takePicture(engine.get(), PictureRequest{ shot, mScene->published().gi.gather.on });
+    }
+    engine->destroyView(shot);
+    return pictureImage(pic.rgba);
+}
+
+void EnginePlayerScene::requestScreenshot(int width, int height, int grade, PictureQueue &queue,
+                                          std::function<void(const QImage &)> done)
+{
+    View *shot = openShot(width, height, grade);
+    if (!shot) { done(QImage()); return; }
+    queue.ask(mEngine.lock().get(), shot, false, [done](Picture &&p) { done(pictureImage(p.rgba)); });
 }

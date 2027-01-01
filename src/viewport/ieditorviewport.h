@@ -558,17 +558,20 @@ public:
     virtual QImage takeScreenshot(int width, int height, ScreenshotGrade grade) {
         (void)grade; return takeScreenshot(width, height);
     }
-    /// THE NEXT SCREENSHOT IS TAKEN AT REST (PHOTON-FIELD-ROTATE-1): before its
-    /// readback it renders frames - OFFSCREEN, through the shot's own view, with
-    /// the on-screen views quiet, so nothing is presented - until the scene's
-    /// GiStatus::giAtRest, at most `maxFrames`. Consumed by that one screenshot.
-    virtual void settleGiBeforeNextScreenshot(int maxFrames) { (void)maxFrames; }
-    /// THE LAST SCREENSHOT'S SETTLE (PHOTON-7 stage 10): the frames it rendered before its readback (-1: none asked),
-    /// and whether it ended AT REST (GiStatus::giAtRest: the scene HELD) - false means it stopped at its cap, a picture
-    /// still moving.
+    /// THE PRODUCT's SHOT: the same picture, asked for now and delivered later. Nothing is rendered inside the call: the
+    /// shot's view is drawn by the render loop beside the editor's own, and `done` is called on the tick it has converged
+    /// or reached its bound (lastScreenshotAtRest says which) - with a null image when there is none to take or the world
+    /// closes first. The pose, the lens and the grade are the call's.
+    /// takeScreenshot above renders its frames inside the call: for a run that owns the render loop, where nothing ticks.
+    virtual void requestScreenshot(int width, int height, ScreenshotGrade grade, std::function<void(const QImage &)> done) {
+        done(takeScreenshot(width, height, grade));
+    }
+    /// THE LAST SCREENSHOT'S WAIT (PHOTON-7 stage 10): the frames drawn for it before its readback (-1: none asked),
+    /// and whether its view had converged (ViewFrames::converged) - false means it stopped at its bound, a picture still
+    /// moving.
     virtual int lastScreenshotSettleFrames() const { return -1; }
     virtual bool lastScreenshotAtRest() const { return true; }
-    /// ...and why it was not ("the settle's cap": the GI still moving at the verb's cap); empty at rest.
+    /// ...and why it was not ("the view's bound"); empty when it had.
     virtual QString lastScreenshotRestReason() const { return QString(); }
     /// THE NEXT PLAIN SCREENSHOT ALSO READS ITS SCENE RADIANCE IN FLOAT
     /// (FOG-ATMO-1 fix round; the engine's View::readPixelsHdr, HDR-READBACK-1):
@@ -702,6 +705,10 @@ public:
         /// THE VIEWPORT's PICTURE HAS CONVERGED (engine ViewFrames::converged), and the frames from a change by which it is due.
         bool converged = true;
         unsigned convergedBound = 0u;
+        /// ...what it still owes (ConvergedStatus::owed: bit 0 the frame, 1 the gather, 2 the reflection, 3 the cards, 4 the far
+        /// probes, 5 the smoothed SMAA), the frames since the last change, and the least visits of a card or a far probe beside the
+        /// visits asked.
+        unsigned convergedOwed = 0u, convergedStill = 0u, convergedVisits = 0u, convergedVisitsAsked = 0u;
         /// THE ARBITER's STAGE (engine GiStatus::settleStage): how many of its four stages rest, in order - 0 the
         /// stores owe, 1 the gather moves, 2 a reflection view does not hold, 3 the screen's filter converges, 4 held
         /// (giAtRest). 4 with no engine, as giAtRest is true.
@@ -974,6 +981,8 @@ public:
             int   historyAge = 0, restFrames = 0, sinceRestart = 0, settleFrames = 0;
             /// the pixels starved of a rest sample at the hold (PHOTON-7 stage 10-3: NO SAMPLE there)
             int   starvedDiffuse = 0, starvedRough = 0;
+            /// the new Photon's errors as shown, relative to the light: the diffuse mean, the reflection, the rough lobe (-1: none yet)
+            float photonSe = -1.0f, photonReflectSe = -1.0f, photonRoughSe = -1.0f;
             /// ...and the LAST SHOT's (the shot-view fold: GatherStatus::shotStarved*); shotValid false = none yet.
             bool  shotValid = false;
             int   shotStarvedDiffuse = 0, shotStarvedRough = 0;

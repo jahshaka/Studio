@@ -221,6 +221,13 @@ void EnginePlayerView::playScene()
 }
 void EnginePlayerView::stopScene()      { mScene->stop(); }
 
+void EnginePlayerView::requestPlayerScreenshot(int width, int height, int grade, std::function<void(const QImage &)> done)
+{
+    adoptEditorScene(true);
+    if (view()) mScene->attach(view());
+    mScene->requestScreenshot(width, height, grade, EngineHost::instance().pictures(), std::move(done));
+}
+
 QImage EnginePlayerView::takePlayerScreenshot(int width, int height, int grade)
 {
     adoptEditorScene(true);     // a script is asking the player for a picture

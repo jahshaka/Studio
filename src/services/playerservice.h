@@ -126,6 +126,8 @@ public:
     /// Offscreen readback of the PLAYER's scene through the player's camera.
     /// `grade` is IEditorViewport::ScreenshotGrade as an int.
     QImage screenshot(int width, int height, int grade);
+    /// The same picture, delivered later by the render loop (IEditorViewport::requestScreenshot).
+    void requestScreenshot(int width, int height, int grade, std::function<void(const QImage &)> done);
     /// Deterministic stepping of the player (editor.frame's shape). False
     /// when the player has no on-screen view to render into yet.
     bool stepFrames(int n, float dt);

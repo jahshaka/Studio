@@ -27,6 +27,7 @@ For more information see the LICENSE file
 
 #include "data/database/database.h"
 #include "data/project.h"
+#include "scripting/modules/shotwait.h"
 #include "scripting/scriptengine.h"
 #include "services/engineerrorpump.h"
 #include "services/framemonitor.h"
@@ -746,7 +747,7 @@ QJsonObject McpTools::screenshot(const QJsonObject &args)
                 .arg(QString::fromUtf8(quoted))
                 .arg(width).arg(height)
                 .arg(playerPostFx ? QStringLiteral("scene") : QStringLiteral("plain"));
-        const ScriptResult shot = mEngine->evaluate(expr, QStringLiteral("<screenshot>"), false);
+        const ScriptResult shot = mEngine->evaluate(expr, QStringLiteral("<screenshot>"), false, 0, ScriptRunPolicy::Live);
         if (!shot.ok)
             return textResult(QStringLiteral("screenshot: %1").arg(shot.error), true);
         QFile png(file);
@@ -802,7 +803,7 @@ QJsonObject McpTools::screenshot(const QJsonObject &args)
         // The deterministic frame FIRST: a socketed camera is placed by the
         // mirror's socket pass, which only runs inside a sync.
         host.viewport->renderFrames(2);
-        const ScriptResult shot = mEngine->evaluate(expr, QStringLiteral("<screenshot>"), false);
+        const ScriptResult shot = mEngine->evaluate(expr, QStringLiteral("<screenshot>"), false, 0, ScriptRunPolicy::Live);
         if (!shot.ok)
             return textResult(QStringLiteral("screenshot: %1").arg(shot.error), true);
         QFile png(file);
@@ -849,8 +850,6 @@ QJsonObject McpTools::screenshot(const QJsonObject &args)
         return textResult(QStringLiteral("screenshot: %1").arg(poseResult.error), true);
     const QJsonObject pose = QJsonDocument::fromVariant(poseResult.value).object();
 
-    // Deterministic frame: document -> engine sync + render before reading pixels
-    // (the editor.frame(n) pattern of the headless suites).
     // postFx: with the scene's post chain on, the shot looks like the viewport
     // (tonemapped, bloomed, anti-aliased) instead of like a neutral thumbnail.
     // Default TRUE here, unlike editor.screenshot: this tool exists so a human
@@ -865,10 +864,13 @@ QJsonObject McpTools::screenshot(const QJsonObject &args)
     // (false is still the exact readback) because that is what the tool's
     // schema documents.
     const bool postFx = args.value(QLatin1String("postFx")).toBool(true);
-    host.viewport->renderFrames(2);
-    const QImage img = host.viewport->takeScreenshot(
-        width, height, postFx ? IEditorViewport::ScreenshotGrade::Scene
-                              : IEditorViewport::ScreenshotGrade::Plain);
+    const IEditorViewport::ScreenshotGrade grade =
+        postFx ? IEditorViewport::ScreenshotGrade::Scene : IEditorViewport::ScreenshotGrade::Plain;
+    const QImage img = scriptmod::shotPicture(
+        [&] { return host.viewport->takeScreenshot(width, height, grade); },
+        [&](std::function<void(const QImage &)> done) {
+            host.viewport->requestScreenshot(width, height, grade, std::move(done));
+        });
     if (img.isNull())
         return textResult(QStringLiteral("screenshot: the viewport returned no image"), true);
 

@@ -144,8 +144,6 @@ QImage EnginePreviewScene::renderOffscreen(const char *tag, int width, int heigh
                                              unsigned(width), unsigned(height), background, OffscreenContract::StillPicture,
                                              TargetFormat::Rgba8Unorm, PictureHistory::SingleShot);
     if (!shot) return QImage();
-    // A STORED SNAPSHOT: a still picture (View::setOffscreenContract) — it
-    // gathers where the preview's scene does and settles below.
     // Nothing attached yet (the widget was never shown): the shot View is the
     // FIRST View, which is what lets the Scene be created (ORDER MATTERS).
     const bool temporary = !mScene;
@@ -162,12 +160,10 @@ QImage EnginePreviewScene::renderOffscreen(const char *tag, int width, int heigh
     // The editor does not pay for a preview snapshot (fps audit F5) — see
     // bridge/offscreenrenderscope.h.
     OffscreenRenderScope quiet(engine.get());
-    // THE PICTURE SERVICE (U3 stage 3): the still picture's settle, two frames plus whatever the texture
-    // load-request counter still owes, the readback — one request (bridge/stableoffscreenrender.h).
+    // Two frames plus whatever the texture load-request counter still owes, then the readback
+    // (bridge/stableoffscreenrender.h): a preview's scene gathers no light, so its picture has nothing to wait for.
     QImage result;
-    takePicture(engine.get(), PictureRequest::stillPicture(mScene, shot), [&](Picture &&p) {
-        if (p.ok) result = toQImage(p.rgba);
-    });
+    if (const Picture p = takePicture(engine.get(), PictureRequest{ shot }); p.ok) result = toQImage(p.rgba);
     shot->setScene(nullptr);
     mView = previousView == shot ? nullptr : previousView;
     engine->destroyView(shot);

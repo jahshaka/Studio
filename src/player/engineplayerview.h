@@ -48,6 +48,7 @@ public:
     void stopScene() override;
     bool isPlayerActive() const override { return mActive; }
     QImage takePlayerScreenshot(int width, int height, int grade) override;
+    void requestPlayerScreenshot(int width, int height, int grade, std::function<void(const QImage &)> done) override;
     QVariantMap playerCameraReport() const override;
     bool stepPlayerFrames(int n, float dt) override;
     bool canBeginPlayerVr(QString *why) const override;

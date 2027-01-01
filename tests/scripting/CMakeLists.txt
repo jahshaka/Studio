@@ -1120,6 +1120,22 @@ set_tests_properties(picture.advances_nothing PROPERTIES
     FIXTURES_REQUIRED pictureAdvancesNothingHome
     LABELS "scripting" TIMEOUT 60)
 
+# editor.shot_no_wait (P5 commit 5; shot_no_wait.py says the laws): the shot is delivered later, the editor draws every tick
+# meanwhile, and the picture is the converged one. Two runs of one script. FRAMES: the script's own, 1,650 a run (the bound of
+# its four objects' cards and far probes); 29 s.
+set(_snwHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-shot_no_wait)
+jah_fresh_home_fixture(editor.shot_no_wait.fresh_home shotNoWaitHome "${_snwHome}" WARM LABELS "scripting")
+file(MAKE_DIRECTORY ${_snwHome}/run)
+jah_gpu_row(editor.shot_no_wait WARM_HOME "${_snwHome}" CLASS app TIER epic NEEDS photon TEST_WINDOW FRAMES 3300
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/shot_no_wait.sh $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${_snwHome}/run/work
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/shot_no_wait.js
+    WORKING_DIRECTORY ${_snwHome}/run)
+set_tests_properties(editor.shot_no_wait PROPERTIES
+    ENVIRONMENT "HOME=${_snwHome};JAHSHAKA_DATA_ROOT=${_snwHome}/.local/share/Jahshaka"
+    FIXTURES_REQUIRED shotNoWaitHome
+    LABELS "scripting" TIMEOUT 60)
+jah_builds(none ROWS editor.shot_no_wait)   # (the app, its command's binary, alone)
+
 # WHAT EACH SCRIPT ROW HERE NEEDS BUILT beyond the binary on its command line (jah_builds, tests/CMakeLists.txt): nothing.
 jah_builds(none ROWS scripting.e2e.clip_ref scripting.e2e.tex_ref scripting.e2e.clipboard_budget)
 

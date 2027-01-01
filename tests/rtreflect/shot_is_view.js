@@ -5,8 +5,8 @@
 // are written there). The harness scene: an empty project, the sun, a matte floor, a polished mirror panel (metallic 1,
 // roughness 0) under the realistic sky and two matte objects beside it whose reflected silhouettes are the edges the
 // sharpness law reads.
-// Prints one line `SHOTVIEW {...}`: the sizes, the settle counts, the shot's own reflection rest (the shot-view fold) and
-// the mirror's pixels on a 4 px grid (the viewport's own pick, editor.dropTargetAt).
+// Prints one line `SHOTVIEW {...}`: the sizes, the frames each waited, the reflection's published error and the mirror's
+// pixels on a 4 px grid (the viewport's own pick, editor.dropTargetAt).
 function must(c, what) { if (!c) throw new Error(what + " (" + app.lastError() + ")"); }
 var g = project.create(project.nextFreeName("shot-is-view"), { template: "empty" });
 must(g && g.length >= 10, "project.create");
@@ -27,27 +27,23 @@ must(red && material.set(red, { baseColor: "#c01818", roughness: 0.8, metallic: 
 var green = scene.addPrimitive("sphere", { position: { x: 1.2, y: 0.6, z: 1.6 }, scale: { x: 1.2, y: 1.2, z: 1.2 } });
 must(green && material.set(green, { baseColor: "#18a028", roughness: 0.8, metallic: 0.0 }), "the green ball");
 editor.setCamera({ position: { x: -3.0, y: 1.6, z: 3.0 }, lookAt: { x: 0.3, y: 1.2, z: -2.0 } });
-// THE VIEWPORT SETTLED: at least one editor frame drawn before the predicate is read (the published state is the last
-// frame's, whichever view drew it), then frames until the arbiter holds (giAtRest, settleStage 4).
-var vf = 0;
-for (; vf < 2000; ++vf) {
-    editor.frame(1);
-    var st = world.giStatus();
-    if (vf > 0 && st.giAtRest && st.settleStage === 4) break;
-}
-var held = world.giStatus();
-must(held.giAtRest && held.settleStage === 4, "the viewport did not settle in 2000 frames (stage " + held.settleStage + ")");
+// THE NEW PHOTON is taken where the light is built: arm it, a frame, then the GI off and on.
+must(engine.arm("photon.module", 1) === 1, "the arm photon.module");
+// (the two pictures read one store of light, so the row needs it still, not at its limit: at 150 of the room's 305 visits
+// 255 ^ -(150 / 305) = 6.6 % of the bounced light is owed and a visit moves 1.8 % of that, 0.12 % in the shot's frames)
+must(engine.arm("converged.visits", 150) === 150, "the arm converged.visits");
+editor.frame(1);
+must(world.gi({ mode: "off" }), "the GI off");
+editor.frame(2);
+must(world.gi({ mode: "vct" }), "the GI on");
+// THE VIEWPORT CONVERGED, by its published bound (600 frames while none is published yet)
+var vf = 0, held;
+do { editor.frame(1); ++vf; held = world.giStatus(); } while (!held.converged && vf < Math.max(held.convergedBound, 600));
+must(held.converged, "the viewport did not converge by its bound, " + held.convergedBound + " frames: it owes " + JSON.stringify(held.convergedOwes) + "; the cards " + JSON.stringify(held.cards).substr(0, 900));
 var pf = editor.presentedFrame("view.png", { helpers: false });
 must(pf && pf.width > 0, "editor.presentedFrame");
 var shot = editor.screenshot("shot.png", pf.width, pf.height, [], "scene");
 must(shot && shot.width === pf.width && shot.height === pf.height, "editor.screenshot at the view's size");
-// THE SHOT-VIEW FOLD is read when the shot's view is destroyed, the device having finished its frame - editor frames
-// later (RayQueryStatus::reflectShotValid; this process's first shot: false until then; at most the frames in flight).
-var rq = world.giStatus().rayQuery;
-for (var k = 0; k < 8 && !rq.reflectShotValid; ++k) {
-    editor.frame(1);
-    rq = world.giStatus().rayQuery;
-}
 var pts = [];
 for (var y = 2; y < pf.height; y += 4)
     for (var x = 2; x < pf.width; x += 4) {
@@ -55,7 +51,5 @@ for (var y = 2; y < pf.height; y += 4)
         if (p && p.id === mirror) pts.push([x, y]);
     }
 console.log("SHOTVIEW " + JSON.stringify({ w: pf.width, h: pf.height, viewSettle: vf, shotSettle: shot.settleFrames,
-                                           shotAtRest: shot.atRest, shotValid: rq.reflectShotValid,
-                                           shotRest: rq.reflectShotRestFrames,
-                                           shotHeld: rq.reflectShotHeld, mirror: pts }));
+                                           shotConverged: shot.atRest, se: held.gather.photonReflectSe, mirror: pts }));
 app.quit({ discard: true });

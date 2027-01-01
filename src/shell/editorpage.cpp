@@ -21,6 +21,7 @@ For more information see the LICENSE file
 #include <QLayout>
 #include <QMainWindow>
 #include <QMenu>
+#include <QPointer>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QToolButton>
@@ -74,7 +75,7 @@ void EditorPage::build(const Deps &deps)
     auto container = new QWidget;
     auto containerLayout = new QVBoxLayout;
 
-    auto screenShotBtn = new QPushButton;
+    auto screenShotBtn = mScreenshotBtn = new QPushButton;
     screenShotBtn->setToolTip(tr("Photograph the viewport at 1920x1080 — this camera, this lens, "
                                  "and the world's own settings (global illumination, reflections, "
                                  "ambient occlusion, bloom, anti-aliasing, the looks stack and the "
@@ -643,14 +644,24 @@ void EditorPage::takeScreenshot()
     // named here rather than left to the viewport's default because the default
     // door is the THUMBNAIL grade, the selftest's, which must stay cheap. See
     // IEditorViewport::ScreenshotGrade for what each answer is a picture of.
-    auto img = sceneView->takeScreenshot(1920, 1080,
-                                         IEditorViewport::ScreenshotGrade::Scene);
-    ScreenshotWidget screenshotWidget;
-    screenshotWidget.setMaximumWidth(1280);
-    screenshotWidget.setMaximumHeight(720);
-    screenshotWidget.layout()->setSizeConstraint(QLayout::SetNoConstraint);
-    screenshotWidget.setImage(img);
-    screenshotWidget.exec();
+    // The picture arrives a moment later, converged, and the editor goes on meanwhile; the button answers again then.
+    mScreenshotBtn->setEnabled(false);
+    const QPointer<EditorPage> self(this);
+    sceneView->requestScreenshot(1920, 1080, IEditorViewport::ScreenshotGrade::Scene, [self](const QImage &img) {
+        if (!self) return;
+        // (queued: it is delivered from inside a driver tick, and the dialog runs its own event loop)
+        QMetaObject::invokeMethod(self.data(), [self, img] {
+            if (!self) return;
+            self->mScreenshotBtn->setEnabled(true);
+            if (img.isNull()) return;   // the world closed first
+            ScreenshotWidget screenshotWidget;
+            screenshotWidget.setMaximumWidth(1280);
+            screenshotWidget.setMaximumHeight(720);
+            screenshotWidget.layout()->setSizeConstraint(QLayout::SetNoConstraint);
+            screenshotWidget.setImage(img);
+            screenshotWidget.exec();
+        }, Qt::QueuedConnection);
+    });
 }
 
 void EditorPage::onPlaySceneButton()

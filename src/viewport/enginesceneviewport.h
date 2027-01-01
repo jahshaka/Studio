@@ -235,7 +235,7 @@ public:
     QImage capturePresentedFramePair(QImage *presented) override;
     void cancelPresentedFrame() override;
     QImage takeScreenshot(int width, int height, ScreenshotGrade grade) override;
-    void settleGiBeforeNextScreenshot(int maxFrames) override { mShotSettleFrames = maxFrames; }
+    void requestScreenshot(int width, int height, ScreenshotGrade grade, std::function<void(const QImage &)> done) override;
     int lastScreenshotSettleFrames() const override { return mLastShotSettleFrames; }
     bool lastScreenshotAtRest() const override { return mLastShotAtRest; }
     QString lastScreenshotRestReason() const override { return mLastShotRestReason; }
@@ -700,9 +700,13 @@ private:
     /// Answers the pending requests once the view's capture is ready — at every
     /// tick (`wait` false) and from settlePresentedFrame (`wait` true).
     void pollPresentedFrame(bool wait);
-    /// settleGiBeforeNextScreenshot's cap, consumed by the next takeScreenshot.
-    int mShotSettleFrames = 0;
-    /// ...and the last shot's settle: its frames (-1 none) and whether it ended at rest (lastScreenshotSettleFrames).
+    /// The two forms of a shot share these: its view, its part of the frame (answers whether that changes the GI's
+    /// configuration), and what its picture says.
+    jahshaka::engine::View *openShotView(int width, int height, ScreenshotGrade grade);
+    bool pushShotView(jahshaka::engine::View *shot, ScreenshotGrade grade, bool wantRadiance);
+    QImage finishShot(struct Picture &&p);
+    bool takeRadianceAsk(ScreenshotGrade grade);   ///< readRadianceWithNextScreenshot's request, one shot's
+    /// The last shot's wait: its frames (-1 none) and whether it ended converged (lastScreenshotSettleFrames).
     int mLastShotSettleFrames = -1;
     bool mLastShotAtRest = true;
     QString mLastShotRestReason;   ///< lastScreenshotRestReason

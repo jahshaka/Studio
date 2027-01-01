@@ -27,6 +27,7 @@ For more information see the LICENSE file
 // contract every other service in this layer has.
 
 #include <QImage>
+#include <functional>
 #include <QString>
 #include <QVariantMap>
 
@@ -56,6 +57,8 @@ public:
     /// Null QImage when the player has no engine scene or no camera.
     /// `grade` is IEditorViewport::ScreenshotGrade as an int.
     virtual QImage takePlayerScreenshot(int width, int height, int grade) = 0;
+    /// The same picture, delivered later by the render loop (IEditorViewport::requestScreenshot).
+    virtual void requestPlayerScreenshot(int width, int height, int grade, std::function<void(const QImage &)> done) = 0;
 
     /// WHERE THE PLAYER IS LOOKING FROM, and through what (PLAYER-SPAWN-1).
     /// The camera the player RENDERS through — the scene's armed camera while

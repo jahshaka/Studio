@@ -231,6 +231,12 @@ QImage PlayerService::screenshot(int width, int height, int grade)
     return mHost->takePlayerScreenshot(width, height, grade);
 }
 
+void PlayerService::requestScreenshot(int width, int height, int grade, std::function<void(const QImage &)> done)
+{
+    if (!mHost) { done(QImage()); return; }
+    mHost->requestPlayerScreenshot(width, height, grade, std::move(done));
+}
+
 bool PlayerService::stepFrames(int n, float dt)
 {
     return mHost && mHost->stepPlayerFrames(n, dt);

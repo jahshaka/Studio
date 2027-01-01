@@ -275,10 +275,6 @@ bool EngineThumbnailRenderer::ensureResources(QSize size)
             return false;
         }
         own->setEnabled(false);
-        // A THUMBNAIL IS A STILL PICTURE (View::setOffscreenContract): it
-        // gathers where its studio scene does and the render settles on
-        // giAtRest (bridge/stableoffscreenrender.h), so a stored tile is never
-        // the gather's raw first frames.
         adoptView(own);
     }
     if (!engineScene() && !attach(view())) {
@@ -519,13 +515,10 @@ QImage EngineThumbnailRenderer::render(iris::ScenePtr document, iris::CameraNode
     // are streamed since P2, so "two frames" alone is no longer a guarantee that
     // everything the thumbnail draws is resident — see bridge/
     // stableoffscreenrender.h for upstream's recipe and why the minimum stays 2.
-    // THE PICTURE SERVICE (U3 stage 3): the still picture's settle, the stable frames, the readback — one request.
-    Image img;
-    bool ok = false;
-    takePicture(engine.get(), PictureRequest::stillPicture(view()->scene(), view()), [&](Picture &&p) {
-        ok = p.ok;
-        img = std::move(p.rgba);
-    });
+    // The studio gathers no light, so a tile has nothing to wait for.
+    const Picture pic = takePicture(engine.get(), PictureRequest{ view() });
+    const bool ok = pic.ok;
+    const Image &img = pic.rgba;
     view()->setEnabled(false);
 
     // Nothing leaks across requests: the SUBJECT comes off the studio document

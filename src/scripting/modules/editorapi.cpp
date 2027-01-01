@@ -30,6 +30,7 @@ For more information see the LICENSE file
 #include <cmath>
 
 #include "scripting/modules/moduleshared.h"
+#include "scripting/modules/shotwait.h"
 #include "services/shortcutregistry.h"
 #include "services/selectioncost.h"
 #include "viewport/gizmomode.h"
@@ -932,7 +933,7 @@ QVector<VerbInfo> EditorApi::verbs() const
           Needs::Engine },
         { "screenshot", "editor.screenshot(path, w=256, h=256, probes=[], grade=\"plain\", {radiance}) -> {path, width, height, grade, encoding, center:{r,g,b}, settleFrames, atRest, atRestReason, probes:[{x,y,r,g,b,radiance?,light?}]}",
           "Offscreen render of the editor scene to a PNG; returns the centre pixel, plus the pixel at each probe point ({x,y} in normalized 0..1 image coordinates), so scripts can assert on colours. Headless-safe. "
-          "A SCREENSHOT IS THE PICTURE AT REST: before the editor camera's shot the verb renders frames OFFSCREEN - nothing is presented, the document's clock does not move - until world.giStatus().giAtRest is true - the scene HELD: no GI rebuild, settle or irradiance-field refinement owed, the surface cache's rest decision and its card relights done, the gather and every reflection view held (every texel stopped) and the screen's smoothed AA converged (the owner's screenshot rule, hold still, settle, capture) - at most 2000 frames, so two shots of a still scene are the same picture; `settleFrames` says how many it rendered, `atRest` whether it ended at rest (`atRestReason`: \"the settle's cap\" when it stopped at its cap, empty at rest) (false: it stopped at the cap, a picture of GI still moving).A scene with something moving every frame (an animation, a socket rider, a physics body) never comes to rest: where the screen-probe gather runs, its shot is taken once the gather's history has settled (16 frames after its last restart) and shows that settled history, which is NOT byte-stable from one shot to the next by nature. "
+          "A SCREENSHOT IS THE CONVERGED PICTURE: the shot's own offscreen view is drawn until its light has converged, at most its published bound; `settleFrames` says how many frames that took, `atRest` whether it had converged (`atRestReason`: \"the view's bound\" when it had not: what stood then is the picture). THE EDITOR GOES ON DRAWING WHILE IT WAITS: the render loop draws the shot beside the viewport and the verb returns when the picture is delivered; the pose, the lens and the grade are the call's. In a run that owns the render loop (`--script`, or a script with live feedback off) the frames are drawn inside the call instead and the document's clock does not move. A scene with something moving every frame (an animation, a socket rider, a physics body) never comes to rest: where the screen-probe gather runs, its shot is taken once the gather's history has settled (16 frames after its last restart) and shows that settled history, which is NOT byte-stable from one shot to the next by nature. "
           "`grade` says HOW THE SHOT IS DEVELOPED, and the default is deliberately the dullest answer, because this verb is a measuring instrument: "
           "\"plain\" (also spelled \"raw\", or false) is NO POST-PROCESSING AT ALL — 1x MSAA, linear radiance clipped to 8 bits, the same pixels on every machine and in every frame. This is the picture the pixel suites assert and what this verb has always returned. IT CARRIES NO SCREEN-SPACE REFLECTIONS, NO AMBIENT OCCLUSION, NO BLOOM, NO SMAA AND NO TONEMAP, BY DESIGN, and that is worth knowing before using this verb to diagnose a picture: two plain shots taken with reflections on and off are bit-identical, which says nothing about the renderer (a 2026-09-15 diagnosis read exactly that as \"screenshots have lost SSR\"). Ask for \"scene\" when the question is about what the user sees. "
           "\"tonemap\" is the THUMBNAIL picture: the deterministic filmic grade only (the scene's exposure as a constant; no bloom, no ambient occlusion, no SMAA, no reflections), so a bright scene does not clip to white and a sweep of hundreds stays cheap. "
@@ -3225,20 +3226,6 @@ QVariantMap EditorApi::screenshot(const QString &path, int width, int height,
         }
     }
 
-    // A SCREENSHOT IS THE EDITOR'S PICTURE AT REST (PHOTON-FIELD-ROTATE-1; the
-    // product rule): GI that still owes work - a rebuild, a settle injection, the
-    // irradiance field's refinement passes - would photograph a picture that is
-    // still moving, and two shots of one still scene would differ. Frames are
-    // stepped at dt 0 (the document's clock does not move: animation, physics and
-    // particles stay at the instant the script asked for) until the ONE settle
-    // predicate, world.giStatus().giAtRest, holds - bounded, because a scene whose
-    // lights move every frame never comes to rest.
-    //
-    // THE SETTLE PRESENTS NOTHING (round 4; perf.offscreen_isolation's rule - a
-    // readback presents no editor frame): the viewport renders the settle frames
-    // OFFSCREEN, through the shot's own view with the on-screen views quiet, and
-    // the scene's GI advances through that view (IEditorViewport::
-    // settleGiBeforeNextScreenshot). No frame moves the document's clock.
     // THE RADIANCE DOOR (options.radiance, FOG-ATMO-1 fix round): the plain
     // grade's probes ALSO read the scene radiance in float — the value before the
     // 8-bit store — for a measurement that lives inside one code of the bytes.
@@ -3259,19 +3246,16 @@ QVariantMap EditorApi::screenshot(const QString &path, int width, int height,
     }
     if (radiance) host.viewport->readRadianceWithNextScreenshot();
 
-    if (!playerHasTheScreen()) {
-        static const int kScreenshotSettleFrames = 2000;
-        host.viewport->settleGiBeforeNextScreenshot(kScreenshotSettleFrames);
-    }
-
     // The player page owns the screen: photograph IT, through the player's own
     // camera and with the editor's furniture masked out (playerHasTheScreen).
-    const QImage img =
-        playerHasTheScreen()
-            ? host.services->player->screenshot(qBound(16, width, 4096),
-                                                qBound(16, height, 4096), int(mode))
-            : host.viewport->takeScreenshot(qBound(16, width, 4096),
-                                            qBound(16, height, 4096), mode);
+    const bool player = playerHasTheScreen();
+    const int w = qBound(16, width, 4096), h = qBound(16, height, 4096);
+    const QImage img = shotPicture(
+        [&] { return player ? host.services->player->screenshot(w, h, int(mode)) : host.viewport->takeScreenshot(w, h, mode); },
+        [&](std::function<void(const QImage &)> done) {
+            if (player) host.services->player->requestScreenshot(w, h, int(mode), std::move(done));
+            else host.viewport->requestScreenshot(w, h, mode, std::move(done));
+        });
     if (img.isNull()) { fail("editor.screenshot: the viewport returned no image"); return out; }
 
     QFileInfo info(path);
@@ -3294,9 +3278,9 @@ QVariantMap EditorApi::screenshot(const QString &path, int width, int height,
     out["width"] = img.width();
     out["height"] = img.height();
     out["center"] = QVariantMap{ { "r", center.red() }, { "g", center.green() }, { "b", center.blue() } };
-    // THE SETTLE'S REPORT (PHOTON-7 stage 10): the frames it rendered before the readback, and whether it ended AT REST
-    // (false: it stopped at its cap - a picture of GI still moving)
-    if (!playerHasTheScreen()) {
+    // THE WAIT'S REPORT (PHOTON-7 stage 10): the frames drawn for it before the readback, and whether its view had
+    // converged (false: it stopped at the view's bound - a picture still moving)
+    if (!player) {
         out["settleFrames"] = host.viewport->lastScreenshotSettleFrames();
         out["atRest"] = host.viewport->lastScreenshotAtRest();
         out["atRestReason"] = host.viewport->lastScreenshotRestReason();

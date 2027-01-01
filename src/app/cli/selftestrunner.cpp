@@ -93,14 +93,6 @@ QString taggedPath(const QString &outPng, const QString &tag)
            + (suffix.isEmpty() ? QStringLiteral("png") : suffix);
 }
 
-/// THE SHOT WAITS FOR THE GATHER'S SETTLED HISTORY (PHOTON-GATHER-1d). A shot is
-/// its own offscreen view, and where the screen-probe gather runs that view has a
-/// pixel history of its own that starts young — a two-frame shot would photograph
-/// the raw estimate. So, exactly where the gather runs, the shot settles through
-/// its own view until it has converged (ViewFrames::converged),
-/// as editor.screenshot does. Where it does not run nothing is rendered and the
-/// shot is the one it always was — which is what keeps the gather-off arm's four
-/// lines byte-identical to the pre-gather picture.
 /// THE SHOT'S SETTLE, SAID (PHOTON-7 stage 10, the giAtRest contract): how many frames the last shot rendered before
 /// its readback and whether it ended AT REST - a settle that stopped at its cap photographed GI still moving, and fails
 /// the selftest (a cap is never the way out).
@@ -114,16 +106,6 @@ bool reportShotSettle(MainWindow &window, const char *pose)
     if (!atRest)
         std::fprintf(stderr, "engine-selftest: %s's shot settled to its cap, not to rest (%d frames)\n", pose, frames);
     return atRest;
-}
-
-void settleShotIfGathering(MainWindow &window)
-{
-    ScriptEngine *host = window.scripting();
-    if (!host) return;
-    const ScriptResult r =
-        host->evaluate(QStringLiteral("world.giStatus().gather.running === true"),
-                       QStringLiteral("selftest-gather-running"), true, 0, ScriptRunPolicy::Off);
-    if (r.ok && r.value.toBool()) window.viewport()->settleGiBeforeNextScreenshot(2000);
 }
 
 // ---------------------------------------------------------------------------
@@ -455,7 +437,6 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
                      widgetAfterSecond.width(), widgetAfterSecond.height());
     #endif
 
-        settleShotIfGathering(window);
         QImage img = window.viewport()->takeScreenshot(256, 256);
         if (img.isNull()) {
             std::fprintf(stderr, "engine-selftest: takeScreenshot returned a null image after %lld ms\n",
@@ -548,7 +529,6 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
         }
         std::fprintf(stderr, "engine-selftest: pose 2's GI at rest after %d frames\n", restFrames);
         app.processEvents();
-        settleShotIfGathering(window);
         QImage img2 = window.viewport()->takeScreenshot(256, 256);
         if (img2.isNull() || !img2.save(pose2Png, "PNG")) {
             std::fprintf(stderr, "engine-selftest: could not take or save the second pose (%s)\n",
@@ -725,7 +705,6 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
         // which is a temporal filter's state, and a fence may not depend on one.
         // Viewport is deterministic by construction (`resetExposureHistory`).
         const QString b1Png = taggedPath(outPng, QStringLiteral("B1"));
-        settleShotIfGathering(window);
         QImage imgB1 = window.viewport()->takeScreenshot(256, 256,
                                                          IEditorViewport::ScreenshotGrade::Viewport);
         if (imgB1.isNull() || !imgB1.save(b1Png, "PNG")) {
