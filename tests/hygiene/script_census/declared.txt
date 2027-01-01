@@ -46,3 +46,5 @@ Scene::materialTableParity the material table's test-only parity door (PHOTON-S1
 Scene::hitMaterials the table at a hit's test-only door (PHOTON-REBUILD P3, gi.hit_reads_table): one ray a question through the scene's structure, its hit's material as the new module's rays decode it - for a C++ fixture to compare with the host's decode; no effect of its own for a script to drive
 Scene::materialSetterSchedules the material table's test-only door for the fork's permutation setters (PHOTON-S1 d, engine.material_table_frame): it calls one of Ogre's setters on a datablock directly and reads PBS's dirty list - a C++ fixture's proof of the fork commit; no effect a script needs (a material is edited through setPbrMaterial)
 Engine::objectCounts a test-only census of the engine's live objects (test_engine.cpp, test_staging_race.cpp): no script reads it
+Scene::attachSkinnedMesh the document's: an imported rig is attached by the scene's mirror; the engine's fixtures build a bare one
+Scene::setBonePoses the document's: a clip or an avatar poses a rig through the scene's mirror; the engine's fixtures pose a bare one

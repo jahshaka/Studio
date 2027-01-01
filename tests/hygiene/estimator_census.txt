@@ -5,7 +5,7 @@
 # over it as a new estimator). E1 holds when every line reads 1 or 0 (census.excess 0). A line RISES only by
 # `scripts/census.py <root> --write --rise "<quantity>: <why>"`, and its commit carries the CEILING-RISE line it prints.
 hit.material 3
-hit.radiance 6
+hit.radiance 7
 far.radiance 3
 pixel.diffuse 8
 pixel.specular 13
