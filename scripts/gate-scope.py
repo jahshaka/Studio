@@ -95,6 +95,7 @@ ENGINE_SUBSYSTEMS = [
     # shadows: the shadow node, the casters, the sun contact
     (r"Shadow|SunContact|rq_sun_contact", ["shadow", "lights"], "shadows"),
     (r"src/OgreLights\.cpp$", ["lights", "shadow"], "the lights"),
+    (r"src/ForwardPlus\.(cpp|h)$", ["lights", "gi"], "the clustered lights' grid"),
     # sky: the atmosphere, the clouds, the sun disc, the sky capture, height fog
     (r"Sky|Atmosphere|Atmo|Cloud|SunDisc|Fog", ["sky", "cloud_2d"], "the sky (atmosphere, clouds, sun disc, fog)"),
     (r"Particle", ["particles"], "particles"),

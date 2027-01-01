@@ -35,12 +35,6 @@ mCascadeVoxelLod
 mDragMoverGestures
 mDragMovers
 mDragSettleOwed
-mFwdPlusBounds
-mFwdPlusBoundsEpoch
-mFwdPlusBoundsValid
-mFwdPlusMax
-mFwdPlusMin
-mFwdPlusTick
 mGeomSig
 mGeomSigEpoch
 mGeomSigMode

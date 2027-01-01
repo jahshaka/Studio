@@ -57,7 +57,7 @@ from webgpu_census import strip  # noqa: E402  (the one comment stripper; its ca
 ENGINE = os.path.join("irisgl", "engine")
 SEAM = "src/rayquery/include/jah_rq.glsl"
 ALPHA = "src/rayquery/include/jah_rq_alpha.glsl"
-MIRROR = "src/ScreenProbeGather.h"
+MIRROR = "src/photon/PhotonHost.h"
 SRC_EXTS = (".comp", ".glsl", ".vert", ".frag")
 MEDIA_EXTS = (".glsl", ".any")
 PROCEED = re.compile(r"\bjahRqProceed\s*\(")
