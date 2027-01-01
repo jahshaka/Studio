@@ -19,6 +19,9 @@
 #   (4) every other `jahRayOrigin(` call is in a file of CACHE (a ray that starts on a HIT or a stored CACHE point, on
 #       level 0 or at its stored bound - jah_ray_origin.glsl's own cases): a new file calling it is RED until it is put
 #       in VIEW or CACHE with its reason - nobody builds a ray origin without saying which kind of point it starts on.
+#   (5) THE NEW MODULE (rayquery/photon/): LINE_HEADER defines jahRayLineStart( once, RAY's photonStart( is its one caller, and
+#       every job that sends photonRay( is in LINE (it starts on a surface: photonStart() or in FREE (it starts in free space, or
+#       on a point its record holds already lifted) - and calls no lifted form itself.
 # A NEGATIVE CONTROL runs first: the lamp ray with the bare form, an unlisted caller, a view file that lost the call and
 # a shared function without the drawn term (each red), and the lawful shape (green).
 #
@@ -50,9 +53,22 @@ CACHE = {   # a ray from a hit (on level 0) or a stored cache point (its stored 
     "src/rayquery/rq_voxel_sides.comp": "a voxel side's stored point",
     "src/rayquery/rq_card_movers.comp": "a card texel's captured point",
     "src/rayquery/rq_card_gather.comp": "a card texel's captured point",
-    "src/rayquery/photon/rq_photon_cards.comp": "a card texel's captured point",
-    "src/rayquery/photon/include/jah_photon_ray.glsl": "a gather ray's hit, where a polished surface continues it",
+    "src/rayquery/photon/include/jah_photon_ray.glsl": "the arm rays.originNew at 0, the comparison's other half",
 }
+PHOTON = "src/rayquery/photon/"
+LINE_HEADER = PHOTON + "include/jah_ray_origin_line.glsl"
+RAY = PHOTON + "include/jah_photon_ray.glsl"
+LINE = {   # a ray of the new module that starts on a surface: on its own true line
+    PHOTON + "rq_photon_trace.comp": "the screen's probes (a placed point)",
+    PHOTON + "rq_photon_cards.comp": "a card texel's captured point",
+}
+FREE = {
+    PHOTON + "rq_photon_far.comp": "the far cache's probes (free space)",
+    PHOTON + "rq_photon_glass.comp": "the glass record's point (lifted where it was recorded: the record holds no normal)",
+}
+LINE_START = re.compile(r"\bjahRayLineStart\s*\(")
+PHOTON_START = re.compile(r"\bphotonStart\s*\(")
+PHOTON_RAY = re.compile(r"\bphotonRay\s*\(")
 SRC_EXTS = (".comp", ".glsl")
 MEDIA_EXTS = (".glsl", ".any")
 RAY_ORIGIN = re.compile(r"\bjahRayOrigin\s*\(")
@@ -106,6 +122,22 @@ def judge(root):
             continue
         if RAY_ORIGIN.search(s) and f not in CACHE:
             faults.append(f"(4) {f} calls jahRayOrigin( and is in neither VIEW nor CACHE: say which kind of point it starts on")
+    n = len(re.findall(r"\bJahRayStart\s+jahRayLineStart\s*\(", t.get(LINE_HEADER, "")))
+    if n != 1:
+        faults.append(f"(5) {LINE_HEADER} defines jahRayLineStart {n} times (1 wanted)")
+    callers = sorted(f for f, s in t.items() if f != LINE_HEADER and LINE_START.search(s))
+    if callers != [RAY] or not PHOTON_START.search(t.get(RAY, "")):
+        faults.append(f"(5) jahRayLineStart( is called by {callers}, not by {RAY}'s photonStart( alone")
+    for f in sorted(set(LINE) | set(FREE) | {f for f, s in t.items() if f.startswith(PHOTON) and f.endswith(".comp") and PHOTON_RAY.search(s)}):
+        s = t.get(f)
+        if s is None or not PHOTON_RAY.search(s):
+            faults.append(f"(5) {f} sends no photonRay(: the tables are stale")
+        elif f not in LINE and f not in FREE:
+            faults.append(f"(5) {f} sends photonRay( and is in neither LINE nor FREE: say where its rays start")
+        elif (f in LINE) != bool(PHOTON_START.search(s)) or RAY_ORIGIN.search(s) or VIEW_ORIGIN.search(s):
+            faults.append(f"(5) {f} ({LINE.get(f) or FREE[f]}) does not start its rays by its table's form")
+        else:
+            found.append((f, len(PHOTON_START.findall(s))))
     return faults, found
 
 
@@ -121,6 +153,12 @@ def control():
         base[f] = "vec3 o = jahViewRayOrigin( p, n, d, 0.0, v );\n"
     for f in CACHE:
         base[f] = "vec3 o = jahRayOrigin( p, n, d, 0.0 );\n"
+    base[LINE_HEADER] = "JahRayStart jahRayLineStart( vec3 P ) { return s; }\n"
+    base[RAY] += "JahRayStart photonStart( vec3 P ) { return jahRayLineStart( P ); }\n"
+    for f in LINE:
+        base[f] = "l = photonRay( photonStart( P ), d );\n"
+    for f in FREE:
+        base[f] = "l = photonRay( o, d );\n"
     cases = [
         ("the lawful shape", {}, True),
         ("the lamp ray with the bare form (the defect)",
@@ -131,6 +169,8 @@ def control():
          {ORIGIN: "vec3 jahRayOrigin( vec3 s, vec3 n, float c, float b ) { return s; }\n"
                   "vec3 jahViewRayOrigin( vec3 w, vec3 n, float c, float e, JahViewDrawn d ) { return jahRayOrigin( w, n, c, e ); }\n"},
          False),
+        ("the screen's rays started off their line", {PHOTON + "rq_photon_trace.comp": "l = photonRay( jahRayStartAt( p + n * e ), d );\n"}, False),
+        ("an unlisted ray job of the new module", {PHOTON + "rq_photon_new.comp": "l = photonRay( photonStart( P ), d );\n"}, False),
         ("a bare call inside a comment only (green)",
          {"src/rayquery/rq_reflect.comp": "// jahRayOrigin( p, n, d, 0.0 )\nvec3 o = jahViewRayOrigin( p, n, d, 0.0, v );\n"},
          True),
@@ -163,7 +203,7 @@ def main():
         fails += 1
     faults, found = judge(sys.argv[1])
     for f, n in found:
-        print(f"  view ray: {f} - {n} jahViewRayOrigin( call(s)", flush=True)
+        print(f"  ray: {f} - {n} call(s) of its start", flush=True)
     for x in faults:
         print(f"  FAIL {x}", flush=True)
     fails += len(faults)
