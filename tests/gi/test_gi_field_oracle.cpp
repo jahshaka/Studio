@@ -73,8 +73,8 @@
 // (`marks`: (3), (4)), gi.field_oracle_shells (`shells`: (5), (6)); every bar as written above. And gi.field_oracle_orbit
 // (`orbit`: (7) under the forced orbit - the bounce's write holds' caps, REDS-C2 (5); main's `orbit`).
 #include "jahshaka/engine/Engine.h"
-#include "jahshaka/engine/GiParams.h"
-#include "jahshaka/engine/GiStatus.h"
+#include "jahshaka/engine/Photon.h"
+#include "jahshaka/engine/PhotonStatus.h"
 #include "jahshaka/engine/GiVoxels.h"
 #include "jahshaka/engine/Pictures.h"
 #include "jahshaka/engine/Published.h"

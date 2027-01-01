@@ -22,8 +22,8 @@
 // CONTROL above zero: settleFramesLast >= gather.settleFrames - 1 (the rest's own terms; derived at the check). THE BOUND: each wait stops at 40 x gather.settleFrames + 400 frames and reds if no rest came.
 // A fixture (the engine alone). Counted in frames.
 #include "jahshaka/engine/Engine.h"
-#include "jahshaka/engine/GiParams.h"
-#include "jahshaka/engine/GiStatus.h"
+#include "jahshaka/engine/Photon.h"
+#include "jahshaka/engine/PhotonStatus.h"
 #include "jahshaka/engine/Published.h"
 #include "../../irisgl/tests/support/enginetesthelpers.h"
 

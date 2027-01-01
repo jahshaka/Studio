@@ -8,7 +8,7 @@
 // largest bound at the tiers' share (2 x GiQualityFacts::lightWorkFrames <= 63); (5) the shader's floor and pool take the
 // oldest first: its key is the age, read by its expression (PhotonBrickFeedback_cs.glsl fbAgeBin) - red if it differs; a
 // negative control first.
-// usage: test_feedback_budget_law <PhotonBrickFeedback_cs.glsl> <GiParams.h>
+// usage: test_feedback_budget_law <PhotonBrickFeedback_cs.glsl> <Photon.h>
 #include <cstdio>
 #include <fstream>
 #include <regex>
@@ -30,7 +30,7 @@ static std::string slurp(const char *path)
 
 int main(int argc, char **argv)
 {
-    if (argc < 3) { std::printf("usage: test_feedback_budget_law <feedback glsl> <GiParams.h>\n"); return 2; }
+    if (argc < 3) { std::printf("usage: test_feedback_budget_law <feedback glsl> <Photon.h>\n"); return 2; }
     const std::string fb = slurp(argv[1]);
     check(!fb.empty(), "the shader source read");
     // (5) THE SHADER's KEY: the floor and the pool take the OLDEST first (fbAgeBin, the age word's bits 13-20 to 63).
@@ -95,7 +95,7 @@ int main(int argc, char **argv)
         const std::string gp = slurp(argv[2]);
         if (std::regex_search(gp, m, std::regex("unsigned lightWorkFrames = ([0-9]+)u;"))) lwf = unsigned(std::stoul(m[1]));
     }
-    check(lwf > 0u, "GiQualityFacts' lightWorkFrames read from GiParams.h");
+    check(lwf > 0u, "GiQualityFacts' lightWorkFrames read from Photon.h");
     std::printf("lightWorkFrames %u: the largest bound 2 x %u = %u, the bins order to %u, the age word saturates at %u\n", lwf,
                 lwf, 2u * lwf, bl::kAgeBinMax, bl::kAgeMax);
     check(2u * lwf <= bl::kAgeBinMax && bl::kAgeBinMax <= bl::kAgeMax,

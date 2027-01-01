@@ -56,11 +56,11 @@ import sys
 import tempfile
 
 INC = "irisgl/engine/include/jahshaka/engine"
-ENGINE_INCLUDES = ["Math.h", "Ids.h", "Config.h", "PostFx.h", "Camera.h", "Overlay.h", "Lights.h", "Particles.h", "GiModes.h", "Fwd.h"]
+ENGINE_INCLUDES = ["Math.h", "Ids.h", "Config.h", "PostFx.h", "Camera.h", "Overlay.h", "Lights.h", "Particles.h", "Fwd.h"]
 STUDIO = ("src", "tests", "lab", "tools")
 CXX = (".h", ".hpp", ".cpp", ".mm", ".cc")
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.M)   # ([ \t], never \s: a \s* at ^ eats the newline before)
-REACH = ("GiParams.h", "FrameInput.h", "Monitor.h", "Sky.h", "Fog.h", "Planar.h")   # H6: the heavy headers the split widened
+REACH = ("Photon.h", "FrameInput.h", "Monitor.h", "Sky.h", "Fog.h", "Planar.h")   # H6: the heavy headers the split widened
 TUS = (".cpp", ".mm", ".cc")
 WALKED = TUS + (".h", ".hpp", ".inl", ".inc")
 ROOTS = (".", "src", "irisgl", "irisgl/engine/include", "irisgl/engine/src", "irisgl/engine", "irisgl/core", "irisgl/lab", "tests",
@@ -276,7 +276,7 @@ def selftest():
                                                                             if o != h) if h == "FrameInput.h" else ""))
         for f, text in (("src/x/r.cpp", '#include "jahshaka/engine/FrameInput.h"\n'), ("src/y/b.cpp", '#include "b.h"\n'),
                         ("src/y/b.h", "#pragma once\n#include <jahshaka/engine/Sky.h>\n"),
-                        ("tests/atom/helper.h", '#pragma once\n#include "jahshaka/engine/GiParams.h"\n'),
+                        ("tests/atom/helper.h", '#pragma once\n#include "jahshaka/engine/Photon.h"\n'),
                         ("tests/compute/c.cpp", '#include "helper.h"\n')):
             os.makedirs(os.path.dirname(os.path.join(t, f)), exist_ok=True)
             open(os.path.join(t, f), "w").write(text)
@@ -285,7 +285,7 @@ def selftest():
         open(p_c, "w").write("".join("lines %s %d\nfanout %s %d\n" % (h, n, h, f) for h, (n, f) in sorted(m.items())) +
                              "".join("reach %s %d\n" % (h, len(us)) for h, us in sorted(r.items())))
         base = judge(t)
-        want = {h: 2 if h in ("GiParams.h", "Sky.h") else 1 for h in REACH}
+        want = {h: 2 if h in ("Photon.h", "Sky.h") else 1 for h in REACH}
         check(not base and m["Fwd.h"][1] == 2 and m["Engine.h"][1] == 0 and {h: len(us) for h, us in r.items()} == want,
               "the clean toy passes; Fwd.h's fan-out counts Math.h and Engine.h; H6 reaches by the three routes (%s %s %s)"
               % (base, m.get("Fwd.h"), {h: len(us) for h, us in r.items()}))
@@ -304,8 +304,8 @@ def selftest():
         b, cc, rr, cs = open(p_b).read(), open(p_cc).read(), open(p_r).read(), open(p_c).read()
         arm("a header that named a type now includes FrameInput.h (the split's first form)",
             put(p_b, b + '#include "jahshaka/engine/FrameInput.h"\n'), put(p_b, b), "H6",
-            "GiParams.h reached by 3 source files, its ceiling 2: over")
-        arm("a source file drops its way to GiParams.h", put(p_cc, ""), put(p_cc, cc), "H6", "lower the ceiling to 1")
+            "Photon.h reached by 3 source files, its ceiling 2: over")
+        arm("a source file drops its way to Photon.h", put(p_cc, ""), put(p_cc, cc), "H6", "lower the ceiling to 1")
         arm("a header of REACH without its reach line", put(p_c, cs.replace("reach Fog.h 1\n", "")), put(p_c, cs), "H6",
             "add `reach Fog.h")
         arm("the control: a walk that reaches nothing reads 0 under ceilings of 0",

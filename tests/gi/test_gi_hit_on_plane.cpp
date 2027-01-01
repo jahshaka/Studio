@@ -24,7 +24,7 @@
 // cell 7's 0.25; gi.hit_on_plane-criterion.txt - the pick back to the ray's opacity: the tie keeps cell 7 (0.25);
 // gi.hit_on_plane-far.txt - the window a fixed 1e-4 of a texel: the far hits read 0.25.
 #include "jahshaka/engine/Engine.h"
-#include "jahshaka/engine/GiCards.h"
+#include "jahshaka/engine/PhotonStatus.h"
 #include "../../irisgl/tests/support/enginetesthelpers.h"
 
 #include <cmath>

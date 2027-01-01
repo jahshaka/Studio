@@ -88,13 +88,13 @@ jah_builds(test_portal_codec ROWS engine.portal_codec)
 # engine.feedback_budget_law — THE FEEDBACK'S BUDGET LAW as pure functions (MATERIAL-SWAP-1 stage 3; the laws in
 # test_feedback_budget_law.cpp): the count, the floors, the pool and the age bound the selection runs, over a sweep of
 # chains and shares, and the shader's age bound and bin tail read by expression. The header only, the feedback shader and
-# GiParams.h (its lightWorkFrames, as text) its input: a CPU code row.
+# Photon.h (its lightWorkFrames, as text) its input: a CPU code row.
 add_executable(test_feedback_budget_law test_feedback_budget_law.cpp)
 set_target_properties(test_feedback_budget_law PROPERTIES CXX_STANDARD 17 AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(test_feedback_budget_law PRIVATE ${CMAKE_SOURCE_DIR}/irisgl/engine/src)
 add_test(NAME engine.feedback_budget_law COMMAND test_feedback_budget_law
     ${CMAKE_SOURCE_DIR}/irisgl/engine/media/Photon/Voxel/PhotonBrickFeedback_cs.glsl
-    ${CMAKE_SOURCE_DIR}/irisgl/engine/include/jahshaka/engine/GiParams.h)
+    ${CMAKE_SOURCE_DIR}/irisgl/engine/include/jahshaka/engine/Photon.h)
 set_tests_properties(engine.feedback_budget_law PROPERTIES TIMEOUT 60 LABELS "engine")
 jah_no_display(engine.feedback_budget_law)
 jah_builds(test_feedback_budget_law ROWS engine.feedback_budget_law)

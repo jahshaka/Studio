@@ -45,7 +45,7 @@
 #include "../../irisgl/tests/support/mirrorframe.h"
 #include "jahshaka/engine/Camera.h"
 #include "jahshaka/engine/Config.h"
-#include "jahshaka/engine/GiStatus.h"
+#include "jahshaka/engine/PhotonStatus.h"
 #include "jahshaka/engine/Ids.h"
 #include "jahshaka/engine/Math.h"
 #include "jahshaka/engine/Monitor.h"

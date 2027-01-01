@@ -28,7 +28,7 @@
 #include <functional>
 #include <string>
 #include "irisgl/irisglfwd.h"
-#include "jahshaka/engine/GiModes.h"
+#include "jahshaka/engine/Photon.h"
 
 class QWidget;
 class IShellView;

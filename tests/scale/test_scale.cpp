@@ -37,8 +37,7 @@
 #include <vector>
 #include "jahshaka/engine/Atom.h"
 #include "jahshaka/engine/Culling.h"
-#include "jahshaka/engine/GiCards.h"
-#include "jahshaka/engine/GiStatus.h"
+#include "jahshaka/engine/PhotonStatus.h"
 #include "jahshaka/engine/GiVoxels.h"
 #include "jahshaka/engine/Ids.h"
 #include "jahshaka/engine/Math.h"

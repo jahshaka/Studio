@@ -60,8 +60,8 @@
 //   still        case 12, the corner with a STILL turned by script - at rest a fresh build's (asserted); the mirror's move
 //                 quantum printed.
 #include "jahshaka/engine/Engine.h"
-#include "jahshaka/engine/GiParams.h"
-#include "jahshaka/engine/GiStatus.h"
+#include "jahshaka/engine/Photon.h"
+#include "jahshaka/engine/PhotonStatus.h"
 #include "jahshaka/engine/GiVoxels.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Mesh.h"
@@ -1371,8 +1371,8 @@ int main(int argc, char **argv)
     // ON THE GATHER (ROUTE-ROWS-1 stage 3; the minimum GPU traces, so the rays-off runs are DELETED, not ported): A2's
     // MOTION BAR - motion against rest within 16 codes, no pixel off by 10 - judged the STORE's own picture, the cones'
     // with the rays off. The gather's picture is not that picture: it is the history's EMA of the probes' 1-spp estimate
-    // (h = 10 frames, GiGather.h:141-144) until the scene rests, then ONE N-sample rest mean (N = 16), held
-    // (GiGather.h:108-124). Measured after the motion at the three poses (ROUTE-ROWS-1 stage 3, Studio m1a): the residue
+    // (h = 10 frames, PhotonStatus.h:141-144) until the scene rests, then ONE N-sample rest mean (N = 16), held
+    // (PhotonStatus.h:108-124). Measured after the motion at the three poses (ROUTE-ROWS-1 stage 3, Studio m1a): the residue
     // against the rest is NOT a decaying lag - it reads 19 codes on the first still frame, peaks at 110 / 34 / 41 codes 9-23
     // frames after the stop (the unsettled estimate while the scene's last inputs land: the history restarts 36-46 frames
     // after the stop), and is 0 from the frame the gather holds (56 / 66 / 62 frames after the stop). So the picture

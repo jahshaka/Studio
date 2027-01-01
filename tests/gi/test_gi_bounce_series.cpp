@@ -96,8 +96,8 @@
 // lead's ruling 2026-12-08; run through irisgl/tests/support/session_run.py): `<tier> --session <row> <part>...` runs the tier's
 // parts on ONE boot, each a verdict `<row>.<part>` (irisgl/tests/support/session.h), each part as its own row ran it.
 #include "jahshaka/engine/Engine.h"
-#include "jahshaka/engine/GiParams.h"
-#include "jahshaka/engine/GiStatus.h"
+#include "jahshaka/engine/Photon.h"
+#include "jahshaka/engine/PhotonStatus.h"
 #include "jahshaka/engine/GiVoxels.h"
 #include "jahshaka/engine/Materials.h"
 #include "jahshaka/engine/Published.h"
