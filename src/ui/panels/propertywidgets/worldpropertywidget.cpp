@@ -66,8 +66,8 @@ WorldPropertyWidget::WorldPropertyWidget()
     sunDiscInProbes->setToolTip(QStringLiteral(
         "Include the sun disc in the reflection probes' captures. Off by default: the sun's "
         "light already reaches shiny surfaces through the sun light's own highlight, so a "
-        "captured disc paints a SECOND sun on everything the probes light. Mirrors (planar "
-        "reflections) always show the disc."));
+        "captured disc paints a SECOND sun on everything the probes light. Mirrors "
+        "always show the disc."));
     sunDiscSize = this->addDragFloat("Sun Disc Size", double(iris::kDefaultSunDiscSize),
                                      double(iris::kMinSunDiscSize),
                                      double(iris::kMaxSunDiscSize), 0.01, 2);

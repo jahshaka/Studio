@@ -117,13 +117,9 @@ function errorsClean(tag) {
     assert(e.entries.length === 0, tag + ": no engine errors " + J(e.entries));
 }
 
-// The document state a round trip has to preserve. Live RUNTIME counters are
-// excluded on purpose: world.planarReflections.activeActors counts the
-// reflectors the renderer has registered this session, which is 0 before the
-// first frames and 2 after — a reading, not a document field.
+// The document state a round trip has to preserve.
 function snapshot() {
     var w = world.get();
-    if (w.planarReflections) delete w.planarReflections.activeActors;
     var nodes = scene.nodes();
     var arr = [];
     // (`shadowAlpha` and `shadowBias` were in this list and are GONE with the
@@ -224,8 +220,8 @@ function renderSanity(tag) {
 // Owner report 2026-09-08: "selecting the mirror panel turns it gold". The
 // selection highlight is an INVERTED HULL — the same mesh, scaled a few percent,
 // drawn back-faces-only in the selection colour — and it was born carrying
-// kVisibleBit at RQ 10, i.e. as ordinary scene geometry. The planar-reflection
-// RTT (mask kVisibleBit, RQ 0..199) and the PCC probe faces (visibility_mask
+// kVisibleBit at RQ 10, i.e. as ordinary scene geometry. The raster
+// mirror of that day (gone since) and the PCC probe faces (visibility_mask
 // 0x1, rq_last 200) therefore both captured it, and because a reflected pass
 // inverts vertex winding the hull renders SOLID in there: the panel reflected
 // its own gold shell and flooded.
@@ -600,7 +596,7 @@ function checkScale() {
 // pass (renderSanity) stays as it is and runs for every sample; this runs for
 // the five samples whose colours are pinnable. Showroom and Mirror Room have
 // no entry because they never had one — they are not open-to-open pixel
-// deterministic (VCT + planar actors), which is exactly why the Mirror Room's
+// deterministic (VCT), which is exactly why the Mirror Room's
 // own gate below is a DELTA between two shots rather than an absolute colour.
 
 function bright(p) { return (p.r + p.g + p.b) / 3; }

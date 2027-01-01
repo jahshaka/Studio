@@ -26,8 +26,7 @@ For more information see the LICENSE file
 // Pure document composition: one shared cube mesh, five shared PbrMaterials,
 // ~250 nodes under a single group. Everything is isBuiltIn and unpickable —
 // the room is a workspace, never part of any exported document, and it must
-// never crowd avatar playback (no shadows, no GI, ONE planar reflector — the
-// floor plate; pinWorkspaceGrade below pins the rest of the page's grade).
+// never crowd avatar playback (no shadows, no GI; pinWorkspaceGrade below pins the rest of the page's grade).
 
 #include "irisglfwd.h"
 

@@ -2888,44 +2888,6 @@ void EngineSceneViewport::cancelPresentedFrame()
         if (d) d(QImage());
 }
 
-bool EngineSceneViewport::planarReflectorAccepted(iris::SceneNodePtr node) const
-{
-    // "No engine to ask" answers true: a caller must not report a failure it
-    // cannot see (headless runs, the document-only stand-in viewport).
-    if (!mMirror || !node || !view() || !view()->scene()) return true;
-    const jahshaka::engine::NodeId id = mMirror->engineNode(node.get());
-    if (!id) return true;   // not mirrored yet — the next sync decides
-    return view()->scene()->published().factsBlock().isPlanarReflector(id);   // the facts (U3 stage 3)
-}
-
-void EngineSceneViewport::afterApplied(QObject *owner, std::function<void()> done)
-{
-    if (!mEngine || !view()) { if (done) done(); return; }
-    // IN FRAMES, OFF THE SNAPSHOT (never a wait, never a clock): the first frame to close after this call is the tick
-    // whose sync submitted the document's state — its record's serial is noted; the snapshot then says when a frame
-    // applied it, and the frame after that one is the completion.
-    struct Wait {
-        bool submitted = false, applied = false;
-        unsigned long long serial = 0, frame = 0;
-        QMetaObject::Connection conn;
-    };
-    auto w = std::make_shared<Wait>();
-    w->conn = connect(&mEvents, &EditorViewportEvents::framesDrawn, owner ? owner : &mEvents, [this, w, done]() {
-        if (!mEngine) return;
-        if (!w->submitted) { w->serial = mEngine->frameSubmitStatus().nextSerial; w->submitted = true; }
-        const jahshaka::engine::PublishedEngineFrame &pub = mEngine->published();
-        if (!w->applied) {
-            if (pub.serial < w->serial) return;
-            w->applied = true;
-            w->frame = pub.frame;
-            return;
-        }
-        if (pub.frame <= w->frame) return;
-        disconnect(w->conn);
-        if (done) done();
-    });
-}
-
 IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
 {
     GiStatusInfo out;
@@ -3201,7 +3163,7 @@ void EngineSceneViewport::stepFrames(int n, float dt)
 
 void EngineSceneViewport::renderFrames(int n)
 {
-    // A HOST's LOCKSTEP FRAME IS ONE GRID STEP (TEST-STREAMLINE-1 red (b)): the MCP's frames, the planar answer's, an
+    // A HOST's LOCKSTEP FRAME IS ONE GRID STEP (TEST-STREAMLINE-1 red (b)): the MCP's frames, an
     // open's boundary frame - never the wall time the frame took (only the driver's free-running tick takes the wall:
     // the owner's real-time session, syncFrame(-1)).
     renderFrames(n, float(framestep::lockstepSeconds(-1.0)));

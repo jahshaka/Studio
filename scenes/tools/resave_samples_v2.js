@@ -2,7 +2,8 @@
 // through the app's own reader and writer: what a change of the stored scene
 // format is applied to the shipped samples with (SCENE FORMAT V2, SPECS/
 // SCENEGRAPH_SPEC.md §3 step 4; then OLDWAYS-O5, the probe grid's project-file
-// keys deleted and the "vct_pcc_hybrid" technique name with them).
+// keys deleted and the "vct_pcc_hybrid" technique name with them; then
+// PHOTON_REWRITE P5, the raster mirror's keys).
 //
 // Run it, do not hand-edit the archives:
 //
@@ -31,17 +32,12 @@
 // the exporter from the same catalog it just imported, so the only intended
 // difference is the scene blob.
 //
-// THE ONE STEP BEYOND THE SAVE (OLDWAYS-O5): the samples in PHOTON_ON were
-// saved by a build whose High/Epic tiers wrote the technique "vct_pcc_hybrid",
-// which ran exactly as VCT; the reader no longer knows that name and reads it
-// as OFF (forward-only: no reader maps an old name). So each of them gets its
-// technique back as world.gi({mode: "vct"}): the technique ONLY, with the one
-// override key that writes (it equals every tier's technique row, so the sample
-// still reads custom: false). NOT world.photon({enabled, tier}): turning Photon
-// on re-applies the tier's machinery (worldmodes::setPhoton), which would move
-// three of these samples' stored quality and irradiance field (the lead's
-// ruling (b), OLDWAYS-O5 fix round). source.sample_gi_modes keeps every shipped
-// sample's stored giMode one the reader knows.
+// THE ONE STEP BEYOND THE SAVE (PHOTON_REWRITE P5, commit 8): the raster mirror's
+// keys (planarReflectionBudget / planarReflectionResolution, a node's
+// planarReflector, a "planarBudget" pin) are read and written by nothing now,
+// so the save alone drops them. ONE sample changes on purpose: in
+// ogre/PlanarReflections the two mirrors were marked in a scene with Photon OFF,
+// and nothing would trace them, so it gets Photon ON at its World Mode's tier.
 //
 // IDEMPOTENT: running it on already-rewritten archives rewrites them to the same
 // shape (the reader and the writer are a round trip, samples.resave_bytes; the
@@ -61,10 +57,8 @@ var SAMPLES = ["Matcaps", "Mirror Room", "Particles", "Physics", "Showroom",
                "ogre/Refractions", "ogre/ScreenSpaceReflections", "ogre/ShadowMapFromCode",
                "ogre/Tutorial_SMAA", "ogre/Tutorial_SSAO"];
 
-// The five whose stored giMode was "vct_pcc_hybrid" (measured over the 20
-// archives' scene blobs: spikes/oldways-o5/fix/scan-before.txt).
-var PHOTON_ON = { "Mirror Room": true, "Showroom": true, "Tornado": true,
-                  "ogre/LocalCubemaps": true, "ogre/ScreenSpaceReflections": true };
+// The one sample whose mirrors were the raster pass's alone (Photon off).
+var PHOTON_ON = { "ogre/PlanarReflections": true };
 
 var TREE = "@TREE@";
 
@@ -89,18 +83,11 @@ for (var i = 0; i < SAMPLES.length; i++) {
     if (PHOTON_ON[name]) {
         var was = world.photon();
         log(name + ": as read " + JSON.stringify(was));
-        if (was.enabled) fail(name + ": Photon already on - this sample is not one the reader turned off");
-        if (world.gi({ mode: "vct" }) !== true) fail(name + ": world.gi({mode: vct}) refused");
-        var now = world.photon();
-        log(name + ": technique vct -> " + JSON.stringify(now));
-        // ('custom' is not compared: with
-        // Photon off nothing deviates, and a sample's OWN pin - LocalCubemaps' and
-        // ScreenSpaceReflections' giQuality "high" against the Epic row - deviates again once it is
-        // on, as it did when the hybrid ran; only the technique pin this step writes must not.)
-        if (!now.enabled || now.technique !== "vct" || now.tier !== was.tier ||
-            now.quality !== was.quality ||
-            now.deviations.indexOf("Photon Technique") >= 0)
-            fail(name + ": more than the technique moved (or it did not come on)");
+        if (was.enabled) fail(name + ": Photon already on - this sample is not the one whose mirrors were raster ones");
+        var now = world.photon({ enabled: true });
+        log(name + ": Photon on -> " + JSON.stringify(now));
+        if (!now || !now.enabled || now.tier !== was.tier)
+            fail(name + ": Photon did not come on at the sample's own tier");
     }
 
     // THE POINT: a save runs SceneWriter, which writes only the keys it knows.

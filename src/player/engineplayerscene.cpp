@@ -289,8 +289,8 @@ void EnginePlayerScene::step(float dt, int width, int height)
         mMirror->setGroundPlane(false);
         // THE SAME FRAME THE EDITOR VIEWPORT EMITS (EngineSceneViewport::syncFrame; U0 3a's one record): the sky,
         // the environment — what pushes the World panel: ambient (including the sky's own integral, which the sky
-        // has just recorded, so the order inside the mirror is load-bearing), shadows, MSAA, fog, GI, planar
-        // reflections and the post-processing chain (HDR + filmic tonemap, bloom, SSAO); leaving it out gave the
+        // has just recorded, so the order inside the mirror is load-bearing), shadows, MSAA, fog, GI
+        // and the post-processing chain (HDR + filmic tonemap, bloom, SSAO); leaving it out gave the
         // player a bare passthrough workspace (the owner's "dark in the editor, blown out in the player") — and the
         // camera. The player's fly camera is a FREE camera and takes the wide-aspect framing hold; the mirror drops
         // it by itself if the active-camera seam substitutes an AUTHORED camera underneath.

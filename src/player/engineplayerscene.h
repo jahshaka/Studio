@@ -14,12 +14,12 @@
 // Ogre scene manager at a time, so every space switch EVACUATED every engine
 // object from the leaving mirror, migrated the tree, and full-walked the
 // arriving one — and every derived lighting structure (voxels, probes, lamp
-// maps, the irradiance field, the planar arm, the adaptation history) was
+// maps, the irradiance field, the adaptation history) was
 // rebuilt from scratch on both sides of the switch. The Player was therefore
 // always looking at a COLD scene while the editor was warm, which is the
 // mechanism behind "terrible in the Player" (SPECS/audits/
-// PLAYER_CHAIN_AUDIT_2026-09-14.md, F1/F2/F5). The process-wide HlmsPbs planar
-// and GI bindings were bound by whichever of the two scenes armed last, so
+// PLAYER_CHAIN_AUDIT_2026-09-14.md, F1/F2/F5). The process-wide HlmsPbs
+// GI bindings were bound by whichever of the two scenes armed last, so
 // which space showed correct mirrors depended on history.
 //
 // WHAT MAKES THE TWO SPACES LOOK DIFFERENT IS NOW THE VIEW, not the scene: the

@@ -22,7 +22,6 @@ For more information see the LICENSE file
 #include "irisgl/document/assets/texture2d.h"
 #include "viewport/ieditorviewport.h"
 #include "services/extentmeasure.h"
-#include "services/planarreflectors.h"
 
 #include <memory>
 #include "commands/nodeeditcommand.h"
@@ -237,12 +236,6 @@ QVector<VerbInfo> NodeApi::verbs() const
         { "decalMaps", "node.decalMaps(id) -> {diffuse:{guid,path}, normal:{...}, emissive:{...}}",
           "All three of the decal's map bindings at once — the read counterpart of node.setDecalMaps. Empty guid = that map is unbound.",
           Needs::Document },
-        { "setPlanarReflector", "node.setPlanarReflector(id, enabled) -> bool",
-          "Makes this object a planar reflection plane — a mirror or a glossy floor. The plane, its size and its normal are derived from the object's own geometry, so the mesh must be FLAT: its thinnest extent no more than a tenth of the next, i.e. a plane or a thin box. A sphere or a cube is refused with a message. The reflecting face is the object's positive thin axis, so the top of a floor reflects and its underside does not. The object is excluded from its own reflection. Whether a plane actually RENDERS depends on world.setPlanarReflections' budget and on being on screen — each active plane is a whole extra scene render per frame. Undoable.",
-          Needs::Document },
-        { "planarReflector", "node.planarReflector(id) -> bool",
-          "Whether this object is a planar reflection plane.",
-          Needs::Document },
         { "setCastShadow", "node.setCastShadow(id, enabled) -> bool",
           "PER-OBJECT SHADOW CASTING — Unreal's Cast Shadow tick. False takes this object out of "
           "EVERY shadow map (the sun's cascades, every lamp's, the mirrors' and the reflection "
@@ -453,7 +446,7 @@ QVector<VerbInfo> NodeApi::verbs() const
     };
 }
 
-// F5: the asset-binding verbs and setPlanarReflector used to be documented
+// F5: the asset-binding verbs used to be documented
 // "direct document write — not undoable yet" while every skill promised one
 // run = one undo step. They stay one service call each; this records that call.
 void NodeApi::recordNodeEdit(const QString &text, std::function<void()> redoFn,
@@ -474,36 +467,6 @@ iris::SceneNodePtr NodeApi::nodeOrFail(const QString &id, const QString &verb)
     auto node = findNodeByGuid(scene->getRootNode(), id);
     if (!node) fail(QStringLiteral("%1: no node with id '%2'").arg(verb, id));
     return node;
-}
-
-bool NodeApi::setPlanarReflector(const QString &id, bool enabled)
-{
-    auto node = nodeOrFail(id, QStringLiteral("node.setPlanarReflector"));
-    if (!node) return false;
-    // The Properties row and the "Make Reflective" context action come through
-    // the same service call — including the part that reverts the flag when the
-    // renderer refuses the geometry, which is the half a second copy forgets.
-    IEditorViewport *vp = host.isEngineReady() ? host.viewport : nullptr;
-    const bool was = node->getPlanarReflector();
-    // A VERB IS LOCKSTEP BY MODE (ENGINE-UPGRADE-U3 decision 50): the service answers on its completion, and the verb
-    // steps the frames it needs — the frame that applies the flag and the one after it — before it returns.
-    struct Answer { bool answered = false, accepted = true; QString error; };
-    auto answer = std::make_shared<Answer>();   // shared: the completion may outlive this frame of the stack
-    planarreflectors::set(node, enabled, vp, nullptr, [answer](bool ok, const QString &why) {
-        answer->answered = true;
-        answer->accepted = ok;
-        answer->error = why;
-    });
-    for (int frames = 0; !answer->answered && vp && frames < 8; ++frames) vp->renderFrames(1);
-    if (!answer->answered) return fail(QStringLiteral("node.setPlanarReflector: the renderer did not answer in 8 frames"));
-    if (!answer->accepted) {
-        vp->renderFrames(1);   // the put-back flag reaches the renderer before the verb returns
-        return fail(QStringLiteral("node.setPlanarReflector: %1").arg(answer->error));
-    }
-    recordNodeEdit(QStringLiteral("planar reflector"),
-                   [node, vp, enabled]() { planarreflectors::set(node, enabled, vp, nullptr); },
-                   [node, vp, was]() { planarreflectors::set(node, was, vp, nullptr); });
-    return true;
 }
 
 bool NodeApi::setCastShadow(const QString &id, bool enabled)
@@ -549,13 +512,6 @@ bool NodeApi::scaleLock(const QString &id)
     auto node = nodeOrFail(id, QStringLiteral("node.scaleLock"));
     if (!node) return false;
     return node->getScaleLock();
-}
-
-bool NodeApi::planarReflector(const QString &id)
-{
-    auto node = nodeOrFail(id, QStringLiteral("node.planarReflector"));
-    if (!node) return false;
-    return node->getPlanarReflector();
 }
 
 // LIGHTING CHANNELS. Two spellings in, one out: a raw 32-bit number for the

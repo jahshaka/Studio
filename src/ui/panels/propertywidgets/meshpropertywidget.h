@@ -19,7 +19,6 @@ For more information see the LICENSE file
 #include "ui/controls/accordionbladewidget.h"
 #include "ui/panels/propertywidgets/panelundo.h"
 
-class IEditorViewport;
 class LightChannelsWidget;
 
 class MeshPropertyWidget : public AccordianBladeWidget
@@ -31,18 +30,13 @@ public:
     ~MeshPropertyWidget();
 
     void setSceneNode(iris::SceneNodePtr sceneNode);
-    /// The live viewport, needed by the Planar Reflector row: only the renderer
-    /// can say whether a mesh is flat enough to BE a reflection plane, so the
-    /// row has to be able to ask (and put itself back when the answer is no).
-    void setSceneView(IEditorViewport *view) { sceneView = view; }
     /// The undo stack (debt L6): the cull mode and the lighting channels are
-    /// reflected node properties, the reflector flag is a service call.
+    /// reflected node properties.
     void setServices(StudioServices *s) { services = s; }
 
 protected slots:
     void onMeshPathChanged(const QString&);
 	void onCullModeChanged(const QString&);
-    void onPlanarReflectorChanged(bool);
     void onLightChannelsChanged(quint32 mask);
 
 private:
@@ -63,10 +57,8 @@ private:
     /// itself" — pointing at a control that did not exist anywhere in the UI
     /// (CLEANUP-1 item 4). This is that control.
     CheckBoxWidget* castShadow = nullptr;
-    CheckBoxWidget* planarReflector = nullptr;
     /// Lighting channels, object side — "which lights may light this".
     LightChannelsWidget* lightChannels = nullptr;
-    IEditorViewport* sceneView = nullptr;
 };
 
 #endif // MESHPROPERTYWIDGET_H

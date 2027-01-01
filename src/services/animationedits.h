@@ -24,8 +24,7 @@ For more information see the LICENSE file
 //
 // The Timeline panel's insert-key button and the anim.* verbs both need
 // exactly those four answers, and the second copy would be the one that
-// forgets the third. So the panel and the verbs go through here, which is the
-// same shape planarreflectors:: has for the reflector flag.
+// forgets the third. So the panel and the verbs go through here.
 //
 // Everything in here is pure document work: no Qt widgets, no engine, no
 // database — which is what makes the verbs headless-testable.

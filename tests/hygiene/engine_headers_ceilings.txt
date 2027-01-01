@@ -24,7 +24,7 @@ lines EngineInspect.h 234
 fanout EngineInspect.h 0
 lines Fog.h 111
 fanout Fog.h 2
-lines FrameInput.h 296
+lines FrameInput.h 294
 fanout FrameInput.h 1
 lines Fwd.h 211
 fanout Fwd.h 3
@@ -59,7 +59,7 @@ fanout PhotonStatus.h 2
 lines Pictures.h 82
 fanout Pictures.h 1
 lines Planar.h 80
-fanout Planar.h 2
+fanout Planar.h 0
 lines PostFx.h 602
 fanout PostFx.h 4
 lines ProcessExit.h 29
@@ -93,6 +93,6 @@ fanout Vr.h 1
 reach Fog.h 308
 reach FrameInput.h 306
 reach Monitor.h 309
-reach Photon.h 368
-reach Planar.h 309
+reach Photon.h 367
+reach Planar.h 76
 reach Sky.h 324

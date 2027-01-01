@@ -17,7 +17,6 @@
 #include "viewport/previeworbit.h"
 #include "jahshaka/engine/FrameInput.h"
 #include "jahshaka/engine/Math.h"
-#include "jahshaka/engine/Planar.h"
 #include "jahshaka/engine/PostFx.h"
 
 using namespace jahshaka::engine;
@@ -36,15 +35,6 @@ AvatarPreviewScene::~AvatarPreviewScene()
 void AvatarPreviewScene::configureScene(Scene *scene)
 {
     scene->setAmbient(Colour(0.35f, 0.36f, 0.40f), Colour(0.22f, 0.22f, 0.26f));
-    // One planar-reflection slot for the Modern room's floor plate
-    // (AVATAR_SPACE_SPEC). Set ONCE at scene creation — changing the
-    // budget recompiles PBS shaders, and pushing the same value is free.
-    // With no reflector armed (Grid mode, headless) an empty budget slot
-    // costs a render target's memory and nothing per-frame.
-    PlanarReflectionParams pr;
-    pr.budget = 1;
-    pr.resolution = 512;
-    scene->setPlanarReflections(pr);
 }
 
 void AvatarPreviewScene::configureMirror(SceneMirror *mirror)

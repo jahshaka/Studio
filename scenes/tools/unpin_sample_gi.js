@@ -114,7 +114,7 @@ for (var i = 0; i < SAMPLES.length; i++) {
     shoot(S.name, "pinned-1");
     editor.frame(60, 1.0 / 60.0);
     // The second shot of the SAME state: these samples are not open-to-open
-    // pixel deterministic (VCT + planar reflectors), so the pinned pair is the
+    // pixel deterministic (VCT), so the pinned pair is the
     // churn the unpinned pair has to be read against.
     shoot(S.name, "pinned-2");
 

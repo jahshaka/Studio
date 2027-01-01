@@ -102,7 +102,7 @@ iris::SceneNodePtr buildModernRoom(const iris::ScenePtr &scene)
     // 0.55, not 1.6: the seam is the brightest thing in the room and has to
     // read as a light, but a 1.6 emitter is 60% of the way past white before
     // any lighting is added — it clamped to 255/255/255, and so did its image
-    // in the floor's planar reflection. 0.55 plus the light the strip catches
+    // in the floor's reflection. 0.55 plus the light the strip catches
     // lands just under white, so the line is a LIGHT rather than a hole.
     wallSeam->setEmissiveIntensity(0.55f);
     wallSeam->setRoughnessFactor(1.0f);
@@ -139,15 +139,11 @@ iris::SceneNodePtr buildModernRoom(const iris::ScenePtr &scene)
     };
 
     // Floor, inverted construction (owner, 2026-09-05): ONE continuous black
-    // gloss plate — the PLANAR REFLECTOR, so the character and the glowing
-    // walls mirror in it — with the grey grid LINES laid on top as thin
-    // strips. One reflector total (each active plane is a whole extra scene
-    // render; a hundred tile reflectors would be absurd), and the Tron floor
-    // is a continuous mirror anyway.
+    // gloss plate with the grey grid LINES laid on top as thin strips. The room
+    // runs no GI, so the plate shows its gloss and no image of the room.
     {
-        auto plate = slab(floorTile, "avatar-floor", iris::Vec3(0, -0.02f, 0),
+        slab(floorTile, "avatar-floor", iris::Vec3(0, -0.02f, 0),
                           iris::Vec3(half, 0.02f, half));
-        plate->setPlanarReflector(true);
         const float lw = kTile * (1.0f - kFaceFloor) * 0.5f;   // line half-width
         for (int i = 0; i <= kFloorTiles; ++i) {
             const float o = (i - kFloorTiles * 0.5f) * kTile;

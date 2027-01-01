@@ -110,8 +110,7 @@ void EnginePlayerView::showEvent(QShowEvent *e)
 {
     EngineViewWidget::showEvent(e);
     // The clear colour is the EDITOR VIEWPORT's, to the digit
-    // (EngineSceneViewport::showEvent): it is what a scene with no sky shows and
-    // what planar reflections clear to, so a different grey here is a visible
+    // (EngineSceneViewport::showEvent): it is what a scene with no sky shows, so a different grey here is a visible
     // editor/player mismatch.
     if (!view() && mEngine)
         createView(mEngine, "player-view-" + QString::number(reinterpret_cast<uintptr_t>(this)),

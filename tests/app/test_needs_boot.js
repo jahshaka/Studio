@@ -5,7 +5,6 @@
 //   photon  named -> on at the World Mode's own Photon tier; else off
 //   bloom   named -> the tier's column (Low 0, else 1); else 0
 //   smaa    named -> the tier's column; else -1 (off)
-//   planar  named -> the tier's column; else a budget of 0
 //   ssao    0 either way unless a scene pinned it (every column is 0: SSAO-DOUBLE-1)
 // The opened scene was SAVED with every feature on (world.mode(epic) puts every column back):
 // the switch runs on every bind, after the reader. Then the PIN case: a row the document pinned
@@ -29,7 +28,7 @@ function check(tag) {
     var p = world.photon();
     var st = world.settings();
     console.log(tag + " photon " + J({ enabled: p.enabled, tier: p.tier }) + " bloom " + st.bloom.value +
-                " ssao " + st.ssao.value + " aa " + st.aaDesktop.value + "/" + st.aaHeadset.value + " planar " + st.planarBudget.value);
+                " ssao " + st.ssao.value + " aa " + st.aaDesktop.value + "/" + st.aaHeadset.value);
     if (named("photon")) {
         assert(p.enabled === true, tag + ": Photon is ON (named)");
         assert(p.tier === tier, tag + ": Photon runs at the World Mode's own tier (" + p.tier + " === " + tier + ")");
@@ -37,7 +36,7 @@ function check(tag) {
         assert(p.enabled === false, tag + ": Photon is OFF (not named)");
     }
     // (the profile rows are no tier's: named, they keep the document's smaa, 1)
-    var rows = [["bloom", "bloom", 0], ["aa", "aaDesktop", 0], ["aa", "aaHeadset", 0], ["planar", "planarBudget", 0]];
+    var rows = [["bloom", "bloom", 0], ["aa", "aaDesktop", 0], ["aa", "aaHeadset", 0]];
     for (var i = 0; i < rows.length; i++) {
         var w = rows[i][0], id = rows[i][1], off = rows[i][2], r = st[id];
         if (named(w) && w === "aa")

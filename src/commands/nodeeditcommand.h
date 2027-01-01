@@ -16,11 +16,10 @@ For more information see the LICENSE file
 // exists as a SERVICE call (AI_SURFACE_AUDIT F5).
 //
 // The asset-binding verbs (node.setLightProfile / setDecalTexture /
-// setParticleTexture) and node.setPlanarReflector were all
-// "direct document write — not undoable yet". Each of them is already a single
-// call into the one shared implementation (LightBindings, SceneEditService,
-// planarreflectors::), so a per-verb command class would be four copies of the
-// same two lines. This carries the two calls instead.
+// setParticleTexture) were all "direct document write — not undoable yet".
+// Each of them is already a single call into the one shared implementation
+// (LightBindings, SceneEditService), so a per-verb command class would be
+// copies of the same two lines. This carries the two calls instead.
 //
 // Contract for callers, and the reason it is safe:
 //   * the edit is applied and VERIFIED first; the command is pushed after, so
