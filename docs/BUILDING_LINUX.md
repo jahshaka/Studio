@@ -32,7 +32,7 @@ can still build and run the test suite via lavapipe (`mesa-vulkan-drivers`).
 the engine-drawn loading cover, `SPECS/STATS_OVERLAY_SPEC.md`), and
 `irisgl/scripts/build-ogre.sh` pins `OGRE_BUILD_COMPONENT_OVERLAY=ON` with a loud guard —
 without freetype the configure would otherwise silently drop the component. That script pins the
-**whole** component set explicitly (including `PLANAR_REFLECTIONS=ON`, which Jahshaka links) —
+**whole** component set explicitly —
 previously most components rode upstream defaults, two of which were probe-dependent, so two
 boxes could end up with different engine installs from the same commit.
 

@@ -78,9 +78,8 @@ set(MACOSX_BUNDLE_COPYRIGHT "Copyright (c) 2016-2026 EXEDOS LLC")
 # in the default search path the load fails with a misleading "cannot open
 # shared object file" naming the INNER library.
 #
-# That is not hypothetical: enabling the PlanarReflections component made
-# libOgreNextHlmsPbs depend on libOgreNextPlanarReflections, and every binary in
-# the tree stopped loading. DT_RPATH is inherited, so one flag fixes the whole
+# That is not hypothetical: a component that made libOgreNextHlmsPbs depend on
+# one more Ogre library once stopped every binary in the tree from loading. DT_RPATH is inherited, so one flag fixes the whole
 # family and every future Ogre component. (The real fix belongs upstream of us —
 # build-ogre.sh should install Ogre with CMAKE_INSTALL_RPATH=$ORIGIN, the way its
 # macOS branch already bakes @loader_path — but this makes us robust either way.)
