@@ -105,9 +105,7 @@ const char *bucketName(PassBucket b)
     case PassBucket::Main:          return "main";
     case PassBucket::Post:          return "post";
     case PassBucket::ShadowView:    return "shadow.view";
-    case PassBucket::ShadowReflect: return "shadow.reflect";
     case PassBucket::ShadowProbe:   return "shadow.probe";
-    case PassBucket::Planar:        return "planar";
     case PassBucket::ProbeFace:     return "probe.face";
     case PassBucket::Other:         break;
     }
@@ -120,7 +118,6 @@ const char *cacheName(CacheKind c)
     case CacheKind::Probe:     return "probe";
     case CacheKind::ShadowMap: return "shadowMap";
     case CacheKind::Gi:        return "gi";
-    case CacheKind::Planar:    return "planar";
     case CacheKind::Shader:    return "shader";
     case CacheKind::Texture:   return "texture";
     case CacheKind::Atmosphere: return "atmosphere";
@@ -520,9 +517,7 @@ void FrameMonitor::Bundle::writeFrame(const MonitorRecord &r)
         // not something a reader has to reconstruct from the cacheWork rows.
         { "cascadeRebuilds", int(r.cascadeRebuilds) },
         { "shadowPasses", int(r.shadowPasses) },
-        { "shadowPassesReflect", int(r.shadowPassesReflect) },
         { "shadowPassesProbe", int(r.shadowPassesProbe) },
-        { "planarRenders", int(r.planarRenders) },
         { "shaderCompiles", int(r.shaderCompiles) },
         // the process's failed program loads so far (above 0: a dead shader in the running app, URGENT #83)
         { "shaderCompileErrors", double(r.shaderCompileErrors) },
@@ -658,8 +653,7 @@ void FrameMonitor::Bundle::traceFrame(const MonitorRecord &r)
     mPassCursorUs = cursor;
     // Counter tracks — what a timeline is actually read for.
     QJsonObject counters{ { "draws", int(r.draws) },
-                          { "shadowPasses", int(r.shadowPasses + r.shadowPassesReflect
-                                                 + r.shadowPassesProbe) } };
+                          { "shadowPasses", int(r.shadowPasses + r.shadowPassesProbe) } };
     emitObj(QJsonObject{ { "name", "counters" }, { "ph", "C" }, { "pid", 1 },
                          { "tid", 0 }, { "ts", frameUs }, { "args", counters } });
 
@@ -887,12 +881,8 @@ void FrameMonitor::Bundle::writeSnapshot(const EngineSnapshot &s, const QString 
         { "atlasWidth", int(s.shadow.atlasWidth) },
         { "atlasHeight", int(s.shadow.atlasHeight) },
         { "atlasBytes", double(s.shadow.atlasBytes) },
-        { "reflectAtlasBytes", double(s.shadow.reflectAtlasBytes) },
-        { "probeAtlasBytes", double(s.shadow.probeAtlasBytes) },
         { "shadowPassesLastFrame", int(s.shadow.shadowPassesLastFrame) },
         { "cachedMapRendersLastFrame", int(s.shadow.cachedMapRendersLastFrame) },
-        { "reflectPassesLastFrame", int(s.shadow.reflectPassesLastFrame) },
-        { "probePassesLastFrame", int(s.shadow.probePassesLastFrame) },
         { "cachedInstances", int(s.shadow.cachedInstances) },
         { "uncachedInstances", int(s.shadow.uncachedInstances) },
         { "viewCached", s.shadow.viewCached },

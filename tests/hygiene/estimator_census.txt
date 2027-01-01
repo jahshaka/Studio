@@ -8,7 +8,7 @@ hit.material 3
 hit.radiance 7
 far.radiance 3
 pixel.diffuse 8
-pixel.specular 13
+pixel.specular 12
 pixel.sun_visibility 2
 pixel.lamp_visibility 2
 pixel.area_visibility 3

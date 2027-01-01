@@ -3298,16 +3298,10 @@ IEditorViewport::ShadowStatusInfo EngineSceneViewport::shadowStatus() const
     out.atlasWidth = int(st.atlasWidth);
     out.atlasHeight = int(st.atlasHeight);
     out.atlasBytes = qint64(st.atlasBytes);
-    out.reflectAtlasBytes = qint64(st.reflectAtlasBytes);
-    out.probeAtlasBytes = qint64(st.probeAtlasBytes);
     out.countersMeasured = st.countersMeasured;
     out.shadowPassesLastFrame = int(st.shadowPassesLastFrame);
     out.cachedMapRendersLastFrame = int(st.cachedMapRendersLastFrame);
     out.shaderLightMismatches = int(st.shaderLightMismatches);
-    out.reflectPassesLastFrame = int(st.reflectPassesLastFrame);
-    out.probePassesLastFrame = int(st.probePassesLastFrame);
-    out.reflectLampPassesLastFrame = int(st.reflectLampPassesLastFrame);
-    out.probeLampPassesLastFrame = int(st.probeLampPassesLastFrame);
     out.cachedInstances = int(st.cachedInstances);
     out.uncachedInstances = int(st.uncachedInstances);
     out.viewCached = st.viewCached;

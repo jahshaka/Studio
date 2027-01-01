@@ -421,7 +421,6 @@ add_subdirectory(atom)
 # jahlab, the engine-only harness (LAB-1, irisgl/lab): its boot + bake-cache law and its one command parser.
 add_subdirectory(lab)
 add_subdirectory(shadow)
-add_subdirectory(planar)
 add_subdirectory(rtreflect)
 add_subdirectory(hdr)
 add_subdirectory(defaults)

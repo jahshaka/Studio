@@ -44,8 +44,7 @@ void GizmoOverlay::update(Gizmo *gizmo, const iris::Vec3 &rayPos, const iris::Ve
             // It was missing, and until now nothing depended on it: a gizmo
             // part's material is created with depthTest false, which puts it on
             // the on-top queue (kOverlayRenderQueue, 210), and every capture in
-            // this engine stops below that — the planar reflection pass covers
-            // RQ 0..199 and the probe faces rq_last 200. So the RENDER QUEUE
+            // this engine stops below that — the probe faces rq_last 200. So the RENDER QUEUE
             // was already keeping the gizmo out of every capture, and the flag
             // changes no pixel of any existing view.
             //

@@ -11,7 +11,7 @@
 #         record, the moved boxes included (stage 2: OgreScene::giWalk().movedBoxes); the card
 #         FEED, the GPU scene's observer that files the cache's candidates by the scene's own
 #         predicate (mCardFeed, mCardQuery); the scene's per-pass binding record, which binds the
-#         planar mirrors, the IBL mip count and the light list beside the GI arms (mGiBinding);
+#         IBL mip count and the light list beside the GI arms (mGiBinding);
 #         the scene's light dirt, written only by the scene's light seams and read by its light
 #         list and Atom's hit decode as much as by Photon (mGiLightWriteSerial, beside
 #         mLightsRemoved); and the component itself (mPhoton).

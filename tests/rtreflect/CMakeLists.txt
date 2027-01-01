@@ -1,18 +1,5 @@
 # tests/rtreflect - THE ROWS OF THIS FOLDER THAT STAY IN STUDIO's SUITE (they need the app, or die with the old module); the engine's
 # rows, and the targets and sources both use, are irisgl/tests/rtreflect (WORKSPACE-CLEANUP 4B.5).
-# rtreflect.planar_continues (REFLECT-ESTIMATOR-1 stage 3b; the lead's ruling 8 (b) on stage 1's B2) — A PLANAR MIRROR
-# REFLECTS FOR EVERY READER: stage 1's B2 fixture (a glossy floor, a rough metal plate, a mirror ceiling and a lamp) in
-# three scenes rendered together - the mirror ARMED (engine.planar.setReflector), DISARMED, and NONE - each view's
-# rest reference (1,200 frames: not complete - the two streams' own noise stays in the paired SE), the rays alone; the armed and disarmed references agree in radiance within 4 x their
-# paired SE over the plate seen in the floor (C2 at the plate) and the plate seen directly (the probes' rays); CONTROL:
-# the disarmed against no mirror differs by more than 4 SE in both (planar_continues.js). 1,200 frames (the fewest its law
-# needs: at 4,400 the row ran 12.04 s over the engine class's 10; at 1,200 the red reads -25.96 / -38.44 SE, the controls
-# +32.26 / +67.03).
-jah_gpu_row(rtreflect.planar_continues CLASS engine FRAMES 1200
-         COMMAND jahengine --script "${CMAKE_CURRENT_SOURCE_DIR}/planar_continues.js" --test-doors --name rtreflect.planar_continues
-         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set_tests_properties(rtreflect.planar_continues PROPERTIES TIMEOUT 60 LABELS "engine")
-
 if(TARGET jahlab)
     # rtreflect.mirror_room_holds (the settle rebuild, sub-step C: the design's settle_bound) - A STILL MIRROR ROOM SETTLES
     # WITHIN THE STOP's BOUND: jahlab's mirror-hold at 960x540, the eye still from frame 1 - every texel stopped within

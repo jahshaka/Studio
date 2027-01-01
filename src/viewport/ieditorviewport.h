@@ -994,9 +994,7 @@ public:
         int  budget = 0;         ///< the effective ceiling (resolution-capped)
         int  requestedBudget = 0;
         int  atlasWidth = 0, atlasHeight = 0;
-        qint64 atlasBytes = 0;          ///< view atlas + the planar mirrors' atlases
-        qint64 reflectAtlasBytes = 0;
-        qint64 probeAtlasBytes = 0;
+        qint64 atlasBytes = 0;          ///< the view atlas's bytes
         QVector<ShadowMapEntry> mapped;
         QStringList unmapped;    ///< guids of casters with no map — the silent failures
         /// Whether the *PassesLastFrame counters below are a MEASUREMENT at
@@ -1008,10 +1006,6 @@ public:
         int shadowPassesLastFrame = 0;
         int cachedMapRendersLastFrame = 0;
         int shaderLightMismatches = 0;   ///< the cache's self-check; 0 is the only healthy value
-        int reflectPassesLastFrame = 0;
-        int probePassesLastFrame = 0;
-        int reflectLampPassesLastFrame = 0;
-        int probeLampPassesLastFrame = 0;
         int cachedInstances = 0;
         int uncachedInstances = 0;
         bool viewCached = false;

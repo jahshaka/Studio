@@ -99,8 +99,8 @@ ENGINE_SUBSYSTEMS = [
     # sky: the atmosphere, the clouds, the sun disc, the sky capture, height fog
     (r"Sky|Atmosphere|Atmo|Cloud|SunDisc|Fog", ["sky", "cloud_2d"], "the sky (atmosphere, clouds, sun disc, fog)"),
     (r"Particle", ["particles"], "particles"),
-    # reflections: planar, SSR, the ray-traced reflection
-    (r"Planar|Reflect|Ssr|rq_reflect", ["ssr", "rtreflect", "mirror", "planar"], "reflections (planar, SSR, RT)"),
+    # reflections: SSR, the ray-traced reflection
+    (r"Planar|Reflect|Ssr|rq_reflect", ["ssr", "rtreflect", "mirror"], "reflections (SSR, RT)"),
     # THE STILLNESS DOOR (jahlab's measuring door: the walks, the holds, the dumps) and the readbacks it decodes (the
     # reflection's history count and moving SE, the gather's history): the lab rows, the GI's and the reflection's walks
     (r"src/Stillness\.cpp$|Stillness\.h$|src/ReadbackDecode\.(cpp|h)$", ["lab", "gi", "rtreflect"],
@@ -209,7 +209,7 @@ _BY_FUNCTION = {"irisgl/engine/src/OgreEngine.cpp"} | {"irisgl/engine/" + f for 
 # every engine fixture and picture row draw through) — NOT the app rows (*vulkan-scripts: the frame loop's own reach).
 _CORE = ["*engine-fixtures", "*picture"]
 _CHAIN = ["hdr", "looks", "ssr", "defaults", "*picture"]
-_REFL = ["ssr", "rtreflect", "mirror", "planar"]
+_REFL = ["ssr", "rtreflect", "mirror"]
 _NODES = ["engine", "mirror", "pieces", "atom"]
 OGRE_SCENE_FUNCTIONS = {
     **{f: _CORE for f in ("OgreScene", "~OgreScene", "destroy", "sceneManager")},
@@ -261,8 +261,8 @@ OGRE_SCENE_FUNCTIONS = {
     **{f: ["gi", "atom", "engine"] for f in ("writeIsSceneMovement", "setNodeMovable", "nodeMovable", "mobilityStatus")},
     # ENGINE-UPGRADE-U3 stage 2 read 12(b): the running mobility / rig / particle counts the snapshot carries
     **{f: ["gi", "atom", "skeletal", "particles", "engine"] for f in ("applyCounted", "recountNode", "uncountNode")},
-    # ENGINE-UPGRADE-U3 stage 3: the facts block (shares, reflectors, clips) the mirror's guards read
-    "rebuildFacts": ["skeletal", "sockets", "planar", "avatar", "mirror"],
+    # ENGINE-UPGRADE-U3 stage 3: the facts block (shares, clips) the mirror's guards read
+    "rebuildFacts": ["skeletal", "sockets", "avatar", "mirror"],
     # ...and the messages' completions the mirror reads at the top of a sync (a refused rig, a refused swap)
     "noteCompletion": ["mirror", "skeletal", "materials", "engine"],
     **{f: ["engine", "gizmo"] for f in ("setNodeHelper", "nodeHelper", "setNodeBackdrop", "nodeBackdrop")},
@@ -404,7 +404,7 @@ FORK_COMPONENTS = [
     # the node / object memory managers (live counts, pool compaction): the scene and the mirror
     (r"^OgreMain/(src|include)/(.*/)?Ogre(Array|Node|Object|Bone)MemoryManager", ["mirror", "engine", "scale", "pieces"]),
     # the Hlms core's per-draw render state (a depth write, a blend, a cull): every picture + the depth/reflection rows
-    (r"^OgreMain/(src|include)/OgreHlms(\.cpp|\.h|Datablock)", ["*picture", "ssr", "rtreflect", "mirror", "planar",
+    (r"^OgreMain/(src|include)/OgreHlms(\.cpp|\.h|Datablock)", ["*picture", "ssr", "rtreflect", "mirror",
                                                                "shadow", "atom", "materialpreview"]),
     (r"^OgreMain/", ["*engine-fixtures"]),
     (r"^Components/Hlms/Pbs/(src|include)/(Vct|IrradianceField)", ["gi"]),
@@ -412,14 +412,14 @@ FORK_COMPONENTS = [
                                          "engine.atom_"]),
     (r"^Components/Hlms/Unlit/", ["engine", "*picture"]),
     (r"^Components/Atmosphere/", ["sky"]),
-    (r"^Components/PlanarReflections/", ["ssr", "rtreflect", "mirror", "planar"]),
+    (r"^Components/PlanarReflections/", ["ssr", "rtreflect", "mirror"]),
     (r"^Components/(Overlay|Imgui|Paging|Property|SceneFormat|Volume)/", ["engine"]),
     (r"^Components/CMakeLists\.txt$", ["*engine-fixtures"]),
     (r"^PlugIns/ParticleFX", ["particles"]),
     (r"^PlugIns/", ["engine"]),
     # the Vulkan render system's pass / attachment state (a depth attachment, a render pass): every picture + depth/reflection
     (r"^RenderSystems/Vulkan/(src|include)/Ogre(VulkanRenderSystem|VulkanRenderPassDescriptor)",
-     ["*picture", "ssr", "rtreflect", "mirror", "planar", "shadow", "atom"]),
+     ["*picture", "ssr", "rtreflect", "mirror", "shadow", "atom"]),
     (r"^RenderSystems/(Vulkan|NULL)/|^RenderSystems/CMakeLists\.txt$", ["*engine-fixtures"]),
     (r"^(CMake/|CMakeLists\.txt$|Dependencies)", ["*engine-fixtures"]),
 ]
@@ -436,9 +436,9 @@ AREA_RULES = [
      ["mirror", "skeletal", "sockets", "cameras", "gizmo", "player", "thumbnails",
       "materialpreview", "samples", "picking", "particles",
       # THE MIRROR PUSHES EVERY ENVIRONMENT DESC EACH FRAME (GATE-SCOPE-2, 2026-09-17): the
-      # GI/planar/shadow/post/sky/fog/ray settings and their staleness machine live in
+      # GI/shadow/post/sky/fog/ray settings and their staleness machine live in
       # scenemirror.cpp, so a mirror edit can move any of these pictures.
-      "gi", "rtreflect", "lights", "looks", "planar", "ssr", "shadow", "hdr", "sky", "distortion", "vr",
+      "gi", "rtreflect", "lights", "looks", "ssr", "shadow", "hdr", "sky", "distortion", "vr",
       # (TESTING-SPEED-A) every app row (*vulkan-scripts) is reached ONLY by the frame loop's paths — the mirror's
       # pictures are the PICTURE set's
       "*picture"], []),
@@ -522,8 +522,8 @@ AREA_RULES = [
     # THE WORLD MODES' POST CHAIN (TESTING-SPEED-A item 4, the spec's bloom line): worldmodes.cpp sets what the chain
     # shows — the hdr/ssr/looks families and the picture set, never the GI (BLOOM-1: zero gi rows)
     (r"^src/services/worldmodes\.", ["hdr", "ssr", "looks", "*picture"], []),
-    (r"^src/services/(looks|worldmodes|sunlink|planarreflectors|gibounds|lightbindings|iesprofile|sceneextents)",
-     ["services", "looks", "planar", "lights", "gi"], ["world", "scene", "node"]),
+    (r"^src/services/(looks|worldmodes|sunlink|gibounds|lightbindings|iesprofile|sceneextents)",
+     ["services", "looks", "lights", "gi"], ["world", "scene", "node"]),
     # THE THREADED ARCHIVER (D6B-GATE-SHAPE; audit S1): projectarchiver.cpp is archive.responsive's
     # subject, and the generic project rule below never named tests/archiveasync.
     (r"^src/services/projectarchiv",

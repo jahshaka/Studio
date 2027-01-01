@@ -120,7 +120,6 @@ def speed_cases(source, build):
             ("irisgl/engine/src/OgreShadow.cpp", ["shadow", "lights"], ["gi", "hdr"]),
             ("irisgl/engine/src/OgreSky.cpp", ["sky"], ["gi", "hdr"]),
             ("irisgl/engine/src/OgreParticles.cpp", ["particles"], ["gi", "hdr"]),
-            ("irisgl/engine/src/OgrePlanar.cpp", ["ssr", "mirror"], ["gi"]),
             ("irisgl/engine/src/OgreVrSession.cpp", ["vr"], ["gi", "hdr"]),
             ("irisgl/engine/src/OgreSkeleton.cpp", ["skeletal"], ["gi", "hdr"]),
             ("irisgl/engine/src/OgreDecals.cpp", ["looks"], ["gi"]),
@@ -336,8 +335,7 @@ def speed_cases(source, build):
     # change to the twins' one source reaches the plain row, which is selected; its `long` twin is reached and NEVER
     # selected; FAST (the `ship` label) holds the plain row alone
     for src_, plain_ in (("irisgl/tests/ssr/test_ssr.cpp", "ssr.engine"), ("irisgl/tests/looks/test_looks.cpp", "looks.engine"),
-                         ("irisgl/tests/distortion/test_distortion.cpp", "distortion.engine"),
-                         ("tests/planar/test_planar.cpp", "engine.planar")):
+                         ("irisgl/tests/distortion/test_distortion.cpp", "distortion.engine")):
         R = gs.reach([src_], None, build)
         twin_ = plain_ + "_asan"
         check(twin_ in inv0 and "long" in inv0[twin_]["labels"] and plain_ in R["rows"] and twin_ not in R["rows"]
