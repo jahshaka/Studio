@@ -8,11 +8,13 @@
 // picture of a later time - 10,753 px over three errors of 16,384, max 144.
 // THE NEW PHOTON, from the first light built
 if (engine.arm("photon.module", 1) !== 1) throw new Error("the arm photon.module was refused");
-// THREE ERRORS OF A DIFFERENCE, relative: each picture is known to its published error e of the light (the largest of the
-// parts', which bounds any mix of them), and to one code at least; 1 % of the pixels may be past it (the 99th percentile)
+// THREE ERRORS OF A DIFFERENCE, relative: each picture is known to its published error e of the light, and to one code at least; 1 % of the pixels may be past it (the 99th percentile)
 function threeErrors() {
-    var g = world.giStatus().gather, e = Math.max(g.photonSe, g.photonReflectSe, g.photonRoughSe);
-    if (!(e >= 0)) throw new Error("no error is published");
+    // (of the picture: the gather's, and a tenth of the rough lobe's - one walk's, relative to the lobe alone, and the lobe of
+    // these matte dielectrics reflects under 0.06 beside an albedo of 0.58. The whole of it let any two pictures pass)
+    var g = world.giStatus().gather, e = g.photonSe + 0.1 * Math.max(g.photonRoughSe, 0);
+    console.log("paused_shot: the errors published: the gather " + g.photonSe + ", the rough lobe " + g.photonRoughSe);
+    if (!(g.photonSe >= 0 && e < 0.1)) throw new Error("no error that can judge is published: " + e);
     return 3 * Math.SQRT2 * e;
 }
 var g = project.create(project.nextFreeName("paused-shot"), { template: "empty" });
