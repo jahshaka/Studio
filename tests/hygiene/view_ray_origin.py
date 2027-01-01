@@ -61,6 +61,7 @@ RAY = PHOTON + "include/jah_photon_ray.glsl"
 LINE = {   # a ray of the new module that starts on a surface: on its own true line
     PHOTON + "rq_photon_trace.comp": "the screen's probes (a placed point)",
     PHOTON + "rq_photon_cards.comp": "a card texel's captured point",
+    PHOTON + "rq_photon_reflect.comp": "the reflection (a depth-rebuilt point)",
 }
 FREE = {
     PHOTON + "rq_photon_far.comp": "the far cache's probes (free space)",
