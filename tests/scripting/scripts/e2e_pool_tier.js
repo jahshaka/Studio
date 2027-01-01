@@ -57,6 +57,7 @@ if (tier !== "")
 
 // ---- 3. an opened scene -----------------------------------------------------------
 assert(world.mode({ mode: "medium" }) === "medium", "world.mode({mode:'medium'}) on the open scene");
+var beforeSave = log.mark("editor.tier save");
 assert(project.save() === true, "project.save");
 assert(project.close() === true, "project.close");
 assert(project.open(guid) === true, "project.open of the scene saved at Medium");
@@ -88,5 +89,8 @@ else
 
 var m = app.memoryStats();
 console.log("gpuPoolUsed MB: " + Math.round((m.gpuPoolCapacityBytes - m.gpuPoolFreeBytes) / 1048576));
+// ---- 5. the save's capture asks for no image its chain has not got (RayQueryTier::bindCapturePass) ------------
+var missing = log.since(beforeSave).filter(function (l) { return l.indexOf("Can't find texture") >= 0; });
+assert(missing.length === 0, "no record since the save says an image was not found (got " + J(missing) + ")");
 project.close();
 0;

@@ -309,7 +309,7 @@ OGRE_VIEW_FUNCTIONS = {
                            "pipTonemapEffective", "pipAllowed", "setPip", "pip", "syncPip", "pipGeneration",
                            "pipTexFactors", "destroyPip", "applyLetterboxAndPip", "applyPip", "setPostFx", "applyPostFx", "postFx",
                            "resetExposureHistory", "seedExposureHistory", "measuredExposureScale", "destroyBlankChain",
-                           "applyLetterbox", "readChainTexture", "chainLocal", "chainTexture")},
+                           "applyLetterbox", "readChainTexture", "chainLocal", "chainTexture", "captureTexture")},
     **{f: ["atom", "engine", "scale"] for f in ("hzbLevelsFor", "finishAtomOcclusion", "setLodHysteresisOffscreen",
                                                 "incompleteDraws", "sceneShapeMoved")},
     # ATOM-3 stage 1: the view's pixel-error threshold on its cameras (the stock chain's level walk)
