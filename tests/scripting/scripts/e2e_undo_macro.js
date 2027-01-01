@@ -75,9 +75,9 @@ oneStep("world.gravity", function () { return world.gravity(-4.5); });
 oneStep("world.fog (four keys)", function () {
     return world.fog({ enabled: true, color: "#808080", density: 0.02, heightLevel: 1.5 });
 });
-// Registry rows (bounces PINS) and plain fields (updateBudget) in one call.
+// Registry rows (quality PINS) and plain fields (updateBudget) in one call.
 oneStep("world.gi (a pinned row + plain fields)", function () {
-    return world.gi({ bounces: 0, updateBudget: 3 });
+    return world.gi({ quality: "low", updateBudget: 3 });
 });
 oneStep("world.gi (tier + an explicit knob)", function () {
     return world.gi({ tier: "medium", quality: "high" });

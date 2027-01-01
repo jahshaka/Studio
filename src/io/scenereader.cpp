@@ -485,8 +485,6 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
         // a scene that pinned a volume OPENS UNPINNED, with the automatic fit,
         // which is the only behaviour left. Deliberately no tolerance and no
         // migration — there is nothing the pin could be migrated to.
-        // THE BOUNCES, a bool (PHOTON-7 stage 4: no count of bounces exists; the old int key is not read).
-        scene->giBounces = sceneObj.value("giBounces").toBool(scene->giBounces);
         // THE GI UPDATE BUDGET (FIX WAVE B1).
         scene->giUpdateBudget =
             qBound(0, sceneObj.value("giUpdateBudget").toInt(scene->giUpdateBudget), 512);
@@ -500,14 +498,6 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
             0, sceneObj.value("giCardBudgetTexels").toInt(scene->giCardBudgetTexels), 1 << 26);
         scene->giDragMoverChannel = qBound(
             0, sceneObj.value("giDragMoverChannel").toInt(scene->giDragMoverChannel), 1);
-        // DDGI (GI_UNIFIED_SPEC.md §4 P1). Absent in every document written
-        // before this phase, and the fallbacks ARE the constructor's values —
-        // -1 (auto, which resolves OFF while there is no Photon tier) is what
-        // makes those documents render exactly as they always did.
-        scene->giDdgi = qBound(-1, sceneObj.value("giDdgi").toInt(scene->giDdgi), 1);
-        // (A "giDdgiSource" key written before 2026-09-17 is IGNORED: the
-        // irradiance field's rasterised probe source was deleted with the lane
-        // FIELD-RASTER-CRUD, and the voxel source is the only one there is.)
         // PHOTON's quality tier (GI_UNIFIED_SPEC §2 / P2). Absent in every
         // document written before the unification — those are DERIVED from the
         // fields above, below, once the World Mode is known.

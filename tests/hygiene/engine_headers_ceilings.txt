@@ -34,7 +34,7 @@ lines GiGather.h 335
 fanout GiGather.h 6
 lines GiModes.h 138
 fanout GiModes.h 7
-lines GiParams.h 1074
+lines GiParams.h 1073
 fanout GiParams.h 4
 lines GiStatus.h 656
 fanout GiStatus.h 2

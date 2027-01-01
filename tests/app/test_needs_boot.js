@@ -83,10 +83,8 @@ assert(st.bloom.value === 1 && st.bloom.source === "override", "pinned bloom sta
 assert(p.enabled === true && st.giMode.valueId === "vct" && st.giMode.source === "override",
        "a pinned Photon technique stays: Photon ON, giMode vct, still pinned (" + p.enabled + ", " +
        st.giMode.valueId + ", " + st.giMode.source + ")");
-console.log("pinned scene kept: giQuality " + st.giQuality.value + " (was " + before.giQuality.value + "), giBounces " +
-            st.giBounces.value + " (was " + before.giBounces.value + "), tier " + p.tier + " (was " + beforeTier + ")");
-assert(st.giQuality.value === before.giQuality.value && st.giBounces.value === before.giBounces.value &&
-       p.tier === beforeTier, "the pin keeps the quality, the bounces and the tier as they were");
+console.log("pinned scene kept: giQuality " + st.giQuality.value + " (was " + before.giQuality.value + "), tier " + p.tier + " (was " + beforeTier + ")");
+assert(st.giQuality.value === before.giQuality.value && p.tier === beforeTier, "the pin keeps the quality and the tier as they were");
 assert(project.save() === true, "project.save after the switch");
 assert(project.close() === true, "project.close");
 assert(project.open(guid) === true, "project.open again");

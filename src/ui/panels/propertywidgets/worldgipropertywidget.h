@@ -34,8 +34,7 @@ struct StudioServices;
  *
  * THREE VISIBLE ROWS and nothing else: the Photon switch, the quality tier, and
  * the GI update budget. Everything the tier consumes — the technique picker,
- * the voxel/probe quality, bounces, the lit volume, the
- * irradiance field and its intensity — moves under an "Advanced" disclosure,
+ * the voxel/probe quality — moves under an "Advanced" disclosure,
  * where each row still works exactly as it did and each edit still PINS itself
  * (worldmodes' override model: a pin survives tier switches, and the tier row
  * says "Custom" while one deviates).
@@ -44,16 +43,7 @@ struct StudioServices;
  * quality row, so this panel writes through worldmodes and the same state is
  * reachable from world.photon, world.gi, world.settings and world.override.
  *
- * UNDO (rayontiers review follow-up, 2026-09-10): the Epic-column slider
- * (Light Bounces) is undoable through WorldModeCommand, ONE
- * step per gesture — the snapshot is taken on the slider's valueChangeStart
- * (press, or the first typed step), every tick writes through live so the
- * viewport follows the drag, and the command is pushed on valueChangeEnd
- * (release / editingFinished). Those ticks refresh the pin mark, the reset
- * button and the tier row's "Custom" entry IN PLACE (refreshPins) rather than
- * rebuilding the panel, which would destroy the slider mid-drag. The rest of
- * this panel's slots are the older shape (write, then rebuild, no undo step);
- * converting them is debt L6's job, not this widget's.
+ * UNDO: a registry edit is one WorldModeCommand and a rebuild; a plain row is one ScenePropertyCommand a gesture.
  */
 class WorldGiPropertyWidget : public AccordianBladeWidget
 {
@@ -87,33 +77,20 @@ protected slots:
     void onAdvancedToggled(bool on);
     void modeChanged(int row);
     void onQualityChanged(int row);
-    void onBouncesChanged(float value);
-    void onDdgiToggled(bool on);
     void onResetAdvancedClicked();
 
 private:
     void rebuild();
-    /// One quality-registry edit (technique, quality, the field, the tier, the
+    /// One quality-registry edit (technique, quality, the tier, the
     /// switch): applied through the registry, recorded as ONE WorldModeCommand,
     /// and followed by a rebuild — these rows change which OTHER rows exist.
     void editRegistry(const QString &text, const std::function<void()> &edit);
 
-    /// One Photon-tiered Int row edit: write-through + pin, in-place refresh,
-    /// and — when no drag/typing session brackets it — its own undo step.
-    void editPhotonRow(const QString &id, int value, const QString &text);
-    void beginPhotonEdit();
-    void endPhotonEdit(const QString &text);
-    /// Wires a Photon-tiered slider: start/tick/end -> snapshot/write/push.
-    void wirePhotonSlider(HFloatSliderWidget *slider,
-                         void (WorldGiPropertyWidget::*tick)(float), const QString &text);
     /// Wires one of the rows the TIER DOES NOT OWN (the volume,
     /// the update budget, the field's intensity and source): a plain world
     /// property, one ScenePropertyCommand per gesture, no pin.
     void wirePlainRow(QWidget *row, const QString &key, const QString &text,
                       std::function<QVariant(const QVariant &)> toDocument = {});
-    /// Re-reads the pin marks, the tier row's "Custom" entry and the reset
-    /// button from the document WITHOUT rebuilding the rows.
-    void refreshPins();
     bool advancedResettable() const;
     void addResetAdvancedButton();
 
@@ -122,15 +99,11 @@ private:
     std::shared_ptr<iris::Scene> scene;
     StudioServices *services = nullptr;
     IEditorViewport *sceneView = nullptr;
-    WorldModeCommand::Snapshot editBefore;
-    bool editing = false;
     RowPtr<CheckBoxWidget> photonSwitch;
     RowPtr<ComboBoxWidget> tierSelector;
     RowPtr<ComboBoxWidget> modeSelector;
     RowPtr<ComboBoxWidget> quality;
-    RowPtr<HFloatSliderWidget> bounces;
     RowPtr<HFloatSliderWidget> updateBudget;
-    RowPtr<CheckBoxWidget> ddgiToggle;
     RowPtr<QPushButton> advancedButton;
     RowPtr<QPushButton> resetAdvancedButton;
     /// Disclosure state, per session (the panel is rebuilt on every edit).

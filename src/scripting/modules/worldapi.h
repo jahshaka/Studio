@@ -182,7 +182,7 @@ private:
     /// backing fields, exactly like a World Mode rewrites thirteen).
     void applyPhoton(const iris::ScenePtr &scene, bool enabled,
                     worldmodes::PhotonTier tier, const QString &undoText);
-    /// The tier's own table row (technique/quality/ddgi/bounces),
+    /// The tier's own table row (technique/quality),
     /// before any pin — what world.photon() reports as `row`.
     static QVariantMap photonRow(worldmodes::PhotonTier tier);
     /// world.photon()'s read shape, shared by the reader and the writer path.

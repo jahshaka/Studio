@@ -169,21 +169,20 @@ function armCam(label, change) {
     return worst(before, f1);
 }
 // THE REPRO ITSELF (CLOUDS-2D-1's ifd_magenta_repro, FIELD-ROTATE-1's frames2):
-// the Photon chain ON with the irradiance field off, the sky changing (the
+// the Photon chain ON, the sky changing (the
 // retired model's power 3.0 -> 1.5 there; the haze 40 -> 1 here, SKY-ATMOSPHERE-1).
 // Here the chain's own readers (the bounce injection's escape) carried the
 // uncaptured cube into the frames after it — 111/28/118 on the ground at base.
 world.clouds({ enabled: false });
 cold.beforeChain = compiled();
-world.gi({ mode: "vct", ddgi: false });
+world.gi({ mode: "vct" });
 world.sky("realistic", { sunHaze: 40.0 });
 moved = armCam("repro_haze", function () { world.sky("realistic", { sunHaze: 1.0 }); });
 cold.chain = compiled() - cold.beforeChain;
 assert(moved >= 3, "the repro's haze change moved the picture (" + moved + ")");
-// ...and the SHIPPED configuration: the chain and the irradiance field on.
-world.gi({ mode: "vct", ddgi: true });
-moved = armCam("field_haze", function () { world.sky("realistic", { sunHaze: 40.0 }); });
-assert(moved >= 3, "the field arm's haze change moved the picture (" + moved + ")");
+// ...and the same change back.
+moved = armCam("haze_back", function () { world.sky("realistic", { sunHaze: 40.0 }); });
+assert(moved >= 3, "the haze's change back moved the picture (" + moved + ")");
 
 // ---- A DRAG: the second capture within two frames of the first -------------
 // Its SH read is deferred (integrateSkyShFromCube), so its set lands a frame or

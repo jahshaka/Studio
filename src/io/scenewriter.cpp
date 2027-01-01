@@ -237,15 +237,10 @@ void SceneWriter::writeScene(QJsonObject& projectObj, iris::ScenePtr scene)
     static const char *giQualityNames[] = { "low", "medium", "high", "epic" };
     sceneObj["giMode"] = giModeNames[qBound(0, static_cast<int>(scene->giMode), 1)];
     sceneObj["giQuality"] = giQualityNames[qBound(0, static_cast<int>(scene->giQuality), 3)];
-    sceneObj["giBounces"] = scene->giBounces;
     sceneObj["giUpdateBudget"] = scene->giUpdateBudget;   // FIX WAVE B1
     sceneObj["giCards"] = scene->giCards;
     sceneObj["giCardBudgetTexels"] = scene->giCardBudgetTexels;
     sceneObj["giDragMoverChannel"] = scene->giDragMoverChannel;
-    // DDGI (GI_UNIFIED_SPEC.md §4 P1) and the gather: tri-state toggles,
-    // written like the probe knobs above: always, and read back onto the same
-    // defaults, so a document that never touched them reopens identical.
-    sceneObj["giDdgi"] = scene->giDdgi;
     // PHOTON's quality tier (GI_UNIFIED_SPEC §2 / P2), by NAME like worldMode
     // and spelled out here for the same reason (this file must not pull the
     // services layer into a dozen headless test targets): an ordinal would

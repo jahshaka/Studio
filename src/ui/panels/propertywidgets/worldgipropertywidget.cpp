@@ -80,13 +80,11 @@ void WorldGiPropertyWidget::setScene(std::shared_ptr<iris::Scene> scene)
 void WorldGiPropertyWidget::rebuild()
 {
     clearPanel();
-    // The rows just retired (deleteLater) — every pointer below is to one of
-    // them, and refreshPins() dereferences whichever this build leaves set.
+    // The rows just retired (deleteLater): every pointer below is to one of them.
     photonSwitch = nullptr; tierSelector = nullptr; modeSelector = nullptr;
-    quality = nullptr; bounces = nullptr;
-    updateBudget = nullptr; ddgiToggle = nullptr;
+    quality = nullptr;
+    updateBudget = nullptr;
     advancedButton = nullptr; resetAdvancedButton = nullptr;
-    editing = false;   // a build mid-gesture ends the gesture (the slider is gone)
     if (!scene) return;
 
     const bool on = worldmodes::photonEnabled(scene);
@@ -234,29 +232,10 @@ void WorldGiPropertyWidget::rebuild()
         connect(quality, QOverload<int>::of(&ComboBoxWidget::currentIndexChanged),
                 this, &WorldGiPropertyWidget::onQualityChanged);
 
-        // A Photon tier row (on at every tier: the bounces converge by feedback, PHOTON-7 stage 4 - 0 is the direct
-        // store alone): an edit here PINS it, like the technique and quality above, and the mark says so.
-        bounces = this->addFloatValueSlider(tr("Light Bounces") + pinMark(scene, "giBounces"),
-                                            0.0f, 1.0f, scene->giBounces ? 1.0f : 0.0f);
-        bounces->setToolTip(rowTip("giBounces"));
-        wirePhotonSlider(bounces, &WorldGiPropertyWidget::onBouncesChanged, tr("Photon Light Bounces"));
-
         // NO BOUNDS ROWS (owner decision D8, 2026-09-13): the lit volume is the
         // renderer's own fit to the scene's content, always, and there is
         // nothing here for a user to type. What the fit DECIDED is a reading,
         // and it is reported by world.giStatus().
-
-        // THE IRRADIANCE FIELD (GI_UNIFIED_SPEC P1). On at every voxel tier
-        // since option (b); it REPLACES the cone-traced diffuse rather than
-        // adding to it.
-        // RESOLVED (DDGI-AUTO-1): a tier leaves the field Auto (-1), which the
-        // engine resolves through its quality's fieldDefault — the row's get.
-        const bool ddgiOn = scene->giDdgi < 0 ? worldmodes::photonFieldAuto(scene) : scene->giDdgi > 0;
-        ddgiToggle = this->addCheckBox(tr("Irradiance Field (DDGI)") + pinMark(scene, "giDdgi"), ddgiOn);
-        ddgiToggle->setValue(ddgiOn);
-        ddgiToggle->setToolTip(rowTip("giDdgi"));
-        connect(ddgiToggle, &CheckBoxWidget::valueChanged,
-                this, &WorldGiPropertyWidget::onDdgiToggled);
 
         break;
     }
@@ -288,93 +267,6 @@ void WorldGiPropertyWidget::addResetAdvancedButton()
     // it in the same place.
     this->addWidgetToContent(resetAdvancedButton, tr("Reset Advanced"),
                              { QStringLiteral("pinned"), QStringLiteral("photon") });
-}
-
-// What a slider tick may change besides its own backing field: the row's pin
-// mark, whether the reset button is offered, and whether the tier row reads
-// "Custom". All three are re-read from the document here, in place — rebuild()
-// would deleteLater the slider that is emitting.
-void WorldGiPropertyWidget::refreshPins()
-{
-    if (!scene) return;
-    if (bounces)
-        bounces->ui->label->setText(tr("Light Bounces") + pinMark(scene, "giBounces"));
-
-    if (tierSelector && tierSelector->getWidget()) {
-        QComboBox *combo = tierSelector->getWidget();
-        const int tiers = worldmodes::photonTierNames().size();
-        const bool custom = !worldmodes::photonDeviations(scene).empty();
-        const QSignalBlocker quiet(combo);   // a display change, not a pick
-        if (custom) {
-            if (combo->count() == tiers) combo->addItem(QStringLiteral("Custom"));
-            combo->setCurrentIndex(tiers);
-        } else {
-            if (combo->count() > tiers) combo->removeItem(tiers);
-            combo->setCurrentIndex(int(worldmodes::photonTier(scene)));
-        }
-    }
-
-    const bool want = advancedResettable();
-    if (want && !resetAdvancedButton) {
-        addResetAdvancedButton();
-    } else if (!want && resetAdvancedButton) {
-        delete resetAdvancedButton;      // a live delete: the layout drops it itself
-        resetAdvancedButton = nullptr;
-    }
-}
-
-void WorldGiPropertyWidget::wirePhotonSlider(HFloatSliderWidget *slider,
-                                            void (WorldGiPropertyWidget::*tick)(float),
-                                            const QString &text)
-{
-    if (!slider) return;
-    connect(slider, &HFloatSliderWidget::valueChangeStart, this,
-            [this](float) { beginPhotonEdit(); });
-    connect(slider, &HFloatSliderWidget::valueChanged, this, tick);
-    connect(slider, &HFloatSliderWidget::valueChangeEnd, this,
-            [this, text](float) { endPhotonEdit(text); });
-}
-
-void WorldGiPropertyWidget::beginPhotonEdit()
-{
-    if (!scene || editing) return;
-    editing = true;
-    editBefore = WorldModeCommand::capture(scene);
-}
-
-void WorldGiPropertyWidget::endPhotonEdit(const QString &text)
-{
-    if (!editing) return;
-    editing = false;
-    if (!scene || !services || !services->undo) return;
-    const WorldModeCommand::Snapshot after = WorldModeCommand::capture(scene);
-    // A press-and-release that moved nothing is not an edit.
-    if (after.rowValues == editBefore.rowValues && iris::sameMembers(after.overrides, editBefore.overrides) &&
-        after.worldMode == editBefore.worldMode && after.photonTier == editBefore.photonTier)
-        return;
-    auto *cmd = new WorldModeCommand(text, scene, editBefore);
-    // An undo repaints the panel it came from (the rows ARE the state); by then
-    // no slider of ours is mid-gesture, so a full rebuild is the right refresh.
-    QPointer<WorldGiPropertyWidget> self(this);
-    cmd->setRefresh([self]() { if (self) self->rebuild(); });
-    services->undo->push(cmd);
-}
-
-void WorldGiPropertyWidget::editPhotonRow(const QString &id, int value, const QString &text)
-{
-    if (!scene) return;
-    // The edit gate (ledger §423): this row writes the registry itself rather
-    // than through a rowundo binding, so it asks before it writes.
-    if (editgate::refuse()) return;
-    // A tick outside a start/end bracket (nothing in this panel emits one, but
-    // the slider's contract does not forbid it) is its own one-step edit.
-    const bool atomic = !editing;
-    if (atomic) beginPhotonEdit();
-    // Through the registry: the write AND the pin, so a later tier switch
-    // does not silently undo the edit (worldmodes.h's one invariant).
-    worldmodes::setRowValue(scene, id.toStdString(), value);
-    refreshPins();
-    if (atomic) endPhotonEdit(text);
 }
 
 // A REGISTRY edit: through worldmodes (the write AND the pin), as ONE
@@ -462,20 +354,6 @@ void WorldGiPropertyWidget::onQualityChanged(int row)
         scene->giQuality = static_cast<iris::GiQuality>(quality);
         worldmodes::pinRowValue(scene, (QStringLiteral("giQuality")).toStdString(), int(scene->giQuality));
     });
-}
-
-void WorldGiPropertyWidget::onBouncesChanged(float value)
-{
-    editPhotonRow(QStringLiteral("giBounces"), qBound(0, qRound(value), 1), tr("Photon Light Bounces"));
-}
-
-void WorldGiPropertyWidget::onDdgiToggled(bool on)
-{
-    if (!scene) return;
-    editRegistry(on ? tr("Irradiance Field On") : tr("Irradiance Field Off"), [this, on]() {
-        scene->giDdgi = on ? 1 : 0;
-        worldmodes::pinRowValue(scene, (QStringLiteral("giDdgi")).toStdString(), scene->giDdgi);
-    });   // the intensity rows only exist while the field is on
 }
 
 void WorldGiPropertyWidget::onResetAdvancedClicked()

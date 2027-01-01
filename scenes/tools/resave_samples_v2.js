@@ -93,14 +93,12 @@ for (var i = 0; i < SAMPLES.length; i++) {
         if (world.gi({ mode: "vct" }) !== true) fail(name + ": world.gi({mode: vct}) refused");
         var now = world.photon();
         log(name + ": technique vct -> " + JSON.stringify(now));
-        // ('ddgi' is not compared: it is the RESOLVED field, and a stored auto (-1) resolves off
-        // while Photon is off and on under VCT - worldmodes::photonFieldAuto; the stored giDdgi
-        // does not move, which the archive's key diff shows. 'custom' is not compared either: with
+        // ('custom' is not compared: with
         // Photon off nothing deviates, and a sample's OWN pin - LocalCubemaps' and
         // ScreenSpaceReflections' giQuality "high" against the Epic row - deviates again once it is
         // on, as it did when the hybrid ran; only the technique pin this step writes must not.)
         if (!now.enabled || now.technique !== "vct" || now.tier !== was.tier ||
-            now.quality !== was.quality || now.bounces !== was.bounces ||
+            now.quality !== was.quality ||
             now.deviations.indexOf("Photon Technique") >= 0)
             fail(name + ": more than the technique moved (or it did not come on)");
     }

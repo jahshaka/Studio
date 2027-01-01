@@ -194,7 +194,7 @@ world.sunDisc({ visible: true });             // the disc drawn where the sun po
 world.fog({ enabled: true, color: "#aabbcc", density: 2 / (20 + 120) }); // exponential; density is the whole setting (no start/end)
 world.shadows({ enabled: true });
 world.sky("gradient", { top: "#2a4d6e", mid: "#87a5c0", bottom: "#d8c8a8" });
-world.gi({ mode: "vct", quality: "medium", bounces: 2 });
+world.gi({ mode: "vct", quality: "medium" });
 world.get();                                  // read everything back
 ```
 
