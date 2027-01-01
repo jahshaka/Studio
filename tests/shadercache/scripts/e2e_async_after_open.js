@@ -19,6 +19,7 @@ function frameSets(s) {
 var r = { phases: [], frames: [] };
 r.startup = app.shaderCache();   // what the startup build compiled (0 when the seed served it: the driver reads it)
 app.setAsyncShaders(true);
+engine.arm("photon.module", 1);   // THE NEW PHOTON, from the first light built
 // ONE NAME PER LAUNCH: the warm launch shares the cold one's home (that is its shader cache) and so its
 // library, and a library refuses a second project of the same name — the fixed name made the warm
 // launch die at this line, "both launches reported" red 3/3 (A2-defect-shader.async_after_open).

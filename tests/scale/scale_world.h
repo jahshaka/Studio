@@ -226,7 +226,7 @@ inline WorldSpec denseWorld()
 extern std::string g_targetWorld;
 
 /// Build `spec` into env's document and settle it (the first frame, then frames
-/// until `giAtRest` or `settleCap`). Prints one WORLD line with the build times.
+/// until its view has converged or `settleCap`). Prints one WORLD line with the build times.
 bool buildWorld(Env &env, const WorldSpec &spec, World &world, int settleCap = 600);
 
 /// (Re)assign the items' materials: `materials` shared ones cycled (0 = one each,

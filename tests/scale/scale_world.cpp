@@ -730,7 +730,7 @@ bool buildWorld(Env &env, const WorldSpec &spec, World &world, int settleCap)
     world.firstSyncMs = msSince(t0);
     int f = 0;
     for (; f < settleCap; ++f) {
-        if (env.scene->published().gi.giAtRest) break;
+        if (env.view->published().converged.converged) break;
         frame(env, 1);
     }
     world.settleFrames = f;
@@ -738,13 +738,13 @@ bool buildWorld(Env &env, const WorldSpec &spec, World &world, int settleCap)
     std::printf("WORLD: %d instances of %zu baked meshes at a %.0f m pitch (a %.0f m square) + ground %.0f m, "
                 "far plane %.0f m, %d lamps on %.0f m, "
                 "tier %s, %s materials, %d textures | meshes %.0f ms (%s), document %.0f ms, "
-                "first sync+frame %.0f ms, settle %d frames (atRest %d) | cascades %zu, rss %.0f MB\n",
+                "first sync+frame %.0f ms, settle %d frames (converged %d) | cascades %zu, rss %.0f MB\n",
                 spec.instances, meshes.size(), spec.spacing, spec.spacing * float(side - 1), spec.groundSize,
                 double(env.camera->farClip), spec.lights, spec.lightGrid,
                 worldmodes::photonTierName(spec.tier).c_str(),
                 spec.materials ? qPrintable(QString::number(spec.materials)) : "per-instance", spec.textures,
                 world.bakeOrReadMs, world.meshes.empty() || world.meshes[0].fromCache ? "cache" : "baked",
-                world.documentMs, world.firstSyncMs, f, int(gi.giAtRest), gi.cascades.size(),
+                world.documentMs, world.firstSyncMs, f, int(env.view->published().converged.converged), gi.cascades.size(),
                 double(rssKb()) / 1024.0);
     std::fflush(stdout);
     return true;

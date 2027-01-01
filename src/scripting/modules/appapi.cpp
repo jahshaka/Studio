@@ -531,11 +531,11 @@ QVector<VerbInfo> AppApi::verbs() const
           "driver about its screen (0 = unknown, which falls back to 16 ms). The setting persists "
           "as viewport/pacing and is the same one Preferences > Viewport > Frame Pacing writes.",
           Needs::Window },
-        { "compareImages", "app.compareImages(pathA, pathB, tolerance=0) -> {width, height, maxDelta, meanDelta, over, overFraction}",
+        { "compareImages", "app.compareImages(pathA, pathB, tolerance=0, relative=0) -> {width, height, maxDelta, meanDelta, over, overFraction}",
           "A MEASURING INSTRUMENT for two pictures of the same size (PNG files): per pixel, the largest "
           "difference over R, G and B in 8-bit codes; `maxDelta` is the worst pixel, `meanDelta` the mean of "
-          "that per-pixel figure, `over` how many pixels differ by MORE than `tolerance` and `overFraction` "
-          "that count over the pixel count. Alpha is ignored. Fails when either file does not load or the "
+          "that per-pixel figure, `over` how many pixels have a channel that differs by MORE than the larger of `tolerance` codes and "
+          "`relative` x its own code (the brighter of the two) and `overFraction` that count over the pixel count. Alpha is ignored. Fails when either file does not load or the "
           "sizes differ.",
           Needs::Document },
         { "renderStats", "app.renderStats() -> {sceneTriangles, submittedTriangles, gpuCountLagFrames, draws, perPass:[{name, triangles, draws}], perObject:[{id, name, level, levels, triangles, cut}], metricsRecording, fps, frameMs, lastMs, p95Ms, p99Ms, bestMs, worstMs, batches, vertices, instances, incompletePsoRequests, forwardPlusLights, forwardPlusBudget, forwardPlusOverBudget, resourceAdvances}",
@@ -2090,7 +2090,7 @@ QVariantMap AppApi::pacing(const QString &mode)
     return out;
 }
 
-QVariantMap AppApi::compareImages(const QString &a, const QString &b, int tolerance)
+QVariantMap AppApi::compareImages(const QString &a, const QString &b, double tolerance, double relative)
 {
     QVariantMap out;
     QImage ia(a), ib(b);
@@ -2110,11 +2110,16 @@ QVariantMap AppApi::compareImages(const QString &a, const QString &b, int tolera
     for (int y = 0; y < ia.height(); ++y) {
         const uchar *pa = ia.constScanLine(y), *pb = ib.constScanLine(y);
         for (int x = 0; x < ia.width(); ++x, pa += 4, pb += 4) {
-            const int d = std::max({ std::abs(int(pa[0]) - int(pb[0])), std::abs(int(pa[1]) - int(pb[1])),
-                                     std::abs(int(pa[2]) - int(pb[2])) });
+            int d = 0;
+            bool past = false;
+            for (int c = 0; c < 3; ++c) {
+                const int dc = std::abs(int(pa[c]) - int(pb[c]));
+                d = std::max(d, dc);
+                past = past || dc > std::max(tolerance, relative * std::max(pa[c], pb[c]));
+            }
             maxDelta = std::max(maxDelta, d);
             sum += d;
-            if (d > tolerance) ++over;
+            if (past) ++over;
         }
     }
     const qint64 n = qint64(ia.width()) * ia.height();
