@@ -59,6 +59,13 @@
 #       `( <stored surface> & 0xFFFFu ) != ( ( <this word> >> 8u ) & 0xFFFFu ) ? jahFacingOf( <it> ) : pixelNormal`, passed as
 #       roughLobeNow's Nprev; inside, the evaluation's normal is a SELECT on the loop's counter (`k == 0 ? Nprev : N`) and
 #       no evaluator is called with N directly - so a normal-mapped history is carried to this pixel's normal.
+# THE NEW PHOTON's INTEGRATE (irisgl engine/media/Hlms/Jahshaka/JahPhotonIntegrate_cs.glsl, photon.module 1) is held to the laws that
+# outlive that history (fresh_faults; it carries nothing to the view: a mean of ten frames, its lag measured in the lead repo's
+# spikes/photon-rewrite/P4-REPORT-B.md):
+#   (N1) ONE CALL SITE of the lobe's draw (lobeDraw, inside the template's @foreach over a literal count) and of the far cache's read.
+#   (N2) EACH EYE's OWN PREVIOUS CAMERA: the history's point goes through photonLastEye( eye ), the dispatch's own, never a literal eye.
+#   (N3) EACH EYE's OWN LAYER: every read and store of a screen texture or of the history names `eye`, never a literal.
+#   (N4) LITERAL LOOP BOUNDS: every `for` and @foreach counts to a literal (or to a select of two literals), and no array is indexed by one.
 # A NEGATIVE CONTROL runs first: the shader's bare form (the history blended as read, one evaluation) must fail every law.
 import os, re, sys
 
@@ -375,7 +382,39 @@ void main()
 '''
 
 
+FRESH = os.path.join(ROOT, 'irisgl', 'engine', 'media', 'Hlms', 'Jahshaka', 'JahPhotonIntegrate_cs.glsl')
+
+
+def fresh_faults(src):
+    """the laws (N1) to (N4) on the new integrate's text"""
+    code, bad = strip(src), []
+    calls = len(re.findall(r'(?<!LobeDraw )\blobeDraw\s*\(', code))
+    if calls != 1 or len(re.findall(r'\bphotonFarRead\s*\(', code)) != 1:
+        bad.append('(N1) lobeDraw or photonFarRead has not one call site')
+    if not re.search(r'=\s*photonLastEye\(\s*eye\s*\)', code) or re.search(r'photon(Last)?Eye\(\s*\d', code):
+        bad.append('(N2) the history is not read through the eye\'s own previous camera')
+    body = code[code.index('void main()'):]
+    fetches = re.findall(r'jahPhotonFetch\(\s*\w+,\s*\w+,\s*([^)]*?)\s*\)', body)
+    stores = re.findall(r'imageStore\(\s*\w+,\s*([^,]*(?:,[^,]*)?)\),', body)
+    if len(fetches) < 4 or any(e != 'eye' for e in fetches) or len(stores) < 5 or any(not re.fullmatch(r'jahPhotonAt\( px, eye ', x) for x in stores):
+        bad.append('(N3) a screen read or store does not name the dispatch\'s eye: %s %s' % (fetches, stores))
+    for bound in re.findall(r'\bfor\(\s*int \w+ = 0;\s*\w+ < ([^;&]+?)(?:\s*&&[^;]*)?;', body):
+        if not re.fullmatch(r'\d+|\(.*\? \d+ : \d+ \)', bound.strip()):
+            bad.append('(N4) a loop\'s bound is not literal: ' + bound)
+    if re.search(r'@foreach\(\s*[^\d\s]', code) or re.search(r'\b(?:draw|light)\s*\[', code):
+        bad.append('(N4) a @foreach counts to a name, or a draw is indexed')
+    return bad
+
+
 def main():
+    fresh = open(FRESH, encoding='utf-8').read()
+    bare = fresh.replace('photonLastEye( eye )', 'photonLastEye( 0 )').replace('jahPhotonFetch( lastRough, q, eye )', 'jahPhotonFetch( lastRough, q, 0 )')
+    if len(fresh_faults(bare)) != 2:
+        print('FAIL: negative control: the new integrate with one eye\'s camera and layer passed: %s' % fresh_faults(bare))
+        return 1
+    if fresh_faults(fresh):
+        print('FAIL: the new integrate: ' + '; '.join(fresh_faults(fresh)))
+        return 1
     inputs = (SHADER, HISTORY, CARRY, OWN_PIECE, PBS_BODY)
     if not all(os.path.exists(f) for f in inputs):
         print('FAIL: missing: %s' % ', '.join(f for f in inputs if not os.path.exists(f)))
