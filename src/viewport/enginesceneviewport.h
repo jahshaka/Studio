@@ -72,8 +72,6 @@ public:
     void setEngineAtomView(int mode) override;
     int  enginePhotonView() const override { return mEnginePhotonView; }
     void setEnginePhotonView(int mode) override;
-    int  enginePhotonVoxelCascade() const override { return mEnginePhotonCascade; }
-    void setEnginePhotonVoxelCascade(int cascade) override;
     /// IEditorViewport: build the one scene now if it does not exist, for a
     /// caller that draws it and cannot wait for this widget's show event (the
     /// Player page, the editor's VR preview). See the definition.
@@ -112,8 +110,6 @@ public:
     bool cameraRotationLocked() const override;
     QString gridPlane() const override { return mGridPlanePushed; }
     bool setCameraPose(const EditorCameraPose &pose) override;
-    bool runStillness(const jahshaka::engine::StillnessSpec &spec, jahshaka::engine::StillnessReport &out,
-                      std::string &err) override;
     bool frameNode(iris::SceneNodePtr sceneNode, const EditorFraming &framing) override;
     void setEditorData(std::unique_ptr<EditorData> data) override;
     EditorData *getEditorData() override;
@@ -270,7 +266,6 @@ public:
     int activePlanarReflectors() const override
     { return (view() && view()->scene()) ? view()->scene()->published().activePlanarReflectors : 0; }
     GiStatusInfo giStatus() const override;
-    GiVoxelStatsInfo giVoxelStats(int cascade) override;
     ShadowStatusInfo shadowStatus() const override;
     SunContactInfo sunContactInfo() const override;
     bool planarReflectorAccepted(iris::SceneNodePtr node) const override;
@@ -659,8 +654,8 @@ private:
     float mEngineLodBias = 1.0f;
     /// The pace this viewport last set on the engine (Engine::setFramePace; set on change, lowered after its frame).
     jahshaka::engine::FramePace mPaceSet = jahshaka::engine::FramePace::Complete;
-    /// ...and the debug views it set on it (AtomView / PhotonView as ints; the cascade -1 = the finest).
-    int mEngineAtomView = 0, mEnginePhotonView = 0, mEnginePhotonCascade = -1;
+    /// ...and the debug views it set on it (AtomView / PhotonView as ints).
+    int mEngineAtomView = 0, mEnginePhotonView = 0;
     /// F3 / editor.setOverlays({stats}) / Preferences show_fps.
     bool mShowStats = false;
     /// The readout's text, rebuilt at most every kStatsRefreshMs. A number that

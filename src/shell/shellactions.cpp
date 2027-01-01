@@ -10,6 +10,7 @@ For more information see the LICENSE file
 *************************************************************************/
 
 #include "shell/shellactions.h"
+#include "viewport/photonviews.h"
 
 #include <QKeySequence>
 
@@ -149,20 +150,18 @@ void define(ActionHost &actions, MainWindow &w)
             [&w]() {
                 w.editorPage()->setAtomViewMode((w.editorPage()->atomViewMode() + 1) % jahshaka::engine::kAtomViewCount);
             });
-    // F7 — THE PHOTON VIEW, cycled Off -> Voxels -> ... -> Ray Hits -> Gather Hits -> Off through
+    // F7 — THE PHOTON VIEW, cycled through kPhotonViewRows and back to Off,
     // the modes that can paint here (the View Options sub-menu picks one directly).
     row("view.photonView", "Cycle Photon View", "View", QKeySequence(Qt::Key_F7), any,
             [&w]() {
                 jahshaka::engine::Scene *es = w.viewport() ? w.viewport()->engineScene() : nullptr;
                 if (!es) return;
-                const int n = jahshaka::engine::kPhotonViewCount;
-                int next = w.editorPage()->photonViewMode();
-                for (int step = 0; step < n; ++step) {
-                    next = (next + 1) % n;
-                    if (next == 0 || es->published().photonViewRefusals[next].empty())
-                        break;
-                }
-                w.editorPage()->setPhotonViewMode(next);
+                const int n = int(std::size(kPhotonViewRows)), now = w.editorPage()->photonViewMode();
+                int row = 0;
+                while (row < n - 1 && int(kPhotonViewRows[row].view) != now) ++row;
+                do row = (row + 1) % n;
+                while (row && !es->published().photonViewRefusals[int(kPhotonViewRows[row].view)].empty());
+                w.editorPage()->setPhotonViewMode(int(kPhotonViewRows[row].view));
             });
     row("window.fullscreen", "Immersive Fullscreen", "View", QKeySequence(Qt::Key_F11), any,
             [&w]() { w.views()->toggleImmersiveFullscreen(); });

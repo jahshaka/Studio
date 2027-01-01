@@ -118,7 +118,7 @@ if first_hold is not None:
               "(2) THE HOLD WAITS FOR THE DECISION: the first hold (%d) after the decision (%d) and its last GI row (%d)"
               % (first_hold, t_dec, work_end))
         # (3) THE DERIVED BOUND IS THE DOOR's (jahshaka::engine::stillnessDeriveLiveness, ONE formula - the LAB STILLNESS
-        # line's firstRest / decision / workEnd / holdBound / pace / pages; scripting.e2e.world_stillness reads the same):
+        # line's firstRest / decision / workEnd / holdBound / pace / pages):
         # the first hold within (N + due) + due + W + C + N + H + 1 of the readers' first rest, W the decision's work at its pace,
         # C the re-rest's convergence (8B B1) and H the longest card-refinement hand-over after the work (8B B3), both measured;
         # + F + 1 + S where the reflection traces (the settle arbiter's stage 2 opens its stop windows)

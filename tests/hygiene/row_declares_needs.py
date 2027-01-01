@@ -51,7 +51,7 @@ TIERS = ("low", "medium", "high", "epic")
 PIXEL_VERBS = ("editor.screenshot(", "player.screenshot(", "camera.screenshot(", "vr.eyeScreenshot(",
                "editor.presentedFrame(", "capture.lastFrame(")
 PIXEL_TOOLS = ("xwd", "--engine-selftest", "readPixels")     # a harness reading the screen / the hashes
-GI_VERBS = ("world.photon(", "world.gi(", "world.setPhotonView(", "world.giStatus(", "world.giVoxelStats(",
+GI_VERBS = ("world.photon(", "world.gi(", "world.setPhotonView(", "world.giStatus(",
             "world.mode(", "world.override(", "world.setPlanarReflections(", "world.postFx(",
             "world.refreshGi(", "world.photonView(")
 MCP_PIXEL = '"screenshot"'   # the MCP server's screenshot TOOL, named by a C++ harness

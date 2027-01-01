@@ -39,7 +39,7 @@ class EditorData;
 class Gizmo;
 class SceneMirror;
 class PlayBack;
-namespace jahshaka { namespace engine { class Scene; class View; struct StillnessSpec; struct StillnessReport; } }
+namespace jahshaka { namespace engine { class Scene; class View; } }
 enum class SceneMode;         // playbackservice.h
 
 /// Signals a viewport emits. A separate QObject so the interface itself stays a
@@ -154,14 +154,12 @@ public:
     virtual float engineLodBias() const { return 1.0f; }
     virtual void  setEngineLodBias(float) {}
     /// THE DEBUG VIEWS ON THE ONE SCENE (world.setAtomView / world.setPhotonView, the editor's menus): set through the
-    /// viewport, which keeps what it set (U3 stage 2 — Scene::atomView / photonView / photonVoxelCascade deleted).
-    /// Off / Off / -1 with every new engine scene.
+    /// viewport, which keeps what it set (U3 stage 2 — Scene::atomView / photonView deleted).
+    /// Off / Off with every new engine scene.
     virtual int  engineAtomView() const { return 0; }
     virtual void setEngineAtomView(int) {}
     virtual int  enginePhotonView() const { return 0; }
     virtual void setEnginePhotonView(int) {}
-    virtual int  enginePhotonVoxelCascade() const { return -1; }
-    virtual void setEnginePhotonVoxelCascade(int) {}
 
     /// BUILD THE ONE SCENE NOW IF IT DOES NOT EXIST — the explicit ask, for the
     /// two callers that are entitled to make it: the Player page as it is
@@ -263,15 +261,6 @@ public:
     /// without it snaps back on the first mouse move. Returns false when there
     /// is no editor camera. Optional; headless viewports may leave it out.
     virtual bool setCameraPose(const EditorCameraPose &) { return false; }
-    /// THE STILLNESS DOOR ON THIS VIEWPORT (PHOTON-2 stage 0; irisgl Stillness.h, world.stillness): the engine's one
-    /// implementation driven with the editor camera — each planned pose placed (setCameraPose) and one lockstep
-    /// frame stepped — and read through the view's presented frame. Only the engine viewport implements it.
-    virtual bool runStillness(const jahshaka::engine::StillnessSpec &, jahshaka::engine::StillnessReport &,
-                              std::string &err)
-    {
-        err = "this viewport has no engine view";
-        return false;
-    }
     /// Frame `node` from a chosen direction (editor.frameNode): focusOnNode's
     /// bounds maths with the view direction taken from `framing` instead of
     /// from the current camera. Same controller-resync obligation.
@@ -992,44 +981,6 @@ public:
         GatherInfo gather;
     };
     virtual GiStatusInfo giStatus() const { return {}; }
-
-    /// WHAT THE VOXEL LIGHTING VOLUME HOLDS (PHOTON-M3) — a TEST AND TOOL
-    /// readback of one cascade's light volume, behind `world.giVoxelStats`.
-    /// The engine flushes and downloads the whole volume for it, so it is
-    /// never on a frame path; `available` false means there is no engine to
-    /// ask, no VCT arm on the scene, or no such cascade.
-    ///
-    /// Every value is scene radiance (what the store holds: PHOTON-7 stage 1
-    /// deleted the per-cascade normalisation), because the question it answers is about the
-    /// STORE: does the bounce's fixed point fit in the format.
-    struct GiVoxelStatsInfo {
-        bool    available = false;
-        int     cascade = 0;
-        int     width = 0, height = 0, depth = 0;
-        QString format;            ///< the total volume's pixel format, Ogre's spelling
-        float   formatMax = 0.0f;  ///< 1.0 for a UNORM store; 0 = a float one (no ceiling)
-        float   peak = 0.0f;       ///< peak channel of the TOTAL volume
-        float   peakDirect = 0.0f; ///< ...and of the DIRECT one
-        double  meanLit = 0.0;     ///< mean channel maximum over lit voxels
-        qint64  voxelsLit = 0;
-        qint64  voxelsAtMax = 0;   ///< on the format's top bin: on a UNORM total this IS the clip
-        qint64  directAtMax = 0;
-        qint64  voxels = 0;
-        qint64  voxelsAboveOne = 0;///< above 1.0 — what an 8-bit store would clip
-        /// THE SOURCE the injection seeds the volumes above from (VOXEL-CLIP-1):
-        /// the voxeliser's emissive store, in SCENE RADIANCE (no normalisation).
-        /// `emissiveFormat` empty = this cascade has no voxeliser to read.
-        QString emissiveFormat;
-        /// THE BYTES (PHOTON-WRITER-1): a hash of every light volume a reader
-        /// samples, 16 hex digits — equal exactly when byte-identical.
-        QString lightDigest;
-        /// ...and of the voxeliser's store (albedo, emissive, normal, coverage, position at level 0).
-        QString storeDigest;
-        float   peakEmissive = 0.0f;
-        qint64  emissiveAtMax = 0;    ///< on a UNORM emissive store this IS the clip
-        qint64  emissiveAboveOne = 0;
-    };
-    virtual GiVoxelStatsInfo giVoxelStats(int cascade) { (void)cascade; return {}; }
 
     /// WHAT THE SHADOW ATLAS IS, as opposed to what the scene asked for
     /// (SPECS/SHADOW_TOOLING_SPEC.md §7) — the same reading as giStatus() and

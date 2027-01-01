@@ -45,20 +45,7 @@ public:
     /// resolved model world.gi writes. Reads with no argument.
     Q_INVOKABLE QVariantMap photon(const QVariantMap &params = QVariantMap());
     Q_INVOKABLE QVariantMap giStatus();
-    /// WHAT THE VOXEL LIGHTING VOLUME HOLDS (PHOTON-M3) — a test-and-tool
-    /// readback: the engine flushes and downloads a whole cascade volume.
-    Q_INVOKABLE QVariantMap giVoxelStats(const QVariantMap &params = QVariantMap());
-    /// THE GATHER-HITS READBACK (FAR-SUN-1): what answered the screen-probe gather's rays
-    /// under a screen rectangle — counts and mean radiance per source (the arm
-    /// "gather.hitsReadback" on).
-    Q_INVOKABLE QVariantMap gatherHits(const QVariantMap &params = QVariantMap());
     Q_INVOKABLE QVariantMap gatherIrradiance(const QVariantMap &params = QVariantMap());
-    /// THE STILLNESS DOOR (PHOTON-2 stage 0; irisgl Stillness.h): a scripted camera move, the stop, and per frame
-    /// after it the change of the picture on the pixels the gather saw before the stop, by screen class.
-    Q_INVOKABLE QVariantMap stillness(const QVariantMap &params);
-    /// ONE CASCADE'S STORE AT WORLD POINTS (FAR-SUN-1): the voxel texels a point falls in,
-    /// read back whole (a test-and-tool readback, like giVoxelStats).
-    Q_INVOKABLE QVariantMap giVoxelRead(const QVariantMap &params);
     /// THE VISIBILITY BUFFER'S SPLIT AND DECODE BUCKETS (ATOM S3-DRAW).
     Q_INVOKABLE QVariantMap atomStatus();
     /// THE CUT PROBE (ATOM-2 stage 1): one frame of the id pass's cluster cut, every group decision read back.
@@ -81,7 +68,7 @@ public:
     /// animated material, or hand it back to the free (frame-counted) clock.
     Q_INVOKABLE QVariantMap shaderTime(const QVariantMap &params = QVariantMap());
     /// THE PHOTON VIEW (PHOTON-VIEW-1): the lighting's debug pictures.
-    Q_INVOKABLE bool setPhotonView(const QString &view, const QVariantMap &options = QVariantMap());
+    Q_INVOKABLE bool setPhotonView(const QString &view);
     Q_INVOKABLE QString photonView();
     Q_INVOKABLE bool refreshGi();
     /// Re-render every cached point/spot shadow map once (ENGINE_CACHE_POLICY_SPEC P2).

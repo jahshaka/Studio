@@ -370,7 +370,7 @@ file(REMOVE "${CMAKE_CURRENT_BINARY_DIR}/bake-key.txt")   # (its single-input pr
 #                   card/B1-compare.txt): each row run as an app row and as a host row, solo, warm - the SAME verdict and the
 #                   same ok:/FAIL:/LAW lines to the character for these four; their walls 28.71 -> 13.44, 4.99 -> 3.90, 19.31 ->
 #                   8.37, 7.60 -> 5.88 s. ON SINCE RED (a) (the host's screen is the rig's: clioptions.cpp,
-#                   app/platform/host-screen.json): hdr.bloom_showroom, scene.reopen_fidelity, scripting.e2e.world_stillness -
+#                   app/platform/host-screen.json): hdr.bloom_showroom, scene.reopen_fidelity -
 #                   off before it (the host's 800x800 offscreen screen gave a 1265x800 window and a 733x291 view: no-band worst
 #                   0 vs 1, the ground 26,27,29 vs 26,26,29, the teleport window 522,060 vs 213,303 px); re-run both ways
 #                   2026-11-03 (spikes/test-streamline-1/157/hostrows/), warm, solo: the same verdicts and ok:/LAW lines,
@@ -388,9 +388,9 @@ file(REMOVE "${CMAKE_CURRENT_BINARY_DIR}/bake-key.txt")   # (its single-input pr
 # The shell-wrapped rows (atom.pass_table, shadow.cutout_caster, scripting.e2e.perf_capture_frames, log.engine,
 # material.live_roundtrip.*) stay as they are.
 #   (TEST-COST-1 B1: perf.offscreen_isolation and the three scene.reopen_fidelity rows are host POOL arms now -
-#   pool.host_low, pool.host_document; scripting.e2e.world_stillness and picture.advances_nothing are host ROWS: the
-#   clean-state law at pool.host_epic found their printed numbers moving with the process's history.)
-set(JAH_HOST_ROWS gi.one_writer hdr.bloom_showroom scripting.e2e.world_stillness picture.advances_nothing)
+#   pool.host_low, pool.host_document; picture.advances_nothing is a host ROW: the
+#   clean-state law at pool.host_epic found its printed numbers moving with the process's history.)
+set(JAH_HOST_ROWS gi.one_writer hdr.bloom_showroom picture.advances_nothing)
 set(JAH_HOST_ARGS --headless --render-offscreen)
 # jah_host_args(<row> <var>): <var> = JAH_HOST_ARGS when <row> runs on the host, else empty (its command unchanged).
 function(jah_host_args row var)

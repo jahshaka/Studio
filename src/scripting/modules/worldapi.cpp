@@ -9,18 +9,15 @@ and/or modify it under the terms of the MIT License
 For more information see the LICENSE file
 *************************************************************************/
 
+#include "viewport/photonviews.h"
 #include "irisgl/core/math/vec.h"
 #include "app/qtstd.h"
 #include "irisgl/core/text.h"
 #include "app/qtstdgui.h"
 #include "scripting/modules/worldapi.h"
-#include "jahshaka/engine/Stillness.h"
 #include "services/apppaths.h"
 #include <QtMath>
 
-#include <QDir>
-#include <QFile>
-#include <QImage>
 #include <QFileInfo>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -331,7 +328,7 @@ QVector<VerbInfo> WorldApi::verbs() const
           "changes nothing. One call is one undo step, whatever it touches — the quality rows "
           "it pins (undo restores the pin too), the tier, and the plain GI fields.",
           Needs::Document },
-        { "giStatus", "world.giStatus() -> {view, viewCascade, viewRefusals, mode, requestedMode, vctBound, boundsMin, boundsMax, voxelMetres, probeGateCrossings, reusedLastRefresh, ifdBound, ifdProbes, ifdProbesPerFrame, ifdTargetSamples, ifdOwedRestarts, ifdOwedRefines, giAtRest, settleStage, converged, convergedBound, convergedOwes, ssaoSuppressed, ssaoSuppressedReason, ifdMin, ifdMax, ifdFollows, lastStaleReason, staleSerial, rebuilds, movableItems, movableLights, mobilityMisses, lastMobilityMiss, cards, rayQuery, gather, live}",
+        { "giStatus", "world.giStatus() -> {view, viewRefusals, mode, requestedMode, vctBound, boundsMin, boundsMax, voxelMetres, probeGateCrossings, reusedLastRefresh, ifdBound, ifdProbes, ifdProbesPerFrame, ifdTargetSamples, ifdOwedRestarts, ifdOwedRefines, giAtRest, settleStage, converged, convergedBound, convergedOwes, ssaoSuppressed, ssaoSuppressedReason, ifdMin, ifdMax, ifdFollows, lastStaleReason, staleSerial, rebuilds, movableItems, movableLights, mobilityMisses, lastMobilityMiss, cards, rayQuery, gather, live}",
           "What global illumination is ACHIEVING in the renderer, as opposed to what world.gi asked for — the same \"the renderer beats the request\" reading as world.shadowResolution(). 'mode' is the mode actually in force and 'requestedMode' the document's; 'vctBound' says whether this scene's voxel lighting is the one the PBR shader is sampling. 'boundsMin'/'boundsMax' are the lit volume: the OUTERMOST cascade's box, i.e. where the voxels reach around the camera right now. 'voxelMetres' is that cascade's cell in metres — there is no single voxel size under a chain, so this is the COARSEST one; 'cascades[i].cell' is every one of them and the innermost is what the eye is usually looking at. 'probeGateCrossings' counts the material edits on this scene that have CROSSED the reflection-probe gate — the point where a material stops (or starts) being able to reflect anything at all (specular colour black and no authored F0), which is the one material edit that has to REBUILD the shader, with or without the per-pixel probe loop. An ordinary parameter push is free; dragging Specular Color down through black and back crosses exactly twice. It is cumulative and never reset, so a count that climbs on a still scene is a defect. 'reusedLastRefresh' says whether the last full refresh took the chain's per-cascade dirty path instead of rebuilding it from scratch, which is the difference between a fast refresh and a slow one. The four ifd* fields are the IRRADIANCE FIELD, reported the same way: 'ifdBound' is whether the PBR shader is sampling THIS scene's field — the field needs a voxel volume to be built from and its compute jobs to be staged; 'ifdProbes' is how many probes it holds; 'ifdProbesPerFrame' is how many probes a pass integrates per frame, derived from updateBudget, and 0 when GI is paused or there is no field. A probe's value is the MEAN of its samples, each shot under a new random rotation of its rays: a probe is restarted only when what its rays read moved a code of its own irradiance (a light, a bounce, an edit, a slab of a cascade's commit) and the rest keep; 'ifdOwedRestarts' counts the probes marked and not restarted yet, 'ifdOwedRefines' the probes below 'ifdTargetSamples' the variance stop has not ended, refined one sample a pass at the update budget (both 0 = converged, and the field then costs nothing). A paused budget targets one sample and runs its restarts at once. 'converged' says that the viewport's picture holds what the scene is (no change since, every part at its cap, under 1/255 of a bounce old light) and 'convergedBound' by how many frames after a change it will: what a script waits for. 'convergedOwes' says what it still waits on: {frame, gather, reflection, cards, farProbes, smoothing} each true while owed, the frames since the last change (still), and the least visits a card or a far probe has had since beside the visits asked. 'giAtRest' is THE settle predicate: true when nothing the scene's GI owes will change the picture — no rebuild or cascade step pending, no relight or feedback owed (the voxel bounces still converging), no field follow owed, every field pass done, and — where the screen-probe gather runs — its pixel history SETTLED (gather.settled: gather.sinceRestart, the frames the history has drawn since its last RESTART — the view's birth or resize, a light, sky or material write, an injection landing — at least gather.settleFrames, 16; a moving object, an animation or a socket rider is NOT a restart, the history follows it per pixel. Separately gather.restFrames counts the frames the camera, the lighting AND the scene's geometry have held still: at 16 of those the answer is a true mean of the rest frames and is HELD, so two pictures of a still scene agree byte for byte, while a scene with something moving every frame never rests and its picture at giAtRest is the history's settled EMA, which is not byte-stable by nature) — so a script that wants the picture at rest renders frames until it is true (editor.screenshot does exactly that); true with GI off. giAtRest is the scene's ONE arbiter of settled and means HELD: nothing the user sees changes after it reads true - the stores owe nothing, then the gather held, then every reflection view of the scene held its last frame (true with none), then the screen's own smoothed SMAA converged on its derived bound (139 frames of an open gate) - so a shot's picture is a function of the pose and the rest index alone (a shot freezes the document clock while it settles, so an animated scene owes it too). 'settleStage' is the arbiter's stage, how many of those four stages rest, in order: 0 the stores owe work, 1 the gather moves, 2 a reflection view does not hold (a newborn view - a screenshot's - counts from its first frame), 3 the screen's smoothed AA converges, 4 held (giAtRest). gather.photonSe, gather.photonReflectSe and gather.photonRoughSe are the new Photon's published errors as shown, relative to the light (the diffuse mean's, the reflection's, the rough lobe's; -1: none yet). gather.starvedDiffuse and gather.starvedRough count the pixels that reached the hold with no rest sample (answered NO SAMPLE there: the field's fallback, the probe or the sky), the diffuse's and the rough specular's, of the latest live view's last traced frame a few frames late; gather.shotStarvedDiffuse and gather.shotStarvedRough are the LAST SHOT's own (the shot-view fold: read when its shot view is destroyed, the device having finished its frame; gather.shotValid false = no shot yet), so a script reads the counts of the shot it took. 'ssaoSuppressed' is true whenever the GI is on (any technique but off): the GI carries the occlusion — the irradiance field's probe depth, the cones' opacity, the cards' traced sun — so the renderer builds every view of the scene WITHOUT screen-space ambient occlusion whatever the World 'ssao' row says (an AO multiply of the finished colour over it would count occlusion twice and ignore the surface's albedo), and 'ssaoSuppressedReason' says so in words (empty when false); with GI off the row's SSAO runs. 'ifdMin'/'ifdMax' are WHERE the field is — the corners of the volume its probes span. The field is a box of CASCADE 0's size centred on the eye, its window stepping with the eye one probe plane at a time, so 'ifdFollows' counts how many times it has moved since the last build (0 standing still, one per probe spacing walked), split into 'ifdScrolls' — the field is a window over a probe lattice fixed in the world, and an ordinary step SCROLLS it: the probes that stay inside keep their values and only the plane that entered is integrated, in the window's unread outer plane — and 'ifdReplacements', the moves that kept nothing (a jump of the whole field or more, a teleport, or a resize) and re-placed the whole field — counted once per re-placement, however many frames its slabs take (the field is integrated a budget's worth of probes a frame, never whole in one). A field that is bound with 'ifdFollows' stuck at 0 while the chain's cascade centres move is the defect that reading exists to catch. 'lastStaleReason' names the input that last marked the GI stale: \"rebuild\" (a from-scratch build), \"refresh\" (a GI re-solve — the settle after a drag, or world.refreshGi()), \"moved\" (STILL geometry moved, arrived, left, or was shown, hidden or made a helper; a MOVING object never raises this), \"mobility\" (an object's Movement setting changed), \"light\" (a light was added, switched on or off, or changed a parameter), \"material\" (a material or texture on visible geometry changed), \"camera\" (the camera moved far enough that a camera-following cache — Photon's cascade chain — re-did work; the one reason in this list that is not an edit), \"sky\", \"ambient\" or \"fog\"; \"none\" before anything has ; 'staleSerial' moves on every such event, so two events with the same reason can be told apart; 'rebuilds' counts the scene's FROM-SCRATCH GI builds (mode, quality or bounds changes, and anything destroyed) — a page switch, a refresh or an idle frame never moves it. MOBILITY (SPECS/REALTIME_REFLECTIONS_SPEC.md §3.3): what the renderer has been told MOVES, which is what decides who can be baked into the room's lighting at all. 'movableItems' and 'movableLights' are how many objects and lights the renderer holds as moving — physics bodies, characters, socket riders, animated objects, particle emitters, and everything travelling with one of them (node.mobility(id) explains any single object, and editor.mirrorStats().movableNodes is the DOCUMENT's side of the same count: a disagreement between the two is a classification that never reached the renderer). 'mobilityMisses' counts objects that started moving DURING PLAY with nothing predicting they would — a script pushing a prop nobody marked Movable: each moves smoothly and is treated as moving from that frame (its probe photographs re-taken once), so each one is worth marking by hand; 'lastMobilityMiss' names the last one. A moving object is GI geometry like any other (the voxels follow it by region each frame it moves), so no classification ever costs a GI rebuild. PHOTON CASCADES (the voxels, always): 'cascades' is the live chain, innermost first — per entry the 'halfSize' and 'resolution' it was built at, the 'cell' size in metres that resolves to (the number that says what that cascade can resolve), the 'step' in metres of camera travel between re-centres, the world 'centre' it currently sits on, its 'rebuilds' count (it does not move while the camera stands still — a still scene re-voxelises nothing), how many rebuilds it still 'pending's, 'items' is how many objects it actually voxelises — the ones inside its box that are big enough to fill half a voxel of it, since a coarse cascade cannot represent anything smaller and re-voxelising them is most of what a rebuild costs — and 'lastCpuMs' is what its last rebuild cost. 'cascadeFullRebuilds' counts the whole-chain rebuilds the teleport guard forced (a jump longer than a cascade re-centres every one of them, innermost first, one per frame), and 'cascadeDeferrals' the rebuilds a frame refused because it had already spent its one — the queue-pressure reading, so a number that climbs while flying means the camera is outrunning the scheduler. Both, and 'cascadeDirtyMajority', are CUMULATIVE over the scene's life: a re-solve of the arm does not reset them, only switching GI off does. 'boundsMin'/'boundsMax' follow the OUTERMOST cascade as it re-centres (they are where the lighting is happening right now, not where it started), and 'voxelMetres' is that cascade's own cell rather than the tier's resolution. The chain is built around the tracked camera and not before one exists, so a scene that has not rendered a frame yet reports no cascades at all rather than a chain around the origin — 'cascadesAwaitingCamera' is true exactly then, which is what tells \"no view yet\" apart from \"the build failed\" (both leave 'cascades' empty). 'items' per cascade is re-counted by every rebuild, so it follows the cascade as it scrolls and reads 0 for one standing in empty space; it, 'attached', 'voxelLevels' and 'voxelTriangles' are counted ON THE DEVICE by the gather that writes the voxeliser's records, not by a walk of the scene. They are READ BACK, and a read-back lands a few frames after the rebuild that counted them (nothing waits for the device), so for those few frames they still describe the previous one: 'voxelGathers' counts the gathers this cascade has run and 'voxelReadingGather' is the one those numbers describe — never ahead of it, equal when they are the newest gather's, so a script that needs the current counts renders frames until the two agree (a handful at most; nothing waits). 'voxelLevels' and 'voxelTriangles' are THE FAR-FIELD PROXY, measured: a cascade voxelises the coarsest BAKED LOD level of each mesh whose error is below a MEASURED fraction of its own cell — 1/256, so at most ~0.4 % of a surface's voxels can change occupancy (SPECS/NANITE_SPEC.md §7 stage 1 — imported static meshes are baked with a chain at import, document primitives carry none). It is not half a cell, and the reason is measurable: a voxel's occupancy is a BINARY triangle-box test, so a level that deviates by e moves the surface across a cell boundary wherever it sat within e of one and the bounce through those voxels changes by a whole factor (at half a cell that is half the shell; the picture moved by up to 70/255 on a dense lattice at 1/151). What remains true is that a voxel grid cannot hold detail finer than its own sample. 'voxelLevels' is the histogram over the cascade's attach set — entry L is how many PARTITIONS (2,001-index runs of a mesh level; one per object for a mesh under 667 triangles) it took at level L, index 0 the authored geometry — so the innermost cascade reads {N} and an outer one spreads towards the coarse end; 'voxelTriangles' is what those levels add up to, which is the currency of a re-voxelisation (the raster dispatch is sized by the index count). The level belongs to the OBJECT: two instances of one mesh that ask for different levels — which is what a SCALED instance does, since the baked error is in the mesh's own units — each take their own, because the voxeliser reads every instance's geometry in place through its level's geometry row, and the histogram reports both levels. 'cascadeVoxelLod' says whether the proxy is running at all. 'cascadeProfileVr' says which COLUMN of the tier table this chain came from: true when the view driving GI is the headset's, which is a different chain (world.tierTable()'s 'vrChain' \u2014 the middle cascade dropped and the outermost step doubled, because a headset renders the march five times over for half the frame and it costs 0.31 ms per eye per cascade at Quest Pro size). Entering or leaving a session rebuilds the chain once, from the other column. The LOD BIAS (editor.setLodBias) moves what is DRAWN and deliberately does not move any of this. THE RAY-QUERY TIER (SPECS/PHOTON_SPEC.md §7 R1): 'rayQuery' is what the renderer's ray-traceable copy of the scene HOLDS — {available, blasCount, instances, triangles, blasBytes, tlasBytes, tlasMs, blasMs, gatherMs, lastWasRefit, tlasBuilds, tlasRefits, blasBuilds, reflect, reflectRays, reflectMs, hitRecords, hitDropped, hitCapacity, hitViews, escape}. 'available' is the DEVICE's answer (the driver advertises Vulkan ray queries): there is no switch, so it is also whether the scene traces (false only on a headless engine). 'blasCount' is one bottom-level structure per unique traced mesh and 'instances' the traced set in the top-level one — which is NOT the scene's object count: editor gizmos, light icons, the backdrop, the sun disc, overlay objects, SKINNED objects (their geometry is stored at bind pose, so tracing them would reflect a T-pose) and alpha-tested ones (a cut-out leaf would intersect as a solid quad, because there is no any-hit shader without ray-tracing pipelines) are all out by design. 'tlasMs' and 'blasMs' are GPU milliseconds of the last top-level and bottom-level update — the frame monitor's rows for those jobs, so they read -1 unless a capture is running (perf.capture; no GPU query exists outside one) and until the first answer comes back, several frames later; 'gatherMs' is the CPU cost of writing the instance transforms, the one figure that scales with instance count. 'lastWasRefit' says whether the last top-level update refitted the existing tree rather than rebuilding it: a rebuild is the default because it makes the better tree and costs half a millisecond even at eight thousand instances. A still scene updates nothing at all — the tier gates on the same movement epoch the shadow caster walk does — so all three millisecond figures hold their last value rather than reading zero. 'reflect' says whether the REFLECT TRACE (R5) ran on the last frame — it needs the SSR row on, since the ray listener rides the SSR chain: SSR off means no traced reflections whatever this row says — 'reflectRays' how many rays that dispatch traced (one per pixel of the trace's own resolution: full at Epic, one in four below, before the shader's gates decline most of them), and 'reflectMs' its GPU cost (the monitor's row: -1 outside a capture and until measured). 'reflectRestFrames', 'reflectHeld' and 'reflectRests' are the reflection's rest as a live view drew it last - its rest frames (0 = moving), whether it holds, the rest's serial - and 'reflectShotRestFrames', 'reflectShotHeld' and 'reflectShotRests' the same for the LAST SHOT (the shot-view fold: a screenshot's shot view is destroyed after its readback, its rest is kept for the scene until the next shot; 'reflectShotValid' false = no shot yet), so a script reads the rest its shot photographed. 'hitRecords' is how many ray hits no cache could shade were appended to the HIT DECODE's list in the last read-back frame (movers, rigged items, planar mirrors, far gather hits — every LIVE view summed: a view whose read-backs stopped is left out), 'hitDropped' how many of those a full list dropped (their rays have no sample that frame: a stat, never a crash; a view's drops are its own list's overflow, so 0 says every live view's list held its own demand) and 'hitCapacity' the list's size (the largest live view's; a list is created at 0.5625 x the view's pixels x its eyes and doubled on a frame that overflowed it, never shrunk); read several frames late. 'hitViews' is the same list PER LIVE VIEW, because the sums cannot say which view's list held its own demand (beside a desktop view the largest list is never the headset's): one {eyes, photonTerm, eyeWidth, eyeHeight, firstCapacity, capacity, records, dropped} per live view, in no fixed order — eyes 2 is a stereo view (both eyes append to its one list), photonTerm true when the view's built chain carries the Photon term view (world.setPhotonView 'diffuse' or 'reflections' on a view with a post chain, mono or stereo), eyeWidth x eyeHeight one eye's target, firstCapacity the list its FIRST read-back frame held (its creation size, 0.5625 x eyeWidth x eyeHeight x eyes in whole rows), and capacity, records and dropped the newest read-back frame's (capacity is THAT frame's list, so a reading after a growth names the grown one). 'escape' is THE BLENDED PASSES' ESCAPE LISTS (the ray tier: a blended or refractive surface's reflection share that left the voxel chain is traced on the scene's structure after its pass, so a window reflects the distant building, not the sky): {records, dropped, capacity, traced, card, voxel, direct, far, sky, back, noSample} over the live views, the newest read-back frame - 'records' the records the blended fragments appended (both lists: the blended pass's and the refractives'), 'dropped' those a full list could not hold (lit by the environment instead; the list then grows to that frame's demand, so 0 says every list held its own), 'capacity' the lists' size, then what answered each traced record: a surface card, the voxel cascades, the hit's direct light alone (past every cache: no indirect, a stated limit), a far copy (the coarsest level: its normal faces the ray, a stated limit), the environment, a back face, and 'noSample' a hit nothing could shade (0 expected), and 'saturated' the records whose add met a pixel's fixed-point top (65536 a channel; it saturates, never wraps); read several frames late. 'rayQuery.panesOverflow' counts the reading rays (a gather's, a reflection's, a card's, the voxel sides', the escape's) that met more glass panes than the eight nearest they list: the rest are applied (their transmittance multiplied, their own light left out); cumulative over the tier's life, 0 = no ray met more. A light ray (a lamp's, the sun's) has no list and no cap. 'voxelDispatches' is the OTHER half of that bill: the voxeliser issues one dispatch per material POOL of the chain's shared material store per octant (the pool decides the textures a dispatch binds; the geometry's format and index width are fields of each instance's geometry row, not dispatch keys), each sized by the whole volume however few objects the pool holds. So a scene that shares materials reads a handful of dispatches whatever its size, and one whose every object owns its own material reads one per pool of them; a cascade whose rebuild is slow with a small 'voxelTriangles' is paying for its material count, not for its geometry. THE ONE LIGHT LIST: every consumer that lights the world (the voxel injection, the card relight, the hit decode) selects from the scene's one light list, in its ONE ORDER (peak intensity x range squared, a directional light first, then the id: a function of the lights alone) — culled by range against its own box, then, past its budget, the FIRST of the order, the rest COUNTED: per cascade 'lightsInRange' (lights whose range reaches its box; a directional always does), 'lightsInjected' (how many took one of its 128 slots), 'lightsOverBudget' (the ones over the slots, whose light is missing from that cascade) and 'lightCapacity' (the lights a VOXEL takes — the first of the order that reach it: 16 at 128^3, 128 at 64^3), so which lights light a voxel is a function of the world point, never of where its cascade stands; and cards.'lightsInRange' (the lights reaching the last relight's cards) / cards.'lightsDropped' (the most lights ONE relit card's own list of 256 could not hold, over the card cache's life: each card sums its own list, the lights reaching it of the 256 largest shares at it, a tie to the order - a function of the card alone, never of the cards relit beside it). cards.'restDecisions' counts the surface cache's rest decisions and cards.'decisionReaders' says which readers the last one ARMED with (1 the reflection, 2 the gather, 3 both: a reader its scene drew past without a record counted as gone and made no demand). cards.'cards' counts the resident cards and cards.'residentHash' says WHICH: 16 hex digits of FNV-1a over the resident cards' (node id, card index) pairs, sorted, so two equal fingerprints are one resident set whatever order it arrived in (\"\" with none). THE BOUNCES CONVERGE BY FEEDBACK (PHOTON-7 stage 4): a light change re-injects only its DIRECT term, as a delta over the lamp's old and new range spheres (the sun's or a sky change: every cascade), and each frame ONE bounce pass runs over each cascade's ACTIVE 8^3 bricks, from the current light - a brick stops once the tail of its series is under a code (1 % of its own radiance) and resumes when its direct term changes, a changed region meets it, or what its gather sees moves it a code; there is no light tick, no settle and no count of bounce passes. 'feedbackOwed' is whether that feedback still owes work (a relight owed, or bricks still converging: giAtRest waits for it) and 'feedbackRests' counts the frames the whole chain's feedback came to rest - its radiance finished moving; cumulative (the per-cascade books are the lab's: jahlab status). THE ONE WRITER: every write to a voxel volume's light goes through one renderer function and a volume is injected AT MOST ONCE per frame — 'chainInjectionRefusals' counts the second injections that rule refused over the scene's life (the work is left owed and paid on a later frame, never dropped; 0 is the invariant and a non-zero reading names a path that asked twice), and 'chainInjectionsPeakFrame' is the most injections any one frame has spent (at most the chain's cascade count). MOVER-1: 'dragMovers' is how many objects are riding the MOVER CHANNEL because they are being DRAGGED right now (world.gi's 'dragOnMoverChannel'; 0 in a still scene, 0 for ever with the rule off, normally 1 during a drag — it is what the user has hold of, and it is NOT part of 'movableItems', which is what the document resolved), and 'dragMoverGestures' how many such gestures have ENDED over the scene's life: one per drag, never one per frame, so a number that climbs while nothing is being dragged is a defect — a drag is what the host's GESTURE says (the gizmo held, a material hover), never inferred from motion: a script moving an object every frame is an edit each frame, not a drag. THE ONE GI SCHEDULER: 'scheduler' is what decides WHEN the renderer's GI answers a change — {pushes, resolves, settlePending, settleStableFrames, gestureActive}. 'pushes' counts new GI configurations applied, 'resolves' re-solves of the existing one (the settle after a change has held still for 15 frames, or world.refreshGi()); both are expensive and \"a scene nobody is editing re-solves ZERO times\" is a contract. 'settlePending' and 'settleStableFrames' are the window itself, 'gestureActive' the host's gesture as the last record carried it. 'live' is false without an engine viewport, and the other fields are then the document's request rather than a measurement.",
           Needs::Document },
         { "atomStatus", "world.atomStatus() -> {live, on, atomItems, atomTwoSided, atomMasked, pbsItems, notWorld, notPbs, customPiece, blended, cullFront, planar, pending, alphaTested, skinned, noRow, atomCaster, stockItems, viewRoutes: {atom, notWorld, notPbs, customPiece, blended, cullFront, planar, pending, alphaTested, skinned, noRow, stock: {items, triangles}}, materials, buckets, twins, decodeDraws, screenDraws, stereoViews, passthroughViews, view, viewPaintable, cutValid, cutClusters, cutTriangles, cutIndices, cutEvaluated, cutIndexBudget, cutOverflow, cutMissing, cutOverflowIndices, cutRejected, cutRejectedOverflow, cutPixelCulled, cutLateClusters, cutLateDropped, cutSlackClusters, cutSlackTriangles, cutSkyClusters, cutSkyTriangles, cutReserveIndices, occlusion, occluded, disoccluded, casterValid, casterMaps, casterTriangles, casterClusters, casterInstances, casterOverflow, casterMissing, casterIndexBudget, casterOccluded, casterLateInstances, casterLateTriangles, casterLateOccluded, casterPerMap, drawnHiddenTriangles, drawnHiddenOf, density}",
@@ -407,78 +404,17 @@ QVector<VerbInfo> WorldApi::verbs() const
         { "atomView", "world.atomView() -> string",
           "The open scene's Atom view — 'off', 'triangles', 'levels', 'buckets', 'objects' or 'density' (world.setAtomView).",
           Needs::Document },
-        { "setPhotonView", "world.setPhotonView('off'|'voxels'|'probes'|'cards'|'screenProbes'|'diffuse'|'reflections'|'hits'|'gatherHits', {cascade}) -> bool",
+        { "setPhotonView", "world.setPhotonView('off'|'cards'|'screenProbes'|'diffuse'|'reflections') -> bool",
           "THE PHOTON VIEW: the lighting's own debug pictures, one at a time, over the finished frame of every view of the open scene that draws the post chain (the viewport, and the editor's graded screenshots while it is on). "
-          "'voxels' draws the lit voxels of ONE voxel cascade as cubes, each the colour of the light it holds (Ogre's own VCT debug picture): by default the finest cascade that holds the scene's whole lit content (world.giStatus().boundsMin/Max; the outermost when none does), or the chain's cascade {cascade: n} (0 = the finest, a box of a few metres centred on the eye; clamped to the chain; -1 = the default again; world.giStatus().viewCascade reads it); "
-          "'probes' draws every probe of the irradiance field as a sphere shaded by the irradiance it stores (Ogre's own irradiance-field debug picture); "
           "'cards' draws every surface-cache card as a quad on the plane it was captured through — filled and coloured by how long ago its capture landed on a log scale (green fresh, yellow at about thirty seconds, red at ten minutes and beyond — a still scene recaptures nothing) where it holds one, outlined yellow where it waits for its first; "
           "'screenProbes' draws every screen-space probe of the gather as a disc at the point it sits on, coloured by the irradiance its rays traced (the picture behind is dimmed); "
           "'diffuse' is THE OPAQUE SURFACES lit by the indirect diffuse term alone and 'reflections' THE OPAQUE SURFACES lit by the specular environment term alone (probes, voxels, screen-space and ray-traced reflections) — the same lighting text as every pixel, with direct light, emission, refraction and fog left out; glass and every other blended or refractive surface is not in these two pictures (the opaque surface behind it shows its term), and the view's own picture keeps the scene's full light underneath, so the reflections the screen reads stay the scene's; switching to or from either rebuilds the view's chain (its histories restart); "
-          "'hits' colours every pixel whose reflection is ray-traced by what shaded its ray: green a surface card, blue the voxels, cyan the sky (the ray escaped), magenta the hit list (a mover, a rigged item or a surface no cache answered, shaded by the decode), red a record the full list dropped — pixels that trace no ray are dimmed; "
-          "'gatherHits' is the same reading for the SCREEN-PROBE GATHER's rays: every probe's cell of the picture painted ray by ray (one octahedral texel of the probe to one block of its cell) in the colour of what answered that ray — green a surface card, blue the voxels (darker at each coarser cascade: the finest that answered), cyan the sky, magenta a hit-list record (the decode), orange a FAR record (a ray past the near length, shaded by the decode on the mesh's coarsest level), red a dropped record — and a cell with no probe dimmed; its numbers are world.gatherHits; "
           "'off' is the ordinary picture, byte for byte. "
-          "Where a picture cannot be painted the verb REFUSES with the reason (world.giStatus().viewRefusals names it for every mode): a viewport with no post chain refuses every mode; 'voxels' needs voxel GI, 'probes' the irradiance field, 'cards' the surface cache, 'screenProbes' and 'gatherHits' the screen-probe gather and 'hits' the reflection trace (all three need ray tracing, High and Epic). While a stereo (headset) view draws the scene, 'voxels' and 'probes' refuse too: Ogre's voxel and probe visualizers are low-level materials the engine's instanced stereo does not serve (a mode set before the session keeps painting the desktop's view). "
+          "Where a picture cannot be painted the verb REFUSES with the reason (world.giStatus().viewRefusals names it for every view): a viewport with no post chain refuses every one; 'cards' needs the surface cache and 'screenProbes' the screen-probe gather. "
           "A viewing aid, not a setting: not saved, not undoable, switching rebuilds nothing but the two term pictures' chain (above), and opening or creating a scene starts 'off'; the project thumbnail never shows it. Answers true when the view was accepted.",
           Needs::Document },
         { "photonView", "world.photonView() -> string",
-          "The open scene's Photon view — 'off', 'voxels', 'probes', 'cards', 'screenProbes', 'diffuse', 'reflections', 'hits' or 'gatherHits' (world.setPhotonView); also world.giStatus().view.",
-          Needs::Document },
-        { "giVoxelStats", "world.giVoxelStats({cascade}) -> {available, cascade, width, height, depth, format, formatMax, peak, peakDirect, meanLit, voxels, voxelsLit, voxelsAtMax, voxelsAboveOne, directAtMax, emissiveFormat, peakEmissive, emissiveAtMax, emissiveAboveOne, lightDigest, storeDigest}",
-          "WHAT THE VOXEL LIGHTING VOLUME HOLDS — the bytes, not the picture. A TEST AND TOOL verb: the renderer flushes its command stream and downloads the whole 3D volume (8 MB at 128^3), which takes milliseconds and must never be called on a frame path. "
-          "It exists because the voxel volume is the one place in this renderer where a PHYSICAL quantity is kept in a FIXED-RANGE format, and whether it FITS cannot be seen in the picture: a clipped voxel draws a picture that is merely dimmer, with no hitch and no log line, exactly like a scene with less bounce in it. That mechanism cost a measurement once already (PHOTON-M2 read a saturated gather as a contracting bounce series). "
-          "EVERY NUMBER IS SCENE RADIANCE — what a voxel holds is the surface's outgoing radiance (there is no per-cascade normalisation: a voxel's value is the same wherever its cascade stands). 'format' is the total volume's pixel format and 'formatMax' the largest value it can hold — 1.0 for the 8-bit stores, 0 for a float one, which has no ceiling worth naming (RGBA16F's is 65504). "
-          "'peak' is the brightest channel anywhere in the TOTAL volume (direct light plus every bounce) and 'peakDirect' the same over the DIRECT volume the bounce iterates from (a lamp's near field: a point light is held at its store floor radius, so even a tiny bright source stays finite). 'meanLit' is the mean channel maximum over the voxels that hold any light, which is what a convergence test watches stop moving. "
-          "'voxelsAtMax' is THE CLIP: voxels sitting on the format's top bin in any channel. On a fixed-range total a non-zero count means the bounce's fixed point did not fit — every one of those voxels is darker than the physics asked for, and in a hue the per-channel clip has shifted. 'voxelsAboveOne' is its counterpart on a float store: the voxels an 8-bit store WOULD have clipped, i.e. the range actually being used. 'directAtMax' is the same count on the direct volume. "
-          "AND THE SOURCE, one stage upstream: 'emissiveFormat', 'peakEmissive', 'emissiveAtMax' and 'emissiveAboveOne' are the same reading over the VOXELISER'S EMISSIVE STORE — what the light injection SEEDS the volumes above from. They are in SCENE RADIANCE like the rest: 'peakEmissive' over a scene with one emitter is that emitter's authored radiance, so an emitter authored at 3.0 that reads 1.0 here has been clipped on its way IN, which is a defect nothing downstream can tell from a dimmer emitter. 'emissiveAtMax' counts texels on a fixed-range store's top bin (the clip itself) and 'emissiveAboveOne' the texels an 8-bit store could not have held. 'emissiveFormat' is empty when the cascade has no voxeliser to read. "
-          "'available' false — and nothing else — when there is no engine viewport, no voxel arm on this scene, or no such cascade; there is no document-side answer to fall back on, so a zero here is never a measurement. 'lightDigest' is a 64-bit hash of the raw bytes of every light volume a reader of that cascade samples (all ten of the voxel lighting's list at level 0: the total, the three directional axis volumes, the coverage and the position per half, the back side, the normal), as 16 hex digits: two readings are equal exactly when the volumes are byte-identical, which is how the renderer proves that one at-rest injection sweep already IS the chain's fixed point (a second sweep changes no byte). 'storeDigest' is the same hash over what the VOXELISER wrote (level 0 of all eleven volumes: the albedo, emissive, normal, coverage and surface position per half, the area weight, the metal and the emissive factor per half), independent of the light's history: two builds of one place are the same store exactly when it is equal.",
-          Needs::Document },
-        { "gatherHits", "world.gatherHits({x, y, w, h, minDistance, maxDistance, rays}) -> {ready, frame, stride, octRes, probes, rays, sources, sunlitUp, shadedUp, other, samples}",
-          "THE GATHER-HITS READBACK — what answered the SCREEN-PROBE GATHER's rays, as numbers (the 'gatherHits' photon view is the same reading as a picture). An INSTRUMENT: it reads the renderer's per-ray records, which exist only while the arm is on — engine.arm('gather.hitsReadback', 1), then a few frames (the records arrive a few frames late, from the last frame that traced; with the arm on the view never holds its rest, so every frame traces) — and answers {ready: false, reason} otherwise. "
-          "The rectangle {x, y, w, h} is a fraction of the viewport (0..1; the whole view by default): every UNIFORM probe whose cell centre lies inside it counts, all of its rays (an adaptive probe, a cell's second, is not read back). 'minDistance' / 'maxDistance' (metres) keep only the rays whose hit lies that far (the sky has no distance and is kept by neither). "
-          "'sources' has one entry per answer — 'card' (the hit surface's card), 'voxel' (the cascade chain; its 'cascades' are the counts by the FINEST cascade that answered, innermost first), 'sky' (the ray escaped), 'decode' (a hit-list record the visibility-buffer decode shaded), 'decodeFar' (a record past the near length, the mesh's coarsest level), 'dropped' (a record the full list dropped: 0 radiance) — each {count, share (of the rays counted), luminance (the mean Rec.709 luminance of the radiance the rays RETURNED, read after the decode's write-back), radiance {r, g, b}, distance (the mean hit distance)}. "
-          "'sunlitUp', 'shadedUp' and 'other' split the HITS by what they landed on: an upward-facing surface (the hit normal's y above 0.7) where the hit's own sun ray reached the sun, one where it did not, and everything else — each {count, sources: {name: {count, luminance}}}: the reading that says what a ray on the sunlit street returned and who answered it. "
-          "'probes' is how many probes the rectangle held and 'rays' the rays counted; 'frame' which gather frame it is of. {rays: N} also returns the first N counted rays one by one as 'samples' — {source, cascade, cell, radiance [r, g, b], distance, hit [x, y, z] (half precision), normal [x, y, z] (the hit's geometric normal, snorm8; zero for a far hit, which names no triangle), sun} — for a caller that classifies the hits itself (a document raycast at each hit).",
-          Needs::Document },
-        { "stillness", "world.stillness({script, frames, path, visibleAge, classes, out}) -> {ok, summary, tsv, windows, path}",
-          "THE STILLNESS DOOR (PHOTON-2) — the instrument of 'the still world stays still': under still lights and geometry a "
-          "pixel whose surface was visible before the camera stopped may change after the stop only by noise falling under "
-          "one 8-bit code. It drives the EDITOR CAMERA through a move script — segments 'teleport:x,y,z,tx,ty,tz' (one frame "
-          "at that pose, looking at tx,ty,tz), 'walk:x,y,z,tx,ty,tz:N' (N frames from the current pose, linearly) and "
-          "'hold:N', separated by '/' — one lockstep frame per pose, and its last frame is THE STOP; then 'frames' more "
-          "frames (default 120; or {walk, teleport}: the path's teleport window takes its own count, as many frames as its "
-          "law needs to be observed) are measured: per frame the largest and the mean change from the previous frame in codes "
-          "(max of R, G, B) on the pixels VISIBLE AT THE STOP (the gather's own pixel-history count >= 'visibleAge', default "
-          "10 — every pixel when no gather runs), split by 'classes': [{name, x, y, w, h}] rectangles in fractions of the "
-          "view (a later rectangle wins; pixels in none count only in 'all'); which GI cache rows fired that frame "
-          "(vct.*, ifd.*, cards.*, rq.blas — the frame monitor's); the gather's rest counters; the reflection history's "
-          "count histogram. 'path': true adds a second window reached by a TELEPORT (far away and back to the same pose) "
-          "and compares the two windows' last pictures and each cascade's light bytes (direct and total) and placement. "
-          "The TSV and the windows' last pictures and heat maps go to the data root's 'stillness' folder under 'out' "
-          "(a name, default 'stillness'). It renders frames and reads the frame monitor through its own tee: beside a "
-          "running perf.capture the capture goes on recording (the monitor left at the level it found); with none it "
-          "switches the monitor on for its run and off after it. 'summary' holds the STILLNESS lines (per window: the frames to under one code per class "
-          "counted from the stop and from the last GI row, the gather's hold frame, the GI rows of the move before the stop, "
-          "and the hold's derived bound). Each of 'windows' carries its holds (holdFrame, gatherHoldFrame, reflHoldFrame; -1 "
-          "never), lastGiRowFrame, lastHoldKeyFrame, settleFrames, and THE HOLD's DERIVED BOUND (PHOTON-7 stage 10, one "
-          "formula in the door: lab.stillness_control's): firstRestFrame (the readers' first rest), decisionFrame and "
-          "decisionWorkEnd (the stop's one rest decision and its last GI row), holdBound - the first hold comes within "
-          "(N + due) + due + W + C + N + H + 1 (+ F + 1 + S) frames of the first rest, N the gather's settle, the due the "
-          "cards' demand due, W the decision's work, C the cells' convergence after it, H the longest card hand-over after "
-          "it, and F + 1 + S where the reflection RELEASES after the decision (its wait: the gather's hold read back F frames "
-          "in flight later, plus one; its re-rest: the reflection's measured stop span S) - and workPace with workPages (W <= ceil(the work's pages / the tier's indirect pages a frame) "
-          "+ due); -1 where the window has no decision.",
-          Needs::Engine },
-        { "gatherIrradiance", "world.gatherIrradiance({x, y, w, h}) -> {ready, frame, width, height, pixels, answered, irradiance}",
-          "THE SCREEN-PROBE GATHER'S ANSWER, AS NUMBERS — the diffuse irradiance E/pi the gather hands the pixels of a "
-          "rectangle {x, y, w, h} (fractions of the view, the whole view by default), the mean over the pixels it answered, "
-          "{r, g, b} in 'irradiance'; 'answered' the share of the rectangle's pixels it answered and 'pixels' how many the "
-          "rectangle holds. An INSTRUMENT: the answer is copied to the host only while the arm is on - "
-          "engine.arm('gather.irradianceReadback', 1), then a frame - and the verb answers {ready: false, reason} otherwise. "
-          "'frame' is which gather frame it is of (a still view's rest repeats one). A TOOL's reading (the reconstruction's "
-          "arms engine.arm('gather.jitter') and engine.arm('gather.filterOff') measured on a scene), never a document's.",
-          Needs::Document },
-        { "giVoxelRead", "world.giVoxelRead({cascade, points: [{x, y, z}, ...]}) -> {available, cascade, cell, origin, points: [{index, light, radiance, halves, albedo, coverageP, coverageN}]}",
-          "ONE CASCADE'S STORE AT WORLD POINTS — the voxel texel each point falls in, as it is STORED (before any read's kernel). A TEST AND TOOL verb: the renderer flushes and downloads the cascade's level-0 volumes whole (like world.giVoxelStats). Per point: 'index' [i, j, k] (null outside the cascade), 'light' the cell's light [r, g, b, a] (premultiplied: rgb / a the coverage-weighted mean radiance of its six halves, a the largest half's coverage), 'radiance' the radiance it stands for (rgb / a), 'halves' the cell's six HALF LIGHTS as stored - the store the readers read - [r, g, b, k] premultiplied by the half's coverage k, in the order -x, +x, -y, +y, -z, +z, 'albedo' [r, g, b, opacity], 'coverageP' / 'coverageN' the per-axis coverage of the faces looking +a / -a. 'cell' and 'origin' are the cascade's lattice in metres.",
+          "The open scene's Photon view — 'off', 'cards', 'screenProbes', 'diffuse' or 'reflections' (world.setPhotonView); also world.giStatus().view.",
           Needs::Document },
         { "photon", "world.photon({enabled, tier}) -> {enabled, tier, custom, deviations, technique, quality, row, updateBudget}",
           "PHOTON — realtime global illumination, as one switch and one quality dial. This is the surface the World panel shows and the shortest way to say what a scene should look like; world.gi is the same model with every individual knob exposed, and world.settings()/world.override are the same model again as registry rows. "
@@ -1221,14 +1157,6 @@ static QVariantMap cardsToJs(const IEditorViewport::GiStatusInfo::CardsInfo &c)
     };
 }
 
-namespace {
-const char *const kPhotonViewNames[] = { "off", "voxels", "probes", "cards", "screenProbes",
-                                         "diffuse", "reflections", "hits", "gatherHits" };
-static_assert(sizeof(kPhotonViewNames) / sizeof(kPhotonViewNames[0]) ==
-                  size_t(jahshaka::engine::kPhotonViewCount),
-              "one name per PhotonView, in its order");
-}
-
 QVariantMap WorldApi::giStatus()
 {
     QVariantMap out = giStatusBase();
@@ -1236,19 +1164,14 @@ QVariantMap WorldApi::giStatus()
     // THE PHOTON VIEW (PHOTON-VIEW-1): the scene's view, and for every mode the
     // reason it cannot paint right now ('' = it can) — the verb's own refusal.
     out.insert(QStringLiteral("view"), photonView());
-    {
-        jahshaka::engine::Scene *vs =
-            (host.isEngineReady() && host.viewport) ? host.viewport->engineScene() : nullptr;
-        out.insert(QStringLiteral("viewCascade"), vs ? host.viewport->enginePhotonVoxelCascade() : -1);
-    }
     QVariantMap refusals;
     jahshaka::engine::Scene *es =
         (host.isEngineReady() && host.viewport) ? host.viewport->engineScene() : nullptr;
-    for (int i = 1; i < jahshaka::engine::kPhotonViewCount; ++i)
-        refusals.insert(QLatin1String(kPhotonViewNames[i]),
-                        es ? QString::fromStdString(
-                                 es->published().photonViewRefusals[i])
-                           : QStringLiteral("no engine viewport"));
+    for (const PhotonViewRow &r : kPhotonViewRows)
+        if (r.view != jahshaka::engine::PhotonView::Off)
+            refusals.insert(QLatin1String(r.name),
+                            es ? QString::fromStdString(es->published().photonViewRefusals[int(r.view)])
+                               : QStringLiteral("no engine viewport"));
     out.insert(QStringLiteral("viewRefusals"), refusals);
     return out;
 }
@@ -1948,42 +1871,36 @@ QVariantMap WorldApi::shaderTime(const QVariantMap &params)
     return out;
 }
 
-bool WorldApi::setPhotonView(const QString &view, const QVariantMap &options)
+bool WorldApi::setPhotonView(const QString &view)
 {
     auto scene = sceneOrFail(QStringLiteral("world.setPhotonView"));
     if (!scene) return false;
-    int mode = -1;
-    for (int i = 0; i < jahshaka::engine::kPhotonViewCount; ++i)
-        if (view.compare(QLatin1String(kPhotonViewNames[i]), Qt::CaseInsensitive) == 0) mode = i;
-    if (mode < 0) {
-        fail(QStringLiteral("world.setPhotonView: unknown view '%1' (off, voxels, probes, cards, "
-                            "screenProbes, diffuse, reflections, hits, gatherHits)")
-                 .arg(view));
+    const PhotonViewRow *row = nullptr;
+    for (const PhotonViewRow &r : kPhotonViewRows)
+        if (view.compare(QLatin1String(r.name), Qt::CaseInsensitive) == 0) row = &r;
+    if (!row) {
+        fail(QStringLiteral("world.setPhotonView: unknown view '%1' (off, cards, screenProbes, diffuse, reflections)").arg(view));
         return false;
     }
     if (!host.isEngineReady() || !host.viewport) return false;
     jahshaka::engine::Scene *es = host.viewport->engineScene();
     if (!es) return false;
-    const auto v = static_cast<jahshaka::engine::PhotonView>(mode);
-    const std::string why = es->published().photonViewRefusals[mode];   // the last frame's (U3 stage 2)
+    const std::string why = es->published().photonViewRefusals[int(row->view)];   // the last frame's (U3 stage 2)
     if (!why.empty()) {
         fail(QStringLiteral("world.setPhotonView: the '%1' view cannot paint here — %2")
-                 .arg(QLatin1String(kPhotonViewNames[mode]), QString::fromStdString(why)));
+                 .arg(QLatin1String(row->name), QString::fromStdString(why)));
         return false;
     }
-    host.viewport->setEnginePhotonView(mode);
-    if (options.contains(QStringLiteral("cascade")))
-        host.viewport->setEnginePhotonVoxelCascade(options.value(QStringLiteral("cascade")).toInt());
+    host.viewport->setEnginePhotonView(int(row->view));
     return true;
 }
 
 QString WorldApi::photonView()
 {
-    if (!host.isEngineReady() || !host.viewport) return QStringLiteral("off");
-    jahshaka::engine::Scene *es = host.viewport->engineScene();
-    const int mode = es ? host.viewport->enginePhotonView() : 0;
-    return QLatin1String(
-        kPhotonViewNames[(mode >= 0 && mode < jahshaka::engine::kPhotonViewCount) ? mode : 0]);
+    if (host.isEngineReady() && host.viewport && host.viewport->engineScene())
+        for (const PhotonViewRow &r : kPhotonViewRows)
+            if (int(r.view) == host.viewport->enginePhotonView()) return QLatin1String(r.name);
+    return QStringLiteral("off");
 }
 
 double WorldApi::atomPixelError()
@@ -2004,42 +1921,6 @@ QString WorldApi::atomView()
     jahshaka::engine::Scene *es = host.viewport->engineScene();
     const int mode = es ? host.viewport->engineAtomView() : 0;
     return QLatin1String(kAtomViewNames[(mode >= 0 && mode < kAtomViewCount) ? mode : 0]);
-}
-
-QVariantMap WorldApi::giVoxelStats(const QVariantMap &params)
-{
-    auto scene = sceneOrFail(QStringLiteral("world.giVoxelStats"));
-    if (!scene) return QVariantMap();
-    const int cascade = params.value(QStringLiteral("cascade"), 0).toInt();
-    IEditorViewport::GiVoxelStatsInfo st;
-    if (host.isEngineReady() && host.viewport) st = host.viewport->giVoxelStats(cascade);
-    // No engine, no VCT arm, no such cascade: `available` false and nothing
-    // else. A caller must never read a zero here as a measurement — this verb
-    // has no document-side answer to fall back on, unlike world.giStatus().
-    if (!st.available)
-        return QVariantMap{ { QStringLiteral("available"), false },
-                            { QStringLiteral("cascade"), cascade } };
-    return QVariantMap{ { QStringLiteral("available"), true },
-                        { QStringLiteral("cascade"), st.cascade },
-                        { QStringLiteral("width"), st.width },
-                        { QStringLiteral("height"), st.height },
-                        { QStringLiteral("depth"), st.depth },
-                        { QStringLiteral("format"), st.format },
-                        { QStringLiteral("formatMax"), double(st.formatMax) },
-                        { QStringLiteral("peak"), double(st.peak) },
-                        { QStringLiteral("peakDirect"), double(st.peakDirect) },
-                        { QStringLiteral("meanLit"), st.meanLit },
-                        { QStringLiteral("voxels"), double(st.voxels) },
-                        { QStringLiteral("voxelsLit"), double(st.voxelsLit) },
-                        { QStringLiteral("voxelsAtMax"), double(st.voxelsAtMax) },
-                        { QStringLiteral("voxelsAboveOne"), double(st.voxelsAboveOne) },
-                        { QStringLiteral("directAtMax"), double(st.directAtMax) },
-                        { QStringLiteral("emissiveFormat"), st.emissiveFormat },
-                        { QStringLiteral("peakEmissive"), double(st.peakEmissive) },
-                        { QStringLiteral("emissiveAtMax"), double(st.emissiveAtMax) },
-                        { QStringLiteral("emissiveAboveOne"), double(st.emissiveAboveOne) },
-                        { QStringLiteral("lightDigest"), st.lightDigest },
-                        { QStringLiteral("storeDigest"), st.storeDigest } };
 }
 
 QVariantMap WorldApi::gatherIrradiance(const QVariantMap &params)
@@ -2086,315 +1967,6 @@ QVariantMap WorldApi::gatherIrradiance(const QVariantMap &params)
                         { QStringLiteral("irradiance"), QVariantMap{ { QStringLiteral("r"), sum[0] * inv },
                                                                      { QStringLiteral("g"), sum[1] * inv },
                                                                      { QStringLiteral("b"), sum[2] * inv } } } };
-}
-
-QVariantMap WorldApi::stillness(const QVariantMap &params)
-{
-    if (!requireEngine()) return QVariantMap();
-    jahshaka::engine::StillnessSpec spec;
-    spec.script = params.value(QStringLiteral("script")).toString().toStdString();
-    if (spec.script.empty()) { fail(QStringLiteral("world.stillness: 'script' is required (teleport:..., walk:...:N, hold:N)")); return QVariantMap(); }
-    // THE WINDOWS' FRAMES (PHOTON-7 stage 10-3): a count for both, or {walk, teleport} - the teleport window takes as
-    // many frames as its law needs to be observed
-    {
-        const QVariant fv = scriptmod::normalizeJs(params.value(QStringLiteral("frames"), 120));
-        if (fv.typeId() == QMetaType::QVariantMap) {
-            const QVariantMap fm = fv.toMap();
-            spec.frames = unsigned(std::max(0, fm.value(QStringLiteral("walk"), 120).toInt()));
-            spec.teleportFrames = unsigned(std::max(0, fm.value(QStringLiteral("teleport"), int(spec.frames)).toInt()));
-        } else {
-            spec.frames = unsigned(std::max(0, fv.toInt()));
-        }
-    }
-    spec.path = params.value(QStringLiteral("path"), false).toBool();
-    spec.visibleAge = unsigned(std::max(0, params.value(QStringLiteral("visibleAge"), 10).toInt()));
-    // THE SCREEN CLASSES: rectangles in fractions of the view, rasterised onto a fixed grid the door resamples
-    // to the picture (nearest) — on Bistro, the screencast's regions (the panes, the plaster, the foliage).
-    const QVariantList classes = scriptmod::normalizeJs(params.value(QStringLiteral("classes"))).toList();
-    if (!classes.isEmpty()) {
-        constexpr unsigned kGridW = 1920u, kGridH = 1080u;
-        spec.classW = kGridW;
-        spec.classH = kGridH;
-        spec.classes.assign(size_t(kGridW) * kGridH, 0u);
-        for (const QVariant &cv : classes) {
-            const QVariantMap c = cv.toMap();
-            const QString name = c.value(QStringLiteral("name")).toString();
-            if (name.isEmpty() || spec.classNames.size() >= 250u) {
-                fail(QStringLiteral("world.stillness: every class needs a 'name' (and at most 250 classes)"));
-                return QVariantMap();
-            }
-            spec.classNames.push_back(name.toStdString());
-            const unsigned char k = (unsigned char)spec.classNames.size();
-            const double x = std::clamp(c.value(QStringLiteral("x")).toDouble(), 0.0, 1.0);
-            const double y = std::clamp(c.value(QStringLiteral("y")).toDouble(), 0.0, 1.0);
-            const double w = std::clamp(c.value(QStringLiteral("w"), 1.0).toDouble(), 0.0, 1.0 - x);
-            const double h = std::clamp(c.value(QStringLiteral("h"), 1.0).toDouble(), 0.0, 1.0 - y);
-            const unsigned x0 = unsigned(x * kGridW), y0 = unsigned(y * kGridH);
-            const unsigned x1 = std::min(kGridW, unsigned(std::ceil((x + w) * kGridW)));
-            const unsigned y1 = std::min(kGridH, unsigned(std::ceil((y + h) * kGridH)));
-            for (unsigned py = y0; py < y1; ++py)
-                for (unsigned px = x0; px < x1; ++px) spec.classes[size_t(py) * kGridW + px] = k;
-        }
-    }
-    QString out = params.value(QStringLiteral("out"), QStringLiteral("stillness")).toString();
-    for (QChar &ch : out)
-        if (!ch.isLetterOrNumber() && ch != QLatin1Char('-') && ch != QLatin1Char('_')) ch = QLatin1Char('_');
-    jahshaka::engine::StillnessReport rep;
-    std::string err;
-    if (!host.viewport || !host.viewport->runStillness(spec, rep, err)) {
-        fail(QString::fromStdString(err.empty() ? std::string("world.stillness: no engine viewport") : err));
-        return QVariantMap();
-    }
-    // THE FILES, in the data root (never a caller's path: a script and the MCP tool both reach this verb).
-    const QString dir = QDir(AppPaths::dataRoot()).filePath(QStringLiteral("stillness"));
-    QDir().mkpath(dir);
-    const QString tsv = QDir(dir).filePath(out + QStringLiteral(".tsv"));
-    {
-        QFile f(tsv);
-        if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(QByteArray::fromStdString(rep.tsv())) < 0) {
-            fail(QStringLiteral("world.stillness: cannot write %1").arg(tsv));
-            return QVariantMap();
-        }
-    }
-    QVariantList windows;
-    for (const jahshaka::engine::StillnessWindow &w : rep.windows) {
-        if (w.lastPicture.width) {
-            QImage q(w.lastPicture.rgba.data(), int(w.lastPicture.width), int(w.lastPicture.height),
-                     int(w.lastPicture.width * 4), QImage::Format_RGBA8888);
-            q.convertToFormat(QImage::Format_RGB888)
-                .save(QDir(dir).filePath(out + QStringLiteral("-") + QString::fromStdString(w.name) + QStringLiteral(".png")));
-        }
-        if (!w.heat.empty()) {
-            QImage g(int(w.heatW), int(w.heatH), QImage::Format_Grayscale8);
-            for (unsigned y = 0; y < w.heatH; ++y) {
-                uchar *row = g.scanLine(int(y));
-                for (unsigned x = 0; x < w.heatW; ++x) row[x] = uchar(std::min(255, int(w.heat[size_t(y) * w.heatW + x]) * 32));
-            }
-            g.save(QDir(dir).filePath(out + QStringLiteral("-") + QString::fromStdString(w.name) + QStringLiteral("-heat.png")));
-        }
-        QVariantMap fromStop, fromRow, pixels;
-        for (size_t k = 0; k < w.settleFromStop.size(); ++k) {
-            const QString name = k == 0 ? QStringLiteral("all") : QString::fromStdString(rep.classNames[k - 1]);
-            fromStop[name] = w.settleFromStop[k];
-            fromRow[name] = w.settleFromLastGiRow[k];
-            pixels[name] = w.visiblePixels[k];
-        }
-        windows.append(QVariantMap{ { QStringLiteral("name"), QString::fromStdString(w.name) },
-                                    { QStringLiteral("frames"), int(w.frames.empty() ? 0 : w.frames.size() - 1) },
-                                    { QStringLiteral("visibleFromGather"), w.visibleFromGather },
-                                    { QStringLiteral("lastGiRowFrame"), w.lastGiRowFrame },
-                                    { QStringLiteral("holdFrame"), w.holdFrame },
-                                    // each reader's own first hold (the view's is at or after both; -1 never)
-                                    { QStringLiteral("gatherHoldFrame"), w.gatherHoldFrame },
-                                    { QStringLiteral("reflHoldFrame"), w.reflHoldFrame },
-                                    // the last frame the hold waited on: the rest key moved or the inputs owed work
-                                    // (PHOTON-2 L7: a write with no GI row included)
-                                    { QStringLiteral("lastHoldKeyFrame"), w.lastHoldKeyFrame },
-                                    // THE HOLD's DERIVED BOUND (jahshaka::engine::stillnessDeriveLiveness, one formula):
-                                    // the readers' first rest, the stop's rest decision and its work's end, the first
-                                    // hold's bound from the first rest, W's pace and the work's pages (-1: no decision)
-                                    { QStringLiteral("firstRestFrame"), w.firstRestFrame },
-                                    { QStringLiteral("decisionFrame"), w.decisionFrame },
-                                    { QStringLiteral("decisionWorkEnd"), w.decisionWorkEnd },
-                                    { QStringLiteral("holdBound"), w.holdBound },
-                                    { QStringLiteral("convergeFrames"), w.convergeFrames },
-                                    { QStringLiteral("handoverFrames"), w.handoverFrames },
-                                    { QStringLiteral("lastKeyConverge"), w.lastKeyConverge },
-                                    { QStringLiteral("workPace"), w.workPace },
-                                    { QStringLiteral("workPages"), w.workPages },
-                                    // the gather's settle N (PHOTON-2 K6: the hold's bar is the last write + N + 1)
-                                    { QStringLiteral("settleFrames"),
-                                      int(w.frames.empty() ? 0u
-                                          : w.frames[size_t(w.holdFrame >= 0 ? w.holdFrame : 0)].settleFrames) },
-                                    { QStringLiteral("settleFromStop"), fromStop },
-                                    { QStringLiteral("settleFromLastGiRow"), fromRow },
-                                    { QStringLiteral("pixels"), pixels },
-                                    { QStringLiteral("moveRows"), QString::fromStdString(w.moveRows) },
-                                    { QStringLiteral("lastMoveRowAgo"), w.lastMoveRowAgo } });
-    }
-    QVariantMap path;
-    if (rep.pathChecked) {
-        QVariantList dEq, lEq, cEq;
-        for (int v : rep.pathDirectEqual) dEq.append(v);
-        for (int v : rep.pathLightEqual) lEq.append(v);
-        for (int v : rep.pathCentreEqual) cEq.append(v);
-        path = QVariantMap{ { QStringLiteral("maxCodes"), int(rep.pathMaxCodes.empty() ? 0 : rep.pathMaxCodes[0]) },
-                            { QStringLiteral("pixelsDiffering"), int(rep.pathPixelsDiffering.empty() ? 0 : rep.pathPixelsDiffering[0]) },
-                            { QStringLiteral("directEqual"), dEq },
-                            { QStringLiteral("lightEqual"), lEq },
-                            { QStringLiteral("placementEqual"), cEq } };
-    }
-    QStringList summary = QString::fromStdString(rep.summary()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-    return QVariantMap{ { QStringLiteral("ok"), true },
-                        { QStringLiteral("summary"), summary },
-                        { QStringLiteral("tsv"), tsv },
-                        { QStringLiteral("windows"), windows },
-                        { QStringLiteral("path"), path } };
-}
-
-QVariantMap WorldApi::gatherHits(const QVariantMap &params)
-{
-    auto scene = sceneOrFail(QStringLiteral("world.gatherHits"));
-    if (!scene) return QVariantMap();
-    jahshaka::engine::Scene *es =
-        (host.isEngineReady() && host.viewport) ? host.viewport->engineScene() : nullptr;
-    if (!es)
-        return QVariantMap{ { QStringLiteral("ready"), false },
-                            { QStringLiteral("reason"), QStringLiteral("no engine viewport") } };
-    const jahshaka::engine::GatherStatus &g = es->published().gi.gather;   // the last frame's (U3 stage 2)
-    if (!g.running || g.rays.empty() || !g.stride || !g.targetW || !g.targetH)
-        return QVariantMap{ { QStringLiteral("ready"), false },
-                            { QStringLiteral("reason"),
-                              g.running ? QStringLiteral("no per-ray records yet: engine.arm('gather.hitsReadback', 1), "
-                                                         "then render a few frames")
-                                        : QStringLiteral("the screen-probe gather is not running on this view") } };
-    const double rx = params.value(QStringLiteral("x"), 0.0).toDouble();
-    const double ry = params.value(QStringLiteral("y"), 0.0).toDouble();
-    const double rw = params.value(QStringLiteral("w"), 1.0).toDouble();
-    const double rh = params.value(QStringLiteral("h"), 1.0).toDouble();
-    const double dMin = params.value(QStringLiteral("minDistance"), -1.0).toDouble();
-    const double dMax = params.value(QStringLiteral("maxDistance"), 1e30).toDouble();
-    const int wantRays = std::max(0, params.value(QStringLiteral("rays"), 0).toInt());
-    QVariantList rayList;
-    static const char *const kNames[7] = { "none", "card", "voxel", "sky", "decode", "decodeFar", "dropped" };
-    struct Acc { double n = 0, l = 0, r = 0, gg = 0, b = 0, d = 0; double cas[4] = { 0, 0, 0, 0 }; };
-    Acc src[7];
-    Acc cls[3][7];   // sunlitUp, shadedUp, other
-    unsigned probes = 0, rays = 0;
-    const unsigned eyeW = g.stereo ? g.targetW / 2u : g.targetW;
-    for (size_t i = 0; i < g.rays.size(); ++i) {
-        const jahshaka::engine::GatherRay &r = g.rays[i];
-        // the cell centre in the view (an eye's cells are its own; the left eye's under stereo)
-        const unsigned cx = g.stereo && g.eyeProbesX ? r.cellX % g.eyeProbesX : r.cellX;
-        const double u = (double(cx) + 0.5) * g.stride / double(eyeW);
-        const double v = (double(r.cellY) + 0.5) * g.stride / double(g.targetH);
-        if (u < rx || u > rx + rw || v < ry || v > ry + rh) continue;
-        if (r.source == 0 || r.source > 6) continue;
-        // a probe of the rectangle counts by its first ray, BEFORE the distance filter (the
-        // rectangle's probes, whichever of their rays the filter keeps)
-        if (r.ray == 0) ++probes;
-        const bool isHit = r.distance > 0.0f;
-        if ((dMin >= 0.0 || dMax < 1e29) && (!isHit || r.distance < dMin || r.distance > dMax)) continue;
-        ++rays;
-        if (int(rayList.size()) < wantRays)
-            rayList.push_back(QVariantMap{
-                { QStringLiteral("source"), QLatin1String(kNames[r.source]) },
-                { QStringLiteral("cascade"), int(r.cascade) },
-                { QStringLiteral("cell"), QVariantList{ int(r.cellX), int(r.cellY) } },
-                { QStringLiteral("radiance"), QVariantList{ r.radiance[0], r.radiance[1], r.radiance[2] } },
-                { QStringLiteral("distance"), r.distance },
-                { QStringLiteral("hit"), QVariantList{ r.hitPos[0], r.hitPos[1], r.hitPos[2] } },
-                { QStringLiteral("normal"), QVariantList{ r.hitNormal[0], r.hitNormal[1], r.hitNormal[2] } },
-                { QStringLiteral("sun"), r.sunVisibility } });
-        const double lum = 0.2126 * r.radiance[0] + 0.7152 * r.radiance[1] + 0.0722 * r.radiance[2];
-        const auto add = [&](Acc &a) {
-            a.n += 1; a.l += lum; a.r += r.radiance[0]; a.gg += r.radiance[1]; a.b += r.radiance[2];
-            a.d += isHit ? r.distance : 0.0;
-            if (r.source == jahshaka::engine::GatherRay::Voxel) a.cas[std::min<unsigned>(r.cascade, 3u)] += 1;
-        };
-        add(src[r.source]);
-        if (isHit) {
-            const int c = r.hitNormal[1] > 0.7f ? (r.sunVisibility > 0.5f ? 0 : 1) : 2;
-            add(cls[c][r.source]);
-        }
-    }
-    QVariantMap sources;
-    for (int k = 1; k < 7; ++k) {
-        const Acc &a = src[k];
-        QVariantMap m{ { QStringLiteral("count"), a.n },
-                       { QStringLiteral("share"), rays ? a.n / rays : 0.0 },
-                       { QStringLiteral("luminance"), a.n ? a.l / a.n : 0.0 },
-                       { QStringLiteral("radiance"),
-                         QVariantMap{ { QStringLiteral("r"), a.n ? a.r / a.n : 0.0 },
-                                      { QStringLiteral("g"), a.n ? a.gg / a.n : 0.0 },
-                                      { QStringLiteral("b"), a.n ? a.b / a.n : 0.0 } } },
-                       { QStringLiteral("distance"), a.n ? a.d / a.n : 0.0 } };
-        if (k == jahshaka::engine::GatherRay::Voxel)
-            m.insert(QStringLiteral("cascades"), QVariantList{ a.cas[0], a.cas[1], a.cas[2], a.cas[3] });
-        sources.insert(QLatin1String(kNames[k]), m);
-    }
-    const auto classMap = [&](int c) {
-        QVariantMap per;
-        double n = 0;
-        for (int k = 1; k < 7; ++k) {
-            n += cls[c][k].n;
-            if (!cls[c][k].n) continue;
-            QVariantMap m{ { QStringLiteral("count"), cls[c][k].n },
-                           { QStringLiteral("luminance"), cls[c][k].l / cls[c][k].n } };
-            if (k == jahshaka::engine::GatherRay::Voxel)
-                m.insert(QStringLiteral("cascades"), QVariantList{ cls[c][k].cas[0], cls[c][k].cas[1],
-                                                                   cls[c][k].cas[2], cls[c][k].cas[3] });
-            per.insert(QLatin1String(kNames[k]), m);
-        }
-        return QVariantMap{ { QStringLiteral("count"), n }, { QStringLiteral("sources"), per } };
-    };
-    return QVariantMap{ { QStringLiteral("ready"), true },
-                        { QStringLiteral("frame"), g.raysFrame },
-                        { QStringLiteral("stride"), g.stride },
-                        { QStringLiteral("octRes"), g.octRes },
-                        { QStringLiteral("probes"), probes },
-                        { QStringLiteral("rays"), rays },
-                        { QStringLiteral("sources"), sources },
-                        { QStringLiteral("sunlitUp"), classMap(0) },
-                        { QStringLiteral("shadedUp"), classMap(1) },
-                        { QStringLiteral("other"), classMap(2) },
-                        { QStringLiteral("samples"), rayList } };
-}
-
-QVariantMap WorldApi::giVoxelRead(const QVariantMap &params)
-{
-    auto scene = sceneOrFail(QStringLiteral("world.giVoxelRead"));
-    if (!scene) return QVariantMap();
-    const int cascade = params.value(QStringLiteral("cascade"), 0).toInt();
-    jahshaka::engine::Scene *es =
-        (host.isEngineReady() && host.viewport) ? host.viewport->engineScene() : nullptr;
-    jahshaka::engine::GiVoxelVolume vol;
-    if (!es || !es->giVoxelVolume(cascade, vol) || !vol.available)
-        return QVariantMap{ { QStringLiteral("available"), false }, { QStringLiteral("cascade"), cascade } };
-    const auto texel = [&](const std::vector<float> &a, size_t i) {
-        if (a.size() < (i + 1) * 4u) return QVariant();
-        return QVariant(QVariantList{ a[i * 4], a[i * 4 + 1], a[i * 4 + 2], a[i * 4 + 3] });
-    };
-    QVariantList out;
-    for (const QVariant &pv : params.value(QStringLiteral("points")).toList()) {
-        const QVariantMap pm = pv.toMap();
-        const double w[3] = { pm.value(QStringLiteral("x")).toDouble(), pm.value(QStringLiteral("y")).toDouble(),
-                              pm.value(QStringLiteral("z")).toDouble() };
-        int ix[3];
-        const int dims[3] = { vol.width, vol.height, vol.depth };
-        bool inside = true;
-        for (int a = 0; a < 3; ++a) {
-            ix[a] = int(std::floor((w[a] - vol.origin[a]) / std::max(double(vol.cell[a]), 1e-9)));
-            inside = inside && ix[a] >= 0 && ix[a] < dims[a];
-        }
-        if (!inside) { out.push_back(QVariantMap{ { QStringLiteral("index"), QVariant() } }); continue; }
-        const size_t i = (size_t(ix[2]) * size_t(vol.height) + size_t(ix[1])) * size_t(vol.width) + size_t(ix[0]);
-        const auto rad = [&](const std::vector<float> &a) {
-            if (a.size() < (i + 1) * 4u || !(a[i * 4 + 3] > 0.0f)) return QVariant();
-            const double c = a[i * 4 + 3];
-            return QVariant(QVariantList{ a[i * 4] / c, a[i * 4 + 1] / c, a[i * 4 + 2] / c });
-        };
-        // the cell's six HALVES as stored (VOXEL-R13: the half store, the cell's box alone), -x, +x, -y, +y, -z, +z
-        QVariantList halves;
-        {
-            jahshaka::engine::GiVoxelVolume hv;
-            const float at[3] = { float(w[0]), float(w[1]), float(w[2]) };
-            if (es->giVoxelHalves(cascade, hv, at, at) && hv.available && hv.halfLight.size() == 24u)
-                for (size_t b = 0; b < 6u; ++b) halves.push_back(texel(hv.halfLight, b));
-        }
-        out.push_back(QVariantMap{ { QStringLiteral("index"), QVariantList{ ix[0], ix[1], ix[2] } },
-                                   { QStringLiteral("light"), texel(vol.light, i) },
-                                   { QStringLiteral("radiance"), rad(vol.light) },
-                                   { QStringLiteral("halves"), halves },
-                                   { QStringLiteral("albedo"), texel(vol.albedo, i) },
-                                   { QStringLiteral("coverageP"), texel(vol.coverageP, i) },
-                                   { QStringLiteral("coverageN"), texel(vol.coverageN, i) } });
-    }
-    return QVariantMap{ { QStringLiteral("available"), true },
-                        { QStringLiteral("cascade"), cascade },
-                        { QStringLiteral("cell"), double(vol.cell[0]) },
-                        { QStringLiteral("origin"), QVariantList{ vol.origin[0], vol.origin[1], vol.origin[2] } },
-                        { QStringLiteral("points"), out } };
 }
 
 bool WorldApi::refreshGi()

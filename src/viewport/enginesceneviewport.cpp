@@ -574,38 +574,6 @@ bool EngineSceneViewport::setCameraPose(const EditorCameraPose &pose)
     return true;
 }
 
-// world.stillness (PHOTON-2 stage 0): the engine's stillness door, driven with this viewport's camera — each planned
-// pose placed exactly as editor.setCamera places one, then ONE lockstep frame (a timeline frame of 1/60 s, the
-// engine's fixed grid). The door reads the presented frame (a window view: its frame capture).
-bool EngineSceneViewport::runStillness(const jahshaka::engine::StillnessSpec &spec,
-                                       jahshaka::engine::StillnessReport &out, std::string &err)
-{
-    if (!mEngine || !view() || !mEngineScene) {
-        err = "world.stillness: the engine viewport is not live";
-        return false;
-    }
-    jahshaka::engine::StillnessRun run(*mEngine, *mEngineScene, *view());
-    if (!run.begin(spec, err)) return false;
-    // SYNCHRONOUS ON THE HOST THREAD, BY PREMISE (Stillness.cpp, its restore): no event is pumped between the frames
-    // below, so no host call can start a frame-monitor capture inside the run - the restore would take it for the
-    // run's own and switch it off. Making this loop asynchronous breaks that premise first.
-    jahshaka::engine::Vec3 eye, target;
-    while (run.nextPose(eye, target)) {
-        EditorCameraPose pose;
-        pose.position = iris::Vec3(eye.x, eye.y, eye.z);
-        pose.hasPosition = true;
-        pose.lookAt = iris::Vec3(target.x, target.y, target.z);
-        pose.hasLookAt = true;
-        if (!setCameraPose(pose)) {
-            err = "world.stillness: the viewport refused a camera pose";
-            return false;
-        }
-        renderFrames(1, 1.0f / 60.0f);
-        if (!run.frameDone(err)) return false;
-    }
-    return run.finish(out, err);
-}
-
 // editor.frameNode: focusOnNode's framing maths with the view direction taken
 // from {yaw, pitch} instead of from wherever the camera happens to be. The
 // yaw/pitch convention is the arcball's own (updateCameraRot): the eye sits at
@@ -937,7 +905,6 @@ bool EngineSceneViewport::ensureEngineScene()
     if (!mEngineScene) return false;
     mEngineLodBias = 1.0f;   // a new engine scene starts at the engine's own bias and with no debug view
     mEngineAtomView = mEnginePhotonView = 0;
-    mEnginePhotonCascade = -1;
     mEngineScene->setAmbient(Colour(0.25f, 0.27f, 0.32f), Colour(0.15f, 0.15f, 0.18f));
     // The mirror before the bind: bindViewToScene drops its environment latches
     // (see there), and on this path there is nothing to drop — but the order has
@@ -2960,34 +2927,6 @@ void EngineSceneViewport::afterApplied(QObject *owner, std::function<void()> don
     });
 }
 
-IEditorViewport::GiVoxelStatsInfo EngineSceneViewport::giVoxelStats(int cascade)
-{
-    GiVoxelStatsInfo out;
-    if (!view() || !view()->scene()) return out;   // available stays false
-    const jahshaka::engine::GiVoxelStats st = view()->scene()->giVoxelStats(cascade);
-    out.available = st.available;
-    if (!st.available) return out;
-    out.cascade = st.cascade;
-    out.width = st.width; out.height = st.height; out.depth = st.depth;
-    out.format = QString::fromStdString(st.format);
-    out.formatMax = st.formatMax;
-    out.peak = st.peak;
-    out.peakDirect = st.peakDirect;
-    out.meanLit = st.meanLit;
-    out.voxelsLit = qint64(st.voxelsLit);
-    out.voxelsAtMax = qint64(st.voxelsAtMax);
-    out.directAtMax = qint64(st.directAtMax);
-    out.voxels = qint64(st.voxels);
-    out.voxelsAboveOne = qint64(st.voxelsAboveOne);
-    out.emissiveFormat = QString::fromStdString(st.emissiveFormat);
-    out.peakEmissive = st.peakEmissive;
-    out.emissiveAtMax = qint64(st.emissiveAtMax);
-    out.emissiveAboveOne = qint64(st.emissiveAboveOne);
-    out.lightDigest = QString::fromStdString(st.lightDigest);
-    out.storeDigest = QString::fromStdString(st.storeDigest);
-    return out;
-}
-
 IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
 {
     GiStatusInfo out;
@@ -4856,13 +4795,6 @@ void EngineSceneViewport::setEnginePhotonView(int mode)
     if (!mEngineScene) return;
     mEngineScene->setPhotonView(static_cast<jahshaka::engine::PhotonView>(mode));
     mEnginePhotonView = mode;
-}
-
-void EngineSceneViewport::setEnginePhotonVoxelCascade(int cascade)
-{
-    if (!mEngineScene) return;
-    mEngineScene->setPhotonVoxelCascade(cascade);
-    mEnginePhotonCascade = cascade < 0 ? -1 : cascade;   // the engine's own clamp
 }
 
 bool EngineSceneViewport::sessionPaintsThisView() const

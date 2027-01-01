@@ -10,6 +10,7 @@ For more information see the LICENSE file
 *************************************************************************/
 
 #include "shell/editorpage.h"
+#include "viewport/photonviews.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -179,12 +180,9 @@ void EditorPage::build(const Deps &deps)
         QMenu *photonMenu = wireFramesMenu->addMenu(tr("Photon View"));
         auto *photonGroup = new QActionGroup(photonMenu);
         photonGroup->setExclusive(true);
-        const QStringList photonLabels = { tr("Off"), tr("Voxels"), tr("Probes"), tr("Cards"),
-                                           tr("Screen Probes"), tr("Diffuse GI Only (Opaque Surfaces)"),
-                                           tr("Reflections Only (Opaque Surfaces)"), tr("Ray Hits"), tr("Gather Hits") };
-        static_assert(jahshaka::engine::kPhotonViewCount == 9, "one label per PhotonView, in its order");
-        for (int mode = 0; mode < photonLabels.size(); ++mode) {
-            QAction *action = photonMenu->addAction(photonLabels[mode]);
+        for (const PhotonViewRow &r : kPhotonViewRows) {
+            const int mode = int(r.view);
+            QAction *action = photonMenu->addAction(tr(r.label));
             action->setCheckable(true);
             action->setChecked(mode == 0);
             photonGroup->addAction(action);
@@ -195,9 +193,9 @@ void EditorPage::build(const Deps &deps)
             const int mode = photonViewMode();
             jahshaka::engine::Scene *es = sceneView ? sceneView->engineScene() : nullptr;
             for (int i = 0; i < photonViewActions.size(); ++i) {
-                photonViewActions[i]->setChecked(i == mode);
-                const bool paints =
-                    i == 0 || (es && es->published().photonViewRefusals[i].empty());
+                const int row = int(kPhotonViewRows[i].view);
+                photonViewActions[i]->setChecked(row == mode);
+                const bool paints = row == 0 || (es && es->published().photonViewRefusals[row].empty());
                 photonViewActions[i]->setEnabled(paints);
             }
         });

@@ -463,7 +463,7 @@ set_tests_properties(gi.one_writer PROPERTIES
 # gi.chain_converge_scenes (archived: archive/tests/gi) — ONE AT-REST SWEEP IS THE CHAIN'S FIXED POINT on the
 # default scene and Showroom at High (PHOTON-WRITER-1 SWEEPS-3; the room half is
 # gi.chain_converge (archived: archive/tests/gi)): from a perturbed history a second sweep changes no byte of
-# any cascade's light (world.giVoxelStats's lightDigest). Fresh home per run.
+# any cascade's light. Fresh home per run.
 # STAGE-CLOSE (lane D6B-GATE-SHAPE; audit §3c, verdict STAGE-CLOSE): 80 s for the claim gi.chain_converge (archived: archive/tests/gi)
 # (9 s) holds at every push; an engine change still selects it in its own scoped gate.
 set(JAH_CONVERGE_SHOWROOM "${CMAKE_SOURCE_DIR}/scenes/Showroom.zip")
@@ -1032,24 +1032,6 @@ set_tests_properties(scripting.e2e.resize_rest.a PROPERTIES LABELS "scripting" T
 set_tests_properties(scripting.e2e.resize_rest.b scripting.e2e.resize_rest.c PROPERTIES LABELS "scripting" TIMEOUT 60
     FIXTURES_REQUIRED scripting_resize_rest_a DEPENDS scripting.e2e.resize_rest.a)
 
-# scripting.e2e.world_stillness (PHOTON-2 stage 0) — THE STILLNESS DOOR THROUGH THE SCRIPTING HOST (API-first: the verb a
-# Bistro measurement drives): world.stillness on a new Basic project, a 0.5 m walk, the stop, a 120-frame window and the
-# path check — the door's shape and its invariants (e2e_world_stillness.js says which) and THE HOLD (PHOTON-2 K6: each
-# window holds, the settle after its last GI write; a window that never holds fails). A fresh home (its own data root:
-# the verb writes its TSV there). 31 frames of move, 2 x 120 window frames, the 5-frame bridge. ITS OWN ROW, never a pool
-# arm (TEST-COST-1 B1, the clean-state law at pool.host_epic: its printed hold frames moved with what ran before it in the
-# process - the walk window's gather / reflection / view 105 / 91 / 105 first, 108 / 94 / 108 last: a fresh boot is its law).
-set(_wsHome ${CMAKE_CURRENT_BINARY_DIR}/e2e-home-world_stillness)
-jah_fresh_home_fixture(scripting.e2e.world_stillness.fresh_home worldStillnessHome "${_wsHome}" WARM LABELS "scripting")
-file(MAKE_DIRECTORY ${_wsHome}/run)
-jah_host_args(scripting.e2e.world_stillness _host)
-jah_gpu_row(scripting.e2e.world_stillness WARM_HOME "${_wsHome}" CLASS app TIER epic NEEDS photon FRAMES 276
-    COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --script ${CMAKE_CURRENT_SOURCE_DIR}/scripts/e2e_world_stillness.js ${_host}
-    WORKING_DIRECTORY ${_wsHome}/run)
-set_tests_properties(scripting.e2e.world_stillness PROPERTIES
-    ENVIRONMENT "HOME=${_wsHome};JAHSHAKA_DATA_ROOT=${_wsHome}/.local/share/Jahshaka"
-    FIXTURES_REQUIRED worldStillnessHome
-    LABELS "scripting" TIMEOUT 60)
 
 # scripting.e2e.change_then_shot (PHOTON-7 stage 10-3; L1, liveness) - A SCREENSHOT TAKEN AT ONCE AFTER A CAMERA MOVE
 # SETTLES TO REST, NEVER TO ITS CAP: the default scene at the self-test's second pose, at rest, the camera 5 cm along x and
