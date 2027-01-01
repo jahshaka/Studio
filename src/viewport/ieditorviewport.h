@@ -683,14 +683,12 @@ public:
         /// field, DDGI media not staged, a construction that threw), so a
         /// scene asking for it and a scene getting it are two different
         /// readings. `ifdTargetSamples` / `ifdOwedRestarts` / `ifdOwedRefines` are the
-        /// field's convergence schedule (engine Types.h), and `giAtRest` is THE settle
-        /// predicate: nothing the scene's GI owes will change the picture.
+        /// field's convergence schedule (engine Types.h).
         bool ifdBound = false;
         int  ifdProbes = 0;
         int  ifdProbesPerFrame = 0;
         unsigned ifdTargetSamples = 0;
         unsigned ifdOwedRestarts = 0, ifdOwedRefines = 0;
-        bool giAtRest = true;
         /// THE VIEWPORT's PICTURE HAS CONVERGED (engine ViewFrames::converged), and the frames from a change by which it is due.
         bool converged = true;
         unsigned convergedBound = 0u;
@@ -698,10 +696,6 @@ public:
         /// probes, 5 the smoothed SMAA), the frames since the last change, and the least visits of a card or a far probe beside the
         /// visits asked.
         unsigned convergedOwed = 0u, convergedStill = 0u, convergedVisits = 0u, convergedVisitsAsked = 0u;
-        /// THE ARBITER's STAGE (engine GiStatus::settleStage): how many of its four stages rest, in order - 0 the
-        /// stores owe, 1 the gather moves, 2 a reflection view does not hold, 3 the screen's filter converges, 4 held
-        /// (giAtRest). 4 with no engine, as giAtRest is true.
-        unsigned settleStage = 4;
         /// THE CHAIN REFUSES SSAO HERE (SSAO-DOUBLE-1; engine
         /// GiStatus::ssaoSuppressed): the GI carries the occlusion, so no view of
         /// the scene runs the SSAO passes whatever the row says, and why.
@@ -965,7 +959,7 @@ public:
             /// THE SETTLED HISTORY (PHOTON-GATHER-1d; engine GatherStatus): the
             /// pixel history ran, its age, the consecutive frames at rest (the
             /// camera, the lighting and the scene still), the N the rest mean
-            /// takes, and whether the rest reached it (giAtRest's term).
+            /// takes, and whether the rest reached it.
             bool  temporal = false;
             int   historyAge = 0, restFrames = 0, sinceRestart = 0, settleFrames = 0;
             /// the pixels starved of a rest sample at the hold (PHOTON-7 stage 10-3: NO SAMPLE there)

@@ -2950,7 +2950,6 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     out.ifdTargetSamples     = st.ifdTargetSamples;
     out.ifdOwedRestarts      = st.ifdOwedRestarts;
     out.ifdOwedRefines       = st.ifdOwedRefines;
-    out.giAtRest             = st.giAtRest;
     if (view()) {
         const jahshaka::engine::ConvergedStatus c = view()->published().converged;
         out.converged            = c.converged;
@@ -2960,7 +2959,6 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
         out.convergedVisits      = c.visitsLeast;
         out.convergedVisitsAsked = c.visitsAsked;
     }
-    out.settleStage          = st.settleStage;
     out.ssaoSuppressed       = st.ssaoSuppressed;
     out.ssaoSuppressedReason = QString::fromStdString(st.ssaoSuppressedReason);
     out.ifdProbesPerFrame    = st.ifdProbesPerFrame;

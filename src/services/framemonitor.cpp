@@ -747,7 +747,6 @@ void FrameMonitor::Bundle::writeSnapshot(const EngineSnapshot &s, const QString 
             { "ifdProbes", s.gi.ifdProbes },
             { "ifdOwedRestarts", int(s.gi.ifdOwedRestarts) },
             { "ifdOwedRefines", int(s.gi.ifdOwedRefines) },
-            { "giAtRest", s.gi.giAtRest },
             // THE CACHE'S OWN HISTORY (audit D6). The snapshot described what
             // the GI arm IS and never what it has been DOING, so a bundle could
             // not answer the one question the cache policy exists for: how much
