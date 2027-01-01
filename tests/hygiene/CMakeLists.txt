@@ -665,7 +665,8 @@ endif()
 
 # source.view_ray_origin — GATHER-HANG-1 stage 3: every ray that starts on a point the view drew takes the one view-ray
 # origin (jah_ray_origin.glsl jahViewRayOrigin: the float bound, the point's error and the drawn surface's bound); every
-# other jahRayOrigin( caller is a named hit or cache ray, and a new caller is red until it says which. Red on the base:
+# other jahRayOrigin( caller is a named hit or cache ray, and a new caller is red until it says which. In the new module's
+# picture every one of them starts on its own true line (jah_ray_origin_line.glsl), the kept callers outside the module too. Red on the base:
 # the lamp ray and the glass escape lifted by the float bound alone (the black specks, lights.lamp_ray_origin). Its
 # negative control first. See the script's header.
 if(Python3_Interpreter_FOUND)

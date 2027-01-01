@@ -21,7 +21,9 @@
 #       in VIEW or CACHE with its reason - nobody builds a ray origin without saying which kind of point it starts on.
 #   (5) THE NEW MODULE (rayquery/photon/): LINE_HEADER defines jahRayLineStart( once, RAY's photonStart( is its one caller, and
 #       every job that sends photonRay( is in LINE (it starts on a surface: photonStart() or in FREE (it starts in free space, or
-#       on a point its record holds already lifted) - and calls no lifted form itself.
+#       on a point its record holds already past its surface) - and calls no lifted form itself;
+#   (6) THE KEPT CALLERS OUTSIDE THE MODULE (MOVED: the lamp's ray, the glass record, the cards' sun and lamps) start on the same
+#       true line in the new module's picture, each by jahRayLineStart( itself. Their lifted form beside it is the old module's.
 # A NEGATIVE CONTROL runs first: the lamp ray with the bare form, an unlisted caller, a view file that lost the call and
 # a shared function without the drawn term (each red), and the lawful shape (green).
 #
@@ -54,6 +56,11 @@ CACHE = {   # a ray from a hit (on level 0) or a stored cache point (its stored 
     "src/rayquery/rq_card_gather.comp": "a card texel's captured point",
     "src/rayquery/photon/include/jah_photon_ray.glsl": "the arm rays.originNew at 0, the comparison's other half",
 }
+MOVED = {   # on the true line too, where the new module answers
+    "src/rayquery/include/jah_lamp_ray.glsl": "the Forward+ lamp's ray",
+    "media/Photon/Hlms/PhotonShared_piece_ps.any": "the glass record's start",
+    "src/rayquery/rq_card_movers.comp": "the cards' still sun and lamps",
+}
 PHOTON = "src/rayquery/photon/"
 LINE_HEADER = PHOTON + "include/jah_ray_origin_line.glsl"
 RAY = PHOTON + "include/jah_photon_ray.glsl"
@@ -69,7 +76,7 @@ DIRECT_JOBS = {   # a direct light's ray from a pixel: on its own true line, by 
 }
 FREE = {
     PHOTON + "rq_photon_far.comp": "the far cache's probes (free space)",
-    PHOTON + "rq_photon_glass.comp": "the glass record's point (lifted where it was recorded: the record holds no normal)",
+    PHOTON + "rq_photon_glass.comp": "the glass record's point (on its true line where it was recorded: the record holds no normal)",
 }
 LINE_START = re.compile(r"\bjahRayLineStart\s*\(")
 PHOTON_START = re.compile(r"\bphotonStart\s*\(")
@@ -132,8 +139,8 @@ def judge(root):
     if n != 1:
         faults.append(f"(5) {LINE_HEADER} defines jahRayLineStart {n} times (1 wanted)")
     callers = sorted(f for f, s in t.items() if f != LINE_HEADER and LINE_START.search(s))
-    if callers != sorted([RAY, DIRECT]) or not PHOTON_START.search(t.get(RAY, "")) or not DIRECT_START.search(t.get(DIRECT, "")):
-        faults.append(f"(5) jahRayLineStart( is called by {callers}, not by {RAY}'s photonStart( and {DIRECT}'s directStart( alone")
+    if callers != sorted([RAY, DIRECT, *MOVED]) or not PHOTON_START.search(t.get(RAY, "")) or not DIRECT_START.search(t.get(DIRECT, "")):
+        faults.append(f"(5) jahRayLineStart( is called by {callers}, not by {RAY}'s photonStart(, {DIRECT}'s directStart( and MOVED's files alone")
     jobs = sorted(f for f, s in t.items() if f != DIRECT and DIRECT_START.search(s))
     if jobs != sorted(DIRECT_JOBS) or any(RAY_ORIGIN.search(t[f]) or VIEW_ORIGIN.search(t[f]) for f in jobs):
         faults.append(f"(5) the jobs that start on directStart( are {jobs}, not DIRECT_JOBS alone by that form alone")
@@ -163,6 +170,8 @@ def control():
         base[f] = "vec3 o = jahViewRayOrigin( p, n, d, 0.0, v );\n"
     for f in CACHE:
         base[f] = "vec3 o = jahRayOrigin( p, n, d, 0.0 );\n"
+    for f in MOVED:
+        base[f] += "JahRayStart s = jahRayLineStart( P );\n"
     base[LINE_HEADER] = "JahRayStart jahRayLineStart( vec3 P ) { return s; }\n"
     base[RAY] += "JahRayStart photonStart( vec3 P ) { return jahRayLineStart( P ); }\n"
     base[DIRECT] = "JahRayStart directStart( vec3 P ) { return jahRayLineStart( P ); }\n"
@@ -175,7 +184,9 @@ def control():
     cases = [
         ("the lawful shape", {}, True),
         ("the lamp ray with the bare form (the defect)",
-         {"src/rayquery/include/jah_lamp_ray.glsl": "vec3 o = jahRayOrigin( p, n, d, 0.0 );\n"}, False),
+         {"src/rayquery/include/jah_lamp_ray.glsl": "vec3 o = jahRayOrigin( p, n, d, 0.0 ); s = jahRayLineStart( P );\n"}, False),
+        ("the lamp ray off its line in the new module",
+         {"src/rayquery/include/jah_lamp_ray.glsl": "vec3 o = jahViewRayOrigin( p, n, d, 0.0, v );\n"}, False),
         ("an unlisted caller", {"src/rayquery/rq_new.comp": "vec3 o = jahRayOrigin( p, n, d, 0.0 );\n"}, False),
         ("a view file that lost its call", {"src/rayquery/rq_reflect.comp": "vec3 o = p;\n"}, False),
         ("the shared function without the drawn term",
