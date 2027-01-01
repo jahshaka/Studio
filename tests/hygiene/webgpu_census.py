@@ -103,8 +103,8 @@ CLASSES = [
     # false positive, OgreRayQuery.cpp's shape refusal); the lookahead refuses only that form, an accessor's `()` still counts
     # (16 for one commit of PHOTON-7-9A - the Photon term view's mono-only gate, OgreView.cpp - and back to 15 by its final
     # read's M4: the term's composite is one multiview quad, so the view runs on either eye shape and the gate is gone)
-    ('one-eye-only gates', r'!(?!=)\s*\(*\s*(\w+\s*(\.|->)\s*)*(?!\w+Stereo\s*\(\s*[^)\s])\w*[sS]tereo\b', 'src', 14,
-     'OgreChain ssr'),
+    ('one-eye-only gates', r'!(?!=)\s*\(*\s*(\w+\s*(\.|->)\s*)*(?!\w+Stereo\s*\(\s*[^)\s])\w*[sS]tereo\b', 'src', 13,
+     'OgreChain ssr'),   # 14 -> 13: the sun contact runs in both eyes
     # 10 -> 9 at PHOTON-7-9A: the reflection has no mode, so `fx.reflectSources = ReflectSources::Rays` is deleted
     ('one-eye-only gates: applyVrViewPolicy assignments', 'VR_POLICY', 'include', 9,
      'each pass made per layer deletes its line (bloom, ssao, smaa, hzb, refractions, distortion)'),
@@ -113,10 +113,10 @@ CLASSES = [
 FLOORS = ('multiview (the target)',)
 # The raw Vulkan class: \bvk[A-Z]\w*\( in engine/src C++, held per file. Growth is allowed only in the exempt files.
 RAW_VK = r'\bvk[A-Z]\w*\('
-# PhotonGather.cpp: the new module's ray passes only (Ogre's eight binding types hold no acceleration structure: the fork's
+# PhotonGather.cpp, PhotonDirect.cpp: the new module's ray passes only (Ogre's eight binding types hold no acceleration structure: the fork's
 # OgreRootLayout.h:78-89); it replaces OgreScreenProbeGather.cpp, which leaves this list at the switch-over.
 RAW_VK_EXEMPT = ('src/OgreRayQuery.cpp', 'src/OgreScreenProbeGather.cpp', 'src/OgreVrSession.cpp',
-                 'src/photon/gather/PhotonGather.cpp')
+                 'src/photon/gather/PhotonGather.cpp', 'src/photon/direct/PhotonDirect.cpp')
 RAW_VK_CEILINGS = {
     'src/OgreAtomCasterPass.cpp': 63,    # Atom's caster pass: an Ogre compute job (D7)
     'src/OgreAtomIdPass.cpp': 35,        # Atom's id pass: an Ogre compute job (D7)

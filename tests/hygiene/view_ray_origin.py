@@ -38,7 +38,6 @@ from webgpu_census import strip  # noqa: E402  (the one comment stripper)
 ENGINE = os.path.join("irisgl", "engine")
 ORIGIN = "src/rayquery/include/jah_ray_origin.glsl"
 VIEW = {   # a ray from a point the view drew
-    "src/rayquery/rq_sun_contact.comp": "the sun contact (a depth-rebuilt point)",
     "src/rayquery/rq_reflect.comp": "the reflection (a depth-rebuilt point)",
     "src/rayquery/rq_probe_gather.comp": "the gather's probes (a placed point)",
     "src/rayquery/rq_probe_integrate.comp": "the integrate's pixel rays (a depth-rebuilt point)",
@@ -58,10 +57,14 @@ CACHE = {   # a ray from a hit (on level 0) or a stored cache point (its stored 
 PHOTON = "src/rayquery/photon/"
 LINE_HEADER = PHOTON + "include/jah_ray_origin_line.glsl"
 RAY = PHOTON + "include/jah_photon_ray.glsl"
+DIRECT = PHOTON + "include/jah_photon_direct.glsl"
 LINE = {   # a ray of the new module that starts on a surface: on its own true line
     PHOTON + "rq_photon_trace.comp": "the screen's probes (a placed point)",
     PHOTON + "rq_photon_cards.comp": "a card texel's captured point",
     PHOTON + "rq_photon_reflect.comp": "the reflection (a depth-rebuilt point)",
+}
+DIRECT_JOBS = {   # a direct light's ray from a pixel: on its own true line, by the jobs' shared header
+    PHOTON + "rq_photon_sun_contact.comp": "the sun contact (a depth-rebuilt point)",
 }
 FREE = {
     PHOTON + "rq_photon_far.comp": "the far cache's probes (free space)",
@@ -69,6 +72,7 @@ FREE = {
 }
 LINE_START = re.compile(r"\bjahRayLineStart\s*\(")
 PHOTON_START = re.compile(r"\bphotonStart\s*\(")
+DIRECT_START = re.compile(r"\bdirectStart\s*\(")
 PHOTON_RAY = re.compile(r"\bphotonRay\s*\(")
 SRC_EXTS = (".comp", ".glsl")
 MEDIA_EXTS = (".glsl", ".any")
@@ -127,8 +131,12 @@ def judge(root):
     if n != 1:
         faults.append(f"(5) {LINE_HEADER} defines jahRayLineStart {n} times (1 wanted)")
     callers = sorted(f for f, s in t.items() if f != LINE_HEADER and LINE_START.search(s))
-    if callers != [RAY] or not PHOTON_START.search(t.get(RAY, "")):
-        faults.append(f"(5) jahRayLineStart( is called by {callers}, not by {RAY}'s photonStart( alone")
+    if callers != sorted([RAY, DIRECT]) or not PHOTON_START.search(t.get(RAY, "")) or not DIRECT_START.search(t.get(DIRECT, "")):
+        faults.append(f"(5) jahRayLineStart( is called by {callers}, not by {RAY}'s photonStart( and {DIRECT}'s directStart( alone")
+    jobs = sorted(f for f, s in t.items() if f != DIRECT and DIRECT_START.search(s))
+    if jobs != sorted(DIRECT_JOBS) or any(RAY_ORIGIN.search(t[f]) or VIEW_ORIGIN.search(t[f]) for f in jobs):
+        faults.append(f"(5) the jobs that start on directStart( are {jobs}, not DIRECT_JOBS alone by that form alone")
+    found += [(f, len(DIRECT_START.findall(t[f]))) for f in jobs]
     for f in sorted(set(LINE) | set(FREE) | {f for f, s in t.items() if f.startswith(PHOTON) and f.endswith(".comp") and PHOTON_RAY.search(s)}):
         s = t.get(f)
         if s is None or not PHOTON_RAY.search(s):
@@ -156,6 +164,9 @@ def control():
         base[f] = "vec3 o = jahRayOrigin( p, n, d, 0.0 );\n"
     base[LINE_HEADER] = "JahRayStart jahRayLineStart( vec3 P ) { return s; }\n"
     base[RAY] += "JahRayStart photonStart( vec3 P ) { return jahRayLineStart( P ); }\n"
+    base[DIRECT] = "JahRayStart directStart( vec3 P ) { return jahRayLineStart( P ); }\n"
+    for f in DIRECT_JOBS:
+        base[f] = "s = directStart( P );\n"
     for f in LINE:
         base[f] = "l = photonRay( photonStart( P ), d );\n"
     for f in FREE:
@@ -171,6 +182,7 @@ def control():
                   "vec3 jahViewRayOrigin( vec3 w, vec3 n, float c, float e, JahViewDrawn d ) { return jahRayOrigin( w, n, c, e ); }\n"},
          False),
         ("the screen's rays started off their line", {PHOTON + "rq_photon_trace.comp": "l = photonRay( jahRayStartAt( p + n * e ), d );\n"}, False),
+        ("the sun contact started off its line", {PHOTON + "rq_photon_sun_contact.comp": "vec3 o = jahViewRayOrigin( p, n, d, 0.0, v );\n"}, False),
         ("an unlisted ray job of the new module", {PHOTON + "rq_photon_new.comp": "l = photonRay( photonStart( P ), d );\n"}, False),
         ("a bare call inside a comment only (green)",
          {"src/rayquery/rq_reflect.comp": "// jahRayOrigin( p, n, d, 0.0 )\nvec3 o = jahViewRayOrigin( p, n, d, 0.0, v );\n"},
