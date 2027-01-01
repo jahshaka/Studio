@@ -67,9 +67,9 @@ ENGINE_SUBSYSTEMS = [
     # picture set (what OgreView's setCamera selects), the GI that reads the record, the headset's eyes
     (r"CameraRecord", ["engine", "gi", "rtreflect", "vr", "*engine-fixtures", "*picture"],
      "a view's camera record and its writer"),
-    # THE AREA LIGHTS' VISIBILITY's HOST TEXT (PHOTON-7 stage 7, 7-A): the ray tier's area shadow every opaque pixel
+    # THE AREA LIGHTS' VISIBILITY's HOST TEXT AND THE CAMERA's IMAGE ITS SCREEN JOBS READ (PHOTON-7 stage 7, 7-A): the ray tier's area shadow every opaque pixel
     # reads (gi), its reflection's chain (rtreflect), the lights' rows
-    (r"src/OgreAreaVis\.cpp$", ["gi", "rtreflect", "lights", "*screenshots"],
+    (r"src/(OgreAreaVis|CameraImage)\.cpp$", ["gi", "rtreflect", "lights", "*screenshots"],
      "the area lights' visibility"),
     # THE ROUGH LOBE's HISTORY STEP as a pure header (ROUGH-LOBE-HISTORY-1): no engine TU includes it (the shader only names
     # it) - its readers are its CPU law row and the source row that pins the shader to it, never the engine's fixtures

@@ -65,6 +65,7 @@ LINE = {   # a ray of the new module that starts on a surface: on its own true l
 }
 DIRECT_JOBS = {   # a direct light's ray from a pixel: on its own true line, by the jobs' shared header
     PHOTON + "rq_photon_sun_contact.comp": "the sun contact (a depth-rebuilt point)",
+    PHOTON + "rq_photon_area_bits.comp": "the area lights' strata (a depth-rebuilt point)",
 }
 FREE = {
     PHOTON + "rq_photon_far.comp": "the far cache's probes (free space)",

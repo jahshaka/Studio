@@ -11,7 +11,7 @@ pixel.diffuse 8
 pixel.specular 13
 pixel.sun_visibility 2
 pixel.lamp_visibility 2
-pixel.area_visibility 2
+pixel.area_visibility 3
 card.direct 1
 card.indirect 2
 pixel.inscatter 1
