@@ -227,6 +227,6 @@ editor.frame(120);
 var rs = app.renderStats();
 var gs = world.giStatus();
 var report = {timing: timing, polish: stats, frameMs: rs.frameMs, p95Ms: rs.p95Ms, sceneTriangles: rs.sceneTriangles,
-              giAtRest: gs.giAtRest, cascades: gs.cascades, cards: gs.cards, mode: gs.mode};
+              converged: gs.converged, cascades: gs.cascades, cards: gs.cards, mode: gs.mode};
 log("REPORT", J(report));
 0;

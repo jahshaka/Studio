@@ -118,7 +118,7 @@ function settle() {
     for (var i = 0; i < 40; i++) {
         editor.frame(10, 1 / 60);
         var st = world.giStatus();
-        if (st.giAtRest !== false) return i;
+        if (st.converged !== false) return i;
     }
     return -1;
 }

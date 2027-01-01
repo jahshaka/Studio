@@ -14,8 +14,8 @@ if (!g || g.length < 10) throw new Error("project.create refused");
 editor.setCamera({ position: { x: 5, y: 5, z: 14 }, lookAt: { x: -2, y: 0.5, z: -3 } });
 editor.frame(240);
 var i = 0;
-for (; i < 4000 && world.giStatus().giAtRest !== true; ++i) editor.frame(1);
-if (world.giStatus().giAtRest !== true) throw new Error("the editor's GI did not come to rest before the move (" + i + " frames)");
+for (; i < 4000 && world.giStatus().converged !== true; ++i) editor.frame(1);
+if (world.giStatus().converged !== true) throw new Error("the editor's GI did not come to rest before the move (" + i + " frames)");
 var c = world.giStatus().cards;
 if (!c.built) throw new Error("no surface cache: the row measures nothing (the default scene's world is Photon with rays)");
 console.log("change_then_shot: at rest after " + i + " frames; " + c.cards + " cards resident, " + c.restDecisions +

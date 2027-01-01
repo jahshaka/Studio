@@ -190,7 +190,7 @@ for (var pi = 0; pi < PROJECTS.length; ++pi) {
     editor.frame(120);
     var rs = app.renderStats(), gs = world.giStatus();
     log("REPORT", P.name, J({buildMs: buildMs, polish: stats, lights: lights, frameMs: rs.frameMs,
-        sceneTriangles: rs.sceneTriangles, giAtRest: gs.giAtRest, cascades: (gs.cascades || []).length,
+        sceneTriangles: rs.sceneTriangles, converged: gs.converged, cascades: (gs.cascades || []).length,
         cards: gs.cards ? {cards: gs.cards.cards, pagesUsed: gs.cards.pagesUsed, pages: gs.cards.pages} : null,
         mode: gs.mode}));
 }

@@ -110,14 +110,13 @@ inline unsigned renderStableFrames(jahshaka::engine::Engine *engine,
 // handed to `done` before this returns); stage 4 serves the request on the render thread behind a fence and delivers
 // it on the game thread.
 struct PictureRequest {
-    jahshaka::engine::Scene *scene = nullptr;   ///< whose GI the settle waits on (giAtRest, the one predicate)
+    jahshaka::engine::Scene *scene = nullptr;   ///< whose GI decides the policy
     jahshaka::engine::View  *view = nullptr;    ///< what is read back (null = settle only)
     /// THE SETTLE (PHOTON-GATHER-1d): a photograph does not advance the world — and needs no freeze to say so
     /// (ONE-FRAME-1): a scene's time is the steps its document's serial moved, and nothing here steps a document, so
     /// every settle and stable frame advances 0. Draw the shot's first frame unconditionally where its own history
     /// starts young (`firstFrame`: a gathering scene, a GI configuration the shot's record changes), then frames until
-    /// the scene is at rest (`untilRest`: GiStatus::giAtRest, the arbiter's settled = HELD - every reader view held and
-    /// the screen's own filter converged; one wait, no second hold loop), at most `settleCap`.
+    /// the view has converged (`untilRest`: ViewFrames::converged; one wait, no second hold loop), at most `settleCap`.
     unsigned settleCap = 2000u;
     bool     firstFrame = false;
     bool     untilRest = false;
@@ -156,7 +155,7 @@ inline void takePicture(jahshaka::engine::Engine *engine, const PictureRequest &
         unsigned i = 0;
         if (req.firstFrame) { frame(); ++i; }
         if (req.untilRest)
-            for (; i < req.settleCap && !(req.scene && req.scene->published().gi.giAtRest); ++i) frame();
+            for (; i < req.settleCap && !(req.view && req.view->published().converged.converged); ++i) frame();
     }
     // Plus whatever the texture load-request counter still owes (THREADING_ADOPTION_SPEC.md P2 item 4).
     pic.frames += renderStableFrames(engine);

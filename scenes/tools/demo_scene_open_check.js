@@ -14,7 +14,7 @@ app.frameStats({reset: true});
 editor.frame(240);
 var rs = app.renderStats(), gs = world.giStatus();
 console.log("OPEN", J({name: NAME, openMs: openMs, frameMs: rs.frameMs, fps: rs.fps, sceneTriangles: rs.sceneTriangles,
-    draws: rs.draws, giAtRest: gs.giAtRest, mode: gs.mode, cascades: (gs.cascades || []).length,
+    draws: rs.draws, converged: gs.converged, mode: gs.mode, cascades: (gs.cascades || []).length,
     cascadesPending: (gs.cascades || []).map(function (c) { return c.pending; }), cards: gs.cards,
     tier: world.photon().tier, worldMode: world.mode(), centre: shot.center}));
 console.log("ENGINE_ERRORS", J(app.engineErrors()));

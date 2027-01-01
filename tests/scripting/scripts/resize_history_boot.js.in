@@ -101,8 +101,8 @@ if (mode === "b") windowHistory();   // (boot B: the history again, the scene li
 // while a demand change is still open decides with the SHOT view's readers - its own frustum's set, 114 cards against the
 // editor's 147 here - and the shot then reads residency the editor never chose; that is item 3's bound, not this row's.)
 var restIn = 0;
-for (; restIn < 900 && world.giStatus().giAtRest !== true; ++restIn) editor.frame(1);
-if (world.giStatus().giAtRest !== true) throw new Error("the editor's GI did not come to rest in 900 frames");
+for (; restIn < 900 && world.giStatus().converged !== true; ++restIn) editor.frame(1);
+if (world.giStatus().converged !== true) throw new Error("the editor's GI did not come to rest in 900 frames");
 var gv = world.giStatus().gather || {};
 var viewport = gv.targetW + " x " + gv.targetH;
 console.log("resize_history: boot " + mode + " VIEWPORT " + viewport + " (the editor at rest in " + restIn + " frames)");

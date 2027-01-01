@@ -23,7 +23,7 @@ function cards() { return world.giStatus().cards; }
 function rest(what, cap) {
     for (var i = 0; i < cap; ++i) {
         editor.frame(1);
-        if (world.giStatus().giAtRest === true) return i + 1;
+        if (world.giStatus().converged === true) return i + 1;
     }
     throw new Error(what + ": the editor's GI did not come to rest in " + cap + " frames");
 }

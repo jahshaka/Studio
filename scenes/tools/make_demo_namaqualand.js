@@ -145,6 +145,6 @@ look(VIEWS[0]);
 editor.frame(120);
 var rs = app.renderStats(), gs = world.giStatus();
 log("REPORT", J({timing: timing, placed: placed, perKind: perKind, foliageCut: cut, frameMs: rs.frameMs,
-                 sceneTriangles: rs.sceneTriangles, giAtRest: gs.giAtRest, cascades: (gs.cascades || []).length,
+                 sceneTriangles: rs.sceneTriangles, converged: gs.converged, cascades: (gs.cascades || []).length,
                  cards: gs.cards, mode: gs.mode}));
 0;

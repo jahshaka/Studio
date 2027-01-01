@@ -3012,6 +3012,11 @@ IEditorViewport::GiStatusInfo EngineSceneViewport::giStatus() const
     out.ifdOwedRestarts      = st.ifdOwedRestarts;
     out.ifdOwedRefines       = st.ifdOwedRefines;
     out.giAtRest             = st.giAtRest;
+    if (view()) {
+        const jahshaka::engine::ConvergedStatus c = view()->published().converged;
+        out.converged            = c.converged;
+        out.convergedBound       = c.bound;
+    }
     out.settleStage          = st.settleStage;
     out.ssaoSuppressed       = st.ssaoSuppressed;
     out.ssaoSuppressedReason = QString::fromStdString(st.ssaoSuppressedReason);
@@ -3769,7 +3774,7 @@ QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrad
         const bool gathering = sc && (sc->published().gi.gather.on || shotGiChanged);
         req.scene = sc;
         req.firstFrame = gathering;
-        req.untilRest = sc && (gathering || !sc->published().gi.giAtRest);
+        req.untilRest = sc && (gathering || (view() && !view()->published().converged.converged));
         if (!req.untilRest) req.firstFrame = false;
     }
     QImage result;
@@ -3777,7 +3782,7 @@ QImage EngineSceneViewport::takeScreenshot(int width, int height, ScreenshotGrad
         // (the settle's report: its frames, and whether it ended at rest or at its cap)
         if (req.firstFrame || req.untilRest) {
             mLastShotSettleFrames = int(p.frames);
-            const bool rest = !req.untilRest || (req.scene && req.scene->published().gi.giAtRest);
+            const bool rest = !req.untilRest || shot->published().converged.converged;
             mLastShotAtRest = rest;
             mLastShotRestReason = rest ? QString() : QStringLiteral("the settle's cap");
         }

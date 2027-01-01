@@ -149,9 +149,9 @@ function armCam(label, change) {
     // shot view drives GI while it renders): otherwise the frames after the
     // change still carry the previous edit's settle and measure THAT.
     var before = camShot(label + "_before");
-    for (var n = 0; n < 600 && !world.giStatus().giAtRest; n++) before = camShot(label + "_before");
+    for (var n = 0; n < 600 && !world.giStatus().converged; n++) before = camShot(label + "_before");
     var rest = world.giStatus();
-    console.log("SKYSWAP " + label + " at rest before the change: " + rest.giAtRest + " (" + n + " shots)");
+    console.log("SKYSWAP " + label + " at rest before the change: " + rest.converged + " (" + n + " shots)");
     // ...and a LONE change: more than kSkyCaptureDragFrames (2) drawn frames
     // after the last capture, or the engine reads it as a drag (the drag arm).
     editor.frame(4, 1 / 60);

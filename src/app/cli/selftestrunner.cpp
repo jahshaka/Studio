@@ -97,7 +97,7 @@ QString taggedPath(const QString &outPng, const QString &tag)
 /// its own offscreen view, and where the screen-probe gather runs that view has a
 /// pixel history of its own that starts young — a two-frame shot would photograph
 /// the raw estimate. So, exactly where the gather runs, the shot settles through
-/// its own view until GiStatus::giAtRest (whose fourth term is that history) holds,
+/// its own view until it has converged (ViewFrames::converged),
 /// as editor.screenshot does. Where it does not run nothing is rendered and the
 /// shot is the one it always was — which is what keeps the gather-off arm's four
 /// lines byte-identical to the pre-gather picture.
@@ -539,9 +539,9 @@ int runEngineSelftest(MainWindow &window, QApplication &app, const QString &outP
         // with a 23-40 frame margin over the field's convergence - determinism by
         // luck, not by construction.)
         int restFrames = 0;
-        for (; restFrames < 4000 && !window.viewport()->giStatus().giAtRest; ++restFrames)
+        for (; restFrames < 4000 && !window.viewport()->giStatus().converged; ++restFrames)
             window.viewport()->renderFrames(1, 0.0f);
-        if (!window.viewport()->giStatus().giAtRest) {
+        if (!window.viewport()->giStatus().converged) {
             std::fprintf(stderr, "engine-selftest: pose 2's GI never came to rest (%d frames)\n",
                          restFrames);
             return 1;

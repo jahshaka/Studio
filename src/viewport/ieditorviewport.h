@@ -699,6 +699,9 @@ public:
         unsigned ifdTargetSamples = 0;
         unsigned ifdOwedRestarts = 0, ifdOwedRefines = 0;
         bool giAtRest = true;
+        /// THE VIEWPORT's PICTURE HAS CONVERGED (engine ViewFrames::converged), and the frames from a change by which it is due.
+        bool converged = true;
+        unsigned convergedBound = 0u;
         /// THE ARBITER's STAGE (engine GiStatus::settleStage): how many of its four stages rest, in order - 0 the
         /// stores owe, 1 the gather moves, 2 a reflection view does not hold, 3 the screen's filter converges, 4 held
         /// (giAtRest). 4 with no engine, as giAtRest is true.
