@@ -649,10 +649,8 @@ static Fixture buildDocument(bool full)
     }
     s->planarReflectionResolution = 512;
     s->giUpdateBudget = 77;
-    s->giCascadeInstanceCap = 999;
     s->giCardBudgetTexels = 4096;
     s->giDragMoverChannel = 1 - s->giDragMoverChannel;
-    s->giCascadeSet = {iris::Vec3(8.0f, 64.0f, 1.0f), iris::Vec3(16.0f, 64.0f, 2.0f)};
     s->setActiveCamera(fx.camera->getGUID());
     s->setPlayMode(iris::ScenePlayMode::Camera);
     // ---- the World as authored: a tier, Photon at another, the untiered rows moved, a W pin off the table, a P pin

@@ -9,7 +9,6 @@ and/or modify it under the terms of the MIT License
 For more information see the LICENSE file
 *************************************************************************/
 
-#include "io/cascadesetformat.h"
 #include "app/qtstd.h"
 #include "app/qtstdgui.h"
 #include "irisgl/core/math/quat.h"
@@ -491,10 +490,6 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
         // THE GI UPDATE BUDGET (FIX WAVE B1).
         scene->giUpdateBudget =
             qBound(0, sceneObj.value("giUpdateBudget").toInt(scene->giUpdateBudget), 512);
-        // PHOTON cascades (SPECS/PHOTON_SPEC.md P0): always the chain; the
-        // `giCascades` switch is deleted and its key is not read (forward-building).
-        scene->giCascadeInstanceCap = qBound(
-            0, sceneObj.value("giCascadeInstanceCap").toInt(scene->giCascadeInstanceCap), 1 << 20);
         // THE SURFACE CACHE's three rows. `giCards` is 0 OFF or -1 AUTO; any
         // other value is not this build's and reads as the constructor's.
         {
@@ -505,9 +500,6 @@ iris::ScenePtr SceneReader::readScene(QJsonObject& projectObj)
             0, sceneObj.value("giCardBudgetTexels").toInt(scene->giCardBudgetTexels), 1 << 26);
         scene->giDragMoverChannel = qBound(
             0, sceneObj.value("giDragMoverChannel").toInt(scene->giDragMoverChannel), 1);
-        // CLAMPED TO THE RENDERER'S SLOT TABLE, AND SAID (io/cascadesetformat.h).
-        cascadeRowsDroppedCount =
-            sceneformat::readCascadeSet(sceneObj.value("giCascadeSet").toArray(), scene->giCascadeSet);
         // DDGI (GI_UNIFIED_SPEC.md §4 P1). Absent in every document written
         // before this phase, and the fallbacks ARE the constructor's values —
         // -1 (auto, which resolves OFF while there is no Photon tier) is what

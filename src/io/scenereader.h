@@ -75,8 +75,6 @@ class SceneReader : public AssetIOBase
     // TODO - also cache assets in the viewer
     QStringList missingModelPaths;
     QVector<MissingClipRef> missingClipRefs;
-    /// `giCascadeSet` rows past kGiTierMaxCascades the last readScene dropped.
-    int cascadeRowsDroppedCount = 0;
 
 public:
     /// The model files this reader found with NO current bake (FORWARD-ONLY-1):
@@ -86,9 +84,6 @@ public:
     /// The skeletal clips this reader could NOT resolve (CLIP-REF-1) — which
     /// clip, which asset, why; the caller raises them as `clip.missing` issues.
     const QVector<MissingClipRef> &missingClips() const { return missingClipRefs; }
-    /// How many pinned cascade rows the scene carried past the renderer's slot table
-    /// (io/cascadesetformat.h): dropped, and the caller raises `gi.cascades.clamped`.
-    int cascadeRowsDropped() const { return cascadeRowsDroppedCount; }
 
 	void setDatabaseHandle(Database *db) {
 		this->handle = db;

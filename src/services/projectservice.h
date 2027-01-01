@@ -190,8 +190,6 @@ public:
     QStringList missingModels() const { return mMissingModels; }
     /// The skeletal clips the last open could not resolve (CLIP-REF-1).
     QVector<MissingClipRef> missingClips() const { return mMissingClips; }
-    /// The open's pinned cascade rows past the renderer's table (SceneReader).
-    int cascadeRowsDropped() const { return mCascadeRowsDropped; }
 
     /// The reader half of an open: builds the document scene from the scene
     /// blob the open runner's worker already read and parsed (`projectObj`,
@@ -318,7 +316,6 @@ private:
     std::function<void(const QString &)> mSaveFailed;
     QStringList mMissingModels;
     QVector<MissingClipRef> mMissingClips;
-    int mCascadeRowsDropped = 0;
 };
 
 #endif // PROJECTSERVICE_H

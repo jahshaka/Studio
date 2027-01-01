@@ -454,7 +454,6 @@ iris::ScenePtr ProjectService::readProjectScene(const QJsonObject &projectObj,
     iris::ScenePtr scene = reader->readScene(project->getProjectFolder(), projectObj, editorData);
     mMissingModels = reader->missingModels();
     mMissingClips = reader->missingClips();
-    mCascadeRowsDropped = reader->cascadeRowsDropped();
     return scene;
 }
 

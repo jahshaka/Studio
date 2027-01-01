@@ -239,18 +239,9 @@ void SceneWriter::writeScene(QJsonObject& projectObj, iris::ScenePtr scene)
     sceneObj["giQuality"] = giQualityNames[qBound(0, static_cast<int>(scene->giQuality), 3)];
     sceneObj["giBounces"] = scene->giBounces;
     sceneObj["giUpdateBudget"] = scene->giUpdateBudget;   // FIX WAVE B1
-    // PHOTON cascades: the table only when a scene PINNED one, so a document
-    // that leaves the tier in charge carries no empty array.
-    sceneObj["giCascadeInstanceCap"] = scene->giCascadeInstanceCap;
     sceneObj["giCards"] = scene->giCards;
     sceneObj["giCardBudgetTexels"] = scene->giCardBudgetTexels;
     sceneObj["giDragMoverChannel"] = scene->giDragMoverChannel;
-    if (!scene->giCascadeSet.empty()) {
-        QJsonArray set;
-        for (const iris::Vec3 &c : scene->giCascadeSet)
-            set.append(QJsonArray{ double(c.x()), double(c.y()), double(c.z()) });
-        sceneObj["giCascadeSet"] = set;
-    }
     // DDGI (GI_UNIFIED_SPEC.md §4 P1) and the gather: tri-state toggles,
     // written like the probe knobs above: always, and read back onto the same
     // defaults, so a document that never touched them reopens identical.

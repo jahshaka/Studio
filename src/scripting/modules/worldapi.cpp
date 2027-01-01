@@ -238,7 +238,7 @@ const char *const kGiModeNames[] = { "off", "vct" };
 const QStringList &giPlainKeys()
 {
     static const QStringList keys = {
-        QStringLiteral("giCascadeInstanceCap"), QStringLiteral("giDragMoverChannel"),
+        QStringLiteral("giDragMoverChannel"),
         QStringLiteral("giUpdateBudget"),
         QStringLiteral("giCards"), QStringLiteral("giCardBudgetTexels")
     };
@@ -298,10 +298,10 @@ QVector<VerbInfo> WorldApi::verbs() const
           "lights. The resolution is world.setShadowResolution and the per-light filter/bias rows "
           "are node.setProperty on the light; any other key here is REFUSED.",
           Needs::Document },
-        { "gi", "world.gi({tier, mode, quality, bounces, cascadeSet, cascadeInstanceCap, dragOnMoverChannel, cards, cardBudget, updateBudget, ddgi}) -> bool",
+        { "gi", "world.gi({tier, mode, quality, bounces, dragOnMoverChannel, cards, cardBudget, updateBudget, ddgi}) -> bool",
           "Global illumination — the full surface, of which world.photon is the product-named shorthand. "
           "'tier' is PHOTON'S QUALITY TIER (low|medium|high|epic) and it is the setting to reach for first: it picks the technique, the voxel/probe quality, the irradiance field, whether the light bounces and the dynamic probes, all at once — THE TIER TABLE: every tier is a VOXEL tier with the irradiance field on and the camera cascades on — low = two cascades at 64^3, 1 bounce, no probes; medium = the chain at 64^3 feeding the field (voxel source); high = 128^3; the reflections are TRACED where the SSR row is on (no tier builds a reflection-probe grid); epic = high plus four times the gather's probes; and the SCREEN-PROBE GATHER is the diffuse at every tier - low a probe per 32x32 pixels, medium 36 rays a probe, high 64, epic 64 and four times the probes - the irradiance field its fallback (world.tierTable()'s 'gather' column). world.settings() lists every row with its four columns (tierSpace 'photon'). Setting it does NOT turn GI on or off (world.photon({enabled}) or 'mode' do that) and it never overwrites a setting you pinned yourself: any of the keys below, set explicitly, stays pinned through tier switches until world.clearOverride drops it. "
-          "The individual knobs: mode off|vct, quality low|medium|high|epic (the engine row: epic is high plus four times the gather's probes), bounces 0 or 1 (a tier row: 1 at every tier — the surfaces re-emit what they gather and the renderer converges the whole series in the voxel volume by feedback, a pass a frame over the parts still changing, so there is no count of bounces to pick; the irradiance field is fed from that volume so it sees them too; 0 is THE DIRECT STORE ALONE: the voxels hold the lamps' direct light and no surface re-emits the sky, a measurement setting). THERE IS NO FIXED GI VOLUME AND NO KNOB FOR ONE: the voxels are always PHOTON's camera-centred cascade chain — voxel boxes centred on the camera, fine cells near the eye and coarse ones far away, re-centred as you travel at most one box per frame, so the bounce follows the camera and what escapes the outermost cascade reads the Sky Light rather than going dark; the irradiance field rides cascade 0 and is re-placed with it. 'boundsMin', 'boundsMax', 'autoBoundsMax' and 'cascades' are gone and refused by name. Read what was built with world.giStatus().cascades, .boundsMin / .boundsMax (the outermost cascade) and .voxelMetres. cascadeInstanceCap = how many objects ONE cascade may voxelise, 0 (the default) meaning no budget: the renderer keeps the ones that fill most of that cascade's own voxels, largest first and nearest first among equals, which is the lever for a scene dense enough that a whole re-voxelisation does not fit in a frame (world.giStatus().cascades[].attached against [].items says whether it is biting). cascadeSet = [{halfSize, resolution, stepCells?}, ...], at most 4 (the longest chain a tier builds), pins the table: halfSize is the HALF-extent in metres of that cascade's cube, resolution its voxel count per axis (16..256, built at the next multiple of 8 when it is not one: the voxel passes run whole 8^3 bricks), stepCells how many cells the camera may travel before it re-centres (0 or absent DERIVES it, which is what every shipped tier does: every cascade steps the same distance as the outermost one, met with THE NEAR-FIELD GUARANTEE \u2014 the step is held small enough that the cascade covers a radius of 0.45 of its own half-size around the camera at every moment of any WALK (a cell of slack over that pays for the frame the per-frame re-centre test costs and for a rebuild that had to wait its turn; at the editor's 15 m/s fly a single frame is 0.25 m and spends it, which is deliberate \u2014 the guarantee is for walking pace), so the near field you are standing in is voxelised by that cascade and not by the coarser one behind (world.giStatus().cascades[].guaranteedRadius is what it resolved to; it was NEGATIVE at every tier but Low before 2026-09-18, which is what made a walk shimmer). A pinned one is the author's own number and is held only between one cell and half the resolution, since below that the volume re-centres for nothing and above it the camera leaves the box before it re-centres \u2014 pin one below the derived value and the guarantee shrinks with it.) The table must GROW OUTWARD — every row a bigger halfSize AND a bigger cell than the one before it, because each cascade hands the ray march over to the coarser one behind it — and one that does not is refused whole, never honoured halfway. Omit it and the quality tier decides. world.giStatus().cascades reports what was actually built. "
+          "The individual knobs: mode off|vct, quality low|medium|high|epic (the engine row: epic is high plus four times the gather's probes), bounces 0 or 1 (a tier row: 1 at every tier — the surfaces re-emit what they gather and the renderer converges the whole series in the voxel volume by feedback, a pass a frame over the parts still changing, so there is no count of bounces to pick; the irradiance field is fed from that volume so it sees them too; 0 is THE DIRECT STORE ALONE: the voxels hold the lamps' direct light and no surface re-emits the sky, a measurement setting). THERE IS NO FIXED GI VOLUME AND NO KNOB FOR ONE: the voxels are always PHOTON's camera-centred cascade chain — voxel boxes centred on the camera, fine cells near the eye and coarse ones far away, re-centred as you travel at most one box per frame, so the bounce follows the camera and what escapes the outermost cascade reads the Sky Light rather than going dark; the irradiance field rides cascade 0 and is re-placed with it. 'boundsMin', 'boundsMax', 'autoBoundsMax' and 'cascades' are gone and refused by name. Read what was built with world.giStatus().cascades, .boundsMin / .boundsMax (the outermost cascade) and .voxelMetres. world.giStatus().cascades reports what was actually built. "
           "'updateBudget' (0..512, default 1) is the GI UPDATE BUDGET and the one 'is GI live?' switch. 0 PAUSES global illumination — nothing re-solves automatically, so the picture is whatever was last built until world.refreshGi() asks for more; 1 (the default) is a realtime editor. world.giStatus()'s lastStaleReason says what last staled the GI and why. "
           "THE SCREEN-PROBE GATHER has no key: wherever the machine traces rays and the GI mode is on it IS the diffuse GI of every view that presents a picture, at every tier and in a headset (per eye) - the diffuse estimated once per probe cell by hardware rays instead of once per pixel by six voxel cones (a ray is stopped by a TRIANGLE where a cone is stopped by a VOXEL: against a rectangular Lambertian emitter's closed-form irradiance the gather reads 0.98-1.01 where the cones read 0.65-0.72). The surfaces the opaque passes shade read its answer and nothing else of Photon - the irradiance field is composed into it where no probe answered - while blended and refractive surfaces, which have no probe of their own, read the irradiance field and the voxel cones. What the machine actually did is world.giStatus().gather - 'on' the scene's answer, 'running' whether a view dispatched it, and the grid it placed, the rays it traced and the GPU milliseconds the jobs cost. Its per-pixel history is part of 'at rest': once the camera, the lighting and the scene hold still, the answer becomes a true mean of the still frames and after 16 of them it is HELD; world.giStatus().giAtRest waits for that. A gathering view carries the PREPASS - a second geometry traversal - and renders at 1x (SMAA is the AA). "
           "'ddgi' turns on the IRRADIANCE FIELD — a grid of probes, built over the same voxel volume, that stores the bounced light arriving from every direction plus a depth map used to decide what each probe can actually see. It is the leak fix: cone-traced bounce blows out corners because a cone cannot tell a wall from empty space, and the field's depth test can. true|false|\"auto\", where \"auto\" hands the decision back to the Photon tier (which turns it on at medium, high and epic — every voxel tier — and off at low, which has no voxel volume to feed it from) and setting it explicitly PINS it through tier switches. Only meaningful in vct — the field is fed by the voxels, and DDGI is deliberately NOT offered without them, because with no voxel lighting bound the shader's ambient term comes back and would be counted twice on top of the field. TURNING IT ON TURNS THE VOXEL-CONE DIFFUSE OFF: the field REPLACES that term rather than adding to it. Reflections, probes, planar and specular are untouched. "
@@ -855,8 +855,6 @@ bool WorldApi::gi(const QVariantMap &params)
         // panel is P2's, and until the Photon tier exists this is an opt-in a
         // script or a suite asks for explicitly.
         QStringLiteral("ddgi"),
-        QStringLiteral("cascadeSet"),
-        QStringLiteral("cascadeInstanceCap"),
         // MOVER-1, verb-only and OFF by default: it changes the picture WHILE
         // an object is dragged, so the owner picks it from the pictures and the
         // World panel gets a row only after that.
@@ -879,7 +877,7 @@ bool WorldApi::gi(const QVariantMap &params)
         if (!params.contains(QLatin1String(gone))) continue;
         return fail(QStringLiteral(
             "world.gi: '%1' is gone — THERE IS NO FIXED GI VOLUME. The voxels are always the "
-            "camera-centred cascade chain (pin its table with cascadeSet); read what was built "
+            "camera-centred cascade chain; read what was built "
             "with world.giStatus().cascades / .boundsMin / .boundsMax / .voxelMetres.")
                         .arg(QLatin1String(gone)));
     }
@@ -936,13 +934,6 @@ bool WorldApi::gi(const QVariantMap &params)
         else return fail(QStringLiteral("world.gi: unknown quality '%1' (low, medium, high, epic)").arg(q));
         worldmodes::pinRowValue(scene, (QStringLiteral("giQuality")).toStdString(), int(scene->giQuality));
     }
-    if (params.contains("cascadeInstanceCap")) {
-        const int v = params.value("cascadeInstanceCap").toInt();
-        if (v < 0)
-            return fail(QStringLiteral(
-                "world.gi: cascadeInstanceCap must be 0 or more (0 = no budget)"));
-        scene->giCascadeInstanceCap = v;
-    }
     // THE SURFACE CACHE's three rows (SURFACE-CACHE phase 2). `cards` is 'off' or
     // 'auto' — there is no 'on' (ATOM-S3-CARDCAP: it could only equal auto).
     if (params.contains(QStringLiteral("cards"))) {
@@ -978,56 +969,6 @@ bool WorldApi::gi(const QVariantMap &params)
                 "bouncing light into the room and is lit by the field and the cones at its "
                 "live pose) instead of being re-voxelised on every frame it moves"));
         scene->giDragMoverChannel = v.toBool() ? 1 : 0;
-    }
-    if (params.contains("cascadeSet")) {
-        const QVariantList rows = params.value("cascadeSet").toList();
-        // THE CAP IS THE ENGINE'S ONE CONSTANT (CASCADE-CAP-1): the PBS pass-texture
-        // table is sized on the longest chain a tier builds, and a longer scripted
-        // chain would claim more set-0 slots than the budget (OgreFog.cpp) holds.
-        if (rows.size() > jahshaka::engine::kGiTierMaxCascades)
-            return fail(QStringLiteral(
-                            "world.gi: cascadeSet takes at most %1 cascades (the longest chain "
-                            "a tier builds; the renderer's pass-texture table is sized on it), "
-                            "got %2")
-                            .arg(jahshaka::engine::kGiTierMaxCascades).arg(rows.size()));
-        QVector<iris::Vec3> set;
-        for (const QVariant &r : rows) {
-            const QVariantMap row = r.toMap();
-            const double half = row.value(QStringLiteral("halfSize")).toDouble();
-            const double res  = row.value(QStringLiteral("resolution")).toDouble();
-            const double step = row.value(QStringLiteral("stepCells"), 0.0).toDouble();
-            if (half <= 0.0 || res < 16.0 || res > 256.0)
-                return fail(QStringLiteral(
-                    "world.gi: each cascadeSet row needs a positive halfSize (metres, the "
-                    "HALF-extent of the cube this cascade covers) and a resolution in 16..256; "
-                    "stepCells is optional (0 = derive it, which keeps every cascade stepping "
-                    "the same distance). Got halfSize %1, resolution %2.")
-                                .arg(half).arg(res));
-            // A TABLE THAT DOES NOT GROW OUTWARD CANNOT BE HONOURED AT ALL, and
-            // a request the renderer cannot honour is not honoured halfway
-            // (the same rule as the rows above). Ogre chains a cascade over the
-            // coarser one behind it and derives the hand-over LOD from the
-            // ratio of their cells, so an outer cascade that is smaller — or
-            // finer — than the one before it makes that ratio <= 1 and the
-            // march never hands over: the far bounce is simply missing.
-            if (!set.isEmpty()) {
-                const float prevHalf = set.last().x(), prevRes = set.last().y();
-                if (float(half) <= prevHalf ||
-                    float(half) * 2.0f / float(res) <= prevHalf * 2.0f / prevRes)
-                    return fail(QStringLiteral(
-                        "world.gi: cascadeSet must grow OUTWARD — every row needs a bigger "
-                        "halfSize AND a bigger cell (halfSize*2/resolution) than the one "
-                        "before it, because each cascade hands the ray march over to the "
-                        "coarser one behind it. Row %1 asks for halfSize %2 at resolution %3 "
-                        "(cell %4 m) after halfSize %5 (cell %6 m).")
-                                    .arg(set.size() + 1).arg(half).arg(res)
-                                    .arg(double(float(half) * 2.0f / float(res)))
-                                    .arg(double(prevHalf))
-                                    .arg(double(prevHalf * 2.0f / prevRes)));
-            }
-            set.append(iris::Vec3(float(half), float(res), float(step)));
-        }
-        scene->giCascadeSet.assign(set.cbegin(), set.cend());
     }
     // Bounces is a Photon tier row: an explicit value PINS, exactly like mode
     // and quality above.
@@ -3760,7 +3701,6 @@ QVariantMap WorldApi::get()
                              // the engine's fact, the row's own get.
                              { "ddgi", scene->giDdgi < 0 ? worldmodes::photonFieldAuto(scene)
                                                          : scene->giDdgi > 0 },
-                             { "cascadeInstanceCap", scene->giCascadeInstanceCap },
                              { "dragOnMoverChannel", scene->giDragMoverChannel > 0 },
                              // THE SURFACE CACHE's two rows, read back as
                              // authored (SURFACE-CACHE phase 2). `cards` is the

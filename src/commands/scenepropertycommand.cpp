@@ -170,8 +170,6 @@ QVector<sceneprops::Field> buildFields()
         [](const ScenePtr &s, const QVariant &v) { s->fogHeightLevel = v.toFloat(); });
 
     // ---- Photon (the rows the tier does NOT own) ---------------------------
-    add("giCascadeInstanceCap", [](const ScenePtr &s) { return QVariant(s->giCascadeInstanceCap); },
-        [](const ScenePtr &s, const QVariant &v) { s->giCascadeInstanceCap = v.toInt(); });
     add("giDragMoverChannel", [](const ScenePtr &s) { return QVariant(s->giDragMoverChannel); },
         [](const ScenePtr &s, const QVariant &v) { s->giDragMoverChannel = v.toInt() ? 1 : 0; });
     add("giUpdateBudget", [](const ScenePtr &s) { return QVariant(s->giUpdateBudget); },

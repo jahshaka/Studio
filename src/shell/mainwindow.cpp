@@ -1007,7 +1007,6 @@ void MainWindow::bindWorld(const iris::ScenePtr &scene, std::unique_ptr<EditorDa
 	// so this is raised after it.
 	SceneIssues::instance().raiseMissingModels(projectService->missingModels());
 	SceneIssues::instance().raiseMissingClips(projectService->missingClips());
-	SceneIssues::instance().raiseCascadeSetClamped(projectService->cascadeRowsDropped());
 	assistant->refreshChatContext();   // D1: rebind an open chat to the new project
 	// THE MODULES HEAR THE PROJECT (StudioModule::onProjectChanged): the
 	// Materials page's open tabs are per project (MATERIALS_TABS_SPEC §2.7).

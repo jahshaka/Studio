@@ -54,14 +54,6 @@ public:
         int photonTier = 3;
         iris::Value overrides{iris::Value::Object{}};   // empty, as the QJsonObject it replaced (F12)
         QHash<QString, int> rowValues;   ///< rowId -> backing-field value
-        /// PHOTON'S CASCADE FIELDS THAT ARE NOT ROWS (audit D12, PHOTON_SPEC
-        /// §7 E2 (7)). The table a scene may pin and the per-cascade instance
-        /// budget are not rows and would otherwise
-        /// survive an undo of the edit that set them — which is the one thing
-        /// this command exists to prevent ("going Epic -> High to see what it
-        /// looked like was a one-way door").
-        std::vector<iris::Vec3> cascadeSet;   // the document's own type
-        int cascadeInstanceCap = 0;
     };
 
     static Snapshot capture(const iris::ScenePtr &scene);
