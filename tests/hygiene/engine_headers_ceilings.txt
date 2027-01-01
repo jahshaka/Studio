@@ -28,9 +28,9 @@ lines FrameInput.h 297
 fanout FrameInput.h 1
 lines Fwd.h 211
 fanout Fwd.h 3
-lines GiCards.h 444
+lines GiCards.h 449
 fanout GiCards.h 3
-lines GiGather.h 334
+lines GiGather.h 335
 fanout GiGather.h 6
 lines GiModes.h 138
 fanout GiModes.h 7
@@ -62,8 +62,8 @@ lines Overlay.h 146
 fanout Overlay.h 4
 lines Particles.h 184
 fanout Particles.h 2
-lines PhotonStatus.h 96
-fanout PhotonStatus.h 0
+lines PhotonStatus.h 111
+fanout PhotonStatus.h 1
 lines Pictures.h 82
 fanout Pictures.h 1
 lines Planar.h 80
@@ -72,7 +72,7 @@ lines PostFx.h 602
 fanout PostFx.h 4
 lines ProcessExit.h 29
 fanout ProcessExit.h 0
-lines Published.h 400
+lines Published.h 402
 fanout Published.h 0
 lines RayQuery.h 347
 fanout RayQuery.h 1

@@ -325,6 +325,7 @@ OGRE_VIEW_FUNCTIONS = {
     # reader of the frame's size), the published sizes, and the session's render-scale arm
     **{f: _CHAIN + ["engine", "gi", "vr"] for f in ("renderWidth", "renderHeight")},
     "publishChain": _CHAIN + ["engine"],
+    "publishConverged": _CHAIN + ["engine", "gi"],
     "setVrRenderScaleOverride": ["vr"] + _CHAIN,
     "setVrHdrReadbackOverride": ["vr"] + _CHAIN,   # PHOTON-S0E: the session's radiance-readback arm, the same reach
     **{f: ["engine", "perf"] for f in ("framesPresented", "notePresented", "blankFramesPresented")},
