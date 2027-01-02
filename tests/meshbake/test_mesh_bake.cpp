@@ -2104,7 +2104,9 @@ static int dagStatsResult()
 /// ONE UNDER IT, so any cut draws at most as many clusters as level 0 (the draw list's bound). Read from the DAG alone, per
 /// mesh: no group has more outputs than members, and the uniform cut at depth d + 1 no more clusters than the one at d.
 /// THE SUBJECTS: the card soup, the kit-bash and the rough sheet, each one mesh; the rough sheet in four welded quadrants
-/// (faceted: every seam position has more than two wedges, so the simplifier holds the seams); and through THE IMPORT, a
+/// (faceted: every seam position has more than two wedges, so the simplifier holds the seams); a rough road between two
+/// flat verges, two welded meshes: in one group the verges fall to a few triangles while the road, unchanged, splits into
+/// one cluster more than it came in (RED when build.cpp's levelStep asks the total alone); and through THE IMPORT, a
 /// bumpy ball of two materials in one object - two meshes of one node, which must come out of ONE build (they carry a bit-
 /// equal group). CONTROLS: the same ball as two objects is two nodes, two builds (no equal group); a DAG with one group's
 /// outputs listed twice is caught by the same reading.
@@ -2204,13 +2206,57 @@ static std::vector<iris::MeshPtr> quadrants(const iris::MeshPtr &mesh, float mid
     return out;
 }
 
+/// A rough road 6 cells wide and its two flat verges of 4, 100 long (5 cm cells): two meshes welded along the road's edges,
+/// where its height is 0. The road is faceted, each triangle its own three vertices, so its clusters are full at 85
+/// triangles (the 256-vertex cap) and how many a part of it needs turns on where the bisection cuts.
+static std::vector<iris::MeshPtr> roadAndVerges()
+{
+    constexpr int kRoad = 6, kVerge = 4, kLength = 100, kWide = kRoad + 2 * kVerge;
+    unsigned seed = 1u;
+    const auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return float(seed >> 8) / float(1u << 24); };
+    std::vector<float> h(size_t(kWide + 1) * size_t(kLength + 1), 0.0f);
+    for (int j = 0; j <= kLength; ++j)
+        for (int i = kVerge + 1; i < kVerge + kRoad; ++i) h[size_t(j * (kWide + 1) + i)] = 0.04f * rnd();
+    std::vector<iris::MeshPtr> out;
+    for (const bool road : { true, false }) {
+        std::vector<float> p, n, uv;
+        std::vector<unsigned> idx;
+        std::map<std::pair<int, int>, unsigned> shared;   // the verges' vertices; the road shares none
+        for (int j = 0; j < kLength; ++j)
+            for (int i = 0; i < kWide; ++i) {
+                if ((i >= kVerge && i < kVerge + kRoad) != road) continue;
+                const int corners[2][3][2] = { { { 0, 0 }, { 1, 0 }, { 1, 1 } }, { { 0, 0 }, { 1, 1 }, { 0, 1 } } };
+                for (const auto &t : corners) {
+                    iris::Vec3 v[3];
+                    for (int k = 0; k < 3; ++k) {
+                        const int x = i + t[k][0], y = j + t[k][1];
+                        v[k] = iris::Vec3(float(x) * 0.05f, float(y) * 0.05f, h[size_t(y * (kWide + 1) + x)]);
+                    }
+                    const iris::Vec3 f = iris::Vec3::crossProduct(v[1] - v[0], v[2] - v[0]).normalized();
+                    for (int k = 0; k < 3; ++k) {
+                        const unsigned next = unsigned(p.size() / 3);
+                        const auto at = shared.emplace(std::make_pair(i + t[k][0], j + t[k][1]), next);
+                        if (!road && !at.second) { idx.push_back(at.first->second); continue; }
+                        idx.push_back(next);
+                        p.insert(p.end(), { v[k].x(), v[k].y(), v[k].z() });
+                        n.insert(n.end(), { f.x(), f.y(), f.z() });
+                        uv.insert(uv.end(), { v[k].x(), v[k].y() });
+                    }
+                }
+            }
+        out.push_back(dagroot::meshFromArrays(p, n, uv, idx));
+    }
+    return out;
+}
+
 static int levelsNeverGrow()
 {
     struct Subject { const char *name; std::vector<iris::MeshPtr> meshes; };
     std::vector<Subject> subjects = { { "card soup", { dagroot::cardSoup() } },
                                       { "kit-bash", { dagroot::kitBash() } },
                                       { "rough sheet", { dagroot::roughSheet() } },
-                                      { "rough sheet in four", quadrants(dagroot::roughSheet(), 2.4f, 2.4f) } };
+                                      { "rough sheet in four", quadrants(dagroot::roughSheet(), 2.4f, 2.4f) },
+                                      { "road and verges", roadAndVerges() } };
     char msg[240];
     for (const Subject &s : subjects) {
         iris::MeshBake::ClusterDagStats st;

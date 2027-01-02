@@ -151,8 +151,9 @@ set_tests_properties(bake.dag_stats_result PROPERTIES
 jah_no_display(bake.dag_stats_result)
 
 # bake.levels_never_grow (ATOM_REWRITE S3): NO LEVEL OF A MESH HAS MORE CLUSTERS THAN THE ONE UNDER IT (the draw list's
-# bound: any cut at most level 0's clusters), over three meshes, a sheet in four welded meshes and an imported ball of two
-# materials, whose two meshes come out of one build (test_mesh_bake.cpp levelsNeverGrow says the laws and the controls).
+# bound: any cut at most level 0's clusters), over three meshes, a sheet in four welded meshes, a rough road
+# between flat verges (the one where a mesh would grow while the total falls) and an imported ball of two materials, its
+# two meshes one build (test_mesh_bake.cpp levelsNeverGrow says the laws and the controls).
 # A CPU row: FRAMES 0.
 add_test(NAME bake.levels_never_grow COMMAND $<TARGET_FILE:test_mesh_bake> --levels-never-grow
          WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
