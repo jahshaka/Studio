@@ -1143,17 +1143,10 @@ static int shadowCutMain()
 // ===========================================================================
 // scale.gi_rest (GT1-LAMPS; OPEN_REDS 1.15) — A STILL SCALE WORLD COMES TO REST: D1's dense world (10k instances, 500
 // lamps on a 30 m grid, 15 m range, High) built and held still; THE GI comes to rest within kRestCap frames (the law: a
-// still scene's GI rests within a bounded number of frames at any scene size). ITS WAIT IS THE SETTLE ARBITER's STAGE 2
-// (GiStatus::settleStage >= 2, OgreScene::stepSettle): the STORES at rest (the chain, the field, the cards' decision and
-// their card-to-card rounds) and the GATHER held on them (its history, the field's last write its settle frames old, every
-// cell held) - the GI's two halves, the ones whose work grows with the world. NOT giAtRest: since the arbiter (SETTLE-C2)
-// that is the whole SCREEN held - the reflection's texels stopped (up to their 1,024-sample cap) and the smoothed SMAA's
-// 139 frames past them - per-pixel filters whose frames do not grow with the scene, a law this row does not state (on
-// giAtRest the still dense world read 600 frames, the cap; the old giAtRest waited the reflection's hand-over, never its
-// stop or the SMAA). RED before GT1-LAMPS (the cards' light list was the frame batch's 64 - a card's lamps moved with
-// the cards relit beside it, the card-to-card rounds never ended: "settle 600 frames (atRest 0)" at every boot,
-// REDS-C4): each card now sums its own list
-// (irisgl engine/src/CardLightList.h). It prints the cards' light books: the lights reaching a frame's relit cards,
+// still scene's light reaches every reader within a bounded number of frames at any scene size). THE NEW PHOTON: the wait
+// is the view's own (ViewFrames::converged) with one visit asked (the arm converged.visits), so it is the change's direct
+// round, one round of the cards and of the far probes, and the screen's caps - the whole n* rounds are the same rounds
+// again, which no dense world reaches in a row's 60 s. It prints the cards' light books: the lights reaching a frame's relit cards,
 // the most one card's list could not hold (the law: 0 - every lamp reaching a card summed), the most point and spot
 // lamps one card kept.
 // ===========================================================================
@@ -1168,16 +1161,19 @@ static int giRestMain()
     // of the 60 s cap on the 427 the rest takes.
     if (!boot(env, "test-scale-gi-rest-ogre.log", 640, 360)) return 1;
     // settleCap 0: the row's own wait (the stage above), from buildWorld's first frame
+    REQUIRE(env.engine->setArm("photon.module", 1.0) && env.engine->setArm("converged.visits", 1.0), "the arms of the new Photon and of one visit");
+    env.engine->renderOneFrame();   // (an arm is taken at a frame's start)
     if (!buildWorld(env, denseWorld(), w, 0)) return 1;
     int f = 0;
-    for (; f < kRestCap && env.scene->published().gi.settleStage < 2u; ++f) frame(env, 1);
+    for (; f < kRestCap && !env.view->published().converged.converged; ++f) frame(env, 1);
+    const ConvergedStatus c = env.view->published().converged;
     const GiStatus gi = env.scene->published().gi;
-    std::printf("REST: settle %d frames (cap %d), settleStage %u | cards: %u resident, lightsInRange %u, lightsDropped %u, "
+    std::printf("REST: converged in %d frames (cap %d, the published bound %u; owed %u, visits %u) | cards: %u resident, lightsInRange %u, lightsDropped %u, "
                 "cardLampsMax %u\n",
-                f, kRestCap, gi.settleStage, gi.cards.cardsResident, gi.cards.lightsInRange, gi.cards.lightsDropped,
+                f, kRestCap, c.bound, c.owed, c.visitsLeast, gi.cards.cardsResident, gi.cards.lightsInRange, gi.cards.lightsDropped,
                 gi.cards.cardLampsMax);
     std::fflush(stdout);
-    REQUIRE(gi.settleStage >= 2u, "the still dense world comes to rest within %d frames (it took %d)", kRestCap, f);
+    REQUIRE(c.converged, "the still dense world's light is read by every reader within %d frames (it took %d)", kRestCap, f);
     // EVERY LAMP REACHING A CARD IS SUMMED (the lead's ruling, 2026-12-01: a card's list holds 256; this world's densest
     // card is reached by 133-145): no relit card's list dropped a light over the whole settle (lightsDropped is the most
     // over the cache's life).

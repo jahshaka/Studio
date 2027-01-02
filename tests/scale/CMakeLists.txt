@@ -98,7 +98,7 @@ jah_ship_row(scale.cpu_walks)
 # removes the label, so the row gates. The dirty scan stays a printed target inside it.
 set_tests_properties(scale.cpu_walks PROPERTIES LABELS "scale")
 # scale.gi_rest (GT1-LAMPS; OPEN_REDS 1.15) — A STILL SCALE WORLD COMES TO REST: D1's dense world (10k instances, 500
-# lamps) held still reports giAtRest within buildWorld's 600-frame cap (red before: the cards' batch light list kept the
+# lamps) held still converges on the new Photon, one visit asked, within buildWorld's 600-frame cap (red before: the cards' batch light list kept the
 # card-to-card rounds alive for ever). test_scale.cpp giRestMain says the law and its bound.
 jah_scale_row(scale.gi_rest      --gi-rest       60    FALSE)
 # (its 387 frames of the whole world are 28 s: over an engine fixture's 10-s class budget, so it is a LONG measure row

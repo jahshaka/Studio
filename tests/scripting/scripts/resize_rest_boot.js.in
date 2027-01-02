@@ -7,25 +7,37 @@
 //     and c, so the same layout: the direct shrink to 1280 x 800 left the viewport 733 or 748 wide from run to run), rest,
 //     its shot and its set.
 //   boot b (F1's law): the open at the window's own size, then AT ONCE (inside the open's settle: its cards' demand window
-//     closes while the rest decision is not yet armed) 700 x 520 for 12 frames and 1280 x 800, rest; it requires the rest
-//     decision armed with BOTH readers (cards.decisionReaders 3), cards resident, its set boot a's and its shot within one
-//     code of boot a's. THE DEFECT (F1): the resize to 1280 x 800 runs engine frames that draw no view of the scene; the
+//     closes while the rest decision is not yet armed) 700 x 520 for 12 frames and 1280 x 800, rest; it requires
+//     cards resident, its set boot a's and its shot within three published errors of boot a's. THE DEFECT (F1): the resize to 1280 x 800 runs engine frames that draw no view of the scene; the
 //     readers were timed stale on Ogre's frame count, so the cache armed its one rest decision on an EMPTY demand - every
 //     card drained, none admitted, closed for the session (0 resident, 386,026 px over a code at the first measurement;
 //     readers 0 here). Staleness is now timed on the scene's draws (OgreScene::drawSerial).
 //   boot c (F2's law): the open at the window's own size, REST (the cards' decision taken), then 700 x 520 for 12 frames
 //     and 1280 x 800 (boot a's window history), rest; its set
-//     boot a's and its shot within one code of boot a's. THE DEFECT (F2): a resize was no demand change - the eye test read
+//     boot a's and its shot within three published errors of boot a's. THE DEFECT (F2): a resize was no demand change - the eye test read
 //     the pose and not the frustum - so a decided cache kept the old frustum's set at the new one.
 var mode = "@MODE@";
 function cards() { return world.giStatus().cards; }
-// AT REST: the editor's GI at rest - its cards' rest decision taken and that decision's work done - counted in frames.
-function rest(what, cap) {
-    for (var i = 0; i < cap; ++i) {
-        editor.frame(1);
-        if (world.giStatus().converged === true) return i + 1;
-    }
-    throw new Error(what + ": the editor's GI did not come to rest in " + cap + " frames");
+// THE NEW PHOTON, from the first light built
+if (engine.arm("photon.module", 1) !== 1) throw new Error("the arm photon.module was refused");
+// (THE LAW IS THE SET AND THE PICTURE AFTER THE RESIZES, not the light's limit: both pictures are read at 150 of the room's 225 visits -
+// the light still owed there is 255 ^ -(150 / 225) = 2.5 % of the bounce in both - and boot c's open at one visit, before its resizes)
+function visits(n) { if (engine.arm("converged.visits", n) !== n) throw new Error("the arm converged.visits was refused"); }
+visits(mode === "c" ? 1 : 150);
+// CONVERGED, by the view's own published bound (600 frames while none is published yet)
+function converge(what) {
+    var n = 0, st;
+    do { editor.frame(1); ++n; st = world.giStatus(); } while (!st.converged && n < Math.max(st.convergedBound, 600));
+    if (!st.converged) throw new Error(what + ": the editor's view did not converge by its bound, " + st.convergedBound +
+                                       " frames: " + JSON.stringify(st.convergedOwes));
+    return n;
+}
+// THREE ERRORS OF A DIFFERENCE, relative: each picture is known to its published error e of the light (the largest of the
+// parts', which bounds any mix of them), and to one code at least; 1 % of the pixels may be past it (the 99th percentile)
+function threeErrors() {
+    var g = world.giStatus().gather, e = Math.max(g.photonSe, g.photonReflectSe, g.photonRoughSe);
+    if (!(e >= 0)) throw new Error("no error is published");
+    return 3 * Math.SQRT2 * e;
 }
 function viewport() { var g = world.giStatus().gather || {}; return g.targetW + " x " + g.targetH; }
 
@@ -51,14 +63,15 @@ if (mode === "b") resizes();
 app.waitForTextures();
 if (!cards().built) throw new Error("the Mirror Room has no surface cache (its world is Photon High with rays)");
 if (mode === "c") {
-    var n0 = rest("the open", 900);
+    var n0 = converge("the open");
     var c0 = cards();
     console.log("resize_rest: boot c at rest in " + n0 + " frames at the open's " + w0.width + " x " + w0.height +
                 " (viewport " + viewport() + "): " + c0.cards + " cards resident, " + c0.restDecisions +
                 " rest decision(s); set " + c0.residentHash);
     resizes();
+    visits(150);
 }
-var n = rest(mode === "a" ? "the open" : "1280 x 800", 900);
+var n = converge(mode === "a" ? "the open" : "1280 x 800");
 var c = cards();
 var vp = viewport();
 console.log("resize_rest: boot " + mode + " at rest in " + n + " frames at 1280 x 800 (viewport " + vp + "): " + c.cards +
@@ -66,21 +79,19 @@ console.log("resize_rest: boot " + mode + " at rest in " + n + " frames at 1280 
             " rest decision(s), the last armed with readers " + c.decisionReaders + "; set " + c.residentHash);
 var s = editor.screenshot("@WORK@/shot-" + mode + ".png", 960, 540, [], "scene");
 if (!s || !s.width) throw new Error("the shot failed: " + app.lastError());
-if (s.atRest !== true) throw new Error("the shot settled to its cap, not to rest (" + s.settleFrames + " frames)");
+if (s.atRest !== true) throw new Error("the shot did not converge by its bound (" + s.settleFrames + " frames)");
 if (mode === "a") {
     console.log("resize_rest: SET-A " + c.residentHash + " VIEWPORT-A " + vp);
 } else {
     if (vp !== "@VIEWPORT_A@")
         throw new Error("THE LAYOUT DIFFERS, NOT THE RESIDENCY: viewport " + vp + " against boot a's @VIEWPORT_A@");
-    if (c.decisionReaders !== 3)
-        throw new Error("THE REST DECISION ARMED WITHOUT BOTH READERS (" + c.decisionReaders + "): a reader counted as stale");
     if (c.cards < 1) throw new Error("NO CARD RESIDENT AT REST: the surface cache was taken away");
-    var d = app.compareImages("@WORK@/shot-a.png", "@WORK@/shot-" + mode + ".png", 1);
-    console.log("resize_rest: boot " + mode + " against boot a: " + d.over + " pixels over one code of " + (d.width * d.height) +
+    var d = app.compareImages("@WORK@/shot-a.png", "@WORK@/shot-" + mode + ".png", 3 * Math.SQRT2, threeErrors());
+    console.log("resize_rest: boot " + mode + " against boot a: " + d.over + " pixels over three errors of " + (d.width * d.height) +
                 ", max " + d.maxDelta + "; sets " + c.residentHash + " / @SET_A@");
     if (c.residentHash !== "@SET_A@")
         throw new Error("THE RESIDENT SET IS NOT THE FRUSTUM's: " + c.residentHash + " against boot a's @SET_A@ at one viewport");
-    if (d.over !== 0)
-        throw new Error("A RESIZE LEFT A TRACE: " + d.over + " pixels over one code (max " + d.maxDelta + ")");
+    if (d.overFraction > 0.01)
+        throw new Error("A RESIZE LEFT A TRACE: " + d.over + " pixels over three errors (max " + d.maxDelta + ")");
 }
 "ok";

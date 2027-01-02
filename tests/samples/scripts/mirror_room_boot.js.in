@@ -1,26 +1,49 @@
 // samples.mirror_room_boots.boot<k> — ONE boot (REFLECT-STATE-1): the Mirror Room sample opened
 // into a virgin data root, settled on the fixed clock, one offscreen shot of the scene's own
 // picture written where the runner put it. Two rows boot it once each, and boot 2 requires
-// its picture byte-identical to boot 1's.
+// its picture boot 1's within three published errors of their difference.
+// THE NEW PHOTON, from the first light built
+if (engine.arm("photon.module", 1) !== 1) throw new Error("the arm photon.module was refused");
+// (TWO BOOTS, ONE PICTURE is judged at one count of visits, not at the light's limit: the room's 225 take 3,670 frames, over a row's 60 s)
+if (engine.arm("converged.visits", 100) !== 100) throw new Error("the arm converged.visits was refused");
+// CONVERGED, by the view's own published bound (600 frames while none is published yet)
+function converge(what) {
+    var n = 0, st;
+    do { editor.frame(1); ++n; st = world.giStatus(); } while (!st.converged && n < Math.max(st.convergedBound, 600));
+    if (!st.converged) throw new Error(what + ": the editor's view did not converge by its bound, " + st.convergedBound +
+                                       " frames: " + JSON.stringify(st.convergedOwes));
+    return n;
+}
+// THREE ERRORS OF A DIFFERENCE, relative: each picture is known to its published error e of the light (the largest of the
+// parts', which bounds any mix of them), and to one code at least; 1 % of the pixels may be past it (the 99th percentile)
+function threeErrors() {
+    var g = world.giStatus().gather, e = Math.max(g.photonSe, g.photonReflectSe, g.photonRoughSe);
+    if (!(e >= 0)) throw new Error("no error is published");
+    return 3 * Math.SQRT2 * e;
+}
 project.openSample("Mirror Room");
 for (var i = 0; i < 4000 && project.archiveState() !== "idle"; ++i) editor.frame(1);
 for (var i = 0; i < 4000 && project.openState() !== "idle"; ++i) editor.frame(1);
 app.waitForTextures();
-editor.frame(600, 1 / 60);
+var settled = converge("the editor");
+console.log("mirror_room_boot: the editor converged in " + settled + " frames");
 var s = editor.screenshot("@SHOT@", 960, 540, [], "scene");
 if (!s || !s.width) throw new Error("the screenshot failed: " + app.lastError());
 console.log("mirror_room_boot: shot @SHOT@");
-// (the shot's settle and the cards' state, said - PHOTON-7 stage 10: a settle that ends at its cap is GI still moving,
-// and two boots then photograph two pictures)
-var c = world.giStatus().cards;
-console.log("mirror_room_boot: the shot settled " + s.settleFrames + " frames, at rest " + s.atRest + "; the cards: " +
-            c.restDecisions + " rest decision(s), " + c.relights + " relights (" + c.visibleRelights + " visible), " +
-            c.cards + " resident");
+var c = world.giStatus().cards, rel = threeErrors();
+console.log("mirror_room_boot: the shot settled " + s.settleFrames + " frames, converged " + s.atRest + "; three errors " + rel +
+            " of the light; the cards: " + c.relights + " relights, " + c.cards + " resident");
 // (the sky's deferred light reads, said - PHOTON-7 stage 10-3, item 0: a read taken at a GPU-paced frame was the boot
 // pair's leading suspect; nonzero = the open took that path, now at a fixed due frame)
 var sky = world.clouds().live || {};
 console.log("mirror_room_boot: the sky's deferred reads: SH " + sky.skyShDeferredReads + ", cloud clear " +
             sky.cloudClearDeferredReads + "; scroll captures " + sky.scrollCaptures + ", change captures " +
             sky.changeCaptures);
-if (s.atRest !== true) throw new Error("the shot settled to its cap, not to rest (" + s.settleFrames + " frames)");
+if (s.atRest !== true) throw new Error("the shot did not converge by its bound (" + s.settleFrames + " frames)");
+if ("@FIRST@" !== "") {
+    var d = app.compareImages("@FIRST@", "@SHOT@", 3 * Math.SQRT2, rel);
+    console.log("mirror_room_boot: against boot 1: " + d.over + " pixels over three errors of " + (d.width * d.height) + ", max " +
+                d.maxDelta + ", mean " + d.meanDelta);
+    if (d.overFraction > 0.01) throw new Error("2 boots gave 2 pictures: " + d.over + " pixels over three errors (max " + d.maxDelta + ")");
+}
 "ok";
