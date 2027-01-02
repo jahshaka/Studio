@@ -16,8 +16,6 @@ gi.fog_sealed                            gather store  # irisgl/tests/gi/test_gi
 gi.fog_shaft                             gather store  # irisgl/tests/gi/test_gi_fog_inscatter.cpp: Live 0 / StillPicture 1 views, GiMode::Vct 1, updateBudget=0 0 (other 0), ddgi on 0 / off 0, rays off 0, post chain 1, ssr 0
 gi.gather_sliver                         gather reflection store paused  # irisgl/tests/gi/test_gi_gather_sliver.cpp: Live 0 / StillPicture 2 views, GiMode::Vct 2, updateBudget=0 1 (other 0), ddgi on 0 / off 2, rays off 0, post chain 2, ssr 2
 gi.hit_list_demand                       gather  # the lab's view: StillPicture (irisgl/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
-gi.hold_after_stop                       gather  # the lab's view: StillPicture (irisgl/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
-gi.hold_after_stop.court                 gather  # gi.hold_after_stop's court sessions, split out by URGENT #147 (the same lab view: StillPicture, GI on, at its budget)
 gi.lamps_outside                         gather reflection store paused  # irisgl/tests/gi/test_gi_lamps_outside.cpp: Live 0 / StillPicture 1 views, GiMode::Vct 1, updateBudget=0 1 (other 0), ddgi on 0 / off 1, rays off 0, post chain 1, ssr 1
 gi.lamps_outside_cards                   gather reflection store paused  # irisgl/tests/gi/test_gi_lamps_outside.cpp: Live 0 / StillPicture 1 views, GiMode::Vct 1, updateBudget=0 1 (other 0), ddgi on 0 / off 1, rays off 0, post chain 1, ssr 1
 gi.light_is_world                        gather  # the lab's view: StillPicture (irisgl/lab/labsession.cpp createOffscreenView ... StillPicture), GI on, at its budget
