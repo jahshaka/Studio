@@ -134,7 +134,7 @@ jah_ship_row(samples.cleanstart.Tornado)   # THE SHIP SET (TEST-CUT-1)
 
 # samples.mirror_room_boots.boot1 / .boot2 — REFLECT-STATE-1: the Mirror Room sample's picture is ONE picture across
 # boots (ATOM-DECODE-CLASS-1 recorded two). Each row is ONE boot on a virgin data root: the scene's offscreen picture
-# once its view has converged (100 visits); boot 2 requires it code for code to boot 1's (the runner: scripts/mirror_room_boots.sh).
+# once its view has converged (100 visits); boot 2 requires it equal to boot 1's (the runner: scripts/mirror_room_boots.sh).
 # REBUILT TO ITS LAW (TEST-CUT-1; CLAUDE.md Testing: every row at most 60 s). The law is an equality of pictures across
 # boots, and an equality needs TWO boots — not ten (the row was ten in one process chain: 322 s, 11,348 frames). Each boot
 # keeps its own frames whole — the open's own polls and app.waitForTextures(), then the 600-frame settle the picture is
