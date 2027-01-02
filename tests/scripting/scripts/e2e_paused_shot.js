@@ -10,9 +10,11 @@
 if (engine.arm("photon.module", 1) !== 1) throw new Error("the arm photon.module was refused");
 // THREE ERRORS OF A DIFFERENCE, relative: each picture is known to its published error e of the light, and to one code at least; 1 % of the pixels may be past it (the 99th percentile)
 function threeErrors() {
-    // (of the picture: the gather's, and a tenth of the rough lobe's - one walk's, relative to the lobe alone, and the lobe of
-    // these matte dielectrics reflects under 0.06 beside an albedo of 0.58. The whole of it let any two pictures pass)
-    var g = world.giStatus().gather, e = g.photonSe + 0.1 * Math.max(g.photonRoughSe, 0);
+    // (of the picture's indirect light, the gather's part and the rough lobe's: each error is relative to its own part, and the lobe of
+    // these matte dielectrics reflects 0.06 at most beside an albedo of 0.58, so the sum's is ( 0.58 e + 0.06 l ) / 0.64 at most, the two
+    // walks' errors taken as one. The whole of the lobe's let any two pictures pass; the gather's whole and a tenth of the lobe's
+    // counted over the sum)
+    var g = world.giStatus().gather, e = (0.58 * g.photonSe + 0.06 * Math.max(g.photonRoughSe, 0)) / 0.64;
     console.log("paused_shot: the errors published: the gather " + g.photonSe + ", the rough lobe " + g.photonRoughSe);
     if (!(g.photonSe >= 0 && e < 0.1)) throw new Error("no error that can judge is published: " + e);
     return 3 * Math.SQRT2 * e;
