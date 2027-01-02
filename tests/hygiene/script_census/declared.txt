@@ -16,6 +16,7 @@ Engine::scenePresence the host's plumbing: handles, liveness, errors and the fra
 Engine::serial the host's plumbing: handles, liveness, errors and the frame, read by every command; no effect of its own
 Engine::submitFrame the host's plumbing: handles, liveness, errors and the frame, read by every command; no effect of its own
 Engine::frameMonitor the host's plumbing: handles, liveness, errors and the frame, read by every command; no effect of its own
+Engine::arms the arm registry's names and values: engine.arm checks its name there, the lab reads the one value it restores (labreference.cpp); no effect of its own
 Scene::name the host's plumbing: handles, liveness, errors and the frame, read by every command; no effect of its own
 Scene::serial the host's plumbing: handles, liveness, errors and the frame, read by every command; no effect of its own
 Scene::nodePresence the host's plumbing: handles, liveness, errors and the frame, read by every command; no effect of its own
