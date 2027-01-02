@@ -202,6 +202,14 @@ static void clusterCutParity(Engine *e)
                     v.tolerance = tol;
                     v.projScaleY = 1.0f / std::tan(30.0f * 3.14159265f / 180.0f);
                     v.viewportHeight = 1080.0f;
+                    // THE ANGLE AND THE OUTPUT PIXEL: the axis turned 0 / 20 / 40 / 60 degrees off the mesh, about a turning
+                    // plane, and the picture at 1 / 1.5 / 2 times the pass's rows (periods 4 and 3: every pair of them).
+                    const size_t k = views.size();
+                    const float a = float(k % 4u) * 0.349066f, turn = float(k % 7u) * 0.897598f;
+                    v.axis[0] = std::sin(a) * std::cos(turn);
+                    v.axis[1] = std::sin(a) * std::sin(turn);
+                    v.axis[2] = -std::cos(a);
+                    v.outputScale = 1.0f + 0.5f * float(k % 3u);
                     views.push_back(v);
                 }
         }
@@ -318,11 +326,11 @@ static void productCutParity(Engine *e, View *view)
     meshes.push_back({ "closed-sphere-20k", clusterfix::meshFromShell(clustermesh::closedSphere()) });
     meshes.push_back({ "cards", clusterfix::meshFromShell(clustermesh::cardSoup(400)) });   // ATOM-6's empty-top fixture
 
-    struct Set { float tol, fovDeg, height; bool ortho; };
+    struct Set { float tol, fovDeg, height; bool ortho; float axisDeg = 0.0f, outputScale = 1.0f; };
     // ...and the tiers' 2 and 3 px (ATOM-3 stage 1: High's and Medium's rows).
     const Set sets[7] = { { 0.5f, 45.0f, 1080.0f, false }, { 1.0f, 45.0f, 1080.0f, false },
-                          { 4.0f, 90.0f, 720.0f, false },  { 1.0f, 110.0f, 2376.0f, false },
-                          { 1.0f, 45.0f, 1080.0f, true },  { 2.0f, 45.0f, 1080.0f, false },
+                          { 4.0f, 90.0f, 720.0f, false },  { 1.0f, 110.0f, 2376.0f, false, 45.0f },
+                          { 1.0f, 45.0f, 1080.0f, true },  { 2.0f, 45.0f, 1080.0f, false, 20.0f, 2.0f },
                           { 3.0f, 60.0f, 1080.0f, false } };
     unsigned long long pairs = 0, bad = 0, nearBad = 0, nearCount = 0, drawnTotal = 0, overflow = 0;
     unsigned long long emptyTopVanished = 0;
@@ -382,6 +390,10 @@ static void productCutParity(Engine *e, View *view)
             r.projScaleY = 1.0f / std::tan(ps.fovDeg * 0.5f * 3.14159265f / 180.0f);
             r.viewportHeight = ps.height;
             r.orthographic = ps.ortho;
+            r.axis[0] = std::sin(ps.axisDeg * 3.14159265f / 180.0f);
+            r.axis[1] = 0.0f;
+            r.axis[2] = -std::cos(ps.axisDeg * 3.14159265f / 180.0f);
+            r.outputScale = ps.outputScale;
             GpuCullResult res;
             if (!e->gpuCull(sc, view, r, /*readBack=*/true, res)) {
                 std::printf("FAIL: %s: gpuCull: %s\n", m.first.c_str(), e->takeLastError().c_str());
@@ -405,6 +417,8 @@ static void productCutParity(Engine *e, View *view)
                 v.projScaleY = r.projScaleY;
                 v.viewportHeight = r.viewportHeight;
                 v.orthographic = r.orthographic;
+                for (int k = 0; k < 3; ++k) v.axis[k] = r.axis[k];
+                v.outputScale = r.outputScale;
                 std::vector<unsigned> cpu;
                 clusterCut(f.data.clusterGroups, f.data.clusters, v, cpu);
                 std::vector<unsigned> gpu = gpuBySlot[slot];

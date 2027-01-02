@@ -297,6 +297,8 @@ static ClusterCutView cutView(Env &env, const GpuCullRequest &req, const iris::V
     v.worldRow[2][2] = k; v.worldRow[2][3] = pos.z();
     v.scale = k;
     std::memcpy(v.eye, req.eye, sizeof(v.eye));
+    std::memcpy(v.axis, req.axis, sizeof(v.axis));
+    v.outputScale = req.outputScale;
     const auto *applied = jahshaka::engine::inspect::scene(env.scene);
     v.tolerance = root ? 1e30f : applied->pixelTolerance() * applied->lodBias();
     v.projScaleY = req.projScaleY;
@@ -441,10 +443,13 @@ static int cutCostMain()
 //   (b) THE EMPTY TOP IS REACHED - the coarsest end the DAG has (D8, irisgl/import/atomdag/build.cpp: every triangle
 //       mesh's chain closes in an EMPTY TOP, a group that produces nothing, its error max(the largest stored error it
 //       closes over, the piece's level-0 box diagonal)). THE DISTANCE, DERIVED FROM THE RULE: a group g is affordable
-//       when error_g < t F_g / s (Mesh.h clusterGroupAffordable, allowedWorldError), F_g = 2 max(0, |c_g - e| - r_g s)
-//       / (P11 H) (clusterGroupFootprint), s = the instance's scale, t = the scene's tolerance x the LOD bias; so the top
-//       is afforded once |c_top - e| > r_top s + error_top s P11 H / (2 t). With |c_top - e| >= D - |c_top - pos| for an
-//       eye at D from the instance's position, every piece's top is afforded at
+//       when error_g < t F_g / s (Mesh.h clusterGroupAffordable, allowedWorldError), F_g = 2 d_g / (P11 H)
+//       (clusterGroupFootprint), d_g the sphere's least depth x its least cosine (clusterGroupDistance), s = the
+//       instance's scale, t = the scene's tolerance x the LOD bias; so the top is afforded once d_top > E = error_top s P11
+//       H / (2 t). The camera looks at the instance's position from D, and the sphere lies within R = |c_top - pos| + r_top s
+//       of it: every depth is at least D - R and every sine at most R / D, so d_top >= (D - R) sqrt(1 - (R / D)^2). On the
+//       axis of a small sphere that is D - R > E; the row's 1.25 covers the cosine: at D = 1.25 (R + E), with x = R / (R +
+//       E), (1.25 - x) sqrt(1 - 0.64 x^2) > 1 - x for every x in [0, 1]. So every piece's top is afforded at 1.25 of
 //         D_top = max over pieces of ( |c_top - pos| + r_top s + error_top s P11 H / (2 t) )   (emptyTopDistance),
 //       the shell's own top errors read from its DAG and P11, H, t from the view's own request (fillCullView). Afforded
 //       tops afford everything under them (the bake's errors are monotone and its spheres nested, Types.h's "WHY IT IS
