@@ -118,7 +118,6 @@ static MeshData chainedMesh(const std::vector<float> &bounds = kBounds)
     const int steps[7] = { 2, 4, 8, 16, 32, 32, 32 };
     for (size_t i = 0; i < bounds.size() && i < 7u; ++i) d.lodIndices.push_back(build(steps[i]));
     d.lodBounds = bounds;
-    d.lodErrors = bounds;
     return d;
 }
 

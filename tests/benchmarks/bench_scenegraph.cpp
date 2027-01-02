@@ -988,7 +988,7 @@ int main(int argc, char **argv)
         CHECK(!!dense, "(f) the dense fixture mesh loaded");
         if (!!dense) {
             // its CLUSTER DAG and its level table (the DAG's uniform cuts), as the importer bakes them
-            iris::MeshBake::buildClusterDag(dense);
+            iris::MeshBake::buildClusterDag({ dense });
             iris::MeshBake::buildLevelTable(dense);
             const int levels = int(dense->lodIndices.size());
             std::printf("    fixture: %d triangles, %d LOD level(s)\n",

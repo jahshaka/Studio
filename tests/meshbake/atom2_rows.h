@@ -85,7 +85,9 @@ inline iris::MeshPtr bistroBoxSet(int n)
             for (int j = 0; j < n; ++j)
                 for (int i = 0; i < n; ++i) {
                     const unsigned q = base + unsigned(j * (n + 1) + i);
-                    idx.insert(idx.end(), { q, q + 1, q + unsigned(n) + 2, q, q + unsigned(n) + 2, q + unsigned(n) + 1 });
+                    const unsigned r = q + 1, s = q + unsigned(n) + 2, t = s - 1;   // wound so the face looks outward
+                    if (fa[axis] > 0) idx.insert(idx.end(), { q, r, s, q, s, t });
+                    else              idx.insert(idx.end(), { q, s, r, q, t, s });
                 }
         }
     }
@@ -238,7 +240,7 @@ inline int ladderNeverForced()
         iris::MeshBake::ClusterDagStats st;
         iris::MeshBake::ClusterDagOptions opt;
         opt.wantGroups = true;
-        iris::MeshBake::buildClusterDag(s.mesh, &st, opt);
+        iris::MeshBake::buildClusterDag({ s.mesh }, &st, opt);
         const MeshClusterDag &dag = s.mesh->clusterDag;
         if (dag.isEmpty()) {
             char m0[200];
@@ -311,7 +313,7 @@ inline int endsEmpty()
 {
     const iris::MeshPtr prop = prop100();
     iris::MeshBake::ClusterDagStats st;
-    iris::MeshBake::buildClusterDag(prop, &st);
+    iris::MeshBake::buildClusterDag({ prop }, &st);
     const MeshClusterDag &dag = prop->clusterDag;
     const cutcurve::Dag d = cutcurve::fromMesh(dag);
     const float topError = dag.groups.empty() ? 0.0f : dag.groups.back().error;
@@ -325,7 +327,7 @@ inline int endsEmpty()
     CHECK_LOUD(cutcurve::cutAt(d, topError * 1.001f) == 0, "past its extent it draws nothing (the empty top)");
     for (const Subject &s : fixtures()) {
         iris::MeshBake::ClusterDagStats fs;
-        iris::MeshBake::buildClusterDag(s.mesh, &fs);
+        iris::MeshBake::buildClusterDag({ s.mesh }, &fs);
         const cutcurve::Dag fd = cutcurve::fromMesh(s.mesh->clusterDag);
         std::printf("   %s: root %d triangles before the top (error %.4g), top cut %lld\n", s.name, fs.rootTriangles,
                     double(fs.rootError), cutcurve::cutTop(fd));
@@ -346,7 +348,7 @@ inline int endsEmpty()
         iris::MeshBake::ClusterDagStats cs;
         iris::MeshBake::ClusterDagOptions opt;
         opt.maxLevels = 2;
-        iris::MeshBake::buildClusterDag(shell, &cs, opt);
+        iris::MeshBake::buildClusterDag({ shell }, &cs, opt);
         const MeshClusterDag &cd = shell->clusterDag;
         int topMembers = 0;
         if (!cd.isEmpty())
@@ -367,7 +369,7 @@ inline int endsEmpty()
 inline int lockedPositionsKeptLaw(const std::vector<Subject> &subjects)
 {
     for (const Subject &s : subjects) {
-        iris::MeshBake::buildClusterDag(s.mesh);
+        iris::MeshBake::buildClusterDag({ s.mesh });
         const MeshClusterDag &dag = s.mesh->clusterDag;
         if (dag.isEmpty()) { CHECK_LOUD(false, "the fixture has a DAG"); continue; }
         const Reading rd(dag);
@@ -397,7 +399,7 @@ inline int lockedPositionsKeptLaw(const std::vector<Subject> &subjects)
 inline int oneStepDriftBound()
 {
     for (const Subject &s : fixtures()) {
-        iris::MeshBake::buildClusterDag(s.mesh);
+        iris::MeshBake::buildClusterDag({ s.mesh });
         const QVector<iris::MeshBake::DagDriftRow> rows = iris::MeshBake::dagDrift(s.mesh);
         int over = 0;
         float worst = 0.0f;
@@ -515,7 +517,7 @@ inline void cardsMergeCase(const char *name, const iris::MeshPtr &soup)
     iris::MeshBake::ClusterDagStats st;
     iris::MeshBake::ClusterDagOptions opt;
     opt.wantGroups = true;
-    iris::MeshBake::buildClusterDag(soup, &st, opt);
+    iris::MeshBake::buildClusterDag({ soup }, &st, opt);
     const MeshClusterDag &dag = soup->clusterDag;
     CHECK_LOUD(!dag.isEmpty(), "the card soup gets a DAG");
     if (dag.isEmpty()) return;
@@ -583,7 +585,7 @@ inline int cardsMergeWithinBudget()
 inline int levelTableIsACut()
 {
     for (const Subject &s : fixtures()) {
-        iris::MeshBake::buildClusterDag(s.mesh);
+        iris::MeshBake::buildClusterDag({ s.mesh });
         iris::MeshBake::buildLevelTable(s.mesh);
         const MeshClusterDag &dag = s.mesh->clusterDag;
         if (dag.isEmpty()) { CHECK_LOUD(false, "the fixture has a DAG"); continue; }
