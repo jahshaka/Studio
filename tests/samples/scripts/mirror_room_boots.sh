@@ -4,8 +4,8 @@
 # ATOM-DECODE-CLASS-1 recorded the sample flipping between TWO stable pictures across runs
 # (29,118 px on the reflective sphere, torus and mirror; base and new binaries alike). Each row
 # boots the app ONCE on a VIRGIN data root (the shader cache WARM: below), opens the sample, waits until the
-# editor's view has converged and takes the scene's offscreen picture; boot 2 requires its picture boot 1's within three
-# published errors of their difference.
+# editor's view has converged and takes the scene's offscreen picture; boot 2 requires its picture boot 1's,
+# code for code.
 # TWO BOOTS, TWO ROWS (TEST-CUT-1; CLAUDE.md Testing: every row at most 60 s): one picture is an
 # EQUALITY, and an equality needs two pictures — boot 1 (a fixture setup, its picture kept) and
 # boot 2 (it requires boot 1, compares, and cleans up). Ten boots in one row were 322 s.

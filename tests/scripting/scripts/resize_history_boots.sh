@@ -3,7 +3,7 @@
 # REST, AT ONE VIEWPORT (resize_history_boot.js.in says the law and the defect). Each row boots the app ONCE on a VIRGIN
 # data root, the window through one history (700 x 520, then 1280 x 800) before fixture B: boot a keeps its shot and its
 # viewport; boot b takes the window through the history again with the scene live, and requires boot a's viewport and
-# its shot within three published errors of boot a's.
+# its shot within one code of boot a's.
 # usage: resize_history_boots.sh <app> <boot.js.in> <workdir> <a|b>
 set -u
 APP="$1"; SCRIPT_IN="$2"; WORK="$3"; K="$4"
