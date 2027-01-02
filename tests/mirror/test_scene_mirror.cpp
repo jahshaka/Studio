@@ -101,6 +101,7 @@ int main(int argc, char **argv)
     CHECK(engine != nullptr, "engine created");
     if (!engine) { std::printf("    %s\n", err.c_str()); return 1; }
 
+    enginetest::photonTwin(engine.get(), argc, argv);
     View *view = engine->createOffscreenView("mirror", 96, 96, Colour(0, 0, 1), jahshaka::engine::OffscreenContract::Live);
     Scene *target = engine->createScene("mirror");
     CHECK(view && target, "offscreen view + engine scene");

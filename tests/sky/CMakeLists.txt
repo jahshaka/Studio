@@ -26,3 +26,7 @@ jah_gpu_row(sky.emits_what_it_shows CLASS engine COMMAND test_sky_emits
 set_tests_properties(sky.emits_what_it_shows PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      TIMEOUT 60 LABELS "engine")
 set_tests_properties(sky.emits_what_it_shows PROPERTIES JAHSHAKA_TEST_FRAMES 48)
+# ...and on the new Photon (the switch-over gives it the row's name): with the GI off the metal's sky cube is its light
+jah_gpu_row(sky.emits_what_it_shows_photon CLASS engine FRAMES 48 COMMAND test_sky_emits photon
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(sky.emits_what_it_shows_photon PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "engine")

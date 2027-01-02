@@ -20,6 +20,9 @@ add_dependencies(test_scene_mirror JahshakaEngineMedia)
 jah_gpu_row(mirror.document_to_engine SHIP CLASS engine COMMAND test_scene_mirror WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(mirror.document_to_engine PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "mirror")
 set_tests_properties(mirror.document_to_engine PROPERTIES JAHSHAKA_TEST_FRAMES 856)
+# ...and on the new Photon (the switch-over gives it the row's name)
+jah_gpu_row(mirror.document_to_engine_photon CLASS engine FRAMES 857 COMMAND test_scene_mirror photon WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(mirror.document_to_engine_photon PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "mirror")
 
 # mirror.vr_proxies (archived: archive/tests/mirror) — THE WEARER, DRAWN AT THE DESK AND IN EVERY EYE (VR_SPEC
 # §5 phase 4, lane VR-4). The two HAND markers the editor's VR preview shows

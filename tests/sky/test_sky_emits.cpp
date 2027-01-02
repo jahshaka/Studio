@@ -94,6 +94,7 @@ int main(int argc, char **argv) {
     auto engine = Engine::create(enginetest::testEngineConfig("test-sky-emits-ogre.log"), err);
     if (!engine) { std::printf("FAIL: engine create: %s\n", err.c_str()); return 1; }
     ++frames;
+    enginetest::photonTwin(engine.get(), argc, argv);
     View *view = engine->createOffscreenView("sky_emits", kSize, kSize, Colour(0, 0, 0), OffscreenContract::StillPicture);
     Scene *escene = engine->createScene("sky_emits");
     if (!view || !escene) { std::printf("FAIL: view/scene\n"); return 1; }
