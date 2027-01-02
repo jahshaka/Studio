@@ -150,6 +150,16 @@ set_tests_properties(bake.dag_stats_result PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "meshbake" JAHSHAKA_TEST_FRAMES 0)
 jah_no_display(bake.dag_stats_result)
 
+# bake.levels_never_grow (ATOM_REWRITE S3): NO LEVEL OF A MESH HAS MORE CLUSTERS THAN THE ONE UNDER IT (the draw list's
+# bound: any cut at most level 0's clusters), over three meshes, a sheet in four welded meshes and an imported ball of two
+# materials, whose two meshes come out of one build (test_mesh_bake.cpp levelsNeverGrow says the laws and the controls).
+# A CPU row: FRAMES 0.
+add_test(NAME bake.levels_never_grow COMMAND $<TARGET_FILE:test_mesh_bake> --levels-never-grow
+         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(bake.levels_never_grow PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60 LABELS "meshbake" JAHSHAKA_TEST_FRAMES 0)
+jah_no_display(bake.levels_never_grow)
+
 # bake.round_trip (NOQT-DOCUMENT-1 stage 5, the 5-bake commit; meshbake.roundtrip's law, archived at TEST-CUT-1, back as the
 # bake's FORWARD proof): what we bake reads back EQUAL to the parse over seven fixtures; a non-ASCII name (2-, 3- and 4-byte
 # UTF-8) on a node, a clip, a channel and a bone survives exactly; the payload checksum refuses a flipped byte by name at

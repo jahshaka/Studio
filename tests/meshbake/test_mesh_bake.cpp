@@ -1924,7 +1924,7 @@ Dag build(const iris::MeshPtr &mesh, Arm arm, iris::MeshBake::ClusterDagStats *s
     } else {
         iris::MeshBake::ClusterDagOptions opt;
         opt.wantGroups = true;
-        iris::MeshBake::buildClusterDag(mesh, st, opt);
+        iris::MeshBake::buildClusterDag({ mesh }, st, opt);
         d = fromMesh(mesh->clusterDag);
     }
     *ms = double(t.elapsed());
@@ -1986,7 +1986,7 @@ static int dagReachesRoot()
     for (const Case &cs : cases) {
         iris::MeshBake::ClusterDagStats st;
         QElapsedTimer t; t.start();
-        iris::MeshBake::buildClusterDag(cs.mesh, &st);
+        iris::MeshBake::buildClusterDag({ cs.mesh }, &st);
         const iris::MeshClusterDag &dag = cs.mesh->clusterDag;
         std::printf("== %s: %d clusters, %d groups, depth %d, %d levels, %lld ms; %d reductions, %d carried, %d retries, "
                     "%d pieces pruned; root %d tris, top error %.4g\n",
@@ -2093,6 +2093,164 @@ static int dagStatsResult()
     return failures ? 1 : 0;
 }
 
+/// `--levels-never-grow` (the row bake.levels_never_grow, ATOM_REWRITE S3): NO LEVEL OF A MESH HAS MORE CLUSTERS THAN THE
+/// ONE UNDER IT, so any cut draws at most as many clusters as level 0 (the draw list's bound). Read from the DAG alone, per
+/// mesh: no group has more outputs than members, and the uniform cut at depth d + 1 no more clusters than the one at d.
+/// THE SUBJECTS: the card soup, the kit-bash and the rough sheet, each one mesh; the rough sheet in four welded quadrants
+/// (faceted: every seam position has more than two wedges, so the simplifier holds the seams); and through THE IMPORT, a
+/// bumpy ball of two materials in one object - two meshes of one node, which must come out of ONE build (they carry a bit-
+/// equal group). CONTROLS: the same ball as two objects is two nodes, two builds (no equal group); a DAG with one group's
+/// outputs listed twice is caught by the same reading.
+static int grownGroups(const iris::MeshClusterDag &dag, int *grownLevels)
+{
+    std::vector<int> in(dag.groups.size(), 0), out(dag.groups.size(), 0);
+    int top = 0;
+    for (const auto &g : dag.groups) top = std::max(top, int(g.depth));
+    std::vector<int> alive(size_t(top) + 1, 0);
+    for (const auto &c : dag.clusters) {
+        ++in[size_t(c.group)];
+        if (c.refined >= 0) ++out[size_t(c.refined)];
+        for (int d = c.refined < 0 ? 0 : dag.groups[size_t(c.refined)].depth + 1; d <= dag.groups[size_t(c.group)].depth; ++d)
+            ++alive[size_t(d)];
+    }
+    int grown = 0;
+    for (size_t g = 0; g < in.size(); ++g) grown += out[g] > in[g];
+    *grownLevels = 0;
+    for (size_t d = 1; d < alive.size(); ++d) *grownLevels += alive[d] > alive[d - 1];
+    return grown;
+}
+
+/// The groups two DAGs carry alike: the same sphere, error and depth, bit for bit.
+static int equalGroups(const iris::MeshClusterDag &a, const iris::MeshClusterDag &b)
+{
+    int n = 0;
+    for (const auto &g : a.groups)
+        for (const auto &h : b.groups)
+            n += g.error == h.error && g.radius == h.radius && g.depth == h.depth && g.centre[0] == h.centre[0] &&
+                 g.centre[1] == h.centre[1] && g.centre[2] == h.centre[2];
+    return n;
+}
+
+/// A bumpy ball (48 x 48) as an OBJ, its northern half of one material and its southern of another: `objects` 1 = one
+/// object of two materials, 2 = an object a half.
+static QString writeTwoMaterialBall(const QString &dir, int objects)
+{
+    const int seg = 48, ring = 48;
+    QString obj = QStringLiteral("mtllib ball.mtl\n");
+    for (int r = 0; r <= ring; ++r)
+        for (int s = 0; s < seg; ++s) {
+            const double th = M_PI * r / ring, ph = 2.0 * M_PI * s / seg;
+            const double rr = 0.5 * (1.0 + 0.06 * std::sin(5.0 * th) * std::cos(4.0 * ph));
+            obj += QStringLiteral("v %1 %2 %3\n").arg(rr * std::sin(th) * std::cos(ph), 0, 'f', 6).arg(rr * std::cos(th), 0, 'f', 6)
+                       .arg(rr * std::sin(th) * std::sin(ph), 0, 'f', 6);
+        }
+    for (int half = 0; half < 2; ++half) {
+        if (half < objects) obj += QStringLiteral("o half%1\n").arg(half);
+        obj += QStringLiteral("usemtl m%1\n").arg(half);
+        for (int r = half * ring / 2; r < (half + 1) * ring / 2; ++r)
+            for (int s = 0; s < seg; ++s) {
+                const int a = r * seg + s + 1, b = r * seg + (s + 1) % seg + 1, c = a + seg, d = b + seg;
+                if (r > 0) obj += QStringLiteral("f %1 %2 %3\n").arg(a).arg(b).arg(d);
+                if (r + 1 < ring) obj += QStringLiteral("f %1 %2 %3\n").arg(a).arg(d).arg(c);
+            }
+    }
+    QFile mtl(dir + QStringLiteral("/ball.mtl")), f(dir + QStringLiteral("/ball%1.obj").arg(objects));
+    if (!mtl.open(QIODevice::WriteOnly) || mtl.write("newmtl m0\nKd 1 0 0\nnewmtl m1\nKd 0 0 1\n") <= 0) return QString();
+    if (!f.open(QIODevice::WriteOnly) || f.write(obj.toUtf8()) <= 0) return QString();
+    return f.fileName();
+}
+
+/// `mesh` cut into its four quadrants in x and y, each a mesh of its own vertices.
+static std::vector<iris::MeshPtr> quadrants(const iris::MeshPtr &mesh, float midX, float midY)
+{
+    const auto floats = [&](iris::VertexAttribUsage usage) {
+        for (const iris::VertexBufferPtr &vb : mesh->getVertexBuffers())
+            if (vb->vertexLayout.getAttribs().front().usage == usage) return reinterpret_cast<const float *>(vb->data);
+        return static_cast<const float *>(nullptr);
+    };
+    const float *P = floats(iris::VertexAttribUsage::Position), *N = floats(iris::VertexAttribUsage::Normal),
+                *U = floats(iris::VertexAttribUsage::TexCoord0);
+    const unsigned *I = reinterpret_cast<const unsigned *>(mesh->getIndexBuffer()->data);
+    const size_t tris = size_t(mesh->getIndexBuffer()->dataSize) / (3 * sizeof(unsigned));
+    std::vector<iris::MeshPtr> out;
+    for (int q = 0; q < 4; ++q) {
+        std::vector<float> p, n, uv;
+        std::vector<unsigned> idx;
+        std::map<unsigned, unsigned> local;
+        for (size_t t = 0; t < tris; ++t) {
+            const float cx = (P[I[t * 3] * 3] + P[I[t * 3 + 1] * 3] + P[I[t * 3 + 2] * 3]) / 3.0f;
+            const float cy = (P[I[t * 3] * 3 + 1] + P[I[t * 3 + 1] * 3 + 1] + P[I[t * 3 + 2] * 3 + 1]) / 3.0f;
+            if ((cx > midX ? 1 : 0) + (cy > midY ? 2 : 0) != q) continue;
+            for (size_t k = 0; k < 3; ++k) {
+                const unsigned v = I[t * 3 + k];
+                const auto it = local.emplace(v, unsigned(p.size() / 3));
+                if (it.second) {
+                    p.insert(p.end(), P + v * 3, P + v * 3 + 3);
+                    n.insert(n.end(), N + v * 3, N + v * 3 + 3);
+                    uv.insert(uv.end(), U + v * 2, U + v * 2 + 2);
+                }
+                idx.push_back(it.first->second);
+            }
+        }
+        out.push_back(dagroot::meshFromArrays(p, n, uv, idx));
+    }
+    return out;
+}
+
+static int levelsNeverGrow()
+{
+    struct Subject { const char *name; std::vector<iris::MeshPtr> meshes; };
+    std::vector<Subject> subjects = { { "card soup", { dagroot::cardSoup() } },
+                                      { "kit-bash", { dagroot::kitBash() } },
+                                      { "rough sheet", { dagroot::roughSheet() } },
+                                      { "rough sheet in four", quadrants(dagroot::roughSheet(), 2.4f, 2.4f) } };
+    char msg[240];
+    for (const Subject &s : subjects) {
+        iris::MeshBake::ClusterDagStats st;
+        iris::MeshBake::buildClusterDag(s.meshes, &st);
+        std::printf("== %s: %d clusters (%d leaves), %d groups, depth %d, %.0f ms; %d reductions, %d carried, %d levels re-run; "
+                    "the root %d triangles\n", s.name, st.clusters, st.leaves, st.groups, st.depth, st.msTotal, st.reductions,
+                    st.carried, st.levelsAllCarried, st.rootTriangles);
+        std::snprintf(msg, sizeof(msg), "%s: the chain stayed under the depth cap", s.name);
+        CHECK_LOUD(!st.depthCapHit, msg);
+    }
+    QTemporaryDir scratch;
+    const QString fp = iris::MeshBake::fingerprintFor(QStringLiteral("0123456789abcdef").repeated(4));
+    for (int objects : { 1, 2 }) {
+        const iris::MeshBake::Model m =
+            iris::MeshBake::buildFromFile(writeTwoMaterialBall(scratch.path(), objects), fp, scratch.path());
+        const char *const name = objects == 1 ? "the ball, one object of two materials" : "the ball, two objects";
+        std::snprintf(msg, sizeof(msg), "%s: imports as two meshes", name);
+        CHECK_LOUD(m.valid && m.meshes.size() == 2, msg);
+        if (!m.valid || m.meshes.size() != 2) continue;
+        const int equal = equalGroups(m.meshes.at(0)->clusterDag, m.meshes.at(1)->clusterDag);
+        std::snprintf(msg, sizeof(msg), objects == 1 ? "%s: one build - the meshes carry %d groups alike"
+                                                     : "the control, %s: two builds - %d groups alike", name, equal);
+        CHECK_LOUD(objects == 1 ? equal > 0 : equal == 0, msg);
+        subjects.push_back({ name, { m.meshes.begin(), m.meshes.end() } });
+    }
+    for (const Subject &s : subjects)
+        for (int i = 0; i < int(s.meshes.size()); ++i) {
+            const iris::MeshClusterDag &dag = s.meshes.at(size_t(i))->clusterDag;
+            std::snprintf(msg, sizeof(msg), "%s, mesh %d: has a DAG", s.name, i);
+            CHECK_LOUD(!dag.isEmpty(), msg);
+            if (dag.isEmpty()) continue;
+            int levels = 0;
+            const int groups = grownGroups(dag, &levels);
+            std::snprintf(msg, sizeof(msg), "%s, mesh %d: no group has more outputs than members (%d of %zu), no level more "
+                          "clusters than the one under it (%d)", s.name, i, groups, dag.groups.size(), levels);
+            CHECK_LOUD(groups == 0 && levels == 0, msg);
+        }
+    iris::MeshClusterDag doubled = subjects.front().meshes.front()->clusterDag;
+    const std::vector<iris::MeshClusterDag::Cluster> clusters = doubled.clusters;
+    for (const auto &c : clusters) if (c.refined == 0) for (int k = 0; k < 32; ++k) doubled.clusters.push_back(c);
+    int levels = 0;
+    const int groups = grownGroups(doubled, &levels);
+    std::snprintf(msg, sizeof(msg), "the control: a group's outputs repeated past its members are caught (%d groups)", groups);
+    CHECK_LOUD(groups > 0, msg);
+    return atom2::finish();
+}
+
 /// `--dag-levels <model> <out.tsv> [threads] [--mesh i,j]`: THE DAG PER MESH AND PER LEVEL (the lead's measuring tool,
 /// rewritten for ATOM-2's builder): every mesh of the file through the bake's own DAG build; per level the groups
 /// formed (reductions / not simplified / carried / the empty top), the level-d surface's triangles (the uniform cut
@@ -2166,7 +2324,7 @@ static int dagLevels(const QString &path, const QString &outPath, int threads, c
         iris::MeshBake::ClusterDagStats st;
         iris::MeshBake::ClusterDagOptions opt;
         opt.wantGroups = true;
-        iris::MeshBake::buildClusterDag(m, &st, opt);
+        iris::MeshBake::buildClusterDag({ m }, &st, opt);
         const iris::MeshClusterDag &dag = m->clusterDag;
         if (st.depthCapHit) ++capHits;
         appendedAll += (long long)st.appendedVertices * bytesPerVertex;
@@ -2286,7 +2444,7 @@ static int dagGroupsTool(const QString &path, int meshIndex, int threads)
     iris::MeshBake::ClusterDagStats st;
     iris::MeshBake::ClusterDagOptions opt;
     opt.wantGroups = true;
-    iris::MeshBake::buildClusterDag(meshes.at(meshIndex), &st, opt);
+    iris::MeshBake::buildClusterDag({ meshes.at(meshIndex) }, &st, opt);
     static const char *kinds[] = { "reduce", "carried", "top", "asis" };
     std::printf("level\tkind\tgroup\tmembers\tin\tout\tchildren\tgranted\tstep\tstored\tremovedV\tlostF\taddedF\tisland\tlostLocked\t"
                 "attempts\tpruned\tislands\tdepth0Est\testimate\tcards\tsets\tcardsMerged\tsourceArea\tquadArea\treach\n");
@@ -2325,7 +2483,7 @@ static int driftTool(const QString &path, const QString &meshesArg, int threads)
     std::printf("mesh\tdepth\ttris\tdrift\tstored\tdrift/stored\n");
     for (int i : items) {
         if (i < 0 || i >= meshes.size()) continue;
-        iris::MeshBake::buildClusterDag(meshes.at(i));
+        iris::MeshBake::buildClusterDag({ meshes.at(i) });
         for (const auto &r : iris::MeshBake::dagDrift(meshes.at(i)))
             std::printf("%d\t%d\t%d\t%.6g\t%.6g\t%.3f\n", i, r.depth, r.triangles, double(r.drift), double(r.stored),
                         r.stored > 0.0f ? double(r.drift / r.stored) : 0.0);
@@ -2481,7 +2639,7 @@ static int dagDepths(const QStringList &paths)
         if (meshes.isEmpty()) { std::printf("FAIL: %s parses\n", qUtf8Printable(path)); return 1; }
         for (int i = 0; i < meshes.size(); ++i) {
             const iris::MeshPtr &m = meshes.at(i);
-            iris::MeshBake::buildClusterDag(m);
+            iris::MeshBake::buildClusterDag({ m });
             const iris::MeshClusterDag &dag = m->clusterDag;
             Row r;
             r.name = QStringLiteral("%1#%2").arg(QFileInfo(path).fileName()).arg(i);
@@ -3558,6 +3716,7 @@ int main(int argc, char **argv)
     if (argc > 1 && QString::fromLocal8Bit(argv[1]) == QStringLiteral("--dag-reaches-root")) return dagReachesRoot();
     if (argc > 1 && QString::fromLocal8Bit(argv[1]) == QStringLiteral("--locked-positions-kept")) return lockedPositionsKept();
     if (argc > 1 && QString::fromLocal8Bit(argv[1]) == QStringLiteral("--dag-stats-result")) return dagStatsResult();
+    if (argc > 1 && QString::fromLocal8Bit(argv[1]) == QStringLiteral("--levels-never-grow")) return levelsNeverGrow();
     if (argc > 3 && QString::fromLocal8Bit(argv[1]) == QStringLiteral("--dag-levels")) {
         // [threads] [--mesh i,j,...]
         int threads = 4;
