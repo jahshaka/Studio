@@ -1785,6 +1785,14 @@ iris::MeshPtr cardSoup()
     return meshFromArrays(p, n, uv, idx);
 }
 
+/// The two triangles of a box face's corners base .. base + 3, given round it: wound so the face looks outward, `turned`
+/// when the corners run clockwise seen from outside.
+inline void boxFace(std::vector<unsigned> &idx, unsigned base, bool turned)
+{
+    if (turned) idx.insert(idx.end(), { base, base + 2, base + 1, base, base + 3, base + 2 });
+    else        idx.insert(idx.end(), { base, base + 1, base + 2, base, base + 2, base + 3 });
+}
+
 /// 200 closed boxes (12 triangles each, 24 vertices: a face's own normal), 10 cm, on a 20 x 10 grid 30 cm apart.
 iris::MeshPtr kitBash()
 {
@@ -1809,8 +1817,7 @@ iris::MeshPtr kitBash()
                     n.insert(n.end(), { float(f[0]), float(f[1]), float(f[2]) });
                     uv.insert(uv.end(), { k[0] * 0.5f + 0.5f, k[1] * 0.5f + 0.5f });
                 }
-                // winding is irrelevant to the DAG; two triangles per face
-                idx.insert(idx.end(), { base, base + 1, base + 2, base, base + 2, base + 3 });
+                boxFace(idx, base, f[0] - f[1] + f[2] < 0);   // (x x z is -y: the y faces' corners run the other way)
             }
         }
     return meshFromArrays(p, n, uv, idx);
@@ -1964,7 +1971,7 @@ iris::MeshPtr kitBashedBoxSet()
                 n.insert(n.end(), { float(fa[0]), float(fa[1]), float(fa[2]) });
                 uv.insert(uv.end(), { chartU + 0.5f + 0.45f * k[0], chartV + 0.5f + 0.45f * k[1] });
             }
-            idx.insert(idx.end(), { base, base + 1, base + 2, base, base + 2, base + 3 });
+            dagroot::boxFace(idx, base, fa[axis] < 0);
         }
     }
     return dagroot::meshFromArrays(p, n, uv, idx);

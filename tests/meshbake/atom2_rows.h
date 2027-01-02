@@ -85,7 +85,9 @@ inline iris::MeshPtr bistroBoxSet(int n)
             for (int j = 0; j < n; ++j)
                 for (int i = 0; i < n; ++i) {
                     const unsigned q = base + unsigned(j * (n + 1) + i);
-                    idx.insert(idx.end(), { q, q + 1, q + unsigned(n) + 2, q, q + unsigned(n) + 2, q + unsigned(n) + 1 });
+                    const unsigned r = q + 1, s = q + unsigned(n) + 2, t = s - 1;   // wound so the face looks outward
+                    if (fa[axis] > 0) idx.insert(idx.end(), { q, r, s, q, s, t });
+                    else              idx.insert(idx.end(), { q, s, r, q, t, s });
                 }
         }
     }
